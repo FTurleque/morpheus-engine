@@ -2,6 +2,7 @@ package com.morpheus.architecture.m21;
 
 import com.morpheus.architecture.CoherenceCheck;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.architecture.TextOrder;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -81,7 +82,8 @@ class SonarQualityGateClassificationContractTest {
         assertTrue(classifier.contains("\"$server_url\" != \"$sonar_host\"")
                         && classifier.contains("\"$server_url\" != \"${sonar_host}/\"*"),
                 "scripts/classify-sonar-quality-gate.sh must refuse a serverUrl outside the configured host");
-        assertTrue(classifier.indexOf("\"$ce_task_url\" != \"${sonar_host}/\"*") < classifier.indexOf("sonar_get()"),
+        TextOrder.assertBefore("scripts/classify-sonar-quality-gate.sh", classifier,
+                "\"$ce_task_url\" != \"${sonar_host}/\"*", "sonar_get()",
                 "the host check must come before the first request");
     }
 
