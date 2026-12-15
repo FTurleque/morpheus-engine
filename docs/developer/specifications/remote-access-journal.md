@@ -22,10 +22,10 @@ arrive aux identifiants ; ce journal dit à quoi ils servent. Les deux restent s
 | R2 | A refused authorization SHALL be recorded and a failed authentication SHALL NOT | 403 consigné avec son principal ; 401 jamais | `[EXIGENCE]` |
 | R3 | A record SHALL carry no secret and no caller-chosen text | ni jeton, ni empreinte, ni paramètre de chemin, ni requête, ni en-tête, ni corps | `[EXIGENCE]` |
 | R4 | The journal SHALL be bounded, private and separate from the identity file | fichier à part, borné en taille et en générations, permissions privées | `[EXIGENCE]` |
-| R5 | A record that cannot be written SHALL have a decided outcome | appliquer la politique de l'ADR, compter la perte, ne pas continuer comme si l'enregistrement existait | `[EXIGENCE]`, précisée par `[DÉCISION]` SEC-0113 §7 |
-| R6 | Une écriture est consignée avant d'être servie | `accepted` avant de servir une écriture ou une administration hors `GET`/`HEAD`, puis `completed` ; une lecture ne laisse que `completed` | `[EXIGENCE]` (changement `state-what-the-http-boundary-already-does`), `[DÉCISION]` SEC-0113 §5 |
-| R7 | Une écriture dont l'acceptation ne peut être consignée est refusée | 503 `ACCESS_JOURNAL_UNAVAILABLE` sans servir ; lecture servie ; compteur `remote.access.journal.lost` | `[EXIGENCE]` (idem), `[DÉCISION]` SEC-0113 §7 |
-| R8 | Le serveur distant ne démarre pas sans son journal | refus commençant par `ACCESS_JOURNAL_UNAVAILABLE`, sans chemin | `[EXIGENCE]` (idem), `[DÉCISION]` SEC-0113 §7 |
+| R5 | A record that cannot be written SHALL have a decided outcome | appliquer la politique de l'ADR, compter la perte, ne pas continuer comme si l'enregistrement existait | `[EXIGENCE]`, précisée par `[DÉCISION]` SEC-0172 §6 |
+| R6 | Une écriture est consignée avant d'être servie | `accepted` avant de servir une écriture ou une administration hors `GET`/`HEAD`, puis `completed` ; une lecture ne laisse que `completed` | `[EXIGENCE]` (changement `state-what-the-http-boundary-already-does`), `[DÉCISION]` SEC-0172 §4 |
+| R7 | Une écriture dont l'acceptation ne peut être consignée est refusée | 503 `ACCESS_JOURNAL_UNAVAILABLE` sans servir ; lecture servie ; compteur `remote.access.journal.lost` | `[EXIGENCE]` (idem), `[DÉCISION]` SEC-0172 §6 |
+| R8 | Le serveur distant ne démarre pas sans son journal | refus commençant par `ACCESS_JOURNAL_UNAVAILABLE`, sans chemin | `[EXIGENCE]` (idem), `[DÉCISION]` SEC-0172 §6 |
 | R9 | Un flot de lectures ne chasse pas l'enregistrement d'une écriture | les deux phases d'une écriture autorisée vont dans leur propre fichier, qui tourne à part ; un refus de rôle et une lecture vont dans l'autre | `[EXIGENCE]`, `[DÉCISION]` SEC-0172 §1 |
 | R10 | Le risque de rotation du journal par un principal authentifié est écrit | `SECURITY.md` et le guide nomment les deux rétentions, ce qui les fait tourner et la collecte continue | `[EXIGENCE]`, `[DÉCISION]` SEC-0172 §7 |
 
@@ -34,7 +34,7 @@ arrive aux identifiants ; ce journal dit à quoi ils servent. Les deux restent s
 Lu dans [`RemoteAccessJournal`](../../../morpheus-api/src/main/java/com/morpheus/api/remote/RemoteAccessJournal.java)
 et `MorpheusRemoteHttpServer.serve` ; concordant avec
 [SEC-0172](../../architecture/adr/SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md),
-qui remplace SEC-0113 (statut `Proposée` tant que le mainteneur ne l'a pas acceptée).
+qui remplace SEC-0113.
 `[EXISTANT VÉRIFIÉ]`
 
 | Situation | Lignes écrites | Réponse |
@@ -132,7 +132,7 @@ reste inchangée.
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` R5 renvoie à « the policy the decision record states » sans la nommer ; R6 à R8 l'énoncent
-  (SEC-0113 §5 et §7) sans modifier R5. Deux exigences parlent du même sujet, l'une générale, l'autre précise.
+  (SEC-0172 §4 et §6) sans modifier R5. Deux exigences parlent du même sujet, l'une générale, l'autre précise.
 - `[EXISTANT VÉRIFIÉ]` Le scénario de R6 « enregistre un projet » : la preuve HTTP envoie `POST /api/v1/projects`
   avec un corps `{}`, que le serveur local refuse en 400 ; les lignes `accepted` puis `completed` sont écrites
   quand même, ce qui est la propriété énoncée. Pas un écart de comportement.
@@ -145,7 +145,7 @@ reste inchangée.
   test portable ne reproduit pas. Preuve : refus au niveau du journal et épingle textuelle du câblage (décision du
   2026-11-04, `design.md` du changement).
 - `[QUESTION]` La spec ne dit pas qu'une requête authentifiée vers une route inconnue (404) ou avec une méthode
-  refusée (405) n'est pas consignée ; SEC-0113 §4 le décide, et `RemoteAccessJournalHttpTest` le vérifie pour le 404
+  refusée (405) n'est pas consignée ; SEC-0172 §3 le décide, et `RemoteAccessJournalHttpTest` le vérifie pour le 404
   (aucune ligne après `GET /api/v1/nowhere` d'un lecteur authentifié). Faut-il l'écrire en exigence ?
 
 ## Traçabilité
@@ -175,7 +175,7 @@ reste inchangée.
 ## Sources
 
 - Décision : [SEC-0172](../../architecture/adr/SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md)
-  (remplace [SEC-0113](../../architecture/adr/SEC-0113-the-remote-server-records-who-was-authorized-to-do-what.md), qui reste en vigueur tant que SEC-0172 est `Proposée`).
+  (remplace [SEC-0113](../../architecture/adr/archive/0113-the-remote-server-records-who-was-authorized-to-do-what.md), archivée).
 - Règle de sécurité du dépôt : `.claude/rules/security.md`, section « Journal d'accès ».
 - Pages développeur : [`../REMOTE_SERVER_PLATFORM.md`](../REMOTE_SERVER_PLATFORM.md) ; utilisateur :
   [`../../user/TEAM_REMOTE_SERVER.md`](../../user/TEAM_REMOTE_SERVER.md).

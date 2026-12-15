@@ -95,7 +95,7 @@ Exigences : R1 et R2 pour les deux premières alternatives, R3 pour le refus nom
 
 ## Sources
 
-- ADR-0170, qui remplace ADR-0099 ; [ADR-0099](../../architecture/adr/SEC-0099-bounded-response-lifetime-on-the-remote-facade.md)
+- ADR-0170, qui remplace ADR-0099 ; [ADR-0099](../../architecture/adr/archive/0099-bounded-response-lifetime-on-the-remote-facade.md)
   reste en vigueur tant que le premier n'est pas accepté.
 - Page développeur : [`../REMOTE_SERVER_PLATFORM.md`](../REMOTE_SERVER_PLATFORM.md), section « Bornes avant la requête ».
 - Risque A-10 de [`../../architecture/risks/register.md`](../../architecture/risks/register.md).

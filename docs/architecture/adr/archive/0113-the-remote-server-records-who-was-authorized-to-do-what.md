@@ -1,14 +1,8 @@
----
-id: SEC-0113
-title: "Le serveur distant consigne qui a été autorisé à faire quoi"
-domain: security
-rules: true
-files: ["docs/user/TEAM_REMOTE_SERVER.md"]
----
+# ADR-0113 — Le serveur distant consigne qui a été autorisé à faire quoi
 
-# Le serveur distant consigne qui a été autorisé à faire quoi
+> **Archivée.** Cette décision est consolidée dans [ADR-0172](../SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md), qui la reprend en entier et garde les écritures dans une rétention que les lectures ne font pas tourner. Ce texte n'est plus en vigueur et n'est pas tenu à jour.
 
-- Statut : **Acceptée**
+- Statut : **Remplacée par ADR-0172**
 - Date : 2026-10-13
 
 ## Context
@@ -126,8 +120,8 @@ mutation est la raison d'être du journal, d'où le refus d'une écriture qu'il 
 
 ## References
 
-- [ADR-0105](SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md) — aucun secret réutilisable persisté.
-- [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md) — une réponse dit ce qu'elle n'a pas pu observer.
-- [ADR-0146](BE-0146-journal-operationnel-slf4j-et-fichier-borne.md) — journal opérationnel borné en fichier.
-- [Guide du serveur d'équipe](../../user/TEAM_REMOTE_SERVER.md)
+- [ADR-0105](../SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md) — aucun secret réutilisable persisté.
+- [ADR-0124](../ARCH-0124-qualite-findings-et-faits-tri-etat.md) — une réponse dit ce qu'elle n'a pas pu observer.
+- [ADR-0146](../BE-0146-journal-operationnel-slf4j-et-fichier-borne.md) — journal opérationnel borné en fichier.
+- [Guide du serveur d'équipe](../../../user/TEAM_REMOTE_SERVER.md)
 - `SECURITY.md`
