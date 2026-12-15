@@ -41,7 +41,7 @@ le manque sans les cinq itérations, et son chiffre est celui qui est consigné 
 | état d'orchestration d'un change | `M19FullPublishPerformanceGate` | snapshot du profil, base `profile-reads-large.db` | p95 <= 2 000 ms |
 | rapport qualité d'un snapshot | `M19FullPublishPerformanceGate` | le même snapshot | p95 <= 1 000 ms |
 | évaluation d'un pack | `M19FullPublishPerformanceGate` | pack de 128 règles, base `policy-pack-large.db` | p95 <= 2 000 ms |
-| page de références d'un portfolio | `M19PortfolioPerformanceGate` | 25 000 références, 5 projets membres, base `portfolio-large.db` | p95 <= 1 000 ms |
+| page de références d'un portfolio | `M19PortfolioPerformanceGate` | 25 000 références réparties sur cinq membres, base `portfolio-large.db` | p95 <= 1 000 ms |
 
 `[EXISTANT VÉRIFIÉ]` Garde de fixture : `M19LargeFixtureSupport.requireAtLeast(quantité, réel, déclaré)` lève une
 `AssertionError` qui nomme la grandeur avant toute mesure ; le pack doit tenir `PolicyBudgets.MAX_RULES_PER_PACK`
