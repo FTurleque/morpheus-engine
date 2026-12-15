@@ -4,6 +4,8 @@ import com.morpheus.application.context.TechnicalContextBundle;
 import com.morpheus.application.context.TechnicalContextItem;
 import com.morpheus.application.context.TechnicalContextOptions;
 import com.morpheus.application.context.TechnicalContextRequest;
+import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.transport.mcp.McpPeerAdmission;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -88,6 +90,46 @@ class NexusMcpTechnicalContextProviderTest {
         assertTrue(observation.status().configured());
         assertFalse(observation.bundle().isPresent());
         assertTrue(observation.status().message().contains("runner offline"));
+    }
+
+    @Test
+    void aSaturatedPeerIsAnUnavailableObservationThatNamesItBeforeAnythingIsCopied() {
+        McpPeerAdmission admission = new McpPeerAdmission(1);
+        NexusMcpTechnicalContextProvider provider = new NexusMcpTechnicalContextProvider(
+                configured(), OperationalRecorder.noop(), admission);
+
+        try (McpPeerAdmission.Permit taken = admission.admit(NexusMcpContextGateway.PEER)) {
+            var observation = provider.build(new TechnicalContextRequest(
+                    "Requirement: REQ-1 Authentication", TechnicalContextOptions.defaults("nexus-project")));
+            var status = provider.status();
+
+            assertEquals("UNAVAILABLE", observation.status().state());
+            assertFalse(observation.bundle().isPresent());
+            assertTrue(observation.status().message().contains("NEXUS MCP peer is saturated: 1 sessions are already open"),
+                    observation.status().message());
+            assertEquals("UNAVAILABLE", status.state());
+            assertFalse(status.message().contains("integrity"),
+                    "the refusal comes before the JAR is verified and copied: " + status.message());
+            assertEquals(1, admission.openSessions(), "the refused requests took no place");
+        }
+    }
+
+    @Test
+    void aProviderWhoseGatewayCannotBeBuiltReturnsItsPlace() {
+        McpPeerAdmission admission = new McpPeerAdmission(1);
+        NexusMcpTechnicalContextProvider provider = new NexusMcpTechnicalContextProvider(
+                configured(), OperationalRecorder.noop(), admission);
+
+        var first = provider.build(new TechnicalContextRequest(
+                "Requirement: REQ-1 Authentication", TechnicalContextOptions.defaults("nexus-project")));
+        var second = provider.build(new TechnicalContextRequest(
+                "Requirement: REQ-1 Authentication", TechnicalContextOptions.defaults("nexus-project")));
+
+        assertEquals("UNAVAILABLE", first.status().state());
+        assertFalse(first.status().message().contains("saturated"), first.status().message());
+        assertFalse(second.status().message().contains("saturated"),
+                "the JAR of the configuration does not exist: the first request failed and gave its place back");
+        assertEquals(0, admission.openSessions());
     }
 
     private NexusIntegrationSettings configured() {

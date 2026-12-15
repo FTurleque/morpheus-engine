@@ -65,9 +65,10 @@ function Assert-PackagedApi([string]$Launcher, [string]$PluginDirectory) {
                 throw "Packaged API exited before M22 checks: $diagnostic"
             }
             try {
-                $versionResponse = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/version" -UseBasicParsing -TimeoutSec 2
+                $capabilityHeaders = @{ 'X-Morpheus-Local-Capability' = (Get-Content -LiteralPath (Join-Path $apiData 'local-api-capability') -Raw).Trim() }
+                $versionResponse = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/version" -Headers $capabilityHeaders -UseBasicParsing -TimeoutSec 2
                 $versionPayload = $versionResponse.Content | ConvertFrom-Json
-                $pluginsResponse = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/provider-plugins/discover?directory=$encodedDirectory" -UseBasicParsing -TimeoutSec 2
+                $pluginsResponse = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/provider-plugins/discover?directory=$encodedDirectory" -Headers $capabilityHeaders -UseBasicParsing -TimeoutSec 2
                 $pluginsPayload = $pluginsResponse.Content | ConvertFrom-Json
                 if ($versionResponse.StatusCode -eq 200 `
                         -and [string]$versionPayload.data.version -eq $Version `

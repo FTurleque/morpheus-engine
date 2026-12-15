@@ -31,6 +31,9 @@
 
 ## 4. Vérification d'ensemble
 
+- [ ] 4.0 Aligner dans l'analyse partagée le bloc de code non fermé du lecteur de delta et
+  `OpenSpecChangeMetadataReader.headingIndexes`, qui ignore encore les blocs de code, sur le traitement du lecteur de
+  spécifications courantes — vérification : un test de parité par lecteur sur un document à bloc non fermé
 - [ ] 4.1 Lancer `openspec validate share-whole-read-refusals-and-openspec-evidence-between-readers --strict` —
   vérification : aucun avertissement
 - [ ] 4.2 Compléter la matrice de traçabilité de `docs/developer/specifications/provider-ingestion-budget.md` —

@@ -46,6 +46,21 @@ class RemoteIdentityFileStoreTest {
     }
 
     @Test
+    void anIdentityFileAnotherAccountCanWriteIsRefusedUnchanged() throws IOException {
+        Path file = temp.resolve("auth.txt");
+        RemoteIdentityFileStore.writeAtomically(file, "first\n");
+        ForeignWriteAccess.grant(file);
+        String before = ForeignWriteAccess.describe(file);
+
+        IllegalArgumentException refused = assertThrows(
+                IllegalArgumentException.class, () -> RemoteIdentityFileStore.readLines(file, "unused"));
+
+        assertEquals(RemoteIdentityFileStore.FOREIGN_WRITER_REFUSAL, refused.getMessage());
+        assertEquals(before, ForeignWriteAccess.describe(file));
+        assertEquals("first\n", Files.readString(file));
+    }
+
+    @Test
     void writingReplacesTheWholeSnapshotRatherThanAppending() {
         Path file = temp.resolve("auth.txt");
         RemoteIdentityFileStore.writeAtomically(file, "old-and-longer\nsecond\n");

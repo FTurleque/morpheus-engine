@@ -2,7 +2,8 @@
 
 Spec de référence : [`openspec/specs/openspec-provider-reading/spec.md`](../../../openspec/specs/openspec-provider-reading/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30` ; R5 relevée le 2026-11-16 (archive
-`2026-11-16-accept-a-declared-derived-openspec-schema`).
+`2026-11-16-accept-a-declared-derived-openspec-schema`) ; R7 à R9 portées par le changement
+`read-openspec-deltas-through-code-fences-in-linear-time`, non archivé.
 
 ## Objet et périmètre
 
@@ -30,6 +31,9 @@ les variantes d'encodage courantes sont acceptées, et les sections Markdown se 
 | R3 | Encoding variants are accepted | BOM UTF-8 en tête de tout fichier lu, `schema:` écrit en scalaire YAML entre guillemets | `[EXIGENCE]` |
 | R4 | Section boundaries follow Markdown structure | une exigence finit à la prochaine exigence ou au prochain titre de niveau deux ; un titre dans un bloc de code ne compte pas | `[EXIGENCE]` |
 | R5 | A project schema is read only when it declares that it derives from spec-driven | un schéma autre que `spec-driven` n'est SUPPORTED que si sa définition déclare `derives: spec-driven` ; il reçoit alors les capacités de `spec-driven` ; tout autre schéma est refusé avec un motif nommé | `[EXIGENCE]` |
+| R7 | A requirement delta follows the same Markdown boundaries as a current requirement | un delta finit à la prochaine exigence ou au prochain titre de niveau deux hors bloc de code ; un titre dans un bloc ne le commence, ne le termine ni ne le coupe ; l'énoncé d'un delta égale celui de la spec courante pour le même texte | `[EXIGENCE]` (changement en cours) |
+| R8 | A scenario heading inside a code fence does not start a scenario | spec courante et delta : `#### Scenario:` dans un bloc de code n'ouvre aucun scénario et ne termine pas l'énoncé | `[EXIGENCE]` (changement en cours) |
+| R9 | Reading a line costs time linear in its length | titre, étape, décision, tâche et titre de proposition se reconnaissent en temps linéaire ; le titre est le texte rogné après le marqueur | `[EXIGENCE]` (changement en cours) |
 | R6 | The refusal of a project schema says what would make it readable | le message du refus nomme le fichier de définition attendu et la déclaration `derives: spec-driven` ; il ne recopie le nom déclaré que s'il est un nom de schéma de 32 caractères au plus, et jamais le parent déclaré | `[EXIGENCE]` |
 
 ## Comportement détaillé
@@ -104,6 +108,25 @@ les variantes d'encodage courantes sont acceptées, et les sections Markdown se 
 - `[EXISTANT VÉRIFIÉ]` Une exigence se termine à la prochaine exigence ou à la prochaine ligne `## ` hors bloc de code
   (`OpenSpecCurrentSpecificationReader.requirementEnd`). Un bloc de code jamais refermé est nommé par un diagnostic et
   rend les catégories `PARTIAL`.
+- `[DÉCISION]` (R7) Un delta suit la même frontière : `OpenSpecRequirementDeltaReader.requirementEnd` saute les lignes
+  d'un bloc de code, et le titre `### Requirement:` d'un bloc refermé n'ouvre aucun delta. L'énoncé d'un delta contient
+  le bloc entier, clôture fermante comprise, comme celui d'une exigence courante
+  (`OpenSpecDeltaAndCurrentStatementParityTest`).
+- `[DÉCISION]` Après un bloc jamais refermé, les titres redeviennent visibles : une exigence y est nommée par le
+  diagnostic de bloc non fermé au lieu d'être publiée, comme avant. Un titre `### Requirement:` dans un bloc, hors de
+  toute section ADDED ou MODIFIED, est nommé de même.
+- `[DÉCISION]` (R8) Les quatre recherches de scénario (deux lecteurs, deux boucles chacun) ignorent les lignes d'un bloc
+  de code.
+
+### Coût d'une ligne (R9)
+
+- `[EXISTANT VÉRIFIÉ]` Un motif de titre `^…(.+?)\s*$` retombe, sur une ligne `### Requirement: a` suivie d'une longue
+  suite d'espaces puis d'un caractère, dans un coût quadratique : le moteur essaie chaque fin de capture et relit les
+  espaces à chaque fois.
+- `[DÉCISION]` Les neuf motifs sont écrits sans capture paresseuse ni `\s*$` (`^###\s+Requirement:(.+)$` et ses
+  semblables) ; le code rogne la capture, ce qu'il faisait déjà. Un titre suivi d'espaces garde son identité
+  (`OpenSpecRequirementDeltaReaderTest#aTitleFollowedByTrailingSpacesKeepsItsTitleAndItsKey`). Le coût se mesure en
+  lectures de caractères, pas en secondes (`OpenSpecLineReadingCostTest`) : un chronomètre est instable en CI.
 
 ## Diagrammes
 
@@ -158,6 +181,9 @@ stateDiagram-v2
 - `[EXISTANT VÉRIFIÉ]` Le scénario « A requirement example inside a fenced code block of its Purpose section » est
   couvert par un test dont l'exemple est dans la section Purpose (`aRequirementHeadingInsideACodeFenceIsNotARequirement`).
 - Un échec hors fichier traverse `read` (voir R2 ci-dessus) : comportement vérifié, absent de la spec.
+- `[EXISTANT VÉRIFIÉ]` `OpenSpecChangeMetadataReader.headingIndexes` cherche les titres `###` de `design.md` sans masque de
+  blocs de code : un exemple de décision dans un bloc y est lu comme une décision. Hors du périmètre de R7 (exigences et
+  scénarios) : le masque de blocs de code n'y est pas appliqué.
 
 ## Traçabilité
 
@@ -179,6 +205,12 @@ stateDiagram-v2
 | R6 | A schema that declares no parent ; A declared schema whose definition is missing ; A schema that derives from another parent | — | archive `2026-11-16-relay-provider-error-details-on-a-refused-read` | `OpenSpecSpecificationProviderTest#aSchemaThatDeclaresNoParentStaysUnsupported`, `#aDeclaredSchemaWithoutItsDefinitionStaysUnsupported`, `#aSchemaThatDerivesFromAnUnknownParentStaysUnsupported` |
 | R6 | A declared name that is not a schema name, or is too long to repeat | — | idem | `OpenSpecSpecificationProviderTest#aSchemaNameThatIsNotASinglePathSegmentIsRefusedBeforeAnyRead` ; `OpenSpecSchemaRefusalStaysRelayableTest#aNameLongerThanTheBoundIsNotRepeatedAndStaysInTheDetails`, `#aNameThatIsNotASchemaNameIsNotRepeatedAndTheRefusedReadIsRelayable` |
 | R6 | The refused read stays relayable | — | idem | `OpenSpecSchemaRefusalStaysRelayableTest#theRefusedReadOfTheLongestNamedSchemaIsRelayableForEveryReason` ; `MorpheusApiProjectSyncIntegrationTest#aSyncRefusedForAnUnsupportedSchemaSaysWhatWouldMakeItReadable` |
+| R7 | A level-two example inside a code fence of a delta | organigramme | `read-openspec-deltas-through-code-fences-in-linear-time`, tâches 1.1, 1.4 | [`OpenSpecRequirementDeltaReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecRequirementDeltaReaderTest.java)`#aLevelTwoLineInsideACodeFenceNeitherEndsTheSectionNorTheRequirementNorWarns` |
+| R7 | A requirement heading shown as an example inside a delta section | organigramme | idem | même classe : `#aRequirementHeadingInsideACodeFenceOfADeltaSectionIsNotADelta`, `#aRequirementHeadingInAFencedExampleBeforeAnyRequirementOfADeltaSectionIsNotPublished` |
+| R7 | The same text read as a delta and as a current specification | organigramme | tâche 1.2 | [`OpenSpecDeltaAndCurrentStatementParityTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecDeltaAndCurrentStatementParityTest.java) |
+| R8 | A scenario shown as an example in a statement | organigramme | tâche 1.3 | `OpenSpecRequirementDeltaReaderTest#aScenarioHeadingInsideACodeFenceIsNotAScenarioOfADelta` ; `OpenSpecCurrentSpecificationReaderTest#aScenarioHeadingInsideACodeFenceIsNotAScenario` |
+| R9 | A requirement heading followed by a long run of spaces | — | tâches 2.1, 2.2 | [`OpenSpecLineReadingCostTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecLineReadingCostTest.java) |
+| R9 | A title with trailing spaces keeps its identity | — | tâche 2.3 | `OpenSpecRequirementDeltaReaderTest#aTitleFollowedByTrailingSpacesKeepsItsTitleAndItsKey` ; les tests de titre existants des trois lecteurs |
 
 ## Sources
 

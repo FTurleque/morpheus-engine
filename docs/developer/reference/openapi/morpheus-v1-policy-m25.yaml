@@ -7,6 +7,8 @@ info:
     lifecycle mutation remains a distinct controlled operation.
 servers:
   - url: http://127.0.0.1:8765/api/v1
+security:
+  - LocalCapability: []
 paths:
   /policy-packs:
     get:
@@ -180,6 +182,14 @@ paths:
                   data: { $ref: '#/components/schemas/PolicyAuditPage' }
         '400': { $ref: '#/components/responses/BadRequest' }
 components:
+  securitySchemes:
+    LocalCapability:
+      type: apiKey
+      in: header
+      name: X-Morpheus-Local-Capability
+      description: >-
+        Capability of the running local server, written at every start to the file local-api-capability of the data
+        directory; a request without it is refused with 401 LOCAL_CAPABILITY_REQUIRED (see morpheus-v1.yaml).
   parameters:
     PolicyPackId:
       name: policyPackId

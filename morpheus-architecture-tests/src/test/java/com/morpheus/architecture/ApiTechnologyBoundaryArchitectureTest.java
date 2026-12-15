@@ -55,7 +55,8 @@ class ApiTechnologyBoundaryArchitectureTest {
                     "the executors of both servers, the database workers and the deadlines of body reads and "
                             + "response writes"),
             TechnologyFamily.FILE_ACCESS, new Decision(Regime.CONFINED,
-                    "the workspace directories a request names and the remote identity file"),
+                    "the workspace directories a request names, the remote identity file and the capability file "
+                            + "of the local server"),
             TechnologyFamily.PROCESS_ENVIRONMENT, new Decision(Regime.REFUSED,
                     "the servers are configured by their caller: the CLI reads the environment, the TLS password "
                             + "included, and hands values down"),
@@ -110,6 +111,8 @@ class ApiTechnologyBoundaryArchitectureTest {
                     API + ".AllowedWorkspaceRoots", "checks that an allowed root is still the directory it was",
                     API + ".MorpheusProjectRegistryApiService", "checks that a registered workspace is a directory",
                     API + ".MorpheusProjectSyncApiService", "checks that a workspace to sync is a directory",
+                    API + ".local.LocalApiCapabilityFile", "creates, hardens and removes the private file that hands "
+                            + "the capability of the running local server to the account's clients",
                     API + ".remote.MorpheusRemoteIdentitySnapshotCache", "stamps the remote identity file to reload "
                             + "it when it changes",
                     API + ".remote.RemoteIdentityFileStore", "reads, locks and atomically replaces the remote "

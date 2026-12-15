@@ -3,6 +3,7 @@ package com.morpheus.integration.minos;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.SuppressedFailureFamily;
 import com.morpheus.application.security.ExternalJarIntegrity;
+import com.morpheus.transport.mcp.McpPeerAdmission;
 import com.morpheus.transport.mcp.McpPeerLaunch;
 import com.morpheus.transport.mcp.McpPeerSession;
 import com.morpheus.transport.mcp.PeerOperationDeadline;
@@ -41,10 +42,18 @@ public final class MinosMcpCodeGateway implements MinosCodeGateway {
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
 
-    /** A gateway to the configured peer; what fails without failing the operation is counted on {@code recorder}. */
-    public MinosMcpCodeGateway(MinosIntegrationSettings settings, OperationalRecorder recorder) {
-        this(launch(Objects.requireNonNull(settings, "settings"), Objects.requireNonNull(recorder, "recorder")),
-                recorder);
+    /**
+     * A gateway to the configured peer, one of the sessions {@code admission} lets be open at once: refused at once,
+     * before the JAR is copied or anything is launched, when they all are. What fails without failing the operation is
+     * counted on {@code recorder}.
+     */
+    public MinosMcpCodeGateway(MinosIntegrationSettings settings, OperationalRecorder recorder, McpPeerAdmission admission) {
+        this(Objects.requireNonNull(settings, "settings"), Objects.requireNonNull(recorder, "recorder"),
+                Objects.requireNonNull(admission, "admission").admit(PEER));
+    }
+
+    private MinosMcpCodeGateway(MinosIntegrationSettings settings, OperationalRecorder recorder, McpPeerAdmission.Permit place) {
+        this(launchHoldingAPlace(settings, recorder, place), recorder, place);
     }
 
     MinosMcpCodeGateway(
@@ -65,11 +74,12 @@ public final class MinosMcpCodeGateway implements MinosCodeGateway {
             Duration operationDeadline,
             OperationalRecorder recorder) {
         this(new McpPeerSession.Launch(new McpPeerLaunch(command, arguments, environment), timeout,
-                operationDeadline, Optional.empty()), recorder);
+                operationDeadline, Optional.empty()), recorder,
+                new McpPeerAdmission(McpPeerAdmission.SESSIONS_PER_PEER).admit(PEER));
     }
 
-    private MinosMcpCodeGateway(McpPeerSession.Launch launch, OperationalRecorder recorder) {
-        this.session = McpPeerSession.open(PEER, launch, observers(recorder));
+    private MinosMcpCodeGateway(McpPeerSession.Launch launch, OperationalRecorder recorder, McpPeerAdmission.Permit place) {
+        this.session = McpPeerSession.open(PEER, launch, observers(recorder), place);
     }
 
     @Override
@@ -125,6 +135,17 @@ public final class MinosMcpCodeGateway implements MinosCodeGateway {
                         origin == null ? null : origin.providerId(),
                         origin == null ? null : origin.providerVersion(),
                         origin == null ? null : origin.indexRunId()));
+    }
+
+    /** The launch of the configured peer; the place is returned if it cannot be built, as no session will own it. */
+    private static McpPeerSession.Launch launchHoldingAPlace(
+            MinosIntegrationSettings settings, OperationalRecorder recorder, McpPeerAdmission.Permit place) {
+        try {
+            return launch(settings, recorder);
+        } catch (RuntimeException | Error failure) {
+            place.close();
+            throw failure;
+        }
     }
 
     private static McpPeerSession.Launch launch(MinosIntegrationSettings settings, OperationalRecorder recorder) {

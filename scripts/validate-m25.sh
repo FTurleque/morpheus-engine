@@ -168,10 +168,14 @@ PY
   API_OK=false
   for _ in $(seq 1 60); do
     if ! kill -0 "$API_PID" >/dev/null 2>&1; then cat "$OUTPUT/api.stderr.log" >&2 || true; exit 1; fi
-    if morpheus_python - "$PORT" "$PACK_ID" 2>/dev/null <<'PY'
+    if morpheus_python - "$PORT" "$PACK_ID" "$DATA/local-api-capability" 2>/dev/null <<'PY'
 import json,sys,urllib.request
-port,pack=sys.argv[1:]
-with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/policy-packs/{pack}',timeout=.5) as response:
+port,pack,capability_file=sys.argv[1:]
+with open(capability_file,encoding='utf-8') as handle:
+    capability=handle.read().strip()
+request=urllib.request.Request(
+    f'http://127.0.0.1:{port}/api/v1/policy-packs/{pack}',headers={'X-Morpheus-Local-Capability':capability})
+with urllib.request.urlopen(request,timeout=.5) as response:
     payload=json.load(response)
 assert payload['data']['revision']==2,payload
 PY

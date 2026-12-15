@@ -156,6 +156,10 @@ morpheus requirements find --project <projectId> --query "texte"
 morpheus --json requirements find --project <projectId> --query "session"
 ```
 
+`--query` est une suite de termes séparés par des espaces, que chaque exigence retenue contient tous. La recherche accepte au
+plus 32 termes distincts : un terme répété compte une fois, et une recherche plus longue est refusée par une erreur d'usage
+qui nomme cette limite, sans rien lire. Les serveurs HTTP et MCP appliquent la même limite.
+
 Pagination lorsque disponible :
 
 ```text
@@ -372,6 +376,33 @@ morpheus mcp --stdio
 ```
 
 Defaults API : `127.0.0.1:8765`, base `/api/v1`, contrat OpenAPI candidat M19 **1.8.0**.
+
+### Qui peut appeler l'API locale
+
+L'API locale sert **le compte qui exécute `morpheus api`, et lui seul**. Écouter sur `127.0.0.1` dit d'où vient une
+requête, pas quel compte l'envoie : tout processus de la machine atteint le port. À chaque démarrage, `morpheus api`
+tire donc une capacité aléatoire et l'écrit dans le fichier `local-api-capability` du répertoire de données
+(`--data-dir`, ou le répertoire de données par défaut), lisible par le seul propriétaire ; le fichier est retiré à
+l'arrêt, et le serveur ne démarre pas s'il ne peut pas l'écrire ou en restreindre les droits.
+
+Un client du même compte lit ce fichier et envoie son contenu dans l'en-tête `X-Morpheus-Local-Capability` :
+
+```bash
+CAPABILITY="$(cat "$MORPHEUS_DATA_DIR/local-api-capability")"
+curl -H "X-Morpheus-Local-Capability: $CAPABILITY" http://127.0.0.1:8765/api/v1/version
+```
+
+```powershell
+$capability = (Get-Content -Raw "$env:MORPHEUS_DATA_DIR\local-api-capability").Trim()
+Invoke-RestMethod -Headers @{ 'X-Morpheus-Local-Capability' = $capability } http://127.0.0.1:8765/api/v1/version
+```
+
+Sans cet en-tête, ou avec la capacité d'un démarrage précédent, la réponse est `401` avec le code
+`LOCAL_CAPABILITY_REQUIRED` : rien n'est servi et la base ne change pas. Seuls `GET /api/v1/health` et
+`GET /api/v1/readiness` répondent sans capacité. La capacité change à chaque démarrage : relisez le fichier après un
+redémarrage, ne le copiez pas, ne la passez pas sur une ligne de commande. Un processus du même compte, ou un
+administrateur, peut lire le fichier comme vous : la frontière est le compte, comme pour la base de données. Voir
+`SECURITY.md`, section « Local API ».
 
 Surfaces M18 :
 

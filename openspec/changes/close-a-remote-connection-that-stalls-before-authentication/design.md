@@ -106,7 +106,11 @@ large devant une poignée TLS normale. Retour arrière : retirer les propriété
 ## Décisions
 
 ### D1 : mécanisme de la borne avant requête
-- **Nature** : [QUESTION] — décision du mainteneur
+- **Nature** : [DÉCISION] — retenue par le mainteneur : option A, et le proxy ou terminateur TLS recommandé dans la
+  documentation. Valeurs : 20 secondes avant la requête (`MorpheusRemoteHttpServer.PRE_REQUEST_TIMEOUT`), quatre
+  connexions par requête concurrente admise (`OPEN_CONNECTIONS_PER_CONCURRENT_REQUEST`). Les propriétés sont posées par
+  `RemoteServerPreAuthenticationBounds` (CLI) sur le `Properties` du processus, avant le premier serveur, et relues ;
+  ADR-0170 proposé.
 - **Exigences servies** : `remote-pre-authentication-bounds` › A connection that stalls before its request is read is closed in bounded time ; › The number of open connections of the remote server is bounded
 - **Options** :
   - **A. Propriétés de `jdk.httpserver` posées par MORPHEUS** : `jdk.httpserver.maxConnections` (propriété documentée du

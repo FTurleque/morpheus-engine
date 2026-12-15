@@ -106,6 +106,39 @@ créneau à temps reçoit `504 RESPONSE_BUDGET_WRITE_TIMEOUT`, dont le résultat
 interne n'est pas relayée, et le client relit l'état avant de rejouer, comme pour `UPSTREAM_WRITE_TIMEOUT`. La réponse
 à une écriture commence donc au plus tard 300 secondes après son envoi et se termine au plus tard 420 secondes après.
 
+### Serveur distant : le fichier d'identités et le keystore ne doivent être inscriptibles par aucun autre compte
+
+Le serveur distant refuse de démarrer, et cesse d'authentifier après un rechargement, quand le fichier d'identités ou
+le keystore TLS peut être écrit par un autre compte que le sien : droit d'écriture du groupe ou des autres, ou entrée
+d'ACL qui l'accorde à un autre compte. Le message nomme le fichier. Un déploiement qui provisionnait ces fichiers avec un
+groupe inscriptible doit rétablir `rw-------` ou une ACL réservée au propriétaire ; le serveur ne corrige jamais les
+droits lui-même. Voir le guide du serveur d'équipe.
+
+### Serveur distant : une connexion qui s'arrête avant sa requête est fermée
+
+`morpheus api --remote` borne désormais une connexion qui n'a pas fini sa poignée TLS ou ses en-têtes : elle est fermée au
+bout de 20 secondes, et le serveur tient au plus quatre fois `--max-concurrent` connexions ouvertes. Une option `-D` qui
+desserre une de ces bornes est refusée par un message qui nomme la propriété. Les bornes valent pour le processus, pas
+par adresse : placez un terminateur TLS ou un reverse proxy devant un serveur exposé. Voir le guide du serveur d'équipe.
+
+### Serveur distant : le journal d'accès tient deux fichiers
+
+Le journal d'accès s'écrit désormais dans deux fichiers à côté du fichier d'identités : `morpheus-remote-access-writes.jsonl`
+pour les requêtes qui modifient quelque chose et que leur principal avait le droit de faire, `morpheus-remote-access.jsonl`
+pour le reste, refus de rôle compris. Chacun a sa rotation et ses bornes : un principal en lecture seule ne peut plus
+faire tourner le fichier des écritures par un flot de lectures. Les deux fichiers sont à collecter ; un fichier des
+écritures inécrivable refuse toujours les écritures par `503 ACCESS_JOURNAL_UNAVAILABLE`. Voir le guide du serveur
+d'équipe et `SECURITY.md`.
+
+### API locale : une capacité par démarrage est exigée sur toute route sauf les sondes
+
+`morpheus api` n'écoute plus pour tous les comptes de la machine. À chaque démarrage il écrit une capacité dans le
+fichier `local-api-capability` du répertoire de données, lisible par le seul propriétaire, et refuse par `401
+LOCAL_CAPABILITY_REQUIRED` toute requête qui ne la porte pas dans l'en-tête `X-Morpheus-Local-Capability`. Seuls
+`GET /api/v1/health` et `GET /api/v1/readiness` répondent sans elle. Un script, un outil d'éditeur ou une commande
+`curl` qui appelait l'API locale doit lire ce fichier avant chaque appel ; le serveur ne démarre pas s'il ne peut pas
+l'écrire. Voir le guide de `morpheus api` et `SECURITY.md`.
+
 ## Corrections
 
 ### Installation Windows : l'intégration Claude Code est configurée

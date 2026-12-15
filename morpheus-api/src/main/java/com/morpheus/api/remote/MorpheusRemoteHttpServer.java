@@ -45,6 +45,13 @@ import java.util.concurrent.TimeUnit;
 public final class MorpheusRemoteHttpServer implements AutoCloseable {
     public static final int DEFAULT_MAX_CONCURRENT_REQUESTS = 64;
     public static final int MAX_CONCURRENT_REQUESTS = 512;
+    /**
+     * The time a connection has, counted from its acceptance, to finish its TLS handshake and send the headers of its
+     * request, and to stay idle between two requests. The launch of the remote mode hands it to {@code jdk.httpserver}.
+     */
+    public static final Duration PRE_REQUEST_TIMEOUT = Duration.ofSeconds(20);
+    /** Open connections allowed per concurrent request, those still holding no request included. */
+    public static final int OPEN_CONNECTIONS_PER_CONCURRENT_REQUEST = 4;
     static final int MAX_PROXY_RESPONSE_BYTES = 16 * 1024 * 1024;
     static final int MAX_PROXY_IN_FLIGHT_BYTES = 128 * 1024 * 1024;
     static final int MAX_KEYSTORE_BYTES = 4 * 1024 * 1024;
@@ -130,6 +137,15 @@ public final class MorpheusRemoteHttpServer implements AutoCloseable {
                 localServer.port(), providerPluginDirectory, allowedWorkspaceRoots);
         this.proxyTransport = new MorpheusRemoteProxyTransport(
                 internalCapability, runtime, MAX_PROXY_RESPONSE_BYTES, MAX_PROXY_RESPONSE_SLOTS, boundedResponses);
+    }
+
+    /** The number of connections the server holds open at once, authenticated or not, for a concurrent-request cap. */
+    public static int maxOpenConnections(int maxConcurrentRequests) {
+        if (maxConcurrentRequests < 1 || maxConcurrentRequests > MAX_CONCURRENT_REQUESTS) {
+            throw new IllegalArgumentException(
+                    "maxConcurrentRequests must be between 1 and " + MAX_CONCURRENT_REQUESTS);
+        }
+        return maxConcurrentRequests * OPEN_CONNECTIONS_PER_CONCURRENT_REQUEST;
     }
 
     public static MorpheusRemoteHttpServer start(

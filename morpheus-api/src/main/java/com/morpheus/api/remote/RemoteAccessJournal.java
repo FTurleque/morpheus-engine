@@ -31,38 +31,52 @@ import java.util.Objects;
  * written only afterwards would be missing for exactly the request that brought the server down. If that first record
  * cannot be written the request is refused. A request that changes nothing is served either way. Every record that cannot be written is
  * counted ({@link #LOST}).</p>
+ *
+ * <p>Two files keep two retentions. The records of a request its principal was allowed to make and that changes
+ * something, both phases, go to {@link #WRITES_FILE_NAME}; everything else - reads, and requests refused for want of a
+ * role - goes to {@link #FILE_NAME}. Each rotates within its own bound, so no volume of reads, and no volume of requests
+ * a principal was refused, removes the record of a write. A principal allowed to write can still rotate the retention of
+ * writes by writing, and each of those writes is attributed to it.</p>
  */
 final class RemoteAccessJournal {
     static final String FILE_NAME = "morpheus-remote-access.jsonl";
+    static final String WRITES_FILE_NAME = "morpheus-remote-access-writes.jsonl";
     static final String REFUSAL = "ACCESS_JOURNAL_UNAVAILABLE";
     static final String LOST = "remote.access.journal.lost";
     static final long MAX_FILE_BYTES = 4L * 1024 * 1024;
     static final int KEPT_GENERATIONS = 4;
 
-    private final RotatingOperationalLogFile file;
+    private final RotatingOperationalLogFile reads;
+    private final RotatingOperationalLogFile writes;
     private final OperationalMetrics metrics;
 
-    private RemoteAccessJournal(RotatingOperationalLogFile file, OperationalMetrics metrics) {
-        this.file = file;
+    private RemoteAccessJournal(
+            RotatingOperationalLogFile reads, RotatingOperationalLogFile writes, OperationalMetrics metrics) {
+        this.reads = reads;
+        this.writes = writes;
         this.metrics = metrics;
     }
 
     /**
-     * Opens the journal in the directory of the identity file, as a file of its own.
+     * Opens the journal in the directory of the identity file, as two files of its own.
      *
-     * @throws IllegalStateException starting with {@link #REFUSAL} when it cannot be written there: a remote server
+     * @throws IllegalStateException starting with {@link #REFUSAL} when either cannot be written there: a remote server
      *         does not start without the record of what it will be asked to do
      */
     static RemoteAccessJournal beside(Path identityFile, OperationalMetrics metrics) {
-        return open(identityFile.toAbsolutePath().normalize().resolveSibling(FILE_NAME),
+        Path identityFileInPlace = identityFile.toAbsolutePath().normalize();
+        return open(identityFileInPlace.resolveSibling(FILE_NAME), identityFileInPlace.resolveSibling(WRITES_FILE_NAME),
                 MAX_FILE_BYTES, KEPT_GENERATIONS, metrics);
     }
 
-    static RemoteAccessJournal open(Path file, long maxFileBytes, int keptGenerations, OperationalMetrics metrics) {
+    static RemoteAccessJournal open(
+            Path readsFile, Path writesFile, long maxFileBytes, int keptGenerations, OperationalMetrics metrics) {
         Objects.requireNonNull(metrics, "metrics");
         try {
             return new RemoteAccessJournal(
-                    RotatingOperationalLogFile.openFile(file, maxFileBytes, keptGenerations, metrics), metrics);
+                    RotatingOperationalLogFile.openFile(readsFile, maxFileBytes, keptGenerations, metrics),
+                    RotatingOperationalLogFile.openFile(writesFile, maxFileBytes, keptGenerations, metrics),
+                    metrics);
         } catch (IOException unusable) {
             throw new IllegalStateException(REFUSAL + ": the remote access journal cannot be written beside the "
                     + "identity file (" + unusable.getClass().getSimpleName() + "); the directory must exist and be "
@@ -78,7 +92,7 @@ final class RemoteAccessJournal {
      * @return false when the request changes something and its record could not be written
      */
     boolean accepted(Request request) {
-        if (!MorpheusRemoteHttpServer.usesPrivilegedConcurrency(request.method(), request.required())) {
+        if (!changesSomething(request)) {
             return true;
         }
         return tryWrite(request, "accepted", OperationalEventLevel.INFO, Map.of());
@@ -92,6 +106,15 @@ final class RemoteAccessJournal {
                 Map.of("status", status < 0 ? "unsent" : Integer.toString(status)));
     }
 
+    private static boolean changesSomething(Request request) {
+        return MorpheusRemoteHttpServer.usesPrivilegedConcurrency(request.method(), request.required());
+    }
+
+    /** The retention of a request the principal was allowed to make and that changes something; every other goes to the reads. */
+    private RotatingOperationalLogFile retentionOf(Request request) {
+        return changesSomething(request) && request.held().allows(request.required()) ? writes : reads;
+    }
+
     private boolean tryWrite(Request request, String phase, OperationalEventLevel level, Map<String, String> more) {
         Map<String, String> record = new LinkedHashMap<>(more);
         record.put("phase", phase);
@@ -102,7 +125,7 @@ final class RemoteAccessJournal {
         record.put("method", request.method());
         record.put("route", request.template());
         try {
-            file.write(new OperationalEvent(Instant.now(), level, OperationalEventCode.REMOTE_ACCESS, record));
+            retentionOf(request).write(new OperationalEvent(Instant.now(), level, OperationalEventCode.REMOTE_ACCESS, record));
             return true;
         } catch (IOException lost) {
             metrics.increment(LOST);

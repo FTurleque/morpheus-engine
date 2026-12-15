@@ -89,6 +89,8 @@ GET /api/v1/metrics
 GET /api/v1/version
 ```
 
+Le serveur local exige la capacité du processus (en-tête `X-Morpheus-Local-Capability`, valeur lue dans le fichier `local-api-capability` du répertoire de données) sur toute route sauf `health` et `readiness` : voir [`specifications/local-api-trust-boundary.md`](specifications/local-api-trust-boundary.md). `metrics` et `version` la demandent.
+
 `health` prouve seulement la liveness. `readiness` sonde réellement SQLite et répond HTTP `503` avec `NOT_READY` si cette dépendance locale est indisponible. `metrics` expose uniquement des compteurs et agrégats de durée process-local, sans télémétrie réseau obligatoire.
 
 ## 5. Projets et synchronisation

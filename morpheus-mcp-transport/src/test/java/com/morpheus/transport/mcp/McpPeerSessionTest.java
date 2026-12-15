@@ -46,11 +46,17 @@ class McpPeerSessionTest {
     private final McpPeerSession.Observers observers = new McpPeerSession.Observers(
             shutdownFailures::add, residues::add, processTreeFailures::add);
 
+    /** A session whose peer has a place to spare: these tests judge the life cycle, not the admission. */
+    private static McpPeerSession open(McpPeerSession.Peer peer, McpPeerSession.Launch launch,
+            McpPeerSession.Observers observers) {
+        return McpPeerSession.open(peer, launch, observers, new McpPeerAdmission(1).admit(peer));
+    }
+
     @Test
     void aSessionCallsAToolAndDeletesItsVerifiedCopyWhenItCloses() throws IOException {
         Path copy = Files.writeString(temporaryDirectory.resolve("peer.jar"), "verified copy");
 
-        try (McpPeerSession session = McpPeerSession.open(PEER, launch(OPERATION_DEADLINE, Optional.of(copy)),
+        try (McpPeerSession session = open(PEER, launch(OPERATION_DEADLINE, Optional.of(copy)),
                 observers)) {
             assertEquals("hello", session.call(FixtureSessionMcpPeer.TOOL_ECHO, Map.of("value", "hello")));
             assertTrue(Files.exists(copy), "the copy is the peer's for as long as the session is open");
@@ -65,7 +71,7 @@ class McpPeerSessionTest {
     void aPeerWithoutARequiredToolIsRefusedInThePeersTypeAndItsCopyIsDeleted() throws IOException {
         Path copy = Files.writeString(temporaryDirectory.resolve("peer.jar"), "verified copy");
 
-        PeerFailure failure = assertThrows(PeerFailure.class, () -> McpPeerSession.open(
+        PeerFailure failure = assertThrows(PeerFailure.class, () -> open(
                 PEER, launch(OPERATION_DEADLINE, Optional.of(copy), "-Dfixture.echoOnly=true"), observers));
 
         assertEquals("FIXTURE MCP server is incompatible; required tools missing: "
@@ -80,7 +86,7 @@ class McpPeerSessionTest {
                 new McpPeerLaunch("morpheus-command-that-does-not-exist-20261106", List.of(), Map.of()),
                 REQUEST_TIMEOUT, OPERATION_DEADLINE, Optional.of(copy));
 
-        PeerFailure failure = assertThrows(PeerFailure.class, () -> McpPeerSession.open(PEER, launch, observers));
+        PeerFailure failure = assertThrows(PeerFailure.class, () -> open(PEER, launch, observers));
 
         assertEquals("cannot start or initialize FIXTURE MCP server", failure.getMessage());
         assertFalse(Files.exists(copy));
@@ -94,7 +100,7 @@ class McpPeerSessionTest {
                     throw new PeerTypeError("the peer's exception type cannot be built: " + message);
                 });
 
-        PeerTypeError failure = assertThrows(PeerTypeError.class, () -> McpPeerSession.open(
+        PeerTypeError failure = assertThrows(PeerTypeError.class, () -> open(
                 unbuildable, launch(OPERATION_DEADLINE, Optional.of(copy), "-Dfixture.echoOnly=true"), observers));
 
         assertTrue(failure.getMessage().startsWith(
@@ -107,7 +113,7 @@ class McpPeerSessionTest {
         Path copy = Files.writeString(temporaryDirectory.resolve("peer.jar"), "verified copy");
 
         IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
-                () -> McpPeerSession.open(PEER, launch(Duration.ZERO, Optional.of(copy)), observers));
+                () -> open(PEER, launch(Duration.ZERO, Optional.of(copy)), observers));
 
         assertEquals("peer operation deadline must be positive", failure.getMessage());
         assertFalse(Files.exists(copy), "the copy is deleted although the session never armed its deadline");
@@ -125,7 +131,7 @@ class McpPeerSessionTest {
                     return new PeerFailure(message, cause);
                 });
 
-        try (McpPeerSession session = McpPeerSession.open(
+        try (McpPeerSession session = open(
                 failingOnRefusal, launch(OPERATION_DEADLINE, Optional.of(copy)), observers)) {
             PeerTypeError failure = assertThrows(PeerTypeError.class,
                     () -> session.call(FixtureSessionMcpPeer.TOOL_ERROR, Map.of()));
@@ -141,7 +147,7 @@ class McpPeerSessionTest {
 
     @Test
     void anErrorResultAnEmptyPayloadAndMoreThanOneContentAreRefusedWithTheirMessage() {
-        try (McpPeerSession session = McpPeerSession.open(PEER, launch(OPERATION_DEADLINE, Optional.empty()),
+        try (McpPeerSession session = open(PEER, launch(OPERATION_DEADLINE, Optional.empty()),
                 observers)) {
             assertEquals("FIXTURE tool failed: session_error: the peer refused", assertThrows(PeerFailure.class,
                     () -> session.call(FixtureSessionMcpPeer.TOOL_ERROR, Map.of())).getMessage());
@@ -155,7 +161,7 @@ class McpPeerSessionTest {
 
     @Test
     void anOperationPastItsDeadlineEndsWithTheDeadlineInThePeersType() {
-        try (McpPeerSession session = McpPeerSession.open(PEER, launch(Duration.ofSeconds(8), Optional.empty()),
+        try (McpPeerSession session = open(PEER, launch(Duration.ofSeconds(8), Optional.empty()),
                 observers)) {
             PeerFailure failure = assertThrows(PeerFailure.class,
                     () -> session.call(FixtureSessionMcpPeer.TOOL_SLOW, Map.of()));

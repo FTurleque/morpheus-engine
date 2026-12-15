@@ -89,9 +89,11 @@ class RemoteSuppressedFailureCountersServedTest {
 
             // The outcome of a request is journalled after its exchange is closed; leaving before the four records
             // are written lets the journal recreate its file under the temporary directory being deleted.
-            Path journal = temporaryDirectory.resolve(RemoteAccessJournal.FILE_NAME);
+            Path reads = temporaryDirectory.resolve(RemoteAccessJournal.FILE_NAME);
+            Path writes = temporaryDirectory.resolve(RemoteAccessJournal.WRITES_FILE_NAME);
             BoundedWait.until("the four requests journalled", Duration.ofSeconds(10), BoundedWait.LOCAL_COUNTER_POLL,
-                    () -> completedRecords(journal) == 4, () -> completedRecords(journal) + " completed records");
+                    () -> completedRecords(reads) + completedRecords(writes) == 4,
+                    () -> completedRecords(reads) + completedRecords(writes) + " completed records");
         }
     }
 

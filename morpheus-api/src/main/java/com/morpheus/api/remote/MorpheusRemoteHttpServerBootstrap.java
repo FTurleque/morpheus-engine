@@ -35,6 +35,8 @@ import java.util.concurrent.Executors;
 
 /** Owns remote HTTPS runtime bootstrap while {@link MorpheusRemoteHttpServer} keeps request policy and proxying. */
 final class MorpheusRemoteHttpServerBootstrap {
+    static final String KEYSTORE_FOREIGN_WRITER_REFUSAL = "remote TLS keystore must be owned by the account running "
+            + "MORPHEUS and writable by no other account: restore owner-only permissions (rw-------)";
 
     private MorpheusRemoteHttpServerBootstrap() {
     }
@@ -161,6 +163,7 @@ final class MorpheusRemoteHttpServerBootstrap {
                 throw new IllegalArgumentException("remote TLS keystore must have a parent directory");
             }
             new LocalWritePermissionHardener().requireWriteProtectedDirectory(parent);
+            requireNoForeignWriter(path);
             encoded = SafeWorkspaceFileResolver.rootedAt(parent)
                     .readBytes(path.getFileName(), MorpheusRemoteHttpServer.MAX_KEYSTORE_BYTES);
 
@@ -180,6 +183,14 @@ final class MorpheusRemoteHttpServerBootstrap {
                 java.util.Arrays.fill(encoded, (byte) 0);
             }
             java.util.Arrays.fill(password, '\0');
+        }
+    }
+
+    private static void requireNoForeignWriter(Path keyStore) {
+        try {
+            new LocalWritePermissionHardener().requireWriteProtectedFile(keyStore);
+        } catch (LocalWritePermissionHardener.LocalWritePermissionException failure) {
+            throw new IllegalArgumentException(KEYSTORE_FOREIGN_WRITER_REFUSAL, failure);
         }
     }
 

@@ -100,7 +100,9 @@ class CliOptionValueHasOneBlankDefinitionTest {
             "MorpheusPortfolioCli.java#providers", new OtherQuestion(1,
                     "open residual: an element of --providers; a list made of separators is dropped (ADR-0130)"),
             "MorpheusReasoningCli.java#parseAssignments", new OtherQuestion(1,
-                    "open residual: the optional provenance field of an --evidence value, not the value"));
+                    "open residual: the optional provenance field of an --evidence value, not the value"),
+            "RemoteServerPreAuthenticationBounds.java#putInPlace", new OtherQuestion(1,
+                    "a JVM system property of jdk.httpserver: empty means unset, and the value is then refused by name"));
 
     private static final String TRIMMING = "(?:trim|strip|stripLeading|stripTrailing)";
     private static final Pattern BLANK_TEST = Pattern.compile(

@@ -1,6 +1,7 @@
 package com.morpheus.integration.nexus;
 
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.transport.mcp.McpPeerAdmission;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -77,7 +78,8 @@ class NexusIntegrationSettingsTest {
 
         NexusIntegrationException failure = assertThrows(
                 NexusIntegrationException.class,
-                () -> new NexusMcpContextGateway(settings, OperationalRecorder.noop()));
+                () -> new NexusMcpContextGateway(
+                        settings, OperationalRecorder.noop(), new McpPeerAdmission(1)));
 
         assertFalse(failure.getMessage().contains("integrity verification"), failure.getMessage());
         assertTrue(failure.getMessage().startsWith("cannot start or initialize NEXUS MCP server")
@@ -102,7 +104,8 @@ class NexusIntegrationSettingsTest {
         Files.writeString(jar, "substituted-content");
         NexusIntegrationException failure = assertThrows(
                 NexusIntegrationException.class,
-                () -> new NexusMcpContextGateway(settings, OperationalRecorder.noop()));
+                () -> new NexusMcpContextGateway(
+                        settings, OperationalRecorder.noop(), new McpPeerAdmission(1)));
         assertTrue(failure.getMessage().contains("immediately before launch"));
     }
 

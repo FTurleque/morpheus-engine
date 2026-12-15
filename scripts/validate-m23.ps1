@@ -83,7 +83,8 @@ function Assert-PackagedPortfolio([string]$Launcher) {
                 throw "Packaged API exited before M23 portfolio checks: $diagnostic"
             }
             try {
-                $response = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/portfolios/$portfolioId" -UseBasicParsing -TimeoutSec 2
+                $capabilityHeaders = @{ 'X-Morpheus-Local-Capability' = (Get-Content -LiteralPath (Join-Path $data 'local-api-capability') -Raw).Trim() }
+                $response = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/portfolios/$portfolioId" -Headers $capabilityHeaders -UseBasicParsing -TimeoutSec 2
                 if ($response.StatusCode -eq 200 -and $response.Content -match [regex]::Escape($projectId)) {
                     Write-Host "Packaged HTTP portfolio overview: PASS (http://127.0.0.1:$port/api/v1/portfolios/$portfolioId)"
                     return

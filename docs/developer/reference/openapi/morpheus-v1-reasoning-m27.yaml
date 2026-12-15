@@ -7,6 +7,8 @@ info:
     inferences, heuristics and suggestions. No route mutates specification truth.
 servers:
   - url: http://127.0.0.1:8765/api/v1
+security:
+  - LocalCapability: []
 paths:
   /reasoning/adapters:
     get:
@@ -42,6 +44,14 @@ paths:
         '400':
           description: Strict schema, evidence, confidence or adapter validation failure
 components:
+  securitySchemes:
+    LocalCapability:
+      type: apiKey
+      in: header
+      name: X-Morpheus-Local-Capability
+      description: >-
+        Capability of the running local server, written at every start to the file local-api-capability of the data
+        directory; a request without it is refused with 401 LOCAL_CAPABILITY_REQUIRED (see morpheus-v1.yaml).
   schemas:
     AdapterDescriptor:
       type: object
