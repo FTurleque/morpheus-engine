@@ -46,6 +46,7 @@ public final class PeerOperationDeadline implements AutoCloseable {
             try {
                 Thread.sleep(deadline);
             } catch (InterruptedException disarmed) {
+                Thread.currentThread().interrupt();
                 return;
             }
             if (state.compareAndSet(State.ARMED, State.EXPIRED)) {

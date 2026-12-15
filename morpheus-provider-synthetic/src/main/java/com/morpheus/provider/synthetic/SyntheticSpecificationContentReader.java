@@ -499,7 +499,7 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
     private static String persistedScenarioKey(String title) {
         return title.toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", "-")
-                .replaceAll("^-|-$", "");
+                .replaceAll("(?:^-)|(?:-$)", "");
     }
 
     private Map<String, Object> object(Map<String, Object> source, String key) {

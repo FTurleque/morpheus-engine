@@ -1,6 +1,6 @@
 # Rapport lu et hôte du jeton du classificateur Sonar (`sonar-quality-gate-classification`)
 
-Spec de référence : [`openspec/changes/send-the-sonar-token-only-to-the-configured-host/specs/sonar-quality-gate-classification/spec.md`](../../../openspec/changes/send-the-sonar-token-only-to-the-configured-host/specs/sonar-quality-gate-classification/spec.md)
+Spec de référence : [`openspec/specs/sonar-quality-gate-classification/spec.md`](../../../openspec/specs/sonar-quality-gate-classification/spec.md)
 · Relevé du 2026-12-15 sur `6d062450`.
 
 ## Objet et périmètre

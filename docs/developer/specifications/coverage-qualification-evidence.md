@@ -199,7 +199,7 @@ Archives : `2026-10-21-keep-the-evidence-a-coverage-cap-was-qualified-on` et
 | R7 | Un module stable | — | `#aStableModuleIsSizedAgainstItsShareOfTheReferenceSpreadNeverAgainstZero` |
 | R7 | Un petit module stable | — | `#aSmallStableModuleKeepsAMarginOfThreeUnitsAndARefusalNamesItsShare` |
 | R7 | Les plafonds et les ratchets ne changent pas de marge | — | `#everyCoverageRatchetKeepsThreeTimesTheSpreadUnderTheLowestKeptMeasurement` |
-| R8 | Un résumé du crédit emprunté d'une autre tête que les échelles | — | `#borrowedEvidenceAtAnotherHeadThanTheScalesIsRefusedAndNamesBothHeads` ; dépôt réel : **preuve manquante** |
+| R8 | Un résumé du crédit emprunté d'une autre tête que les échelles | — | `#borrowedEvidenceAtAnotherHeadThanTheScalesIsRefusedAndNamesBothHeads` ; dépôt réel : `#theBorrowedCreditIsQualifiedOnKeptEvidenceAtTheHeadOfBothScales` |
 
 Contrôles du test hors scénarios de la spec : `#aSummaryWhoseRatioDisagreesWithItsCountsIsRefused`,
 `#aFileKeptOutsideTheManifestAndAManifestedFileThatIsAbsentAreRefused`, `#anEmptyEvidenceDirectoryIsRefusedBecauseTheCapsRestOnNothing`,

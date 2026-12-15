@@ -288,7 +288,7 @@ try {
     }
     $script:ValidationSha = (git rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve git HEAD' }
-    $branch = (git branch --show-current).Trim()
+    $branch = "$(git branch --show-current)".Trim()
     $status = @(git status --porcelain)
     Write-Host ('Workspace: ' + $repoRoot)
     Write-Host ('Branch:    ' + $branch)
