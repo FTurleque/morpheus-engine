@@ -35,6 +35,7 @@ import com.morpheus.cli.launch.ApiLaunchOptions;
 import com.morpheus.cli.launch.CliProjectWriteCapabilityResolver;
 import com.morpheus.cli.launch.McpLaunchOptions;
 import com.morpheus.cli.launch.RemoteApiLaunchOptions;
+import com.morpheus.cli.launch.RemoteServerPreAuthenticationBounds;
 import com.morpheus.integration.minos.MinosIntegrationRuntime;
 import com.morpheus.integration.nexus.NexusIntegrationRuntime;
 import com.morpheus.mcp.server.MorpheusMcpServer;
@@ -170,7 +171,7 @@ public final class MorpheusMain {
                 new CliCapability(MorpheusProductCli::handles,
                         () -> new MorpheusProductCli(runtime.recorder()).run(args, out, err)),
                 new CliCapability(MorpheusServerCli::handles,
-                        () -> new MorpheusServerCli().run(args, out, err, environment, properties)),
+                        () -> new MorpheusServerCli(runtime.recorder()).run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusPolicyCli::handles,
                         () -> new MorpheusPolicyCli(runtime.recorder()).run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusQueryCli::handles,
@@ -207,7 +208,7 @@ public final class MorpheusMain {
                 new CliCapability(MorpheusQualityCli::handles,
                         () -> new MorpheusQualityCli(runtime.recorder()).run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusPathsCli::handles,
-                        () -> new MorpheusPathsCli().run(args, out, err, environment, properties)),
+                        () -> new MorpheusPathsCli(runtime.recorder()).run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusSyncStatusCli::handles,
                         () -> new MorpheusSyncStatusCli(runtime.recorder())
                                 .run(args, out, err, environment, properties)),
@@ -218,7 +219,7 @@ public final class MorpheusMain {
                                 .run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusProjectCli::handles,
                         () -> new MorpheusProjectCli(runtime.recorder()).run(args, out, err, environment, properties)));
-        IntSupplier claimant = () -> new MorpheusCli().run(args, out, err, environment, properties);
+        IntSupplier claimant = () -> new MorpheusCli(runtime).run(args, out, err, environment, properties);
         for (CliCapability capability : capabilities) {
             if (capability.claims().test(args)) {
                 claimant = capability.runner();
@@ -378,7 +379,7 @@ public final class MorpheusMain {
             ApiLaunchOptions options = ApiLaunchOptions.parse(args, environment, properties);
             MinosIntegrationRuntime minos = MinosIntegrationRuntime.resolve(environment, properties, runtime.recorder());
             NexusIntegrationRuntime nexus = NexusIntegrationRuntime.resolve(environment, properties, runtime.recorder());
-            try (MorpheusHttpServer server = MorpheusHttpServer.start(
+            try (MorpheusHttpServer server = MorpheusHttpServer.startForLocalClients(
                     options.layout().databasePath(),
                     options.host(),
                     options.port(),
@@ -386,6 +387,7 @@ public final class MorpheusMain {
                     minos,
                     nexus,
                     new CliProjectWriteCapabilityResolver(options.layout().databasePath()),
+                    options.layout().dataDirectory().resolve(MorpheusHttpServer.LOCAL_CAPABILITY_FILE_NAME),
                     runtime)) {
                 err.println("MORPHEUS API listening on " + server.baseUri());
                 return waitUntilInterrupted();
@@ -406,6 +408,7 @@ public final class MorpheusMain {
             Properties properties) {
         try {
             RemoteApiLaunchOptions options = RemoteApiLaunchOptions.parse(args, environment, properties);
+            RemoteServerPreAuthenticationBounds.putInPlace(properties, options.maxConcurrentRequests());
             MinosIntegrationRuntime minos = MinosIntegrationRuntime.resolve(environment, properties, runtime.recorder());
             NexusIntegrationRuntime nexus = NexusIntegrationRuntime.resolve(environment, properties, runtime.recorder());
             try (MorpheusRemoteHttpServer server = startRemoteServer(options, minos, nexus, runtime)) {

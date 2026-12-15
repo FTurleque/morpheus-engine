@@ -2,9 +2,9 @@
 
 ## 1. Décision du mainteneur
 
-- [ ] 1.1 Trancher D1 (budgets nocturnes M19 recommandés, ou seuls tests de comptage) — vérification : décision écrite
+- [x] 1.1 Trancher D1 (budgets nocturnes M19 recommandés, ou seuls tests de comptage) — vérification : décision écrite
   dans la PR ; si B, réécrire la proposition et les specs avant toute autre tâche.
-- [ ] 1.2 Fixer les quatre bornes (D2) et la taille de la fixture de portfolio (D4), d'après l'usage — vérification :
+- [x] 1.2 Fixer les quatre bornes (D2) et la taille de la fixture de portfolio (D4), d'après l'usage — vérification :
   valeurs et raisons écrites par le mainteneur dans la PR, avant toute mesure.
 
 ## 2. Déclarer avant de mesurer
@@ -17,13 +17,13 @@
 
 ## 3. Les gates
 
-- [ ] 3.1 Mesure de l'état d'orchestration et du rapport qualité sur le snapshot du profil (D3), avec garde de fixture
+- [x] 3.1 Mesure de l'état d'orchestration et du rapport qualité sur le snapshot du profil (D3), avec garde de fixture
   — exigence : `performance-budget-coverage` › Chacun des quatre budgets est mesuré sur une fixture qui tient les
   lignes avec lesquelles son coût croît ; vérification : vider une liste de la fixture fait échouer la garde avant la
   mesure, puis restaurer ; trace dans la PR.
-- [ ] 3.2 Mesure de l'évaluation d'un pack au nombre maximal de règles, dans une base à elle (D3), avec garde —
+- [x] 3.2 Mesure de l'évaluation d'un pack au nombre maximal de règles, dans une base à elle (D3), avec garde —
   exigence : idem ; vérification : un pack d'une règle de moins fait échouer la garde, puis restaurer.
-- [ ] 3.3 Mesure d'une page de références d'un portfolio au-delà de la première page, dans une base à elle (D3, D4),
+- [x] 3.3 Mesure d'une page de références d'un portfolio au-delà de la première page, dans une base à elle (D3, D4),
   avec garde ; si une classe de gate est ajoutée, la nommer dans le `-Dtest=` de `scripts/validate-m19.ps1` **et** de
   `scripts/validate-m19.sh` — exigence : idem ; vérification :
   `./mvnw test -pl morpheus-architecture-tests -Dtest=GateReachabilityArchitectureTest` vert ; scripts `.ps1` restés en
@@ -39,16 +39,16 @@
 
 ## 4. Documentation durable
 
-- [ ] 4.1 Créer `docs/developer/specifications/performance-budget-coverage.md` selon le gabarit de
+- [x] 4.1 Créer `docs/developer/specifications/performance-budget-coverage.md` selon le gabarit de
   `docs/developer/specifications/README.md` (comportement, diagramme d'ordre de design.md, écarts, traçabilité), l'ajouter
   à l'index de ce README et compléter le `Purpose` de la spec principale par le renvoi à la page — vérification :
   `RepositoryDocumentationCoherenceTest` vert (aucun lien cassé).
 
 ## 5. Vérification d'ensemble
 
-- [ ] 5.1 Lancer `openspec validate budget-orchestration-quality-policy-and-portfolio-reads --strict` — vérification :
+- [x] 5.1 Lancer `openspec validate budget-orchestration-quality-policy-and-portfolio-reads --strict` — vérification :
   aucun avertissement.
-- [ ] 5.2 Compléter la matrice de traçabilité de la page durable (exigence → scénario → D1 à D4 ou diagramme → tâche →
+- [x] 5.2 Compléter la matrice de traçabilité de la page durable (exigence → scénario → D1 à D4 ou diagramme → tâche →
   preuve) — vérification : chaque exigence a une preuve existante ou est marquée « preuve manquante ».
 - [ ] 5.3 Lancer `./mvnw test -pl morpheus-architecture-tests` et `scripts\validate.cmd m19` — vérification : 0 échec,
   verdict `PASS` ou budget manqué consigné comme mesure du code non corrigé.

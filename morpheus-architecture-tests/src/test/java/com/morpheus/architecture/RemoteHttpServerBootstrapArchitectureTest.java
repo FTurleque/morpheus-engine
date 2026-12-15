@@ -112,6 +112,24 @@ class RemoteHttpServerBootstrapArchitectureTest {
     }
 
     /**
+     * {@code jdk.httpserver} reads its limits once, when its first server starts, and the remote launch starts a local
+     * server before the HTTPS one: the bounds on a connection that has not sent its request are therefore put in place
+     * by the launch, before it starts anything, and a launch that starts a server first serves without them.
+     *
+     * <p>The intention is textual: which statement runs first is wiring, which no rule on the bytecode reads.</p>
+     */
+    @Test
+    void theRemoteLaunchPutsThePreAuthenticationBoundsInPlaceBeforeItStartsAnyServer() throws IOException {
+        String main = Files.readString(ProductionSources.mainSource("morpheus-cli", "MorpheusMain"));
+        String launch = main.substring(main.indexOf("static int runRemoteApi("));
+
+        int bounds = launch.indexOf("RemoteServerPreAuthenticationBounds.putInPlace(properties, options.maxConcurrentRequests());");
+        int firstServer = launch.indexOf("startRemoteServer(options");
+        assertTrue(bounds > 0, "the remote launch must put the pre-authentication bounds in place");
+        assertTrue(firstServer > bounds, "the bounds must be in place before the first server of the process starts");
+    }
+
+    /**
      * {@code MorpheusRemoteHttpServer} applies the request policy and leaves TLS and the hardening of its files to
      * {@code MorpheusRemoteHttpServerBootstrap}. The rule bans a dependency on any class whose simple name contains
      * {@code HttpsConfigurator}, {@code SSLContext}, {@code LocalWritePermissionHardener},

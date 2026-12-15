@@ -158,12 +158,16 @@ PY
       echo 'Packaged API exited before version check' >&2
       exit 1
     fi
-    if morpheus_python - "$PORT" "$VERSION" 2>/dev/null <<'PY'
+    if morpheus_python - "$PORT" "$VERSION" "$API_DATA/local-api-capability" 2>/dev/null <<'PY'
 import json
 import sys
 import urllib.request
-port, expected = sys.argv[1:]
-with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/version', timeout=0.5) as response:
+port, expected, capability_file = sys.argv[1:]
+with open(capability_file, encoding='utf-8') as handle:
+    capability = handle.read().strip()
+request = urllib.request.Request(
+    f'http://127.0.0.1:{port}/api/v1/version', headers={'X-Morpheus-Local-Capability': capability})
+with urllib.request.urlopen(request, timeout=0.5) as response:
     payload = json.load(response)
 assert payload['data']['version'] == expected, payload
 PY

@@ -2,6 +2,7 @@ package com.morpheus.cli.command;
 
 import com.morpheus.api.remote.MorpheusRemoteIdentityFile;
 import com.morpheus.api.remote.MorpheusRemoteRole;
+import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
 import com.morpheus.application.store.EntityNotFoundException;
 import com.morpheus.application.store.EntityStateException;
@@ -17,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
@@ -36,6 +38,12 @@ public final class MorpheusServerCli {
     private static final String MIGRATE_LEGACY_COMMAND = "server identity migrate-legacy --expires-at <ISO-8601>";
     private final CanonicalJsonSerializer serializer = new CanonicalJsonSerializer();
     private final SqliteServerMaintenance maintenance = new SqliteServerMaintenance();
+    private final OperationalRecorder recorder;
+
+    /** A failure no refusal of {@code server} classifies is counted on {@code recorder}, the one the launcher handed. */
+    public MorpheusServerCli(OperationalRecorder recorder) {
+        this.recorder = Objects.requireNonNull(recorder, "recorder");
+    }
 
     public static boolean handles(String[] args) {
         for (int index = 0; index < args.length; index++) {
@@ -90,7 +98,7 @@ public final class MorpheusServerCli {
         } catch (IllegalArgumentException failure) {
             return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.INTERNAL_ERROR, failure);
+            return CliCommandRun.internalError(args, err, recorder, failure);
         }
     }
 

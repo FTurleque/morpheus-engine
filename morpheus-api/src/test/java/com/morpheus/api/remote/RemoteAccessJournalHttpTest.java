@@ -46,20 +46,23 @@ class RemoteAccessJournalHttpTest {
         var reader = MorpheusRemoteIdentityFile.create(auth, "reader", MorpheusRemoteRole.READ);
         var writer = MorpheusRemoteIdentityFile.create(auth, "writer", MorpheusRemoteRole.WRITE);
         MorpheusRemoteIdentityFile.create(auth, "admin", MorpheusRemoteRole.ADMIN);
-        Path journal = temp.resolve(RemoteAccessJournal.FILE_NAME);
+        Path reads = temp.resolve(RemoteAccessJournal.FILE_NAME);
+        Path writes = temp.resolve(RemoteAccessJournal.WRITES_FILE_NAME);
         ProjectSpecificationId unknownProject = ProjectSpecificationId.generate();
         HttpClient client = RemoteHttpTestSupport.trustedClient(
                 RemoteHttpTestSupport.createKeyStore(temp.resolve("server.p12")));
 
         try (MorpheusRemoteHttpServer server = start(auth)) {
             URI base = URI.create("https://127.0.0.1:" + server.port());
-            assertEquals(List.of(), Files.readAllLines(journal), "the journal exists and is empty before any request");
+            assertEquals(List.of(), Files.readAllLines(reads), "the journal exists and is empty before any request");
+            assertEquals(List.of(), Files.readAllLines(writes), "the writes file exists and is empty too");
 
             assertEquals(401, send(client, base, "/api/v1/health", "GET", null, null).statusCode());
             assertEquals(401, send(client, base, "/api/v1/health", "GET", "not-a-token", null).statusCode());
             assertEquals(404, send(client, base, "/api/v1/nowhere", "GET", reader.token(), null).statusCode());
-            assertEquals(List.of(), Files.readAllLines(journal),
+            assertEquals(List.of(), Files.readAllLines(reads),
                     "a caller without a principal, or a request for no route, cannot fill the journal");
+            assertEquals(List.of(), Files.readAllLines(writes));
 
             HttpResponse<String> read = send(client, base, "/api/v1/health", "GET", reader.token(), null);
             HttpResponse<String> refused = send(client, base, "/api/v1/projects", "POST", reader.token(), "{}");
@@ -70,8 +73,16 @@ class RemoteAccessJournalHttpTest {
             assertEquals(403, refused.statusCode(), refused.body());
             assertEquals(400, written.statusCode(), written.body());
 
-            List<String> lines = linesOnceThereAre(6, journal);
-            assertEquals(6, lines.size(), lines::toString);
+            List<String> readLines = linesOnceThereAre(2, reads);
+            List<String> writeLines = linesOnceThereAre(4, writes);
+            assertEquals(2, readLines.size(), readLines::toString);
+            assertEquals(4, writeLines.size(), writeLines::toString);
+            List<String> lines = new java.util.ArrayList<>(readLines);
+            lines.addAll(writeLines);
+            assertTrue(readLines.stream().noneMatch(line -> line.contains("\"phase\":\"accepted\"")),
+                    "a read, and a request refused for want of a role, leave their one record among the reads");
+            assertTrue(writeLines.stream().noneMatch(line -> line.contains("\"principal\":\"reader\"")),
+                    "what a principal was refused is not kept with the writes");
             List<String> ofRead = recordsOf(read, lines, 1);
             assertRecord(ofRead.get(0), "completed", read, "reader", "READ", "READ", "GET", "health", "200");
             assertTrue(ofRead.get(0).contains("\"level\":\"INFO\""), ofRead.get(0));
@@ -103,7 +114,7 @@ class RemoteAccessJournalHttpTest {
         var reader = MorpheusRemoteIdentityFile.create(auth, "reader", MorpheusRemoteRole.READ);
         var writer = MorpheusRemoteIdentityFile.create(auth, "writer", MorpheusRemoteRole.WRITE);
         MorpheusRemoteIdentityFile.create(auth, "admin", MorpheusRemoteRole.ADMIN);
-        Path journal = temp.resolve(RemoteAccessJournal.FILE_NAME);
+        Path journal = temp.resolve(RemoteAccessJournal.WRITES_FILE_NAME);
         HttpClient client = RemoteHttpTestSupport.trustedClient(
                 RemoteHttpTestSupport.createKeyStore(temp.resolve("server.p12")));
 
@@ -137,7 +148,7 @@ class RemoteAccessJournalHttpTest {
         Path auth = temp.resolve("remote-auth.txt");
         var writer = MorpheusRemoteIdentityFile.create(auth, "writer", MorpheusRemoteRole.WRITE);
         var admin = MorpheusRemoteIdentityFile.create(auth, "admin", MorpheusRemoteRole.ADMIN);
-        Path journal = temp.resolve(RemoteAccessJournal.FILE_NAME);
+        Path journal = temp.resolve(RemoteAccessJournal.WRITES_FILE_NAME);
         HttpClient client = RemoteHttpTestSupport.trustedClient(
                 RemoteHttpTestSupport.createKeyStore(temp.resolve("server.p12")));
 

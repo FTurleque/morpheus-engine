@@ -76,6 +76,7 @@ class CliErrorLineTest {
                 err,
                 java.util.Map.of(),
                 new java.util.Properties(),
+                com.morpheus.application.operability.OperationalRecorder.noop(),
                 (tokens, run) -> {
                     throw CliFailure.usage(null);
                 }));

@@ -17,13 +17,14 @@ ce qui refuse une sous-commande qui en garde sa propre copie.
 
 | Alias | Exigence (titre exact) | En bref | Nature |
 |---|---|---|---|
-| R1 | Every CLI failure SHALL be reported through one error line | une ligne, un format, un écrivain, lanceurs compris ; texte = message, ou nom du type si le message est vide ; codes de sortie inchangés | `[EXIGENCE]` |
+| R1 | Every CLI failure SHALL be reported through one error line | une ligne, un format, un écrivain, lanceurs compris ; texte = message, ou nom du type si le message est vide ; écrire la ligne ne change pas le code de sortie que la commande répond | `[EXIGENCE]` |
 | R2 | The command token SHALL be read in one place | premier argument qui n'est ni une option globale ni sa valeur, lu par un seul lecteur | `[EXIGENCE]` |
 | R3 | A sub-command SHALL declare its options to one shared parser | options déclarées à `CommandOptions` ; refus nommés de l'option inconnue, répétée, sans valeur, vide | `[EXIGENCE]` |
 | R4 | The same malformed input SHALL be refused the same way by every sub-command | même refus partout, sauf différence déclarée et testée | `[EXIGENCE]` |
 | R5 | A private copy of the argument base SHALL be refused | le build refuse une copie des aides, une seconde écriture du format, un analyseur privé | `[EXIGENCE]` |
 | R6 | Aucune commande n'écrit son propre préfixe d'erreur | le build refuse un littéral `"MORPHEUS …error…` hors de `CliErrorLine.java` | `[EXIGENCE]` |
 | R7 | The error line of a refused project read SHALL relay the provider's error diagnostics | une lecture de projet refusée fait suivre la ligne d'erreur des diagnostics d'erreur du fournisseur, au format d'un `sync` publié ; les autres erreurs ne changent pas | `[EXIGENCE]` |
+| R8 | Un échec qu'aucune commande ne prévoit sort avec le code d'erreur interne | un échec qu'aucun refus d'une famille ne classe sort en `10` sur toutes les commandes, compté ; un refus d'état garde `4` | `[EXIGENCE]` (changement non archivé) |
 
 ## Comportement détaillé
 
@@ -47,7 +48,16 @@ ce qui refuse une sous-commande qui en garde sa propre copie.
 - **Codes de sortie** (`CliExitCode`) : `SUCCESS` 0, `USAGE` 2, `NOT_FOUND` 3, `STATE_ERROR` 4, `IO_ERROR` 5,
   `INTERNAL_ERROR` 10.
 - **Cadre d'exécution** (`CliCommandRun`) : `CliFailure` → son propre code ; `IllegalArgumentException` → `USAGE` ;
-  `KnowledgeStoreException` ou `IllegalStateException` → `STATE_ERROR` ; autre `RuntimeException` → `INTERNAL_ERROR`.
+  `KnowledgeStoreException`, `IllegalStateException` ou l'un des sept refus de l'application qui ne sont ni l'un ni
+  l'autre (`PolicyConflictException`, `SyncStateConflictException`, `PublishedHistoryException`,
+  `IdentityCollisionException`, `IdentityContinuityException`, `SnapshotValidationException`,
+  `RequirementDeltaApplicationException`) → `STATE_ERROR` ; autre `RuntimeException` → `INTERNAL_ERROR`,
+  compté sur le recorder du processus sous `cli-internal-error` (R8). Cette classification est écrite une fois, dans
+  `CliCommandRun.refuse` : `run` et le dernier `catch (RuntimeException)` des familles qui gardent leurs refus nommés
+  (`acceptance-criteria`, `augmented-context`, `composition`, `constraints evaluate`, `lifecycle`,
+  `external-references`, `change-orchestration`, `policy`, `portfolio`, `version`/`product-info`/`update-check`,
+  `provider-plugins`, `query`, `reason`) l'appellent. `server` garde `INTERNAL_ERROR` pour tout échec non nommé et le
+  compte par `CliCommandRun.internalError`.
 - **Options globales** (`GlobalArgs`) : `--json`, `--data-dir`, `--config-dir`, `--db` ; une option de disposition
   répétée est refusée, `--json` répété est admis.
 - **Analyseur partagé** (`CommandOptions`) : refus, dans cet ordre, de `unexpected positional argument: X`,
@@ -105,6 +115,10 @@ correspondance entre type d'échec et code de sortie diffère.
 - `[EXISTANT VÉRIFIÉ]` L'unification des lignes d'erreur (choix du mainteneur, 2026-11-03), portée par le changement
   archivé `2026-11-04-report-every-cli-failure-through-one-error-line`, est écrite dans la spec principale : la clause « The format and the exit codes MUST NOT
   change » n'existe plus, le format et les codes y sont énoncés.
+- `[EXISTANT VÉRIFIÉ]` Point d'injection de `UnforeseenFailureExitCodeTest` : le répertoire personnel que lit la
+  résolution de la disposition, dans les propriétés que chaque famille reçoit. `product-info`, `update-check`,
+  `provider-plugins` et `reason` ne reçoivent ni propriétés ni environnement : leur dernier `catch` est tenu par le test
+  de `CliCommandRun` et par `CliArgumentBaseArchitectureTest#noCommandClassWritesAnExitCodeInTheCatchOfARuntimeFailure`.
 - `[EXISTANT VÉRIFIÉ]` Comportements testés absents de la spec principale : la table des codes de sortie, le refus
   d'un argument positionnel.
 - `[EXISTANT VÉRIFIÉ]` La détection de `--json` par `CliErrorLine.refuse` lit les arguments bruts : un `--json` employé
@@ -123,6 +137,9 @@ correspondance entre type d'échec et code de sortie diffère.
 | R7 | A sync refused for an unsupported schema, in text ; The same refusal under the JSON output | — | archive `2026-11-16-relay-provider-error-details-on-a-refused-read` | `MorpheusCliTest#aSyncRefusedForAnUnsupportedSchemaRelaysTheDetailsOfItsDiagnostic` ; `CliErrorLineTest#aRefusedReadIsFollowedByOneLinePerDiagnosticInText`, `#aRefusedReadIsOneJsonObjectThatCarriesItsDiagnostics` |
 | R7 | A refused read whose provider reported no error | — | idem | `CliErrorLineTest#aRefusedReadWithoutAnyDiagnosticIsTheErrorLineAlone` |
 | R7 | Any other failure | — | idem | `CliErrorLineTest#theJsonLineCarriesTheExitCodeItsNameAndTheMessage` |
+| R8 | Un défaut interne sous une famille qui le rendait en 4 ; Le même défaut sur deux familles ; Un défaut interne sous la sortie JSON | séquence | changement `answer-an-unforeseen-cli-failure-as-an-internal-error` | [`UnforeseenFailureExitCodeTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/UnforeseenFailureExitCodeTest.java)`#everyFamilyAnswersAnUnforeseenFailureWithTheInternalCodeAndCountsIt` ; [`CliInternalErrorCountTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/CliInternalErrorCountTest.java) |
+| R8 | Un refus d'état garde son code | séquence | idem | [`MorpheusStateRefusalExitCodeTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusStateRefusalExitCodeTest.java) ; `UnforeseenFailureExitCodeTest#aRefusalOfAnotherCodeIsNotCountedOnAnyFamilyThatTakesOptions` ; `CliInternalErrorCountTest#aRefusalOfAnotherCodeIsNotCounted` |
+| R8 | (délégation, aucune copie de la classification) | — | idem | `CliArgumentBaseArchitectureTest#noCommandClassWritesAnExitCodeInTheCatchOfARuntimeFailure`, `#aCatchOfARuntimeFailureThatNamesAnExitCodeIsRecognisedAndAnotherIsNot` |
 | R6 | Un préfixe propre réintroduit ; Une ligne d'information n'est pas un préfixe d'erreur | — | archive `2026-11-04-report-every-cli-failure-through-one-error-line` | [`CliArgumentBaseArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CliArgumentBaseArchitectureTest.java)`#noCliSourceButTheWriterOfTheErrorLineSpellsAnErrorPrefix`, `#aFamilyPrefixIsAnErrorPrefixAndAnInformationLineIsNot` |
 | R2 | Global flags before the command | séquence | idem | **partielle** : [`BlankOptionValueRefusalTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/BlankOptionValueRefusalTest.java)`#aNonBlankLayoutIsStillAcceptedByEveryParser` ; `CliArgumentBaseArchitectureTest#noCliTypeButTheOwnerReadsTheCommandTokenFromTheRawArguments` ; aucun test unitaire de `GlobalArgs` |
 | R3 | An undeclared option | séquence | idem | [`CommandOptionsTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/CommandOptionsTest.java)`#anUndeclaredOptionIsRefusedByNameBeforeItsValueIsRead` ; `CliOptionRefusalTableTest` |

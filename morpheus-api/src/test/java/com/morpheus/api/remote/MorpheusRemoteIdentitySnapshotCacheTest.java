@@ -42,6 +42,25 @@ class MorpheusRemoteIdentitySnapshotCacheTest {
     }
 
     @Test
+    void aReloadOfAFileAnotherAccountCanWriteAuthenticatesNoIdentityUntilItsPermissionsAreRestored() throws Exception {
+        Path authFile = temp.resolve("foreign-auth.txt");
+        var credential = MorpheusRemoteIdentityFile.create(authFile, "reader", MorpheusRemoteRole.READ);
+        AtomicLong now = new AtomicLong();
+        MorpheusRemoteIdentitySnapshotCache cache = new MorpheusRemoteIdentitySnapshotCache(
+                authFile, Duration.ofNanos(10), MorpheusRemoteIdentityFile::load, now::get);
+        assertTrue(cache.authenticate(credential.token()).isPresent());
+
+        ForeignWriteAccess.grant(authFile);
+        java.nio.file.Files.setLastModifiedTime(authFile, java.nio.file.attribute.FileTime.fromMillis(
+                java.nio.file.Files.getLastModifiedTime(authFile).toMillis() + 5_000));
+        now.set(10);
+
+        var refused = org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalArgumentException.class, () -> cache.authenticate(credential.token()));
+        assertEquals(RemoteIdentityFileStore.FOREIGN_WRITER_REFUSAL, refused.getMessage());
+    }
+
+    @Test
     void unchangedSnapshotIsPeriodicallyRevalidatedFailClosed() {
         Path authFile = temp.resolve("revalidate-auth.txt");
         var credential = MorpheusRemoteIdentityFile.create(authFile, "reader", MorpheusRemoteRole.READ);

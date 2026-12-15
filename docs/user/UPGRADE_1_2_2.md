@@ -51,6 +51,12 @@ n'est conservée : la base reste à son schéma de départ.
 au lieu d'un tableau. Un script qui lisait le tableau doit lire `items` et suivre `hasMore`. Voir
 [`POLICY_PACKS.md`](POLICY_PACKS.md).
 
+**Changement de contrat de l'API locale.** `morpheus api` exige désormais la capacité qu'il écrit dans le fichier
+`local-api-capability` du répertoire de données, dans l'en-tête `X-Morpheus-Local-Capability`, sur toute route sauf
+`GET /api/v1/health` et `GET /api/v1/readiness`. Un client HTTP local qui ne l'envoie pas reçoit `401
+LOCAL_CAPABILITY_REQUIRED`. Adaptez vos scripts avant de relancer le serveur : lisez le fichier à chaque appel, la valeur
+change à chaque démarrage. Voir [`CLI.md`](CLI.md), section « Qui peut appeler l'API locale ».
+
 ## Sauvegarde obligatoire
 
 La sauvegarde n'est pas une précaution : c'est la seule façon de revenir à 1.2.1. Elle se prend

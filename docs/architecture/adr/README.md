@@ -141,6 +141,9 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0167](GEN-0167-deux-echelles-de-couverture-un-seuil-par-module-tenu-dans-une-bande-et-le-credit-emprunte.md) | Deux échelles de couverture sur une population commune, un seuil propre à chaque module tenu dans une bande sous sa mesure, et le crédit qu'un module emprunte à ses voisins | **Acceptée** |
 | [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) | Identité de domaine : opaque, UUIDv7 générée dans l'ordre par processus, distincte du locator, persistée par clé scopée par provider | **Acceptée** |
 | [ADR-0169](ARCH-0169-openspec-provider-de-reference-et-schemas-qui-derivent-de-spec-driven.md) | OpenSpec comme premier provider de référence, lu sous spec-driven ou sous un schéma qui déclare en dériver, sans verrouillage du domaine | **Acceptée** |
+| [ADR-0170](SEC-0170-the-remote-server-bounds-a-connection-before-and-after-its-request.md) | La façade remote borne une connexion avant sa requête et pendant sa réponse | **Proposée** |
+| [ADR-0171](SEC-0171-l-api-locale-ne-sert-que-le-compte-qui-la-lance.md) | L'API locale ne sert que le compte qui la lance : une capacité par processus, publiée dans un fichier privé | **Proposée** |
+| [ADR-0172](SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md) | Le journal d'accès distant garde les écritures dans une rétention que les lectures ne font pas tourner | **Proposée** |
 
 Les preuves de qualification de chaque jalon sont dans [`../../project/validation/`](../../project/validation/README.md).
 

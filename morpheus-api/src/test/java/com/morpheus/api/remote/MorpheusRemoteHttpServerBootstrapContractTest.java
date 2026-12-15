@@ -36,6 +36,22 @@ class MorpheusRemoteHttpServerBootstrapContractTest {
         assertMessage("remote TLS keystore password is required", () -> start("127.0.0.1", 0, new char[0], 1));
     }
 
+    @Test
+    void aKeystoreAnotherAccountCanWriteIsRefusedBeforeItIsReadAndLeftUnchanged() throws Exception {
+        Path keyStore = RemoteHttpTestSupport.createKeyStore(tempDirectory.resolve("remote.p12"));
+        MorpheusRemoteIdentityFile.create(
+                tempDirectory.resolve("remote-auth.txt"), "admin", MorpheusRemoteRole.ADMIN);
+        ForeignWriteAccess.grant(keyStore);
+        String before = ForeignWriteAccess.describe(keyStore);
+
+        IllegalArgumentException refused = assertThrows(
+                IllegalArgumentException.class,
+                () -> start("127.0.0.1", 0, RemoteHttpTestSupport.KEYSTORE_PASSWORD.toCharArray(), 1));
+
+        assertEquals(MorpheusRemoteHttpServerBootstrap.KEYSTORE_FOREIGN_WRITER_REFUSAL, refused.getMessage());
+        assertEquals(before, ForeignWriteAccess.describe(keyStore));
+    }
+
     private void start(String host, int port, char[] password, int maxConcurrentRequests) {
         MorpheusRemoteHttpServer.start(
                 tempDirectory.resolve("morpheus.db"),

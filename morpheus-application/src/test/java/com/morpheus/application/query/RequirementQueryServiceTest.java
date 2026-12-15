@@ -36,6 +36,34 @@ class RequirementQueryServiceTest {
     }
 
     @Test
+    void aSearchAtTheBoundIsAccepted() {
+        String atTheBound = distinctTerms(RequirementSearchQuery.MAX_TERMS);
+
+        assertEquals(RequirementSearchQuery.MAX_TERMS, new RequirementSearchQuery(atTheBound).terms().size());
+    }
+
+    @Test
+    void repeatedTermsCountOnceAndKeepTheOrderOfTheirFirstAppearance() {
+        String repeated = "login ".repeat(RequirementSearchQuery.MAX_TERMS * 40) + "audit login";
+
+        assertEquals(List.of("login", "audit"), new RequirementSearchQuery(repeated).terms());
+    }
+
+    @Test
+    void aSearchBeyondTheBoundIsRefusedByNameBeforeAnyStoreIsRead() {
+        IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
+                () -> new RequirementSearchQuery(distinctTerms(RequirementSearchQuery.MAX_TERMS + 1)));
+
+        assertEquals("a requirement search accepts at most " + RequirementSearchQuery.MAX_TERMS
+                + " distinct terms", refusal.getMessage());
+    }
+
+    private static String distinctTerms(int count) {
+        return java.util.stream.IntStream.range(0, count).mapToObj(index -> "term" + index)
+                .collect(java.util.stream.Collectors.joining(" "));
+    }
+
+    @Test
     void theActiveSearchKeepsTheCurrentRequirementsThatMatchEveryTermPageByPage() {
         Specification specification = world.specification("spec");
         RequirementVersionRecord first = world.requirement(specification.id(), "R-1", "The login has a timeout");

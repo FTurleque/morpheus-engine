@@ -117,7 +117,9 @@ retirer l'enveloppe ; aucune donnée perdue.
 ## Décisions
 
 ### D1 : frontière de confiance de l'API locale
-- **Nature** : [QUESTION] — décision du mainteneur
+- **Nature** : [DÉCISION] — retenue par le mainteneur : option B, plus A pour l'écrit. Les sondes `health` et
+  `readiness` restent ouvertes ; `metrics`, `version` et la racine demandent la capacité. Le point d'ADR-0105 est porté
+  par ADR-0171 (proposé) : la capacité vit le temps du processus, dans un fichier privé retiré à l'arrêt.
 - **Exigences servies** : `local-api-trust-boundary` › The trust boundary of the local API is stated to the operator ; › The local API refuses a request that does not carry the local capability
 - **Options** :
   - **A. Documenter** : « l'API locale fait confiance à tous les comptes de l'hôte », dans `SECURITY.md` et le guide.

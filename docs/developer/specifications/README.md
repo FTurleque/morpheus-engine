@@ -30,6 +30,9 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `http-failure-disclosure` | [texte d'un échec rendu à un appelant HTTP](http-failure-disclosure.md) | [spec](../../../openspec/specs/http-failure-disclosure/spec.md) |
 | `remote-access-journal` | [journal d'accès du serveur distant](remote-access-journal.md) | [spec](../../../openspec/specs/remote-access-journal/spec.md) |
 | `remote-proxy-upstream-bounds` | [bornes des appels du proxy distant](remote-proxy-upstream-bounds.md) | [spec](../../../openspec/specs/remote-proxy-upstream-bounds/spec.md) |
+| `remote-pre-authentication-bounds` | [bornes avant authentification du serveur distant](remote-pre-authentication-bounds.md) | [spec](../../../openspec/changes/close-a-remote-connection-that-stalls-before-authentication/specs/remote-pre-authentication-bounds/spec.md) (changement en cours) |
+| `remote-credential-file-trust` | [confiance accordée aux fichiers d'identifiants du serveur distant](remote-credential-file-trust.md) | [spec](../../../openspec/changes/refuse-remote-credential-files-other-accounts-can-write/specs/remote-credential-file-trust/spec.md) (changement en cours) |
+| `local-api-trust-boundary` | [frontière de confiance de l'API locale](local-api-trust-boundary.md) | [spec](../../../openspec/changes/decide-who-the-local-api-trusts/specs/local-api-trust-boundary/spec.md) (changement en cours) |
 
 ### Surfaces publiques et adaptateurs CLI et MCP
 
@@ -90,6 +93,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | Capacité | Page | Spec de référence |
 |---|---|---|
 | `gate-reachability` | [atteignabilité des gates et des validateurs](gate-reachability.md) | [spec](../../../openspec/specs/gate-reachability/spec.md) |
+| `performance-budget-coverage` | [budget d'un coût avant sa correction](performance-budget-coverage.md) | [spec](../../../openspec/specs/performance-budget-coverage/spec.md) |
 | `single-integration-branch` | [une seule branche longue, `main`](single-integration-branch.md) | [spec](../../../openspec/specs/single-integration-branch/spec.md) |
 | `workflow-job-time-limit` | [limite de durée de chaque job de workflow](workflow-job-time-limit.md) | [spec](../../../openspec/changes/bound-every-workflow-job-in-time/specs/workflow-job-time-limit/spec.md) |
 | `skipped-test-justification` | [test sauté : justification et publication](skipped-test-justification.md) | [spec](../../../openspec/changes/refuse-a-test-disabled-on-both-ci-platforms/specs/skipped-test-justification/spec.md) |

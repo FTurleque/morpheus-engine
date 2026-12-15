@@ -250,9 +250,11 @@ function Test-InstalledApi([string]$Launcher) {
                 throw "Installed API exited before becoming ready: $diagnostic"
             }
             try {
+                # The probes answer without the capability; the metrics are served only to the account that holds it.
                 $health = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/health" -UseBasicParsing -TimeoutSec 2
                 $ready = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/readiness" -UseBasicParsing -TimeoutSec 2
-                $metrics = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/metrics" -UseBasicParsing -TimeoutSec 2
+                $capabilityHeaders = @{ 'X-Morpheus-Local-Capability' = (Get-Content -LiteralPath (Join-Path $apiData 'local-api-capability') -Raw).Trim() }
+                $metrics = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/v1/metrics" -Headers $capabilityHeaders -UseBasicParsing -TimeoutSec 2
                 if ($health.StatusCode -eq 200 -and $ready.StatusCode -eq 200 -and $metrics.StatusCode -eq 200) { return }
             } catch { Start-Sleep -Milliseconds 100 }
         }

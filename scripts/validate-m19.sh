@@ -224,7 +224,7 @@ run_stage "M19 robustness contracts" "03-robustness.log" ./mvnw \
 run_stage "M19 performance gates" "04-performance-gates.log" ./mvnw \
   -pl morpheus-architecture-tests -am \
   -Dsurefire.failIfNoSpecifiedTests=false \
-  -Dtest=M19PerformanceGate,M19QueryPerformanceGate,M19TraceabilityPerformanceGate,M19CompositionPerformanceGate,M19FullPublishPerformanceGate \
+  -Dtest=M19PerformanceGate,M19QueryPerformanceGate,M19TraceabilityPerformanceGate,M19CompositionPerformanceGate,M19FullPublishPerformanceGate,M19PortfolioPerformanceGate \
   -DargLine=-Xmx768m \
   test
 run_stage "Linux portable packaging + smokes" "05-packaging.log" bash distribution/build-portable.sh

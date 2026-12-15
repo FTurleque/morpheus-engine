@@ -22,6 +22,8 @@ Remote identity tokens contain 256 bits of random material and only their SHA-25
 
 Credential material printed by `server identity create` or `server identity rotate` must be captured once into an appropriate secret store. Never commit generated tokens, keystore passwords, or authentication files containing operational credential hashes. The repository ignores identity files and key material by name (`remote-auth*.txt`, `*.p12`, `*.jks`, `*.pfx`, `*.pem`, `*.key`), and its build refuses a tracked file that matches one; that guard covers a mistake, not a decision to bypass it.
 
+The remote identity file and the TLS keystore are read only when no other account of the host can write them: a regular file, owned by the account running MORPHEUS or by a trusted administrator, with no group or other write bit on a POSIX file system and no allow entry granting a write right to another principal on an ACL file system. The check runs at start and at every reload of the identity file, and it only verifies: it never changes a permission, because hardening at read time would accept whatever another account had already written, a line granting itself the ADMIN role included. A file that fails the check is refused by name without being read, and a running server stops authenticating against a reloaded identity file that fails it. The remedy is to restore owner-only permissions (`rw-------` or an ACL granting the owner alone) or to rewrite the file with `server identity rotate`.
+
 MORPHEUS integrates no secret vault and persists no reusable secret: tokens are stored as SHA-256 hashes only, and the TLS keystore password is read from the `MORPHEUS_SERVER_TLS_PASSWORD` environment variable alone — never from a command-line argument or a `-D` JVM property, both of which other local accounts can read. The protection is bounded to other accounts of the host; it does not extend to a compromise of the account running MORPHEUS, to an administrator, or to unencrypted backups. The full threat model and the conditions that would reopen the decision are in [ADR-0105](docs/architecture/adr/SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md).
 
 Before it advances the schema of an existing database, MORPHEUS writes a copy of that database beside it (`<database>.pre-migration-v<NNN>-<timestamp>-<id>.db`, [ADR-0110](docs/architecture/adr/DATA-0110-a-copy-is-kept-before-the-schema-advances.md)). The copy holds everything the database held, is unencrypted like any backup, receives the same local permission hardening as the database, and is never removed automatically: it falls under the same handling rules as a backup. If it cannot be written, the upgrade is refused rather than performed without a way back.
@@ -33,8 +35,9 @@ The remote server keeps two records, and they answer different questions.
 The **credential audit** is held inside the identity file: each creation, revocation, rotation or expiry migration of
 an identity, without a secret, as a rolling window of the most recent events. It says what happened to a credential.
 
-The **access journal** is a file of its own beside the identity file, `morpheus-remote-access.jsonl`
-([ADR-0113](docs/architecture/adr/SEC-0113-the-remote-server-records-who-was-authorized-to-do-what.md)). It says what a
+The **access journal** is two files of their own beside the identity file, `morpheus-remote-access.jsonl` for reads
+and refusals and `morpheus-remote-access-writes.jsonl` for what changed something
+([ADR-0172](docs/architecture/adr/SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md)). It says what a
 credential was used for: for every request the server authorizes, the time, the request identifier returned in
 `X-Request-Id`, the principal, the role it holds, the role the route requires, the method, the route template and the
 status. A request refused for want of a role (403) is recorded with its principal. A record never holds a token, a
@@ -49,8 +52,14 @@ metrics, counts as a read. If that first record
 cannot be written the request is refused with `503 ACCESS_JOURNAL_UNAVAILABLE`; a read is still served; the lost record
 is counted either way. A full disk therefore refuses remote writes rather than letting one go unattributed.
 
-The journal is bounded - 4 MiB per file, four older files kept - so the oldest records are lost on rotation. Collect
-it if it must be kept. Treat it as sensitive: it names principals and what they did.
+Each file is bounded - 4 MiB per file, four older files kept - so the oldest records of each are lost on rotation.
+The two retentions are separate on purpose. The records of a request that changes something, and that its principal was
+allowed to make, both phases, go to the writes file; everything else goes to the other file, a request refused for want
+of a role included. A principal with the `READ` role, however many reads it makes, rotates only the reads file and
+cannot remove the record of a write or of an administration action. A principal allowed to write can rotate the writes
+file by writing, and every one of those writes is attributed to it. Neither retention guarantees a record beyond its
+bound: collect both files continuously if a trace must outlive them. Treat them as sensitive: they name principals and
+what they did.
 
 ### Response lifetime and abandoned clients
 
@@ -71,6 +80,35 @@ closed connection and receives no error envelope, because the connection that wo
 being reclaimed. The event is counted separately from a request-body timeout in `GET /api/v1/server/status`
 (`responseWriteTimeouts`), since only a client that stopped receiving holds a slot for as long as it stays
 connected.
+
+### Connections that stall before their request
+
+The budgets above start once `jdk.httpserver` has read the request headers. A client with mere network access that
+stops in the middle of its TLS handshake, or in the middle of its headers, is not yet a request: it holds a
+descriptor, an SSL engine and a virtual thread, and nothing the facade does applies to it. Left to its defaults the
+JDK closes a silent connection only after about thirty seconds and keeps a connection that sends a few bytes at a
+time, and it bounds the number of open connections by nothing.
+
+`morpheus api --remote` therefore sets four `jdk.httpserver` system properties before the first server of the process
+starts, because the module reads them once: `jdk.httpserver.maxConnections` (four times the concurrent-request limit),
+`sun.net.httpserver.maxReqTime` and `sun.net.httpserver.idleInterval` (20 seconds) and `sun.net.httpserver.clockTick`
+(1 second). A value an operator gave with `-D` is kept when it is stricter and refused by name when it is looser or not
+a number: the server does not start without its bounds. The two `sun.net.httpserver` properties are internal and
+undocumented, which is why the launch verifies them instead of trusting a deployment to set them
+([ADR-0170](docs/architecture/adr/SEC-0170-the-remote-server-bounds-a-connection-before-and-after-its-request.md)).
+
+**Residual limitation.** The bounds are per process, not per address: a client can keep the connection limit occupied
+for the length of the time bound, during which new connections are refused. Put a TLS terminator or a reverse proxy
+that applies per-address limits and its own handshake and header timeouts in front of the server when it is exposed
+beyond a network you control.
+
+## Local API
+
+`morpheus api` (local mode) serves the **account that runs it, and no other account of the host**. Binding to the loopback address says where a request comes from, not which account sent it: any process of the machine can reach the port, and the `Host`, `Origin` and `Sec-Fetch-Site` checks defend the browser, not a process that forges its headers. The database and its backups are hardened against the other accounts of the host; the local API holds the same boundary, which is the one of [ADR-0105](docs/architecture/adr/SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md): other accounts are inside the threat model, the account running MORPHEUS, an administrator and a compromise of either are not.
+
+Every start of the local server draws a new capability (32 random bytes) and writes it to the file `local-api-capability` of the data directory. The file is created empty, restricted to its owner, verified, and only then filled; it is removed when the server stops, and a server that cannot write or restrict it does not start. A client of the same account reads the file and sends its content in the `X-Morpheus-Local-Capability` header. A request without it, or with a stale one from a previous run, receives `401 LOCAL_CAPABILITY_REQUIRED` before any route runs: nothing is served and the database is unchanged. Only `GET /api/v1/health` and `GET /api/v1/readiness` answer without it, so that a supervisor can ask whether the server lives. The remote server is a separate surface with its own authentication; its private hop to the local server uses a different header and a different refusal code.
+
+What this does not cover: a process of the same account, which can read the file as the operator can; an administrator; a copy of the file taken while the server runs (its content is worth nothing after the stop); a client that logs the header. The capability is a secret that lives as long as the process, written to a file only the owner can read and never kept across a restart. Treat the file as you treat the database: do not copy it, do not back it up, do not pass its content on a command line. The decision is [ADR-0171](docs/architecture/adr/SEC-0171-l-api-locale-ne-sert-que-le-compte-qui-la-lance.md); how a client reads the file is in the user guide of `morpheus api`.
 
 ## External code trust boundary
 

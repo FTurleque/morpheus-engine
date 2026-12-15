@@ -42,10 +42,10 @@ public final class OpenSpecRequirementDeltaReader {
             "^##\\s+RENAMED\\s+Requirements\\s*$",
             Pattern.CASE_INSENSITIVE);
     private static final String SECTION_PREFIX = "## ";
-    private static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###\\s+Requirement:\\s*(.+?)\\s*$");
-    private static final Pattern SCENARIO_HEADING = Pattern.compile("^####\\s+Scenario:\\s*(.+?)\\s*$");
-    private static final Pattern SCENARIO_STEP = Pattern.compile(
-            "^-\\s+\\*\\*(GIVEN|AND|WHEN|THEN)\\*\\*\\s+(.+?)\\s*$",
+    static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###\\s+Requirement:(.+)$");
+    static final Pattern SCENARIO_HEADING = Pattern.compile("^####\\s+Scenario:(.+)$");
+    static final Pattern SCENARIO_STEP = Pattern.compile(
+            "^-\\s+\\*\\*(GIVEN|AND|WHEN|THEN)\\*\\*\\s(.+)$",
             Pattern.CASE_INSENSITIVE);
 
     private final OpenSpecSpecificationProvider provider;
@@ -184,7 +184,7 @@ public final class OpenSpecRequirementDeltaReader {
             if (!requirementHeading.matches()) {
                 continue;
             }
-            boolean afterUnclosedFence = unclosedOpening >= 0 && index > unclosedOpening;
+            boolean afterUnclosedFence = isAfterUnclosedFence(fences, index);
             if (currentKind == null || afterUnclosedFence) {
                 skippedRequirements++;
                 diagnostics.add(warning(
@@ -199,10 +199,14 @@ public final class OpenSpecRequirementDeltaReader {
                         source));
                 continue;
             }
+            if (fences.isFenced(index)) {
+                continue;
+            }
 
-            int endExclusive = requirementEnd(lines, index + 1);
+            int endExclusive = requirementEnd(lines, fences, index + 1);
             normalizeRequirementDelta(
                     lines,
+                    fences,
                     index,
                     endExclusive,
                     changeKey,
@@ -231,6 +235,7 @@ public final class OpenSpecRequirementDeltaReader {
 
     private void normalizeRequirementDelta(
             List<String> lines,
+            OpenSpecCodeFences fences,
             int start,
             int endExclusive,
             String changeKey,
@@ -269,7 +274,7 @@ public final class OpenSpecRequirementDeltaReader {
 
         int firstScenario = endExclusive;
         for (int index = start + 1; index < endExclusive; index++) {
-            if (SCENARIO_HEADING.matcher(lines.get(index)).matches()) {
+            if (!fences.isFenced(index) && SCENARIO_HEADING.matcher(lines.get(index)).matches()) {
                 firstScenario = index;
                 break;
             }
@@ -291,7 +296,7 @@ public final class OpenSpecRequirementDeltaReader {
         List<Scenario> deltaScenarios = new ArrayList<>();
         List<Integer> scenarioHeadings = new ArrayList<>();
         for (int index = firstScenario; index < endExclusive; index++) {
-            if (SCENARIO_HEADING.matcher(lines.get(index)).matches()) {
+            if (!fences.isFenced(index) && SCENARIO_HEADING.matcher(lines.get(index)).matches()) {
                 scenarioHeadings.add(index);
             }
         }
@@ -413,13 +418,25 @@ public final class OpenSpecRequirementDeltaReader {
                 provenance(externalId, source, scenarioEvidence.id()));
     }
 
-    private int requirementEnd(List<String> lines, int from) {
+    /**
+     * A requirement ends at the next requirement or level-two heading outside a fence, as the current specification
+     * reader decides it. Past a fence that never closes every line is masked and no structure is left to read; the
+     * headings there still end a requirement so that each one is named instead of being absorbed in silence.
+     */
+    private int requirementEnd(List<String> lines, OpenSpecCodeFences fences, int from) {
         for (int index = from; index < lines.size(); index++) {
+            if (fences.isFenced(index) && !isAfterUnclosedFence(fences, index)) {
+                continue;
+            }
             if (REQUIREMENT_HEADING.matcher(lines.get(index)).matches() || isSectionHeading(lines.get(index))) {
                 return index;
             }
         }
         return lines.size();
+    }
+
+    private static boolean isAfterUnclosedFence(OpenSpecCodeFences fences, int index) {
+        return fences.hasUnclosedFence() && index > fences.unclosedOpening();
     }
 
     private static boolean isSectionHeading(String line) {

@@ -280,7 +280,8 @@ class OpenSpecRequirementDeltaReaderTest {
     }
 
     @Test
-    void aLevelTwoLineInsideACodeFenceNeitherEndsTheSectionNorWarns(@TempDir Path workspace) throws Exception {
+    void aLevelTwoLineInsideACodeFenceNeitherEndsTheSectionNorTheRequirementNorWarns(@TempDir Path workspace)
+            throws Exception {
         writeDelta(workspace, "fenced", """
                 # Delta
 
@@ -302,10 +303,127 @@ class OpenSpecRequirementDeltaReaderTest {
                 .map(delta -> delta.kind() + " " + delta.title())
                 .toList());
         assertEquals(
-                "The renderer SHALL render level-two headings, for example: ```markdown",
+                "The renderer SHALL render level-two headings, for example: ```markdown ```",
                 result.requirementDeltas().getFirst().statement().orElseThrow());
         assertTrue(result.diagnostics().isEmpty());
         assertEquals(0, result.skippedRequirements());
+    }
+
+    @Test
+    void aRequirementHeadingInsideACodeFenceOfADeltaSectionIsNotADelta(@TempDir Path workspace) throws Exception {
+        writeDelta(workspace, "fenced", """
+                # Delta
+
+                ## ADDED Requirements
+
+                ### Requirement: Document requirements
+                The guide SHALL show a requirement, for example:
+                ```markdown
+                ### Requirement: Example
+                The system SHALL be an example.
+                #### Scenario: Example scenario
+                - **WHEN** the example is read
+                - **THEN** nothing is published
+                ```
+
+                #### Scenario: Show the example
+                - **WHEN** a reader opens the guide
+                - **THEN** the example is displayed
+
+                ### Requirement: Render lists
+                The renderer SHALL render lists.
+                """);
+
+        var result = new OpenSpecRequirementDeltaReader().read(workspace, new StableTestIdentityResolver());
+
+        assertEquals(List.of("ADDED Document requirements", "ADDED Render lists"), result.requirementDeltas().stream()
+                .map(delta -> delta.kind() + " " + delta.title())
+                .toList());
+        var documented = result.requirementDeltas().getFirst();
+        assertEquals(
+                "The guide SHALL show a requirement, for example: ```markdown The system SHALL be an example. "
+                        + "- **WHEN** the example is read - **THEN** nothing is published ```",
+                documented.statement().orElseThrow());
+        assertEquals(List.of("Show the example"), documented.scenarios().stream()
+                .map(scenario -> scenario.title())
+                .toList());
+        assertTrue(result.diagnostics().isEmpty(), result.diagnostics().toString());
+        assertEquals(0, result.skippedRequirements());
+    }
+
+    @Test
+    void aRequirementHeadingInAFencedExampleBeforeAnyRequirementOfADeltaSectionIsNotPublished(
+            @TempDir Path workspace) throws Exception {
+        writeDelta(workspace, "fenced", """
+                # Delta
+
+                ## ADDED Requirements
+
+                ```markdown
+                ### Requirement: Example
+                The system SHALL be an example.
+                ```
+
+                ### Requirement: Render lists
+                The renderer SHALL render lists.
+                """);
+
+        var result = new OpenSpecRequirementDeltaReader().read(workspace, new StableTestIdentityResolver());
+
+        assertEquals(List.of("ADDED Render lists"), result.requirementDeltas().stream()
+                .map(delta -> delta.kind() + " " + delta.title())
+                .toList());
+        assertTrue(result.diagnostics().isEmpty(), result.diagnostics().toString());
+        assertEquals(0, result.skippedRequirements());
+    }
+
+    @Test
+    void aScenarioHeadingInsideACodeFenceIsNotAScenarioOfADelta(@TempDir Path workspace) throws Exception {
+        writeDelta(workspace, "fenced", """
+                # Delta
+
+                ## ADDED Requirements
+
+                ### Requirement: Document scenarios
+                The guide SHALL show a scenario, for example:
+                ```markdown
+                #### Scenario: Example
+                - **WHEN** the example is read
+                - **THEN** nothing is published
+                ```
+
+                #### Scenario: Show the example
+                - **WHEN** a reader opens the guide
+                - **THEN** the example is displayed
+                """);
+
+        var result = new OpenSpecRequirementDeltaReader().read(workspace, new StableTestIdentityResolver());
+
+        var delta = result.requirementDeltas().getFirst();
+        assertEquals(List.of("Show the example"), delta.scenarios().stream().map(scenario -> scenario.title()).toList());
+        assertEquals(
+                "The guide SHALL show a scenario, for example: ```markdown - **WHEN** the example is read "
+                        + "- **THEN** nothing is published ```",
+                delta.statement().orElseThrow());
+    }
+
+    @Test
+    void aTitleFollowedByTrailingSpacesKeepsItsTitleAndItsKey(@TempDir Path workspace) throws Exception {
+        writeDelta(workspace, "trailing", "# Delta\n\n## ADDED Requirements\n\n"
+                + "### Requirement:   Render headings \t  \n"
+                + "The renderer SHALL render headings.\n\n"
+                + "#### Scenario: Render a heading   \n"
+                + "- **WHEN**   the renderer runs  \n"
+                + "- **THEN** the heading is rendered   \n");
+
+        var result = new OpenSpecRequirementDeltaReader().read(workspace, new StableTestIdentityResolver());
+
+        var delta = result.requirementDeltas().getFirst();
+        assertEquals("Render headings", delta.title());
+        assertEquals("auth-session/render-headings", delta.key().orElseThrow());
+        assertEquals("Render a heading", delta.scenarios().getFirst().title());
+        assertEquals("the renderer runs", delta.scenarios().getFirst().action());
+        assertEquals("the heading is rendered", delta.scenarios().getFirst().expectedOutcome());
     }
 
     @Test
@@ -400,7 +518,7 @@ class OpenSpecRequirementDeltaReaderTest {
                 .map(delta -> delta.kind() + " " + delta.title())
                 .toList());
         assertEquals(
-                "The renderer SHALL render level-two headings, for example: ```markdown",
+                "The renderer SHALL render level-two headings, for example: ```markdown ```",
                 result.requirementDeltas().getFirst().statement().orElseThrow());
         assertTrue(result.diagnostics().isEmpty());
         assertEquals(0, result.skippedRequirements());
@@ -429,7 +547,7 @@ class OpenSpecRequirementDeltaReaderTest {
                 .map(delta -> delta.kind() + " " + delta.title())
                 .toList());
         assertEquals(
-                "The renderer SHALL render level-two headings, for example: \u00A0```markdown",
+                "The renderer SHALL render level-two headings, for example: \u00A0```markdown \u00A0```",
                 result.requirementDeltas().getFirst().statement().orElseThrow());
         assertTrue(result.diagnostics().isEmpty());
         assertEquals(0, result.skippedRequirements());

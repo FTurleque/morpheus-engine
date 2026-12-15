@@ -43,10 +43,10 @@ import java.util.regex.Pattern;
  * domain types. Temporal projection remains a M3 responsibility.
  */
 public final class OpenSpecCurrentSpecificationReader {
-    private static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###\\s+Requirement:\\s*(.+?)\\s*$");
-    private static final Pattern SCENARIO_HEADING = Pattern.compile("^####\\s+Scenario:\\s*(.+?)\\s*$");
-    private static final Pattern SCENARIO_STEP = Pattern.compile(
-            "^-\\s+\\*\\*(GIVEN|AND|WHEN|THEN)\\*\\*\\s+(.+?)\\s*$",
+    static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###\\s+Requirement:(.+)$");
+    static final Pattern SCENARIO_HEADING = Pattern.compile("^####\\s+Scenario:(.+)$");
+    static final Pattern SCENARIO_STEP = Pattern.compile(
+            "^-\\s+\\*\\*(GIVEN|AND|WHEN|THEN)\\*\\*\\s(.+)$",
             Pattern.CASE_INSENSITIVE);
 
     private final OpenSpecSpecificationProvider provider;
@@ -196,6 +196,7 @@ public final class OpenSpecCurrentSpecificationReader {
         for (int start : headingIndexes(lines, fences, REQUIREMENT_HEADING)) {
             normalizeRequirement(
                     lines,
+                    fences,
                     start,
                     requirementEnd(lines, fences, start + 1),
                     specificationKey,
@@ -237,6 +238,7 @@ public final class OpenSpecCurrentSpecificationReader {
 
     private void normalizeRequirement(
             List<String> lines,
+            OpenSpecCodeFences fences,
             int start,
             int endExclusive,
             String specificationKey,
@@ -258,7 +260,7 @@ public final class OpenSpecCurrentSpecificationReader {
 
         int firstScenario = endExclusive;
         for (int index = start + 1; index < endExclusive; index++) {
-            if (SCENARIO_HEADING.matcher(lines.get(index)).matches()) {
+            if (!fences.isFenced(index) && SCENARIO_HEADING.matcher(lines.get(index)).matches()) {
                 firstScenario = index;
                 break;
             }
@@ -297,7 +299,7 @@ public final class OpenSpecCurrentSpecificationReader {
 
         List<Integer> scenarioHeadings = new ArrayList<>();
         for (int index = firstScenario; index < endExclusive; index++) {
-            if (SCENARIO_HEADING.matcher(lines.get(index)).matches()) {
+            if (!fences.isFenced(index) && SCENARIO_HEADING.matcher(lines.get(index)).matches()) {
                 scenarioHeadings.add(index);
             }
         }

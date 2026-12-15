@@ -57,7 +57,7 @@ final class MorpheusLocalHttpServerBootstrap {
                 host,
                 port,
                 new HttpServerIntegrations(resolvers, disabledMinos, disabledNexus(), deniedWrites()),
-                new RemoteAccessControls(Optional.empty(), Optional.empty()),
+                AccessControls.open(),
                 runtime);
     }
 
@@ -72,7 +72,7 @@ final class MorpheusLocalHttpServerBootstrap {
                 host,
                 port,
                 new HttpServerIntegrations(resolverRegistry, minosStatus, disabledNexus(), deniedWrites()),
-                new RemoteAccessControls(Optional.empty(), Optional.empty()),
+                AccessControls.open(),
                 ownRuntime());
     }
 
@@ -88,7 +88,7 @@ final class MorpheusLocalHttpServerBootstrap {
                 host,
                 port,
                 new HttpServerIntegrations(resolverRegistry, minosStatus, technicalContextProvider, deniedWrites()),
-                new RemoteAccessControls(Optional.empty(), Optional.empty()),
+                AccessControls.open(),
                 ownRuntime());
     }
 
@@ -106,7 +106,7 @@ final class MorpheusLocalHttpServerBootstrap {
                 host,
                 port,
                 new HttpServerIntegrations(resolverRegistry, minosStatus, technicalContextProvider, writeCapabilityResolver),
-                new RemoteAccessControls(Optional.empty(), Optional.empty()),
+                AccessControls.open(),
                 runtime);
     }
 
@@ -126,9 +126,32 @@ final class MorpheusLocalHttpServerBootstrap {
                 host,
                 port,
                 new HttpServerIntegrations(resolverRegistry, minosStatus, technicalContextProvider, writeCapabilityResolver),
-                new RemoteAccessControls(
-                        Optional.of(Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots")),
-                        Optional.of(Objects.requireNonNull(internalCapability, "internalCapability"))),
+                AccessControls.remote(
+                        Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots"),
+                        Objects.requireNonNull(internalCapability, "internalCapability")),
+                runtime);
+    }
+
+    /**
+     * A local server that answers only the requests carrying the capability it publishes in {@code capabilityFile}, a
+     * file the account running it alone can read.
+     */
+    static MorpheusHttpServer startForLocalClients(
+            Path databasePath,
+            String host,
+            int port,
+            ExternalReferenceResolverRegistry resolverRegistry,
+            ExternalIntegrationStatusProvider minosStatus,
+            TechnicalContextProvider technicalContextProvider,
+            ChangeWriteCapabilityResolver writeCapabilityResolver,
+            Path capabilityFile,
+            OperationalRuntime runtime) {
+        return start(
+                databasePath,
+                host,
+                port,
+                new HttpServerIntegrations(resolverRegistry, minosStatus, technicalContextProvider, writeCapabilityResolver),
+                AccessControls.forLocalClients(Objects.requireNonNull(capabilityFile, "capabilityFile")),
                 runtime);
     }
 
@@ -148,10 +171,25 @@ final class MorpheusLocalHttpServerBootstrap {
             ChangeWriteCapabilityResolver writeCapabilityResolver) {
     }
 
-    /** Groups the remote-only access-control extras that are absent for the plain local server. */
-    private record RemoteAccessControls(
+    /**
+     * Who the server answers, beyond the loopback policy: nobody in particular (a server an embedder or a test owns), the
+     * remote facade through its internal capability, or the clients of the account through a published capability.
+     */
+    private record AccessControls(
             Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots,
-            Optional<MorpheusInternalCapability> internalCapability) {
+            Optional<MorpheusInternalCapability> internalCapability,
+            Optional<Path> localCapabilityFile) {
+        static AccessControls open() {
+            return new AccessControls(Optional.empty(), Optional.empty(), Optional.empty());
+        }
+
+        static AccessControls remote(AllowedWorkspaceRoots roots, MorpheusInternalCapability capability) {
+            return new AccessControls(Optional.of(roots), Optional.of(capability), Optional.empty());
+        }
+
+        static AccessControls forLocalClients(Path capabilityFile) {
+            return new AccessControls(Optional.empty(), Optional.empty(), Optional.of(capabilityFile));
+        }
     }
 
     private static MorpheusHttpServer start(
@@ -159,25 +197,27 @@ final class MorpheusLocalHttpServerBootstrap {
             String host,
             int port,
             HttpServerIntegrations integrations,
-            RemoteAccessControls remoteAccessControls,
+            AccessControls accessControls,
             OperationalRuntime runtime) {
         Objects.requireNonNull(databasePath, "databasePath");
         Objects.requireNonNull(runtime, "runtime");
         OperationalRecorder recorder = runtime.recorder();
         Objects.requireNonNull(integrations, "integrations");
-        Objects.requireNonNull(remoteAccessControls, "remoteAccessControls");
+        Objects.requireNonNull(accessControls, "accessControls");
         ExternalReferenceResolverRegistry resolverRegistry = integrations.resolverRegistry();
         ExternalIntegrationStatusProvider minosStatus = integrations.minosStatus();
         TechnicalContextProvider technicalContextProvider = integrations.technicalContextProvider();
         ChangeWriteCapabilityResolver writeCapabilityResolver = integrations.writeCapabilityResolver();
-        Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots = remoteAccessControls.allowedWorkspaceRoots();
-        Optional<MorpheusInternalCapability> internalCapability = remoteAccessControls.internalCapability();
+        Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots = accessControls.allowedWorkspaceRoots();
+        Optional<MorpheusInternalCapability> internalCapability = accessControls.internalCapability();
+        Optional<Path> localCapabilityFile = accessControls.localCapabilityFile();
         Objects.requireNonNull(resolverRegistry, "resolverRegistry");
         Objects.requireNonNull(minosStatus, "minosStatus");
         Objects.requireNonNull(technicalContextProvider, "technicalContextProvider");
         Objects.requireNonNull(writeCapabilityResolver, "writeCapabilityResolver");
         Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots");
         Objects.requireNonNull(internalCapability, "internalCapability");
+        Objects.requireNonNull(localCapabilityFile, "localCapabilityFile");
         if (port < 0 || port > 65_535) {
             throw new IllegalArgumentException("port must be between 0 and 65535");
         }
@@ -195,9 +235,11 @@ final class MorpheusLocalHttpServerBootstrap {
             HttpServer delegate = owned.keep(
                     HttpServer.create(new InetSocketAddress(bindAddress, port), 0), server -> server.stop(0));
             HttpServer loopbackProtected = new LoopbackRequestProtectedHttpServer(delegate);
-            HttpServer httpServer = internalCapability
-                    .<HttpServer>map(capability -> new CapabilityProtectedHttpServer(loopbackProtected, capability))
-                    .orElse(loopbackProtected);
+            HttpServer httpServer = localCapabilityFile.isPresent()
+                    ? localClientsOnly(owned, loopbackProtected, localCapabilityFile.orElseThrow())
+                    : internalCapability
+                            .<HttpServer>map(capability -> new CapabilityProtectedHttpServer(loopbackProtected, capability))
+                            .orElse(loopbackProtected);
             ExecutorService executor = owned.keep(
                     Executors.newVirtualThreadPerTaskExecutor(), ExecutorService::shutdownNow);
             // Stopping it stops the server it decorates, then its workers: it is the server the result owns.
@@ -230,6 +272,17 @@ final class MorpheusLocalHttpServerBootstrap {
         } catch (IOException failure) {
             throw new IllegalStateException("cannot start MORPHEUS API on " + normalizedHost + ":" + port, failure);
         }
+    }
+
+    /**
+     * The capability exists, and its file is published, before the first request can be accepted; the file is retired
+     * when the server stops, and when the start fails after it was published.
+     */
+    private static HttpServer localClientsOnly(StartupOwnership owned, HttpServer loopbackProtected, Path capabilityFile) {
+        MorpheusInternalCapability capability = MorpheusInternalCapability.generateForLocalClients();
+        LocalApiCapabilityFile published = LocalApiCapabilityFile.publish(capabilityFile, capability);
+        owned.keep(published, LocalApiCapabilityFile::retire);
+        return new CapabilityProtectedHttpServer(loopbackProtected, capability, published::retire);
     }
 
     private static TechnicalContextProvider disabledNexus() {

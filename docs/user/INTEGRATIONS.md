@@ -230,6 +230,15 @@ Une absence de provider optionnel n’est pas assimilée à une panne du projet.
 
 Vérifier que les variables `*_JAR` sont visibles dans le processus qui lance MORPHEUS.
 
+### MINOS/NEXUS `UNAVAILABLE` sous charge : pair saturé
+
+MORPHEUS lance un processus par appel à MINOS ou à NEXUS, et n'en garde que deux ouverts à la fois pour chacun des deux
+pairs. Un appel qui arrive quand les deux places d'un pair sont prises n'attend pas : il est refusé aussitôt, sans rien
+lancer, et l'observation `UNAVAILABLE` rendue porte le message `<PAIR> MCP peer is saturated: 2 sessions are already open`.
+Les places se libèrent à la fin des appels en cours ; relancer l'appel un instant plus tard suffit. Les deux pairs ont
+chacun leurs places : un MINOS lent ne prive pas NEXUS. Cette limite protège le serveur : un client qui enchaîne des
+requêtes de contexte augmenté ou de résolution ne peut plus occuper tous ses travailleurs le temps d'un pair lent.
+
 ### Résultat live différent du snapshot
 
 C’est possible et volontaire : observation externe live et connaissance publiée sont distinctes.

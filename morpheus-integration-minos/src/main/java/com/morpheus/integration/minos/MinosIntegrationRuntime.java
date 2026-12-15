@@ -5,6 +5,7 @@ import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.reference.ExternalIntegrationStatus;
 import com.morpheus.application.reference.ExternalIntegrationStatusProvider;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
+import com.morpheus.transport.mcp.McpPeerAdmission;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,13 +18,15 @@ public final class MinosIntegrationRuntime implements ExternalIntegrationStatusP
     private final MinosIntegrationSettings settings;
     private final ExternalReferenceResolverRegistry resolverRegistry;
     private final OperationalRecorder recorder;
+    private final McpPeerAdmission admission = new McpPeerAdmission(McpPeerAdmission.SESSIONS_PER_PEER);
 
     private MinosIntegrationRuntime(MinosIntegrationSettings settings, OperationalRecorder recorder) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.recorder = Objects.requireNonNull(recorder, "recorder");
         this.resolverRegistry = settings.enabled()
                 ? new ExternalReferenceResolverRegistry(List.of(
-                        new MinosMcpExternalReferenceResolver(() -> new MinosMcpCodeGateway(settings, recorder), recorder)))
+                        new MinosMcpExternalReferenceResolver(
+                                () -> new MinosMcpCodeGateway(settings, recorder, admission), recorder)))
                 : new ExternalReferenceResolverRegistry(List.of());
     }
 
@@ -45,7 +48,7 @@ public final class MinosIntegrationRuntime implements ExternalIntegrationStatusP
         if (settings.state() == MinosIntegrationSettings.State.INVALID) {
             return status("INVALID", false, settings.configurationError().orElse("invalid MINOS configuration"));
         }
-        try (MinosCodeGateway ignored = new MinosMcpCodeGateway(settings, recorder)) {
+        try (MinosCodeGateway ignored = new MinosMcpCodeGateway(settings, recorder, admission)) {
             return status("AVAILABLE", true, "MINOS MCP server is reachable and compatible");
         } catch (RuntimeException failure) {
             return status("UNAVAILABLE", true, FailureText.of(failure));

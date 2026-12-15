@@ -43,7 +43,7 @@ public final class MorpheusRequirementCli {
             PrintStream err,
             Map<String, String> environment,
             Properties properties) {
-        return CliCommandRun.run(args, out, err, environment, properties, (tokens, run) -> {
+        return CliCommandRun.run(args, out, err, environment, properties, recorder, (tokens, run) -> {
             List<String> commandTokens = tokens.subList(1, tokens.size());
             return tokens.getFirst().equals(CMD_TRACE)
                     ? traceRequirement(commandTokens, run)

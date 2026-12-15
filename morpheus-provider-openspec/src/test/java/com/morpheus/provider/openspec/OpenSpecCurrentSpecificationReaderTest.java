@@ -111,6 +111,37 @@ class OpenSpecCurrentSpecificationReaderTest {
     }
 
     @Test
+    void aScenarioHeadingInsideACodeFenceIsNotAScenario(@TempDir Path workspace) throws Exception {
+        writeSpecification(workspace, """
+                # Auth Specification
+
+                ## Requirements
+
+                ### Requirement: Document scenarios
+                The guide SHALL show a scenario, for example:
+                ```markdown
+                #### Scenario: Example
+                - **WHEN** the example is read
+                - **THEN** nothing is published
+                ```
+
+                #### Scenario: Show the example
+                - **WHEN** a reader opens the guide
+                - **THEN** the example is displayed
+                """);
+
+        var content = new OpenSpecCurrentSpecificationReader().read(
+                workspace, ProjectSpecificationId.generate(), new StableTestIdentityResolver());
+
+        assertEquals(List.of("Show the example"),
+                content.scenarios().stream().map(scenario -> scenario.title()).toList());
+        assertEquals(
+                "The guide SHALL show a scenario, for example: ```markdown - **WHEN** the example is read "
+                        + "- **THEN** nothing is published ```",
+                content.requirements().getFirst().statement());
+    }
+
+    @Test
     void aLevelTwoSectionAfterTheLastRequirementIsNotPartOfIt(@TempDir Path workspace) throws Exception {
         writeSpecification(workspace, """
                 # Auth Specification

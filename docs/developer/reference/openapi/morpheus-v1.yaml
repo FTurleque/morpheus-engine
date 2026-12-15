@@ -16,19 +16,23 @@ info:
 servers:
   - url: http://127.0.0.1:8765/api/v1
     description: Default local server
+security:
+  - LocalCapability: []
 
 paths:
   /:
     get:
       operationId: getApiRoot
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
   /health:
     get:
       operationId: getHealth
+      security: []
       responses: {'200': {$ref: '#/components/responses/Success'}}
   /readiness:
     get:
       operationId: getReadiness
+      security: []
       description: Probes the required local SQLite knowledge store; distinct from process liveness.
       responses:
         '200': {$ref: '#/components/responses/Success'}
@@ -37,11 +41,11 @@ paths:
     get:
       operationId: getLocalMetrics
       description: Returns bounded process-local counters and duration aggregates without external telemetry.
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
   /version:
     get:
       operationId: getVersion
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /integrations/minos/status:
     get:
@@ -50,7 +54,7 @@ paths:
         Reports integration availability without making MINOS mandatory. Launch settings are server-configured, so
         the response says whether each location is configured rather than naming it; the local CLI reports the full
         settings, which is where an operator changes them.
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
   /integrations/nexus/status:
     get:
       operationId: getNexusIntegrationStatus
@@ -58,7 +62,7 @@ paths:
         Reports integration availability without making NEXUS mandatory. Launch settings are server-configured, so
         the response says whether each location is configured rather than naming it; the local CLI reports the full
         settings, which is where an operator changes them.
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /provider-plugins/discover:
     get:
@@ -68,7 +72,7 @@ paths:
         The remote server scans its own configured directory and refuses this parameter (M26 supplement).
       parameters:
         - {name: directory, in: query, required: true, schema: {type: string, minLength: 1}}
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects:
     get:
@@ -78,7 +82,7 @@ paths:
         workspace pathname is deliberately not exposed, because the list includes projects registered locally by the
         operator and a caller would otherwise learn locations it never supplied. The local CLI reports the full
         pathname, which is what an operator passes back to --workspace.
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
     post:
       operationId: registerProject
       requestBody:
@@ -87,6 +91,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/ProjectRegistrationRequest'}
       responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200': {$ref: '#/components/responses/Success'}
         '201': {$ref: '#/components/responses/Success'}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -97,6 +102,7 @@ paths:
     get:
       operationId: getProject
       responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200': {$ref: '#/components/responses/Success'}
         '404': {$ref: '#/components/responses/NotFound'}
 
@@ -110,6 +116,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/SyncRequest'}
       responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200':
           description: >-
             Publication receipt. diagnosticCount counts every read diagnostic of the publication;
@@ -126,7 +133,7 @@ paths:
       - {$ref: '#/components/parameters/MaxAgeMinutes'}
     get:
       operationId: getSyncStatus
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/composition:
     parameters: [{$ref: '#/components/parameters/ProjectId'}]
@@ -137,6 +144,7 @@ paths:
         including primary provider, provider participation and explicit conflicts.
         Precedence selects a candidate but never erases alternative observations.
       responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200':
           description: Snapshot-scoped provider-neutral composition state.
           content:
@@ -156,6 +164,7 @@ paths:
         Lists explicit provider-neutral composition conflicts. Every candidate
         retains provider id, priority, source locator and evidence id.
       responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200':
           description: Paginated explicit composition conflicts.
           content:
@@ -171,7 +180,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: listSpecifications
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/specifications/{specificationId}:
     parameters:
@@ -179,7 +188,7 @@ paths:
       - {$ref: '#/components/parameters/SpecificationId'}
     get:
       operationId: getSpecification
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/specifications/{specificationId}/context:
     parameters:
@@ -189,17 +198,20 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: getSpecificationContext
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/requirements:
     parameters:
       - {$ref: '#/components/parameters/ProjectId'}
-      - {name: query, in: query, schema: {type: string, default: '', maxLength: 8192}}
+      - name: query
+        in: query
+        description: Whitespace-separated terms, all required. At most 32 distinct terms count; a repeated term counts once, and a longer search is refused with 400.
+        schema: {type: string, default: '', maxLength: 8192}
       - {$ref: '#/components/parameters/Offset'}
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: findRequirements
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/requirements/{requirementId}:
     parameters:
@@ -207,7 +219,7 @@ paths:
       - {$ref: '#/components/parameters/RequirementId'}
     get:
       operationId: getRequirement
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/requirements/{requirementId}/trace:
     parameters:
@@ -216,7 +228,7 @@ paths:
       - {$ref: '#/components/parameters/Depth'}
     get:
       operationId: traceRequirement
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/requirements/{requirementId}/augmented-context:
     parameters:
@@ -230,6 +242,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/AugmentedContextRequest'}
       responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200': {$ref: '#/components/responses/Success'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -243,7 +256,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: listChanges
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/changes/{changeId}:
     parameters:
@@ -251,7 +264,7 @@ paths:
       - {$ref: '#/components/parameters/ChangeId'}
     get:
       operationId: getChange
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/changes/{changeId}/constraints:
     parameters:
@@ -261,7 +274,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: getConstraints
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/changes/{changeId}/acceptance-criteria:
     parameters:
@@ -270,6 +283,7 @@ paths:
     get:
       operationId: getAcceptanceCriteria
       responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200':
           description: Persisted acceptance criteria and explicit verification state.
           content:
@@ -286,7 +300,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: getDesignDecisions
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/changes/{changeId}/implementation-tasks:
     parameters:
@@ -296,7 +310,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: getImplementationTasks
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/changes/{changeId}/context:
     parameters:
@@ -305,7 +319,7 @@ paths:
       - {$ref: '#/components/parameters/Depth'}
     get:
       operationId: getChangeContext
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/changes/{changeId}/status:
     parameters:
@@ -313,7 +327,7 @@ paths:
       - {$ref: '#/components/parameters/ChangeId'}
     get:
       operationId: getChangeStatus
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/changes/{changeId}/blocking-conditions:
     parameters:
@@ -321,7 +335,7 @@ paths:
       - {$ref: '#/components/parameters/ChangeId'}
     get:
       operationId: getBlockingConditions
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/changes/{changeId}/orchestration:
     parameters:
@@ -332,6 +346,7 @@ paths:
     get:
       operationId: getChangeOrchestrationState
       responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200': {$ref: '#/components/responses/Success'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -350,6 +365,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/TransitionCheckRequest'}
       responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200':
           description: Explainable transition evaluation.
           content:
@@ -375,6 +391,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/LifecycleMutationRequest'}
       responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200':
           description: Structured lifecycle mutation outcome.
           content:
@@ -397,6 +414,7 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/AugmentedContextRequest'}
       responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200': {$ref: '#/components/responses/Success'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -410,7 +428,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: listPublishedVersions
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/versions/{snapshotId}/requirements:
     parameters:
@@ -420,7 +438,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: listHistoricalRequirements
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/versions/compare:
     parameters:
@@ -429,13 +447,13 @@ paths:
       - {name: toSnapshotId, in: query, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
     get:
       operationId: comparePublishedVersions
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/diagnostics:
     parameters: [{$ref: '#/components/parameters/ProjectId'}]
     get:
       operationId: getDiagnostics
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/external-references:
     parameters:
@@ -443,7 +461,7 @@ paths:
       - {name: ownerId, in: query, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
     get:
       operationId: listExternalReferences
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/external-references/{referenceId}/resolution:
     parameters:
@@ -451,9 +469,19 @@ paths:
       - {name: referenceId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
     get:
       operationId: resolveExternalReferenceLive
-      responses: {'200': {$ref: '#/components/responses/Success'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
 components:
+  securitySchemes:
+    LocalCapability:
+      type: apiKey
+      in: header
+      name: X-Morpheus-Local-Capability
+      description: >-
+        Capability of the running local server, written at every start to the file local-api-capability of the data
+        directory, readable by the account that runs MORPHEUS alone. Every route requires it except the health and
+        readiness probes. The remote server does not use it: its clients present a bearer token to the facade.
+
   parameters:
     ProjectId: {name: projectId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
     SpecificationId: {name: specificationId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
@@ -874,6 +902,21 @@ components:
         apiVersion: {const: v1}
         error: {$ref: '#/components/schemas/Error'}
 
+    LocalCapabilityRefusalEnvelope:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, error]
+      properties:
+        apiVersion: {const: v1}
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, details]
+          properties:
+            code: {const: LOCAL_CAPABILITY_REQUIRED}
+            message: {type: string, maxLength: 128}
+            details: {type: object, additionalProperties: false, maxProperties: 0}
+
     Error:
       type: object
       additionalProperties: false
@@ -886,6 +929,11 @@ components:
         details: {type: object, additionalProperties: true}
 
   responses:
+    LocalCapabilityRequired:
+      description: The request does not carry the capability of the running local server; nothing was served or changed.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/LocalCapabilityRefusalEnvelope'}
     Success:
       description: Successful versioned MORPHEUS response.
       content:

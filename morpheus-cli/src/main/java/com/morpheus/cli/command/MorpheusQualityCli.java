@@ -40,7 +40,7 @@ public final class MorpheusQualityCli {
             PrintStream err,
             Map<String, String> environment,
             Properties properties) {
-        return CliCommandRun.run(args, out, err, environment, properties,
+        return CliCommandRun.run(args, out, err, environment, properties, recorder,
                 (tokens, run) -> quality(tokens.subList(1, tokens.size()), run));
     }
 

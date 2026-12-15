@@ -65,6 +65,9 @@ class SilentCatchArchitectureTest {
                     "closing the watch service when the constructor fails; the constructor's failure propagates")),
             Map.entry("SqliteServerMaintenance.java#IOException", new Explained(1,
                     "closing the lease channel when acquiring the server lease failed; that failure propagates")),
+            Map.entry("LocalApiCapabilityFile.java#IOException", new Explained(1,
+                    "removing the capability file when publishing it failed or the server stops; the publishing "
+                            + "failure propagates, and the next start overwrites a file left behind")),
             Map.entry("BoundedStdioServerTransportProvider.java#IOException", new Explained(1,
                     "closing standard input to unblock a read while the transport shuts down; nothing is lost")),
             Map.entry("PeerOperationDeadline.java#RuntimeException", new Explained(1,
@@ -114,7 +117,7 @@ class SilentCatchArchitectureTest {
             String source = Files.readString(root.resolve(gateway));
             assertTrue(source.contains("processTreeFailures(recorder));"),
                     () -> gateway + " must hand the transport the observer built on the recorder the gateway was handed");
-            assertTrue(source.contains("McpPeerSession.open(PEER, launch, observers(recorder));"),
+            assertTrue(source.contains("McpPeerSession.open(PEER, launch, observers(recorder), place);"),
                     () -> gateway + " must hand the session the observers built on the recorder the gateway was handed");
             assertTrue(source.contains("return recorder.suppressing(SuppressedFailureFamily.MCP_PEER_PROCESS_TREE);"),
                     () -> gateway + " must count a process of the peer that could not be listed or signalled");

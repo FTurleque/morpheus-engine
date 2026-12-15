@@ -1,5 +1,21 @@
 package com.morpheus.architecture.m19;
 
+import com.morpheus.application.orchestration.ChangeLifecycleObservation;
+import com.morpheus.application.orchestration.ChangeOrchestrationStateService;
+import com.morpheus.application.policy.PolicyBudgets;
+import com.morpheus.application.policy.PolicyEvaluation;
+import com.morpheus.application.policy.PolicyIds;
+import com.morpheus.application.policy.PolicyPackService;
+import com.morpheus.application.policy.PolicyRule;
+import com.morpheus.application.policy.PolicyRuntimeServices;
+import com.morpheus.application.policy.PolicyScope;
+import com.morpheus.application.quality.AcceptanceQualityService;
+import com.morpheus.application.quality.ChangeCompletenessService;
+import com.morpheus.application.quality.DecisionReferenceQualityService;
+import com.morpheus.application.quality.QualityReport;
+import com.morpheus.application.quality.QualityReportService;
+import com.morpheus.application.quality.RequirementQualityService;
+import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.ingestion.ProjectSnapshotImportResult;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
@@ -30,6 +46,10 @@ import com.morpheus.domain.scenario.ScenarioId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.specification.SpecificationId;
+import com.morpheus.store.sqlite.adapter.SqliteCompositionStateStore;
+import com.morpheus.store.sqlite.adapter.SqliteExternalReferenceStore;
+import com.morpheus.store.sqlite.adapter.SqlitePolicyPackStore;
+import com.morpheus.store.sqlite.adapter.SqlitePortfolioStore;
 import com.morpheus.store.sqlite.adapter.SqliteSnapshotBusinessContentStore;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import com.morpheus.store.sqlite.adapter.SqliteTraceabilityStore;
@@ -59,6 +79,9 @@ class M19FullPublishPerformanceGate {
     private static final int CONTENT_READ_CHANGES = 2_000;
     private static final int CONTENT_READ_CRITERIA = 4_000;
     private static final long CONTENT_READ_BUDGET_NANOS = 1_000_000_000L;
+    private static final long ORCHESTRATION_BUDGET_NANOS = 2_000_000_000L;
+    private static final long QUALITY_REPORT_BUDGET_NANOS = 1_000_000_000L;
+    private static final long POLICY_EVALUATION_BUDGET_NANOS = 2_000_000_000L;
 
     @TempDir
     Path tempDir;
@@ -181,6 +204,149 @@ class M19FullPublishPerformanceGate {
                     () -> "snapshot content read p95 exceeded its declared 1000ms budget: "
                             + readP95 / 1_000_000L + " ms");
         }
+    }
+
+    /**
+     * The orchestration state of a change, the quality report of a snapshot and the evaluation of a governance pack,
+     * over one published snapshot that holds the requirement, change and criterion counts of the frozen profile.
+     *
+     * <p>Budgets declared on 15/12/2026 (M19_PERFORMANCE_BUDGETS.md, section 4 bis), before the code they judge is
+     * changed (ADR-0085). The snapshot is published into its own file and the pack is written into another, so that
+     * neither the publication time, nor the database size, nor the content-read measure above moves. The three
+     * measures are taken before any is judged: a budget missed on the first still records the other two.</p>
+     */
+    @Test
+    void orchestrationQualityAndPolicyReadsOverTheProfileSnapshotStayWithinTheirDeclaredBudgets() throws Exception {
+        NormalizedProjectContent content = profileContent();
+        Path database = tempDir.resolve("profile-reads-large.db");
+        Path policyDatabase = tempDir.resolve("policy-pack-large.db");
+        ProjectSpecificationId projectId = content.project().id();
+        ChangeId middleChange = content.changes().get(content.changes().size() / 2).id();
+
+        try (Stores stores = Stores.open(database);
+             SqliteExternalReferenceStore externalReferences = new SqliteExternalReferenceStore(database);
+             SqliteCompositionStateStore compositions = new SqliteCompositionStateStore(database);
+             SqlitePortfolioStore portfolios = new SqlitePortfolioStore(database);
+             SqlitePolicyPackStore policies = new SqlitePolicyPackStore(policyDatabase)) {
+            ProjectSnapshotImportResult published = stores.publisher().publishFull(
+                    content, Optional.of("revision-profile-reads"), T0);
+
+            SnapshotBusinessContent read =
+                    stores.businessContent().findSnapshotContent(published.snapshot().id()).orElseThrow();
+            M19LargeFixtureSupport.requireAtLeast(
+                    "requirements", published.requirementCount(), M19LargeFixtureSupport.GATE_REQUIREMENTS);
+            M19LargeFixtureSupport.requireAtLeast("changes", read.changes().size(), CONTENT_READ_CHANGES);
+            M19LargeFixtureSupport.requireAtLeast("constraints", read.constraints().size(), CONTENT_READ_CHANGES);
+            M19LargeFixtureSupport.requireAtLeast(
+                    "acceptance criteria", read.acceptanceCriteria().size(), CONTENT_READ_CRITERIA);
+            M19LargeFixtureSupport.requireAtLeast("scenarios", read.scenarios().size(), CONTENT_READ_CRITERIA);
+
+            ChangeOrchestrationStateService orchestration = new ChangeOrchestrationStateService(
+                    stores.snapshots(), stores.businessContent(), stores.requirements(), stores.traceability(),
+                    externalReferences);
+            QualityReportService quality = new QualityReportService(
+                    stores.snapshots(),
+                    new RequirementQualityService(stores.snapshots(), stores.requirements(), stores.traceability()),
+                    new TaskQualityService(
+                            stores.snapshots(), stores.businessContent(), stores.requirements(), stores.traceability()),
+                    new AcceptanceQualityService(stores.snapshots(), stores.businessContent()),
+                    new ChangeCompletenessService(
+                            stores.snapshots(), stores.businessContent(), stores.requirements(), stores.traceability()),
+                    new DecisionReferenceQualityService(
+                            stores.snapshots(), stores.businessContent(), stores.requirements(), stores.traceability(),
+                            externalReferences));
+            PolicyRuntimeServices policy = PolicyRuntimeServices.from(
+                    stores.snapshots(), stores.requirements(), stores.businessContent(), stores.traceability(),
+                    externalReferences, portfolios, policies, compositions);
+
+            PolicyScope scope = new PolicyScope.Project(projectId);
+            PolicyIds.PackId packId = policy.registry().create(
+                    "M19 maximal pack", maximalPack(), "m19", "budget fixture").id();
+            PolicyIds.VersionId versionId = policy.registry().versions(packId).getFirst().versionId();
+            M19LargeFixtureSupport.requireAtLeast("rules in the pack",
+                    policy.registry().version(packId, versionId).rules().size(), PolicyBudgets.MAX_RULES_PER_PACK);
+            policy.registry().activate(scope, packId, versionId, 0L, "m19", "budget fixture");
+
+            ChangeLifecycleObservation lifecycle = ChangeLifecycleObservation.callerSupplied(
+                    ChangeLifecycleState.PROPOSED, Optional.empty());
+            M19LargeFixtureSupport.Measurement orchestrationMeasure = M19LargeFixtureSupport.measure(
+                    () -> assertTrue(orchestration.active(projectId, middleChange, lifecycle).isPresent()),
+                    ORCHESTRATION_BUDGET_NANOS);
+            M19LargeFixtureSupport.Measurement qualityMeasure = M19LargeFixtureSupport.measure(() -> {
+                QualityReport report = quality.assessActive(projectId).orElseThrow();
+                assertEquals(M19LargeFixtureSupport.GATE_REQUIREMENTS, report.metrics().totalRequirements());
+                assertEquals(CONTENT_READ_CHANGES, report.metrics().totalChanges());
+            }, QUALITY_REPORT_BUDGET_NANOS);
+            M19LargeFixtureSupport.Measurement policyMeasure = M19LargeFixtureSupport.measure(() -> {
+                PolicyEvaluation.Report report = policy.evaluation().evaluatePack(scope, packId);
+                assertEquals(PolicyBudgets.MAX_RULES_PER_PACK, report.rules().size());
+            }, POLICY_EVALUATION_BUDGET_NANOS);
+
+            orchestrationMeasure.report("orchestration_state");
+            qualityMeasure.report("quality_report");
+            policyMeasure.report("policy_pack_evaluation");
+            assertTrue(orchestrationMeasure.within(ORCHESTRATION_BUDGET_NANOS),
+                    () -> "orchestration state exceeded its declared 2000ms budget: "
+                            + orchestrationMeasure.p95Nanos() / 1_000_000L + " ms");
+            assertTrue(qualityMeasure.within(QUALITY_REPORT_BUDGET_NANOS),
+                    () -> "quality report exceeded its declared 1000ms budget: "
+                            + qualityMeasure.p95Nanos() / 1_000_000L + " ms");
+            assertTrue(policyMeasure.within(POLICY_EVALUATION_BUDGET_NANOS),
+                    () -> "policy pack evaluation exceeded its declared 2000ms budget: "
+                            + policyMeasure.p95Nanos() / 1_000_000L + " ms");
+        }
+    }
+
+    private List<PolicyRule> maximalPack() {
+        PolicyRule.QualityMetric[] metrics = PolicyRule.QualityMetric.values();
+        List<PolicyRule> rules = new ArrayList<>(PolicyBudgets.MAX_RULES_PER_PACK);
+        for (int index = 0; index < PolicyBudgets.MAX_RULES_PER_PACK; index++) {
+            rules.add(new PolicyRule(
+                    PolicyIds.RuleId.generate(),
+                    "Quality threshold %03d".formatted(index),
+                    PolicyRule.Kind.QUALITY_THRESHOLD,
+                    PolicyRule.Severity.WARNING,
+                    new PolicyRule.QualityThreshold(
+                            metrics[index % metrics.length], PolicyRule.Comparison.GTE, 0.0d)));
+        }
+        return rules;
+    }
+
+    /**
+     * The content-read fixture and, on top of its requirements, the rest of the frozen profile's requirement count.
+     * The added requirements carry no scenario and no criterion, as most requirements of a published project do not.
+     */
+    private NormalizedProjectContent profileContent() {
+        NormalizedProjectContent base = contentWithEveryChildTableFilled();
+        ProviderId providerId = new ProviderId("m19-content-read");
+        SpecificationId specificationId = base.specifications().getFirst().id();
+        int added = M19LargeFixtureSupport.GATE_REQUIREMENTS - base.requirements().size();
+        List<Requirement> requirements = new ArrayList<>(base.requirements());
+        List<Evidence> evidence = new ArrayList<>(base.evidence());
+        for (int index = 0; index < added; index++) {
+            String key = "REQ-PR-%05d".formatted(index);
+            requirements.add(new Requirement(
+                    new RequirementId(M19LargeFixtureSupport.deterministicIdentity(1962, index)),
+                    specificationId,
+                    Optional.of(key),
+                    "Profile requirement %05d".formatted(index),
+                    "The profile requirement %05d shall be counted by the reads measured over it.".formatted(index),
+                    provenance(providerId, 1963, index, "requirements/%s.md".formatted(key), key)));
+            evidence.add(evidence(1963, index, "requirements/%s.md".formatted(key)));
+        }
+        return new NormalizedProjectContent(
+                base.project(),
+                base.specifications(),
+                requirements,
+                base.scenarios(),
+                base.changes(),
+                base.requirementDeltas(),
+                base.constraints(),
+                base.designDecisions(),
+                base.tasks(),
+                base.acceptanceCriteria(),
+                evidence,
+                base.diagnostics());
     }
 
     private NormalizedProjectContent contentWithEveryChildTableFilled() {
