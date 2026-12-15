@@ -255,6 +255,10 @@ Linux portable :
 bash distribution/build-portable.sh 1.2.2
 ```
 
+`.mvn/maven.config` porte `--strict-checksums` : toute exécution du wrapper échoue sur une somme de contrôle absente ou
+fausse au téléchargement d'un artefact, et les jobs de release ne restaurent aucun cache Maven, pour que chaque
+artefact distribué soit résolu et vérifié depuis le dépôt distant ([page](specifications/maven-artifact-integrity.md)).
+
 Les builders de release exigent un workspace propre et que le tag attendu pointe exactement sur HEAD avant de produire l'artefact et son checksum SHA-256.
 
 Le workflow **MORPHEUS Release** complète désormais ce contrôle pour les tags `vX.Y.Z` :
@@ -262,7 +266,9 @@ Le workflow **MORPHEUS Release** complète désormais ce contrôle pour les tags
 - checkout du SHA exact du tag ;
 - refus si le commit tagué n'est pas atteignable depuis `main` ;
 - build via `distribution/build-release.sh` ;
-- attestation GitHub de provenance avec OIDC (`actions/attest` pinné par SHA) ;
+- attestation GitHub de provenance avec OIDC (`actions/attest` pinné par SHA), dans le job `attest`, le seul à porter les
+  permissions `id-token` et `attestations` : il ne fait aucun checkout et n'exécute aucun script, et ne télécharge les
+  assets des jobs de construction qu'avec `digest-mismatch: error` ([page](specifications/release-attestation-isolation.md)) ;
 - conservation du bundle d'attestation avec les assets ;
 - création de la GitHub Release sans `--clobber` ;
 - refus d'écraser une release déjà publiée.

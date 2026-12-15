@@ -42,7 +42,8 @@ contre l'altération en transit ou sur un miroir, pas contre un artefact publié
 - **ADR** : non concerné.
 
 ### D2 : build de release sans cache, ou sommes de confiance
-- **Nature** : [QUESTION] pour le mainteneur, avec [PROPOSITION]
+- **Nature** : [DÉCISION] 2026-12-15 : option a, prise par défaut sur la [PROPOSITION] (consigne du porteur : toute
+  autre question prend la proposition du design) ; le porteur peut la reprendre.
 - **Exigences servies** : `maven-artifact-integrity` › Le build de release NE DOIT PAS restaurer un cache Maven rempli par une autre exécution
 - **Options** :
   - **a** — retirer `cache: maven` des deux jobs de release : chaque release télécharge tout depuis Maven Central sous

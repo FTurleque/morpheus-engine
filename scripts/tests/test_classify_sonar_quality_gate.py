@@ -52,7 +52,7 @@ class ClassifySonarQualityGateTest(unittest.TestCase):
             workspace = Path(temp)
             (workspace / "target" / "sonar").mkdir(parents=True)
             (workspace / "target" / "sonar" / "report-task.txt").write_text(
-                "serverUrl=https://sonar.example\nceTaskUrl=https://sonar.example/api/ce/task?id=1\n",
+                "serverUrl=https://sonarcloud.io\nceTaskUrl=https://sonarcloud.io/api/ce/task?id=1\n",
                 encoding="utf-8", newline="\n")
             stubs = workspace / "stubs"
             stubs.mkdir()
@@ -108,6 +108,103 @@ class ClassifySonarQualityGateTest(unittest.TestCase):
         self.assertEqual(1, result.returncode)
         self.assertIn("genuinely failed", result.stdout + result.stderr)
         self.assertIn("new_coverage", result.stdout + result.stderr)
+
+
+STUB_RECORDING_CURL = """#!/usr/bin/env bash
+# Stands for any host: it records each address it is asked for, with the arguments, and then fails the request.
+printf '%s\\n' "$*" >> "$STUB_CURL_LOG"
+exit 7
+"""
+
+ROOT_REPORT = "serverUrl=https://sonarcloud.io\nceTaskUrl=https://sonarcloud.io/api/ce/task?id=root\n"
+FOREIGN_REPORT = "serverUrl=https://attacker.example\nceTaskUrl=https://attacker.example/api/ce/task?id=foreign\n"
+
+
+class ClassifySonarQualityGateDestinationTest(unittest.TestCase):
+    """What the classifier reads, and where it sends the token: both are decided before the first request."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.bash = require_bash()
+
+    def classify(self, root_report: str | None, module_report: str | None = None) -> tuple[subprocess.CompletedProcess, str]:
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp)
+            for relative, content in (("target/sonar", root_report), ("morpheus-api/target/sonar", module_report)):
+                if content is not None:
+                    directory = workspace / relative
+                    directory.mkdir(parents=True)
+                    (directory / "report-task.txt").write_text(content, encoding="utf-8", newline="\n")
+            stubs = workspace / "stubs"
+            stubs.mkdir()
+            curl = stubs / "curl"
+            curl.write_text(STUB_RECORDING_CURL, encoding="utf-8", newline="\n")
+            curl.chmod(curl.stat().st_mode | stat.S_IXUSR)
+            log = workspace / "curl.log"
+
+            environment = dict(os.environ)
+            environment.update({
+                "PATH": str(stubs) + os.pathsep + environment["PATH"],
+                "SONAR_TOKEN": "stub-token",
+                "GITHUB_WORKSPACE": str(workspace),
+                "STUB_CURL_LOG": log.as_posix(),
+            })
+            result = subprocess.run([self.bash, SCRIPT.as_posix()], env=environment, capture_output=True, text=True,
+                                    check=False)
+            return result, log.read_text(encoding="utf-8") if log.exists() else ""
+
+    def test_the_report_of_the_root_module_is_the_one_read(self):
+        result, requests = self.classify(ROOT_REPORT, FOREIGN_REPORT)
+
+        self.assertIn("https://sonarcloud.io/api/ce/task?id=root", requests, result.stdout + result.stderr)
+        self.assertNotIn("attacker.example", requests)
+
+    def test_a_report_found_only_in_a_module_is_not_read(self):
+        result, requests = self.classify(None, ROOT_REPORT)
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("refusing to hide a technical scanner failure", result.stdout + result.stderr)
+        self.assertEqual("", requests)
+
+    def test_a_task_address_on_another_host_is_refused_before_any_request(self):
+        report = "serverUrl=https://sonarcloud.io\nceTaskUrl=https://attacker.example/api/ce/task?id=1\n"
+        result, requests = self.classify(report)
+
+        output = result.stdout + result.stderr
+        self.assertEqual(1, result.returncode)
+        self.assertIn("ceTaskUrl", output)
+        self.assertIn("https://sonarcloud.io", output)
+        self.assertNotIn("attacker.example", output)
+        self.assertEqual("", requests)
+
+    def test_a_server_address_on_another_host_is_refused_before_any_request(self):
+        report = "serverUrl=https://attacker.example\nceTaskUrl=https://sonarcloud.io/api/ce/task?id=1\n"
+        result, requests = self.classify(report)
+
+        output = result.stdout + result.stderr
+        self.assertEqual(1, result.returncode)
+        self.assertIn("serverUrl", output)
+        self.assertNotIn("attacker.example", output)
+        self.assertEqual("", requests)
+
+    def test_a_host_that_only_begins_like_the_expected_one_is_refused(self):
+        for field, report in (
+                ("serverUrl", "serverUrl=https://sonarcloud.io.attacker.example\n"
+                              "ceTaskUrl=https://sonarcloud.io/api/ce/task?id=1\n"),
+                ("ceTaskUrl", "serverUrl=https://sonarcloud.io\n"
+                              "ceTaskUrl=https://sonarcloud.io.attacker.example/api/ce/task?id=1\n")):
+            with self.subTest(field=field):
+                result, requests = self.classify(report)
+
+                self.assertEqual(1, result.returncode)
+                self.assertIn(field, result.stdout + result.stderr)
+                self.assertEqual("", requests)
+
+    def test_a_server_address_equal_to_the_host_is_not_refused(self):
+        result, requests = self.classify(ROOT_REPORT)
+
+        self.assertIn("https://sonarcloud.io/api/ce/task?id=root", requests, result.stdout + result.stderr)
+        self.assertNotIn("refusing to send", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

@@ -39,7 +39,7 @@
 - **ADR** : non concerné (ARCH-0062 décide du SDK ; la table est un contrôle de cohérence).
 
 ### D2 : grouper les deux BOM dans Dependabot
-- **Nature** : [QUESTION] pour le mainteneur, avec [PROPOSITION]
+- **Nature** : [DÉCISION] du mainteneur, 2026-12-15 : (b), aucun groupe Dependabot.
 - **Exigences servies** : aucune exigence propre ; réduit le bruit des pull requests que D1 refuse.
 - **Options** : (a) un groupe `mcp-and-reactor` qui propose `io.modelcontextprotocol.sdk:*` et
   `io.projectreactor:reactor-bom` ensemble ; (b) rien, la pull request du robot échoue sur le gate et le mainteneur la

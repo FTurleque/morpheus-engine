@@ -75,6 +75,10 @@ entier (elle pourrait contenir un jeton ou une donnée choisie par l'attaquant) 
   avec `bash`, un `report-task.txt` planté et un `curl` factice en tête de `PATH`, mesure qu'aucun appel n'a lieu. Sans
   `bash` disponible, ce second test se signale comme ignoré avec sa raison, jamais comme réussi. Le placer dans le
   module de tests d'architecture le compte dans les exécutions déclarées.
+- **Réalisation (2026-12-15)** : le test d'exécution est écrit dans le banc `scripts/tests` (classe
+  `ClassifySonarQualityGateDestinationTest`, `bash` seul, `curl` factice qui enregistre ses appels), que `ci.yml` lance
+  déjà, plutôt que dans le module d'architecture ; il est ignoré sans `bash`. Le contrat textuel reste dans
+  `SonarQualityGateClassificationContractTest`.
 - **Alternatives écartées** : le seul contrat textuel (il prouve la présence d'une ligne, pas son effet).
 - **ADR** : non concerné.
 
