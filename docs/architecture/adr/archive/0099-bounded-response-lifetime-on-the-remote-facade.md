@@ -1,13 +1,8 @@
----
-id: SEC-0099
-title: "Durée de vie bornée d'une réponse sur la façade remote"
-domain: security
-rules: false
----
+# ADR-0099 — Durée de vie bornée d'une réponse sur la façade remote
 
-# Durée de vie bornée d'une réponse sur la façade remote
+> **Archivée.** Cette décision est consolidée dans [ADR-0170](../SEC-0170-the-remote-server-bounds-a-connection-before-and-after-its-request.md), qui la reprend en entier et borne aussi le début de vie d'une connexion. Ce texte n'est plus en vigueur et n'est pas tenu à jour.
 
-- Statut : **Acceptée**
+- Statut : **Remplacée par ADR-0170**
 - Date : 2026-09-04
 
 ## Context
@@ -117,7 +112,7 @@ Un timeout de requête est un client qui a cessé d'**envoyer** ; un timeout d'�
 
 ## References
 
-- [ADR-0065](ARCH-0065-jdk-httpserver-local-api.md) — API locale sur `jdk.httpserver`.
-- [ADR-0094](SEC-0094-optional-team-remote-server-mode.md) — mode serveur remote d'équipe.
-- [Serveur remote d'équipe](../../user/TEAM_REMOTE_SERVER.md)
+- [ADR-0065](../ARCH-0065-jdk-httpserver-local-api.md) — API locale sur `jdk.httpserver`.
+- [ADR-0094](../SEC-0094-optional-team-remote-server-mode.md) — mode serveur remote d'équipe.
+- [Serveur remote d'équipe](../../../user/TEAM_REMOTE_SERVER.md)
 - `SECURITY.md`

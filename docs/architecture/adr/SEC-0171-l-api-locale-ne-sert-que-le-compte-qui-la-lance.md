@@ -7,7 +7,7 @@ rules: false
 
 # L'API locale ne sert que le compte qui la lance : une capacité par processus, publiée dans un fichier privé
 
-- Statut : **Proposée**
+- Statut : **Acceptée**
 - Date : 2026-12-15
 
 ## Context
