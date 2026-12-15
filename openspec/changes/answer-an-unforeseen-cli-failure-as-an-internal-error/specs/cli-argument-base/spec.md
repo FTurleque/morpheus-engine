@@ -49,8 +49,8 @@ MUST be its message, or the name of its type when it has no message or a blank o
 
 Toute commande de la CLI DOIT (MUST) répondre à un échec qu'aucun de ses refus ne classe — ni usage, ni entité
 absente, ni état, ni entrée-sortie — par le code de sortie `10` (`INTERNAL_ERROR`) et sa ligne d'erreur, quelle que
-soit sa famille. Un échec qu'une commande classe comme refus d'état DOIT garder le code `4` (`STATE_ERROR`). Les
-valeurs numériques des codes NE DOIVENT PAS (MUST NOT) changer.
+soit sa famille. Un échec qu'une commande classe comme refus d'état DOIT garder le code `4` (`STATE_ERROR`), refus nommés de
+l'application compris. Les valeurs numériques des codes NE DOIVENT PAS (MUST NOT) changer.
 
 #### Scenario: Un défaut interne sous une famille qui le rendait en 4
 
@@ -72,6 +72,15 @@ valeurs numériques des codes NE DOIVENT PAS (MUST NOT) changer.
 - **WHEN** une commande de lecture de ces familles est appelée sur ce projet
 - **THEN** elle sort avec le code `4` et la ligne d'erreur nomme l'absence de snapshot actif
 - **AND** rien n'est persisté
+
+#### Scenario: Un refus nommé de l'application garde le code 4
+
+- **GIVEN** un pack de politique modifié entre sa lecture et son écriture
+- **WHEN** `policy pack update` est appelée avec la révision périmée
+- **THEN** la commande sort avec le code `4` et le refus n'est pas compté comme un défaut interne
+- **AND** il en va de même des refus nommés `PolicyConflict`, `SyncStateConflict`, `PublishedHistory`,
+  `IdentityCollision`, `IdentityContinuity`, `SnapshotValidation` et `RequirementDeltaApplication`, que l'API HTTP et le
+  serveur MCP traitent déjà comme attendus
 
 #### Scenario: Un défaut interne sous la sortie JSON
 
