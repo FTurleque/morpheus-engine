@@ -3,6 +3,7 @@ package com.morpheus.mcp;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.query.RequirementSearchQuery;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
@@ -50,6 +51,27 @@ class CatalogueToolsAnswerTest {
 
     @TempDir
     Path tempDirectory;
+
+    @Test
+    void aRequirementSearchBeyondTheTermBoundIsRefusedByNameAndOneAtTheBoundIsNot() {
+        ServedTools served = new ServedTools(tempDirectory.resolve("morpheus.db"));
+        Map<String, Object> beyond = Map.of("projectId", McpToolCall.ABSENT_PROJECT_ID,
+                "query", distinctTerms(RequirementSearchQuery.MAX_TERMS + 1));
+        Map<String, Object> atTheBound = Map.of("projectId", McpToolCall.ABSENT_PROJECT_ID,
+                "query", distinctTerms(RequirementSearchQuery.MAX_TERMS));
+
+        McpSchema.CallToolResult refused = served.call("find_requirements", beyond);
+        McpSchema.CallToolResult reachedTheStore = served.call("find_requirements", atTheBound);
+
+        assertTrue(refused.isError());
+        assertContains(McpToolCall.text(refused), "at most " + RequirementSearchQuery.MAX_TERMS + " distinct terms");
+        assertFalse(McpToolCall.text(reachedTheStore).contains("distinct terms"), McpToolCall.text(reachedTheStore));
+    }
+
+    private static String distinctTerms(int count) {
+        return java.util.stream.IntStream.range(0, count).mapToObj(index -> "term" + index)
+                .collect(java.util.stream.Collectors.joining(" "));
+    }
 
     @Test
     void executesEntireReadOnlyCatalogWithoutInventingUnavailableSemantics() {
@@ -208,8 +230,12 @@ class CatalogueToolsAnswerTest {
                     OperationalRecorder.noop());
         }
 
+        McpSchema.CallToolResult call(String tool, Map<String, Object> arguments) {
+            return McpToolCall.call(specifications, tool, arguments);
+        }
+
         String execute(String tool, Map<String, Object> arguments) {
-            McpSchema.CallToolResult result = McpToolCall.call(specifications, tool, arguments);
+            McpSchema.CallToolResult result = call(tool, arguments);
             String text = McpToolCall.text(result);
             assertFalse(result.isError(), () -> tool + " refused: " + text);
             return text;

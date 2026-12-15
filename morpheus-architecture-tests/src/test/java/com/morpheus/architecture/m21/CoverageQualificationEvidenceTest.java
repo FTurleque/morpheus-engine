@@ -10,6 +10,10 @@ import static com.morpheus.architecture.m21.CoverageQualificationVerifier.MODULE
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.PER_MODULE_GATE;
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.PLATFORMS;
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.RATCHETS;
+import static com.morpheus.architecture.m21.CoverageQualificationVerifier.verifyBorrowed;
+import static com.morpheus.architecture.m21.CoverageQualificationVerifier.BORROWED_BRANCHES_CONSTANT;
+import static com.morpheus.architecture.m21.CoverageQualificationVerifier.BORROWED_GATE;
+import static com.morpheus.architecture.m21.CoverageQualificationVerifier.BORROWED_LINES_CONSTANT;
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.floorWindows;
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.loadProperties;
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.margins;
@@ -70,6 +74,17 @@ class CoverageQualificationEvidenceTest {
         Path root = RepositoryRoot.locate();
         List<String> problems = verify(root.resolve(EVIDENCE_DIRECTORY), readCaps(root));
         assertTrue(problems.isEmpty(), () -> "the coverage caps do not rest on kept evidence:\n  "
+                + String.join("\n  ", problems));
+    }
+
+    @Test
+    void theBorrowedCreditIsQualifiedOnKeptEvidenceAtTheHeadOfBothScales() throws IOException {
+        Path root = RepositoryRoot.locate();
+        String gate = Files.readString(root.resolve(BORROWED_GATE));
+        List<String> problems = verifyBorrowed(root.resolve(EVIDENCE_DIRECTORY),
+                longConstant(gate, BORROWED_GATE, BORROWED_LINES_CONSTANT),
+                longConstant(gate, BORROWED_GATE, BORROWED_BRANCHES_CONSTANT));
+        assertTrue(problems.isEmpty(), () -> "the borrowed credit does not rest on kept evidence:\n  "
                 + String.join("\n  ", problems));
     }
 
@@ -440,6 +455,128 @@ class CoverageQualificationEvidenceTest {
                 unqualified::toString);
     }
 
+    @Test
+    void aBorrowedQualificationAtTheHeadOfBothScalesAndOnItsHighestMeasurementIsAccepted(@TempDir Path workspace)
+            throws IOException {
+        Path evidence = withBorrowed(qualification(workspace, new double[] {0.60d, 0.70d, 0.65d, 0.75d}), COMMIT,
+                new long[] {800, 801, 800, 800}, new long[] {379, 380, 380, 380}, 16);
+
+        assertEquals(List.of(), verifyBorrowed(evidence, 801L, 380L));
+        assertEquals(List.of(), verify(evidence, new Caps(honestCaps())),
+                "the borrowed summaries are listed, so the scales' check neither reads them nor calls them unlisted");
+    }
+
+    @Test
+    void aBorrowedMeasurementQualifiedUnderTheHighestKeptOneIsRefusedAndNamesBoth(@TempDir Path workspace)
+            throws IOException {
+        Path evidence = withBorrowed(qualification(workspace, new double[] {0.60d, 0.70d, 0.65d, 0.75d}), COMMIT,
+                new long[] {800, 802, 800, 800}, new long[] {379, 380, 380, 383}, 16);
+
+        List<String> problems = verifyBorrowed(evidence, 801L, 380L);
+
+        assertEquals(2, problems.size(), problems::toString);
+        assertTrue(problems.get(0).contains("QUALIFIED_BORROWED_LINES") && problems.get(0).contains("801")
+                && problems.get(0).contains("802"), problems.get(0));
+        assertTrue(problems.get(1).contains("QUALIFIED_BORROWED_BRANCHES") && problems.get(1).contains("380")
+                && problems.get(1).contains("383"), problems.get(1));
+    }
+
+    @Test
+    void aBorrowedMeasurementQualifiedOnTheLowestPlatformIsRefused(@TempDir Path workspace) throws IOException {
+        Path evidence = withBorrowed(qualification(workspace, new double[] {0.60d, 0.70d, 0.65d, 0.75d}), COMMIT,
+                new long[] {800, 801, 800, 800}, new long[] {379, 380, 380, 380}, 16);
+
+        List<String> problems = verifyBorrowed(evidence, 800L, 379L);
+
+        assertEquals(2, problems.size(), problems::toString);
+        assertTrue(problems.get(0).contains("QUALIFIED_BORROWED_LINES") && problems.get(0).contains("801"),
+                problems.get(0));
+        assertTrue(problems.get(1).contains("QUALIFIED_BORROWED_BRANCHES") && problems.get(1).contains("380"),
+                problems.get(1));
+    }
+
+    @Test
+    void borrowedEvidenceAtAnotherHeadThanTheScalesIsRefusedAndNamesBothHeads(@TempDir Path workspace)
+            throws IOException {
+        Path evidence = withBorrowed(qualification(workspace, new double[] {0.60d, 0.70d, 0.65d, 0.75d}),
+                OTHER_COMMIT, new long[] {800, 801, 800, 800}, new long[] {379, 380, 380, 380}, 16);
+
+        List<String> problems = verifyBorrowed(evidence, 801L, 380L);
+
+        assertEquals(1, problems.size(), problems::toString);
+        assertTrue(problems.get(0).contains(OTHER_COMMIT) && problems.get(0).contains(COMMIT)
+                && problems.get(0).contains("one head"), problems.get(0));
+    }
+
+    @Test
+    void aCoverageSummaryKeptAsBorrowedEvidenceIsRefusedAndNamesTheFile(@TempDir Path workspace) throws IOException {
+        Path evidence = withBorrowed(qualification(workspace, new double[] {0.60d, 0.70d, 0.65d, 0.75d}), COMMIT,
+                new long[] {800, 801, 800, 800}, new long[] {379, 380, 380, 380}, 16);
+        Files.copy(evidence.resolve("aggregate/Linux-1.txt"), evidence.resolve("borrowed/Linux-1.txt"),
+                StandardCopyOption.REPLACE_EXISTING);
+
+        List<String> problems = verifyBorrowed(evidence, 801L, 380L);
+
+        assertTrue(problems.stream().anyMatch(problem -> problem.contains("borrowed/Linux-1.txt")
+                && problem.contains("coverageScope=aggregate")), problems::toString);
+    }
+
+    @Test
+    void borrowedEvidenceThatLacksATotalOrAPlatformOrIsAbsentIsRefused(@TempDir Path workspace) throws IOException {
+        Path evidence = withBorrowed(qualification(workspace, new double[] {0.60d, 0.70d, 0.65d, 0.75d}), COMMIT,
+                new long[] {800, 801, 800, 800}, new long[] {379, 380, 380, 380}, 16);
+        Path summary = evidence.resolve("borrowed/Linux-1.txt");
+        Files.writeString(summary, Files.readString(summary).replaceAll("(?m)^borrowedBranches=.*\\R", ""));
+        dropEntries(evidence, line -> line.startsWith("borrowed\tWindows\t"));
+
+        List<String> problems = verifyBorrowed(evidence, 801L, 380L);
+
+        assertTrue(problems.stream().anyMatch(problem -> problem.contains("borrowed/Linux-1.txt")
+                && problem.contains("incomplete") && problem.contains("borrowedBranches")), problems::toString);
+        assertTrue(problems.stream().anyMatch(problem -> problem.contains("borrowed")
+                && problem.contains("Windows") && problem.contains("lacks")), problems::toString);
+
+        dropEntries(evidence, line -> line.startsWith("borrowed\t"));
+        assertTrue(verifyBorrowed(evidence, 801L, 380L).get(0).contains("rests on nothing"));
+    }
+
+    @Test
+    void twoPopulationsOfTheBorrowedCreditAreRefused(@TempDir Path workspace) throws IOException {
+        Path evidence = withBorrowed(qualification(workspace, new double[] {0.60d, 0.70d, 0.65d, 0.75d}), COMMIT,
+                new long[] {800, 801, 800, 800}, new long[] {379, 380, 380, 380}, 16);
+        Path altered = evidence.resolve("borrowed/Windows-2.txt");
+        Files.writeString(altered, Files.readString(altered).replace("populationModules=16", "populationModules=15"));
+
+        List<String> problems = verifyBorrowed(evidence, 801L, 380L);
+
+        assertTrue(problems.stream().anyMatch(problem -> problem.contains("borrowed")
+                && problem.contains("populations")), problems::toString);
+    }
+
+    /**
+     * Adds the borrowed quantity to a fabricated qualification: a summary per platform and run, listed in the manifest
+     * at {@code head}. The lines and branches are those of Linux run 1, Linux run 2, Windows run 1 and Windows run 2.
+     */
+    private static Path withBorrowed(Path evidence, String head, long[] lines, long[] branches, int modules)
+            throws IOException {
+        Files.createDirectories(evidence.resolve("borrowed"));
+        StringBuilder manifest = new StringBuilder(Files.readString(evidence.resolve(MANIFEST)));
+        int index = 0;
+        for (String platform : PLATFORMS) {
+            for (int run = 1; run <= 2; run++) {
+                String file = "borrowed/" + platform + "-" + run + ".txt";
+                Files.writeString(evidence.resolve(file), "coverageScope=borrowed-credit\n"
+                        + "populationModules=" + modules + "\n"
+                        + "borrowedLines=" + lines[index] + "\n"
+                        + "borrowedBranches=" + branches[index] + "\n");
+                manifest.append(String.join("\t", "borrowed", platform, Integer.toString(run), head, file)).append('\n');
+                index++;
+            }
+        }
+        Files.writeString(evidence.resolve(MANIFEST), manifest);
+        return evidence;
+    }
+
     /** The two floors of one module, the only keys the window under test reads. */
     private static Properties floors(String module, double line, double branch) {
         Properties floors = new Properties();
@@ -588,5 +725,11 @@ class CoverageQualificationEvidenceTest {
         Matcher matcher = Pattern.compile("private static final double " + name + " = ([0-9.]+)d;").matcher(source);
         assertTrue(matcher.find(), () -> gate + " must declare " + name + " as a private static final double literal");
         return Double.parseDouble(matcher.group(1));
+    }
+
+    private static long longConstant(String source, String gate, String name) {
+        Matcher matcher = Pattern.compile("private static final long " + name + " = ([0-9]+)L;").matcher(source);
+        assertTrue(matcher.find(), () -> gate + " must declare " + name + " as a private static final long literal");
+        return Long.parseLong(matcher.group(1));
     }
 }

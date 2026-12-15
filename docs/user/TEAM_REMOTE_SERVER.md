@@ -163,8 +163,9 @@ Le fichier conserve également un audit **sans secret** des mutations. Cet histo
 
 ### Journal d'accès : qui a fait quoi
 
-L'audit ci-dessus dit ce qui est arrivé aux identités. Un second fichier dit ce qu'elles ont fait :
-`morpheus-remote-access.jsonl`, créé à côté du fichier d'identités au démarrage du serveur.
+L'audit ci-dessus dit ce qui est arrivé aux identités. Deux autres fichiers disent ce qu'elles ont fait, créés à côté
+du fichier d'identités au démarrage du serveur : `morpheus-remote-access-writes.jsonl` pour les requêtes qui modifient
+quelque chose, `morpheus-remote-access.jsonl` pour tout le reste.
 
 Chaque requête autorisée y laisse une ligne JSON : l'instant, l'identifiant de requête (celui que la réponse renvoie
 dans l'en-tête `X-Request-Id`), le principal, le rôle qu'il détient, le rôle que la route exige, la méthode, la route
@@ -185,13 +186,21 @@ Ce qu'il faut savoir pour s'en servir :
   `server/status`, pas journalisée.
 - **Aucun secret, aucun identifiant.** La route est écrite sous sa forme générique (`projects/{projectId}/sync`) ; le
   journal ne contient ni jeton, ni empreinte de jeton, ni corps de requête.
-- **Borné.** 4 Mio par fichier, quatre anciens fichiers gardés (`.1` à `.4`), le plus vieux supprimé. Un journal à
-  conserver doit être collecté avant d'être chassé par la rotation.
+- **Deux rétentions, bornées chacune.** 4 Mio par fichier, quatre anciens fichiers gardés (`.1` à `.4`), le plus vieux
+  supprimé. Les deux lignes de chaque écriture ou administration autorisée, `accepted` puis `completed`, vont dans le
+  fichier des écritures ; les lectures et les refus de rôle (403) vont dans l'autre. Un principal de rôle `READ` ne
+  fait tourner que le fichier des lectures, quel que soit le nombre de ses requêtes : il ne peut pas faire disparaître
+  l'enregistrement d'une écriture. Un principal autorisé à écrire peut faire tourner le fichier des écritures en
+  écrivant, et chacune de ces écritures est attribuée à lui.
+- **Collecter les deux fichiers en continu.** Aucune des deux rétentions ne garde une trace au-delà de sa borne : pour
+  qu'une écriture reste attribuable plus longtemps, copiez les deux fichiers (par exemple avec un agent de collecte
+  de journaux) avant que la rotation ne les chasse.
 - **Sensible.** Il nomme des principaux et ce qu'ils ont fait ; le fichier n'est lisible que par le compte du serveur.
 
-Si le journal ne peut pas être écrit — disque plein, fichier rendu inaccessible — le serveur refuse les écritures et
-l'administration avec `503 ACCESS_JOURNAL_UNAVAILABLE` plutôt que de laisser passer une mutation sans trace. Les
-lectures restent servies. Un serveur dont le journal ne peut pas être créé ne démarre pas.
+Si le fichier des écritures ne peut pas être écrit — disque plein, fichier rendu inaccessible — le serveur refuse les
+écritures et l'administration avec `503 ACCESS_JOURNAL_UNAVAILABLE` plutôt que de laisser passer une mutation sans
+trace. Les lectures restent servies ; celles que le fichier des lectures ne peut pas enregistrer sont comptées dans
+`remote.access.journal.lost`. Un serveur dont l'un des deux fichiers ne peut pas être créé ne démarre pas.
 
 Pour retrouver ce qu'un client a fait, lui demander l'`X-Request-Id` de sa réponse et le chercher dans le journal.
 La ligne `completed` est écrite juste après l'envoi de la réponse : elle peut apparaître un instant après que le
@@ -402,6 +411,27 @@ slot tant que le client reste connecté.
 Ces règles valent pour les trois façons dont un client TLS peut cesser de coopérer : lire les seuls en-têtes
 puis s'arrêter, lire lentement avec des pauses, et disparaître brutalement en cours de réponse.
 
+### Connexions qui s'arrêtent avant leur requête
+
+Les budgets ci-dessus commencent une fois les en-têtes de la requête lus. Un client qui s'arrête au milieu de sa
+poignée TLS, ou au milieu de ses en-têtes, n'est pas encore une requête : il occupe un descripteur, un moteur SSL et un
+fil d'exécution. `morpheus api --remote` borne cette phase au démarrage, sans option à passer :
+
+| Borne | Valeur | Effet |
+|---|---|---|
+| Durée avant la fin des en-têtes | 20 secondes | une connexion qui n'a pas fini sa poignée TLS ou ses en-têtes dans ce délai est fermée |
+| Connexions ouvertes | quatre fois `--max-concurrent` | une connexion au-delà n'est pas tenue ouverte |
+
+Le serveur refuse de démarrer, avec un message qui nomme la propriété, si une de ces bornes est absente ou desserrée
+par une option `-D` ; une valeur plus stricte donnée avec `-D` est conservée. Les propriétés sont celles de
+`jdk.httpserver` : `jdk.httpserver.maxConnections`, `sun.net.httpserver.maxReqTime`, `sun.net.httpserver.idleInterval`
+et `sun.net.httpserver.clockTick`.
+
+**Limite résiduelle.** Les bornes valent pour le processus entier, pas par adresse : un client peut garder la limite de
+connexions occupée pendant la durée de la borne de temps, et les nouvelles connexions sont alors refusées. Si le serveur
+est exposé au-delà d'un réseau que vous maîtrisez, placez devant lui un terminateur TLS ou un reverse proxy qui limite
+les connexions par adresse et applique ses propres délais de poignée TLS et d'en-têtes.
+
 ### Détecter la contention SQLite
 
 SQLite sérialise les écrivains. Une base contendue est d'abord une base **plus lente**, puis, une fois le busy timeout épuisé, une base qui **refuse** explicitement. Entre les deux il n'y avait aucun signal ; `GET /api/v1/metrics` (ADMIN en remote) en expose désormais quatre :
@@ -492,6 +522,7 @@ Une base future n’est jamais downgradée. Une base historique compatible peut 
 
 Une sauvegarde créée par MORPHEUS sous Windows se restaure sous Linux, et inversement. En revanche, une sauvegarde dont l’historique de migrations n’est pas celui que cette version connaît est refusée **avant** que la base en place ne soit touchée, avec le message `backup migration history is not accepted by this runtime for version N` : la base actuelle reste intacte et utilisable.
 
+
 ## 7. Cohérence des synchronisations
 
 La publication d'un snapshot et la persistance de la baseline d'inventaire restent deux mutations distinctes, mais l'orchestration ne transforme plus un résultat déjà commité en faux échec :
@@ -507,6 +538,28 @@ Cette stratégie est une réconciliation bornée et explicite ; elle ne prétend
 ## 8. Permissions locales sensibles
 
 Les fichiers d'authentification, bases, sidecars, locks et staging contrôlés par MORPHEUS sont durcis en permissions propriétaire lorsque le filesystem expose POSIX ou ACL. Sur POSIX, un répertoire sensible préexistant qui est modifiable par le groupe ou les autres utilisateurs est refusé au lieu d'être utilisé silencieusement.
+
+### Fichier d'identités et keystore : aucun autre compte ne doit pouvoir les écrire
+
+Le fichier d'identités et le keystore TLS ne sont lus que si aucun autre compte de la machine ne peut les écrire :
+fichier ordinaire, propriétaire le compte qui exécute MORPHEUS (ou un administrateur de confiance), aucun droit
+d'écriture pour le groupe ni pour les autres sous Linux et macOS, aucune entrée d'ACL qui accorde l'écriture à un autre
+compte sous Windows. Le serveur ne corrige jamais ces droits en lisant : un autre compte aurait pu y écrire une ligne
+avant la correction, et la correction l'aurait acceptée.
+
+- Au démarrage, un fichier qui ne répond pas à ces conditions est refusé par un message qui nomme le fichier
+  (`remote auth file` ou `remote TLS keystore`) sans le lire.
+- Pendant que le serveur tourne, le fichier d'identités est revérifié à chaque rechargement : s'il devient inscriptible
+  par un autre compte, plus aucune identité n'est authentifiée tant que ses droits ne sont pas rétablis.
+- Remède : rétablir `rw-------` (`chmod 600`) ou une ACL réservée au propriétaire, ou réécrire le fichier d'identités par
+  `server identity rotate`.
+
+Un déploiement qui provisionne ces fichiers avec un groupe inscriptible (par exemple un répertoire à bit `setgid` et
+un `umask` de groupe) ne démarre plus tant qu'il n'a pas retiré ce droit.
+
+Une base future n’est jamais downgradée. Une base historique compatible peut être restaurée ; le mécanisme normal de migration MORPHEUS s’appliquera lors de l’ouverture suivante.
+
+Une sauvegarde créée par MORPHEUS sous Windows se restaure sous Linux, et inversement. En revanche, une sauvegarde dont l’historique de migrations n’est pas celui que cette version connaît est refusée **avant** que la base en place ne soit touchée, avec le message `backup migration history is not accepted by this runtime for version N` : la base actuelle reste intacte et utilisable.
 
 ## 9. Headers et CORS
 

@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -57,15 +58,12 @@ class MorpheusReasoningMcpToolsTest {
 
     @Test
     void serverCatalogAcceptsM27ToolsWithoutCollision() {
-        var server = MorpheusMcpServer.build(
-                temporaryDirectory.resolve("morpheus.db"),
-                java.io.InputStream.nullInputStream(),
-                java.io.OutputStream.nullOutputStream());
-        try {
-            assertTrue(server != null);
-        } finally {
-            server.close();
-        }
+        var server = assertDoesNotThrow(() -> MorpheusMcpServer.build(
+                        temporaryDirectory.resolve("morpheus.db"),
+                        java.io.InputStream.nullInputStream(),
+                        java.io.OutputStream.nullOutputStream()),
+                "construction validates schemas, unique names and complete registration");
+        server.close();
     }
 
     /**

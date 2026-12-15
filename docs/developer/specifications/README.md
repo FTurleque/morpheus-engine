@@ -30,6 +30,9 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `http-failure-disclosure` | [texte d'un échec rendu à un appelant HTTP](http-failure-disclosure.md) | [spec](../../../openspec/specs/http-failure-disclosure/spec.md) |
 | `remote-access-journal` | [journal d'accès du serveur distant](remote-access-journal.md) | [spec](../../../openspec/specs/remote-access-journal/spec.md) |
 | `remote-proxy-upstream-bounds` | [bornes des appels du proxy distant](remote-proxy-upstream-bounds.md) | [spec](../../../openspec/specs/remote-proxy-upstream-bounds/spec.md) |
+| `remote-pre-authentication-bounds` | [bornes avant authentification du serveur distant](remote-pre-authentication-bounds.md) | [spec](../../../openspec/specs/remote-pre-authentication-bounds/spec.md) (changement en cours) |
+| `remote-credential-file-trust` | [confiance accordée aux fichiers d'identifiants du serveur distant](remote-credential-file-trust.md) | [spec](../../../openspec/specs/remote-credential-file-trust/spec.md) (changement en cours) |
+| `local-api-trust-boundary` | [frontière de confiance de l'API locale](local-api-trust-boundary.md) | [spec](../../../openspec/specs/local-api-trust-boundary/spec.md) (changement en cours) |
 
 ### Surfaces publiques et adaptateurs CLI et MCP
 
@@ -90,7 +93,10 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | Capacité | Page | Spec de référence |
 |---|---|---|
 | `gate-reachability` | [atteignabilité des gates et des validateurs](gate-reachability.md) | [spec](../../../openspec/specs/gate-reachability/spec.md) |
+| `performance-budget-coverage` | [budget d'un coût avant sa correction](performance-budget-coverage.md) | [spec](../../../openspec/specs/performance-budget-coverage/spec.md) |
 | `single-integration-branch` | [une seule branche longue, `main`](single-integration-branch.md) | [spec](../../../openspec/specs/single-integration-branch/spec.md) |
+| `workflow-job-time-limit` | [limite de durée de chaque job de workflow](workflow-job-time-limit.md) | [spec](../../../openspec/specs/workflow-job-time-limit/spec.md) |
+| `skipped-test-justification` | [test sauté : justification et publication](skipped-test-justification.md) | [spec](../../../openspec/specs/skipped-test-justification/spec.md) |
 | `gate-verdict-currency` | [actualité du verdict d'un gate](gate-verdict-currency.md) | [spec](../../../openspec/specs/gate-verdict-currency/spec.md) |
 | `validator-self-test` | [auto-test des validateurs](validator-self-test.md) | [spec](../../../openspec/specs/validator-self-test/spec.md) |
 | `coverage-attribution-gap` | [crédit de couverture emprunté](coverage-attribution-gap.md) | [spec](../../../openspec/specs/coverage-attribution-gap/spec.md) |
@@ -110,6 +116,9 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `adr-briefing-budget` | [borne du briefing des ADR remis aux agents](adr-briefing-budget.md) | [spec](../../../openspec/specs/adr-briefing-budget/spec.md) |
 | `vulnerability-feed-freshness` | [fraîcheur de la base de vulnérabilités du gate CVE](vulnerability-feed-freshness.md) | [spec](../../../openspec/specs/vulnerability-feed-freshness/spec.md) |
 | `dependency-check-suppression-contract` | [contrat du fichier de suppressions du gate CVE](dependency-check-suppression-contract.md) | [spec](../../../openspec/specs/dependency-check-suppression-contract/spec.md) |
+| `release-attestation-isolation` | [attestation de release dans un job sans code du dépôt](release-attestation-isolation.md) | [changement](../../../openspec/changes/attest-release-artifacts-in-a-job-that-runs-no-repository-code/specs/release-attestation-isolation/spec.md) |
+| `sonar-quality-gate-classification` | [rapport lu et hôte du jeton du classificateur Sonar](sonar-quality-gate-classification.md) | [spec](../../../openspec/specs/sonar-quality-gate-classification/spec.md) |
+| `maven-artifact-integrity` | [sommes de contrôle des artefacts Maven résolus](maven-artifact-integrity.md) | [spec](../../../openspec/specs/maven-artifact-integrity/spec.md) |
 
 ### Exploitation, providers et coûts
 

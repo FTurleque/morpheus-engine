@@ -23,16 +23,16 @@ La documentation humaine explique ces contrats ; elle ne doit pas devenir une de
 Baseline active :
 
 ```text
-Tests written      >= 3556 PASS
-Tests generated    >= 1819 PASS
-Architecture       >= 1058 PASS
+Tests written      >= 3801 PASS
+Tests generated    >= 1872 PASS
+Architecture       >= 1141 PASS
 Reactor            18/18 SUCCESS
 Windows            PASS
 Linux              PASS
-JaCoCo aggregate lines      >= 92.8 %
-JaCoCo aggregate branches   >= 81.1 %
-JaCoCo per-module lines     >= 90.1 %
-JaCoCo per-module branches  >= 77.3 %
+JaCoCo aggregate lines      >= 92.9 %
+JaCoCo aggregate branches   >= 81.4 %
+JaCoCo per-module lines     >= 91.4 %
+JaCoCo per-module branches  >= 78.3 %
 Changed lines       >= 80 %
 Changed branches    >= 70 %
 ```
@@ -71,7 +71,7 @@ Le workflow `MORPHEUS Release` ajoute une preuve d'origine authentifiée pour le
 - déclenchement uniquement sur tag `vX.Y.Z` ;
 - tag obligatoirement atteignable depuis `main` ;
 - build depuis le SHA exact du tag ;
-- attestation GitHub via OIDC avec `actions/attest` pinné par SHA ;
+- attestation GitHub via OIDC avec `actions/attest` pinné par SHA, dans un job dédié qui n'exécute aucun code du dépôt ;
 - bundle d'attestation conservé avec les assets ;
 - refus d'écraser une GitHub Release déjà publiée.
 

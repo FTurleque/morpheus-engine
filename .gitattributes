@@ -3,6 +3,7 @@
 * text=auto
 
 mvnw text eol=lf
+.mvn/maven.config text eol=lf
 *.sh text eol=lf
 # SQLite migrations are packaged as resources and identified by checksum: every build must ship the same bytes.
 *.sql text eol=lf

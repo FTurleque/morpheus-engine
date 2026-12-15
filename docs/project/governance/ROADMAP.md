@@ -81,13 +81,13 @@ MORPHEUS Security                OWASP Dependency-Check
 MORPHEUS CodeQL                  security-extended
 diff coverage PR lines           >= 80%
 diff coverage PR branches        >= 70%
-aggregate line ratchet           >= 92.8%
-aggregate branch ratchet         >= 81.1%
-per-module line ratchet          >= 90.1%
-per-module branch ratchet        >= 77.3%
-Surefire written ratchet         >= 3556
-Surefire generated ratchet       >= 1819
-architecture ratchet             >= 1058
+aggregate line ratchet           >= 92.9%
+aggregate branch ratchet         >= 81.4%
+per-module line ratchet          >= 91.4%
+per-module branch ratchet        >= 78.3%
+Surefire written ratchet         >= 3801
+Surefire generated ratchet       >= 1872
+architecture ratchet             >= 1141
 SBOM / provenance                required
 ```
 

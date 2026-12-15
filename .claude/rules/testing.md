@@ -8,17 +8,17 @@ sources différentes du repo (`rules/testing.md`, `rules/governance.md`, `docs/R
 citaient chacune un chiffre différent au 31/08/2026. **Avant toute décision de gouvernance
 ou de coverage, relire le fichier properties, pas cette page.**
 
-Valeur constatée en lisant `config/m21-quality-ratchets.properties` (07/11/2026) :
+Valeur constatée en lisant `config/m21-quality-ratchets.properties` (15/12/2026) :
 
 | Clé | Valeur constatée |
 |---|---|
-| `testsMinimum` | 3556 (exécutions de méthodes déclarées) |
-| `generatedTestsMinimum` | 1819 (exécutions générées par une fabrique) |
-| `architectureTestsMinimum` | 1058 (exécutions déclarées du module d'architecture) |
-| `aggregateLineCoverageMinimum` | 0.928 (92.8%) |
-| `aggregateBranchCoverageMinimum` | 0.811 (81.1%) |
-| `perModuleLineCoverageMinimum` | 0.901 (90.1%) |
-| `perModuleBranchCoverageMinimum` | 0.773 (77.3%) |
+| `testsMinimum` | 3801 (exécutions de méthodes déclarées) |
+| `generatedTestsMinimum` | 1872 (exécutions générées par une fabrique) |
+| `architectureTestsMinimum` | 1141 (exécutions déclarées du module d'architecture) |
+| `aggregateLineCoverageMinimum` | 0.929 (92.9%) |
+| `aggregateBranchCoverageMinimum` | 0.814 (81.4%) |
+| `perModuleLineCoverageMinimum` | 0.914 (91.4%) |
+| `perModuleBranchCoverageMinimum` | 0.783 (78.3%) |
 
 ## Deux mesures de présence : déclarées et générées
 
@@ -251,6 +251,27 @@ et en branches — et refuse un ratchet qui garde moins de trois fois la plus gr
 conservés ou la référence 24 / 11. Au plus haut millième admis, la marge restante est nulle : la hausse suivante passe
 par une requalification. Les champs `lineRatchet`, `branchRatchet` et `qualified*Baseline` des résumés conservés sont
 ceux du commit mesuré ; aucun test ne les lit.
+
+Le 15/12/2026, les **deux** plafonds et le crédit emprunté sont requalifiés à `e9f6ea9f`, merge de la PR #673, sur
+quatre runs de `main` (`49630298449` `push` et `49636048227` `workflow_dispatch`, Linux et Windows), mêmes populations
+sur les quatre : 30 263 lignes, 10 296 branches. La couverture par module vaut 91,6499 % / 78,7587 % au plus
+bas (Linux), l'agrégée 93,2029 % / 81,7599 %, et le crédit emprunté tombe de 801 / 380 à 470 / 309 (le plus haut des
+quatre résumés), les tests que `morpheus-store-sqlite` et ses voisins ont gagnés dans leur propre module ayant retiré
+ce crédit. Les résumés des trois grandeurs sont conservés sous `config/coverage-qualification/`. Les quatre runs
+exécutent 3 811 écrites, 1 882 générées et 1 151 exécutions d'architecture, identiques sur les deux plateformes.
+
+```text
+par module  Windows  91,7127 % / 91,7160 % lignes   78,8656 % / 78,8850 % branches
+            Linux    91,6499 % / 91,6598 % lignes   78,7782 % / 78,7587 % branches   <- plafond
+agrégée     Windows  93,2624 % / 93,2657 % lignes   81,8570 % / 81,8765 % branches
+            Linux    93,2029 % / 93,2128 % lignes   81,7599 % / 81,7599 % branches   <- plafond
+emprunté    Windows  469 / 469 lignes   308 / 308 branches
+            Linux    470 / 470 lignes   307 / 309 branches   <- plafond (le plus haut)
+```
+
+Chaque ratchet monte au plus haut millième qui garde trois fois la plus grande dispersion : par module `0.914` et
+`0.783`, agrégé `0.929` et `0.814`. Les trois ratchets de présence passent à `3801 / 1872 / 1141`, dix sous les
+exécutions mesurées. Les deux maxima du crédit emprunté descendent à `542 / 342`, le haut de leur fenêtre.
 
 Une session qui ne dispose que d'une plateforme ne peut relever que le ratchet, dans la marge
 déjà qualifiée ; elle ne touche pas au plafond.

@@ -1,7 +1,7 @@
 # Gestion des versions de dépendances et de plugins (`dependency-version-management`)
 
 Spec de référence : [`openspec/specs/dependency-version-management/spec.md`](../../../openspec/specs/dependency-version-management/spec.md)
-· Relevé du 2026-11-04 sur `2913fc30` ; R4 relevé le 2026-11-06 sur `8c038add` ; R5 et R6 relevés le 2026-11-11 sur `d90592e4`.
+· Relevé du 2026-11-04 sur `2913fc30` ; R4 relevé le 2026-11-06 sur `8c038add` ; R5 et R6 relevés le 2026-11-11 sur `d90592e4` ; R7 relevé le 2026-12-15 sur `6d062450`.
 
 ## Objet et périmètre
 
@@ -25,6 +25,7 @@ module l'emporte sans bruit sur celle du POM racine : le build la refuse.
 | R4 | Une version qu'une page de gouvernance IA écrit sous la forme d'une propriété du POM DOIT égaler la valeur de cette propriété | élément XML ou affectation de propriété, sur toute page de gouvernance IA, comparé au POM racine ; propriété inconnue et scan vide refusés | `[EXIGENCE]` |
 | R5 | Une version qu'une page vivante de `docs/` écrit sous la forme d'une propriété du POM DOIT égaler la valeur de cette propriété | toute page Markdown suivie par Git sous `docs/`, hors relevés datés et blocs de code clôturés ; seule une propriété que le POM déclare est comparée | `[EXIGENCE]` |
 | R6 | Une version écrite en ligne de tableau ou en égalité de spans de code est une version écrite sous la forme d'une propriété | ligne de tableau (cellule du nom, puis cellule de la valeur, en spans de code) et `` `nom.version` = `valeur` `` ; un tableau qui nomme la propriété sans valeur n'est pas lu | `[EXIGENCE]` |
+| R7 | Un plugin Maven qu'un workflow ou un validateur appelle par coordonnées DOIT avoir sa version décidée par le POM racine | tout appel `groupe:artefact[:version]:but` de `.github/workflows/*.yml` et de `scripts/` vise un plugin déclaré au POM racine, à la version qu'il déclare | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -58,6 +59,13 @@ module l'emporte sans bruit sur celle du POM racine : le build la refuse.
 - **R6** `[EXISTANT VÉRIFIÉ]` : `statedVersions` lit, sur toute page, en plus de l'élément XML et de l'affectation, une
   ligne de tableau dont une cellule est exactement le span de code d'un nom `*.version` et une cellule suivante
   exactement le span de code d'une valeur commençant par un chiffre, et deux spans de code joints par `=`.
+- **R7** `[EXISTANT VÉRIFIÉ]` ([`WorkflowMavenPluginVersionContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/d2/WorkflowMavenPluginVersionContractTest.java), classe de cohérence) :
+  le test lit les appels par coordonnées dans les workflows et les scripts (`.sh`, `.ps1`) et les compare aux plugins
+  déclarés dans le POM racine, propriétés résolues, groupe `org.apache.maven.plugins` par défaut. Un plugin non déclaré
+  ou une version écrite différente de celle du POM échoue en nommant le fichier, l'appel et la version du POM ; un appel
+  sans version est admis, Maven la résolvant par `<pluginManagement>`. Le scanner Sonar est géré par la propriété
+  `sonar.maven.plugin.version` ; les appels de `dependency-check-maven` portent la version des profils du POM. Le test
+  échoue quand il ne lit aucun appel.
 
 ## Diagrammes
 
@@ -139,6 +147,12 @@ flowchart TD
 | R6 | La ligne de tableau d'origine du constat | idem | idem | `GovernanceSurfaceCoherenceTest#aTableRowAndAnEqualityOfCodeSpansAreReadWhileATableThatNamesThePropertyIsNot` (vu rouge avant les deux formes) |
 | R6 | L'égalité de deux spans de code | idem | idem | idem |
 | R6 | Un tableau qui nomme les propriétés sans valeur | idem | idem | idem |
+| R7 | Le scanner Sonar est visible du robot de mises à jour | — | `manage-every-maven-plugin-a-workflow-invokes-in-the-root-pom` | `WorkflowMavenPluginVersionContractTest#everyPluginAWorkflowOrAValidatorRunsHasItsVersionDecidedByTheRootPom` (rouge sur l'arbre précédent, nommant `ci.yml` et l'appel Sonar) ; `AuditHardeningWorkflowContractTest` (propriété et entrée gérée) |
+| R7 | Un plugin appelé hors du POM fait échouer le build | — | idem | `WorkflowMavenPluginVersionContractTest#theRuleRefusesAPluginTheRootPomDoesNotDeclareAndAVersionThatDiffers` |
+| R7 | Une version d'appel restée en arrière fait échouer le build | — | idem | idem (violation plantée : version de `dependency-check-maven` de `validate-d2.sh`) |
+| R7 | Un appel avec la version gérée est admis | — | idem | `WorkflowMavenPluginVersionContractTest#everyPluginAWorkflowOrAValidatorRunsHasItsVersionDecidedByTheRootPom` |
+| R7 | Le contrôle a trouvé des appels à juger | — | idem | idem (non-vacuité) |
+| R7 | Le scanner résolu est celui du POM | — | idem | **Preuve partielle** : `sonar:5.5.0.6356` résolu par `./mvnw` à l'appel sans version ; à constater dans le journal du premier job `sonar` de `main` |
 
 ## Sources
 

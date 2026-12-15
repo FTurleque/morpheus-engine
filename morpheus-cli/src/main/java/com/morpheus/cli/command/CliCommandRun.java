@@ -1,10 +1,19 @@
 package com.morpheus.cli.command;
 
+import com.morpheus.application.delta.RequirementDeltaApplicationException;
 import com.morpheus.application.foundation.FailureText;
+import com.morpheus.application.history.PublishedHistoryException;
+import com.morpheus.application.identity.IdentityCollisionException;
+import com.morpheus.application.identity.IdentityContinuityException;
 import com.morpheus.application.ingestion.BoundedDiagnostics;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
+import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.operability.SuppressedFailureFamily;
+import com.morpheus.application.policy.PolicyConflictException;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
+import com.morpheus.application.snapshot.SnapshotValidationException;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.sync.SyncStateConflictException;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -20,8 +29,10 @@ import java.util.function.Function;
  * read, the command runs, and a refusal becomes its exit code and its error line, in text or in JSON.
  *
  * <p>A {@link CliFailure} answers its own code; an {@link IllegalArgumentException} is a usage error; a
- * {@link KnowledgeStoreException} or an {@link IllegalStateException} a state error; any other runtime failure an
- * internal error. The line names the failure's message, or its type when it has none. An
+ * {@link KnowledgeStoreException}, an {@link IllegalStateException} or a refusal the application names a state error;
+ * any other runtime failure an
+ * internal error, which is counted on the recorder of the process under {@code cli-internal-error}. The line names the
+ * failure's message, or its type when it has none. An
  * {@link IncompleteProjectReadException} is a state error whose line is followed by the error diagnostics of the
  * provider, which carry what the message does not: the reason of a refusal and the values it read.</p>
  */
@@ -51,10 +62,12 @@ public final class CliCommandRun {
             PrintStream err,
             Map<String, String> environment,
             Properties properties,
+            OperationalRecorder recorder,
             Command command) {
         Objects.requireNonNull(args, "args");
         Objects.requireNonNull(out, "out");
         Objects.requireNonNull(err, "err");
+        Objects.requireNonNull(recorder, "recorder");
         boolean jsonOutput = false;
         try {
             GlobalArgs.Parsed global = GlobalArgs.parse(args);
@@ -62,23 +75,77 @@ public final class CliCommandRun {
             CliLayout layout = CliLayout.resolve(
                     global.dataDirectory(), global.configDirectory(), global.databasePath(), environment, properties);
             return command.run(global.remaining(), new CliCommandRun(jsonOutput, layout, out));
-        } catch (CliFailure failure) {
-            CliErrorLine.write(err, jsonOutput, failure.exitCode(), FailureText.of(failure));
-            return failure.exitCode().code();
-        } catch (IllegalArgumentException failure) {
-            CliErrorLine.write(err, jsonOutput, CliExitCode.USAGE, FailureText.of(failure));
-            return CliExitCode.USAGE.code();
-        } catch (IncompleteProjectReadException failure) {
-            CliErrorLine.write(err, jsonOutput, CliExitCode.STATE_ERROR, FailureText.of(failure),
-                    BoundedDiagnostics.local(failure.providerErrors()));
-            return CliExitCode.STATE_ERROR.code();
-        } catch (KnowledgeStoreException | IllegalStateException failure) {
-            CliErrorLine.write(err, jsonOutput, CliExitCode.STATE_ERROR, FailureText.of(failure));
-            return CliExitCode.STATE_ERROR.code();
         } catch (RuntimeException failure) {
-            CliErrorLine.write(err, jsonOutput, CliExitCode.INTERNAL_ERROR, FailureText.of(failure));
-            return CliExitCode.INTERNAL_ERROR.code();
+            return refuse(err, jsonOutput, recorder, failure);
         }
+    }
+
+    /**
+     * Answers a failure no refusal of a command classified, with the code of its class: the one a {@link CliFailure}
+     * carries, usage, state, or the internal error, which is counted on {@code recorder}. The invocation is read raw
+     * for {@code --json}, as a refusal often comes before the arguments are parsed.
+     */
+    public static int refuse(String[] args, PrintStream err, OperationalRecorder recorder, RuntimeException failure) {
+        Objects.requireNonNull(args, "args");
+        return refuse(err, Arrays.asList(args).contains("--json"), recorder, failure);
+    }
+
+    /**
+     * Answers a failure with the internal error code and counts it on {@code recorder} first, so that a failure of the
+     * recorder cannot hide the line: it is added to the failure as a suppressed one.
+     */
+    public static int internalError(
+            String[] args, PrintStream err, OperationalRecorder recorder, RuntimeException failure) {
+        Objects.requireNonNull(args, "args");
+        return internalError(err, Arrays.asList(args).contains("--json"), recorder, failure);
+    }
+
+    private static int refuse(PrintStream err, boolean json, OperationalRecorder recorder, RuntimeException failure) {
+        Objects.requireNonNull(err, "err");
+        Objects.requireNonNull(recorder, "recorder");
+        Objects.requireNonNull(failure, "failure");
+        if (failure instanceof CliFailure cli) {
+            CliErrorLine.write(err, json, cli.exitCode(), FailureText.of(cli));
+            return cli.exitCode().code();
+        }
+        if (failure instanceof IllegalArgumentException) {
+            CliErrorLine.write(err, json, CliExitCode.USAGE, FailureText.of(failure));
+            return CliExitCode.USAGE.code();
+        }
+        if (failure instanceof IncompleteProjectReadException incomplete) {
+            CliErrorLine.write(err, json, CliExitCode.STATE_ERROR, FailureText.of(incomplete),
+                    BoundedDiagnostics.local(incomplete.providerErrors()));
+            return CliExitCode.STATE_ERROR.code();
+        }
+        if (failure instanceof KnowledgeStoreException
+                || failure instanceof IllegalStateException
+                || isNamedApplicationRefusal(failure)) {
+            CliErrorLine.write(err, json, CliExitCode.STATE_ERROR, FailureText.of(failure));
+            return CliExitCode.STATE_ERROR.code();
+        }
+        return internalError(err, json, recorder, failure);
+    }
+
+    /** The refusals of the application that are neither an {@link IllegalStateException} nor a store failure. */
+    private static boolean isNamedApplicationRefusal(RuntimeException failure) {
+        return failure instanceof PolicyConflictException
+                || failure instanceof SyncStateConflictException
+                || failure instanceof PublishedHistoryException
+                || failure instanceof IdentityCollisionException
+                || failure instanceof IdentityContinuityException
+                || failure instanceof SnapshotValidationException
+                || failure instanceof RequirementDeltaApplicationException;
+    }
+
+    private static int internalError(
+            PrintStream err, boolean json, OperationalRecorder recorder, RuntimeException failure) {
+        try {
+            recorder.suppressed(SuppressedFailureFamily.CLI_INTERNAL_ERROR, failure);
+        } catch (RuntimeException recording) {
+            failure.addSuppressed(recording);
+        }
+        CliErrorLine.write(err, json, CliExitCode.INTERNAL_ERROR, FailureText.of(failure));
+        return CliExitCode.INTERNAL_ERROR.code();
     }
 
     /** Answers an invocation whose command path is not declared, the way every unknown command is answered. */

@@ -54,12 +54,15 @@ function Get-FreeLoopbackPort {
 }
 
 function Get-PackagedApiProbe {
-    param([Parameter(Mandatory = $true)][int]$Port)
+    param([Parameter(Mandatory = $true)][int]$Port,
+          [Parameter(Mandatory = $true)][string]$DataDirectory)
     $baseUri = "http://127.0.0.1:$Port/api/v1"
+    # The probes answer without the capability of the running server; every other route needs it.
+    $capabilityHeaders = @{ 'X-Morpheus-Local-Capability' = (Get-Content -LiteralPath (Join-Path $DataDirectory 'local-api-capability') -Raw -ErrorAction Stop).Trim() }
     $health = Invoke-WebRequest -Uri "$baseUri/health" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
     $readiness = Invoke-WebRequest -Uri "$baseUri/readiness" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
-    $metrics = Invoke-WebRequest -Uri "$baseUri/metrics" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
-    $versionResponse = Invoke-WebRequest -Uri "$baseUri/version" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+    $metrics = Invoke-WebRequest -Uri "$baseUri/metrics" -Headers $capabilityHeaders -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+    $versionResponse = Invoke-WebRequest -Uri "$baseUri/version" -Headers $capabilityHeaders -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
     $versionPayload = $versionResponse.Content | ConvertFrom-Json
     return [pscustomobject]@{
         HealthStatus = $health.StatusCode
@@ -102,7 +105,7 @@ function Test-PackagedApiOperability {
                 throw "Packaged API exited before health check. stderr=$diagnostic"
             }
             try {
-                $probe = Get-PackagedApiProbe -Port $port
+                $probe = Get-PackagedApiProbe -Port $port -DataDirectory $apiData
                 if (Test-PackagedApiProbe -Probe $probe) {
                     Write-Output "Packaged API health/readiness/metrics/version smoke: PASS (http://127.0.0.1:$port/api/v1)"
                     return

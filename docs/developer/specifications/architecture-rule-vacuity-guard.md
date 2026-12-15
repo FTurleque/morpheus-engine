@@ -24,6 +24,7 @@ pourrait se vider ou être renommé sans que rien n'échoue.
 | R1 | A rule of the architecture suite that retains no class SHALL fail, and the suite SHALL prove it by evaluating one | une règle vide est évaluée dans la configuration des gates, et le test n'accepte que l'échec pour vacuité | `[EXIGENCE]` |
 | R2 | No rule of the suite SHALL opt out of failing when it retains no class | aucun appel de l'opt-out par règle dans les sources de test | `[EXIGENCE]` |
 | R3 | No committed setting SHALL disable the guard for any invocation of the gates | aucun fichier committé ne met la garde à `false` | `[EXIGENCE]` |
+| R4 | A textual order assertion of the suite SHALL fail when one of its anchors is absent | `TextOrder.assertBefore` exige les deux ancres avant de comparer leurs positions ; une comparaison de position hors de l'aide est refusée | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -58,6 +59,17 @@ commentaires et les littéraux, et refuse un appel `.allowEmptyShould(` en nomma
 passée en `-D…=` ou écrite comme élément `<…>` ne doit jamais valoir autre chose que `true`. Le dépôt ne contient aucun
 `archunit.properties` : le balayage n'en trouve donc aucun à juger ; les fixtures prouvent qu'il refuserait `false`, accepterait
 `true` et un autre réglage.
+
+### R4 : ancres d'une assertion d'ordre
+
+([`TextOrder`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TextOrder.java), [`TextOrderTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TextOrderTest.java), classe de cohérence.)
+
+Une assertion « ce texte vient avant celui-là » écrite `assertTrue(text.indexOf("a") < text.indexOf("b"))` passe quand
+`a` est absent, puisque `-1` précède toute position : renommer la méthode qu'elle garde la laisse verte. `TextOrder.assertBefore(où, texte, premier, second, ce que l'ordre garantit)`
+exige d'abord que chaque ancre soit présente, nomme l'ancre absente et le fichier, puis compare les positions. Les
+assertions d'ordre de la suite passent toutes par elle. `AnEmptyArchitectureRuleFailsTest#noOrderAssertionComparesAPositionOutsideTheHelper`
+refuse, avec la classe et la ligne, une assertion dont la condition compare la position d'un texte hors de l'aide, et se
+prouve sur un cas fabriqué qui contient une comparaison nue et un cas qui n'en contient pas.
 
 ## Diagrammes
 
@@ -119,6 +131,11 @@ Archive : `2026-10-29-prove-that-an-empty-architecture-rule-fails`. Fichier de t
 | R3 | A property file turns the guard off | idem | `#noCommittedSettingTurnsTheGuardOffForAnyInvocationOfTheGates` ; refus joué : `#theSettingScanRefusesOffAndAcceptsTrueAndOtherProperties` |
 | R3 | A validator passes the setting on its command line | idem | mêmes deux méthodes (Écart 2) |
 | R3 | A property file for another setting | idem | `#theSettingScanRefusesOffAndAcceptsTrueAndOtherProperties` (`cycles.maxNumberToDetect=50`, Écart 3) |
+| R4 | The role check of the remote server is renamed | `TextOrder` | `RemoteAccessJournalArchitectureTest#theOutcomeIsRecordedOnceInTheFinallyOfServeAndTheAcceptanceBeforeAnythingIsServed` (ancre `identity.role().allows(route.role())` retirée par plantage : l'échec la nomme, puis retour arrière) |
+| R4 | The build step disappears from the Sonar job | `TextOrder` | `AuditHardeningWorkflowContractTest` (ancre `clean verify` du job `sonar` retirée par plantage : l'échec la nomme, puis retour arrière) |
+| R4 | A step of the security workflow is renamed | `TextOrder` | `DependencyCheckWorkflowContractTest` (ancres `org.owasp:dependency-check-maven` et nom de l'étape de scan retirées par plantage : l'échec nomme chacune, puis retour arrière) |
+| R4 | Anchors present in the right order pass | `TextOrder` | `TextOrderTest#anchorsInTheRightOrderPass` ; chaque classe migrée verte sur les fichiers du dépôt |
+| R4 | A new bare comparison is refused | `TextOrder` | `AnEmptyArchitectureRuleFailsTest#noOrderAssertionComparesAPositionOutsideTheHelper` ; `TextOrderTest#aMissingLeftAnchorFailsByNamingItInsteadOfPassingOnMinusOne`, `#aMissingRightAnchorFailsByNamingIt`, `#aReversedOrderFailsWithTheMessageOfTheSite` |
 
 ## Sources
 

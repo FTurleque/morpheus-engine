@@ -107,6 +107,9 @@ Serveur distant, données, journaux, budgets et gouvernance.
 | Production integrity and public-surface convergence | [ADR-0089](../adr/GEN-0089-production-integrity-surface-convergence.md) |
 | Optional team / remote server mode | [ADR-0094](../adr/SEC-0094-optional-team-remote-server-mode.md) |
 | Durée de vie bornée d'une réponse sur la façade remote | [ADR-0099](../adr/SEC-0099-bounded-response-lifetime-on-the-remote-facade.md) |
+| La façade remote borne une connexion avant sa requête et pendant sa réponse | [ADR-0170](../adr/SEC-0170-the-remote-server-bounds-a-connection-before-and-after-its-request.md) |
+| L'API locale ne sert que le compte qui la lance : une capacité par processus, publiée dans un fichier privé | [ADR-0171](../adr/SEC-0171-l-api-locale-ne-sert-que-le-compte-qui-la-lance.md) |
+| Le journal d'accès distant garde les écritures dans une rétention que les lectures ne font pas tourner | [ADR-0172](../adr/SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md) |
 | L'audit d'identités est une preuve, pas une autorité | [ADR-0100](../adr/SEC-0100-identity-audit-is-evidence-not-authority.md) |
 | Pas de coffre de secrets : MORPHEUS ne stocke aucun secret réutilisable, et le seul qu'il lit vient de l'environnement | [ADR-0105](../adr/SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md) |
 | Une borne entrante est défensive, une borne sortante est un défaut interne | [ADR-0106](../adr/BE-0106-inbound-bound-is-defensive-outbound-bound-is-a-defect.md) |

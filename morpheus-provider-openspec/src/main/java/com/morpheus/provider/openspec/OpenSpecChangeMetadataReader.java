@@ -39,9 +39,9 @@ import java.util.regex.Pattern;
 
 /** Normalizes OpenSpec proposal/design/task metadata without applying M3 temporal semantics. */
 public final class OpenSpecChangeMetadataReader {
-    private static final Pattern PROPOSAL_TITLE = Pattern.compile("^#\\s+Proposal:\\s*(.+?)\\s*$");
-    private static final Pattern DECISION_HEADING = Pattern.compile("^###\\s+(.+?)\\s*$");
-    private static final Pattern TASK = Pattern.compile("^-\\s+\\[([ xX])\\]\\s+(.+?)\\s*$");
+    static final Pattern PROPOSAL_TITLE = Pattern.compile("^#\\s+Proposal:(.+)$");
+    static final Pattern DECISION_HEADING = Pattern.compile("^###\\s(.+)$");
+    static final Pattern TASK = Pattern.compile("^-\\s+\\[([ xX])\\]\\s(.+)$");
 
     private final OpenSpecSpecificationProvider provider;
 

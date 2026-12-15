@@ -115,6 +115,14 @@ class WholeTreeContract:
     def test_an_untracked_file_is_refused_before_the_build(self) -> None:
         self.refused("an_untracked_file", self.clean_tree_refusal, before_the_build=True)
 
+    @staticmethod
+    def given_an_untracked_file_on_a_detached_head(checkout, validate):
+        checkout.git("checkout", "--detach")
+        checkout.write("stray.txt", "not part of the commit\n")
+
+    def test_a_detached_head_is_judged_on_its_tree_like_a_branch(self) -> None:
+        self.refused("an_untracked_file_on_a_detached_head", self.clean_tree_refusal, before_the_build=True)
+
     def test_a_refused_run_leaves_a_failure_summary_that_names_its_cause(self) -> None:
         checkout, run = self.played("a_tracked_change")
 
@@ -317,6 +325,17 @@ class ReactorCountCases:
 
     def test_the_reactor_the_root_pom_declares_is_accepted_with_its_count(self) -> None:
         checkout, run = self.played("the_declared_reactor")
+
+        self.assertTrue(run.says(f"Maven reactor version: PASS ({checkout.version} across {declared_reactor_poms()} "
+                                 "POMs)"), run.output)
+        self.assertFalse(run.says("Unexpected Maven reactor POM count"), run.output)
+
+    @staticmethod
+    def given_a_copy_of_the_repository_under_claude_worktrees(checkout, validate):
+        checkout.workspace_copy()
+
+    def test_a_copy_of_the_repository_under_claude_worktrees_adds_no_pom_to_the_count(self) -> None:
+        checkout, run = self.played("a_copy_of_the_repository_under_claude_worktrees")
 
         self.assertTrue(run.says(f"Maven reactor version: PASS ({checkout.version} across {declared_reactor_poms()} "
                                  "POMs)"), run.output)

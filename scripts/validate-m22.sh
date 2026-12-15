@@ -40,30 +40,10 @@ printf '%s\n' "M22 diff base: $BASE_REF"
 git diff --check "$BASE_REF...HEAD"
 ./mvnw clean verify
 
-read -r TESTS FAILURES ERRORS ARCH_TESTS GENERATED < <(morpheus_python - "$REPO" <<'PY'
-import pathlib
-import sys
-import re
-import xml.etree.ElementTree as ET
-root = pathlib.Path(sys.argv[1])
-# Surefire names each invocation of a test factory, of a parameterised or of a repeated test `method()[N]`; a declared
-# test method keeps its bare name. testsMinimum bounds the declared ones, so the comparison below subtracts the others.
-INVOCATION = re.compile(r'\[[0-9]+\]$')
-
-def totals(base):
-    tests = failures = errors = generated = 0
-    for report in base.rglob('target/surefire-reports/TEST-*.xml'):
-        suite = ET.parse(report).getroot()
-        tests += int(suite.attrib.get('tests', 0))
-        generated += sum(1 for case in suite.iter('testcase') if INVOCATION.search(case.attrib.get('name', '')))
-        failures += int(suite.attrib.get('failures', 0))
-        errors += int(suite.attrib.get('errors', 0))
-    return tests, failures, errors, generated
-all_tests = totals(root)
-arch = totals(root / 'morpheus-architecture-tests')
-print(all_tests[0], all_tests[1], all_tests[2], arch[0], all_tests[3])
-PY
-)
+. "$SCRIPT_DIR/lib/surefire-totals.sh"
+read -r WRITTEN GENERATED FAILURES ERRORS _ _ < <(surefire_totals "$REPO")
+read -r ARCH_TESTS _ _ _ _ _ < <(surefire_totals "$REPO" morpheus-architecture-tests)
+TESTS=$((WRITTEN + GENERATED))
 if (( FAILURES != 0 || ERRORS != 0 )); then
   echo "Surefire failures=$FAILURES errors=$ERRORS" >&2
   exit 1
@@ -199,17 +179,22 @@ PY
       echo 'Packaged API exited before M22 check' >&2
       exit 1
     fi
-    if morpheus_python - "$PORT" "$VERSION" "$PLUGIN_DIR" 2>/dev/null <<'PY'
+    if morpheus_python - "$PORT" "$VERSION" "$PLUGIN_DIR" "$API_DATA/local-api-capability" 2>/dev/null <<'PY'
 import json
 import sys
 import urllib.parse
 import urllib.request
-port, expected, plugin_dir = sys.argv[1:]
-with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/version', timeout=0.5) as response:
+port, expected, plugin_dir, capability_file = sys.argv[1:]
+with open(capability_file, encoding='utf-8') as handle:
+    headers = {'X-Morpheus-Local-Capability': handle.read().strip()}
+with urllib.request.urlopen(
+        urllib.request.Request(f'http://127.0.0.1:{port}/api/v1/version', headers=headers), timeout=0.5) as response:
     version = json.load(response)
 assert version['data']['version'] == expected, version
 query = urllib.parse.urlencode({'directory': plugin_dir})
-with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/provider-plugins/discover?{query}', timeout=0.5) as response:
+with urllib.request.urlopen(
+        urllib.request.Request(f'http://127.0.0.1:{port}/api/v1/provider-plugins/discover?{query}', headers=headers),
+        timeout=0.5) as response:
     plugins = json.load(response)
 assert plugins['data']['compatibleCount'] == 1, plugins
 PY

@@ -8,6 +8,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\Read-QualityRatchets.ps1')
+. (Join-Path $PSScriptRoot 'lib\Get-SurefireTotals.ps1')
 $ProgressPreference = 'SilentlyContinue'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -28,26 +29,6 @@ function Show-NativeStep([string]$Label, [scriptblock]$Command) {
     if ($LASTEXITCODE -ne 0) {
         throw "$Label failed with exit code $LASTEXITCODE"
     }
-}
-
-function Get-SurefireTotals([string]$Root) {
-    # Surefire names each invocation of a test factory, of a parameterised or of a repeated test `method()[N]`; a declared
-    # test method keeps its bare name. Tests is the total, Generated the part of it a factory or a template yielded.
-    $result = [ordered]@{ Tests = 0; Generated = 0; Failures = 0; Errors = 0; Skipped = 0; Suites = 0 }
-    $reports = @(Get-ChildItem -Path $Root -Recurse -File -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match '[\\/]target[\\/]surefire-reports[\\/]' })
-    foreach ($report in $reports) {
-        [xml]$document = Get-Content -LiteralPath $report.FullName -Raw
-        $suite = $document.testsuite
-        if ($null -eq $suite) { continue }
-        $result.Tests += [int]$suite.tests
-        $result.Generated += @($suite.SelectNodes('testcase') | Where-Object { $_.GetAttribute('name') -match '\[[0-9]+\]$' }).Count
-        $result.Failures += [int]$suite.failures
-        $result.Errors += [int]$suite.errors
-        $result.Skipped += [int]$suite.skipped
-        $result.Suites++
-    }
-    return [pscustomobject]$result
 }
 
 function Get-M21QualityRatchets([string]$Path) {
@@ -81,9 +62,10 @@ function Get-FreeLoopbackPort {
     try { return ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port } finally { $listener.Stop() }
 }
 
-function Get-PackagedApiVersionAttempt([int]$Port) {
+function Get-PackagedApiVersionAttempt([int]$Port, [string]$DataDirectory) {
     try {
-        $response = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/api/v1/version" -UseBasicParsing -TimeoutSec 2
+        $capabilityHeaders = @{ 'X-Morpheus-Local-Capability' = (Get-Content -LiteralPath (Join-Path $DataDirectory 'local-api-capability') -Raw).Trim() }
+        $response = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/api/v1/version" -Headers $capabilityHeaders -UseBasicParsing -TimeoutSec 2
         if ($response.StatusCode -ne 200) { return $null }
         $payload = $response.Content | ConvertFrom-Json
         return [string]$payload.data.version
@@ -92,13 +74,13 @@ function Get-PackagedApiVersionAttempt([int]$Port) {
     }
 }
 
-function Wait-PackagedApiVersion([System.Diagnostics.Process]$Process, [int]$Port, [string]$StderrPath) {
+function Wait-PackagedApiVersion([System.Diagnostics.Process]$Process, [int]$Port, [string]$StderrPath, [string]$DataDirectory) {
     for ($attempt = 1; $attempt -le 60; $attempt++) {
         if ($Process.HasExited) {
             $diagnostic = if (Test-Path $StderrPath) { Get-Content $StderrPath -Raw } else { '' }
             throw "Packaged API exited before version check: $diagnostic"
         }
-        $actualVersion = Get-PackagedApiVersionAttempt -Port $Port
+        $actualVersion = Get-PackagedApiVersionAttempt -Port $Port -DataDirectory $DataDirectory
         if (-not [string]::IsNullOrWhiteSpace($actualVersion)) {
             return $actualVersion
         }
@@ -120,7 +102,7 @@ function Assert-PackagedApiVersion([string]$Launcher) {
         -ArgumentList @('--data-dir', $apiData, 'api', '--host', '127.0.0.1', '--port', "$port") `
         -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden -PassThru
     try {
-        $actualVersion = Wait-PackagedApiVersion -Process $process -Port $port -StderrPath $stderr
+        $actualVersion = Wait-PackagedApiVersion -Process $process -Port $port -StderrPath $stderr -DataDirectory $apiData
         if ($actualVersion -ne $Version) {
             throw "HTTP product version is $actualVersion; expected $Version"
         }
@@ -165,12 +147,12 @@ $writtenTests = $totals.Tests - $totals.Generated
 if ($writtenTests -lt $ratchets.Tests) {
     throw "M21 test baseline regression: $writtenTests < $($ratchets.Tests) written executions (testsMinimum in $ratchetsPath)"
 }
-Write-Host "Tests: PASS ($writtenTests written, baseline >= $($ratchets.Tests))"
+Write-Host "Tests: PASS ($writtenTests written, baseline >= $($ratchets.Tests), skipped=$($totals.Skipped))"
 if ($totals.Generated -lt $ratchets.GeneratedTests) {
     throw "M21 generated test baseline regression: $($totals.Generated) < $($ratchets.GeneratedTests) generated executions (generatedTestsMinimum in $ratchetsPath)"
 }
 Write-Host "Generated tests: PASS ($($totals.Generated), baseline >= $($ratchets.GeneratedTests))"
-$architecture = Get-SurefireTotals (Join-Path $repo 'morpheus-architecture-tests')
+$architecture = Get-SurefireTotals -Root $repo -Module 'morpheus-architecture-tests'
 $architectureWritten = $architecture.Tests - $architecture.Generated
 if ($architectureWritten -lt $ratchets.ArchitectureTests) {
     throw "M21 architecture baseline regression: $architectureWritten < $($ratchets.ArchitectureTests) (architectureTestsMinimum in $ratchetsPath)"
@@ -247,6 +229,7 @@ $summary = @(
     "tests=$($totals.Tests)"
     "writtenTests=$writtenTests"
     "generatedTests=$($totals.Generated)"
+    "skippedTests=$($totals.Skipped)"
     "architectureTests=$architectureWritten"
     'coverageScope=aggregate'
     "lineCoverage=$($coverage.lineRatio)"

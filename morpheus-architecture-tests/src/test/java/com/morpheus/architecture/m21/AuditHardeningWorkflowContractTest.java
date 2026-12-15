@@ -2,6 +2,8 @@ package com.morpheus.architecture.m21;
 
 import com.morpheus.architecture.ProductionSources;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.architecture.TextOrder;
+import com.morpheus.architecture.WorkflowText;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -14,12 +16,16 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,6 +54,55 @@ class AuditHardeningWorkflowContractTest {
                 "Freshness enforcement must use the declared cache-age policy");
     }
 
+    /**
+     * Intent: no run on {@code main} of {@code ci.yml} or {@code codeql.yml} is cancelled, or dropped while it waits,
+     * because another run started. Only a pull request is superseded by its next push, so every other event keys its
+     * group by commit. The mechanism is textual because the target is a workflow file.
+     */
+    @Test
+    void aMergeOnMainIsNeverCancelledByTheNextOne() throws IOException {
+        Path root = RepositoryRoot.locate();
+        String group = "${{ github.event_name == 'pull_request' && github.ref || github.sha }}";
+        String cancel = "cancel-in-progress: ${{ github.event_name == 'pull_request' }}";
+        for (String file : List.of("ci.yml", "codeql.yml")) {
+            String block = WorkflowText.concurrencyBlock(Files.readString(root.resolve(".github/workflows/" + file)));
+            assertTrue(block.contains(group + "\n") || block.contains(group + "\r\n"),
+                    () -> file + " must key the concurrency group of a push on main by commit, so a later push does "
+                            + "not share it: " + block);
+            assertTrue(block.contains(cancel),
+                    () -> file + " must cancel a run only for a pull request, never a run of a push on main: " + block);
+        }
+    }
+
+    /**
+     * Intent: every job of every workflow under {@code .github/workflows} declares {@code timeout-minutes} at job level,
+     * so a blocked step cannot hold a runner or a required check until the platform default. The mechanism is textual
+     * because the target is a workflow file; a workflow added later is read without editing this test.
+     */
+    @Test
+    void everyJobOfEveryWorkflowDeclaresItsOwnTimeLimit() throws IOException {
+        Path workflows = RepositoryRoot.locate().resolve(".github/workflows");
+        List<String> unbounded = new java.util.ArrayList<>();
+        int jobsRead = 0;
+        try (Stream<Path> files = Files.list(workflows)) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".yml")).sorted().toList()) {
+                var jobs = WorkflowText.jobs(Files.readString(file));
+                assertFalse(jobs.isEmpty(), () -> file.getFileName() + " has no job the cut can read");
+                for (var job : jobs.entrySet()) {
+                    jobsRead++;
+                    if (!WorkflowText.callsAReusableWorkflow(job.getValue())
+                            && !WorkflowText.declaresItsOwnTimeLimit(job.getValue())) {
+                        unbounded.add(file.getFileName() + " / " + job.getKey());
+                    }
+                }
+            }
+        }
+        assertTrue(jobsRead > 0, "no workflow job was read: the rule is vacuous");
+        assertEquals(List.of(), unbounded,
+                "these jobs declare no timeout-minutes at job level, so a blocked step holds the runner until the "
+                        + "platform default of 360 minutes");
+    }
+
     @Test
     void releaseWorkflowPublishesAttestedNonOverwritableAssetsFromMain() throws IOException {
         String workflow = Files.readString(RepositoryRoot.locate().resolve(".github/workflows/release.yml"));
@@ -72,6 +127,99 @@ class AuditHardeningWorkflowContractTest {
         assertTrue(workflow.contains("refusing to overwrite published assets"));
         assertFalse(workflow.contains("--clobber"),
                 "Published release assets must never be silently replaced");
+    }
+
+    /**
+     * Only a job that executes no code of the repository may sign the provenance of a release.
+     *
+     * <p>A job that holds {@code id-token: write} lets any process it runs ask the runner for a token and obtain an
+     * attestation in the name of the repository: a Maven plugin, a test dependency, a script. The build jobs of
+     * {@code release.yml} run all of those, so the permission lives in a job that downloads what they uploaded,
+     * checks its digest, attests it and runs nothing else. The rule reads the text of the workflow: a {@code .yml}
+     * has no other hold. It was planted on the tree where {@code linux-release} and {@code windows-release} held the
+     * permissions beside their build steps: it failed naming both jobs and their first step.</p>
+     */
+    @Test
+    void onlyAJobThatRunsNoRepositoryCodeHoldsTheAttestationPermissions() throws IOException {
+        String workflow = Files.readString(RepositoryRoot.locate().resolve(".github/workflows/release.yml"));
+        int jobsStart = workflow.indexOf("\njobs:");
+        assertTrue(jobsStart > 0, "release.yml must declare its jobs");
+
+        String topLevel = workflow.substring(0, jobsStart);
+        assertFalse(topLevel.contains("id-token: write") || topLevel.contains("attestations: write"),
+                "release.yml must not grant an attestation permission to every job at its top level");
+
+        Map<String, String> jobs = releaseJobs(workflow, jobsStart);
+        assertFalse(jobs.isEmpty(), "release.yml must declare jobs");
+
+        List<String> attesting = new ArrayList<>();
+        List<String> offences = new ArrayList<>();
+        jobs.forEach((name, body) -> {
+            if (!body.contains("id-token: write") && !body.contains("attestations: write")) {
+                return;
+            }
+            attesting.add(name);
+            Matcher repositoryCode = Pattern.compile("(?m)^\\s*(?:-\\s+)?run:|uses:\\s*actions/checkout@").matcher(body);
+            while (repositoryCode.find()) {
+                offences.add(name + ": step '" + stepNameBefore(body, repositoryCode.start())
+                        + "' runs repository code or checks the repository out");
+            }
+            Matcher download = Pattern.compile("uses:\\s*actions/download-artifact@").matcher(body);
+            boolean downloads = false;
+            while (download.find()) {
+                downloads = true;
+                int stepEnd = body.indexOf("\n      - ", download.end());
+                String step = body.substring(download.start(), stepEnd < 0 ? body.length() : stepEnd);
+                if (!step.contains("digest-mismatch: error")) {
+                    offences.add(name + ": the download of step '" + stepNameBefore(body, download.start())
+                            + "' does not refuse an artifact whose digest differs (digest-mismatch: error)");
+                }
+            }
+            if (!downloads) {
+                offences.add(name + ": holds an attestation permission but downloads nothing the build job uploaded");
+            }
+        });
+
+        assertFalse(attesting.isEmpty(), "no job of release.yml holds an attestation permission: a release must "
+                + "publish its attestations");
+        assertTrue(offences.isEmpty(), () -> "a job that holds id-token: write or attestations: write must run no "
+                + "repository code and must download what it attests with a digest check: " + offences);
+
+        String publish = jobs.get("publish");
+        assertTrue(publish != null, "release.yml must keep its publish job");
+        for (String attestingJob : attesting) {
+            assertTrue(Pattern.compile("(?m)^    needs:\\s*\\[[^\\]]*\\b" + Pattern.quote(attestingJob) + "\\b[^\\]]*]")
+                            .matcher(publish).find(),
+                    "the publish job must wait for the attestation job " + attestingJob);
+        }
+    }
+
+    private static Map<String, String> releaseJobs(String workflow, int jobsStart) {
+        Matcher header = Pattern.compile("(?m)^  ([a-z][a-z0-9-]*):\\s*$").matcher(workflow);
+        header.region(jobsStart, workflow.length());
+        List<String> names = new ArrayList<>();
+        List<Integer> bodyStarts = new ArrayList<>();
+        List<Integer> headerStarts = new ArrayList<>();
+        while (header.find()) {
+            names.add(header.group(1));
+            headerStarts.add(header.start());
+            bodyStarts.add(header.end());
+        }
+        Map<String, String> jobs = new LinkedHashMap<>();
+        for (int index = 0; index < names.size(); index++) {
+            int end = index + 1 < names.size() ? headerStarts.get(index + 1) : workflow.length();
+            jobs.put(names.get(index), workflow.substring(bodyStarts.get(index), end));
+        }
+        return jobs;
+    }
+
+    private static String stepNameBefore(String body, int position) {
+        Matcher name = Pattern.compile("(?m)^      - name:\\s*(.+)$").matcher(body.substring(0, position));
+        String last = "(unnamed)";
+        while (name.find()) {
+            last = name.group(1).trim();
+        }
+        return last;
     }
 
     @Test
@@ -121,11 +269,18 @@ class AuditHardeningWorkflowContractTest {
         assertTrue(sonarJob.contains("-Dsonar.host.url=https://sonarcloud.io"));
         assertTrue(sonarJob.contains("-Dsonar.qualitygate.wait=true"),
                 "The Sonar job must fail when SonarQube Cloud rejects the analysis");
-        assertTrue(sonarJob.contains(
-                "org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar"),
-                "The SonarScanner for Maven must be version-pinned");
-        assertTrue(sonarJob.indexOf("clean verify")
-                        < sonarJob.indexOf("Run SonarQube Cloud CI analysis with JaCoCo"),
+        assertTrue(sonarJob.contains("org.sonarsource.scanner.maven:sonar-maven-plugin:sonar"),
+                "The SonarScanner for Maven must be called without a version of its own");
+        String pom = Files.readString(RepositoryRoot.locate().resolve("pom.xml"));
+        assertTrue(Pattern.compile("<sonar\\.maven\\.plugin\\.version>\\d[^<]*</sonar\\.maven\\.plugin\\.version>")
+                        .matcher(pom).find(),
+                "The SonarScanner for Maven must be version-pinned by sonar.maven.plugin.version in the root POM");
+        assertTrue(Pattern.compile("<artifactId>sonar-maven-plugin</artifactId>\\s*"
+                                + "<version>\\$\\{sonar\\.maven\\.plugin\\.version}</version>")
+                        .matcher(pom).find(),
+                "The root POM must manage sonar-maven-plugin at sonar.maven.plugin.version");
+        TextOrder.assertBefore("the sonar job of ci.yml", sonarJob, "clean verify",
+                "Run SonarQube Cloud CI analysis with JaCoCo",
                 "Coverage-producing build must complete before Sonar analysis");
 
         java.util.List<String> requiredChecks = java.util.List.of(

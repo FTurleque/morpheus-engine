@@ -151,6 +151,67 @@ Les valeurs suivent la recommandation de la spécification
 (`openspec/changes/archive/2026-11-05-declare-a-budget-before-bounding-a-cost`), qui les laissait au mainteneur ; il a lancé le sprint sans
 les fixer. Elles sont choisies d'après ce à quoi sert l'opération, pas d'après une exécution.
 
+#### Lignes du 15 décembre 2026 : orchestration, rapport qualité, évaluation de gouvernance, page de portfolio
+
+Quatre opérations que l'audit du 17 novembre 2026 relève coûteuses n'avaient aucun budget. Les lignes ci-dessous sont
+écrites **avant** leurs gates, avant leur première mesure et avant les corrections qu'elles jugeront (état
+d'orchestration, rapport qualité et évaluation de gouvernance : sprint 5 de l'audit ; page de portfolio : sprint 6).
+Elles suivent la règle de la décision 9 d'ADR-0085 : une valeur tirée de l'usage de l'opération, par analogie avec les
+lignes du 13 octobre 2026 : une lecture interactive (rapport qualité, page de portfolio) est jugée comme la lecture du
+contenu d'un snapshot, une opération composée de lectures (état d'orchestration, évaluation d'un pack) comme l'analyse
+d'un change.
+
+| Opération | Fixture | Budget | Raison de la valeur |
+|---|---|---|---|
+| état d'orchestration d'un change | le snapshot actif d'un projet qui tient les nombres du profil gelé : 10,000 requirements, 2,000 changes (chacun avec une contrainte), 4,000 scénarios et 4,000 critères, dans une base propre à cette mesure ; l'état du change du milieu, cycle de vie fourni par l'appelant | p95 <= 2,000 ms | une opération composée de lectures, comme l'analyse d'un change ; c'est le budget d'une traversée |
+| rapport qualité d'un snapshot | le même snapshot, rapport complet du snapshot actif | p95 <= 1,000 ms | une lecture interactive, comme la lecture du contenu d'un snapshot ; elle est derrière le rapport des trois transports |
+| évaluation d'un pack de gouvernance | un pack de 128 règles (`PolicyBudgets.MAX_RULES_PER_PACK`, toutes des seuils de qualité, les huit métriques en rotation), actif dans le scope du projet de ce snapshot, dans une base propre au pack | p95 <= 2,000 ms | une opération composée, comme l'analyse d'un change ; 128 règles est le plus grand pack que le contrat admet |
+| page de références d'un portfolio | un portfolio de 25,000 références (autant que les liens du profil gelé) entre 5 projets membres, dans une base propre à cette mesure ; une page de 50 à l'offset 12,500, au milieu de la liste | p95 <= 1,000 ms | une lecture interactive, comme la recherche de requirements |
+
+Ce que ces lignes ne changent pas : le protocole (§ 3), le tas de 768 MiB, la fixture `M19-LARGE-GATE-1`, chaque ligne
+du tableau du gel et chaque mesure de la section 4 bis ci-dessus. Le snapshot de ces mesures, le pack et le portfolio
+sont écrits chacun dans un fichier à eux, pour que ni le temps de publication, ni la taille SQLite, ni le coût de
+rétention du profil gelé ne bougent. Une fixture plus petite que celle-ci fait échouer le gate avant de mesurer. Un
+échauffement qui prend dix fois le budget conclut le manque sans les cinq itérations : sur du code non corrigé, la
+première exécution seule peut prendre plusieurs minutes (analyse d'un change, 17 octobre 2026), et le p95 de l'échauffement
+est alors le chiffre consigné. Chaque correction qui juge l'une de ces lignes apporte son test de comptage dans la suite
+ordinaire (décision 9) et consigne sa mesure après correction ici.
+
+##### Première mesure, code non corrigé (15 décembre 2026)
+
+Prise sur Windows 10, 16 processeurs logiques, JDK 24.0.1, tas de 768 MiB, en lançant les classes de gate seules
+(`./mvnw -o test -pl morpheus-architecture-tests -am -Dtest=<gate> -DargLine=-Xmx768m`), non par `validate-m19`. Les
+mesures par les validateurs sont ci-dessous. Le code jugé est celui d'avant les corrections des sprints 5 et 6.
+
+| Opération | Métriques `M19_METRIC` | Verdict |
+|---|---|---|
+| état d'orchestration d'un change | `orchestration_state_first_ms=16412`, `orchestration_state_p95_ms=12628` | manque (borne 2,000 ms) |
+| rapport qualité d'un snapshot | `quality_report_first_ms=15517` ; l'échauffement dépasse dix fois la borne, les cinq itérations n'ont pas lieu | manque (borne 1,000 ms) |
+| évaluation d'un pack de gouvernance | `policy_pack_evaluation_first_ms=1546050` (environ 25,8 minutes : chacune des 128 règles relit le rapport qualité du snapshot) ; les cinq itérations n'ont pas lieu | manque (borne 2,000 ms) |
+| page de références d'un portfolio | `portfolio_references_page_first_ms=557`, `portfolio_references_page_p95_ms=706`, `portfolio_references=25000` | passe (borne 1,000 ms) |
+
+Une seconde exécution du même gate, sur la même machine, donne `orchestration_state_first_ms=10963`,
+`orchestration_state_p95_ms=18347`, `quality_report_first_ms=8509`, `quality_report_p95_ms=8262` (l'échauffement
+tenait sous dix fois la borne, les cinq itérations ont eu lieu) et `policy_pack_evaluation_first_ms=1360128` : les trois
+opérations manquent leur borne d'un facteur de six à plus de sept cents.
+
+Mesures par les validateurs, même code non corrigé :
+
+| Opération | `validate-m19.ps1`, Windows 10, 15 décembre 2026 (`09c3f2ad`) | lane nocturne `validate-m19` Linux, runner GitHub à 4 processeurs, JDK 21.0.13 (run `49640254612`, `main` à `e9f6ea9f`) | Borne |
+|---|---|---|---|
+| état d'orchestration, p95 | `orchestration_state_p95_ms=16430` | `orchestration_state_p95_ms=4814` | 2,000 ms |
+| rapport qualité | `quality_report_first_ms=11368` | `quality_report_p95_ms=3385` | 1,000 ms |
+| évaluation d'un pack | `policy_pack_evaluation_first_ms=1492749` | `policy_pack_evaluation_first_ms=422785` | 2,000 ms |
+| page de références d'un portfolio, p95 | `portfolio_references_page_p95_ms=405` | `portfolio_references_page_p95_ms=224` | 1,000 ms |
+
+Les trois premières opérations manquent leur borne sur les deux plateformes, la page de portfolio la tient, et les gates
+des autres métriques passent sur les deux.
+
+Le gate des trois premières lignes mesure les trois opérations avant d'en juger aucune, puis échoue sur la première borne
+manquée : son échec nomme l'état d'orchestration (12,628 ms contre 2,000 ms). Tant que la correction de la gouvernance
+n'est pas livrée, ce gate prend environ vingt-sept minutes à lui seul.
+
+
 ## 5. Budgets de comportement non temporels
 
 Ces contraintes sont également bloquantes :

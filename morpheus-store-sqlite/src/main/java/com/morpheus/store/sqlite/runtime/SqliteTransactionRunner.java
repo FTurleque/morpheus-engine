@@ -1,5 +1,6 @@
 package com.morpheus.store.sqlite.runtime;
 
+import com.morpheus.application.operability.SuppressedFailureFamily;
 import com.morpheus.application.store.KnowledgeStoreException;
 
 import java.sql.Connection;
@@ -46,7 +47,7 @@ public final class SqliteTransactionRunner {
             T result = work.run(connection);
             connection.commit();
             contention.transactionCommitted(System.nanoTime() - startedNanos);
-            restoreAfterSuccessfulCommit(connection, previousAutoCommit);
+            restoreAfterSuccessfulCommit(connection, previousAutoCommit, contention);
             return result;
         } catch (SQLException failure) {
             KnowledgeStoreException wrapped = new KnowledgeStoreException(failureMessage, failure);
@@ -94,9 +95,11 @@ public final class SqliteTransactionRunner {
      * A cleanup failure after commit must never turn a durable mutation into an apparent business failure.
      * Retry the JDBC cleanup once. If the connection belongs to an operation scope, replace its physical
      * connection so every existing logical proxy remains usable. Otherwise quarantine/close the direct
-     * connection and report the already committed operation as successful; a later transaction is rejected.
+     * connection and report the already committed operation as successful; a later transaction is rejected. The
+     * first failure is counted once on the recorder of the connection, whatever the outcome.
      */
-    private static void restoreAfterSuccessfulCommit(Connection connection, boolean previousAutoCommit) {
+    private static void restoreAfterSuccessfulCommit(
+            Connection connection, boolean previousAutoCommit, SqliteContentionMetrics contention) {
         Throwable cleanupFailure;
         try {
             connection.setAutoCommit(previousAutoCommit);
@@ -104,6 +107,7 @@ public final class SqliteTransactionRunner {
         } catch (SQLException | RuntimeException | Error firstFailure) {
             cleanupFailure = firstFailure;
         }
+        contention.recorder().suppressed(SuppressedFailureFamily.SQLITE_POST_COMMIT_CLEANUP, cleanupFailure);
 
         try {
             connection.setAutoCommit(previousAutoCommit);

@@ -1,10 +1,15 @@
 package com.morpheus.integration.minos;
 
+import com.morpheus.application.operability.OperationalEventSink;
+import com.morpheus.application.operability.OperationalMetrics;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.reference.ExternalReferenceResolverResult;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
+import com.morpheus.transport.mcp.McpPeerAdmission;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
@@ -101,6 +106,31 @@ class MinosMcpExternalReferenceResolverTest {
 
         assertEquals(ExternalReferenceResolverResult.Status.UNAVAILABLE, result.status());
         assertTrue(result.resolvedTarget().isEmpty());
+    }
+
+    @Test
+    void aSaturatedPeerIsUnavailableBeforeItsJarIsCopiedAndAFreedPlaceServesAgain() {
+        McpPeerAdmission admission = new McpPeerAdmission(1);
+        MinosIntegrationSettings settings = new MinosIntegrationSettings(
+                Optional.of(Path.of("minos-missing.jar")),
+                Path.of(System.getProperty("java.home"), "bin", "java").toAbsolutePath().toString(),
+                Optional.empty(), Duration.ofSeconds(20), Optional.of("0".repeat(64)), Optional.empty());
+        OperationalMetrics metrics = new OperationalMetrics();
+        MinosMcpExternalReferenceResolver resolver = new MinosMcpExternalReferenceResolver(
+                () -> new MinosMcpCodeGateway(settings, new OperationalRecorder(OperationalEventSink.noop(), metrics),
+                        admission), new OperationalRecorder(OperationalEventSink.noop(), metrics));
+
+        try (McpPeerAdmission.Permit taken = admission.admit(MinosMcpCodeGateway.PEER)) {
+            ExternalReferenceResolverResult saturated = resolver.resolve(target(Optional.empty()));
+
+            assertEquals(ExternalReferenceResolverResult.Status.UNAVAILABLE, saturated.status());
+            assertEquals(1, admission.openSessions(), "the refused resolution took no place");
+        }
+        ExternalReferenceResolverResult afterwards = resolver.resolve(target(Optional.empty()));
+
+        assertEquals(ExternalReferenceResolverResult.Status.UNAVAILABLE, afterwards.status(),
+                "the JAR of this configuration does not exist: the place came back and the failure is its own");
+        assertEquals(0, admission.openSessions());
     }
 
     private ExternalReferenceTarget target(Optional<String> revision) {

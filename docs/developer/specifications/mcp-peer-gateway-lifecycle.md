@@ -24,18 +24,29 @@ ce cycle de vie d'exister en deux copies.
 | R2 | Le socle du cycle de vie ne connaît aucun type MORPHEUS | nom, outils, borne, fabrique d'exception et observateurs remis par la passerelle | `[EXIGENCE]` |
 | R3 | Le comportement observable des deux passerelles est conservé | mêmes messages, types d'exception, familles comptées, échéances et commandes | `[EXIGENCE]` |
 | R4 | Une passerelle ne refait pas le cycle de vie | règle d'architecture qui nomme la classe fautive | `[EXIGENCE]` |
+| R5 | Les sessions simultanées d'un même pair sont bornées par processus | `McpPeerAdmission`, 2 places par pair, refus immédiat nommé avant toute copie ou tout lancement, observation `UNAVAILABLE` | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
 `[EXISTANT VÉRIFIÉ]` `McpPeerSession` (`morpheus-mcp-transport/src/main/java/com/morpheus/transport/mcp/`) :
 
-- **Ouverture** (`open(Peer, Launch, Observers)`) : construit `BoundedStdioClientTransport` sur le `McpPeerLaunch` de
+- **Ouverture** (`open(Peer, Launch, Observers, Permit)`) : construit `BoundedStdioClientTransport` sur le `McpPeerLaunch` de
   la passerelle, avec la borne de réponse du pair et l'observateur des processus ; arme `PeerOperationDeadline` avec
   une interruption qui ferme le client et compte son propre échec ; appelle `initialize` puis `tools/list`. Un échec
   ferme le client, supprime la copie (leurs échecs attachés à l'échec primaire par `addSuppressed`) et lève
   `<PAIR> MCP operation exceeded its <n> ms deadline` si l'échéance a expiré, sinon
   `cannot start or initialize <PAIR> MCP server`. Un outil requis absent lève
   `<PAIR> MCP server is incompatible; required tools missing: [<outils triés>]`, après le même nettoyage.
+- **Admission** (`McpPeerAdmission`, `morpheus-mcp-transport`) : un sémaphore à `tryAcquire`, sans attente, qui compte les
+  sessions ouvertes d'un pair ; `McpPeerAdmission.SESSIONS_PER_PEER` (2) en est la valeur. `admit(peer)` rend une place
+  (`Permit`) ou lève, dans le type d'exception du pair, `<PAIR> MCP peer is saturated: <n> sessions are already open`.
+  Chaque runtime d'intégration (`MinosIntegrationRuntime`, `NexusIntegrationRuntime`) crée l'admission de son pair une
+  fois par processus et la remet à ses passerelles : les deux pairs ont des bornes séparées. La passerelle prend sa place
+  **avant** de préparer le lancement, donc avant la copie vérifiée du JAR ; la session reçoit la place, la rend une fois à
+  sa fermeture, quand un `Error` la termine à un appel, et quand son ouverture échoue quelle qu'en soit la raison ; une
+  passerelle qui n'arrive pas à construire son lancement la rend aussi. Le refus est converti par le fournisseur ou le
+  résolveur en observation `UNAVAILABLE` qui porte ce message, comme toute défaillance d'un pair ; aucune route, aucun
+  rôle ni aucun outil ne change.
 - **Appel** (`call(outil, arguments)`) : un échec du SDK devient l'échéance si elle a expiré, sinon
   `<PAIR> MCP call failed: <outil>` ; la réponse doit tenir un seul `TextContent`
   (`<PAIR> MCP response must contain exactly one TextContent item`), ne pas dépasser la borne en caractères ni en
@@ -61,6 +72,8 @@ flowchart LR
     MG["MinosMcpCodeGateway<br/>lancement préparé, opérations"] --> S["McpPeerSession<br/>(com.morpheus.transport.mcp)"]
     NG["NexusMcpContextGateway<br/>lancement préparé, opérations"] --> S
     S --> T["BoundedStdioClientTransport<br/>PeerOperationDeadline"]
+    MG --> AD["McpPeerAdmission<br/>places par pair"]
+    NG --> AD
     MG --> A["OperationalRecorder<br/>ExternalJarIntegrity"]
     NG --> A
 ```
@@ -72,11 +85,16 @@ Comment une opération traverse-t-elle la session, et qui compte quoi ? (existan
 ```mermaid
 sequenceDiagram
     participant G as Passerelle
+    participant A as McpPeerAdmission
     participant S as McpPeerSession
     participant D as PeerOperationDeadline
     participant P as Pair MCP
+    G->>A: admit(PEER)
+    alt toutes les places prises
+        A-->>G: exception de la passerelle (pair saturé), rien copié ni lancé
+    end
     G->>G: launch : copie vérifiée, arguments du pair
-    G->>S: open(PEER, lancement, observers(recorder))
+    G->>S: open(PEER, lancement, observers(recorder), place)
     S->>D: arm(échéance, interruption comptée)
     S->>P: initialize, tools/list
     alt outil requis absent ou échec
@@ -92,6 +110,7 @@ sequenceDiagram
     S->>D: close()
     S->>P: closeGracefully (échec compté mcp-peer-shutdown)
     S->>S: supprimer la copie (résidu compté staged-artifact-cleanup)
+    S->>A: rendre la place
 ```
 
 ## Écarts et questions ouvertes
@@ -130,6 +149,10 @@ sequenceDiagram
 | R3 | Un outil qui rend une erreur ou une charge vide | D2, D4 | 1.3, 2.2 | `McpPeerSessionTest#anErrorResultAnEmptyPayloadAndMoreThanOneContentAreRefusedWithTheirMessage` |
 | R4 | Une passerelle qui reconstruit son client | D5 | 1.2, 2.5 | `McpPeerGatewayLifecycleArchitectureTest#noIntegrationBuildsItsOwnPeerClientArmsItsDeadlineOrCleansItsCopy` |
 | R4 | Une passerelle qui nettoie sa copie elle-même | D5 | 1.2, 2.5 | idem ; `McpPeerGatewayLifecycleArchitectureTest#noGatewayAttachesACleanUpFailureToThePrimaryOneItself` |
+| R5 | Une ouverture au-delà de la borne | D1, D2, séquence | changement `bound-concurrent-calls-to-each-mcp-peer` 1.1, 1.2, 2.1, 2.2 | `McpPeerSessionAdmissionTest#anOpeningBeyondTheBoundLaunchesNothingAndNamesTheSaturation` ; `NexusMcpTechnicalContextProviderTest#aSaturatedPeerIsAnUnavailableObservationThatNamesItBeforeAnythingIsCopied` ; `MinosMcpExternalReferenceResolverTest#aSaturatedPeerIsUnavailableBeforeItsJarIsCopiedAndAFreedPlaceServesAgain` |
+| R5 | Une session libérée rend sa place | D1 | idem | `McpPeerSessionAdmissionTest#aClosedSessionReturnsItsPlaceAndItsPermitIsReturnedOnce`, `#aSessionThatFailsToOpenReturnsItsPlace`, `#anErrorThatCrossesAnOpeningOrACallReturnsThePlace` ; `NexusMcpTechnicalContextProviderTest#aProviderWhoseGatewayCannotBeBuiltReturnsItsPlace` |
+| R5 | Les deux pairs ont des bornes séparées | D1 | idem | chaque runtime crée sa propre `McpPeerAdmission` (`MinosIntegrationRuntime`, `NexusIntegrationRuntime`) ; `McpPeerSessionAdmissionTest` prouve qu'une admission saturée ne touche pas une autre (`#twoPeersHaveSeparateAdmissions`) |
+| R5 | La borne tient sous une rafale de lecteurs | D1, D2 | 2.3 (au niveau de la passerelle : `morpheus-api` ne dépend d'aucune intégration) | `NexusPeerBurstAdmissionIntegrationTest#aBurstOfReadersHoldsNoMoreSessionsThanTheBoundAndTheOthersAreRefusedAtOnce` |
 
 Toutes les classes de test citées vivent sous `morpheus-mcp-transport/src/test/java/com/morpheus/transport/mcp/`,
 `morpheus-integration-<pair>/src/test/java/com/morpheus/integration/<pair>/` et

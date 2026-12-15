@@ -60,13 +60,13 @@ Linux :
 Le workflow `MORPHEUS CI` exécute le même gate exact-head sur Windows et Ubuntu pour les pull requests ainsi que sur les pushes sur `main`.
 
 ```text
-baseline Surefire écrits       >= 3556
-baseline Surefire générés     >= 1819
-baseline architecture          >= 1058
-JaCoCo aggregate line ratchet     >= 92.8%
-JaCoCo aggregate branch ratchet   >= 81.1%
-JaCoCo per-module line ratchet    >= 90.1%
-JaCoCo per-module branch ratchet  >= 77.3%
+baseline Surefire écrits       >= 3801
+baseline Surefire générés     >= 1872
+baseline architecture          >= 1141
+JaCoCo aggregate line ratchet     >= 92.9%
+JaCoCo aggregate branch ratchet   >= 81.4%
+JaCoCo per-module line ratchet    >= 91.4%
+JaCoCo per-module branch ratchet  >= 78.3%
 D2 absolute line floor         40%
 D2 absolute branch floor       35%
 maven dependency analyze       failOnWarning=true
@@ -94,11 +94,11 @@ Cette garde différentielle complète le ratchet global : elle évite qu'une nou
 
 ## Qualité et ratchet JaCoCo
 
-La baseline courante est verrouillée à **92,8% lignes / 81,1% branches** sur l'échelle agrégée et **90,1% lignes / 77,3% branches** par module. Les deux chiffres mesurent des populations de lignes différentes : les comparer entre eux n'a pas de sens, et comparer l'un au seuil de l'autre est précisément le défaut que la séparation des clés supprime.
+La baseline courante est verrouillée à **92,9% lignes / 81,4% branches** sur l'échelle agrégée et **91,4% lignes / 78,3% branches** par module. Les deux chiffres mesurent des populations de lignes différentes : les comparer entre eux n'a pas de sens, et comparer l'un au seuil de l'autre est précisément le défaut que la séparation des clés supprime.
 
 Règle d’évolution :
 
-1. une baisse sous 92,8% lignes ou 81,1% branches agrégées, ou sous 90,1% lignes ou 77,3% branches par module, fait échouer le gate M21 ;
+1. une baisse sous 92,9% lignes ou 81,4% branches agrégées, ou sous 91,4% lignes ou 78,3% branches par module, fait échouer le gate M21 ;
 2. les floors D2 40% / 35% restent des minima absolus et ne peuvent jamais affaiblir le ratchet ;
 3. une amélioration de couverture ne relève le ratchet qu’après qualification du même SHA exact sur Windows et Linux ;
 4. le ratchet n’est jamais abaissé automatiquement ; une baisse nécessite une décision d’audit explicite et motivée ;
@@ -255,6 +255,10 @@ Linux portable :
 bash distribution/build-portable.sh 1.2.2
 ```
 
+`.mvn/maven.config` porte `--strict-checksums` : toute exécution du wrapper échoue sur une somme de contrôle absente ou
+fausse au téléchargement d'un artefact, et les jobs de release ne restaurent aucun cache Maven, pour que chaque
+artefact distribué soit résolu et vérifié depuis le dépôt distant ([page](specifications/maven-artifact-integrity.md)).
+
 Les builders de release exigent un workspace propre et que le tag attendu pointe exactement sur HEAD avant de produire l'artefact et son checksum SHA-256.
 
 Le workflow **MORPHEUS Release** complète désormais ce contrôle pour les tags `vX.Y.Z` :
@@ -262,7 +266,9 @@ Le workflow **MORPHEUS Release** complète désormais ce contrôle pour les tags
 - checkout du SHA exact du tag ;
 - refus si le commit tagué n'est pas atteignable depuis `main` ;
 - build via `distribution/build-release.sh` ;
-- attestation GitHub de provenance avec OIDC (`actions/attest` pinné par SHA) ;
+- attestation GitHub de provenance avec OIDC (`actions/attest` pinné par SHA), dans le job `attest`, le seul à porter les
+  permissions `id-token` et `attestations` : il ne fait aucun checkout et n'exécute aucun script, et ne télécharge les
+  assets des jobs de construction qu'avec `digest-mismatch: error` ([page](specifications/release-attestation-isolation.md)) ;
 - conservation du bundle d'attestation avec les assets ;
 - création de la GitHub Release sans `--clobber` ;
 - refus d'écraser une release déjà publiée.

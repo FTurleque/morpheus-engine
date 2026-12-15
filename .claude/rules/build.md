@@ -77,9 +77,9 @@ reactor, pas une exception au principe « pas de version en dur » ; `junit-jupi
 n'a pas de `<version>` du tout, elle vient du `junit-bom` importé plus haut.
 
 Versions actuelles pilotées par propriété dans le POM racine : `junit.version=6.1.3`, `archunit.version=1.5.1`,
-`sqlite-jdbc.version=3.54.1.0`, `mcp-sdk.version=2.1.0`, `reactor-bom.version=2024.0.18`,
-`slf4j.version=2.0.20`, `jackson.version=3.3.0`, `jacoco.version=0.8.16`,
-`dependency-check.maven.plugin.version=13.0.0`.
+`sqlite-jdbc.version=3.54.1.0`, `mcp-sdk.version=2.1.0`, `reactor-bom.version=2025.0.9`,
+`reactive-streams.version=1.0.4`, `slf4j.version=2.0.20`, `jackson.version=3.3.0`, `jacoco.version=0.8.16`,
+`dependency-check.maven.plugin.version=13.0.0`, `sonar.maven.plugin.version=5.5.0.6356`.
 Toute version écrite sous la forme d'une propriété du POM est comparée à `pom.xml` : un bump qui ne touche que le POM
 fait échouer le build jusqu'à ce que la page suive. Quatre formes sont lues — élément XML, affectation `nom=valeur`,
 ligne de tableau dont une cellule est le span de code du nom et une cellule suivante le span de code de la valeur, et
@@ -90,8 +90,13 @@ POM ne déclare pas est refusée. Sur une page Markdown suivie par Git sous `doc
 (`#everyVersionALivingDocumentationPageWritesAsAPomPropertyEqualsThePom`), seule une propriété que le POM déclare est
 comparée. Une version écrite en prose n'est comparée à rien : citer la propriété plutôt que sa valeur.
 Un commentaire explique un couplage de versions non trivial quand il existe
-(ex. `reactor-bom` doit rester sur la même ligne de versions que celle que fixe `mcp-sdk.version` — voir le
-commentaire juste au-dessus de cette dépendance dans le POM).
+(ex. `reactor-bom` reste sur la ligne de versions sur laquelle `mcp-sdk.version` est qualifié, ligne que
+`DependencyLineCurrencyTest` lie à la version du SDK — voir le commentaire juste au-dessus de cette dépendance dans le POM).
+Tout plugin qu'un workflow ou un validateur appelle par coordonnées (`groupe:artefact:but`) est déclaré dans le
+`<pluginManagement>` racine ou ses profils, et l'appel n'écrit aucune version qui diffère de celle du POM
+(`WorkflowMavenPluginVersionContractTest`).
+`.mvn/maven.config` porte `--strict-checksums` : une somme de contrôle absente ou fausse fait échouer la résolution
+(`MavenArtifactIntegrityContractTest`).
 
 ## Stack imposée
 

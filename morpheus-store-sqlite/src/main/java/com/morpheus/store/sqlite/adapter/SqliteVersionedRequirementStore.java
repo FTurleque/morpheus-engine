@@ -58,10 +58,14 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
             WHERE snapshot_id = ? AND temporal_state = 'CURRENT'
             """;
     /**
-     * The SQL function that computes {@link RequirementPageCriteria#corpus}, so a term is matched by the
-     * application's own normalization and never by SQLite's ASCII-only folding or its {@code LIKE} wildcards.
+     * The SQL function that decides a match with {@link RequirementPageCriteria#corpus} and
+     * {@link RequirementPageCriteria#corpusHoldsEveryTerm}, so a term is matched by the application's own normalization
+     * and never by SQLite's ASCII-only folding or its {@code LIKE} wildcards. It takes every term at once: the corpus of
+     * a row is built once whatever the number of terms, and the statement keeps one shape and one depth.
      */
-    static final String CORPUS_FUNCTION = "morpheus_requirement_corpus";
+    static final String MATCH_FUNCTION = "morpheus_requirement_matches";
+    /** Joins the terms of a search into one parameter: a character no term holds, a term having no whitespace. */
+    private static final String TERM_SEPARATOR = "\u001F";
     private static final int SEQUENCE_ALLOCATION_MAX_ATTEMPTS = 24;
     private static final long SEQUENCE_ALLOCATION_INITIAL_BACKOFF_MILLIS = 10L;
     private static final long SEQUENCE_ALLOCATION_MAX_BACKOFF_MILLIS = 250L;
@@ -361,14 +365,14 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
         try {
             registerCorpusFunction(connection);
             try (PreparedStatement statement = connection.prepareStatement(
-                    pageSql(criteria.specificationId().isPresent(), criteria.terms().size(), order))) {
+                    pageSql(criteria.specificationId().isPresent(), !criteria.terms().isEmpty(), order))) {
                 int parameter = 1;
                 statement.setString(parameter++, snapshotId.toString());
                 if (criteria.specificationId().isPresent()) {
                     statement.setString(parameter++, criteria.specificationId().get().toString());
                 }
-                for (String term : criteria.terms()) {
-                    statement.setString(parameter++, term);
+                if (!criteria.terms().isEmpty()) {
+                    statement.setString(parameter++, String.join(TERM_SEPARATOR, criteria.terms()));
                 }
                 statement.setInt(parameter++, limit);
                 statement.setInt(parameter++, offset);
@@ -423,16 +427,16 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
      * after its limit. Its keys are the order {@link java.util.UUID#compareTo} gives the identities, as a text of binary
      * collation: the virtual columns of {@code V024__requirement_page_order_keys.sql} put a text whose first digit is
      * {@code 8} or above, a negative most significant half, first. The criteria filter the rows the page walks; the
-     * total evaluates them on every CURRENT row of the snapshot, reached by the same index.
+     * total evaluates them on every CURRENT row of the snapshot, reached by the same index. A search is one call of
+     * {@link #MATCH_FUNCTION} per row read, with all its terms in one parameter.
      */
-    static String pageSql(boolean bySpecification, int terms, RequirementPageOrder order) {
+    static String pageSql(boolean bySpecification, boolean searching, RequirementPageOrder order) {
         StringBuilder filter = new StringBuilder("snapshot_id = ? AND temporal_state = 'CURRENT'");
         if (bySpecification) {
             filter.append(" AND specification_id = ?");
         }
-        for (int index = 0; index < terms; index++) {
-            filter.append(" AND instr(").append(CORPUS_FUNCTION)
-                    .append("(requirement_key, title, statement), ?) > 0");
+        if (searching) {
+            filter.append(" AND ").append(MATCH_FUNCTION).append("(requirement_key, title, statement, ?) = 1");
         }
         String key = switch (order) {
             case REQUIREMENT_ID -> "requirement_order_key";
@@ -445,20 +449,30 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
     }
 
     /**
-     * Registers {@link #CORPUS_FUNCTION} on the physical connection behind {@code connection}. It is registered before
+     * Registers {@link #MATCH_FUNCTION} on the physical connection behind {@code connection}. It is registered before
      * every read that calls it: a scoped connection can be replaced after a failed cleanup, and a function lives on
      * the physical connection it was registered on.
      */
     static void registerCorpusFunction(Connection connection) throws SQLException {
-        Function.create(connection.unwrap(SQLiteConnection.class), CORPUS_FUNCTION, new CorpusFunction(), 3,
+        Function.create(connection.unwrap(SQLiteConnection.class), MATCH_FUNCTION, new MatchFunction(), 4,
                 Function.FLAG_DETERMINISTIC);
     }
 
-    private static final class CorpusFunction extends Function {
+    /** A statement binds its terms once, so the split of the last parameter is kept for the rows that follow. */
+    private static final class MatchFunction extends Function {
+        private String lastTermsParameter;
+        private List<String> lastTerms = List.of();
+
         @Override
         protected void xFunc() throws SQLException {
-            result(RequirementPageCriteria.corpus(
-                    Optional.ofNullable(value_text(0)), value_text(1), value_text(2)));
+            String termsParameter = value_text(3);
+            if (!termsParameter.equals(lastTermsParameter)) {
+                lastTerms = List.of(termsParameter.split(TERM_SEPARATOR));
+                lastTermsParameter = termsParameter;
+            }
+            String corpus = RequirementPageCriteria.corpus(
+                    Optional.ofNullable(value_text(0)), value_text(1), value_text(2));
+            result(RequirementPageCriteria.corpusHoldsEveryTerm(corpus, lastTerms) ? 1 : 0);
         }
     }
 

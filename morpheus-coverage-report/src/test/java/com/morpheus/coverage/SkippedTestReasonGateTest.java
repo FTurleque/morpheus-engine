@@ -39,6 +39,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>The module this gate runs in is outside its own reach: its reports are written after it. It holds no
  * assumption.</p>
+ *
+ * <p>The condition itself is judged on the sources by {@code OperatingSystemConditionLeavesACiPlatformTest} in the
+ * architecture suite: a test that an operating-system condition disables on both Linux and Windows is skipped on
+ * every platform, so this gate sees it as explained and the report of the build reads green. That rule refuses the
+ * declaration; this one refuses a skip whose cause is not a declaration.</p>
  */
 class SkippedTestReasonGateTest {
     private static final String OPERATING_SYSTEM_REASON = "Disabled on operating system";

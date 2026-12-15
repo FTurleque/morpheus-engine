@@ -2,6 +2,7 @@ package com.morpheus.architecture.m21;
 
 import com.morpheus.architecture.ProductionSources;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.architecture.TextOrder;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -46,8 +47,9 @@ class AuditRemediationContractTest {
         assertTrue(query.contains("materializeRowsBounded(query, maximumRows)"));
         assertTrue(query.contains("if (totalMatches <= maximumRows)"));
         assertTrue(query.contains("throw new QueryMaterializationLimitException(maximumRows, totalMatches)"));
-        assertTrue(query.indexOf("throw new QueryMaterializationLimitException(maximumRows, totalMatches)")
-                        < query.indexOf("retained.sort(rowOperations.comparator(query))"),
+        TextOrder.assertBefore("QueryExecutionService", query,
+                "throw new QueryMaterializationLimitException(maximumRows, totalMatches)",
+                "retained.sort(rowOperations.comparator(query))",
                 "over-budget complete materialization must fail before sorting retained rows");
     }
 

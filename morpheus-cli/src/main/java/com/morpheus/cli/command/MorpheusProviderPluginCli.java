@@ -19,10 +19,12 @@ import java.util.Set;
 /** Explicit M22 provider-plugin discovery/probe commands. No plugin directory is scanned at startup. */
 public final class MorpheusProviderPluginCli {
     private static final List<String> OPTIONS = List.of("directory", "plugin", "workspace", "sha256");
+    private final OperationalRecorder recorder;
     private final ProviderPluginService service;
     private final CanonicalJsonSerializer json = new CanonicalJsonSerializer();
 
     public MorpheusProviderPluginCli(OperationalRecorder recorder) {
+        this.recorder = Objects.requireNonNull(recorder, "recorder");
         this.service = new ProviderPluginService(recorder);
     }
 
@@ -44,7 +46,7 @@ public final class MorpheusProviderPluginCli {
         } catch (IllegalArgumentException failure) {
             return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.STATE_ERROR, failure);
+            return CliCommandRun.refuse(args, err, recorder, failure);
         }
     }
 

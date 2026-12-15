@@ -240,20 +240,24 @@ PY
       cat "$stderr" >&2
       return 1
     fi
-    if python3 - "$port" "$VERSION" 2>/dev/null <<'PY'
+    if python3 - "$port" "$VERSION" "$api_data/local-api-capability" 2>/dev/null <<'PY'
 import json
 import sys
 import urllib.request
 
-port, expected_version = sys.argv[1:]
-def get(path):
-    with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=0.5) as response:
+port, expected_version, capability_file = sys.argv[1:]
+with open(capability_file, encoding="utf-8") as handle:
+    capability = handle.read().strip()
+def get(path, protected=True):
+    headers = {"X-Morpheus-Local-Capability": capability} if protected else {}
+    request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers=headers)
+    with urllib.request.urlopen(request, timeout=0.5) as response:
         if response.status != 200:
             raise RuntimeError(response.status)
         return json.load(response)["data"]
 
-assert get("/api/v1/health")["status"] == "UP"
-assert get("/api/v1/readiness")["status"] == "READY"
+assert get("/api/v1/health", protected=False)["status"] == "UP"
+assert get("/api/v1/readiness", protected=False)["status"] == "READY"
 assert "counters" in get("/api/v1/metrics")
 assert get("/api/v1/version")["version"] == expected_version
 PY

@@ -62,6 +62,10 @@ public final class MorpheusHttpServer implements AutoCloseable {
     public static final String DEFAULT_HOST = "127.0.0.1";
     public static final int DEFAULT_PORT = 8765;
     public static final int MAX_REQUEST_BODY_BYTES = 65_536;
+    /** Name, in the data directory, of the file that holds the capability of a running local server. */
+    public static final String LOCAL_CAPABILITY_FILE_NAME = "local-api-capability";
+    /** Request header that carries the capability of a local server. */
+    public static final String LOCAL_CAPABILITY_HEADER = "X-Morpheus-Local-Capability";
     static final Duration REQUEST_BODY_READ_TIMEOUT = Duration.ofSeconds(15);
 
     private final HttpServer server;
@@ -186,6 +190,34 @@ public final class MorpheusHttpServer implements AutoCloseable {
                 minosStatus,
                 technicalContextProvider,
                 writeCapabilityResolver,
+                runtime);
+    }
+
+    /**
+     * A local server that serves only the requests carrying its capability, which it writes to {@code capabilityFile}
+     * for the clients of the account running it. The overloads without a capability file serve every process that can
+     * reach the loopback address: they belong to an embedder or a test that owns that decision, never to
+     * {@code morpheus api}.
+     */
+    public static MorpheusHttpServer startForLocalClients(
+            Path databasePath,
+            String host,
+            int port,
+            ExternalReferenceResolverRegistry resolverRegistry,
+            ExternalIntegrationStatusProvider minosStatus,
+            TechnicalContextProvider technicalContextProvider,
+            ChangeWriteCapabilityResolver writeCapabilityResolver,
+            Path capabilityFile,
+            OperationalRuntime runtime) {
+        return MorpheusLocalHttpServerBootstrap.startForLocalClients(
+                databasePath,
+                host,
+                port,
+                resolverRegistry,
+                minosStatus,
+                technicalContextProvider,
+                writeCapabilityResolver,
+                capabilityFile,
                 runtime);
     }
 

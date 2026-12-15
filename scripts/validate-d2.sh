@@ -50,6 +50,7 @@ printf '%s\n' 'D2 no-CI scope: PASS (.github/workflows delta NONE)'
 
 morpheus_python - "$REPO" "$VERSION" <<'PY'
 import pathlib
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
@@ -63,11 +64,9 @@ if not modules:
     raise SystemExit('D2 root POM declares no reactor modules')
 expected_poms = {root_pom_path.resolve(), *(root / module / 'pom.xml' for module in modules)}
 expected_poms = {path.resolve() for path in expected_poms}
-actual_poms = {
-    path.resolve()
-    for path in root.rglob('pom.xml')
-    if 'target' not in path.parts
-}
+listed = subprocess.run(['git', '-C', str(root), 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '*pom.xml'],
+                        capture_output=True, text=True, check=True).stdout.split('\0')
+actual_poms = {(root / path).resolve() for path in listed if path and pathlib.PurePosixPath(path).name == 'pom.xml'}
 if actual_poms != expected_poms:
     missing = sorted(str(path.relative_to(root)) for path in expected_poms - actual_poms)
     unexpected = sorted(str(path.relative_to(root)) for path in actual_poms - expected_poms)
@@ -97,30 +96,9 @@ printf '%s\n' 'D2 dependency baseline: PASS'
 
 ./mvnw clean verify
 
-read -r WRITTEN GENERATED FAILURES ERRORS SKIPPED ARCH_TESTS < <(morpheus_python - "$REPO" <<'PY'
-import pathlib
-import re
-import sys
-import xml.etree.ElementTree as ET
-root = pathlib.Path(sys.argv[1])
-# Surefire names each invocation of a test factory, of a parameterised or of a repeated test `method()[N]`; a declared
-# test method keeps its bare name. The two counts are of one total: every execution is one or the other.
-GENERATED = re.compile(r'\[[0-9]+\]$')
-written = generated = failures = errors = skipped = arch = 0
-for report in root.rglob('target/surefire-reports/TEST-*.xml'):
-    suite = ET.parse(report).getroot()
-    current = int(suite.attrib.get('tests', 0))
-    invoked = sum(1 for case in suite.iter('testcase') if GENERATED.search(case.attrib.get('name', '')))
-    written += current - invoked
-    generated += invoked
-    failures += int(suite.attrib.get('failures', 0))
-    errors += int(suite.attrib.get('errors', 0))
-    skipped += int(suite.attrib.get('skipped', 0))
-    if 'morpheus-architecture-tests' in report.parts:
-        arch += current - invoked
-print(written, generated, failures, errors, skipped, arch)
-PY
-)
+. "$SCRIPT_DIR/lib/surefire-totals.sh"
+read -r WRITTEN GENERATED FAILURES ERRORS SKIPPED _ < <(surefire_totals "$REPO")
+read -r ARCH_TESTS _ _ _ _ _ < <(surefire_totals "$REPO" morpheus-architecture-tests)
 TESTS=$((WRITTEN + GENERATED))
 if (( FAILURES != 0 || ERRORS != 0 )); then
   echo "D2 Surefire failures=$FAILURES errors=$ERRORS" >&2
@@ -216,6 +194,7 @@ version=$VERSION
 tests=$TESTS
 writtenTests=$WRITTEN
 generatedTests=$GENERATED
+skippedTests=$SKIPPED
 architectureTests=$ARCH_TESTS
 lineCoverage=$LINE_RATIO
 branchCoverage=$BRANCH_RATIO

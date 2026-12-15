@@ -57,7 +57,8 @@ class HttpPathReadingArchitectureTest {
             "MorpheusReasoningHttpRoutes.java", "hands it to the Allow computation of a refused method",
             "MorpheusRemoteHttpServer.java", "hands it to the authorization, and to the Allow of a refused method",
             "MorpheusRemoteProxyTargetResolver.java", "forwards it unchanged and hands it to the parser",
-            "LoopbackRequestPolicy.java", "the path of an Origin or Referer header, which is not the request path");
+            "LoopbackRequestPolicy.java", "the path of an Origin or Referer header, which is not the request path",
+            "MorpheusInternalCapability.java", "hands it to the parser, to tell the open probes from the routes that need the capability");
 
     private final JavaClasses classes = new ClassFileImporter().importPackages("com.morpheus.api");
 

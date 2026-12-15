@@ -208,6 +208,37 @@ protocols TLSv1.3 + TLSv1.2
 
 Le parent du keystore doit appartenir à une frontière d’écriture protégée. Le PKCS12 est lu par `SafeWorkspaceFileResolver.readBytes()` avec un plafond de **4 MiB**, refus des symlinks et revalidation anti-TOCTOU. Le mot de passe du keystore est cloné pour l’initialisation puis effacé ; le buffer binaire contenant le PKCS12 est lui aussi écrasé après chargement.
 
+## Bornes avant la requête
+
+Les budgets de la façade (corps, réponse, concurrence) commencent une fois les en-têtes lus par `jdk.httpserver`. Une
+connexion qui s'arrête dans sa poignée TLS ou dans ses en-têtes n'est pas encore une requête et n'en dépend d'aucun :
+OpenJDK 21 ne ferme seul qu'une connexion muette, en une trentaine de secondes, et ne borne pas le nombre de connexions
+ouvertes (`MorpheusRemotePreAuthenticationBoundsIntegrationTest` le reproduit sans propriétés).
+
+`RemoteServerPreAuthenticationBounds.putInPlace` (`morpheus-cli`, `com.morpheus.cli.launch`) pose, avant le premier
+serveur du processus, quatre propriétés que `jdk.httpserver` lit **une fois** au premier usage :
+
+| Propriété | Valeur | Source |
+|---|---|---|
+| `jdk.httpserver.maxConnections` | `maxOpenConnections(--max-concurrent)` | `MorpheusRemoteHttpServer.OPEN_CONNECTIONS_PER_CONCURRENT_REQUEST` fois la limite |
+| `sun.net.httpserver.maxReqTime` | secondes de `PRE_REQUEST_TIMEOUT` | `MorpheusRemoteHttpServer.PRE_REQUEST_TIMEOUT` |
+| `sun.net.httpserver.idleInterval` | secondes de `PRE_REQUEST_TIMEOUT` | idem |
+| `sun.net.httpserver.clockTick` | 1000 ms | granularité du contrôle d'échéance |
+
+Elle est appelée par `MorpheusMain.runRemoteApi` avant `startRemoteServer`, donc avant le serveur local loopback que le
+mode remote démarre dans le même processus. Une valeur donnée en `-D` plus stricte est conservée ; une valeur absente est
+posée ; une valeur plus lâche ou non numérique est refusée par `IllegalArgumentException` qui nomme la propriété, relue
+après la pose. `RemoteHttpServerBootstrapArchitectureTest#theRemoteLaunchPutsThePreAuthenticationBoundsInPlaceBeforeItStartsAnyServer`
+tient cet ordre. Le code de `morpheus-api` ne touche aucune propriété système : la borne n'y est pas posée
+(`BoundaryResilienceContractTest#theResponseDeadlineDoesNotRestOnAnInternalJdkProperty`).
+
+Un test dans la JVM de la suite ne peut pas changer ces propriétés une fois un serveur démarré : le test d'intégration
+lance le serveur dans un processus fils (`PreAuthenticationBoundsChildServer`) avec les valeurs qu'il veut mesurer.
+
+**Limite.** Les bornes sont celles du processus, pas d'une adresse. Un terminateur TLS ou un proxy qui limite par
+adresse reste la défense recommandée devant un serveur exposé. La page durable est
+[`specifications/remote-pre-authentication-bounds.md`](specifications/remote-pre-authentication-bounds.md).
+
 ## Concurrence et timeout proxy
 
 Le frontal utilise deux budgets indépendants et fail-closed :

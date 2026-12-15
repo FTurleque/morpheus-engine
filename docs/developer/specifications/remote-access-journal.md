@@ -26,28 +26,34 @@ arrive aux identifiants ; ce journal dit à quoi ils servent. Les deux restent s
 | R6 | Une écriture est consignée avant d'être servie | `accepted` avant de servir une écriture ou une administration hors `GET`/`HEAD`, puis `completed` ; une lecture ne laisse que `completed` | `[EXIGENCE]` (changement `state-what-the-http-boundary-already-does`), `[DÉCISION]` SEC-0113 §5 |
 | R7 | Une écriture dont l'acceptation ne peut être consignée est refusée | 503 `ACCESS_JOURNAL_UNAVAILABLE` sans servir ; lecture servie ; compteur `remote.access.journal.lost` | `[EXIGENCE]` (idem), `[DÉCISION]` SEC-0113 §7 |
 | R8 | Le serveur distant ne démarre pas sans son journal | refus commençant par `ACCESS_JOURNAL_UNAVAILABLE`, sans chemin | `[EXIGENCE]` (idem), `[DÉCISION]` SEC-0113 §7 |
+| R9 | Un flot de lectures ne chasse pas l'enregistrement d'une écriture | les deux phases d'une écriture autorisée vont dans leur propre fichier, qui tourne à part ; un refus de rôle et une lecture vont dans l'autre | `[EXIGENCE]`, `[DÉCISION]` SEC-0172 §1 |
+| R10 | Le risque de rotation du journal par un principal authentifié est écrit | `SECURITY.md` et le guide nomment les deux rétentions, ce qui les fait tourner et la collecte continue | `[EXIGENCE]`, `[DÉCISION]` SEC-0172 §7 |
 
 ## Comportement détaillé
 
 Lu dans [`RemoteAccessJournal`](../../../morpheus-api/src/main/java/com/morpheus/api/remote/RemoteAccessJournal.java)
 et `MorpheusRemoteHttpServer.serve` ; concordant avec
-[SEC-0113](../../architecture/adr/SEC-0113-the-remote-server-records-who-was-authorized-to-do-what.md).
+[SEC-0172](../../architecture/adr/SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md),
+qui remplace SEC-0113 (statut `Proposée` tant que le mainteneur ne l'a pas acceptée).
 `[EXISTANT VÉRIFIÉ]`
 
 | Situation | Lignes écrites | Réponse |
 |---|---|---|
 | échec d'authentification (401), ou sémaphore d'authentification plein (429) | aucune | 401 `UNAUTHENTICATED` / 429 `AUTHENTICATION_BUSY` |
 | authentifié, route inconnue (404) ou méthode refusée (405) | aucune : la requête n'est pas autorisée | 404 / 405 avec `Allow` |
-| rôle insuffisant | `completed` avec `status=403`, niveau `WARNING` | 403 `FORBIDDEN` |
-| lecture (route `READ`, ou `ADMIN` en `GET`/`HEAD`) | `completed` seulement | réponse servie |
-| écriture ou administration (`WRITE`, ou `ADMIN` hors `GET`/`HEAD`) | `accepted` avant d'être servie, puis `completed` | réponse servie |
+| rôle insuffisant | `completed` avec `status=403`, niveau `WARNING`, dans le fichier des lectures | 403 `FORBIDDEN` |
+| lecture (route `READ`, ou `ADMIN` en `GET`/`HEAD`) | `completed` seulement, dans le fichier des lectures | réponse servie |
+| écriture ou administration (`WRITE`, ou `ADMIN` hors `GET`/`HEAD`) | `accepted` avant d'être servie, puis `completed`, dans le fichier des écritures | réponse servie |
 | écriture ou administration dont `accepted` ne s'écrit pas | `completed` avec `status=503` si l'écriture réussit alors | 503 `ACCESS_JOURNAL_UNAVAILABLE` ; compteur `remote.access.journal.lost` +1 |
 | réponse jamais envoyée | `completed` avec `status=unsent` | — |
-| journal impossible à ouvrir au démarrage | — | le serveur distant ne démarre pas (`IllegalStateException` qui commence par `ACCESS_JOURNAL_UNAVAILABLE`) |
+| un des deux fichiers impossible à ouvrir au démarrage | — | le serveur distant ne démarre pas (`IllegalStateException` qui commence par `ACCESS_JOURNAL_UNAVAILABLE`) |
 
-Fichier `morpheus-remote-access.jsonl`, à côté du fichier d'identités, une ligne JSON par enregistrement. Bornes :
-`RemoteAccessJournal.MAX_FILE_BYTES` et `RemoteAccessJournal.KEPT_GENERATIONS` (constantes du code, non recopiées).
-Permissions privées appliquées par `LocalWritePermissionHardener` via `RotatingOperationalLogFile`.
+Fichiers `RemoteAccessJournal.FILE_NAME` (lectures et refus de rôle) et `RemoteAccessJournal.WRITES_FILE_NAME` (écritures
+et administration autorisées), à côté du fichier d'identités, une ligne JSON par enregistrement. Bornes, communes aux
+deux et appliquées à chacun : `RemoteAccessJournal.MAX_FILE_BYTES` et `RemoteAccessJournal.KEPT_GENERATIONS` (constantes
+du code, non recopiées). Permissions privées appliquées par `LocalWritePermissionHardener` via
+`RotatingOperationalLogFile`. Le choix du fichier se lit dans `RemoteAccessJournal` seul : il ne dépend ni de l'échange
+HTTP ni d'un jeton, seulement du rôle détenu, du rôle exigé et de la méthode.
 
 ## Diagrammes
 
@@ -108,9 +114,9 @@ Existant vérifié. Diagramme d'états UML d'une requête, du point de vue du jo
 ```mermaid
 stateDiagram-v2
     [*] --> Attribuée: authentifiée et route autorisée
-    Attribuée --> Refusée403: rôle insuffisant
-    Attribuée --> Servie: lecture
-    Attribuée --> Acceptée: écriture ou administration, ligne accepted écrite
+    Attribuée --> Refusée403: rôle insuffisant, fichier des lectures
+    Attribuée --> Servie: lecture, fichier des lectures
+    Attribuée --> Acceptée: écriture ou administration, ligne accepted écrite dans le fichier des écritures
     Attribuée --> Refusée503: ligne accepted impossible, perte comptée
     Acceptée --> Servie
     Refusée403 --> Consignée
@@ -162,10 +168,14 @@ reste inchangée.
 | R7 | Une écriture n'est pas servie sans son enregistrement | séquence, états | idem | `RemoteAccessJournalHttpTest#whenTheJournalCannotBeWrittenAWriteIsRefusedByNameAndAReadIsStillServed` ; compteur et non-relais : **preuve partielle** (compteur asserté au niveau du journal, relais non asserté) |
 | R7 | Une lecture reste servie | séquence | idem | même test HTTP ; compteur : `RemoteAccessJournalTest#aRecordThatCannotBeWrittenIsCountedRefusesAWriteAndLetsAReadThrough` |
 | R8 | Un répertoire inutilisable empêche le démarrage | tableau ci-dessus | idem | `RemoteAccessJournalTest#aJournalThatCannotBeOpenedIsARefusalThatNamesNoLocation` (niveau journal) ; câblage : [`RemoteAccessJournalArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m26/RemoteAccessJournalArchitectureTest.java)`#theRemoteServerOpensItsJournalBesideTheIdentityFileWhenItIsConstructed` ; pas de test du serveur entier (décision 2.2) |
+| R9 | Des lectures en masse après une écriture | séquence, états | `keep-the-access-journal-attribution-from-being-rotated-away` | `RemoteAccessJournalTest#aFloodOfReadsDoesNotRotateAWayAWriteRecord` ; à travers un serveur : `RemoteAccessJournalHttpTest#anAuthorizedRequestIsAttributedARefusedOneTooAndAnUnauthenticatedOneLeavesNothing` (un refus de rôle n'entre pas dans le fichier des écritures) |
+| R9 | La rétention des écritures reste bornée | — | idem | `RemoteAccessJournalTest#theWriteRetentionRotatesWithinItsBound` ; fichier des écritures inécrivable : `RemoteAccessJournalTest#aWriteFileThatCannotBeWrittenRefusesTheWriteAndLeavesTheReadsRecorded` |
+| R10 | L'opérateur lit la politique de sécurité | — | idem | relecture de `SECURITY.md` et du guide ; règle Archgate de SEC-0172 (`operator-guide-names-both-journal-files`) ; `UserDocumentationSpeaksOfTheInstalledProductTest` |
 
 ## Sources
 
-- Décision : [SEC-0113](../../architecture/adr/SEC-0113-the-remote-server-records-who-was-authorized-to-do-what.md).
+- Décision : [SEC-0172](../../architecture/adr/SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md)
+  (remplace [SEC-0113](../../architecture/adr/SEC-0113-the-remote-server-records-who-was-authorized-to-do-what.md), qui reste en vigueur tant que SEC-0172 est `Proposée`).
 - Règle de sécurité du dépôt : `.claude/rules/security.md`, section « Journal d'accès ».
 - Pages développeur : [`../REMOTE_SERVER_PLATFORM.md`](../REMOTE_SERVER_PLATFORM.md) ; utilisateur :
   [`../../user/TEAM_REMOTE_SERVER.md`](../../user/TEAM_REMOTE_SERVER.md).

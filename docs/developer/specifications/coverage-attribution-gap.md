@@ -32,6 +32,8 @@ La décision est [ADR-0167](../../architecture/adr/GEN-0167-deux-echelles-de-cou
 | R5 | The total borrowed credit SHALL NOT exceed a recorded maximum that is only lowered | maximum lu dans la configuration des ratchets, jamais relevé pour passer | `[EXIGENCE]` |
 | R6 | The maximum SHALL be qualified on the highest measurement of both platforms | maximum au-dessus de la plus haute mesure des deux plateformes, marge dimensionnée sur la dispersion | `[EXIGENCE]` |
 | R7 | The borrowed credit SHALL NOT govern, or be governed by, either coverage scale | aucune lecture croisée de clés ni de preuve entre les trois portes | `[EXIGENCE]` |
+| R8 | The evidence of the qualified borrowed measurement SHALL be kept in the repository at the head of the coverage qualification | résumés du crédit sous `config/coverage-qualification/borrowed/`, lignes `borrowed` de `evidence.tsv`, même tête que les deux échelles, deux runs par plateforme | `[EXIGENCE]` : règle livrée, preuve réelle **non conservée** (Écart 7) |
+| R9 | The qualified borrowed measurement SHALL equal the highest measurement of the kept evidence | `QUALIFIED_BORROWED_LINES` et `QUALIFIED_BORROWED_BRANCHES` égalent le plus haut total conservé des deux plateformes | `[EXIGENCE]` : règle livrée, requalification **non faite** (Écart 7) |
 
 ## Comportement détaillé
 
@@ -52,6 +54,18 @@ est `coverageScope=borrowed-credit`. Il porte le total, le maximum lu, la mesure
 empruntées, une ligne `module.<nom>=` par module (lignes, branches, couverts propre et agrégé, crédit) et une ligne
 `whollyBorrowed=` par classe. [`ci.yml`](../../../.github/workflows/ci.yml) le publie dans l'artefact `m21-integrity-<OS>` des
 deux plateformes.
+
+### Preuve conservée (R8, R9)
+
+`[EXISTANT VÉRIFIÉ]` ([`CoverageQualificationVerifier#verifyBorrowed`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/CoverageQualificationVerifier.java), classe de cohérence `CoverageQualificationEvidenceTest`.)
+
+Le crédit emprunté n'est pas une échelle : ses résumés ne portent pas la ligne `scale` des deux échelles mais la valeur
+`borrowed` dans `evidence.tsv`, et vivent sous `config/coverage-qualification/borrowed/<plateforme>-<run>.txt`. La
+vérification exige, sur un jeu fabriqué comme sur le dépôt : les deux plateformes, au moins deux runs chacune, une seule
+tête, celle des deux échelles, une seule population (`populationModules`), une première ligne `coverageScope=borrowed-credit`,
+les totaux `borrowedLines` et `borrowedBranches`, et que chaque constante `QUALIFIED_BORROWED_*` de
+`BorrowedCoverageGateTest` égale le **plus haut** total conservé : le maximum reste qualifié sur la plus haute mesure,
+jamais la plus basse. Le maximum lu dans `config/m21-quality-ratchets.properties` n'est pas jugé ici.
 
 ### Classes entièrement empruntées (R4)
 
@@ -143,14 +157,19 @@ flowchart LR
 3. **« The evidence is retrievable for both platforms ».** `[EXISTANT VÉRIFIÉ]` Le pas d'envoi de `ci.yml` liste le fichier
    mais déclare `if-no-files-found: warn` : l'absence du fichier n'échoue pas le job. Aucune règle de la suite ne lit ce
    pas. Preuve manquante pour « chaque plateforme contient la preuve ».
-4. **Qualification du maximum non conservée dans `config/coverage-qualification/`.** `[EXISTANT VÉRIFIÉ]` Les résumés que
-   conserve ce dossier sont ceux des deux échelles de couverture ; la mesure qualifiée du crédit emprunté ne vit que dans des
-   constantes et un commentaire du test. La spec (R6) demande qu'elle soit « cited with its commit and runs where the gate
-   holds it », ce qui est vrai ; aucun test ne compare le commentaire aux constantes.
+4. **Qualification du maximum conservée dans `config/coverage-qualification/`.** `[EXISTANT VÉRIFIÉ]` Le dossier garde, à côté
+   des deux échelles, les résumés `borrowed/` de la tête qualifiée, déclarés dans `evidence.tsv` ; la méthode
+   `CoverageQualificationEvidenceTest#theBorrowedCreditIsQualifiedOnKeptEvidenceAtTheHeadOfBothScales` exige que
+   `QUALIFIED_BORROWED_LINES` et `QUALIFIED_BORROWED_BRANCHES` égalent le plus haut total conservé.
 5. **Même comparaison de péremption, troisième copie.** Voir [`gate-verdict-currency.md`](gate-verdict-currency.md), Écart 2.
 6. **« Reducing the credit moves no coverage threshold ».** Le scénario décrit un effet sur un changement (des tests
    ajoutés font baisser le crédit, les quatre ratchets et les deux plafonds restent). Aucun test ne compare avant et
    après ; la propriété tient parce que le gate ne lit ni n'écrit ces clés (R7). Preuve indirecte.
+
+7. **Preuve réelle du crédit emprunté conservée.** `[EXISTANT VÉRIFIÉ]` Les quatre résumés `m21-borrowed-coverage-summary.txt` de la
+   tête qualifiée (deux runs par plateforme, un seul commit, `populationModules=16`) sont versionnés sous
+   `config/coverage-qualification/borrowed/`. La requalification des trois grandeurs se fait à une seule tête ; le maximum du
+   crédit ne fait que baisser, dans la fenêtre que le gate fixe au-dessus de la mesure qualifiée.
 
 ## Traçabilité
 
@@ -171,6 +190,13 @@ Archive : `2026-10-30-shrink-the-coverage-a-module-borrows-from-its-neighbours`.
 | R6 | A maximum one platform cannot meet is refused | idem | `#aMaximumUnderTheQualifiedMeasurementOrRaisedPastItsMarginIsRefused` (message `needs a new measurement on both platforms`) |
 | R7 | The separation is enforced on the three gates | organigramme 2 | `CoverageScaleSeparationTest#theBorrowedCreditGateReadsNoCoverageKeyAndNeitherCoverageGateReadsIt` |
 | R7 | Reducing the credit moves no coverage threshold | idem | propriété indirecte (Écart 6) ; `CoverageScaleSeparationTest#theRatchetConfigurationDeclaresBothScalesAndNoSharedCoverageKey` |
+| R8 | The borrowed evidence outlives the workflow artifact | diagramme « Preuve conservée » | `CoverageQualificationEvidenceTest#aBorrowedQualificationAtTheHeadOfBothScalesAndOnItsHighestMeasurementIsAccepted` (jeu fabriqué) ; dépôt réel : `#theBorrowedCreditIsQualifiedOnKeptEvidenceAtTheHeadOfBothScales` |
+| R8 | Borrowed evidence at another head is refused | idem | `#borrowedEvidenceAtAnotherHeadThanTheScalesIsRefusedAndNamesBothHeads` |
+| R8 | A coverage summary filed as borrowed evidence is refused | idem | `#aCoverageSummaryKeptAsBorrowedEvidenceIsRefusedAndNamesTheFile` |
+| R8 | Incomplete borrowed evidence is refused | idem | `#borrowedEvidenceThatLacksATotalOrAPlatformOrIsAbsentIsRefused`, `#twoPopulationsOfTheBorrowedCreditAreRefused` |
+| R9 | A qualified measurement under the kept evidence | idem | `#aBorrowedMeasurementQualifiedUnderTheHighestKeptOneIsRefusedAndNamesBoth` |
+| R9 | A measurement qualified on the lowest platform | idem | `#aBorrowedMeasurementQualifiedOnTheLowestPlatformIsRefused` |
+| R9 | The requalified measurement passes | idem | **Preuve manquante** : requalification non faite, elle exige un commit poussé et ses runs (Écart 7) |
 
 ## Sources
 

@@ -75,8 +75,9 @@ runtime diagnostics to stderr only
 
 ### Négatives
 
-- Le SDK impose sa ligne Reactor : `reactor-bom` reste sur la ligne compatible avec le SDK (commentaire du POM
-  racine, au-dessus de cette dépendance).
+- Le SDK est construit sur sa propre ligne Reactor, mais `reactor-bom` décide de la version résolue : MORPHEUS tient
+  une ligne qui reçoit encore des correctifs et sur laquelle la version du SDK est qualifiée par les tests réels du
+  transport (commentaire du POM racine, au-dessus de cette dépendance ; `DependencyLineCurrencyTest`).
 - Le transport STDIO du SDK ne suffit pas : MORPHEUS maintient son propre fournisseur de transport borné.
 
 ### Risques

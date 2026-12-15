@@ -25,6 +25,7 @@ dériver les modules ; le gate refuse maintenant la copie.
 | R3 | A private repository locator SHALL be refused | toute méthode qui remonte du répertoire de travail est refusée, nom quelconque, avec fichier et méthode | `[EXIGENCE]` |
 | R4 | The owners of different modules SHALL stay in step | ancre et libellé d'échec identiques entre propriétaires | `[EXIGENCE]` |
 | R5 | A walk of the whole repository SHALL go through one owner that skips copies of the repository | sorties générées, `.claude/worktrees` et tout répertoire portant son `.git` écartés ; liens non suivis ; reste de `.claude` lu | `[EXIGENCE]` |
+| R6 | A validator SHALL read only the POMs and the Surefire reports of the modules the root POM declares | un validateur lit `<racine>/<module déclaré>/target/surefire-reports` et compte les POM que Git suit, sans parcourir la racine ; aucune copie de travail n'est lue | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -60,6 +61,18 @@ flowchart TD
     B -- "non" --> C{"Parent existe ?"}
     C -- "oui" --> B
     C -- "non" --> E["IllegalStateException :<br/>no ancestor of départ has ancre"]
+```
+
+### Que lit un validateur ?
+
+Question : que lit un validateur de `scripts/`, du dépôt ou d'une copie de travail ?
+
+```mermaid
+flowchart LR
+    P[pom.xml racine] -->|modules déclarés| M[racine/module/target/surefire-reports]
+    M --> L[bibliothèque de scripts/lib, une par langage]
+    L --> V[comparaison aux clés du validateur]
+    W[.claude/worktrees/x/.../TEST-*.xml] -.jamais lu.-> L
 ```
 
 ### Qui garde quoi ?
@@ -106,6 +119,10 @@ Tests : [`RepositoryRootTest`](../../../morpheus-architecture-tests/src/test/jav
 | R5 | A workspace copy sits under the root | idem | archive `2026-11-04-record-the-sprint-15-medium-decisions` | `RepositoryTreeOwnershipTest#theWalkLeavesOutAWorkspaceCopyUnderClaudeWorktrees` |
 | R5 | A nested checkout elsewhere in the tree | idem | idem | `RepositoryTreeOwnershipTest#theWalkLeavesOutANestedCheckoutWhereverItIsAndTheGeneratedTrees` ; `#aRootThatIsItselfAWorktreeIsWalked` |
 | R5 | A test walks the root itself | idem | idem | `RepositoryTreeOwnershipTest#noTestSourceWalksTheRepositoryRootOutsideTheOwner` ; `#aWalkOfTheRootIsFoundWhateverItsShape` ; `#aWalkBelowTheRootOrOfAnotherTreeIsNotAWalkOfTheRoot` ; `#theScanSeesTheOwnerAndEveryTestModule`. Liens symboliques : **preuve manquante** |
+| R6 | A workspace copy does not fail D2 | diagramme « Que lit un validateur ? » | `count-presence-once-from-the-declared-modules` | `test_validator_verdicts.py#test_a_copy_of_the_repository_under_claude_worktrees_is_not_counted` (`validate-d2` et `validate-m21`, `.sh` et `.ps1` ; rouge sur les quatre anciens validateurs, vert ensuite) ; `test_validator_entry_refusals.py#test_a_copy_of_the_repository_under_claude_worktrees_adds_no_pom_to_the_count` (`r2`, `r3`) |
+| R6 | The executions of a copy do not hide a drop | idem | idem | même méthode de verdicts, copie qui porte un échec |
+| R6 | A module that produced no report is not filled from elsewhere | idem | idem | `test_surefire_totals.py` (cas « module sans rapports », « répertoire non déclaré », « répertoire imbriqué ») |
+| R6 | A recursive walk of the root in a script is refused | idem | idem | `RepositoryTreeOwnershipTest#noScriptWalksTheRepositoryRootToFindItsReports` ; violation plantée (`root.rglob(` dans `validate-m22.sh`, `Get-ChildItem -Recurse` dans `validate-d2.ps1`), refus qui nomme script et ligne, puis retour arrière |
 
 ## Sources
 
