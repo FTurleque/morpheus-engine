@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/lib/python.sh"
+. "$SCRIPT_DIR/lib/surefire-totals.sh"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
@@ -70,21 +71,10 @@ final_summary() {
   echo "Summary file: $summary"
 }
 
-surefire_totals() {
-  morpheus_python - "$1" <<'PY'
-import pathlib
-import sys
-import xml.etree.ElementTree as ET
-
-root = pathlib.Path(sys.argv[1])
-totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0, "suites": 0}
-for report in root.rglob("target/surefire-reports/TEST-*.xml"):
-    suite = ET.parse(report).getroot()
-    for key in ("tests", "failures", "errors", "skipped"):
-        totals[key] += int(suite.attrib.get(key, "0"))
-    totals["suites"] += 1
-print("; ".join(f"{key}: {value}" for key, value in totals.items()))
-PY
+summarize_surefire() {
+  local written generated failures errors skipped suites
+  read -r written generated failures errors skipped suites < <(surefire_totals "$@")
+  echo "tests: $((written + generated)); failures: $failures; errors: $errors; skipped: $skipped; suites: $suites"
 }
 
 run_stage() {
@@ -223,8 +213,8 @@ record "Toolchain" "PASS"
 # verify, not test: the architecture suite this reactor runs reads the JaCoCo reports and the packaged
 # morpheus-provider-reference JAR, and neither exists after `clean test`. Every other validator uses verify.
 run_stage "Full Maven reactor" "02-full-reactor.log" ./mvnw clean verify
-FULL_TEST_SUMMARY="$(surefire_totals "$REPO_ROOT")"
-ARCHITECTURE_TEST_SUMMARY="$(surefire_totals "$REPO_ROOT/morpheus-architecture-tests")"
+FULL_TEST_SUMMARY="$(summarize_surefire "$REPO_ROOT")"
+ARCHITECTURE_TEST_SUMMARY="$(summarize_surefire "$REPO_ROOT" morpheus-architecture-tests)"
 echo "M19_TESTS full=$FULL_TEST_SUMMARY"
 echo "M19_TESTS architecture=$ARCHITECTURE_TEST_SUMMARY"
 run_stage "M19 robustness contracts" "03-robustness.log" ./mvnw \

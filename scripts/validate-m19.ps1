@@ -6,6 +6,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\Get-SurefireTotals.ps1')
 $ProgressPreference = 'SilentlyContinue'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -95,23 +96,6 @@ function Assert-Tool([string]$Name) {
     if ($null -eq (Get-Command $Name -ErrorAction SilentlyContinue)) {
         throw "Required tool is not available on PATH: $Name"
     }
-}
-
-function Get-SurefireTotals([string]$Root) {
-    $totals = [ordered]@{ Tests = 0; Failures = 0; Errors = 0; Skipped = 0; Suites = 0 }
-    $reports = @(Get-ChildItem -Path $Root -Recurse -File -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match '[\\/]target[\\/]surefire-reports[\\/]' })
-    foreach ($report in $reports) {
-        [xml]$document = Get-Content -LiteralPath $report.FullName -Raw
-        $suite = $document.testsuite
-        if ($null -eq $suite) { continue }
-        $totals.Tests += [int]$suite.tests
-        $totals.Failures += [int]$suite.failures
-        $totals.Errors += [int]$suite.errors
-        $totals.Skipped += [int]$suite.skipped
-        $totals.Suites++
-    }
-    return [pscustomobject]$totals
 }
 
 function Write-EnvironmentEvidence {
@@ -334,7 +318,7 @@ try {
     Invoke-LoggedStage -Name 'Full Maven reactor' -FilePath (Join-Path $repoRoot 'mvnw.cmd') `
         -Arguments @('clean', 'verify') -LogName '02-full-reactor.log'
     $script:FullTestSummary = Get-SurefireTotals $repoRoot
-    $script:ArchitectureTestSummary = Get-SurefireTotals (Join-Path $repoRoot 'morpheus-architecture-tests')
+    $script:ArchitectureTestSummary = Get-SurefireTotals -Root $repoRoot -Module 'morpheus-architecture-tests'
     Write-Host ('M19_TESTS full={0} failures={1} errors={2} skipped={3}' -f
         $script:FullTestSummary.Tests, $script:FullTestSummary.Failures,
         $script:FullTestSummary.Errors, $script:FullTestSummary.Skipped)

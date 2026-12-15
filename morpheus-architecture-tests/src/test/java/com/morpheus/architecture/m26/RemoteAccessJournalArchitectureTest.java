@@ -2,6 +2,7 @@ package com.morpheus.architecture.m26;
 
 import com.morpheus.architecture.ClassesOfASource;
 import com.morpheus.architecture.ProductionSources;
+import com.morpheus.architecture.TextOrder;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -52,22 +53,22 @@ class RemoteAccessJournalArchitectureTest {
                 "the outcome of a request is recorded in one place");
         assertTrue(closing.contains("accessJournal.completed(attributed, status)"),
                 "the outcome is recorded in the finally of serve, which every exit goes through");
-        int statusRead = closing.indexOf("int status = exchange.getResponseCode();");
-        int closed = closing.indexOf("exchange.close()");
-        assertTrue(statusRead >= 0 && statusRead < closed, "the status is read before the exchange is closed");
-        assertTrue(closed < closing.indexOf("accessJournal.completed("),
+        String where = "the finally of MorpheusRemoteHttpServer#serve";
+        TextOrder.assertBefore(where, closing, "int status = exchange.getResponseCode();", "exchange.close()",
+                "the status is read before the exchange is closed");
+        TextOrder.assertBefore(where, closing, "exchange.close()", "accessJournal.completed(",
                 "the exchange is closed before the record is written: a file write between the response and the "
                         + "close lets the server drop a connection whose request body was not read, and the "
                         + "client's next request times out");
 
         assertEquals(1, occurrences(server, "accessJournal.accepted("));
-        int accepted = serve.indexOf("accessJournal.accepted(attributed)");
+        String accepted = "accessJournal.accepted(attributed)";
         for (String served : new String[] {"serveStatus(exchange)", "backupOnADatabaseWorker()", "proxy(exchange, route)"}) {
-            assertTrue(accepted >= 0 && accepted < serve.indexOf(served),
-                    () -> "a request is recorded as accepted before " + served + " runs");
+            TextOrder.assertBefore("MorpheusRemoteHttpServer#serve", serve, accepted, served,
+                    "a request is recorded as accepted before " + served + " runs");
         }
-        assertTrue(serve.indexOf("identity.role().allows(route.role())") < accepted,
-                "a request that is refused its role is not recorded as accepted");
+        TextOrder.assertBefore("MorpheusRemoteHttpServer#serve", serve, "identity.role().allows(route.role())",
+                accepted, "a request that is refused its role is not recorded as accepted");
     }
 
     @Test

@@ -8,6 +8,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\Get-SurefireTotals.ps1')
 $ProgressPreference = 'SilentlyContinue'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $repo
@@ -23,12 +24,15 @@ function Assert-NativeSuccess([string]$Label) {
 }
 
 function Assert-ReactorVersion([string]$ExpectedVersion) {
-    $poms = @(Get-ChildItem -Path $repo -Recurse -File -Filter 'pom.xml' |
-        Where-Object { $_.FullName -notmatch '[\\/]target[\\/]' })
-    # The root POM plus one per declared module. A literal here counted the reactor of the milestone that
-    # wrote this check, so every module added afterwards made the gate refuse a correct repository.
-    $rootPom = Get-Content -LiteralPath (Join-Path $repo 'pom.xml') -Raw
-    $expectedPoms = 1 + ([regex]::Matches($rootPom, '<module>')).Count
+    # The root POM plus one per declared module. A literal here counted the reactor of the release that wrote this
+    # check; the POMs present are those Git lists, never a walk over the tree, which counted every copy of the repository.
+    $moduleNames = @(Get-DeclaredReactorModules $repo)
+    $expectedPoms = 1 + $moduleNames.Count
+    $listed = @(git ls-files --cached --others --exclude-standard -- '*pom.xml')
+    if ($LASTEXITCODE -ne 0) { throw 'Could not list the POMs of the checkout' }
+    $poms = @($listed | Where-Object { (Split-Path -Leaf $_) -eq 'pom.xml' } |
+        ForEach-Object { Get-Item -LiteralPath (Join-Path $repo $_) -ErrorAction SilentlyContinue } |
+        Where-Object { $null -ne $_ })
     if ($poms.Count -ne $expectedPoms) {
         throw "Unexpected Maven reactor POM count: $($poms.Count), expected $expectedPoms"
     }

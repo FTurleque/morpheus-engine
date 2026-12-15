@@ -173,6 +173,18 @@ class VerdictContract(PlayedScenarios):
         self.assertEqual("clean verify", builds[0], builds)
         self.assertEqual(1, builds.count("clean verify"), builds)
 
+    @staticmethod
+    def given_a_workspace_copy_under_claude_worktrees(checkout, validate):
+        checkout.workspace_copy()
+
+    def test_a_copy_of_the_repository_under_claude_worktrees_is_not_counted(self) -> None:
+        checkout, run = self.played("a_workspace_copy_under_claude_worktrees")
+
+        self.assertEqual(0, run.returncode, run.output)
+        lines = checkout.summary(self.target.name).splitlines()
+        self.assertIn(f"tests={FABRICATED_TOTAL_TESTS}", lines, "the copy's reports must not add to the total")
+        self.assertIn(f"architectureTests={FABRICATED_ARCHITECTURE_TESTS}", lines)
+
     # -- the refusals ------------------------------------------------------------------------------------------------
 
     @staticmethod
@@ -456,6 +468,29 @@ class PresenceSplitContract:
         self.assertIn(f"generatedTests={FABRICATED_GENERATED_TESTS + 50}", lines)
 
 
+class SkippedPublicationContract:
+    """A skipped execution is published beside the counts and never taken off them: the ratchets bound what ran."""
+
+    @staticmethod
+    def given_skipped_executions(checkout, validate):
+        checkout.skipped_tests(3)
+
+    def test_skipped_executions_are_published_in_the_verdict_and_the_summary_and_not_subtracted(self) -> None:
+        checkout, run = self.played("skipped_executions")
+
+        self.assertEqual(0, run.returncode, run.output)
+        self.assertTrue(run.says("skipped=3"), f"the verdict line must publish the skipped count:\n{run.output}")
+        lines = checkout.summary(self.target.name).splitlines()
+        self.assertIn("skippedTests=3", lines)
+        self.assertIn(f"tests={FABRICATED_TOTAL_TESTS}", lines, "a skipped execution stays in the total")
+
+    def test_a_build_without_a_skip_publishes_a_zero(self) -> None:
+        checkout, run = self.played("a_complete_checkout")
+
+        self.assertTrue(run.says("skipped=0"), run.output)
+        self.assertIn("skippedTests=0", checkout.summary(self.target.name).splitlines())
+
+
 class M21PresenceSplit(PresenceSplitContract):
     written_pass = "Tests: PASS"
     generated_pass = "Generated tests: PASS"
@@ -573,8 +608,8 @@ class M27Cases:
 
 
 MILESTONE_CONTRACTS = (LivingMinimumsContract, WrittenMinimumContract, AggregateCoverageMinimumsContract)
-EXTRA_CASES = {"m21": (*MILESTONE_CONTRACTS, M21PresenceSplit, M21Cases),
-               "d2": (LivingMinimumsContract, WrittenMinimumContract, D2PresenceSplit, D2Cases),
+EXTRA_CASES = {"m21": (*MILESTONE_CONTRACTS, M21PresenceSplit, SkippedPublicationContract, M21Cases),
+               "d2": (LivingMinimumsContract, WrittenMinimumContract, D2PresenceSplit, SkippedPublicationContract, D2Cases),
                "m22": (*MILESTONE_CONTRACTS, M22Cases), "m23": MILESTONE_CONTRACTS, "m24": MILESTONE_CONTRACTS,
                "m25": MILESTONE_CONTRACTS, "m26": (*MILESTONE_CONTRACTS, M26Cases),
                "m27": (*MILESTONE_CONTRACTS, M27Cases)}
@@ -583,7 +618,7 @@ SCRIPTS_UNDER_TEST = tuple(f"validate-{target.name}.{interpreter.extension}"
                            for target in TARGETS for interpreter in (Shell, PowerShell)) + (
     # Run for real by every scenario that reaches them: the provenance writer, the ratchet readers, the evidence guards.
     "write-build-provenance.sh", "write-build-provenance.ps1", "lib/python.sh",
-    "lib/read-quality-ratchet.sh", "lib/Read-QualityRatchets.ps1",
+    "lib/read-quality-ratchet.sh", "lib/Read-QualityRatchets.ps1", "lib/surefire-totals.sh", "lib/Get-SurefireTotals.ps1",
     "lib/require-aggregate-coverage-evidence.sh", "lib/Require-AggregateCoverageEvidence.ps1")
 
 

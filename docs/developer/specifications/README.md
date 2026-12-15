@@ -92,6 +92,8 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `gate-reachability` | [atteignabilité des gates et des validateurs](gate-reachability.md) | [spec](../../../openspec/specs/gate-reachability/spec.md) |
 | `performance-budget-coverage` | [budget d'un coût avant sa correction](performance-budget-coverage.md) | [spec](../../../openspec/specs/performance-budget-coverage/spec.md) |
 | `single-integration-branch` | [une seule branche longue, `main`](single-integration-branch.md) | [spec](../../../openspec/specs/single-integration-branch/spec.md) |
+| `workflow-job-time-limit` | [limite de durée de chaque job de workflow](workflow-job-time-limit.md) | [spec](../../../openspec/changes/bound-every-workflow-job-in-time/specs/workflow-job-time-limit/spec.md) |
+| `skipped-test-justification` | [test sauté : justification et publication](skipped-test-justification.md) | [spec](../../../openspec/changes/refuse-a-test-disabled-on-both-ci-platforms/specs/skipped-test-justification/spec.md) |
 | `gate-verdict-currency` | [actualité du verdict d'un gate](gate-verdict-currency.md) | [spec](../../../openspec/specs/gate-verdict-currency/spec.md) |
 | `validator-self-test` | [auto-test des validateurs](validator-self-test.md) | [spec](../../../openspec/specs/validator-self-test/spec.md) |
 | `coverage-attribution-gap` | [crédit de couverture emprunté](coverage-attribution-gap.md) | [spec](../../../openspec/specs/coverage-attribution-gap/spec.md) |

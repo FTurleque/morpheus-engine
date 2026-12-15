@@ -52,6 +52,19 @@ class RepositoryTreeOwnershipTest {
 
     private static final int CALL_DEPTH = 2;
 
+    /** The two implementations that count the executions of a build, one per platform. */
+    private static final Set<String> SUREFIRE_COUNTERS = Set.of(
+            "scripts/lib/surefire-totals.sh", "scripts/lib/Get-SurefireTotals.ps1");
+
+    /** The regular expression of Surefire's {@code method()[N]} suffix, as a script writes it. */
+    private static final Pattern GENERATED_EXECUTION_SUFFIX = Pattern.compile(Pattern.quote("\\[[0-9]+\\]"));
+
+    /** A walk of the repository root in a script: Python {@code rglob}, PowerShell {@code -Recurse}, shell {@code find}. */
+    private static final Pattern SCRIPT_ROOT_WALK = Pattern.compile(
+            "\\b(?:root|base|repo|repo_root)\\s*\\.\\s*rglob\\s*\\("
+                    + "|(?i:Get-ChildItem)(?=[^|\\n]*-Recurse)[^|\\n]*\\s-(?i:Path|LiteralPath)\\s+\\$(?i:repo|repoRoot)(?![\\w.\\\\/])"
+                    + "|\\bfind\\s+\"\\$\\{?(?:REPO|REPO_ROOT)\\}?\"(?=\\s)");
+
     @Test
     void noTestSourceWalksTheRepositoryRootOutsideTheOwner() throws IOException {
         Path root = RepositoryRoot.locate();
@@ -202,6 +215,109 @@ class RepositoryTreeOwnershipTest {
         assertEquals(List.of("pom.xml"), relativeFiles(root),
                 "the .git file of the root marks the checkout the suite runs in: its tree is walked, the pointer is not "
                         + "a file of the repository");
+    }
+
+    @Test
+    void onlyTheTwoCountersNameTheSuffixOfAGeneratedExecution() throws IOException {
+        Path root = RepositoryRoot.locate();
+        List<String> offenders = new ArrayList<>();
+        for (Path script : scriptSources(root)) {
+            String relative = root.relativize(script).toString().replace('\\', '/');
+            if (SUREFIRE_COUNTERS.contains(relative)) {
+                continue;
+            }
+            for (int line : lines(Files.readString(script), GENERATED_EXECUTION_SUFFIX)) {
+                offenders.add(relative + ":" + line);
+            }
+        }
+        assertEquals(List.of(), offenders,
+                "a validator counts the executions of a build through scripts/lib/surefire-totals.sh or "
+                        + "scripts/lib/Get-SurefireTotals.ps1; a second reading of the method()[N] suffix is a second "
+                        + "count that no ratchet is calibrated on");
+    }
+
+    @Test
+    void noScriptWalksTheRepositoryRootToFindItsReports() throws IOException {
+        Path root = RepositoryRoot.locate();
+        List<String> offenders = new ArrayList<>();
+        for (Path script : scriptSources(root)) {
+            String relative = root.relativize(script).toString().replace('\\', '/');
+            for (int line : lines(Files.readString(script), SCRIPT_ROOT_WALK)) {
+                offenders.add(relative + ":" + line);
+            }
+        }
+        assertEquals(List.of(), offenders,
+                "a script that walks the repository root counts the copies of the repository under "
+                        + ".claude/worktrees; it reads the modules the root POM declares instead");
+    }
+
+    @Test
+    void theScriptScansSeeTheCountersAndTheValidators() throws IOException {
+        Path root = RepositoryRoot.locate();
+        List<String> relatives = scriptSources(root).stream()
+                .map(script -> root.relativize(script).toString().replace('\\', '/'))
+                .toList();
+        assertTrue(relatives.containsAll(SUREFIRE_COUNTERS), () -> "the scans must reach the two counters: " + relatives);
+        assertTrue(relatives.contains("scripts/validate-m21.sh") && relatives.contains("scripts/validate-d2.ps1"),
+                () -> "the scans must reach the validators: " + relatives);
+        assertTrue(relatives.stream().noneMatch(relative -> relative.startsWith("scripts/tests/")),
+                "the cases of scripts/tests build the reports they count");
+    }
+
+    @Test
+    void aSecondReadingOfTheSuffixAndAWalkOfTheRootAreFoundInEveryLanguage() {
+        String python = "import re\n"
+                + "GENERATED = re.compile(r'\\[[0-9]+\\]$')\n"
+                + "for report in root.rglob('target/surefire-reports/TEST-*.xml'):\n"
+                + "    pass\n"
+                + "for report in base.rglob('pom.xml'):\n"
+                + "    pass\n";
+        String powershell = "$reports = @(Get-ChildItem -Path $repo -Recurse -File -Filter 'TEST-*.xml')\n"
+                + "$more = @(Get-ChildItem -Recurse -File -LiteralPath $repoRoot)\n"
+                + "$n = $name -match '\\[[0-9]+\\]$'\n";
+        String shell = "found=$(find \"$REPO\" -name 'TEST-*.xml')\n"
+                + "found=$(find \"$REPO_ROOT\" -name pom.xml)\n";
+        assertEquals(List.of(2), lines(python, GENERATED_EXECUTION_SUFFIX));
+        assertEquals(List.of(3, 5), lines(python, SCRIPT_ROOT_WALK));
+        assertEquals(List.of(3), lines(powershell, GENERATED_EXECUTION_SUFFIX));
+        assertEquals(List.of(1, 2), lines(powershell, SCRIPT_ROOT_WALK));
+        assertEquals(List.of(1, 2), lines(shell, SCRIPT_ROOT_WALK));
+    }
+
+    @Test
+    void aWalkBelowTheRootOrOfAnotherTreeIsNotAWalkOfTheRootInAScript() {
+        String walks = "for report in (root / module / 'target').glob('TEST-*.xml'):\n"
+                + "    pass\n"
+                + "# for report in root.rglob('pom.xml'):\n"
+                + "$launcher = Get-ChildItem -Path $extractRoot -Filter 'morpheus.exe' -File -Recurse\n"
+                + "$items = Get-ChildItem -LiteralPath (Join-Path $repo 'distribution') -Recurse -File\n"
+                + "$reports = Get-ChildItem -LiteralPath $directory -File -Filter 'TEST-*.xml'\n"
+                + "archive=$(find \"$REPO_ROOT/dist\" -maxdepth 1 -type f -name '*.tar.gz')\n"
+                + "launcher=$(find \"$EXTRACT_ROOT\" -type f -path '*/bin/morpheus' -print -quit)\n";
+        assertEquals(List.of(), lines(walks, SCRIPT_ROOT_WALK));
+    }
+
+    /** The scripts the two scans read: those of {@code scripts/}, without the cases of {@code scripts/tests/}. */
+    private static List<Path> scriptSources(Path root) {
+        return RepositoryTree.files(root).stream()
+                .filter(file -> {
+                    String relative = root.relativize(file).toString().replace('\\', '/');
+                    return relative.startsWith("scripts/") && !relative.startsWith("scripts/tests/")
+                            && (relative.endsWith(".sh") || relative.endsWith(".ps1") || relative.endsWith(".py"));
+                })
+                .toList();
+    }
+
+    /** The lines of {@code text} that {@code pattern} matches, comment lines left out. */
+    private static List<Integer> lines(String text, Pattern pattern) {
+        List<Integer> found = new ArrayList<>();
+        List<String> all = text.lines().toList();
+        for (int index = 0; index < all.size(); index++) {
+            if (!all.get(index).strip().startsWith("#") && pattern.matcher(all.get(index)).find()) {
+                found.add(index + 1);
+            }
+        }
+        return found;
     }
 
     /** The lines of {@code source} where a walk starts from the repository root. */

@@ -166,12 +166,25 @@ message qui nomme la cause, aucune ligne `PASS` pour le contrôle refusé, aucun
 | `test_validator_entry_refusals.py` | ce que `m19`, `m20`, `m28` et `r3` refusent avant d'avoir besoin d'un produit, le verdict complet de `r2`, et pour `r2` et `r3` le compte de POM qu'ils dérivent des `<module>` du POM racine |
 | `test_validate_dispatcher.py` | `validate.ps1` et `validate.cmd` : cibles listées, cibles refusées, arguments transmis, échec propagé |
 | `test_write_build_provenance.py` | l'écrivain de provenance, `.sh` et `.ps1`, sur les mêmes cas : une branche, une tête détachée sans étiquette (`detached`), une étiquette, un SBOM absent |
+| `test_surefire_totals.py` | les deux bibliothèques de comptage (`lib/Get-SurefireTotals.ps1`, `lib/surefire-totals.sh`) sur **une** liste de cas : déclarées, générées `méthode()[N]`, échecs, erreurs, sautées, module sans rapports, copie sous `.claude/worktrees` |
 | `test_read_quality_ratchet.py`, `test_require_aggregate_coverage_evidence.py` | les bibliothèques de `lib/` écrites en deux langages, sur **une** liste de cas |
 | `test_script_inventory.py` | l'inventaire : tout script est lancé par quelque chose, et exécuté par un test ou excusé par son nom |
 
 Ce qu'un faux build peut prouver est borné : rien ici ne dit que Maven, le packaging ou l'installeur fonctionnent. Le
 packaging est sauté par le switch de chaque validateur ; `test_script_inventory.py` dit, cible par cible, la partie
 qu'aucun test n'atteint (`NOT_REACHED_BY_A_TEST`).
+
+### Compter les exécutions Surefire
+
+Les comptes de présence d'un validateur viennent d'**une** implémentation par langage, jamais d'une copie :
+`lib/Get-SurefireTotals.ps1` (`Get-SurefireTotals`, `Get-SurefireReportFiles`, `Get-DeclaredReactorModules`) et
+`lib/surefire-totals.sh` (`surefire_totals`, qui appelle un seul programme Python par `morpheus_python`). Elles ne lisent
+que `<racine>/<module déclaré>/target/surefire-reports/TEST-*.xml`, les `<module>` du POM racine : une copie de travail
+sous `.claude/worktrees/` n'est donc jamais comptée. Elles rendent les exécutions écrites, générées (`méthode()[N]`),
+les échecs, erreurs, sautées et le nombre de suites. `validate-m21.*` et `validate-d2.*` publient en plus le nombre de
+sautées sans le retrancher des comptes. Le compte des POM de `validate-d2.*`, `validate-r2.*` et `validate-r3.*` compare
+les POM que Git suit aux modules déclarés. `RepositoryTreeOwnershipTest` refuse, dans `scripts/`, une copie du motif
+`\[[0-9]+\]` hors de ces deux bibliothèques et le parcours récursif de la racine du dépôt.
 
 ### Ajouter un cas
 
