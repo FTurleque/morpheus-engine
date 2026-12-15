@@ -203,6 +203,91 @@ class LocalWritePermissionHardenerTest {
     }
 
     @Test
+    void acceptsAHardenedFileWithoutChangingIt() throws Exception {
+        LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
+        Path file = tempDir.resolve("hardened.txt");
+        Files.writeString(file, "content");
+        hardener.hardenFile(file);
+        String before = Files.readString(file);
+
+        assertEquals(LocalWritePermissionHardener.Result.WRITE_PROTECTED, hardener.requireWriteProtectedFile(file));
+        assertEquals(before, Files.readString(file));
+    }
+
+    @Test
+    @EnabledOnOs(value = {OS.LINUX, OS.MAC}, disabledReason = "the JDK exposes no POSIX permission view on Windows")
+    void refusesAFileWritableByTheGroupAndLeavesItsModeUnchanged() throws Exception {
+        Path file = tempDir.resolve("group-writable.txt");
+        Files.writeString(file, "content");
+        Set<PosixFilePermission> groupWritable = EnumSet.of(
+                PosixFilePermission.OWNER_READ,
+                PosixFilePermission.OWNER_WRITE,
+                PosixFilePermission.GROUP_READ,
+                PosixFilePermission.GROUP_WRITE);
+        Files.setPosixFilePermissions(file, groupWritable);
+
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> new LocalWritePermissionHardener().requireWriteProtectedFile(file));
+
+        assertEquals("Sensitive file must not be writable by group or other users", refused.getMessage());
+        assertEquals(groupWritable, Files.getPosixFilePermissions(file, LinkOption.NOFOLLOW_LINKS));
+    }
+
+    @Test
+    @EnabledOnOs(value = {OS.LINUX, OS.MAC}, disabledReason = "the JDK exposes no POSIX permission view on Windows")
+    void acceptsAFileReadableByTheGroupButWritableByNoOtherAccount() throws Exception {
+        Path file = tempDir.resolve("group-readable.txt");
+        Files.writeString(file, "content");
+        Files.setPosixFilePermissions(file, EnumSet.of(
+                PosixFilePermission.OWNER_READ,
+                PosixFilePermission.OWNER_WRITE,
+                PosixFilePermission.GROUP_READ));
+
+        assertEquals(
+                LocalWritePermissionHardener.Result.WRITE_PROTECTED,
+                new LocalWritePermissionHardener().requireWriteProtectedFile(file));
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
+    void refusesAFileWhoseAclGrantsAWriteRightToABroadPrincipal() throws Exception {
+        Path file = tempDir.resolve("acl-shared.txt");
+        Files.writeString(file, "content");
+        AclFileAttributeView view = Files.getFileAttributeView(file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        assertTrue(view != null, "an NTFS file exposes an ACL view");
+        GroupPrincipal broad = broadGroupPrincipal();
+        assumeTrue(broad != null, "no broad group could be resolved from its well-known SID");
+        List<AclEntry> acl = new ArrayList<>(view.getAcl());
+        acl.add(0, AclEntry.newBuilder()
+                .setType(AclEntryType.ALLOW)
+                .setPrincipal(broad)
+                .setPermissions(AclEntryPermission.WRITE_DATA, AclEntryPermission.APPEND_DATA)
+                .build());
+        view.setAcl(acl);
+
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> new LocalWritePermissionHardener().requireWriteProtectedFile(file));
+
+        assertEquals(
+                "Sensitive file ACL grants a write right to an untrusted principal (" + broad.getName() + ")",
+                refused.getMessage());
+    }
+
+    @Test
+    void refusesANonRegularFileWhenAskedToVerifyAFile() throws Exception {
+        Path directory = tempDir.resolve("verify-not-a-file");
+        Files.createDirectory(directory);
+
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> new LocalWritePermissionHardener().requireWriteProtectedFile(directory));
+
+        assertEquals("Sensitive file must be a regular file", refused.getMessage());
+    }
+
+    @Test
     void refusesNonRegularFileTargets() throws Exception {
         Path directory = tempDir.resolve("not-a-file");
         Files.createDirectory(directory);

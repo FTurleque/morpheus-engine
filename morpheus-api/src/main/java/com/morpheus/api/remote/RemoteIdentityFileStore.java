@@ -28,6 +28,8 @@ import java.util.Objects;
  */
 final class RemoteIdentityFileStore {
     static final int MAX_FILE_BYTES = 256 * 1024;
+    static final String FOREIGN_WRITER_REFUSAL = "remote auth file must be owned by the account running MORPHEUS and "
+            + "writable by no other account: restore owner-only permissions (rw-------)";
 
     /** Serializes mutations inside this JVM; the sidecar lock serializes them across processes. */
     private static final Object MUTATION_LOCK = new Object();
@@ -90,14 +92,33 @@ final class RemoteIdentityFileStore {
         Path file = secureExistingFile(authFile);
         Path parent = requireParent(file);
         try {
-            new LocalWritePermissionHardener().requireWriteProtectedDirectory(parent);
+            LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
+            hardener.requireWriteProtectedDirectory(parent);
+            requireNoForeignWriter(hardener, file);
             String text = SafeWorkspaceFileResolver.rootedAt(parent)
                     .readUtf8(file.getFileName(), MAX_FILE_BYTES);
             return text.lines().toList();
         } catch (WorkspaceFileTooLargeException failure) {
             throw new IllegalArgumentException("remote auth file exceeds " + MAX_FILE_BYTES + " bytes", failure);
+        } catch (ForeignWriterRefusal refusal) {
+            throw new IllegalArgumentException(FOREIGN_WRITER_REFUSAL, refusal.getCause());
         } catch (IOException | RuntimeException failure) {
             throw new IllegalArgumentException(failureMessage, failure);
+        }
+    }
+
+    /** Verifies, never repairs: hardening at read time would accept what another account had already written. */
+    private static void requireNoForeignWriter(LocalWritePermissionHardener hardener, Path file) {
+        try {
+            hardener.requireWriteProtectedFile(file);
+        } catch (LocalWritePermissionHardener.LocalWritePermissionException failure) {
+            throw new ForeignWriterRefusal(failure);
+        }
+    }
+
+    private static final class ForeignWriterRefusal extends RuntimeException {
+        ForeignWriterRefusal(Throwable cause) {
+            super(cause);
         }
     }
 

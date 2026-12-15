@@ -40,27 +40,43 @@ public final class McpPeerSession implements AutoCloseable {
     private final PeerOperationDeadline deadline;
     private final Optional<Path> stagedJar;
     private final Observers observers;
+    private final McpPeerAdmission.Permit place;
     private final AtomicBoolean closed = new AtomicBoolean();
 
     private McpPeerSession(
             Peer peer, McpSyncClient client, PeerOperationDeadline deadline, Optional<Path> stagedJar,
-            Observers observers) {
+            Observers observers, McpPeerAdmission.Permit place) {
         this.peer = peer;
         this.client = client;
         this.deadline = deadline;
         this.stagedJar = stagedJar;
         this.observers = observers;
+        this.place = place;
     }
 
     /**
      * Starts the peer, initializes it and checks its required tools within the operation deadline. On failure the
      * client is closed and the verified copy deleted, their own failures attached to the primary one; an
      * {@link Error} is no exception to that, and propagates as it is.
+     *
+     * <p>The session owns {@code place}, the place its peer's {@link McpPeerAdmission} gave it: it is returned when the
+     * session closes, when an {@link Error} ends it at a call, and when the opening fails, whatever the failure.</p>
      */
-    public static McpPeerSession open(Peer peer, Launch launch, Observers observers) {
+    public static McpPeerSession open(Peer peer, Launch launch, Observers observers, McpPeerAdmission.Permit place) {
         Objects.requireNonNull(peer, "peer");
         Objects.requireNonNull(launch, "launch");
         Objects.requireNonNull(observers, "observers");
+        Objects.requireNonNull(place, "place");
+        try {
+            return opened(peer, launch, observers, place);
+        } catch (RuntimeException | Error failure) {
+            place.close();
+            throw failure;
+        }
+    }
+
+    private static McpPeerSession opened(
+            Peer peer, Launch launch, Observers observers, McpPeerAdmission.Permit place) {
         McpSyncClient started = start(peer, launch, observers);
         PeerOperationDeadline armed;
         try {
@@ -72,7 +88,7 @@ public final class McpPeerSession implements AutoCloseable {
             throw failure;
         }
         try {
-            return initialized(peer, launch, observers, started, armed);
+            return initialized(peer, launch, observers, started, armed, place);
         } catch (Error failure) {
             abandon(started, armed, launch.stagedJar(), failure);
             throw failure;
@@ -80,7 +96,8 @@ public final class McpPeerSession implements AutoCloseable {
     }
 
     private static McpPeerSession initialized(
-            Peer peer, Launch launch, Observers observers, McpSyncClient started, PeerOperationDeadline armed) {
+            Peer peer, Launch launch, Observers observers, McpSyncClient started, PeerOperationDeadline armed,
+            McpPeerAdmission.Permit place) {
         Set<String> available;
         try {
             started.initialize();
@@ -101,7 +118,7 @@ public final class McpPeerSession implements AutoCloseable {
             if (expired) throw peer.deadlineExceeded(launch.operationDeadline(), incompatible);
             throw incompatible;
         }
-        return new McpPeerSession(peer, started, armed, launch.stagedJar(), observers);
+        return new McpPeerSession(peer, started, armed, launch.stagedJar(), observers, place);
     }
 
     /**
@@ -117,6 +134,7 @@ public final class McpPeerSession implements AutoCloseable {
                 deadline.close();
                 closeSuppressing(client, failure);
                 deleteStagedSuppressing(stagedJar, failure);
+                place.close();
             }
             throw failure;
         }
@@ -151,6 +169,7 @@ public final class McpPeerSession implements AutoCloseable {
             observers.shutdownFailures().accept(shutdownFailure);
         } finally {
             observers.deleteStagedCounting(stagedJar);
+            place.close();
         }
     }
 
@@ -229,6 +248,10 @@ public final class McpPeerSession implements AutoCloseable {
                 throw failure.apply(name + " MCP response must contain exactly one TextContent item", null);
             }
             return textContent.text() == null ? "" : textContent.text();
+        }
+
+        RuntimeException saturated(int sessions) {
+            return failure.apply(name + " MCP peer is saturated: " + sessions + " sessions are already open", null);
         }
 
         private RuntimeException deadlineExceeded(Duration operationDeadline, RuntimeException cause) {

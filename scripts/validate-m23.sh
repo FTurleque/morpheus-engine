@@ -156,10 +156,13 @@ PY
   API_OK=false
   for _ in $(seq 1 60); do
     if ! kill -0 "$API_PID" >/dev/null 2>&1; then cat "$OUTPUT/api.stderr.log" >&2 || true; exit 1; fi
-    if morpheus_python - "$PORT" "$PORTFOLIO_ID" "$PROJECT_ID" 2>/dev/null <<'PY'
+    if morpheus_python - "$PORT" "$PORTFOLIO_ID" "$PROJECT_ID" "$DATA/local-api-capability" 2>/dev/null <<'PY'
 import json, sys, urllib.request
-port, portfolio, project = sys.argv[1:]
-with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/portfolios/{portfolio}', timeout=.5) as response:
+port, portfolio, project, capability_file = sys.argv[1:]
+with open(capability_file, encoding='utf-8') as handle:
+    headers = {'X-Morpheus-Local-Capability': handle.read().strip()}
+request = urllib.request.Request(f'http://127.0.0.1:{port}/api/v1/portfolios/{portfolio}', headers=headers)
+with urllib.request.urlopen(request, timeout=.5) as response:
     body = json.load(response)
 assert project in json.dumps(body), body
 PY

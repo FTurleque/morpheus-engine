@@ -1,6 +1,7 @@
 package com.morpheus.integration.minos;
 
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.transport.mcp.McpPeerAdmission;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -78,7 +79,8 @@ class MinosIntegrationSettingsTest {
 
         MinosIntegrationException failure = assertThrows(
                 MinosIntegrationException.class,
-                () -> new MinosMcpCodeGateway(settings, OperationalRecorder.noop()));
+                () -> new MinosMcpCodeGateway(
+                        settings, OperationalRecorder.noop(), new McpPeerAdmission(1)));
 
         assertFalse(failure.getMessage().contains("integrity verification"), failure.getMessage());
         assertTrue(failure.getMessage().startsWith("cannot start or initialize MINOS MCP server")
@@ -103,7 +105,8 @@ class MinosIntegrationSettingsTest {
         Files.writeString(jar, "substituted-content");
         MinosIntegrationException failure = assertThrows(
                 MinosIntegrationException.class,
-                () -> new MinosMcpCodeGateway(settings, OperationalRecorder.noop()));
+                () -> new MinosMcpCodeGateway(
+                        settings, OperationalRecorder.noop(), new McpPeerAdmission(1)));
         assertTrue(failure.getMessage().contains("immediately before launch"));
     }
 

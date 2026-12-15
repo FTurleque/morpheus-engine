@@ -141,7 +141,9 @@ function Assert-PackagedM25([string]$Launcher) {
                 throw "Packaged API exited before M25 check: $diagnostic"
             }
             try {
-                $response = Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:$port/api/v1/policy-packs/$packId" -TimeoutSec 2
+                $capabilityHeaders = @{ 'X-Morpheus-Local-Capability' = (Get-Content -LiteralPath (Join-Path $data 'local-api-capability') -Raw).Trim() }
+                $response = Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:$port/api/v1/policy-packs/$packId" `
+                    -Headers $capabilityHeaders -TimeoutSec 2
                 if ($response.data.revision -eq 2) { $apiOk = $true; break }
             } catch { Start-Sleep -Milliseconds 100 }
         }

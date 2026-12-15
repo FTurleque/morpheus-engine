@@ -68,9 +68,11 @@ MCP `find_requirements` : même raison de refus. Aucune ligne de `contracts/publ
 
 ## Persistance et intégrité
 
-[PROPOSITION] D3 : calculer le corpus une fois par ligne — sous-requête qui projette `morpheus_requirement_corpus(...)
-AS corpus` puis filtre `instr(corpus, ?) > 0` pour chaque terme, ou colonne virtuelle si une migration est préférée.
-La sous-requête n'ajoute aucune migration ; une colonne générée ajouterait une version de schéma (gouvernée par
+[DÉCISION] D3 : calculer le corpus une fois par ligne, par une seule fonction `morpheus_requirement_matches(clé, titre,
+énoncé, termes)` qui reçoit tous les termes dans un paramètre et décide par `RequirementPageCriteria.corpusHoldsEveryTerm`.
+Elle remplace la sous-requête projetant `morpheus_requirement_corpus(...) AS corpus` proposée d'abord : la fonction
+unique garde à l'énoncé une forme et une profondeur constantes quel que soit le nombre de termes, et la définition d'une
+correspondance reste écrite une fois, dans l'application. Aucune migration ; une colonne générée ajouterait une version de schéma (gouvernée par
 `released-schema-levels.properties`), ce que ce correctif évite. Le plan de la requête (index de page,
 `V024__requirement_page_order_keys.sql`) doit rester celui que `sqlite-index-coverage` tient.
 

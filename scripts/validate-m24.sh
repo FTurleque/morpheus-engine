@@ -179,20 +179,24 @@ PY
   API_OK=false
   for _ in $(seq 1 60); do
     if ! kill -0 "$API_PID" >/dev/null 2>&1; then cat "$OUTPUT/api.stderr.log" >&2 || true; exit 1; fi
-    if morpheus_python - "$PORT" "$PROJECT_ID" "$VIEW_ID" 2>/dev/null <<'PY'
+    if morpheus_python - "$PORT" "$PROJECT_ID" "$VIEW_ID" "$DATA/local-api-capability" 2>/dev/null <<'PY'
 import json, sys, urllib.request
-port, project, view = sys.argv[1:]
+port, project, view, capability_file = sys.argv[1:]
+with open(capability_file, encoding='utf-8') as handle:
+    capability = handle.read().strip()
 body = json.dumps({
     'scopeKind':'PROJECT', 'scopeId':project,
     'query':{'entity':'change','filter':'title contains security','limit':25}
 }).encode()
 request = urllib.request.Request(
     f'http://127.0.0.1:{port}/api/v1/queries/execute', data=body,
-    headers={'Content-Type':'application/json'}, method='POST')
+    headers={'Content-Type':'application/json', 'X-Morpheus-Local-Capability': capability}, method='POST')
 with urllib.request.urlopen(request, timeout=.5) as response:
     payload = json.load(response)
 assert payload['data']['totalMatches'] == 0, payload
-with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/saved-views/{view}', timeout=.5) as response:
+saved_request = urllib.request.Request(
+    f'http://127.0.0.1:{port}/api/v1/saved-views/{view}', headers={'X-Morpheus-Local-Capability': capability})
+with urllib.request.urlopen(saved_request, timeout=.5) as response:
     saved = json.load(response)
 assert saved['data']['revision'] == 2, saved
 PY

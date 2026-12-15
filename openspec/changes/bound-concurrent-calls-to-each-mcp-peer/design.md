@@ -108,10 +108,12 @@ un pair lent. Retour arrière : retirer l'admission.
 ## Décisions
 
 ### D1 : une borne par pair, dans le socle
-- **Nature** : [PROPOSITION]
+- **Nature** : [DÉCISION] (valeur retenue : la proposition, 2 sessions par pair, prise par défaut)
 - **Exigences servies** : `mcp-peer-gateway-lifecycle` › Les sessions simultanées d'un même pair sont bornées par processus
 - **Choix** : admission par pair, créée par le runtime de l'intégration, prise par `McpPeerSession` ; valeur proposée
-  2 sessions par pair, à confirmer à la revue.
+  2 sessions par pair (`McpPeerAdmission.SESSIONS_PER_PEER`). La passerelle prend sa place avant de préparer son
+  lancement, donc avant la copie du JAR ; la session reçoit la place (`McpPeerSession.open(..., Permit)`) et la rend.
+  La rafale de lecteurs est prouvée au niveau de la passerelle NEXUS, `morpheus-api` ne dépendant d'aucune intégration.
 - **Alternatives écartées** : borne dans chaque passerelle — copie du cycle de vie que la capacité refuse ; borne
   globale pour les deux pairs — un pair lent priverait l'autre.
 - **ADR** : non concerné (`.claude/rules/adr.md` : borne interne, retour arrière sans coût).

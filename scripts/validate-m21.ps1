@@ -81,9 +81,10 @@ function Get-FreeLoopbackPort {
     try { return ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port } finally { $listener.Stop() }
 }
 
-function Get-PackagedApiVersionAttempt([int]$Port) {
+function Get-PackagedApiVersionAttempt([int]$Port, [string]$DataDirectory) {
     try {
-        $response = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/api/v1/version" -UseBasicParsing -TimeoutSec 2
+        $capabilityHeaders = @{ 'X-Morpheus-Local-Capability' = (Get-Content -LiteralPath (Join-Path $DataDirectory 'local-api-capability') -Raw).Trim() }
+        $response = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/api/v1/version" -Headers $capabilityHeaders -UseBasicParsing -TimeoutSec 2
         if ($response.StatusCode -ne 200) { return $null }
         $payload = $response.Content | ConvertFrom-Json
         return [string]$payload.data.version
@@ -92,13 +93,13 @@ function Get-PackagedApiVersionAttempt([int]$Port) {
     }
 }
 
-function Wait-PackagedApiVersion([System.Diagnostics.Process]$Process, [int]$Port, [string]$StderrPath) {
+function Wait-PackagedApiVersion([System.Diagnostics.Process]$Process, [int]$Port, [string]$StderrPath, [string]$DataDirectory) {
     for ($attempt = 1; $attempt -le 60; $attempt++) {
         if ($Process.HasExited) {
             $diagnostic = if (Test-Path $StderrPath) { Get-Content $StderrPath -Raw } else { '' }
             throw "Packaged API exited before version check: $diagnostic"
         }
-        $actualVersion = Get-PackagedApiVersionAttempt -Port $Port
+        $actualVersion = Get-PackagedApiVersionAttempt -Port $Port -DataDirectory $DataDirectory
         if (-not [string]::IsNullOrWhiteSpace($actualVersion)) {
             return $actualVersion
         }
@@ -120,7 +121,7 @@ function Assert-PackagedApiVersion([string]$Launcher) {
         -ArgumentList @('--data-dir', $apiData, 'api', '--host', '127.0.0.1', '--port', "$port") `
         -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden -PassThru
     try {
-        $actualVersion = Wait-PackagedApiVersion -Process $process -Port $port -StderrPath $stderr
+        $actualVersion = Wait-PackagedApiVersion -Process $process -Port $port -StderrPath $stderr -DataDirectory $apiData
         if ($actualVersion -ne $Version) {
             throw "HTTP product version is $actualVersion; expected $Version"
         }

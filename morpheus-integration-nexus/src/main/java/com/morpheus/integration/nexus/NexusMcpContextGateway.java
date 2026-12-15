@@ -6,6 +6,7 @@ import com.morpheus.application.context.TechnicalContextRequest;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.SuppressedFailureFamily;
 import com.morpheus.application.security.ExternalJarIntegrity;
+import com.morpheus.transport.mcp.McpPeerAdmission;
 import com.morpheus.transport.mcp.McpPeerLaunch;
 import com.morpheus.transport.mcp.McpPeerSession;
 import com.morpheus.transport.mcp.PeerOperationDeadline;
@@ -48,10 +49,18 @@ public final class NexusMcpContextGateway implements NexusContextGateway {
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
 
-    /** A gateway to the configured peer; what fails without failing the operation is counted on {@code recorder}. */
-    public NexusMcpContextGateway(NexusIntegrationSettings settings, OperationalRecorder recorder) {
-        this(launch(Objects.requireNonNull(settings, "settings"), Objects.requireNonNull(recorder, "recorder")),
-                recorder);
+    /**
+     * A gateway to the configured peer, one of the sessions {@code admission} lets be open at once: refused at once,
+     * before the JAR is copied or anything is launched, when they all are. What fails without failing the operation is
+     * counted on {@code recorder}.
+     */
+    public NexusMcpContextGateway(NexusIntegrationSettings settings, OperationalRecorder recorder, McpPeerAdmission admission) {
+        this(Objects.requireNonNull(settings, "settings"), Objects.requireNonNull(recorder, "recorder"),
+                Objects.requireNonNull(admission, "admission").admit(PEER));
+    }
+
+    private NexusMcpContextGateway(NexusIntegrationSettings settings, OperationalRecorder recorder, McpPeerAdmission.Permit place) {
+        this(launchHoldingAPlace(settings, recorder, place), recorder, place);
     }
 
     NexusMcpContextGateway(
@@ -71,12 +80,24 @@ public final class NexusMcpContextGateway implements NexusContextGateway {
             Duration timeout,
             Duration operationDeadline,
             OperationalRecorder recorder) {
-        this(new McpPeerSession.Launch(new McpPeerLaunch(command, arguments, environment), timeout,
-                operationDeadline, Optional.empty()), recorder);
+        this(command, arguments, environment, timeout, operationDeadline, recorder,
+                new McpPeerAdmission(McpPeerAdmission.SESSIONS_PER_PEER));
     }
 
-    private NexusMcpContextGateway(McpPeerSession.Launch launch, OperationalRecorder recorder) {
-        this.session = McpPeerSession.open(PEER, launch, observers(recorder));
+    NexusMcpContextGateway(
+            String command,
+            List<String> arguments,
+            Map<String, String> environment,
+            Duration timeout,
+            Duration operationDeadline,
+            OperationalRecorder recorder,
+            McpPeerAdmission admission) {
+        this(new McpPeerSession.Launch(new McpPeerLaunch(command, arguments, environment), timeout,
+                operationDeadline, Optional.empty()), recorder, admission.admit(PEER));
+    }
+
+    private NexusMcpContextGateway(McpPeerSession.Launch launch, OperationalRecorder recorder, McpPeerAdmission.Permit place) {
+        this.session = McpPeerSession.open(PEER, launch, observers(recorder), place);
     }
 
     @Override
@@ -155,6 +176,17 @@ public final class NexusMcpContextGateway implements NexusContextGateway {
     static void requireCardinality(int size, int maximum, String label) {
         if (size < 0 || size > maximum) {
             throw new NexusIntegrationException("NEXUS " + label + " exceeds configured limit " + maximum);
+        }
+    }
+
+    /** The launch of the configured peer; the place is returned if it cannot be built, as no session will own it. */
+    private static McpPeerSession.Launch launchHoldingAPlace(
+            NexusIntegrationSettings settings, OperationalRecorder recorder, McpPeerAdmission.Permit place) {
+        try {
+            return launch(settings, recorder);
+        } catch (RuntimeException | Error failure) {
+            place.close();
+            throw failure;
         }
     }
 

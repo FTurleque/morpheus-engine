@@ -110,21 +110,72 @@ class SqliteRequirementPageTest {
     }
 
     @Test
-    void theCorpusFunctionComputesTheApplicationsCorpus() throws Exception {
+    void theMatchFunctionDecidesWithTheApplicationsCorpusAndItsDefinitionOfAMatch() throws Exception {
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
             SqliteVersionedRequirementStore.registerCorpusFunction(connection);
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT " + SqliteVersionedRequirementStore.CORPUS_FUNCTION + "(?, ?, ?)")) {
-                statement.setString(1, null);
-                statement.setString(2, "ÉCOLE");
-                statement.setString(3, "100% Élèves");
-                try (ResultSet result = statement.executeQuery()) {
-                    assertTrue(result.next());
-                    assertEquals(RequirementPageCriteria.corpus(Optional.empty(), "ÉCOLE", "100% Élèves"),
-                            result.getString(1));
+            for (List<String> terms : List.of(
+                    List.of("école"), List.of("élèves", "100%"), List.of("école", "absent"), List.of("100%", "école", "élèves"))) {
+                boolean expected = RequirementPageCriteria.corpusHoldsEveryTerm(
+                        RequirementPageCriteria.corpus(Optional.empty(), "ÉCOLE", "100% Élèves"), terms);
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "SELECT " + SqliteVersionedRequirementStore.MATCH_FUNCTION + "(?, ?, ?, ?)")) {
+                    statement.setString(1, null);
+                    statement.setString(2, "ÉCOLE");
+                    statement.setString(3, "100% Élèves");
+                    statement.setString(4, String.join("\u001F", terms));
+                    try (ResultSet result = statement.executeQuery()) {
+                        assertTrue(result.next());
+                        assertEquals(expected ? 1 : 0, result.getInt(1), terms.toString());
+                    }
                 }
             }
         }
+    }
+
+    @Test
+    void theStatementCallsTheMatchFunctionOncePerRowWhateverTheNumberOfTerms() {
+        for (RequirementPageOrder order : RequirementPageOrder.values()) {
+            String searching = SqliteVersionedRequirementStore.pageSql(true, true, order);
+
+            assertEquals(1, occurrences(searching, SqliteVersionedRequirementStore.MATCH_FUNCTION),
+                    "the corpus of a row is built by one call, with every term in one parameter: " + searching);
+            assertEquals(6, occurrences(searching, "?"),
+                    "snapshot, specification, terms, limit, offset and the anchor snapshot: " + searching);
+            assertEquals(0, occurrences(SqliteVersionedRequirementStore.pageSql(false, false, order),
+                    SqliteVersionedRequirementStore.MATCH_FUNCTION));
+        }
+    }
+
+    @Test
+    void aSearchOfTheMaximumNumberOfTermsReadsTheSamePageAsTheDefinitionOfAMatch() {
+        Path database = tempDir.resolve("many-terms.db");
+        try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
+             var requirements = new SqliteVersionedRequirementStore(database)) {
+            List<RequirementVersionRecord> current = seed(snapshots, requirements);
+            List<String> terms = new java.util.ArrayList<>(List.of("coverage", "reach"));
+            for (int index = 0; terms.size() < com.morpheus.application.query.RequirementSearchQuery.MAX_TERMS; index++) {
+                terms.add("c");
+            }
+            terms = terms.stream().distinct().toList();
+            RequirementPageCriteria criteria = RequirementPageCriteria.lexical(terms);
+
+            List<RequirementVersionRecord> expected = current.stream()
+                    .filter(record -> criteria.matches(record.entityVersion().content()))
+                    .toList();
+            RequirementPage page = requirements.pageCurrentRequirementVersions(
+                    SNAPSHOT, criteria, RequirementPageOrder.REQUIREMENT_ID, 0, 10);
+
+            assertEquals(expected.size(), page.totalMatches());
+            assertEquals(expected.size(), page.items().size());
+        }
+    }
+
+    private static int occurrences(String text, String fragment) {
+        int count = 0;
+        for (int at = text.indexOf(fragment); at >= 0; at = text.indexOf(fragment, at + fragment.length())) {
+            count++;
+        }
+        return count;
     }
 
     @Test

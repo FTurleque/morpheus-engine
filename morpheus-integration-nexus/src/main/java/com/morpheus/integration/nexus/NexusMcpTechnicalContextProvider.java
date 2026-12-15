@@ -6,6 +6,7 @@ import com.morpheus.application.context.TechnicalContextRequest;
 import com.morpheus.application.foundation.FailureText;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.reference.ExternalIntegrationStatus;
+import com.morpheus.transport.mcp.McpPeerAdmission;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -18,8 +19,11 @@ public final class NexusMcpTechnicalContextProvider implements TechnicalContextP
     private final NexusIntegrationSettings settings;
     private final NexusContextGatewayFactory gateways;
 
-    public NexusMcpTechnicalContextProvider(NexusIntegrationSettings settings, OperationalRecorder recorder) {
-        this(settings, () -> new NexusMcpContextGateway(settings, Objects.requireNonNull(recorder, "recorder")));
+    /** A provider whose sessions are the places {@code admission} lets be open at once towards the peer. */
+    public NexusMcpTechnicalContextProvider(
+            NexusIntegrationSettings settings, OperationalRecorder recorder, McpPeerAdmission admission) {
+        this(settings, () -> new NexusMcpContextGateway(settings, Objects.requireNonNull(recorder, "recorder"),
+                Objects.requireNonNull(admission, "admission")));
     }
 
     NexusMcpTechnicalContextProvider(NexusIntegrationSettings settings, NexusContextGatewayFactory gateways) {

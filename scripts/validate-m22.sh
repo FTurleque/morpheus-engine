@@ -199,17 +199,22 @@ PY
       echo 'Packaged API exited before M22 check' >&2
       exit 1
     fi
-    if morpheus_python - "$PORT" "$VERSION" "$PLUGIN_DIR" 2>/dev/null <<'PY'
+    if morpheus_python - "$PORT" "$VERSION" "$PLUGIN_DIR" "$API_DATA/local-api-capability" 2>/dev/null <<'PY'
 import json
 import sys
 import urllib.parse
 import urllib.request
-port, expected, plugin_dir = sys.argv[1:]
-with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/version', timeout=0.5) as response:
+port, expected, plugin_dir, capability_file = sys.argv[1:]
+with open(capability_file, encoding='utf-8') as handle:
+    headers = {'X-Morpheus-Local-Capability': handle.read().strip()}
+with urllib.request.urlopen(
+        urllib.request.Request(f'http://127.0.0.1:{port}/api/v1/version', headers=headers), timeout=0.5) as response:
     version = json.load(response)
 assert version['data']['version'] == expected, version
 query = urllib.parse.urlencode({'directory': plugin_dir})
-with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/provider-plugins/discover?{query}', timeout=0.5) as response:
+with urllib.request.urlopen(
+        urllib.request.Request(f'http://127.0.0.1:{port}/api/v1/provider-plugins/discover?{query}', headers=headers),
+        timeout=0.5) as response:
     plugins = json.load(response)
 assert plugins['data']['compatibleCount'] == 1, plugins
 PY

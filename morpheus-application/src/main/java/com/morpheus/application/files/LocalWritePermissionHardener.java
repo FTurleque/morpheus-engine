@@ -113,6 +113,59 @@ public final class LocalWritePermissionHardener {
     }
 
     /**
+     * Verifies, without changing anything, that a sensitive file is a regular file owned by the account running
+     * MORPHEUS or by a trusted administrator and that no other principal can write it: no group or other write bit on
+     * a POSIX file system, no allow entry granting a write right to an untrusted principal on an ACL file system.
+     * Hardening at read time would erase the trace of a write by another account and accept what it wrote.
+     */
+    public Result requireWriteProtectedFile(Path file) {
+        Objects.requireNonNull(file, "file");
+        Path normalized = file.toAbsolutePath().normalize();
+        try {
+            if (Files.isSymbolicLink(normalized)) {
+                throw new LocalWritePermissionException("Sensitive file must not be a symbolic link");
+            }
+            if (!Files.isRegularFile(normalized, LinkOption.NOFOLLOW_LINKS)) {
+                throw new LocalWritePermissionException("Sensitive file must be a regular file");
+            }
+            UserPrincipal owner = Files.getOwner(normalized, LinkOption.NOFOLLOW_LINKS);
+            requireTrustedSensitiveOwner(normalized, owner);
+            if (supportsPosix(normalized)) {
+                Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(normalized, LinkOption.NOFOLLOW_LINKS);
+                if (permissions.contains(PosixFilePermission.GROUP_WRITE)
+                        || permissions.contains(PosixFilePermission.OTHERS_WRITE)) {
+                    throw new LocalWritePermissionException("Sensitive file must not be writable by group or other users");
+                }
+                return Result.WRITE_PROTECTED;
+            }
+            AclFileAttributeView acl = Files.getFileAttributeView(
+                    normalized, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+            if (acl == null) {
+                throw new LocalWritePermissionException("Sensitive file permissions cannot be verified on this filesystem");
+            }
+            requireProtectedAclFile(acl, owner);
+            return Result.WRITE_PROTECTED;
+        } catch (IOException exception) {
+            throw new LocalWritePermissionException("Cannot validate sensitive file permissions", exception);
+        }
+    }
+
+    private void requireProtectedAclFile(AclFileAttributeView view, UserPrincipal owner) throws IOException {
+        for (AclEntry entry : view.getAcl()) {
+            if (entry.type() != AclEntryType.ALLOW || entry.flags().contains(AclEntryFlag.INHERIT_ONLY)) {
+                continue;
+            }
+            if (isTrustedAclPrincipal(entry.principal(), owner, owner)) {
+                continue;
+            }
+            if (!Collections.disjoint(entry.permissions(), TARGET_DIRECTORY_MUTATION_PERMISSIONS)) {
+                throw new LocalWritePermissionException(
+                        "Sensitive file ACL grants a write right to an untrusted principal (" + entry.principal().getName() + ")");
+            }
+        }
+    }
+
+    /**
      * Verifies the sensitive directory and every ancestor that could replace an entry in its pathname.
      * POSIX writable ancestors are accepted only when the sticky bit prevents cross-owner replacement.
      * ACL-backed filesystems are inspected fail-closed for non-trusted principals with mutation rights.

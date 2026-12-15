@@ -2,6 +2,7 @@ package com.morpheus.cli;
 
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRuntime;
+import com.morpheus.application.query.RequirementSearchQuery;
 import com.morpheus.cli.command.CliExitCode;
 import com.morpheus.cli.command.CliLayout;
 import com.morpheus.domain.evidence.EvidenceId;
@@ -123,6 +124,28 @@ class MorpheusCliTest {
         assertEquals(tempDir.resolve("xdg-config/morpheus").toAbsolutePath().normalize(), layout.configDirectory());
         assertEquals(tempDir.resolve("xdg-state/morpheus/logs").toAbsolutePath().normalize(), layout.logsDirectory());
         assertEquals(tempDir.resolve("xdg-state/morpheus/backups").toAbsolutePath().normalize(), layout.backupsDirectory());
+    }
+
+    @Test
+    void aRequirementSearchBeyondTheTermBoundIsRefusedByNameBeforeAnyRead() {
+        Path data = tempDir.resolve("data");
+        String project = "01920000-0000-7000-8000-0000000000ff";
+        String atTheBound = distinctTerms(RequirementSearchQuery.MAX_TERMS);
+
+        Invocation beyond = invokeWithData(data, "requirements", "find", "--project", project,
+                "--query", distinctTerms(RequirementSearchQuery.MAX_TERMS + 1));
+        Invocation within = invokeWithData(data, "requirements", "find", "--project", project, "--query", atTheBound);
+
+        assertEquals(CliExitCode.USAGE.code(), beyond.exitCode(), beyond.stderr());
+        assertTrue(beyond.stderr().contains("at most " + RequirementSearchQuery.MAX_TERMS + " distinct terms"),
+                beyond.stderr());
+        assertTrue(within.exitCode() != CliExitCode.USAGE.code(),
+                "a search at the bound reaches the store, which finds no such project: " + within.stderr());
+    }
+
+    private static String distinctTerms(int count) {
+        return java.util.stream.IntStream.range(0, count).mapToObj(index -> "term" + index)
+                .collect(java.util.stream.Collectors.joining(" "));
     }
 
     @Test

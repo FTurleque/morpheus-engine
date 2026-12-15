@@ -95,16 +95,19 @@ perdue.
 ## Décisions
 
 ### D1 : parade au risque de rotation par un principal authentifié
-- **Nature** : [QUESTION] — décision du mainteneur
+- **Nature** : [DÉCISION] — option A retenue par le mainteneur
 - **Exigences servies** : les deux exigences de `remote-access-journal` ajoutées
 - **Options** :
   - **A. Rétention séparée** des écritures et des actions d'administration.
   - **B. Borne de débit de lecture par principal** (refus `429` nommé au-delà) : protège le journal et l'API, mais
     ajoute un état par principal et un refus à des clients honnêtes.
   - **C. Risque documenté seulement** dans `SECURITY.md`, la collecte continue étant la seule garantie.
-- **[PROPOSITION]** A, plus l'écrit de D2 : elle protège exactement ce que l'enquête cherche, sans refuser de lecture.
-- **ADR** : ADR à proposer — un ADR consolidé qui remplace ADR-0113 si A ou B est retenue (la rétention fait partie de
-  la décision du journal). Avec C, ADR-0113 est clarifié sans changer de sens. Jamais déclaré accepté ici.
+- **Choix** : A, plus l'écrit de D2 : elle protège exactement ce que l'enquête cherche, sans refuser de lecture. Les
+  deux phases d'une requête qui modifie quelque chose et que son principal avait le droit de faire vont dans
+  `morpheus-remote-access-writes.jsonl` ; lectures et refus de rôle dans `morpheus-remote-access.jsonl` ; chaque fichier
+  tourne à part. Un refus de rôle reste dans les lectures : un principal qui n'a pas le droit d'écrire ne doit pas
+  remplir la rétention des écritures.
+- **ADR** : SEC-0172 (`Proposée`), consolidé, remplace ADR-0113 qui reste en vigueur jusqu'à l'acceptation.
 
 ### D2 : écrire le risque
 - **Nature** : [DÉCISION]
@@ -123,8 +126,8 @@ perdue.
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Un flot de lectures ne chasse pas… | Des lectures en masse après une écriture | `RemoteAccessJournalTest#aFloodOfReadsDoesNotRotateAWayAWriteRecord` (bornes réduites par `open`) | à écrire |
-| Un flot de lectures ne chasse pas… | La rétention des écritures reste bornée | `RemoteAccessJournalTest#theWriteRetentionRotatesWithinItsBound` | à écrire |
+| Un flot de lectures ne chasse pas… | Des lectures en masse après une écriture | `RemoteAccessJournalTest#aFloodOfReadsDoesNotRotateAWayAWriteRecord` (bornes réduites par `open`) | écrit, rouge avant le correctif |
+| Un flot de lectures ne chasse pas… | La rétention des écritures reste bornée | `RemoteAccessJournalTest#theWriteRetentionRotatesWithinItsBound` | écrit |
 | Le risque de rotation… est écrit | L'opérateur lit la politique de sécurité | relecture ; `UserDocumentationSpeaksOfTheInstalledProductTest` | manuel · existant |
 | (existante) Une écriture est consignée avant d'être servie | tous | `RemoteAccessJournalHttpTest` | existant |
 

@@ -160,9 +160,11 @@ function Assert-PackagedM24([string]$Launcher) {
                     scopeId = $projectId
                     query = [ordered]@{ entity = 'change'; filter = 'title contains security'; limit = 25 }
                 } | ConvertTo-Json -Depth 5 -Compress
+                $capabilityHeaders = @{ 'X-Morpheus-Local-Capability' = (Get-Content -LiteralPath (Join-Path $data 'local-api-capability') -Raw).Trim() }
                 $queryResponse = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$port/api/v1/queries/execute" `
-                    -ContentType 'application/json' -Body $body -TimeoutSec 2
-                $savedResponse = Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:$port/api/v1/saved-views/$viewId" -TimeoutSec 2
+                    -Headers $capabilityHeaders -ContentType 'application/json' -Body $body -TimeoutSec 2
+                $savedResponse = Invoke-RestMethod -Method Get -Uri "http://127.0.0.1:$port/api/v1/saved-views/$viewId" `
+                    -Headers $capabilityHeaders -TimeoutSec 2
                 if ($queryResponse.data.totalMatches -eq 0 -and $savedResponse.data.revision -eq 2) {
                     $apiOk = $true
                     break

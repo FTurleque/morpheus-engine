@@ -15,7 +15,7 @@ import java.util.Optional;
  * <p>The corpus of a requirement is its key, title and statement joined by a space and normalized by
  * {@link #normalize(String)}. A term is a normalized word without whitespace and matches only as a substring of the
  * corpus: no character of it is a wildcard. A store that evaluates the match itself must give the same answer as
- * {@link #matches(Requirement)}, which is the definition.</p>
+ * {@link #matches(Requirement)}, which is the definition, by calling {@link #corpusHoldsEveryTerm}.</p>
  */
 public record RequirementPageCriteria(Optional<SpecificationId> specificationId, List<String> terms) {
 
@@ -50,8 +50,13 @@ public record RequirementPageCriteria(Optional<SpecificationId> specificationId,
         if (terms.isEmpty()) {
             return true;
         }
-        String corpus = corpus(requirement.key(), requirement.title(), requirement.statement());
-        return terms.stream().allMatch(corpus::contains);
+        return corpusHoldsEveryTerm(corpus(requirement.key(), requirement.title(), requirement.statement()), terms);
+    }
+
+    /** The one definition of a match: every term is a substring of the corpus. A store that matches itself calls it. */
+    public static boolean corpusHoldsEveryTerm(String corpus, List<String> terms) {
+        Objects.requireNonNull(corpus, "corpus");
+        return Objects.requireNonNull(terms, "terms").stream().allMatch(corpus::contains);
     }
 
     /** The normalized text a term is searched in; a missing key contributes an empty field. */

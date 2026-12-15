@@ -34,13 +34,15 @@ class RemoteAccessJournalTest {
         assertTrue(journal.accepted(request("admin", MorpheusRemoteRole.ADMIN, MorpheusRemoteRole.ADMIN)));
         journal.completed(request("admin", MorpheusRemoteRole.ADMIN, MorpheusRemoteRole.ADMIN), -1);
 
-        List<String> lines = Files.readAllLines(temp.resolve(RemoteAccessJournal.FILE_NAME));
-        assertEquals(5, lines.size(), lines::toString);
-        assertTrue(lines.get(0).contains("\"phase\":\"completed\"") && lines.get(0).contains("\"status\":\"200\""));
-        assertTrue(lines.get(1).contains("\"phase\":\"accepted\"") && lines.get(1).contains("\"roleHeld\":\"ADMIN\"")
-                && lines.get(1).contains("\"roleRequired\":\"WRITE\"") && lines.get(1).contains("\"method\":\"POST\""));
-        assertTrue(lines.get(2).contains("\"status\":\"201\""), lines.get(2));
-        assertTrue(lines.get(4).contains("\"status\":\"unsent\""), lines.get(4));
+        List<String> reads = Files.readAllLines(temp.resolve(RemoteAccessJournal.FILE_NAME));
+        assertEquals(1, reads.size(), reads::toString);
+        assertTrue(reads.get(0).contains("\"phase\":\"completed\"") && reads.get(0).contains("\"status\":\"200\""));
+        List<String> writes = Files.readAllLines(temp.resolve(RemoteAccessJournal.WRITES_FILE_NAME));
+        assertEquals(4, writes.size(), writes::toString);
+        assertTrue(writes.get(0).contains("\"phase\":\"accepted\"") && writes.get(0).contains("\"roleHeld\":\"ADMIN\"")
+                && writes.get(0).contains("\"roleRequired\":\"WRITE\"") && writes.get(0).contains("\"method\":\"POST\""));
+        assertTrue(writes.get(1).contains("\"status\":\"201\""), writes.get(1));
+        assertTrue(writes.get(3).contains("\"status\":\"unsent\""), writes.get(3));
         assertEquals(Map.of(), metrics.snapshot().counters());
     }
 
@@ -59,26 +61,90 @@ class RemoteAccessJournalTest {
 
     @Test
     void theJournalIsRotatedAtItsBoundAndKeepsNoMoreThanItsGenerations() throws IOException {
-        RemoteAccessJournal journal =
-                RemoteAccessJournal.open(temp.resolve(RemoteAccessJournal.FILE_NAME), 600, 2, metrics);
+        RemoteAccessJournal journal = smallJournal();
 
         for (int number = 0; number < 40; number++) {
             journal.completed(request("reader", MorpheusRemoteRole.READ, MorpheusRemoteRole.READ), 200);
         }
 
-        try (Stream<Path> entries = Files.list(temp)) {
-            assertEquals(List.of(RemoteAccessJournal.FILE_NAME, RemoteAccessJournal.FILE_NAME + ".1",
-                            RemoteAccessJournal.FILE_NAME + ".2"),
-                    entries.map(entry -> entry.getFileName().toString()).sorted().toList());
-        }
+        assertEquals(List.of(RemoteAccessJournal.WRITES_FILE_NAME, RemoteAccessJournal.FILE_NAME,
+                        RemoteAccessJournal.FILE_NAME + ".1", RemoteAccessJournal.FILE_NAME + ".2"),
+                journalFiles());
         assertTrue(Files.size(temp.resolve(RemoteAccessJournal.FILE_NAME)) <= 600);
+    }
+
+    @Test
+    void aFloodOfReadsDoesNotRotateAWayAWriteRecord() throws IOException {
+        RemoteAccessJournal journal = smallJournal();
+        MorpheusRemoteRole writer = MorpheusRemoteRole.WRITE;
+        RemoteAccessJournal.Request write = request("writer", writer, writer);
+        assertTrue(journal.accepted(write));
+        journal.completed(write, 200);
+
+        for (int number = 0; number < 400; number++) {
+            journal.completed(request("reader", MorpheusRemoteRole.READ, MorpheusRemoteRole.READ), 200);
+            journal.completed(request("reader", MorpheusRemoteRole.READ, MorpheusRemoteRole.WRITE), 403);
+        }
+
+        String kept = Files.readString(temp.resolve(RemoteAccessJournal.WRITES_FILE_NAME));
+        assertTrue(kept.contains("\"phase\":\"accepted\"") && kept.contains("\"phase\":\"completed\""), kept);
+        assertEquals(2, kept.lines().count(), "only the two records of the write are in its retention: " + kept);
+        assertTrue(kept.contains("\"principal\":\"writer\""), kept);
+        assertTrue(journalFiles().contains(RemoteAccessJournal.FILE_NAME + ".2"),
+                "the reads did rotate, in their own retention: " + journalFiles());
+        assertFalse(journalFiles().contains(RemoteAccessJournal.FILE_NAME + ".3"), journalFiles()::toString);
+    }
+
+    @Test
+    void theWriteRetentionRotatesWithinItsBound() throws IOException {
+        RemoteAccessJournal journal = smallJournal();
+
+        for (int number = 0; number < 200; number++) {
+            RemoteAccessJournal.Request write = request("writer", MorpheusRemoteRole.WRITE, MorpheusRemoteRole.WRITE);
+            assertTrue(journal.accepted(write));
+            journal.completed(write, 200);
+        }
+
+        assertEquals(List.of(RemoteAccessJournal.WRITES_FILE_NAME, RemoteAccessJournal.WRITES_FILE_NAME + ".1",
+                        RemoteAccessJournal.WRITES_FILE_NAME + ".2", RemoteAccessJournal.FILE_NAME),
+                journalFiles());
+        assertTrue(Files.size(temp.resolve(RemoteAccessJournal.WRITES_FILE_NAME)) <= 600);
+        assertEquals(0, Files.size(temp.resolve(RemoteAccessJournal.FILE_NAME)), "a write leaves nothing among the reads");
+    }
+
+    @Test
+    void aWriteFileThatCannotBeWrittenRefusesTheWriteAndLeavesTheReadsRecorded() throws IOException {
+        RemoteAccessJournal journal = RemoteAccessJournal.beside(temp.resolve("remote-auth.txt"), metrics);
+        Files.delete(temp.resolve(RemoteAccessJournal.WRITES_FILE_NAME));
+        Files.createDirectory(temp.resolve(RemoteAccessJournal.WRITES_FILE_NAME));
+
+        assertFalse(journal.accepted(request("writer", MorpheusRemoteRole.WRITE, MorpheusRemoteRole.WRITE)));
+        RemoteAccessJournal.Request read = request("reader", MorpheusRemoteRole.READ, MorpheusRemoteRole.READ);
+        assertTrue(journal.accepted(read));
+        journal.completed(read, 200);
+
+        assertEquals(1, Files.readAllLines(temp.resolve(RemoteAccessJournal.FILE_NAME)).size());
+        assertEquals(Map.of(RemoteAccessJournal.LOST, 1L), metrics.snapshot().counters());
+    }
+
+    private RemoteAccessJournal smallJournal() {
+        return RemoteAccessJournal.open(temp.resolve(RemoteAccessJournal.FILE_NAME),
+                temp.resolve(RemoteAccessJournal.WRITES_FILE_NAME), 600, 2, metrics);
+    }
+
+    private List<String> journalFiles() throws IOException {
+        try (Stream<Path> entries = Files.list(temp)) {
+            return entries.map(entry -> entry.getFileName().toString()).sorted().toList();
+        }
     }
 
     @Test
     void aRecordThatCannotBeWrittenIsCountedRefusesAWriteAndLetsAReadThrough() throws IOException {
         RemoteAccessJournal journal = RemoteAccessJournal.beside(temp.resolve("remote-auth.txt"), metrics);
-        Files.delete(temp.resolve(RemoteAccessJournal.FILE_NAME));
-        Files.createDirectory(temp.resolve(RemoteAccessJournal.FILE_NAME));
+        for (String name : List.of(RemoteAccessJournal.FILE_NAME, RemoteAccessJournal.WRITES_FILE_NAME)) {
+            Files.delete(temp.resolve(name));
+            Files.createDirectory(temp.resolve(name));
+        }
 
         assertFalse(journal.accepted(request("writer", MorpheusRemoteRole.WRITE, MorpheusRemoteRole.WRITE)));
         assertTrue(journal.accepted(request("reader", MorpheusRemoteRole.READ, MorpheusRemoteRole.READ)));
