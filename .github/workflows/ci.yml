@@ -189,7 +189,7 @@ jobs:
             -Dsonar.host.url=https://sonarcloud.io \
             -Dsonar.qualitygate.wait=true \
             -Dsonar.coverage.jacoco.xmlReportPaths="$reports" \
-            org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar
+            org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
 
       - name: Classify failed Sonar scanner outcome
         if: steps.sonar_scan.outcome == 'failure'

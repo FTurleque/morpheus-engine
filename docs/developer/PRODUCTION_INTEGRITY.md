@@ -71,7 +71,7 @@ Le workflow `MORPHEUS Release` ajoute une preuve d'origine authentifiée pour le
 - déclenchement uniquement sur tag `vX.Y.Z` ;
 - tag obligatoirement atteignable depuis `main` ;
 - build depuis le SHA exact du tag ;
-- attestation GitHub via OIDC avec `actions/attest` pinné par SHA ;
+- attestation GitHub via OIDC avec `actions/attest` pinné par SHA, dans un job dédié qui n'exécute aucun code du dépôt ;
 - bundle d'attestation conservé avec les assets ;
 - refus d'écraser une GitHub Release déjà publiée.
 

@@ -50,7 +50,8 @@
         <archunit.version>1.5.1</archunit.version>
         <sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version>
         <mcp-sdk.version>2.1.0</mcp-sdk.version>
-        <reactor-bom.version>2024.0.18</reactor-bom.version>
+        <reactor-bom.version>2025.0.9</reactor-bom.version>
+        <reactive-streams.version>1.0.4</reactive-streams.version>
         <slf4j.version>2.0.20</slf4j.version>
         <jackson.version>3.3.0</jackson.version>
 
@@ -62,6 +63,7 @@
         <maven.dependency.plugin.version>3.11.0</maven.dependency.plugin.version>
         <jacoco.version>0.8.16</jacoco.version>
         <cyclonedx.maven.plugin.version>2.9.3</cyclonedx.maven.plugin.version>
+        <sonar.maven.plugin.version>5.5.0.6356</sonar.maven.plugin.version>
         <dependency-check.maven.plugin.version>13.0.0</dependency-check.maven.plugin.version>
         <!--
             The H2 schema version Dependency-Check expects, read from `data.version` in the
@@ -106,13 +108,22 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- MCP SDK 2.1.0 is built on the Reactor 2024.0.x/3.7.x line. Keep the transport on that compatible train. -->
+            <!-- The MCP SDK is built on reactor-core 3.7.x and is qualified by the real-process transport tests on the
+                 Reactor 2025.0.x/3.8.x line, which still receives open-source fixes.
+                 Keep the transport on that compatible train. -->
             <dependency>
                 <groupId>io.projectreactor</groupId>
                 <artifactId>reactor-bom</artifactId>
                 <version>${reactor-bom.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- The Reactor BOM of the 2025.0.x line does not manage the Reactive Streams API that the transport
+                 declares; reactor-core 3.8.x requires the version below. -->
+            <dependency>
+                <groupId>org.reactivestreams</groupId>
+                <artifactId>reactive-streams</artifactId>
+                <version>${reactive-streams.version}</version>
             </dependency>
             <dependency>
                 <groupId>tools.jackson</groupId>
@@ -166,6 +177,11 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-shade-plugin</artifactId>
                     <version>${maven.shade.plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.sonarsource.scanner.maven</groupId>
+                    <artifactId>sonar-maven-plugin</artifactId>
+                    <version>${sonar.maven.plugin.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>

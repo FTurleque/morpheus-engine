@@ -20,6 +20,10 @@
   `BoundedStdioServerTransportProvider`, `SchedulerRelease`).
 - [EXISTANT VÉRIFIÉ] `mcp-core` 2.1.0 dépend de `reactor-core` 3.7.0 ; `mcp-core` 2.2.0 (publié le 13/11/2026) de
   `reactor-core` 3.9.0-RC1 (POM relus sur Maven Central le 17/11/2026).
+- [EXISTANT VÉRIFIÉ] Lecture des sources du SDK (tâche 1.1, 2026-12-15) : `mcp-core` 2.1.0 et `mcp-json-jackson3` 2.1.0
+  (103 fichiers Java, jars de sources) ne contiennent aucune occurrence de `bufferTimeout`, `windowTimeout`,
+  `fairBackpressure`, ni d'appel `buffer*(` ou `window*(` ; le SDK n'appelle donc aucun des opérateurs visés par les deux
+  avis.
 - [EXISTANT VÉRIFIÉ] ARCH-0062, conséquences négatives : « Le SDK impose sa ligne Reactor : `reactor-bom` reste sur la
   ligne compatible avec le SDK ». Le registre des risques porte RT-04 (rupture du SDK MCP), sans mention des CVE.
 
@@ -38,7 +42,8 @@ directement (`theMcpTransportDependsOnNoOtherMorpheusPackage` inchangé).
 ## Décisions
 
 ### D1 : la ligne Reactor tenue
-- **Nature** : [QUESTION] pour le mainteneur, avec [PROPOSITION]
+- **Nature** : [DÉCISION] du mainteneur, 2026-12-15 : option A, repli B si la qualification échoue. La qualification a
+  réussi (tâches 1.1 et 2.3) : A est appliquée, B n'est pas écrite.
 - **Exigences servies** : `dependency-line-currency` › Reactor SHALL be on a patched release of a maintained line the MCP SDK is qualified on
 - **Options** :
   - **A** — qualifier le SDK MCP 2.1.0 sur `reactor-bom` 2025.0.x (`reactor-core` 3.8.x, à une version hors des plages
@@ -58,7 +63,7 @@ directement (`theMcpTransportDependsOnNoOtherMorpheusPackage` inchangé).
 - **Compromis** : le spec delta est écrit pour A ; B impose de le réécrire (exigence d'acceptation écrite) avant toute
   tâche d'implémentation.
 - **ADR** : ARCH-0062 couvre le SDK et nomme la ligne Reactor dans ses conséquences. Sous A, clarification de cette
-  conséquence si la décision sur le SDK ne change pas, sinon ADR à proposer (consolidé, qui remplace ARCH-0062) ; sous
+  conséquence si la décision sur le SDK ne change pas, sinon ADR à proposer (consolidé, qui remplace ARCH-0062). Décision du SDK inchangée : ARCH-0062 est clarifié en place, aucun ADR n'est ajouté ; sous
   B, non concerné (entrée du registre des risques).
 
 ### D2 : la ligne maintenue se déclare dans le test, pas dans le commentaire seul

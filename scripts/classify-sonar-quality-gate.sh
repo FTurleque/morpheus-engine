@@ -6,9 +6,11 @@ if [[ -z "${SONAR_TOKEN:-}" ]]; then
   exit 1
 fi
 
+sonar_host="https://sonarcloud.io"
+
 workspace="${GITHUB_WORKSPACE:-$(pwd)}"
-report_task="$(find "$workspace" -type f -path '*/target/sonar/report-task.txt' -print -quit)"
-if [[ -z "$report_task" || ! -f "$report_task" ]]; then
+report_task="$workspace/target/sonar/report-task.txt"
+if [[ ! -f "$report_task" ]]; then
   echo "::error::Sonar scanner failed before producing report-task.txt; refusing to hide a technical scanner failure"
   exit 1
 fi
@@ -22,6 +24,15 @@ ce_task_url="$(property ceTaskUrl)"
 server_url="$(property serverUrl)"
 if [[ -z "$ce_task_url" || -z "$server_url" ]]; then
   echo "::error::Sonar report-task.txt is missing ceTaskUrl or serverUrl"
+  exit 1
+fi
+
+if [[ "$ce_task_url" != "${sonar_host}/"* ]]; then
+  echo "::error::Sonar report-task.txt ceTaskUrl is not under ${sonar_host}/; refusing to send SONAR_TOKEN to another host"
+  exit 1
+fi
+if [[ "$server_url" != "$sonar_host" && "$server_url" != "${sonar_host}/"* ]]; then
+  echo "::error::Sonar report-task.txt serverUrl is not ${sonar_host}; refusing to send SONAR_TOKEN to another host"
   exit 1
 fi
 
