@@ -105,9 +105,8 @@ niveau. La commande `composition sync` et ses jumeaux HTTP et MCP ne changent pa
 
 ## Questions ouvertes
 
-- **Q1 (mainteneur)** : la migration retire-t-elle silencieusement les états sans snapshot (décision par défaut, D2) ou
-  doit-elle échouer avec un message qui compte les orphelins ? Recommandation : retirer, la copie de pré-migration
-  conserve les lignes et le guide le dit.
-- **Q2 (mainteneur)** : le store mémoire prend-il le `SpecificationKnowledgeStore` en paramètre (décision par défaut, D3,
-  comme ses jumeaux) ou le port `CompositionStateStore` gagne-t-il une méthode d'existence ? Recommandation : le
-  paramètre, aucun port ne change.
+Aucune. Décisions du mainteneur (15/12/2026) :
+
+- **Q1** : la migration retire les états sans snapshot ; la copie de pré-migration conserve les lignes et le guide le
+  dit (D2).
+- **Q2** : le store mémoire reçoit le `SpecificationKnowledgeStore` en paramètre ; aucun port ne change (D3).

@@ -1,7 +1,7 @@
 # Conception : exiger un snapshot existant pour tout état de composition
 
 Étiquettes : [EXISTANT VÉRIFIÉ], [DÉCISION], [PROPOSITION], [QUESTION]. Les décisions D1 à D7 sont prises par défaut sur
-la recommandation consignée ; seules Q1 et Q2 (proposal.md) restent ouvertes pour le mainteneur.
+la recommandation consignée ; Q1 et Q2 (proposal.md) sont tranchées par le mainteneur.
 
 ## Contexte
 
@@ -248,7 +248,7 @@ nocturne reste l'arbitre. Aucun budget n'est ajouté ni baissé.
 - **ADR** : non concerné (D6).
 
 ### D2 : retirer les états sans snapshot, dans la migration
-- **Nature** : [DÉCISION], à confirmer par Q1
+- **Nature** : [DÉCISION], confirmée (Q1)
 - **Exigences servies** : › The migration SHALL remove only the composition state that has no snapshot
 - **Choix** : le filtre de copie (D1, étape 2) ne reprend que les états dont le snapshot existe ; les fournisseurs,
   conflits et candidats d'un état retiré le sont avec lui. La migration ne touche aucune autre table et n'échoue pas.
@@ -265,7 +265,7 @@ nocturne reste l'arbitre. Aucun budget n'est ajouté ni baissé.
 - **ADR** : non concerné (D6).
 
 ### D3 : un refus nommé dans les deux stores, plus la clé étrangère en SQLite
-- **Nature** : [DÉCISION], à confirmer par Q2
+- **Nature** : [DÉCISION], confirmée (Q2)
 - **Exigences servies** : › A composition state SHALL be saved only for a snapshot that exists
 - **Choix** : `requireSnapshot` dans les deux stores, sur le patron de `SqliteExternalReferenceStore` et de
   `MemoryExternalReferenceStore` ; message `snapshot not found for composition state: <snapshotId>`, type
@@ -382,5 +382,4 @@ nocturne reste l'arbitre. Aucun budget n'est ajouté ni baissé.
 
 ## Questions ouvertes
 
-Q1 et Q2 de proposal.md. Aucune autre : elles peuvent attendre sans changer les specs ; leur réponse changerait D2 (échec
-au lieu de retrait) ou D3 (une méthode de port au lieu d'un paramètre), donc les tâches 2.x et 3.x.
+Aucune : Q1 et Q2 de proposal.md sont tranchées (D2, D3).
