@@ -397,12 +397,28 @@ class BoundedStdioClientTransportTest {
     }
 
     @Test
-    void acceptsCustomStderrHandler() {
-        BoundedStdioClientTransport transport = transport(1024);
+    void acceptsCustomStderrHandler() throws Exception {
+        BoundedStdioClientTransport transport = new BoundedStdioClientTransport(
+                peerLaunch(FixtureStderrChattyMcpServer.class),
+                McpJsonDefaults.getMapper(),
+                4096, failure -> { });
+        List<String> received = new CopyOnWriteArrayList<>();
+        CountDownLatch diagnosticReceived = new CountDownLatch(1);
+        transport.setStdErrorHandler(line -> {
+            received.add(line);
+            if (line.equals(FixtureStderrChattyMcpServer.PLAIN_DIAGNOSTIC)) {
+                diagnosticReceived.countDown();
+            }
+        });
+        McpSyncClient client = McpClient.sync(transport)
+                .requestTimeout(PEER_START_UP_BUDGET)
+                .build();
         try {
-            transport.setStdErrorHandler(ignored -> { });
+            client.initialize();
+            assertTrue(diagnosticReceived.await(5, TimeUnit.SECONDS),
+                    () -> "the installed handler never received the peer's diagnostic line: " + received);
         } finally {
-            transport.closeGracefully().block();
+            client.closeGracefully();
         }
     }
 

@@ -2,6 +2,8 @@ package com.morpheus.architecture.m21;
 
 import com.morpheus.architecture.ProductionSources;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.architecture.TextOrder;
+import com.morpheus.architecture.WorkflowText;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -23,6 +25,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,6 +52,55 @@ class AuditHardeningWorkflowContractTest {
                 "Weekly refresh would leave a deterministic stale-cache merge window");
         assertTrue(workflow.contains("DEPENDENCY_CHECK_MAX_CACHE_AGE_HOURS * 60 * 60"),
                 "Freshness enforcement must use the declared cache-age policy");
+    }
+
+    /**
+     * Intent: no run on {@code main} of {@code ci.yml} or {@code codeql.yml} is cancelled, or dropped while it waits,
+     * because another run started. Only a pull request is superseded by its next push, so every other event keys its
+     * group by commit. The mechanism is textual because the target is a workflow file.
+     */
+    @Test
+    void aMergeOnMainIsNeverCancelledByTheNextOne() throws IOException {
+        Path root = RepositoryRoot.locate();
+        String group = "${{ github.event_name == 'pull_request' && github.ref || github.sha }}";
+        String cancel = "cancel-in-progress: ${{ github.event_name == 'pull_request' }}";
+        for (String file : List.of("ci.yml", "codeql.yml")) {
+            String block = WorkflowText.concurrencyBlock(Files.readString(root.resolve(".github/workflows/" + file)));
+            assertTrue(block.contains(group + "\n") || block.contains(group + "\r\n"),
+                    () -> file + " must key the concurrency group of a push on main by commit, so a later push does "
+                            + "not share it: " + block);
+            assertTrue(block.contains(cancel),
+                    () -> file + " must cancel a run only for a pull request, never a run of a push on main: " + block);
+        }
+    }
+
+    /**
+     * Intent: every job of every workflow under {@code .github/workflows} declares {@code timeout-minutes} at job level,
+     * so a blocked step cannot hold a runner or a required check until the platform default. The mechanism is textual
+     * because the target is a workflow file; a workflow added later is read without editing this test.
+     */
+    @Test
+    void everyJobOfEveryWorkflowDeclaresItsOwnTimeLimit() throws IOException {
+        Path workflows = RepositoryRoot.locate().resolve(".github/workflows");
+        List<String> unbounded = new java.util.ArrayList<>();
+        int jobsRead = 0;
+        try (Stream<Path> files = Files.list(workflows)) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".yml")).sorted().toList()) {
+                var jobs = WorkflowText.jobs(Files.readString(file));
+                assertFalse(jobs.isEmpty(), () -> file.getFileName() + " has no job the cut can read");
+                for (var job : jobs.entrySet()) {
+                    jobsRead++;
+                    if (!WorkflowText.callsAReusableWorkflow(job.getValue())
+                            && !WorkflowText.declaresItsOwnTimeLimit(job.getValue())) {
+                        unbounded.add(file.getFileName() + " / " + job.getKey());
+                    }
+                }
+            }
+        }
+        assertTrue(jobsRead > 0, "no workflow job was read: the rule is vacuous");
+        assertEquals(List.of(), unbounded,
+                "these jobs declare no timeout-minutes at job level, so a blocked step holds the runner until the "
+                        + "platform default of 360 minutes");
     }
 
     @Test
@@ -227,8 +279,8 @@ class AuditHardeningWorkflowContractTest {
                                 + "<version>\\$\\{sonar\\.maven\\.plugin\\.version}</version>")
                         .matcher(pom).find(),
                 "The root POM must manage sonar-maven-plugin at sonar.maven.plugin.version");
-        assertTrue(sonarJob.indexOf("clean verify")
-                        < sonarJob.indexOf("Run SonarQube Cloud CI analysis with JaCoCo"),
+        TextOrder.assertBefore("the sonar job of ci.yml", sonarJob, "clean verify",
+                "Run SonarQube Cloud CI analysis with JaCoCo",
                 "Coverage-producing build must complete before Sonar analysis");
 
         java.util.List<String> requiredChecks = java.util.List.of(

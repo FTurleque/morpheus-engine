@@ -9,9 +9,12 @@ on:
 permissions:
   contents: read
 
+# Only a pull request is superseded by its next push. A push to main gets a group of its own, keyed by commit, so a
+# later merge neither cancels it nor replaces it while it waits: GitHub keeps one pending run per group even with
+# cancel-in-progress false, and every merge must end with its exact-head verdict and its Sonar analysis.
 concurrency:
-  group: morpheus-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: morpheus-ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
@@ -21,6 +24,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    # Whole-job duration of the 36 successful runs of this workflow between 15/11/2026 and 14/12/2026: ubuntu-latest
+    # 6.4-9.1 minutes, windows-latest 23.8-38.1 minutes. Twice the slower lane's maximum, rounded to the ten, bounds a
+    # blocked installer or MCP peer far below the platform default of 360 minutes.
+    timeout-minutes: 80
 
     steps:
       - name: Checkout exact PR head

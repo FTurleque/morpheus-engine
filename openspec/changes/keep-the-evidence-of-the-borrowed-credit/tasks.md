@@ -6,7 +6,7 @@
   `m21-integrity-Windows` des runs `42306627340` et `42311778667` (`gh run download <run> -n m21-integrity-<OS>`, avec
   l'accord du mainteneur) — vérification : quatre fichiers, première ligne `coverageScope=borrowed-credit`,
   `populationModules=16` ; sinon, faire trancher Q2 de design.md
-- [ ] 1.2 Faire trancher Q1 de design.md (maximum) — vérification : décision consignée dans la PR
+- [x] 1.2 Faire trancher Q1 de design.md (maximum) — vérification : décision consignée dans la PR
 
 ## 2. Preuves et comparaison
 
@@ -23,16 +23,16 @@
   `BorrowedCoverageGateTest` sur le plus haut des résumés, commentaire réécrit sur les preuves conservées (D2, D3) ;
   appliquer Q1 à `config/m21-quality-ratchets.properties` seulement si une baisse est décidée — vérification : 2.1 vert,
   `CoverageScaleSeparationTest` vert, `BorrowedCoverageGateTest` vert sous `./mvnw verify`
-- [ ] 2.4 Mettre à jour `docs/developer/specifications/coverage-attribution-gap.md` (exigences, diagramme, traçabilité)
+- [x] 2.4 Mettre à jour `docs/developer/specifications/coverage-attribution-gap.md` (exigences, diagramme, traçabilité)
   et `docs/developer/specifications/coverage-qualification-evidence.md`, puis signaler au mainteneur le paragraphe du
   crédit emprunté de `.claude/rules/testing.md` — vérification : `RepositoryDocumentationCoherenceTest` et
   `GovernanceSurfaceCoherenceTest` verts
 
 ## 3. Vérification d'ensemble
 
-- [ ] 3.1 Lancer `openspec validate keep-the-evidence-of-the-borrowed-credit --strict` — vérification : aucun
+- [x] 3.1 Lancer `openspec validate keep-the-evidence-of-the-borrowed-credit --strict` — vérification : aucun
   avertissement
-- [ ] 3.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a une preuve
+- [x] 3.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a une preuve
   existante ou « preuve manquante »
 - [ ] 3.3 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests -Dtest=CoverageQualificationEvidenceTest+CoverageScaleSeparationTest`
   — vérification : verts, aucun ratchet ni plafond des deux échelles modifié

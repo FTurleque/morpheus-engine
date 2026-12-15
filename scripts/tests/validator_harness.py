@@ -282,7 +282,7 @@ class FabricatedCheckout:
         for release in ("distribution/build-release.sh", "distribution/build-release.ps1"):
             (root / release).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPOSITORY / release, root / release)
-        _write(root / ".gitignore", "**/target/\nvalidation-output/\n")
+        _write(root / ".gitignore", "**/target/\nvalidation-output/\n.claude/worktrees/\n")
         _write(root / RATCHETS_FILE, "# fabricated\n" + "".join(f"{k}={v}\n" for k, v in FABRICATED_RATCHETS.items()))
         _write(root / "mvnw", STUB_MVNW, executable=True)
         _write(root / "mvnw.cmd", STUB_MVNW_CMD, newline="\r\n")
@@ -318,10 +318,11 @@ class FabricatedCheckout:
         _write(root / f"morpheus-provider-reference/target/morpheus-provider-reference-{version}.jar", "fabricated\n")
 
     @staticmethod
-    def _surefire(root: Path, module: str, suite: str, tests: int, failures: int = 0, errors: int = 0) -> None:
+    def _surefire(root: Path, module: str, suite: str, tests: int, failures: int = 0, errors: int = 0,
+                  skipped: int = 0) -> None:
         _write(root / module / "target" / "surefire-reports" / f"TEST-{suite}.xml",
                '<?xml version="1.0" encoding="UTF-8"?>\n'
-               f'<testsuite name="{suite}" time="0.001" tests="{tests}" errors="{errors}" skipped="0" '
+               f'<testsuite name="{suite}" time="0.001" tests="{tests}" errors="{errors}" skipped="{skipped}" '
                f'failures="{failures}" flakes="0"/>\n')
 
     @classmethod
@@ -360,6 +361,18 @@ class FabricatedCheckout:
         suite = {"morpheus-architecture-tests": "fabricated.ArchitectureTest",
                  "morpheus-store-sqlite": UPGRADE_SUITE}.get(module, "fabricated.DomainTest")
         self._surefire(self.root, module, suite, tests, failures, errors)
+
+    def workspace_copy(self) -> None:
+        """A second copy of the repository under .claude/worktrees, as an agent's workspace leaves it: its POM and
+        reports that no ratchet is calibrated on, one of them recording a failure."""
+        copy = self.root / ".claude" / "worktrees" / "audit-copy"
+        _write(copy / "pom.xml", "<project/>\n")
+        for module in ("morpheus-domain", "morpheus-architecture-tests"):
+            self._surefire(copy, module, "fabricated.CopyTest", 7, failures=1)
+
+    def skipped_tests(self, count: int) -> None:
+        """The build reports ``count`` skipped executions, in a suite whose total is unchanged."""
+        self._surefire(self.root, "morpheus-domain", "fabricated.DomainTest", DOMAIN_TESTS, skipped=count)
 
     def failing_suite(self, failures: int = 0, errors: int = 0) -> None:
         """One suite of the build reports a failure or an error; the total is unchanged."""

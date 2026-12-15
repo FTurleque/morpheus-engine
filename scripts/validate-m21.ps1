@@ -8,6 +8,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\Read-QualityRatchets.ps1')
+. (Join-Path $PSScriptRoot 'lib\Get-SurefireTotals.ps1')
 $ProgressPreference = 'SilentlyContinue'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -28,26 +29,6 @@ function Show-NativeStep([string]$Label, [scriptblock]$Command) {
     if ($LASTEXITCODE -ne 0) {
         throw "$Label failed with exit code $LASTEXITCODE"
     }
-}
-
-function Get-SurefireTotals([string]$Root) {
-    # Surefire names each invocation of a test factory, of a parameterised or of a repeated test `method()[N]`; a declared
-    # test method keeps its bare name. Tests is the total, Generated the part of it a factory or a template yielded.
-    $result = [ordered]@{ Tests = 0; Generated = 0; Failures = 0; Errors = 0; Skipped = 0; Suites = 0 }
-    $reports = @(Get-ChildItem -Path $Root -Recurse -File -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match '[\\/]target[\\/]surefire-reports[\\/]' })
-    foreach ($report in $reports) {
-        [xml]$document = Get-Content -LiteralPath $report.FullName -Raw
-        $suite = $document.testsuite
-        if ($null -eq $suite) { continue }
-        $result.Tests += [int]$suite.tests
-        $result.Generated += @($suite.SelectNodes('testcase') | Where-Object { $_.GetAttribute('name') -match '\[[0-9]+\]$' }).Count
-        $result.Failures += [int]$suite.failures
-        $result.Errors += [int]$suite.errors
-        $result.Skipped += [int]$suite.skipped
-        $result.Suites++
-    }
-    return [pscustomobject]$result
 }
 
 function Get-M21QualityRatchets([string]$Path) {
@@ -165,12 +146,12 @@ $writtenTests = $totals.Tests - $totals.Generated
 if ($writtenTests -lt $ratchets.Tests) {
     throw "M21 test baseline regression: $writtenTests < $($ratchets.Tests) written executions (testsMinimum in $ratchetsPath)"
 }
-Write-Host "Tests: PASS ($writtenTests written, baseline >= $($ratchets.Tests))"
+Write-Host "Tests: PASS ($writtenTests written, baseline >= $($ratchets.Tests), skipped=$($totals.Skipped))"
 if ($totals.Generated -lt $ratchets.GeneratedTests) {
     throw "M21 generated test baseline regression: $($totals.Generated) < $($ratchets.GeneratedTests) generated executions (generatedTestsMinimum in $ratchetsPath)"
 }
 Write-Host "Generated tests: PASS ($($totals.Generated), baseline >= $($ratchets.GeneratedTests))"
-$architecture = Get-SurefireTotals (Join-Path $repo 'morpheus-architecture-tests')
+$architecture = Get-SurefireTotals -Root $repo -Module 'morpheus-architecture-tests'
 $architectureWritten = $architecture.Tests - $architecture.Generated
 if ($architectureWritten -lt $ratchets.ArchitectureTests) {
     throw "M21 architecture baseline regression: $architectureWritten < $($ratchets.ArchitectureTests) (architectureTestsMinimum in $ratchetsPath)"
@@ -247,6 +228,7 @@ $summary = @(
     "tests=$($totals.Tests)"
     "writtenTests=$writtenTests"
     "generatedTests=$($totals.Generated)"
+    "skippedTests=$($totals.Skipped)"
     "architectureTests=$architectureWritten"
     'coverageScope=aggregate'
     "lineCoverage=$($coverage.lineRatio)"

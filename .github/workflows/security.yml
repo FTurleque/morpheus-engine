@@ -25,9 +25,12 @@ env:
   # published next to each `.json.gz`.
   NVD_DATAFEED_URL: 'https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz'
 
+# Only a pull request is superseded by its next push. A scheduled refresh, a push to main and a manual run each keep a
+# group of their own, keyed by run, so a merge never cancels the refresh that would save the database cache; each trusted
+# run saves under its own key (the run id).
 concurrency:
-  group: morpheus-security-${{ github.ref }}
-  cancel-in-progress: true
+  group: morpheus-security-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   dependency-check:

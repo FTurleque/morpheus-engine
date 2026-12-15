@@ -8,6 +8,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib\Get-SurefireTotals.ps1')
 $ProgressPreference = 'SilentlyContinue'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -101,29 +102,11 @@ function Invoke-LoggedStage {
     $script:Results[$Name] = ('PASS ({0:n1}s)' -f $elapsed.TotalSeconds)
 }
 
-function Get-SurefireTotals([string]$Root) {
-    $totals = [ordered]@{ Tests = 0; Failures = 0; Errors = 0; Skipped = 0; Suites = 0 }
-    $reports = @(Get-ChildItem -Path $Root -Recurse -File -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match '[\\/]target[\\/]surefire-reports[\\/]' })
-    foreach ($report in $reports) {
-        [xml]$document = Get-Content -LiteralPath $report.FullName -Raw
-        $suite = $document.testsuite
-        if ($null -eq $suite) { continue }
-        $totals.Tests += [int]$suite.tests
-        $totals.Failures += [int]$suite.failures
-        $totals.Errors += [int]$suite.errors
-        $totals.Skipped += [int]$suite.skipped
-        $totals.Suites++
-    }
-    return [pscustomobject]$totals
-}
-
 # A test that an operating-system condition disables is recorded by JUnit with this reason. It is the only skip this
 # validator accepts: any other one -- a disabled test, an assumption that stopped holding -- is named and refused.
 function Get-UnexplainedSkips([string]$Root) {
     $unexplained = New-Object System.Collections.Generic.List[string]
-    $reports = @(Get-ChildItem -Path $Root -Recurse -File -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match '[\\/]target[\\/]surefire-reports[\\/]' })
+    $reports = @(Get-SurefireReportFiles -Root $Root)
     foreach ($report in $reports) {
         [xml]$document = Get-Content -LiteralPath $report.FullName -Raw
         foreach ($case in @($document.SelectNodes('//testcase[skipped]'))) {
@@ -477,7 +460,7 @@ try {
     # provider-plugin contract failed here for that reason alone. Every other validator uses verify.
     Invoke-LoggedStage -Name 'Full Maven reactor' -FilePath $mvnw -Arguments @('clean', 'verify') -LogName '01-full-reactor.log'
     $script:FullTestSummary = Get-SurefireTotals $repo
-    $script:ArchitectureTestSummary = Get-SurefireTotals (Join-Path $repo 'morpheus-architecture-tests')
+    $script:ArchitectureTestSummary = Get-SurefireTotals -Root $repo -Module 'morpheus-architecture-tests'
     if ($script:FullTestSummary.Failures -ne 0 -or $script:FullTestSummary.Errors -ne 0) {
         throw 'Full Maven reactor contains failures/errors'
     }

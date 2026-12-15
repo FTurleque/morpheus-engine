@@ -37,6 +37,12 @@ final class CoverageQualificationVerifier {
             "morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/CoverageQualityGateTest.java";
     private static final String AGGREGATE_GATE =
             "morpheus-coverage-report/src/test/java/com/morpheus/coverage/AggregateCoverageGateTest.java";
+    static final String BORROWED_GATE =
+            "morpheus-coverage-report/src/test/java/com/morpheus/coverage/BorrowedCoverageGateTest.java";
+    static final String BORROWED_SCALE = "borrowed";
+    static final String BORROWED_SCOPE = "borrowed-credit";
+    static final String BORROWED_LINES_CONSTANT = "QUALIFIED_BORROWED_LINES";
+    static final String BORROWED_BRANCHES_CONSTANT = "QUALIFIED_BORROWED_BRANCHES";
     static final List<String> PLATFORMS = List.of("Linux", "Windows");
     private static final int MINIMUM_RUNS_PER_PLATFORM = 2;
     private static final double RATIO_PRECISION = 1.0e-9d;
@@ -87,6 +93,10 @@ final class CoverageQualificationVerifier {
     record Entry(Scale scale, String platform, String run, String commit, String file) {
     }
 
+    /** A row of the manifest that keeps a summary of the borrowed credit, a quantity that is not a coverage scale. */
+    record BorrowedEntry(String platform, String run, String commit, String file) {
+    }
+
     private record Summary(Entry entry, Map<String, String> values) {
         private double ratio(String key) {
             return Double.parseDouble(values.get(key));
@@ -115,6 +125,7 @@ final class CoverageQualificationVerifier {
         }
         List<Entry> entries = readManifest(directory);
         Set<String> listed = new LinkedHashSet<>();
+        readBorrowedManifest(directory).forEach(entry -> listed.add(entry.file()));
         Map<Scale, List<Summary>> summaries = new LinkedHashMap<>();
         for (Entry entry : entries) {
             listed.add(entry.file());
@@ -149,6 +160,87 @@ final class CoverageQualificationVerifier {
         }
         problems.addAll(headsAcrossScales(entries));
         return problems;
+    }
+
+    /**
+     * The borrowed credit is qualified on summaries kept beside those of the two scales, at the same head: the
+     * constants of {@code BorrowedCoverageGateTest} equal the highest kept total of lines and of branches, both
+     * platforms are kept at least twice, one head and one population are shared, and every summary is a summary of
+     * the borrowed credit. The maximum is not judged here: it is the gate's, and it only falls.
+     */
+    static List<String> verifyBorrowed(Path directory, long qualifiedLines, long qualifiedBranches)
+            throws IOException {
+        List<String> problems = new ArrayList<>();
+        List<BorrowedEntry> entries = readBorrowedManifest(directory);
+        if (entries.isEmpty()) {
+            problems.add("the borrowed credit rests on nothing a build can read: " + MANIFEST + " keeps no '"
+                    + BORROWED_SCALE + "' summary");
+            return problems;
+        }
+        for (String platform : PLATFORMS) {
+            long runs = entries.stream().filter(entry -> entry.platform().equals(platform)).count();
+            if (runs == 0) {
+                problems.add(BORROWED_SCALE + " lacks a summary from " + platform);
+            } else if (runs < MINIMUM_RUNS_PER_PLATFORM) {
+                problems.add(BORROWED_SCALE + " holds " + runs + " run(s) on " + platform
+                        + "; a qualification needs at least " + MINIMUM_RUNS_PER_PLATFORM);
+            }
+        }
+        Set<String> commits = new LinkedHashSet<>();
+        entries.forEach(entry -> commits.add(entry.commit()));
+        if (commits.size() > 1) {
+            problems.add(BORROWED_SCALE + " mixes commits " + String.join(" and ", commits));
+        }
+        Set<String> scaleHeads = new LinkedHashSet<>();
+        readManifest(directory).forEach(entry -> scaleHeads.add(entry.commit()));
+        if (commits.size() == 1 && scaleHeads.size() == 1 && !scaleHeads.equals(commits)) {
+            problems.add(BORROWED_SCALE + " is qualified at " + commits.iterator().next() + " but the scales are at "
+                    + scaleHeads.iterator().next() + "; requalify the three quantities at one head");
+        }
+        List<Long> lines = new ArrayList<>();
+        List<Long> branches = new ArrayList<>();
+        Set<String> populations = new LinkedHashSet<>();
+        for (BorrowedEntry entry : entries) {
+            Path path = directory.resolve(entry.file());
+            if (!Files.isRegularFile(path)) {
+                problems.add(entry.file() + " is listed in " + MANIFEST + " but absent");
+                continue;
+            }
+            String opening = firstLine(path);
+            if (!opening.equals("coverageScope=" + BORROWED_SCOPE)) {
+                problems.add(entry.file() + " is kept as " + BORROWED_SCALE + " evidence but begins with '" + opening
+                        + "'");
+                continue;
+            }
+            Map<String, String> values = parseSummary(path);
+            List<String> missing = Stream.of("borrowedLines", "borrowedBranches", "populationModules")
+                    .filter(key -> !values.containsKey(key)).toList();
+            if (!missing.isEmpty()) {
+                problems.add(entry.file() + " is incomplete: it lacks " + String.join(", ", missing));
+                continue;
+            }
+            lines.add(Long.parseLong(values.get("borrowedLines")));
+            branches.add(Long.parseLong(values.get("borrowedBranches")));
+            populations.add(values.get("populationModules"));
+        }
+        if (populations.size() > 1) {
+            problems.add(BORROWED_SCALE + " mixes populations: populationModules " + String.join(" versus ", populations));
+        }
+        compareBorrowed(problems, BORROWED_LINES_CONSTANT, qualifiedLines, lines, "lines");
+        compareBorrowed(problems, BORROWED_BRANCHES_CONSTANT, qualifiedBranches, branches, "branches");
+        return problems;
+    }
+
+    private static void compareBorrowed(List<String> problems, String constant, long qualified, List<Long> kept,
+            String counter) {
+        if (kept.isEmpty()) {
+            return;
+        }
+        long highest = kept.stream().mapToLong(Long::longValue).max().orElseThrow();
+        if (qualified != highest) {
+            problems.add(constant + " is " + qualified + " but the highest kept measurement of borrowed " + counter
+                    + " is " + highest + ", the maximum of both platforms");
+        }
     }
 
     /**
@@ -452,14 +544,36 @@ final class CoverageQualificationVerifier {
         return problems;
     }
 
-    static List<Entry> readManifest(Path directory) throws IOException {
+    /** The borrowed rows of the manifest: the quantity is kept beside the two scales and is not one of them. */
+    static List<BorrowedEntry> readBorrowedManifest(Path directory) throws IOException {
+        List<BorrowedEntry> entries = new ArrayList<>();
+        for (String[] cells : manifestRows(directory)) {
+            if (cells[0].equals(BORROWED_SCALE)) {
+                entries.add(new BorrowedEntry(cells[1], cells[2], cells[3], cells[4]));
+            }
+        }
+        return entries;
+    }
+
+    private static List<String[]> manifestRows(Path directory) throws IOException {
         List<String> lines = Files.readAllLines(directory.resolve(MANIFEST)).stream().map(String::strip)
                 .filter(line -> !line.isEmpty()).toList();
         assertEquals(MANIFEST_HEADER, lines.get(0), MANIFEST + " must open with its header");
-        List<Entry> entries = new ArrayList<>();
+        List<String[]> rows = new ArrayList<>();
         for (String line : lines.subList(1, lines.size())) {
             String[] cells = line.split("\t", -1);
             assertEquals(5, cells.length, MANIFEST + " row must have five columns: " + line);
+            rows.add(cells);
+        }
+        return rows;
+    }
+
+    static List<Entry> readManifest(Path directory) throws IOException {
+        List<Entry> entries = new ArrayList<>();
+        for (String[] cells : manifestRows(directory)) {
+            if (cells[0].equals(BORROWED_SCALE)) {
+                continue;
+            }
             Scale scale = Stream.of(Scale.values()).filter(candidate -> candidate.name.equals(cells[0])).findFirst()
                     .orElseThrow(() -> new AssertionError(MANIFEST + " names an unknown scale: " + cells[0]));
             entries.add(new Entry(scale, cells[1], cells[2], cells[3], cells[4]));
