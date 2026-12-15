@@ -1,6 +1,6 @@
 # Bornes avant authentification du serveur remote (`remote-pre-authentication-bounds`)
 
-Spec de référence : [`openspec/changes/close-a-remote-connection-that-stalls-before-authentication/specs/remote-pre-authentication-bounds/spec.md`](../../../openspec/changes/close-a-remote-connection-that-stalls-before-authentication/specs/remote-pre-authentication-bounds/spec.md)
+Spec de référence : [`openspec/specs/remote-pre-authentication-bounds/spec.md`](../../../openspec/specs/remote-pre-authentication-bounds/spec.md)
 (changement non archivé) · décision : [ADR-0170](../../architecture/adr/SEC-0170-the-remote-server-bounds-a-connection-before-and-after-its-request.md), proposée.
 
 ## Objet et périmètre

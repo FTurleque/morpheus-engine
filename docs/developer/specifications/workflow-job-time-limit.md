@@ -1,6 +1,6 @@
 # Limite de durée de chaque job de workflow (`workflow-job-time-limit`)
 
-Spec de référence : delta [`openspec/changes/bound-every-workflow-job-in-time/specs/workflow-job-time-limit/spec.md`](../../../openspec/changes/bound-every-workflow-job-in-time/specs/workflow-job-time-limit/spec.md), consolidé dans `openspec/specs/` à l'archivage
+Spec de référence : [`openspec/specs/workflow-job-time-limit/spec.md`](../../../openspec/specs/workflow-job-time-limit/spec.md), consolidé dans `openspec/specs/` à l'archivage
 · Changement : `bound-every-workflow-job-in-time`.
 
 ## Objet et périmètre

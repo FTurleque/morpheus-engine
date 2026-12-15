@@ -145,7 +145,7 @@ Sans objet : des tests ajoutés. Une requalification se revient en restaurant l'
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| couverture propre relevée | après les tests | rapport propre du module, `CoverageQualityGateTest#everyModuleOfThePopulationHoldsItsOwnFloor` | à mesurer |
+| couverture propre relevée | après les tests | rapport propre du module, `CoverageQualityGateTest#everyModuleOfThePopulationHoldsItsOwnFloor` | `e9f6ea9f`, plus basse mesure : 89,91 % des lignes, 78,41 % des branches |
 | seuil dans sa fenêtre | après requalification | `CoverageQualificationEvidenceTest` | existant |
 | crédit emprunté sous son maximum | après les tests | `BorrowedCoverageGateTest` | existant |
 | refus asserté par message | chaque test d'échec | `RefusalTestEvidenceArchitectureTest` | existant |
