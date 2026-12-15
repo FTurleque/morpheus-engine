@@ -26,9 +26,10 @@
   `*PersistenceParityTest` existants (module d'architecture) restent verts et ne reçoivent aucun cas nouveau : la
   preuve propre du store est écrite dans son module.
   _Constaté (2026-12-15) : `SqliteRequirementVersionRefusalTest` (4 refus d'écriture, état relu), à côté des tests de cycle de vie, de vues sauvegardées, d'état de composition et de versions de spécification du module_
-- [ ] 3.3 Poursuivre dans l'ordre du tableau de 2.1 tant que la marge des branches reste la plus serrée — vérification :
+- [x] 3.3 Poursuivre dans l'ordre du tableau de 2.1 tant que la marge des branches reste la plus serrée — vérification :
   `./mvnw test -pl morpheus-store-sqlite` vert ; aucun test ajouté sous `morpheus-architecture-tests` (il ferait monter
   le crédit emprunté).
+  _Constaté (2026-12-15) : aucun test ajouté sous `morpheus-architecture-tests` pour le store ; `./mvnw clean verify` sous Windows à `ef068c34` : BUILD SUCCESS, `documentationDrift=0`, `architectureViolations=0`_
 - [x] 3.4 Si un test révèle un défaut du store, ne pas le corriger ici : ouvrir un changement dédié avec son test de
   reproduction — vérification : aucune source principale modifiée par ce changement (`git diff --stat`).
 
@@ -63,8 +64,9 @@
 - [x] 5.2 Matrice de design.md (Stratégie de vérification) complétée par les tests écrits et les mesures — vérification :
   chaque ligne nomme sa preuve.
   _Constaté (2026-12-15) : matrice de `design.md` portant la mesure de `e9f6ea9f`_
-- [ ] 5.3 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests` — vérification : 0 échec,
+- [x] 5.3 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests` — vérification : 0 échec,
   `target/enforcement-verdict.txt` sans violation.
+  _Constaté (2026-12-15) : `./mvnw clean verify` sous Windows à `ef068c34` : BUILD SUCCESS, `documentationDrift=0`, `architectureViolations=0`_
 
 ## Workflow follow-up
 

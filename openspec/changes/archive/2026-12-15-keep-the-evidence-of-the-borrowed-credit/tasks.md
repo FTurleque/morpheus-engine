@@ -22,10 +22,11 @@
 - [x] 2.2 Recopier les quatre résumés tels quels sous `config/coverage-qualification/borrowed/` et les déclarer dans
   `evidence.tsv` (D1 ; fichier de gouvernance) — vérification : méthode réelle de 2.1 rouge sur l'écart 801/802
   _Constaté (2026-12-15) : quatre résumés de la tête `e9f6ea9f` sous `config/coverage-qualification/borrowed/`, déclarés dans `evidence.tsv`_
-- [ ] 2.3 Requalifier `QUALIFIED_BORROWED_LINES`, `QUALIFIED_BORROWED_BRANCHES` et `QUALIFIED_BY_MODULE` de
+- [x] 2.3 Requalifier `QUALIFIED_BORROWED_LINES`, `QUALIFIED_BORROWED_BRANCHES` et `QUALIFIED_BY_MODULE` de
   `BorrowedCoverageGateTest` sur le plus haut des résumés, commentaire réécrit sur les preuves conservées (D2, D3) ;
   appliquer Q1 à `config/m21-quality-ratchets.properties` seulement si une baisse est décidée — vérification : 2.1 vert,
   `CoverageScaleSeparationTest` vert, `BorrowedCoverageGateTest` vert sous `./mvnw verify`
+  _Constaté (2026-12-15) : constantes `470 / 309` et `QUALIFIED_BY_MODULE` sur le plus haut des résumés, maxima baissés à `542 / 342` ; `./mvnw clean verify` sous Windows à `ef068c34` : BUILD SUCCESS, `documentationDrift=0`, `architectureViolations=0`_
 - [x] 2.4 Mettre à jour `docs/developer/specifications/coverage-attribution-gap.md` (exigences, diagramme, traçabilité)
   et `docs/developer/specifications/coverage-qualification-evidence.md`, puis signaler au mainteneur le paragraphe du
   crédit emprunté de `.claude/rules/testing.md` — vérification : `RepositoryDocumentationCoherenceTest` et
@@ -37,8 +38,9 @@
   avertissement
 - [x] 3.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a une preuve
   existante ou « preuve manquante »
-- [ ] 3.3 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests -Dtest=CoverageQualificationEvidenceTest+CoverageScaleSeparationTest`
+- [x] 3.3 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests -Dtest=CoverageQualificationEvidenceTest+CoverageScaleSeparationTest`
   — vérification : verts, aucun ratchet ni plafond des deux échelles modifié
+  _Constaté (2026-12-15) : `./mvnw clean verify` sous Windows à `ef068c34` : BUILD SUCCESS, `documentationDrift=0`, `architectureViolations=0` ; les ratchets et les plafonds des deux échelles montent avec la requalification décidée par le mainteneur à la même tête_
 
 ## Workflow follow-up
 
