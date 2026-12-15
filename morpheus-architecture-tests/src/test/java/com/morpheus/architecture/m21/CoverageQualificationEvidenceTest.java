@@ -11,6 +11,9 @@ import static com.morpheus.architecture.m21.CoverageQualificationVerifier.PER_MO
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.PLATFORMS;
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.RATCHETS;
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.verifyBorrowed;
+import static com.morpheus.architecture.m21.CoverageQualificationVerifier.BORROWED_BRANCHES_CONSTANT;
+import static com.morpheus.architecture.m21.CoverageQualificationVerifier.BORROWED_GATE;
+import static com.morpheus.architecture.m21.CoverageQualificationVerifier.BORROWED_LINES_CONSTANT;
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.floorWindows;
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.loadProperties;
 import static com.morpheus.architecture.m21.CoverageQualificationVerifier.margins;
@@ -71,6 +74,17 @@ class CoverageQualificationEvidenceTest {
         Path root = RepositoryRoot.locate();
         List<String> problems = verify(root.resolve(EVIDENCE_DIRECTORY), readCaps(root));
         assertTrue(problems.isEmpty(), () -> "the coverage caps do not rest on kept evidence:\n  "
+                + String.join("\n  ", problems));
+    }
+
+    @Test
+    void theBorrowedCreditIsQualifiedOnKeptEvidenceAtTheHeadOfBothScales() throws IOException {
+        Path root = RepositoryRoot.locate();
+        String gate = Files.readString(root.resolve(BORROWED_GATE));
+        List<String> problems = verifyBorrowed(root.resolve(EVIDENCE_DIRECTORY),
+                longConstant(gate, BORROWED_GATE, BORROWED_LINES_CONSTANT),
+                longConstant(gate, BORROWED_GATE, BORROWED_BRANCHES_CONSTANT));
+        assertTrue(problems.isEmpty(), () -> "the borrowed credit does not rest on kept evidence:\n  "
                 + String.join("\n  ", problems));
     }
 
@@ -711,5 +725,11 @@ class CoverageQualificationEvidenceTest {
         Matcher matcher = Pattern.compile("private static final double " + name + " = ([0-9.]+)d;").matcher(source);
         assertTrue(matcher.find(), () -> gate + " must declare " + name + " as a private static final double literal");
         return Double.parseDouble(matcher.group(1));
+    }
+
+    private static long longConstant(String source, String gate, String name) {
+        Matcher matcher = Pattern.compile("private static final long " + name + " = ([0-9]+)L;").matcher(source);
+        assertTrue(matcher.find(), () -> gate + " must declare " + name + " as a private static final long literal");
+        return Long.parseLong(matcher.group(1));
     }
 }

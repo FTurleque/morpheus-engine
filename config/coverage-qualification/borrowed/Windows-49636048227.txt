@@ -1,0 +1,28 @@
+coverageScope=borrowed-credit
+borrowedSource=jacoco-report-aggregate minus each module's own target/site/jacoco
+populationModules=16
+population=morpheus-api,morpheus-application,morpheus-cli,morpheus-domain,morpheus-integration-minos,morpheus-integration-nexus,morpheus-mcp,morpheus-mcp-transport,morpheus-provider-markdown,morpheus-provider-openspec,morpheus-provider-reference,morpheus-provider-sdk,morpheus-provider-synthetic,morpheus-provider-testkit,morpheus-store-memory,morpheus-store-sqlite
+borrowedLines=469
+borrowedBranches=308
+borrowedLineCreditMaximum=873
+borrowedBranchCreditMaximum=413
+qualifiedBorrowedLines=801
+qualifiedBorrowedBranches=380
+whollyBorrowedClasses=1
+module.morpheus-api=lines=4225;branches=1385;ownLines=3993;aggregateLines=4010;borrowedLines=17;ownBranches=1165;aggregateBranches=1186;borrowedBranches=21
+module.morpheus-application=lines=11268;branches=4045;ownLines=10436;aggregateLines=10607;borrowedLines=171;ownBranches=3111;aggregateBranches=3244;borrowedBranches=133
+module.morpheus-cli=lines=2994;branches=1113;ownLines=2702;aggregateLines=2702;borrowedLines=0;ownBranches=901;aggregateBranches=902;borrowedBranches=1
+module.morpheus-domain=lines=1110;branches=415;ownLines=1051;aggregateLines=1095;borrowedLines=44;ownBranches=352;aggregateBranches=368;borrowedBranches=16
+module.morpheus-integration-minos=lines=209;branches=71;ownLines=192;aggregateLines=192;borrowedLines=0;ownBranches=50;aggregateBranches=50;borrowedBranches=0
+module.morpheus-integration-nexus=lines=183;branches=33;ownLines=162;aggregateLines=162;borrowedLines=0;ownBranches=23;aggregateBranches=23;borrowedBranches=0
+module.morpheus-mcp=lines=1580;branches=237;ownLines=1443;aggregateLines=1443;borrowedLines=0;ownBranches=177;aggregateBranches=177;borrowedBranches=0
+module.morpheus-mcp-transport=lines=834;branches=330;ownLines=771;aggregateLines=776;borrowedLines=5;ownBranches=263;aggregateBranches=266;borrowedBranches=3
+module.morpheus-provider-markdown=lines=369;branches=108;ownLines=345;aggregateLines=345;borrowedLines=0;ownBranches=81;aggregateBranches=81;borrowedBranches=0
+module.morpheus-provider-openspec=lines=1109;branches=473;ownLines=1046;aggregateLines=1049;borrowedLines=3;ownBranches=418;aggregateBranches=426;borrowedBranches=8
+module.morpheus-provider-reference=lines=70;branches=10;ownLines=62;aggregateLines=62;borrowedLines=0;ownBranches=6;aggregateBranches=6;borrowedBranches=0
+module.morpheus-provider-sdk=lines=913;branches=302;ownLines=791;aggregateLines=792;borrowedLines=1;ownBranches=234;aggregateBranches=234;borrowedBranches=0
+module.morpheus-provider-synthetic=lines=600;branches=241;ownLines=561;aggregateLines=566;borrowedLines=5;ownBranches=206;aggregateBranches=210;borrowedBranches=4
+module.morpheus-provider-testkit=lines=63;branches=32;ownLines=51;aggregateLines=51;borrowedLines=0;ownBranches=22;aggregateBranches=22;borrowedBranches=0
+module.morpheus-store-memory=lines=752;branches=278;ownLines=563;aggregateLines=696;borrowedLines=133;ownBranches=152;aggregateBranches=222;borrowedBranches=70
+module.morpheus-store-sqlite=lines=3984;branches=1223;ownLines=3587;aggregateLines=3677;borrowedLines=90;ownBranches=961;aggregateBranches=1013;borrowedBranches=52
+whollyBorrowed=morpheus-application com.morpheus.application.operability.LocalOperationalRuntime

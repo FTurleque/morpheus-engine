@@ -157,21 +157,19 @@ flowchart LR
 3. **« The evidence is retrievable for both platforms ».** `[EXISTANT VÉRIFIÉ]` Le pas d'envoi de `ci.yml` liste le fichier
    mais déclare `if-no-files-found: warn` : l'absence du fichier n'échoue pas le job. Aucune règle de la suite ne lit ce
    pas. Preuve manquante pour « chaque plateforme contient la preuve ».
-4. **Qualification du maximum non conservée dans `config/coverage-qualification/`.** `[EXISTANT VÉRIFIÉ]` Les résumés que
-   conserve ce dossier sont ceux des deux échelles de couverture ; la mesure qualifiée du crédit emprunté ne vit que dans des
-   constantes et un commentaire du test. La spec (R6) demande qu'elle soit « cited with its commit and runs where the gate
-   holds it », ce qui est vrai ; aucun test ne compare le commentaire aux constantes.
+4. **Qualification du maximum conservée dans `config/coverage-qualification/`.** `[EXISTANT VÉRIFIÉ]` Le dossier garde, à côté
+   des deux échelles, les résumés `borrowed/` de la tête qualifiée, déclarés dans `evidence.tsv` ; la méthode
+   `CoverageQualificationEvidenceTest#theBorrowedCreditIsQualifiedOnKeptEvidenceAtTheHeadOfBothScales` exige que
+   `QUALIFIED_BORROWED_LINES` et `QUALIFIED_BORROWED_BRANCHES` égalent le plus haut total conservé.
 5. **Même comparaison de péremption, troisième copie.** Voir [`gate-verdict-currency.md`](gate-verdict-currency.md), Écart 2.
 6. **« Reducing the credit moves no coverage threshold ».** Le scénario décrit un effet sur un changement (des tests
    ajoutés font baisser le crédit, les quatre ratchets et les deux plafonds restent). Aucun test ne compare avant et
    après ; la propriété tient parce que le gate ne lit ni n'écrit ces clés (R7). Preuve indirecte.
 
-7. **Preuve réelle du crédit emprunté non conservée.** `[EXISTANT VÉRIFIÉ]` Les artefacts `m21-integrity-<OS>` des runs
-   `42306627340` et `42311778667` ont expiré (l'API des artefacts n'en liste plus aucun) ; les constantes 801 / 380 de
-   `BorrowedCoverageGateTest` restent donc qualifiées sur une mesure qu'aucun fichier du dépôt ne porte, et la méthode de
-   jugement du dépôt réel n'est pas écrite : elle serait rouge faute de preuve, et la fabriquer serait une fausse mesure. La
-   requalification des trois grandeurs à une tête nouvelle exige deux runs par plateforme sur un commit poussé ; le maximum
-   du crédit reste à sa valeur tant que la nouvelle mesure le tient dans sa fenêtre.
+7. **Preuve réelle du crédit emprunté conservée.** `[EXISTANT VÉRIFIÉ]` Les quatre résumés `m21-borrowed-coverage-summary.txt` de la
+   tête qualifiée (deux runs par plateforme, un seul commit, `populationModules=16`) sont versionnés sous
+   `config/coverage-qualification/borrowed/`. La requalification des trois grandeurs se fait à une seule tête ; le maximum du
+   crédit ne fait que baisser, dans la fenêtre que le gate fixe au-dessus de la mesure qualifiée.
 
 ## Traçabilité
 
@@ -192,7 +190,7 @@ Archive : `2026-10-30-shrink-the-coverage-a-module-borrows-from-its-neighbours`.
 | R6 | A maximum one platform cannot meet is refused | idem | `#aMaximumUnderTheQualifiedMeasurementOrRaisedPastItsMarginIsRefused` (message `needs a new measurement on both platforms`) |
 | R7 | The separation is enforced on the three gates | organigramme 2 | `CoverageScaleSeparationTest#theBorrowedCreditGateReadsNoCoverageKeyAndNeitherCoverageGateReadsIt` |
 | R7 | Reducing the credit moves no coverage threshold | idem | propriété indirecte (Écart 6) ; `CoverageScaleSeparationTest#theRatchetConfigurationDeclaresBothScalesAndNoSharedCoverageKey` |
-| R8 | The borrowed evidence outlives the workflow artifact | diagramme « Preuve conservée » | `CoverageQualificationEvidenceTest#aBorrowedQualificationAtTheHeadOfBothScalesAndOnItsHighestMeasurementIsAccepted` (jeu fabriqué) ; dépôt réel : **preuve manquante** (Écart 7) |
+| R8 | The borrowed evidence outlives the workflow artifact | diagramme « Preuve conservée » | `CoverageQualificationEvidenceTest#aBorrowedQualificationAtTheHeadOfBothScalesAndOnItsHighestMeasurementIsAccepted` (jeu fabriqué) ; dépôt réel : `#theBorrowedCreditIsQualifiedOnKeptEvidenceAtTheHeadOfBothScales` |
 | R8 | Borrowed evidence at another head is refused | idem | `#borrowedEvidenceAtAnotherHeadThanTheScalesIsRefusedAndNamesBothHeads` |
 | R8 | A coverage summary filed as borrowed evidence is refused | idem | `#aCoverageSummaryKeptAsBorrowedEvidenceIsRefusedAndNamesTheFile` |
 | R8 | Incomplete borrowed evidence is refused | idem | `#borrowedEvidenceThatLacksATotalOrAPlatformOrIsAbsentIsRefused`, `#twoPopulationsOfTheBorrowedCreditAreRefused` |
