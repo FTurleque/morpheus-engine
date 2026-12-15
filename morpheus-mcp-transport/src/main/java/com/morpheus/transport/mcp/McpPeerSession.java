@@ -161,14 +161,21 @@ public final class McpPeerSession implements AutoCloseable {
     @Override
     public void close() {
         if (!closed.compareAndSet(false, true)) return;
-        deadline.close();
         try {
+            deadline.close();
             client.closeGracefully();
         } catch (RuntimeException shutdownFailure) {
             // Closing an optional external process must not mask the primary result.
             observers.shutdownFailures().accept(shutdownFailure);
         } finally {
+            releaseTheCopyAndThePlace();
+        }
+    }
+
+    private void releaseTheCopyAndThePlace() {
+        try {
             observers.deleteStagedCounting(stagedJar);
+        } finally {
             place.close();
         }
     }
