@@ -25,6 +25,7 @@ public final class MorpheusInternalCapability {
     static final String HEADER = "X-Morpheus-Internal-Capability";
     static final String LOCAL_HEADER = "X-Morpheus-Local-Capability";
     private static final int TOKEN_BYTES = 32;
+    private static final SecureRandom RANDOM = new SecureRandom();
     private static final Set<String> LOCAL_PROBES = Set.of("health", "readiness");
 
     private enum Purpose {
@@ -64,7 +65,7 @@ public final class MorpheusInternalCapability {
 
     private static MorpheusInternalCapability generate(Purpose purpose) {
         byte[] random = new byte[TOKEN_BYTES];
-        new SecureRandom().nextBytes(random);
+        RANDOM.nextBytes(random);
         try {
             return new MorpheusInternalCapability(
                     purpose, Base64.getUrlEncoder().withoutPadding().encodeToString(random));
