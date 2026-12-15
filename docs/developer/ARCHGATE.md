@@ -81,7 +81,7 @@ il ne voit aucune section et ne signale rien. La borne est tenue par `AdrBriefin
 | [ADR-0065](../architecture/adr/ARCH-0065-jdk-httpserver-local-api.md) | `no-server-framework-dependency`, `portable-image-adds-jdk-httpserver` |
 | [ADR-0084](../architecture/adr/ARCH-0084-provider-neutral-multi-provider-composition.md) | `no-implicit-precedence-selection` |
 | [ADR-0088](../architecture/adr/GEN-0088-product-release-installation-and-persistent-data-separation.md) | `path-task-is-opt-in` |
-| [ADR-0113](../architecture/adr/SEC-0113-the-remote-server-records-who-was-authorized-to-do-what.md) | `operator-guide-names-the-journal-refusal` |
+| [ADR-0172](../architecture/adr/SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md) | `operator-guide-names-the-journal-refusal`, `operator-guide-names-both-journal-files` |
 | [ADR-0123](../architecture/adr/ARCH-0123-vues-compactes-et-json-canonique.md) | `inner-layers-have-no-jackson` |
 | [ADR-0125](../architecture/adr/DATA-0125-detection-de-changement-des-sources.md) | `sync-freshness-reads-no-clock`, `sync-state-has-no-blind-upsert` |
 | [ADR-0127](../architecture/adr/GEN-0127-un-launcher-natif-unique.md) | `portable-image-checks-launcher-classes` |
