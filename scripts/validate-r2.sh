@@ -24,14 +24,21 @@ fi
 
 morpheus_python - "$REPO" "$VERSION" <<'PY'
 import pathlib
+import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 root = pathlib.Path(sys.argv[1])
 version = sys.argv[2]
-poms = sorted(path for path in root.rglob('pom.xml') if 'target' not in path.parts)
-# The root POM plus one per declared module. A literal here counted the reactor of the milestone that wrote
-# this check, so every module added afterwards made the gate refuse a repository that was perfectly correct.
-expected = 1 + (root / 'pom.xml').read_text(encoding='utf-8').count('<module>')
+namespace = '{http://maven.apache.org/POM/4.0.0}'
+declared = [node.text.strip() for node in ET.parse(root / 'pom.xml').getroot().findall(f'{namespace}modules/{namespace}module')
+            if node.text and node.text.strip()]
+# The root POM plus one per declared module. A literal here counted the reactor of the release that wrote this
+# check; the POMs present are those Git lists, never a walk over the tree, which counted every copy of the repository.
+expected = 1 + len(declared)
+listed = subprocess.run(['git', '-C', str(root), 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '*pom.xml'],
+                        capture_output=True, text=True, check=True).stdout.split('\0')
+poms = sorted(root / path for path in listed if path and pathlib.PurePosixPath(path).name == 'pom.xml')
 if len(poms) != expected:
     raise SystemExit(f'Unexpected Maven reactor POM count: {len(poms)}, expected {expected}')
 for pom in poms:

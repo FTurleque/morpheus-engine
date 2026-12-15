@@ -46,30 +46,9 @@ printf '%s\n' "M21 diff base: $BASE_REF"
 git diff --check "$BASE_REF...HEAD"
 ./mvnw clean verify
 
-read -r WRITTEN GENERATED FAILURES ERRORS ARCH_TESTS < <(morpheus_python - "$REPO" <<'PY'
-import pathlib
-import re
-import sys
-import xml.etree.ElementTree as ET
-root = pathlib.Path(sys.argv[1])
-# Surefire names each invocation of a test factory, of a parameterised or of a repeated test `method()[N]`; a declared
-# test method keeps its bare name. The two counts are of one total: every execution is one or the other.
-GENERATED = re.compile(r'\[[0-9]+\]$')
-
-def totals(base):
-    tests = generated = failures = errors = 0
-    for report in base.rglob('target/surefire-reports/TEST-*.xml'):
-        suite = ET.parse(report).getroot()
-        tests += int(suite.attrib.get('tests', 0))
-        generated += sum(1 for case in suite.iter('testcase') if GENERATED.search(case.attrib.get('name', '')))
-        failures += int(suite.attrib.get('failures', 0))
-        errors += int(suite.attrib.get('errors', 0))
-    return tests - generated, generated, failures, errors
-all_tests = totals(root)
-arch = totals(root / 'morpheus-architecture-tests')
-print(all_tests[0], all_tests[1], all_tests[2], all_tests[3], arch[0])
-PY
-)
+. "$SCRIPT_DIR/lib/surefire-totals.sh"
+read -r WRITTEN GENERATED FAILURES ERRORS SKIPPED _ < <(surefire_totals "$REPO")
+read -r ARCH_TESTS _ _ _ _ _ < <(surefire_totals "$REPO" morpheus-architecture-tests)
 TESTS=$((WRITTEN + GENERATED))
 if (( FAILURES != 0 || ERRORS != 0 )); then
   echo "Surefire failures=$FAILURES errors=$ERRORS" >&2
@@ -79,7 +58,7 @@ if (( WRITTEN < TESTS_MINIMUM )); then
   echo "M21 test baseline regression: $WRITTEN < $TESTS_MINIMUM written executions (testsMinimum in $RATCHETS)" >&2
   exit 1
 fi
-printf '%s\n' "Tests: PASS ($WRITTEN written, baseline >= $TESTS_MINIMUM)"
+printf '%s\n' "Tests: PASS ($WRITTEN written, baseline >= $TESTS_MINIMUM, skipped=$SKIPPED)"
 if (( GENERATED < GENERATED_TESTS_MINIMUM )); then
   echo "M21 generated test baseline regression: $GENERATED < $GENERATED_TESTS_MINIMUM generated executions (generatedTestsMinimum in $RATCHETS)" >&2
   exit 1
@@ -227,6 +206,7 @@ version=$VERSION
 tests=$TESTS
 writtenTests=$WRITTEN
 generatedTests=$GENERATED
+skippedTests=$SKIPPED
 architectureTests=$ARCH_TESTS
 coverageScope=aggregate
 lineCoverage=$LINE_RATIO

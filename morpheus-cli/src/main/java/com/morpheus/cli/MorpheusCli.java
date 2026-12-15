@@ -1,6 +1,7 @@
 package com.morpheus.cli;
 
 import com.morpheus.application.operability.LocalOperationalRuntime;
+import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.product.ProductMetadata;
 import com.morpheus.cli.command.CliCommandRun;
 import com.morpheus.cli.command.CliExitCode;
@@ -11,6 +12,7 @@ import java.io.FileOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
 
 /**
@@ -18,7 +20,10 @@ import java.util.Properties;
  * directly. Its own entry point serves every command {@link MorpheusMain#run} serves.
  */
 public final class MorpheusCli {
-    MorpheusCli() {
+    private final OperationalRuntime runtime;
+
+    MorpheusCli(OperationalRuntime runtime) {
+        this.runtime = Objects.requireNonNull(runtime, "runtime");
     }
 
     public static void main(String[] args) {
@@ -37,7 +42,7 @@ public final class MorpheusCli {
             PrintStream err,
             Map<String, String> environment,
             Properties properties) {
-        return CliCommandRun.run(args, out, err, environment, properties, (tokens, run) -> {
+        return CliCommandRun.run(args, out, err, environment, properties, runtime.recorder(), (tokens, run) -> {
             if (tokens.isEmpty()) {
                 printHelp(run);
                 return CliExitCode.SUCCESS.code();

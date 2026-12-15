@@ -446,6 +446,9 @@ La requête suivante est servie normalement.
 | 5 | `IO_ERROR` | erreur d’I/O classifiée | vérifier chemins, droits, processus externe |
 | 10 | `INTERNAL_ERROR` | erreur inattendue | conserver stderr et contexte |
 
+Un échec qu'aucun refus de la commande ne prévoit sort avec le code `10` sur toutes les commandes, jamais avec `4`, qui
+reste celui d'un état refusé ; l'échec est compté dans le journal opérationnel sous `cli-internal-error`.
+
 Un code `4` peut s'accompagner d'un JSON valide : `policy evaluate` et `policy dry-run` rendent `4` sur une décision `BLOCK` ou `UNKNOWN` (`0` sur `PASS` et `WARN`) et impriment toujours la décision.
 
 `2` est réservé à un appel mal formé. Un refus qui porte sur l'état rend `3` ou `4` : `3` quand un identifiant passé

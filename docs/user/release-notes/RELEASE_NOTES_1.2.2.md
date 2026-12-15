@@ -76,6 +76,18 @@ Ce qui reste propre à une commande : `server` lit aussi les options de disposit
 qui le dit (`--change is not valid for augmented-context requirement`) ; `export query` refuse `--offset` et `--limit`
 en disant qu'un export n'est jamais paginé ; `help` ne lit pas les mots qui le suivent.
 
+### CLI : un défaut interne sort avec le code 10 sur toutes les commandes
+
+Une commande qui échoue sur un défaut que rien n'avait prévu sort avec le code `10` (`INTERNAL_ERROR`), quelle que
+soit sa famille. En 1.2.1, treize familles (`acceptance-criteria`, `augmented-context`, `composition`,
+`constraints evaluate`, `lifecycle`, `external-references`, `minos-status`, `change-orchestration`, `policy`,
+`portfolio`, `product-info`, `update-check`, `provider-plugins`, `query`, `views`, `export`, `reason`) répondaient `4`
+pour un tel défaut, comme pour un refus d'état. Un refus d'état garde le code `4`. Un script qui traitait ce `4` comme
+un refus réessayable lit `10` en 1.2.2 : le défaut est à signaler, pas à rejouer.
+
+Chaque défaut rendu en `10` est aussi compté, sous le nom `cli-internal-error`, dans le journal opérationnel du
+processus (mode JSON ou fichier).
+
 ### Serveur distant : toute requête relayée a une échéance
 
 Le serveur distant attend la réponse du traitement interne 60 secondes pour une route READ et 300 secondes pour une

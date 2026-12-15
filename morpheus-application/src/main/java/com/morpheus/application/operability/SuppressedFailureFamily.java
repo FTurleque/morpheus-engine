@@ -63,7 +63,18 @@ public enum SuppressedFailureFamily {
      * The lock or the channel of a database lease could not be released or closed. The lease is reported as returned
      * while the operating system may still hold the lock: the next open of that database can be refused as busy.
      */
-    SQLITE_LEASE_RELEASE("sqlite-lease-release", OperationalEventLevel.WARNING);
+    SQLITE_LEASE_RELEASE("sqlite-lease-release", OperationalEventLevel.WARNING),
+    /**
+     * Putting a SQLite connection back in auto-commit mode failed after a transaction had committed. The mutation is
+     * durable and reported as successful; the connection was retried, replaced by its scope, or quarantined so that
+     * its next transaction is refused.
+     */
+    SQLITE_POST_COMMIT_CLEANUP("sqlite-post-commit-cleanup", OperationalEventLevel.WARNING),
+    /**
+     * A CLI command ended in a failure none of its refusals classifies and answered the internal error exit code.
+     * It is a defect of the product to report, not a refusal of the caller.
+     */
+    CLI_INTERNAL_ERROR("cli-internal-error", OperationalEventLevel.ERROR);
 
     private final String key;
     private final OperationalEventLevel level;

@@ -12,11 +12,13 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
@@ -58,6 +60,10 @@ class CliArgumentBaseArchitectureTest {
     private static final String ERROR_LINE_LITERAL = "\"MORPHEUS error [";
     private static final String ERROR_LINE_FILE = "CliErrorLine.java";
     private static final Pattern AN_ERROR_PREFIX = Pattern.compile("\"MORPHEUS [^\"\\n]*\\berror\\b");
+    private static final String COMMAND_PACKAGE_DECLARATION = "package " + CLI + ".command;";
+    private static final String CLASSIFYING_FRAME_FILE = "CliCommandRun.java";
+    private static final Pattern A_RUNTIME_CATCH =
+            Pattern.compile("catch\\s*\\([^)]*\\bRuntimeException\\b[^)]*\\)\\s*\\{");
 
     /** Methods with one of the two signatures and another purpose, by full name, with that purpose. */
     static final Map<String, String> OTHER_PURPOSES = Map.of(
@@ -118,6 +124,46 @@ class CliArgumentBaseArchitectureTest {
     }
 
     @Test
+    void noCommandClassWritesAnExitCodeInTheCatchOfARuntimeFailure() throws IOException {
+        Set<String> classifying = new TreeSet<>();
+        CliOptionParsingRefusesUnknownOptionsTest.cliSources().forEach((name, source) -> {
+            String text = Unit.of(name, source).text();
+            if (text.contains(COMMAND_PACKAGE_DECLARATION) && !name.equals(CLASSIFYING_FRAME_FILE)
+                    && runtimeCatchBodies(text).stream().anyMatch(body -> body.contains("CliExitCode."))) {
+                classifying.add(name);
+            }
+        });
+
+        assertEquals(Set.of(), classifying,
+                "a command class answers an unforeseen failure with an exit code of its own; hand it to "
+                        + "CliCommandRun.refuse, which classifies every failure once");
+    }
+
+    @Test
+    void aCatchOfARuntimeFailureThatNamesAnExitCodeIsRecognisedAndAnotherIsNot() {
+        String classifying = "final class A {\n    int a() {\n        try {\n            return 0;\n"
+                + "        } catch (IllegalArgumentException failure) {\n            return code(CliExitCode.USAGE);\n"
+                + "        } catch (RuntimeException failure) {\n            if (failure != null) {\n"
+                + "                return CliErrorLine.refuse(args, err, CliExitCode.STATE_ERROR, failure);\n            }\n"
+                + "            return 1;\n        }\n    }\n}\n";
+        String delegating = "final class B {\n    int b() {\n        try {\n            return 0;\n"
+                + "        } catch (RuntimeException failure) {\n"
+                + "            return CliCommandRun.refuse(args, err, recorder, failure);\n        }\n    }\n}\n";
+        String multi = "final class C {\n    int c() {\n        try {\n            return 0;\n"
+                + "        } catch (KnowledgeStoreException | RuntimeException failure) {\n"
+                + "            return CliExitCode.STATE_ERROR.code();\n        }\n    }\n}\n";
+
+        assertTrue(runtimeCatchBodies(Unit.of("A.java", classifying).text()).stream()
+                .anyMatch(body -> body.contains("CliExitCode.")), "a nested exit code in the body is seen");
+        assertEquals(1, runtimeCatchBodies(Unit.of("A.java", classifying).text()).size(),
+                "the catch of a usage failure is not a catch of a runtime failure");
+        assertFalse(runtimeCatchBodies(Unit.of("B.java", delegating).text()).stream()
+                .anyMatch(body -> body.contains("CliExitCode.")), "a delegation names no exit code");
+        assertTrue(runtimeCatchBodies(Unit.of("C.java", multi).text()).stream()
+                .anyMatch(body -> body.contains("CliExitCode.")), "a multi-catch that includes RuntimeException is seen");
+    }
+
+    @Test
     void aFamilyPrefixIsAnErrorPrefixAndAnInformationLineIsNot() {
         String family = "final class A {\n    void a() {\n        err.println(\"MORPHEUS server usage error: \" + m);\n"
                 + "    }\n}\n";
@@ -162,6 +208,26 @@ class CliArgumentBaseArchitectureTest {
         }
         assertEquals(new TreeSet<>(OTHER_PURPOSES.keySet()), stillMatching,
                 "a named exception is no longer declared with one of the two signatures; remove it from the list");
+    }
+
+    /** The bodies of every {@code catch} whose types include {@code RuntimeException}, braces counted. */
+    private static List<String> runtimeCatchBodies(String text) {
+        List<String> bodies = new ArrayList<>();
+        Matcher matcher = A_RUNTIME_CATCH.matcher(text);
+        while (matcher.find()) {
+            int open = matcher.end() - 1;
+            int depth = 0;
+            for (int index = open; index < text.length(); index++) {
+                char character = text.charAt(index);
+                if (character == '{') {
+                    depth++;
+                } else if (character == '}' && --depth == 0) {
+                    bodies.add(text.substring(open, index + 1));
+                    break;
+                }
+            }
+        }
+        return bodies;
     }
 
     private static boolean declared(JavaMethod method) {

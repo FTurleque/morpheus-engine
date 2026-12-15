@@ -195,7 +195,8 @@ eux-mêmes**, sous forme de constantes, dans
 | `M19QueryPerformanceGate` | exécution du Query DSL |
 | `M19CompositionPerformanceGate` | composition multi-provider |
 | `M19TraceabilityPerformanceGate` | traversée de traçabilité |
-| `M19FullPublishPerformanceGate` | cycle de publication complet |
+| `M19FullPublishPerformanceGate` | cycle de publication complet, état d'orchestration, rapport qualité, évaluation d'un pack de gouvernance |
+| `M19PortfolioPerformanceGate` | page de références d'un portfolio |
 
 Le contrat de fixture qu'ils partagent est `M19LargeFixtureContractTest`, outillé
 par `M19LargeFixtureSupport` ; les jeux de données déterministes vivent dans

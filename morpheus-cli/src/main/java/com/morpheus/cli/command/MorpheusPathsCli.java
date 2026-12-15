@@ -1,12 +1,21 @@
 package com.morpheus.cli.command;
 
+import com.morpheus.application.operability.OperationalRecorder;
+
 import java.io.PrintStream;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
 
 /** {@code paths}: the data, configuration, log and database locations the layout resolves for these arguments. */
 public final class MorpheusPathsCli {
     private static final String COMMAND = "paths";
+
+    private final OperationalRecorder recorder;
+
+    public MorpheusPathsCli(OperationalRecorder recorder) {
+        this.recorder = Objects.requireNonNull(recorder, "recorder");
+    }
 
     public static boolean handles(String[] args) {
         return GlobalArgs.command(args).equals(COMMAND);
@@ -18,7 +27,7 @@ public final class MorpheusPathsCli {
             PrintStream err,
             Map<String, String> environment,
             Properties properties) {
-        return CliCommandRun.run(args, out, err, environment, properties, (tokens, run) -> {
+        return CliCommandRun.run(args, out, err, environment, properties, recorder, (tokens, run) -> {
             CommandOptions.parse(tokens.subList(1, tokens.size()), CommandOptions.Declared.nothing());
             return paths(run);
         });
