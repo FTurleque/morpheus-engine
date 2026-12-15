@@ -1,6 +1,6 @@
 # Frontière de confiance de l'API locale (`local-api-trust-boundary`)
 
-Spec de référence : [`openspec/changes/decide-who-the-local-api-trusts/specs/local-api-trust-boundary/spec.md`](../../../openspec/changes/decide-who-the-local-api-trusts/specs/local-api-trust-boundary/spec.md)
+Spec de référence : [`openspec/specs/local-api-trust-boundary/spec.md`](../../../openspec/specs/local-api-trust-boundary/spec.md)
 (changement non archivé) · décision : [ADR-0171](../../architecture/adr/SEC-0171-l-api-locale-ne-sert-que-le-compte-qui-la-lance.md) (proposée) ;
 modèle de menace : [ADR-0065](../../architecture/adr/ARCH-0065-jdk-httpserver-local-api.md) et
 [ADR-0105](../../architecture/adr/SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md), non modifiés.
