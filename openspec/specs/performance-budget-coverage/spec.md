@@ -4,6 +4,8 @@
 Define when a cost that grows with the data counts as budgeted: declared before the code that bounds it, and measured
 on a fixture that holds the rows it grows with.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/performance-budget-coverage.md](../../../docs/developer/specifications/performance-budget-coverage.md).
+
 ## Requirements
 
 ### Requirement: A cost a correction claims to bound SHALL have a budget declared before the correction

@@ -237,14 +237,14 @@ class MorpheusAugmentedContextCliTest {
     }
 
     @Test
-    void anEngineFailureWithoutAMessageIsReportedByItsTypeAsAStateError() {
+    void anEngineFailureWithoutAMessageIsReportedByItsTypeAsAnInternalError() {
         Seed seed = seed(tempDirectory.resolve("engine-failure"));
         RecordingProvider provider = RecordingProvider.failing(new UnsupportedOperationException());
         Invocation invocation = invoke(new MorpheusAugmentedContextCli(OperationalRecorder.noop(), provider, provider),
                 "--data-dir", seed.data().toString(), "augmented-context", "requirement",
                 "--project", seed.projectId(), "--requirement", seed.requirementId(), "--nexus-project", "nexus");
 
-        assertEquals(CliExitCode.STATE_ERROR.code(), invocation.exitCode(), invocation.stderr());
+        assertEquals(CliExitCode.INTERNAL_ERROR.code(), invocation.exitCode(), invocation.stderr());
         assertTrue(invocation.stderr().contains("UnsupportedOperationException"), invocation.stderr());
     }
 

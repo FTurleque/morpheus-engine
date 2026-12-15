@@ -90,6 +90,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | Capacité | Page | Spec de référence |
 |---|---|---|
 | `gate-reachability` | [atteignabilité des gates et des validateurs](gate-reachability.md) | [spec](../../../openspec/specs/gate-reachability/spec.md) |
+| `performance-budget-coverage` | [budget d'un coût avant sa correction](performance-budget-coverage.md) | [spec](../../../openspec/specs/performance-budget-coverage/spec.md) |
 | `single-integration-branch` | [une seule branche longue, `main`](single-integration-branch.md) | [spec](../../../openspec/specs/single-integration-branch/spec.md) |
 | `gate-verdict-currency` | [actualité du verdict d'un gate](gate-verdict-currency.md) | [spec](../../../openspec/specs/gate-verdict-currency/spec.md) |
 | `validator-self-test` | [auto-test des validateurs](validator-self-test.md) | [spec](../../../openspec/specs/validator-self-test/spec.md) |

@@ -22,15 +22,17 @@ final class MorpheusReasoningCli {
     private static final String OPT_ADAPTER = "adapter";
     private static final String OPT_PARAM = "param";
     private static final String OPT_MAX_CLAIMS = "max-claims";
+    private final OperationalRecorder recorder;
     private final ReasoningService service;
     private final CanonicalJsonSerializer json = new CanonicalJsonSerializer();
 
     MorpheusReasoningCli(OperationalRecorder recorder) {
-        this(ReasoningService.standard(recorder.suppressing(SuppressedFailureFamily.ADAPTER_DISCOVERY)));
+        this(ReasoningService.standard(recorder.suppressing(SuppressedFailureFamily.ADAPTER_DISCOVERY)), recorder);
     }
 
-    MorpheusReasoningCli(ReasoningService service) {
+    MorpheusReasoningCli(ReasoningService service, OperationalRecorder recorder) {
         this.service = Objects.requireNonNull(service, "service");
+        this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
     static boolean handles(String[] args) {
@@ -52,7 +54,7 @@ final class MorpheusReasoningCli {
         } catch (IllegalArgumentException failure) {
             return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.STATE_ERROR, failure);
+            return CliCommandRun.refuse(args, err, recorder, failure);
         }
     }
 

@@ -23,6 +23,8 @@ un puits écoute, jamais le message de l'échec.
 | R1 | A deliberately swallowed failure SHALL be counted under a named family | chaque `catch` sans relance enregistre l'échec (compteur, événement) ou figure dans une liste fermée avec sa raison | `[EXIGENCE]` |
 | R2 | The trace SHALL name the family and the type and SHALL NOT carry the message | l'événement porte la famille et le nom simple du type, jamais le message | `[EXIGENCE]` |
 | R3 | The counters SHALL be served with the metrics the product already exposes | compteurs servis par les métriques locales et distantes, sans nouvelle route | `[EXIGENCE]` |
+| R4 | L'échec de nettoyage après commit d'une transaction SQLite est compté | la remise en auto-commit qui échoue après un commit est comptée une fois par transaction (`sqlite-post-commit-cleanup`), reprise, remplacement ou quarantaine | `[EXIGENCE]` (changement non archivé) |
+| R5 | Un échec imprévu d'une commande CLI est compté sous une famille nommée | une commande qui répond le code `10` compte l'échec sous `cli-internal-error` ; un refus d'un autre code n'est pas compté | `[EXIGENCE]` (changement non archivé) |
 
 ## Comportement détaillé
 
@@ -96,6 +98,14 @@ flowchart TD
 | R1 | A new silent catch fails the build | idem | idem | [`SilentCatchArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SilentCatchArchitectureTest.java)`#everySilentCatchOfTheProductIsNamedWithItsReason` (nomme fichier et types, pas la ligne) ; `#theShapeOfASilentCatchIsRecognised` |
 | R2 | A message that names a location stays out | idem | idem | `SuppressedFailureTraceTest#theEventNamesTheFamilyAndTheTypeAndNeverTheMessage` ; `#theStructuredSinkWritesTheEventWithoutTheLocationTheFailureNamed` |
 | R3 | An operator reads them | idem | idem | [`SuppressedFailureCountersServedTest`](../../../morpheus-api/src/test/java/com/morpheus/api/SuppressedFailureCountersServedTest.java)`#aFamilyThatNeverMovedIsAbsentAndEveryFamilyThatMovedIsServedUnderItsOwnName` ; [`UnforeseenFailureTraceTest`](../../../morpheus-api/src/test/java/com/morpheus/api/transport/UnforeseenFailureTraceTest.java)`#anUnforeseenFailureIsAnsweredGenericallyAndCountedInTheMetricsTheServerServes` ; [`RemoteSuppressedFailureCountersServedTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/RemoteSuppressedFailureCountersServedTest.java)`#aFailureSetAsideBehindTheFacadeIsCountedInTheMetricsTheFacadeServesToAnAdministrator` |
+| R4 | Une connexion mise en quarantaine est visible | `SqliteTransactionRunner.restoreAfterSuccessfulCommit` compte avant l'issue | changement `count-a-post-commit-cleanup-failure-of-a-sqlite-transaction` | [`SqliteTransactionRunnerTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteTransactionRunnerTest.java)`#aQuarantinedConnectionIsCountedOnTheRecorderItWasOpenedWith` |
+| R4 | Une reprise réussie est comptée aussi | idem | idem | `SqliteTransactionRunnerTest#aCleanupThatSucceedsOnRetryIsCountedOnceAndTheConnectionStaysUsable` |
+| R4 | Une transaction dont le nettoyage réussit n'est pas comptée | idem | idem | `SqliteTransactionRunnerTest#aTransactionWhoseCleanupSucceedsIsNotCounted` |
+| R4 | Le compteur est servi par la route existante | route `metrics` inchangée (R3) | idem | `SuppressedFailureCountersServedTest` (parcourt `values()`) |
+| R4 | (R2 appliquée à la famille) | idem | idem | `SqliteTransactionRunnerTest#theCountCarriesTheFamilyAndTheTypeAndNeverTheMessage` |
+| R5 | Un défaut interne avec le journal JSON sur la sortie d'erreur | `CliCommandRun.refuse` compte avant d'écrire la ligne `10` | changement `answer-an-unforeseen-cli-failure-as-an-internal-error` | `CliInternalErrorCountTest` (`morpheus-cli`) |
+| R5 | Le compteur bouge journal éteint | idem | idem | `CliInternalErrorCountTest` |
+| R5 | Un refus d'état n'est pas compté | idem | idem | `CliInternalErrorCountTest` |
 
 Preuves par famille hors de ce tableau : `MinosSuppressedFailureTraceTest` et `NexusSuppressedFailureTraceTest`
 (`morpheus-integration-minos` et `morpheus-integration-nexus`, famille des pairs MCP et du nettoyage de copie).
