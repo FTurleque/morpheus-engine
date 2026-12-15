@@ -180,8 +180,8 @@ ordinaire (décision 9) et consigne sa mesure après correction ici.
 ##### Première mesure, code non corrigé (15 décembre 2026)
 
 Prise sur Windows 10, 16 processeurs logiques, JDK 24.0.1, tas de 768 MiB, en lançant les classes de gate seules
-(`./mvnw -o test -pl morpheus-architecture-tests -am -Dtest=<gate> -DargLine=-Xmx768m`), non par `validate-m19`. Aucune
-mesure Linux : elle n'arrive que par la lane nocturne. Le code jugé est celui d'avant les corrections des sprints 5 et 6.
+(`./mvnw -o test -pl morpheus-architecture-tests -am -Dtest=<gate> -DargLine=-Xmx768m`), non par `validate-m19`. Les
+mesures par les validateurs sont ci-dessous. Le code jugé est celui d'avant les corrections des sprints 5 et 6.
 
 | Opération | Métriques `M19_METRIC` | Verdict |
 |---|---|---|
@@ -194,6 +194,18 @@ Une seconde exécution du même gate, sur la même machine, donne `orchestration
 `orchestration_state_p95_ms=18347`, `quality_report_first_ms=8509`, `quality_report_p95_ms=8262` (l'échauffement
 tenait sous dix fois la borne, les cinq itérations ont eu lieu) et `policy_pack_evaluation_first_ms=1360128` : les trois
 opérations manquent leur borne d'un facteur de six à plus de sept cents.
+
+Mesures par les validateurs, même code non corrigé :
+
+| Opération | `validate-m19.ps1`, Windows 10, 15 décembre 2026 (`09c3f2ad`) | lane nocturne `validate-m19` Linux, runner GitHub à 4 processeurs, JDK 21.0.13 (run `49640254612`, `main` à `e9f6ea9f`) | Borne |
+|---|---|---|---|
+| état d'orchestration, p95 | `orchestration_state_p95_ms=16430` | `orchestration_state_p95_ms=4814` | 2,000 ms |
+| rapport qualité | `quality_report_first_ms=11368` | `quality_report_p95_ms=3385` | 1,000 ms |
+| évaluation d'un pack | `policy_pack_evaluation_first_ms=1492749` | `policy_pack_evaluation_first_ms=422785` | 2,000 ms |
+| page de références d'un portfolio, p95 | `portfolio_references_page_p95_ms=405` | `portfolio_references_page_p95_ms=224` | 1,000 ms |
+
+Les trois premières opérations manquent leur borne sur les deux plateformes, la page de portfolio la tient, et les gates
+des autres métriques passent sur les deux.
 
 Le gate des trois premières lignes mesure les trois opérations avant d'en juger aucune, puis échoue sur la première borne
 manquée : son échec nomme l'état d'orchestration (12,628 ms contre 2,000 ms). Tant que la correction de la gouvernance

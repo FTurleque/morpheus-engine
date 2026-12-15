@@ -1,6 +1,6 @@
 # Confiance accordée aux fichiers d'identifiants du serveur remote (`remote-credential-file-trust`)
 
-Spec de référence : [`openspec/changes/refuse-remote-credential-files-other-accounts-can-write/specs/remote-credential-file-trust/spec.md`](../../../openspec/changes/refuse-remote-credential-files-other-accounts-can-write/specs/remote-credential-file-trust/spec.md)
+Spec de référence : [`openspec/specs/remote-credential-file-trust/spec.md`](../../../openspec/specs/remote-credential-file-trust/spec.md)
 (changement non archivé) · modèle de menace : [ADR-0105](../../architecture/adr/SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md), non modifié.
 
 ## Objet et périmètre

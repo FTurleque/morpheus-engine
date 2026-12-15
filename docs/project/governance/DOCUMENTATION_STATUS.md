@@ -141,13 +141,13 @@ Qualité continue :
 MORPHEUS CI                exact-head Windows + Ubuntu
 MORPHEUS Security          OWASP Dependency-Check
 MORPHEUS CodeQL            security-extended
-Surefire written ratchet   >= 3556
-Surefire generated ratchet >= 1819
-Architecture ratchet       >= 1058
-Aggregate line ratchet     >= 92.8%
-Aggregate branch ratchet   >= 81.1%
-Per-module line ratchet    >= 90.1%
-Per-module branch ratchet  >= 77.3%
+Surefire written ratchet   >= 3801
+Surefire generated ratchet >= 1872
+Architecture ratchet       >= 1141
+Aggregate line ratchet     >= 92.9%
+Aggregate branch ratchet   >= 81.4%
+Per-module line ratchet    >= 91.4%
+Per-module branch ratchet  >= 78.3%
 PR changed line coverage   >= 80%
 PR changed branch coverage >= 70%
 JaCoCo canonical report    morpheus-coverage-report/target/site/jacoco-aggregate/jacoco.xml

@@ -115,6 +115,14 @@ class WholeTreeContract:
     def test_an_untracked_file_is_refused_before_the_build(self) -> None:
         self.refused("an_untracked_file", self.clean_tree_refusal, before_the_build=True)
 
+    @staticmethod
+    def given_an_untracked_file_on_a_detached_head(checkout, validate):
+        checkout.git("checkout", "--detach")
+        checkout.write("stray.txt", "not part of the commit\n")
+
+    def test_a_detached_head_is_judged_on_its_tree_like_a_branch(self) -> None:
+        self.refused("an_untracked_file_on_a_detached_head", self.clean_tree_refusal, before_the_build=True)
+
     def test_a_refused_run_leaves_a_failure_summary_that_names_its_cause(self) -> None:
         checkout, run = self.played("a_tracked_change")
 

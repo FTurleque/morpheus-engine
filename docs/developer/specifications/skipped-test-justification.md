@@ -1,6 +1,6 @@
 # Test sauté : justification et publication (`skipped-test-justification`)
 
-Spec de référence : delta [`openspec/changes/refuse-a-test-disabled-on-both-ci-platforms/specs/skipped-test-justification/spec.md`](../../../openspec/changes/refuse-a-test-disabled-on-both-ci-platforms/specs/skipped-test-justification/spec.md),
+Spec de référence : [`openspec/specs/skipped-test-justification/spec.md`](../../../openspec/specs/skipped-test-justification/spec.md),
 consolidé dans `openspec/specs/` à l'archivage · Changement : `refuse-a-test-disabled-on-both-ci-platforms`.
 
 ## Objet et périmètre

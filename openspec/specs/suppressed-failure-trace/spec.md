@@ -47,3 +47,66 @@ a new route.
 
 - **WHEN** the metrics are requested after a swallowed failure
 - **THEN** the response contains the counter of that family with its value
+
+### Requirement: Un échec imprévu d'une commande CLI est compté sous une famille nommée
+
+Quand une commande de la CLI répond à un échec par le code de sortie `10` (`INTERNAL_ERROR`), elle DOIT (MUST)
+compter cet échec sur le recorder du processus sous la famille `cli-internal-error` avant la fin du processus, et
+émettre son événement `FAILURE_SUPPRESSED` quand un journal opérationnel est actif. Un refus rendu avec un autre code
+NE DOIT PAS (MUST NOT) être compté sous cette famille.
+
+#### Scenario: Un défaut interne avec le journal JSON sur la sortie d'erreur
+
+- **GIVEN** un processus CLI lancé avec le journal opérationnel en lignes JSON sur la sortie d'erreur
+- **WHEN** une commande `portfolio` échoue sur un `NullPointerException` imprévu
+- **THEN** la sortie d'erreur porte un événement `FAILURE_SUPPRESSED` dont `family` vaut `cli-internal-error` et
+  `failureType` vaut `NullPointerException`, puis la ligne d'erreur de code `10`
+- **AND** le message de l'échec n'apparaît pas dans l'événement
+
+#### Scenario: Le compteur bouge journal éteint
+
+- **GIVEN** un recorder dont le journal opérationnel est éteint
+- **WHEN** une commande échoue sur un échec imprévu
+- **THEN** le compteur `failure.suppressed.cli-internal-error` de ce recorder a avancé de un
+
+#### Scenario: Un refus d'état n'est pas compté
+
+- **GIVEN** un projet sans snapshot `ACTIVE`
+- **WHEN** une commande de lecture est refusée avec le code `4`
+- **THEN** le compteur `failure.suppressed.cli-internal-error` n'a pas bougé
+- **AND** aucun événement de cette famille n'est émis
+
+### Requirement: L'échec de nettoyage après commit d'une transaction SQLite est compté
+
+Quand la remise en auto-commit d'une connexion échoue après le commit d'une transaction, le store DOIT (MUST) compter
+cet échec une fois, sur le recorder avec lequel la connexion a été ouverte, sous la famille
+`sqlite-post-commit-cleanup`, que la reprise réussisse, que la portée remplace sa connexion ou que la connexion soit
+mise en quarantaine. La mutation validée DOIT rester rapportée comme réussie.
+
+#### Scenario: Une connexion mise en quarantaine est visible
+
+- **GIVEN** une connexion ouverte avec un recorder, dont la remise en auto-commit échoue après le commit, à la reprise
+  comme à la première tentative, hors de toute portée
+- **WHEN** une transaction est exécutée sur elle
+- **THEN** la transaction rend son résultat, et le compteur `failure.suppressed.sqlite-post-commit-cleanup` du recorder
+  a avancé de un
+- **AND** la mutation est persistée, et la transaction suivante sur cette connexion est refusée par le message qui
+  nomme la quarantaine
+
+#### Scenario: Une reprise réussie est comptée aussi
+
+- **GIVEN** une connexion dont la remise en auto-commit échoue une fois puis réussit à la reprise
+- **WHEN** une transaction est exécutée sur elle
+- **THEN** le compteur de la famille a avancé de un et la connexion reste utilisable
+- **AND** la mutation est persistée
+
+#### Scenario: Le compteur est servi par la route existante
+
+- **GIVEN** un serveur local dont une opération a connu un échec de nettoyage après commit
+- **WHEN** les métriques sont demandées
+- **THEN** la réponse porte `failure.suppressed.sqlite-post-commit-cleanup` avec sa valeur, sans route nouvelle
+
+#### Scenario: Une transaction dont le nettoyage réussit n'est pas comptée
+
+- **WHEN** une transaction est validée et la remise en auto-commit réussit du premier coup
+- **THEN** le compteur de la famille n'a pas bougé

@@ -22,13 +22,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Local-first scanner. Watcher events may trigger it, but this bounded content scan remains the source of truth. */
 public final class LocalSourceInventoryScanner {
     private final SourceScanPolicy policy;
     private final OperationalRecorder recorder;
     private final Optional<FingerprintComputer> verificationComputer;
-    private volatile BoundaryQueries boundaryQueriesOfLastScan = new BoundaryQueries(0, 0);
+    private final AtomicReference<BoundaryQueries> boundaryQueriesOfLastScan =
+            new AtomicReference<>(new BoundaryQueries(0, 0));
 
     public LocalSourceInventoryScanner(OperationalRecorder recorder) {
         this(SourceScanPolicy.safeDefaults(), recorder, Optional.empty());
@@ -58,7 +60,7 @@ public final class LocalSourceInventoryScanner {
 
     /** The file-system queries the last scan made for the workspace boundary, before reading and when re-validating. */
     BoundaryQueries boundaryQueriesOfLastScan() {
-        return boundaryQueriesOfLastScan;
+        return boundaryQueriesOfLastScan.get();
     }
 
     record BoundaryQueries(long beforeReading, long revalidating) {
@@ -129,7 +131,8 @@ public final class LocalSourceInventoryScanner {
                 scanRoot(workspace, root, budget, boundary, entries, failures);
             }
         } finally {
-            boundaryQueriesOfLastScan = new BoundaryQueries(boundary.queriesBeforeReading(), boundary.queriesRevalidating());
+            boundaryQueriesOfLastScan.set(
+                    new BoundaryQueries(boundary.queriesBeforeReading(), boundary.queriesRevalidating()));
         }
 
         if (!failures.isEmpty()) {

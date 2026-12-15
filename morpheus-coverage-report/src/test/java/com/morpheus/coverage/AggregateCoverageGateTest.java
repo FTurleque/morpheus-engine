@@ -40,81 +40,26 @@ class AggregateCoverageGateTest {
     private static final double D2_MIN_LINE_RATIO = 0.40d;
     private static final double D2_MIN_BRANCH_RATIO = 0.35d;
 
-    // Qualified exact-head baseline of the AGGREGATE scale: 93.0970% lines / 81.4348% branches.
+    // Qualified exact-head baseline of the AGGREGATE scale: 93.2029% lines / 81.7599% branches.
     //
-    // Requalified on 07/11/2026 at develop dbd65062, the merge of PR #616 and the head the per-module cap is
-    // qualified at: two workflow_dispatch runs of develop (42306627340 and 42311778667), both checking out that SHA.
-    // Read from each run's m21-integrity-<OS> artifact, aggregate-coverage-summary.txt, coverageScope=aggregate,
-    // populationModules=16, 29900 lines and 10148 branches on all four (kept in config/coverage-qualification/):
-    //     Windows  93.1171% / 93.1271% lines,  81.4643% / 81.4840% branches
-    //     Linux    93.0970% / 93.0970% lines,  81.4348% / 81.4446% branches   <- qualified on the lowest
-    // Spread across the four: 9 lines and 5 branches. Previous cap: 92.8748% / 81.1728% (03/11/2026, below).
-    // Both ratchets raised inside this cap, each the highest thousandth that keeps 3x the 24-line / 11-branch
-    // reference spread of 15/09: line 0.926 -> 0.928 leaves 88 lines (3.7x), branch 0.808 -> 0.811 leaves 33
-    // branches (3.0x). One more thousandth would drop either under 3x (58 lines, 23 branches).
+    // Qualified at main e9f6ea9f, the head the per-module cap is qualified at, on four runs that check out that SHA:
+    // the push run 49630298449 and the workflow_dispatch run 49636048227, each on Linux and Windows. Read from each
+    // run's m21-integrity-<OS> artifact, aggregate-coverage-summary.txt, coverageScope=aggregate, populationModules=16,
+    // 30263 lines and 10296 branches on all four (kept in config/coverage-qualification/):
+    //     Windows  93.2624% / 93.2657% lines,  81.8570% / 81.8765% branches
+    //     Linux    93.2029% / 93.2128% lines,  81.7599% / 81.7599% branches   <- qualified on the lowest
+    // Spread across the four: 19 lines and 12 branches.
     //
-    // Requalified on 03/11/2026 at d3580dc9, the head of PR #597 and the head the per-module cap is qualified at:
-    // both scales of one qualification are measured at one head, so the gap between them reads as a gap and not
-    // as a gap plus the drift between two commits. Its pull_request run (41107774651) and a workflow_dispatch run of
-    // the same branch (41107784162), both checking out that SHA. Read from each run's m21-integrity-<OS> artifact,
-    // aggregate-coverage-summary.txt, coverageScope=aggregate, populationModules=16, 29922 lines and 10198 branches
-    // on all four (kept in config/coverage-qualification/):
-    //     Windows  92.9216% / 92.9216% lines,  81.2022% / 81.2120% branches
-    //     Linux    92.8748% / 92.8815% lines,  81.1728% / 81.1826% branches   <- qualified on the lowest
-    // Spread across the four: 14 lines and 4 branches. Previous cap: 91.4837% / 77.7195% (28/10/2026, below),
-    // overtaken by 1.4 points on lines and 3.5 on branches.
-    // Both ratchets raised inside this cap, each the highest thousandth that keeps 3x the 24-line / 11-branch
-    // reference spread of 15/09: line 0.912 -> 0.926 leaves 82 lines (3.4x), branch 0.773 -> 0.808 leaves 38
-    // branches (3.5x). One more thousandth would drop either under 3x (52 lines, 27 branches).
+    // The cap is the LOWEST reproducible exact-head measurement across both platforms, never the best one: some
+    // tests no-op off their own OS, so the platform that covers fewer lines is the one the cap has to be reachable on.
     //
-    // Requalified on 28/10/2026 at 61198c68, the head of PR #570: its pull_request run (40604205899) and a
-    // workflow_dispatch run of the same branch (40604205079), both checking out that SHA. Read from each run's
-    // m21-integrity-<OS> artifact, aggregate-coverage-summary.txt, coverageScope=aggregate, populationModules=16,
-    // 29696 lines and 10112 branches on all four (kept in config/coverage-qualification/):
-    //     Windows  91.5275% / 91.5275% lines,  77.7690% / 77.7690% branches
-    //     Linux    91.4837% / 91.4871% lines,  77.7195% / 77.7393% branches   <- qualified on the lowest
-    // Spread across the four: 13 lines and 5 branches. Previous cap: 90.3026% / 76.1089% (09/10/2026, below),
-    // overtaken by 1.2 points on lines and 1.6 on branches.
-    // Both ratchets raised inside this cap, each the highest thousandth that keeps 3x the 24-line / 11-branch
-    // reference spread of 15/09: line 0.900 -> 0.912 leaves 84 lines (3.5x), branch 0.757 -> 0.773 leaves 42
-    // branches (3.8x). One more thousandth would drop either under 3x (54 lines, 32 branches).
-    // CoverageQualificationEvidenceTest computes this headroom from the kept evidence and refuses a ratchet that
-    // spends it.
-    //
-    // Requalified on 09/10/2026 at develop 8e3fda5a: the push run of develop (37925178678) and the pull_request
-    // run of the promotion PR #274 (37925186306), which check out the same SHA. Read from each run's
-    // m21-integrity-<OS> artifact, aggregate-coverage-summary.txt, coverageScope=aggregate, populationModules=16,
-    // 29245 lines and 10326 branches on all four:
-    //     Windows  90.3539% / 90.3539% lines,  76.1670% / 76.1476% branches
-    //     Linux    90.3026% / 90.3060% lines,  76.1089% / 76.1089% branches   <- qualified on the lowest
-    // Spread across the four: 15 lines and 6 branches. Previous cap: 85.7263% / 68.5246% (09/09/2026, below),
-    // overtaken by 4.6 points on lines and 7.6 on branches.
-    // Both ratchets raised inside this cap and sized like the per-module ones, each the highest thousandth that
-    // keeps 3x the 24-line / 11-branch reference spread of 15/09 -- the widest observed on either scale, rather
-    // than this run's narrower one: line 0.850 -> 0.900 leaves 88 lines (3.7x), branch 0.680 -> 0.757 leaves 42
-    // branches (3.8x). One more thousandth would drop either under 3x (59 lines, 31 branches).
-    //
-    // First qualified on 09/09/2026 -- no aggregate measurement had been qualified before. Until the scale
-    // split, this gate read the ratchet keys CoverageQualityGateTest had qualified on the per-module scale, so
-    // its threshold carried no evidence about this grandeur at all: it sat roughly 24 points under the
-    // measurement, and about 6800 lines and 1570 branches of aggregate coverage could disappear without any
-    // gate reacting.
-    //
-    // Measured on 09/09/2026 at fix/coverage-ratchet-scale-split-2026-09-09 (e5127486), two full runs per
-    // platform, the first of each being the platform's validate-m21 run:
-    //     Windows  85.7612% / 85.7717% lines,  68.5342% / 68.5629% branches
-    //     Linux    85.7263% / 85.7367% lines,  68.5246% / 68.5437% branches   <- qualified on the lowest
-    // Qualified on the lowest of the four, never the best: Linux and Windows run the same tests, but some
-    // no-op off their own OS, so the platform that covers fewer lines is the one the cap has to be reachable
-    // on. The four runs spread 0.045 point on lines and 0.038 on branches.
-    //
-    // The aggregate ratchets in config/m21-quality-ratchets.properties sit deliberately BELOW the cap rather
-    // than at it. On 09/09/2026, 0.850 / 0.680 left about 208 lines and 55 branches of headroom, an order of
-    // magnitude more than the observed run-to-run variation and small enough that a real regression is caught.
+    // The aggregate ratchets in config/m21-quality-ratchets.properties sit BELOW the cap rather than at it. Each key is
+    // the highest thousandth that keeps 3x the spread (the 24-line / 11-branch reference of 15/09, or the measured
+    // spread when it is wider) under the lowest kept measurement, lines and branches separately.
     //
     // Raising these two constants requires a fresh aggregate measurement on BOTH platforms, cited here.
-    private static final double AGGREGATE_QUALIFIED_LINE_RATIO = 0.930970d;
-    private static final double AGGREGATE_QUALIFIED_BRANCH_RATIO = 0.814348d;
+    private static final double AGGREGATE_QUALIFIED_LINE_RATIO = 0.932029d;
+    private static final double AGGREGATE_QUALIFIED_BRANCH_RATIO = 0.817599d;
 
     @Test
     void aggregateCoverageIncludesCrossModuleExecutionAndMeetsRatchets() throws Exception {

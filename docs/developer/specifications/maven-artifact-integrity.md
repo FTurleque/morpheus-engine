@@ -1,6 +1,6 @@
 # Sommes de contrôle des artefacts Maven résolus (`maven-artifact-integrity`)
 
-Spec de référence : [`openspec/changes/verify-the-checksums-of-every-resolved-maven-artifact/specs/maven-artifact-integrity/spec.md`](../../../openspec/changes/verify-the-checksums-of-every-resolved-maven-artifact/specs/maven-artifact-integrity/spec.md)
+Spec de référence : [`openspec/specs/maven-artifact-integrity/spec.md`](../../../openspec/specs/maven-artifact-integrity/spec.md)
 · Relevé du 2026-12-15 sur `6d062450`.
 
 ## Objet et périmètre

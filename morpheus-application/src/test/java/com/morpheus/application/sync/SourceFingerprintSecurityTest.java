@@ -128,9 +128,10 @@ class SourceFingerprintSecurityTest {
         Files.writeString(target, "target", StandardCharsets.UTF_8);
         assumeTrue(symbolicLinksSupported(target), "symbolic links cannot be created in this environment");
 
+        long sourceSize = Files.size(source);
         IOException failure = assertThrows(IOException.class, () -> SourceFingerprint.ofFile(
                 source,
-                Files.size(source),
+                sourceSize,
                 (path, checkpoint) -> {
                     if (checkpoint == SourceFingerprint.ReadCheckpoint.BEFORE_FINAL_ATTRIBUTES) {
                         Files.delete(path);
@@ -148,7 +149,8 @@ class SourceFingerprintSecurityTest {
         Path link = tempDir.resolve("source-link.md");
         assumeTrue(tryCreateSymbolicLink(link, target), "symbolic links cannot be created in this environment");
 
-        IOException failure = assertThrows(IOException.class, () -> SourceFingerprint.ofFile(link, Files.size(target)));
+        long targetSize = Files.size(target);
+        IOException failure = assertThrows(IOException.class, () -> SourceFingerprint.ofFile(link, targetSize));
         assertTrue(failure.getMessage().contains("regular non-symbolic"), failure::getMessage);
     }
 

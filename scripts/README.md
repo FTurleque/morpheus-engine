@@ -56,13 +56,13 @@ M21 applique notamment :
 
 ```text
 clean verify
-Surefire written     >= 3556
-Surefire generated   >= 1819
-architecture         >= 1058
-aggregate line coverage    >= 92.8%
-aggregate branch coverage  >= 81.1%
-per-module line coverage   >= 90.1%
-per-module branch coverage >= 77.3%
+Surefire written     >= 3801
+Surefire generated   >= 1872
+architecture         >= 1141
+aggregate line coverage    >= 92.9%
+aggregate branch coverage  >= 81.4%
+per-module line coverage   >= 91.4%
+per-module branch coverage >= 78.3%
 CycloneDX SBOM
 provenance
 portable smoke

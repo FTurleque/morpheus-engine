@@ -70,13 +70,13 @@ Jackson                    3.3.0
 sqlite-jdbc                3.54.1.0
 MCP SDK                    2.1.0
 OWASP Dependency-Check     13.0.0
-JaCoCo aggregate line ratchet     >= 92.8%
-JaCoCo aggregate branch ratchet   >= 81.1%
-JaCoCo per-module line ratchet    >= 90.1%
-JaCoCo per-module branch ratchet  >= 77.3%
-Surefire written floor     >= 3556
-Surefire generated floor   >= 1819
-Architecture floor         >= 1058
+JaCoCo aggregate line ratchet     >= 92.9%
+JaCoCo aggregate branch ratchet   >= 81.4%
+JaCoCo per-module line ratchet    >= 91.4%
+JaCoCo per-module branch ratchet  >= 78.3%
+Surefire written floor     >= 3801
+Surefire generated floor   >= 1872
+Architecture floor         >= 1141
 Changed-line gate          80%
 Changed-branch gate        70%
 dependency analyze         failOnWarning=true

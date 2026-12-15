@@ -19,7 +19,7 @@ public final class StableKey {
                 .replaceAll("\\p{M}+", "")
                 .toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", "-")
-                .replaceAll("^-+|-+$", "");
+                .replaceAll("(?:^-+)|(?:-+$)", "");
         if (key.isBlank()) {
             throw new IllegalArgumentException("Cannot derive a stable key from: " + title);
         }

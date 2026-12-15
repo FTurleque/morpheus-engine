@@ -50,106 +50,32 @@ class CoverageQualityGateTest {
     private static final double D2_MIN_LINE_RATIO = 0.40d;
     private static final double D2_MIN_BRANCH_RATIO = 0.35d;
 
-    // Qualified exact-head baseline of the PER-MODULE scale: 90.4147% lines / 77.6803% branches.
+    // Qualified exact-head baseline of the PER-MODULE scale: 91.6499% lines / 78.7587% branches.
     //
-    // Requalified on 07/11/2026 at develop dbd65062, the merge of PR #616: two workflow_dispatch runs of develop
-    // (42306627340 and 42311778667), both checking out that SHA; the push run of the same SHA was cancelled by the
-    // workflow's concurrency group. Read from each run's m21-integrity-<OS> artifact,
-    // per-module-coverage-summary.txt, coverageScope=per-module, reports=16, 29900 lines and 10148 branches on all
-    // four, with the counters of every module (kept in config/coverage-qualification/):
-    //     Windows  90.4348% / 90.4448% lines,  77.6902% / 77.7099% branches
-    //     Linux    90.4147% / 90.4147% lines,  77.6803% / 77.6803% branches   <- qualified on the lowest
-    // Spread across the four: 9 lines and 3 branches, inside the 24 / 11 of 15/09, which stays the one margins are
-    // sized against. Previous cap: 90.2012% / 77.4564% (30/10/2026, below).
-    // Both keys raised inside this cap, each the highest thousandth that keeps 3x the 24 / 11 spread:
-    // line 0.899 -> 0.901 leaves 94 lines (3.9x), branch 0.771 -> 0.773 leaves 38 branches (3.5x). One more
-    // thousandth would drop either under 3x (64 lines, 28 branches).
+    // Qualified at main e9f6ea9f, the merge of PR #673, on four runs that check out that SHA: the push run
+    // 49630298449 and the workflow_dispatch run 49636048227, each on Linux and Windows. Read from each run's
+    // m21-integrity-<OS> artifact, per-module-coverage-summary.txt, coverageScope=per-module, reports=16, 30263 lines
+    // and 10296 branches on all four (kept in config/coverage-qualification/):
+    //     Windows  91.7127% / 91.7160% lines,  78.8656% / 78.8850% branches
+    //     Linux    91.6499% / 91.6598% lines,  78.7782% / 78.7587% branches   <- qualified on the lowest
+    // Spread across the four: 20 lines and 12 branches; the 24 / 11 reference spread of 15/09 stays the one margins
+    // are sized against, widened to the larger of the two when a measured spread exceeds it.
     //
-    // Requalified on 30/10/2026 at d3580dc9, the head of PR #597: its pull_request run (41107774651) and a
-    // workflow_dispatch run of the same branch (41107784162), both checking out that SHA. Read from each run's
-    // m21-integrity-<OS> artifact, per-module-coverage-summary.txt, coverageScope=per-module, reports=16, 29922 lines
-    // and 10198 branches on all four (kept in config/coverage-qualification/):
-    //     Windows  90.2480% / 90.2480% lines,  77.4760% / 77.4858% branches
-    //     Linux    90.2012% / 90.2045% lines,  77.4564% / 77.4564% branches   <- qualified on the lowest
-    // Spread across the four: 14 lines and 3 branches, inside the 24 / 11 of 15/09, which stays the one margins
-    // are sized against. Previous cap: 71.4642% / 62.8560% (28/10/2026, below), overtaken by 18.7 points on lines
-    // and 14.6 on branches through the tests that morpheus-application and morpheus-domain gained in their own
-    // modules (AUD-TRV-02).
-    // Both keys raised inside this cap, each the highest thousandth that keeps 3x the 24 / 11 spread:
-    // line 0.712 -> 0.899 leaves 90 lines (3.8x), branch 0.625 -> 0.771 leaves 36 branches (3.3x). One more
-    // thousandth would drop either under 3x (60 lines, 26 branches).
+    // The cap is the LOWEST reproducible exact-head measurement across both platforms, never the best one. The two
+    // platforms run the same number of tests, but some of them no-op off their own OS, so one platform covers slightly
+    // fewer lines for an identical test count; qualifying on the higher figure would pin a baseline the other
+    // platform cannot reach.
     //
-    // Requalified on 28/10/2026 at 61198c68, the head of PR #570: its pull_request run (40604205899) and a
-    // workflow_dispatch run of the same branch (40604205079), both checking out that SHA. Read from each run's
-    // m21-integrity-<OS> artifact, per-module-coverage-summary.txt, coverageScope=per-module, reports=16, 29696 lines
-    // and 10112 branches on all four (kept in config/coverage-qualification/):
-    //     Windows  71.5147% / 71.5113% lines,  62.9055% / 62.8956% branches
-    //     Linux    71.4642% / 71.4709% lines,  62.8560% / 62.8758% branches   <- qualified on the lowest
-    // Spread across the four: 15 lines and 5 branches, inside the 24 / 11 of 15/09, which stays the one margins
-    // are sized against. Previous cap: 69.4341% / 61.5727% (09/10/2026, below), overtaken by 2.0 points on lines
-    // and 1.3 on branches.
-    // Both keys raised inside this cap, each the highest thousandth that keeps 3x the 24 / 11 spread:
-    // line 0.691 -> 0.712 leaves 78 lines (3.3x), branch 0.612 -> 0.625 leaves 36 branches (3.3x). One more
-    // thousandth would drop either under 3x (48 lines, 25 branches). CoverageQualificationEvidenceTest computes this
-    // headroom from the kept evidence and refuses a ratchet that spends it.
-    //
-    // Requalified on 09/10/2026 at develop 8e3fda5a, same method: the push run of develop (37925178678) and the
-    // pull_request run of the promotion PR #274 (37925186306). Read from each run's m21-integrity-<OS> artifact,
-    // per-module-coverage-summary.txt, coverageScope=per-module, reports=16, 29245 lines and 10326 branches on all
-    // four:
-    //     Windows  69.4888% / 69.4888% lines,  61.6502% / 61.6308% branches
-    //     Linux    69.4341% / 69.4409% lines,  61.5727% / 61.5921% branches   <- qualified on the lowest
-    // Spread across the four: 16 lines and 8 branches, inside the 24 / 11 of 15/09, which stays the one margins
-    // are sized against. The measurement had overtaken the 22/09 cap by about 4.5 points on lines and 4.3 on
-    // branches, through the tests merged since then. Previous cap: 64.9302% / 57.2366% (22/09/2026, below).
-    // Both keys raised inside this cap, each the highest thousandth that keeps 3x the 24 / 11 spread: line
-    // 0.646 -> 0.691 leaves 97 lines (4.0x), branch 0.569 -> 0.612 leaves 38 branches (3.5x). One more
-    // thousandth would drop either under 3x (68 lines, 28 branches).
-    //
-    // Requalified on 22/09/2026 at develop e8e0f0ca, same method as 15/09: the push run of develop (35756505624)
-    // and the pull_request run of the promotion PR #274 (35756512657). Read from each run's m21-integrity-<OS>
-    // artifact, per-module-coverage-summary.txt, coverageScope=per-module, reports=16, 28352 lines and 10212
-    // branches on all four:
-    //     Windows  64.9831% / 64.9831% lines,  57.3051% / 57.3051% branches
-    //     Linux    64.9302% / 64.9302% lines,  57.2464% / 57.2366% branches   <- qualified on the lowest
-    // The two Windows runs were identical; the two Linux runs had the same lines and differed by 1 branch; the
-    // two platforms by 15 lines and up to 7 branches -- inside the 24 / 11 spread of 15/09, which stays the one
-    // margins are sized against. Everything between e8e0f0ca and this change touches only the architecture-test
-    // module, which this scale excludes. Previous cap: 64.5143% / 56.2964% (15/09/2026, below), exceeded
-    // since 22/09/2026.
-    //
-    // History of this cap, kept as measured:
-    // Deliberately at or below the LOWEST reproducible exact-head measurement across both platforms, never the
-    // best one. The two platforms run the same number of tests, but some of them no-op off their own OS -- the
-    // Windows junction check is one -- so Linux covers slightly fewer lines for an identical test count.
-    // Qualifying on the higher figure would pin a baseline the other platform cannot reach.
-    //
-    // Measured on 15/09/2026 at develop a1fc0a8d, on the GitHub-hosted runners, two full runs per platform: the
-    // push run of develop (34991048836) and the pull_request run of the promotion PR #274 (34991052539), which
-    // check out the same SHA. Read from each run's m21-integrity-<OS> artifact, per-module-coverage-summary.txt,
-    // reports=16, 28434 lines and 10228 branches on all four:
-    //     Windows  64.5952% / 64.5987% lines,  56.3942% / 56.4040% branches
-    //     Linux    64.5143% / 64.5495% lines,  56.2964% / 56.3453% branches   <- qualified on the lowest
-    // The two Linux runs differed by 10 covered lines and 5 branches, the two platforms by up to 24 lines and
-    // 11 branches: wider than the two lines observed on 08/09, so quote the spread, not a point value.
-    // Previous cap: 62.5013% / 53.7997% (08/09/2026, fix/audit-hardening-2026-09-08), exceeded since 09/09.
-    //
-    // The per-module ratchets in config/m21-quality-ratchets.properties sit deliberately BELOW this cap rather
-    // than at it, so a ratchet pinned to the measurement cannot turn ordinary run-to-run variation into a build
-    // failure. Raised 0.620 / 0.535 -> 0.640 / 0.560 on 16/09/2026, inside this same cap and with no new
-    // measurement: what was left is 146 lines and 30 branches of headroom ON THIS SCALE only, against a
-    // cross-platform spread of 24 lines and 11 branches. The branch key is now the tight one -- 2.8x the spread,
-    // against 6.1x for the line key -- so a further raise must treat the two keys separately. The canonical measurement counts a different population of covered lines and carries its own
-    // cap in AggregateCoverageGateTest.
-    // Line key alone raised 0.640 -> 0.642 on 22/09/2026, same cap, no new measurement: 89 lines of headroom
-    // (3.7x the spread); the branch key keeps 0.560 and its 30 branches.
-    // Both keys raised on 22/09/2026 inside the requalified cap above, each sized separately to at least 3x the
-    // 24-line / 11-branch spread: line 0.642 -> 0.646 leaves 93 lines (3.9x), branch 0.560 -> 0.569 leaves 34
-    // branches (3.1x). One more thousandth on either key would drop it under 3x (65 lines, 24 branches).
+    // The per-module ratchets in config/m21-quality-ratchets.properties sit BELOW this cap rather than at it, so a
+    // ratchet pinned to the measurement cannot turn ordinary run-to-run variation into a build failure. Each key is
+    // the highest thousandth that keeps 3x the spread under the lowest kept measurement, lines and branches
+    // separately; CoverageQualificationEvidenceTest computes that headroom from the kept evidence and refuses a
+    // ratchet that spends it. The canonical measurement counts a different population of covered lines and carries
+    // its own cap in AggregateCoverageGateTest.
     //
     // Raising these two constants requires a fresh per-module measurement on BOTH platforms, cited here.
-    private static final double PER_MODULE_QUALIFIED_LINE_RATIO = 0.904147d;
-    private static final double PER_MODULE_QUALIFIED_BRANCH_RATIO = 0.776803d;
+    private static final double PER_MODULE_QUALIFIED_LINE_RATIO = 0.916499d;
+    private static final double PER_MODULE_QUALIFIED_BRANCH_RATIO = 0.787587d;
 
     @Test
     void perModuleCoverageDoesNotRegressBelowQualifiedBaseline() throws Exception {

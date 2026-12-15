@@ -1,6 +1,8 @@
 package com.morpheus.provider.openspec;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -61,5 +63,25 @@ record OpenSpecCodeFences(boolean[] fenced, int unclosedOpening, String unclosed
 
     boolean hasUnclosedFence() {
         return unclosedOpening >= 0;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof OpenSpecCodeFences that
+                && Arrays.equals(fenced, that.fenced)
+                && unclosedOpening == that.unclosedOpening
+                && unclosedRun.equals(that.unclosedRun);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(Arrays.hashCode(fenced), unclosedOpening, unclosedRun);
+    }
+
+    @Override
+    public String toString() {
+        return "OpenSpecCodeFences[fenced=" + Arrays.toString(fenced)
+                + ", unclosedOpening=" + unclosedOpening
+                + ", unclosedRun=" + unclosedRun + "]";
     }
 }

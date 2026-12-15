@@ -31,9 +31,10 @@ class SourceFingerprintReplacementFallbackTest {
         assertEquals(Files.size(source), Files.size(replacement));
         assertEquals(Files.getLastModifiedTime(source), Files.getLastModifiedTime(replacement));
 
+        long sourceSize = Files.size(source);
         IOException failure = assertThrows(IOException.class, () -> SourceFingerprint.ofFile(
                 source,
-                Files.size(source),
+                sourceSize,
                 (path, checkpoint) -> {
                     if (checkpoint == SourceFingerprint.ReadCheckpoint.AFTER_FIRST_READ) {
                         Files.delete(path);
