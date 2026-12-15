@@ -97,7 +97,7 @@ NOT_REACHED_BY_A_TEST = {
     "m26": PACKAGING,
     "m27": PACKAGING,
     "r2": PACKAGING + "; and the installer build of the .ps1",
-    "m19": "everything after the clean-tree check: the reference machine, the build, the five performance gates, the "
+    "m19": "everything after the clean-tree check: the reference machine, the build, the six performance gates, the "
            "packaging. nightly.yml runs it for real on both platforms",
     "m20": "everything after the build: the tagged release build, the archive, the install and upgrade smokes. "
            "nightly.yml runs it for real on both platforms",

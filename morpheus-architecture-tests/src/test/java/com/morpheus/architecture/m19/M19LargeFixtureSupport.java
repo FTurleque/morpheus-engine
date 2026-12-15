@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
@@ -22,6 +23,9 @@ final class M19LargeFixtureSupport {
     static final int GATE_REQUIREMENTS = 10_000;
     static final int GATE_TRACEABILITY_LINKS = 25_000;
     static final int GATE_RETAINED_SNAPSHOTS = 5;
+
+    static final int MEASURED_ITERATIONS = 5;
+    static final int WARM_UP_CONCLUSION_FACTOR = 10;
 
     private static final long UUID_V7_TIMESTAMP_MILLIS = 1_784_900_000_000L;
 
@@ -99,6 +103,35 @@ final class M19LargeFixtureSupport {
         return new DomainIdentity(new UUID(mostSignificantBits, leastSignificantBits));
     }
 
+    /**
+     * One warm-up run, then the measured iterations of the protocol. A warm-up that already takes
+     * {@value #WARM_UP_CONCLUSION_FACTOR} times the budget concludes the miss without the measured iterations: a run
+     * of minutes repeated six times would only keep the lane busy, and the warm-up time is the figure recorded.
+     */
+    static Measurement measure(Runnable operation, long budgetNanos) {
+        long started = System.nanoTime();
+        operation.run();
+        long warmUpNanos = System.nanoTime() - started;
+        if (warmUpNanos > WARM_UP_CONCLUSION_FACTOR * budgetNanos) {
+            return new Measurement(warmUpNanos, List.of());
+        }
+        List<Long> samples = new ArrayList<>(MEASURED_ITERATIONS);
+        for (int index = 0; index < MEASURED_ITERATIONS; index++) {
+            long iterationStarted = System.nanoTime();
+            operation.run();
+            samples.add(System.nanoTime() - iterationStarted);
+        }
+        return new Measurement(warmUpNanos, List.copyOf(samples));
+    }
+
+    /** Refuses to measure a fixture smaller than the one the budget line declares. */
+    static void requireAtLeast(String quantity, long actual, long declared) {
+        if (actual < declared) {
+            throw new AssertionError("the fixture holds " + actual + " " + quantity + ", fewer than the " + declared
+                    + " its budget line declares; refusing to measure");
+        }
+    }
+
     static long percentile95Nanos(List<Long> samples) {
         if (samples.isEmpty()) {
             throw new IllegalArgumentException("samples must not be empty");
@@ -133,6 +166,32 @@ final class M19LargeFixtureSupport {
         mixed = (mixed ^ (mixed >>> 30)) * 0xBF58476D1CE4E5B9L;
         mixed = (mixed ^ (mixed >>> 27)) * 0x94D049BB133111EBL;
         return mixed ^ (mixed >>> 31);
+    }
+
+    record Measurement(long warmUpNanos, List<Long> samples) {
+        Measurement {
+            samples = List.copyOf(samples);
+        }
+
+        boolean concludedAtWarmUp() {
+            return samples.isEmpty();
+        }
+
+        long p95Nanos() {
+            return concludedAtWarmUp() ? warmUpNanos : percentile95Nanos(samples);
+        }
+
+        /** Prints {@code <metric>_first_ms} always, and {@code <metric>_p95_ms} when the iterations ran. */
+        void report(String metric) {
+            System.out.println("M19_METRIC " + metric + "_first_ms=" + warmUpNanos / 1_000_000L);
+            if (!concludedAtWarmUp()) {
+                System.out.println("M19_METRIC " + metric + "_p95_ms=" + p95Nanos() / 1_000_000L);
+            }
+        }
+
+        boolean within(long budgetNanos) {
+            return p95Nanos() <= budgetNanos;
+        }
     }
 
     record SourceFixture(int fileCount, long totalBytes, String sha256) {

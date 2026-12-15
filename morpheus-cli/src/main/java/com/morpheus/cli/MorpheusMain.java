@@ -170,7 +170,7 @@ public final class MorpheusMain {
                 new CliCapability(MorpheusProductCli::handles,
                         () -> new MorpheusProductCli(runtime.recorder()).run(args, out, err)),
                 new CliCapability(MorpheusServerCli::handles,
-                        () -> new MorpheusServerCli().run(args, out, err, environment, properties)),
+                        () -> new MorpheusServerCli(runtime.recorder()).run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusPolicyCli::handles,
                         () -> new MorpheusPolicyCli(runtime.recorder()).run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusQueryCli::handles,
@@ -207,7 +207,7 @@ public final class MorpheusMain {
                 new CliCapability(MorpheusQualityCli::handles,
                         () -> new MorpheusQualityCli(runtime.recorder()).run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusPathsCli::handles,
-                        () -> new MorpheusPathsCli().run(args, out, err, environment, properties)),
+                        () -> new MorpheusPathsCli(runtime.recorder()).run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusSyncStatusCli::handles,
                         () -> new MorpheusSyncStatusCli(runtime.recorder())
                                 .run(args, out, err, environment, properties)),
@@ -218,7 +218,7 @@ public final class MorpheusMain {
                                 .run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusProjectCli::handles,
                         () -> new MorpheusProjectCli(runtime.recorder()).run(args, out, err, environment, properties)));
-        IntSupplier claimant = () -> new MorpheusCli().run(args, out, err, environment, properties);
+        IntSupplier claimant = () -> new MorpheusCli(runtime).run(args, out, err, environment, properties);
         for (CliCapability capability : capabilities) {
             if (capability.claims().test(args)) {
                 claimant = capability.runner();

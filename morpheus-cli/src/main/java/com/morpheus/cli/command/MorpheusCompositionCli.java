@@ -70,7 +70,7 @@ public final class MorpheusCompositionCli {
         } catch (IllegalArgumentException failure) {
             return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.STATE_ERROR, failure);
+            return CliCommandRun.refuse(args, err, recorder, failure);
         }
     }
 

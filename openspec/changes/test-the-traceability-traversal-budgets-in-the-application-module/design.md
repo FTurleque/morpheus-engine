@@ -114,9 +114,9 @@ Sans objet.
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| troncature au budget de nœuds (règle de déterminisme) | étoile au-delà de `MAX_NODES` | test de `TraceabilityTraversalService` dans `morpheus-application` | à écrire |
-| troncature au budget de liens | graphe au-delà de `MAX_LINKS` | idem | à écrire |
-| aucune troncature sous les budgets | petit graphe | idem | à écrire |
+| troncature au budget de nœuds (règle de déterminisme) | étoile au-delà de `MAX_NODES` | `TraceabilityTraversalServiceTest#aStarWiderThanTheNodeBudgetStopsAtTheBudgetAndNamesIt`, `#aStarThatFillsTheNodeBudgetExactlyIsNotTruncated`, `#theSameTraversalReportsTheSameSubgraphEachTimeItRuns` | écrit |
+| troncature au budget de liens | graphe au-delà de `MAX_LINKS` | `TraceabilityTraversalServiceTest#moreParallelLinksThanTheLinkBudgetStopAtTheBudgetAndNameIt`, `#parallelLinksThatFillTheLinkBudgetExactlyAreNotTruncated` | écrit |
+| aucune troncature sous les budgets | petit graphe | `TraceabilityTraversalServiceTest#aGraphUnderBothBudgetsReportsNoTruncation` | écrit |
 | le contrat transverse reste tenu | les mêmes graphes sur le store mémoire | `TraceabilityTruncationContractTest` | existant |
 
 ## Documentation durable et diagrammes à mettre à jour

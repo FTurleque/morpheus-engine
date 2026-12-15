@@ -16,7 +16,7 @@
 
 ## 3. Tests dans le module
 
-- [ ] 3.1 Écrire les tests de `SqliteExternalReferenceStore` (à écrire) : résolution, historique, attributs, refus d'un
+- [x] 3.1 Écrire les tests de `SqliteExternalReferenceStore` (à écrire) : résolution, historique, attributs, refus d'un
   argument, effet persisté relu sur une base temporaire (D1, D2) — vérification : rapport propre relu, lignes manquées
   du fichier en baisse ; chaque refus asserte son message (`RefusalTestEvidenceArchitectureTest`).
 - [ ] 3.2 Écrire les tests des chemins d'échec et de conflit des stores à CAS : `SqliteVersionedRequirementStore`,
@@ -27,7 +27,7 @@
 - [ ] 3.3 Poursuivre dans l'ordre du tableau de 2.1 tant que la marge des branches reste la plus serrée — vérification :
   `./mvnw test -pl morpheus-store-sqlite` vert ; aucun test ajouté sous `morpheus-architecture-tests` (il ferait monter
   le crédit emprunté).
-- [ ] 3.4 Si un test révèle un défaut du store, ne pas le corriger ici : ouvrir un changement dédié avec son test de
+- [x] 3.4 Si un test révèle un défaut du store, ne pas le corriger ici : ouvrir un changement dédié avec son test de
   reproduction — vérification : aucune source principale modifiée par ce changement (`git diff --stat`).
 
 ## 4. Requalification (selon 1.1)

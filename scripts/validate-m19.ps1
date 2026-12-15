@@ -338,7 +338,7 @@ try {
             -Arguments @(
                 '-pl', 'morpheus-architecture-tests', '-am',
                 '-Dsurefire.failIfNoSpecifiedTests=false',
-                '-Dtest=M19PerformanceGate,M19QueryPerformanceGate,M19TraceabilityPerformanceGate,M19CompositionPerformanceGate,M19FullPublishPerformanceGate',
+                '-Dtest=M19PerformanceGate,M19QueryPerformanceGate,M19TraceabilityPerformanceGate,M19CompositionPerformanceGate,M19FullPublishPerformanceGate,M19PortfolioPerformanceGate',
                 '-DargLine=-Xmx768m',
                 'test'
             ) -LogName '04-performance-gates.log'
