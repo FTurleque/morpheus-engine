@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.morpheus.architecture.CoherenceCheck;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.architecture.TextOrder;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -247,9 +248,8 @@ class WindowsReleaseSigningContractTest {
                 "the installer build reads the signature back from the payload it embeds");
 
         String release = read("distribution/build-release.ps1");
-        int required = release.indexOf("WINDOWS_SIGNING_REQUIRED");
-        assertTrue(required > 0 && required < release.indexOf("build-portable.ps1"),
-                "a release at or above the baseline refuses an unsigned build before packaging");
+        TextOrder.assertBefore("distribution/build-release.ps1", release, "WINDOWS_SIGNING_REQUIRED",
+                "build-portable.ps1", "a release at or above the baseline refuses an unsigned build before packaging");
         assertTrue(release.contains("-SkipPortable -SigningState $SigningState"),
                 "the installer is built in the signing state of the release build");
         assertTrue(release.contains("Get-MorpheusSignatureStatement -Path $setup"),

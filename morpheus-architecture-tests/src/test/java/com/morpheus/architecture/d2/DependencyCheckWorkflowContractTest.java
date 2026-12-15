@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.morpheus.architecture.CoherenceCheck;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.architecture.TextOrder;
+import com.morpheus.architecture.WorkflowText;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +22,26 @@ import org.w3c.dom.NodeList;
 
 @CoherenceCheck
 class DependencyCheckWorkflowContractTest {
+
+    /**
+     * Intent: a scheduled refresh, a push on main and a manual run of {@code security.yml} each keep a concurrency
+     * group of their own, and only a pull request is cancelled by a newer run, so a merge never cancels the refresh
+     * that would save the database cache. The mechanism is textual because the target is a workflow file.
+     */
+    @Test
+    void aTrustedRunIsNeverCancelledByAnotherTrustedRun() throws IOException {
+        String block = WorkflowText.concurrencyBlock(
+                Files.readString(RepositoryRoot.locate().resolve(".github/workflows/security.yml")));
+
+        assertTrue(block.contains("group: morpheus-security-${{ github.event_name == 'pull_request' "
+                        + "&& github.ref || github.run_id }}\n"),
+                "security.yml shares one concurrency group between its schedule and push events: a push on main "
+                        + "would cancel the scheduled refresh, and the cache it would have saved. Key the group of "
+                        + "every event but pull_request by run: " + block);
+        assertTrue(block.contains("cancel-in-progress: ${{ github.event_name == 'pull_request' }}"),
+                "security.yml cancels a run for an event other than pull_request, so a schedule or push run can be "
+                        + "cancelled by another: " + block);
+    }
 
     @Test
     void trustedUpdateUsesApiKeyWhenPresentAndFreshCacheWhenUpstreamAnonymousUpdateIsBroken() throws IOException {
@@ -345,8 +367,8 @@ class DependencyCheckWorkflowContractTest {
                 "- name: Update Dependency-Check vulnerability database (trusted events)",
                 "- name: Save trusted Dependency-Check database");
 
-        assertTrue(trustedUpdate.contains("set -o pipefail")
-                        && trustedUpdate.indexOf("set -o pipefail") < trustedUpdate.indexOf("| tee \"${update_log}\""),
+        TextOrder.assertBefore("the trusted update step of security.yml", trustedUpdate,
+                "set -o pipefail", "| tee \"${update_log}\"",
                 "the refresh output is piped through tee, so the step must set pipefail before it or the "
                         + "condition tests tee and a failed refresh reads as a success");
         assertTrue(trustedUpdate.contains("update_log=\"${RUNNER_TEMP}/dependency-check-update.log\"")
@@ -496,10 +518,11 @@ class DependencyCheckWorkflowContractTest {
         int updateStart = security.indexOf("- name: Update Dependency-Check vulnerability database (trusted events)");
         int saveStart = security.indexOf("- name: Save trusted Dependency-Check database");
         String trustedUpdate = security.substring(updateStart, saveStart);
-        int sentinelWrite = trustedUpdate.indexOf("bash ./scripts/write-dependency-check-sentinel.sh");
-        assertTrue(sentinelWrite > trustedUpdate.indexOf("org.owasp:dependency-check-maven"),
+        String sentinelWrite = "bash ./scripts/write-dependency-check-sentinel.sh";
+        String trustedUpdateStep = "the trusted update step of security.yml";
+        TextOrder.assertBefore(trustedUpdateStep, trustedUpdate, "org.owasp:dependency-check-maven", sentinelWrite,
                 "the sentinel must be written after the refresh it certifies, never before it");
-        assertTrue(sentinelWrite < trustedUpdate.indexOf("echo \"updated=true\""),
+        TextOrder.assertBefore(trustedUpdateStep, trustedUpdate, sentinelWrite, "echo \"updated=true\"",
                 "a refresh that publishes a cache must have dated it first, so no cache is ever saved without "
                         + "the sentinel that lets a later run judge its age");
 
@@ -808,8 +831,8 @@ class DependencyCheckWorkflowContractTest {
 
         String verify = "- name: Verify that sqlite-jdbc is identified as the SQLite engine it embeds";
         String check = section(security, verify, "- name: Upload dependency-check evidence");
-        assertTrue(security.indexOf("- name: Run OWASP Dependency-Check scan over build and test dependencies")
-                        < security.indexOf(verify),
+        TextOrder.assertBefore("security.yml", security,
+                "- name: Run OWASP Dependency-Check scan over build and test dependencies", verify,
                 "the identification check reads the product report once both scans have run");
         assertTrue(check.contains("run: python3 scripts/check-dependency-check-sqlite-identification.py "
                         + "target/d2-security/dependency-check-report.json"),

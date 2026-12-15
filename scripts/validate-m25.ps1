@@ -19,6 +19,7 @@ $ratchetsPath = Join-Path $repo 'config\m21-quality-ratchets.properties'
 # The minimums are the living ratchets, never the floor of this milestone's date: a literal floor is dominated by
 # the living one many times over, and a validator that compares with it passes a build every other gate refuses.
 . (Join-Path $PSScriptRoot 'lib\Read-QualityRatchets.ps1')
+. (Join-Path $PSScriptRoot 'lib\Get-SurefireTotals.ps1')
 $testsMinimum = [int](Get-QualityRatchet -Path $ratchetsPath -Key 'testsMinimum' -Kind integer)
 $architectureTestsMinimum = [int](Get-QualityRatchet -Path $ratchetsPath -Key 'architectureTestsMinimum' -Kind integer)
 $lineCoverageMinimum = Get-QualityRatchet -Path $ratchetsPath -Key 'aggregateLineCoverageMinimum' -Kind ratio
@@ -29,22 +30,6 @@ function Invoke-Native([string]$Label, [scriptblock]$Command) {
     Write-Host ''; Write-Host ('=' * 78); Write-Host $Label; Write-Host ('=' * 78)
     & $Command
     if ($LASTEXITCODE -ne 0) { throw "$Label failed with exit code $LASTEXITCODE" }
-}
-
-function Get-SurefireTotals([string]$Root) {
-    $result = [ordered]@{ Tests = 0; Generated = 0; Failures = 0; Errors = 0; Skipped = 0; Suites = 0 }
-    $reports = @(Get-ChildItem -Path $Root -Recurse -File -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match '[\\/]target[\\/]surefire-reports[\\/]' })
-    foreach ($report in $reports) {
-        [xml]$document = Get-Content -LiteralPath $report.FullName -Raw
-        $suite = $document.testsuite
-        if ($null -eq $suite) { continue }
-        $result.Tests += [int]$suite.tests
-        $result.Generated += @($suite.SelectNodes('testcase') | Where-Object { $_.GetAttribute('name') -match '\[[0-9]+\]$' }).Count
-        $result.Failures += [int]$suite.failures
-        $result.Errors += [int]$suite.errors; $result.Skipped += [int]$suite.skipped; $result.Suites++
-    }
-    return [pscustomobject]$result
 }
 
 function Get-Uuids([string]$Text) {
@@ -174,12 +159,12 @@ $writtenTests = $totals.Tests - $totals.Generated
 if ($writtenTests -lt $testsMinimum) {
     throw "M25 test baseline regression: $writtenTests < $testsMinimum written executions (testsMinimum in $ratchetsPath)"
 }
-$architecture = Get-SurefireTotals (Join-Path $repo 'morpheus-architecture-tests')
-if ($architecture.Tests -lt $architectureTestsMinimum) {
-    throw "M25 architecture baseline regression: $($architecture.Tests) < $architectureTestsMinimum (architectureTestsMinimum in $ratchetsPath)"
+$architecture = Get-SurefireTotals -Root $repo -Module 'morpheus-architecture-tests'
+if ($architecture.Written -lt $architectureTestsMinimum) {
+    throw "M25 architecture baseline regression: $($architecture.Written) < $architectureTestsMinimum (architectureTestsMinimum in $ratchetsPath)"
 }
 Write-Host "Tests: PASS ($writtenTests written, baseline >= $testsMinimum)"
-Write-Host "Architecture: PASS ($($architecture.Tests), baseline >= $architectureTestsMinimum)"
+Write-Host "Architecture: PASS ($($architecture.Written), baseline >= $architectureTestsMinimum)"
 
 $coverageSummary = Join-Path $repo 'morpheus-architecture-tests\target\m21-aggregate-coverage-summary.txt'
 & (Join-Path $PSScriptRoot 'lib\Require-AggregateCoverageEvidence.ps1') -EvidencePath $coverageSummary
@@ -236,7 +221,7 @@ if ($finalTracked.Count -ne 0) { throw "Tracked workspace delta appeared during 
 
 $summary = @(
     'M25 VALIDATION PASS', "sha=$validationSha", "baseRef=$BaseRef", "version=$Version",
-    "tests=$($totals.Tests)", "architectureTests=$($architecture.Tests)",
+    "tests=$($totals.Tests)", "architectureTests=$($architecture.Written)",
     "lineCoverage=$($coverage.lineRatio)", "branchCoverage=$($coverage.branchRatio)",
     'policyPacks=PASS', 'policyVersioning=PASS', 'policyOverrides=PASS', 'policyDryRun=PASS',
     'policyExplainability=PASS', 'surfaceConvergence=PASS', 'sqliteV015=PASS',

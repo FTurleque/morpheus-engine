@@ -323,6 +323,17 @@ class ReactorCountCases:
         self.assertFalse(run.says("Unexpected Maven reactor POM count"), run.output)
 
     @staticmethod
+    def given_a_copy_of_the_repository_under_claude_worktrees(checkout, validate):
+        checkout.workspace_copy()
+
+    def test_a_copy_of_the_repository_under_claude_worktrees_adds_no_pom_to_the_count(self) -> None:
+        checkout, run = self.played("a_copy_of_the_repository_under_claude_worktrees")
+
+        self.assertTrue(run.says(f"Maven reactor version: PASS ({checkout.version} across {declared_reactor_poms()} "
+                                 "POMs)"), run.output)
+        self.assertFalse(run.says("Unexpected Maven reactor POM count"), run.output)
+
+    @staticmethod
     def given_a_pom_the_root_does_not_declare(checkout, validate):
         checkout.write("morpheus-undeclared/pom.xml", f"<project><version>{checkout.version}</version></project>\n")
         checkout.commit("undeclared module")

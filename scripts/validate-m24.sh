@@ -38,26 +38,10 @@ printf '%s\n' "M24 diff base: $BASE_REF"
 git diff --check "$BASE_REF...HEAD"
 ./mvnw clean verify
 
-read -r TESTS FAILURES ERRORS ARCH_TESTS GENERATED < <(morpheus_python - "$REPO" <<'PY'
-import pathlib, re, sys, xml.etree.ElementTree as ET
-root = pathlib.Path(sys.argv[1])
-# Surefire names each invocation of a test factory, of a parameterised or of a repeated test `method()[N]`; a declared
-# test method keeps its bare name. testsMinimum bounds the declared ones, so the comparison below subtracts the others.
-INVOCATION = re.compile(r'\[[0-9]+\]$')
-def totals(base):
-    tests = failures = errors = generated = 0
-    for report in base.rglob('target/surefire-reports/TEST-*.xml'):
-        suite = ET.parse(report).getroot()
-        tests += int(suite.attrib.get('tests', 0))
-        generated += sum(1 for case in suite.iter('testcase') if INVOCATION.search(case.attrib.get('name', '')))
-        failures += int(suite.attrib.get('failures', 0))
-        errors += int(suite.attrib.get('errors', 0))
-    return tests, failures, errors, generated
-all_tests = totals(root)
-arch = totals(root / 'morpheus-architecture-tests')
-print(all_tests[0], all_tests[1], all_tests[2], arch[0], all_tests[3])
-PY
-)
+. "$SCRIPT_DIR/lib/surefire-totals.sh"
+read -r WRITTEN GENERATED FAILURES ERRORS _ _ < <(surefire_totals "$REPO")
+read -r ARCH_TESTS _ _ _ _ _ < <(surefire_totals "$REPO" morpheus-architecture-tests)
+TESTS=$((WRITTEN + GENERATED))
 if (( FAILURES != 0 || ERRORS != 0 )); then
   echo "Surefire failures=$FAILURES errors=$ERRORS" >&2
   exit 1

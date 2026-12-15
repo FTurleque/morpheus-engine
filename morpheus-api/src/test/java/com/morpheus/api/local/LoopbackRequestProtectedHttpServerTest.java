@@ -2,6 +2,7 @@ package com.morpheus.api.local;
 
 import com.sun.net.httpserver.Authenticator;
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +18,7 @@ import java.util.concurrent.Executors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -35,13 +37,14 @@ class LoopbackRequestProtectedHttpServerTest {
         assertSame(executor, server.getExecutor());
         assertEquals(delegate.getAddress(), server.getAddress());
 
-        var direct = server.createContext("/direct", LoopbackRequestProtectedHttpServerTest::noContent);
+        HttpHandler directHandler = LoopbackRequestProtectedHttpServerTest::noContent;
+        var direct = server.createContext("/direct", directHandler);
         assertEquals("/direct", direct.getPath());
         assertSame(server, direct.getServer());
         direct.getAttributes().put("marker", "value");
         assertEquals("value", direct.getAttributes().get("marker"));
         assertTrue(direct.getFilters().isEmpty());
-        assertTrue(direct.getHandler() != null);
+        assertNotSame(directHandler, direct.getHandler(), "a direct handler is wrapped by the loopback request policy");
 
         Authenticator authenticator = new Authenticator() {
             @Override

@@ -9,6 +9,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\Read-QualityRatchets.ps1')
+. (Join-Path $PSScriptRoot 'lib\Get-SurefireTotals.ps1')
 $ProgressPreference = 'SilentlyContinue'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $repo
@@ -54,8 +55,12 @@ function Assert-ReactorVersion([string]$ExpectedVersion) {
     }
     $expectedPomPaths = @($expectedPomPaths | ForEach-Object { [IO.Path]::GetFullPath($_) } | Sort-Object -Unique)
 
-    $poms = @(Get-ChildItem -Path $repo -Recurse -File -Filter 'pom.xml' |
-        Where-Object { $_.FullName -notmatch '[\\/]target[\\/]' })
+    # The POMs a checkout holds are the ones Git lists, so a copy of the repository under .claude/worktrees is not
+    $listed = @(git ls-files --cached --others --exclude-standard -- '*pom.xml')
+    if ($LASTEXITCODE -ne 0) { throw 'D2 could not list the POMs of the checkout' }
+    $poms = @($listed | Where-Object { (Split-Path -Leaf $_) -eq 'pom.xml' } |
+        ForEach-Object { Get-Item -LiteralPath (Join-Path $repo $_) -ErrorAction SilentlyContinue } |
+        Where-Object { $null -ne $_ })
     $actualPomPaths = @($poms.FullName | ForEach-Object { [IO.Path]::GetFullPath($_) } | Sort-Object -Unique)
     if ($actualPomPaths.Count -ne $expectedPomPaths.Count) {
         throw "Unexpected Maven reactor POM count: $($actualPomPaths.Count), expected $($expectedPomPaths.Count) from root modules"
@@ -118,30 +123,14 @@ Write-Host 'D2 dependency baseline: PASS'
 & .\mvnw.cmd clean verify
 Assert-NativeSuccess 'D2 Maven clean verify'
 
-$reports = @(Get-ChildItem -Path $repo -Recurse -File -Filter 'TEST-*.xml' |
-    Where-Object { $_.FullName -match '[\\/]target[\\/]surefire-reports[\\/]' })
-# Surefire names each invocation of a test factory, of a parameterised or of a repeated test `method()[N]`; a declared
-# test method keeps its bare name. The two counts are of one total: every execution is one or the other.
-$writtenTests = 0
-$generatedTests = 0
-$failures = 0
-$errors = 0
-$skipped = 0
-$architectureTests = 0
-foreach ($report in $reports) {
-    [xml]$xml = Get-Content -LiteralPath $report.FullName -Raw
-    $suite = $xml.testsuite
-    if ($null -eq $suite) { continue }
-    $invoked = @($suite.SelectNodes('testcase') | Where-Object { $_.GetAttribute('name') -match '\[[0-9]+\]$' }).Count
-    $writtenTests += [int]$suite.tests - $invoked
-    $generatedTests += $invoked
-    $failures += [int]$suite.failures
-    $errors += [int]$suite.errors
-    $skipped += [int]$suite.skipped
-    if ($report.FullName -like "$(Join-Path $repo 'morpheus-architecture-tests')*") {
-        $architectureTests += [int]$suite.tests - $invoked
-    }
-}
+$totals = Get-SurefireTotals $repo
+$architecture = Get-SurefireTotals -Root $repo -Module 'morpheus-architecture-tests'
+$writtenTests = $totals.Written
+$generatedTests = $totals.Generated
+$failures = $totals.Failures
+$errors = $totals.Errors
+$skipped = $totals.Skipped
+$architectureTests = $architecture.Written
 if ($failures -ne 0 -or $errors -ne 0) {
     throw "D2 Surefire failures=$failures errors=$errors"
 }
@@ -219,6 +208,7 @@ $summary = @(
     "tests=$($writtenTests + $generatedTests)",
     "writtenTests=$writtenTests",
     "generatedTests=$generatedTests",
+    "skippedTests=$skipped",
     "architectureTests=$architectureTests",
     "lineCoverage=$($coverage.lineRatio)",
     "branchCoverage=$($coverage.branchRatio)",

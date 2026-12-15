@@ -32,6 +32,7 @@ ne serait qu'une valeur écrite dans un test.
 | R5 | Every scale of a qualification SHALL be measured at the same head | preuves agrégée et par module nomment un seul commit | `[EXIGENCE]` |
 | R6 | La preuve de l'échelle par module porte les compteurs de chaque module | lignes `module.<artifactId>.*` dont les sommes font les totaux, même ensemble de modules dans chaque résumé | `[EXIGENCE]` (spec delta) |
 | R7 | La dispersion d'un module se lit dans la preuve conservée | plus grande de l'écart observé pour le module et de la référence de l'échelle rapportée à la part du module, jamais saisie à la main | `[EXIGENCE]` (spec delta) |
+| R8 | Le crédit emprunté se conserve à côté des deux échelles, à la même tête | dossier `borrowed/` et lignes `borrowed` de `evidence.tsv`, jugés par `verifyBorrowed` ; voir [`coverage-attribution-gap.md`](coverage-attribution-gap.md) | `[EXIGENCE]` : règle livrée, preuve réelle non conservée |
 
 ## Comportement détaillé
 
@@ -41,6 +42,10 @@ ne serait qu'une valeur écrite dans un test.
 `scale	platform	run	commit	file` ; chaque ligne désigne un fichier sous `per-module/` ou `aggregate/` nommé
 `<plateforme>-<run>.txt`. Chaque résumé est celui qu'écrit le gate de son échelle (première ligne `coverageScope=…`,
 compteurs et ratios, et, pour l'agrégé, la population).
+
+Une ligne dont la première colonne vaut `borrowed` désigne un résumé du crédit emprunté, sous `borrowed/`, et n'est ni
+une échelle ni un plafond : `readManifest` l'ignore et `readBorrowedManifest` la lit, si bien que les plafonds, les
+ratchets et les seuils de module ne voient jamais ces fichiers, et `unlistedFiles` ne les refuse pas.
 
 ### Les quatre plafonds
 
@@ -194,6 +199,7 @@ Archives : `2026-10-21-keep-the-evidence-a-coverage-cap-was-qualified-on` et
 | R7 | Un module stable | — | `#aStableModuleIsSizedAgainstItsShareOfTheReferenceSpreadNeverAgainstZero` |
 | R7 | Un petit module stable | — | `#aSmallStableModuleKeepsAMarginOfThreeUnitsAndARefusalNamesItsShare` |
 | R7 | Les plafonds et les ratchets ne changent pas de marge | — | `#everyCoverageRatchetKeepsThreeTimesTheSpreadUnderTheLowestKeptMeasurement` |
+| R8 | Un résumé du crédit emprunté d'une autre tête que les échelles | — | `#borrowedEvidenceAtAnotherHeadThanTheScalesIsRefusedAndNamesBothHeads` ; dépôt réel : **preuve manquante** |
 
 Contrôles du test hors scénarios de la spec : `#aSummaryWhoseRatioDisagreesWithItsCountsIsRefused`,
 `#aFileKeptOutsideTheManifestAndAManifestedFileThatIsAbsentAreRefused`, `#anEmptyEvidenceDirectoryIsRefusedBecauseTheCapsRestOnNothing`,
