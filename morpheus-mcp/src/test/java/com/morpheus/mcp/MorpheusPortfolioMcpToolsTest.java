@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,17 +37,13 @@ class MorpheusPortfolioMcpToolsTest {
     }
 
     @Test
-    void serverCatalogContainsPortfolioTools() {
-        var server = MorpheusMcpServer.build(
-                temporaryDirectory.resolve("morpheus.db"),
-                java.io.InputStream.nullInputStream(),
-                java.io.OutputStream.nullOutputStream());
-        try {
-            // Construction validates schemas, unique names and complete registration.
-            assertTrue(server != null);
-        } finally {
-            server.close();
-        }
+    void serverBuildsWithThePortfolioToolsWithoutCollision() {
+        var server = assertDoesNotThrow(() -> MorpheusMcpServer.build(
+                        temporaryDirectory.resolve("morpheus.db"),
+                        java.io.InputStream.nullInputStream(),
+                        java.io.OutputStream.nullOutputStream()),
+                "construction validates schemas, unique names and complete registration");
+        server.close();
     }
 
     /** A line break inside one identifier must not reach the store, where it would split into two providers. */

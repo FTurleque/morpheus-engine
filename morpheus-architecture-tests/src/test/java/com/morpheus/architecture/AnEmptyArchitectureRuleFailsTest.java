@@ -41,7 +41,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AnEmptyArchitectureRuleFailsTest {
 
     private static final String EMPTINESS = "failed to check any classes";
-    private static final Pattern OPT_OUT_CALL = Pattern.compile("\\.\\s*allowEmptyShould\\s*\\(");
+    private static final Pattern ASSERTION_CALL = Pattern.compile("\\bassert[A-Za-z]*\\s*\\(");
+    private static final Pattern POSITION_COMPARISON = Pattern.compile("\\s(<=|>=|<|>)\\s(?!-?\\d)");
+    private static final Pattern OPT_OUT_CALL =Pattern.compile("\\.\\s*allowEmptyShould\\s*\\(");
     private static final Pattern PROPERTY_FILE_SETTING = Pattern.compile(
             "^\\s*archRule\\.failOnEmptyShould\\s*[=:]\\s*(\\S*)", Pattern.MULTILINE);
     private static final Pattern BUILD_SETTING = Pattern.compile(
@@ -124,6 +126,69 @@ class AnEmptyArchitectureRuleFailsTest {
         assertFalse(turnsTheGuardOff(
                 "<archunit.archRule.failOnEmptyShould>true</archunit.archRule.failOnEmptyShould>", false));
         assertFalse(turnsTheGuardOff("./mvnw test -Darchunit.cycles.maxNumberToDetect=50", false));
+    }
+
+    /**
+     * Intent: no assertion of the suite compares the position of a text found by {@code indexOf} outside
+     * {@link TextOrder}, because such a comparison is true whatever the order when its left anchor is absent. The
+     * mechanism is textual: the operator of a comparison is not a dependency, so a rule on bytecode could not see it.
+     */
+    @Test
+    void noOrderAssertionComparesAPositionOutsideTheHelper() {
+        List<String> comparisons = new ArrayList<>();
+        ArchitectureSuiteSources.suite().sourcesBySimpleName().forEach((name, source) -> {
+            if (!name.equals(TextOrder.class.getSimpleName())) {
+                positionComparisonLines(source).forEach(line -> comparisons.add(name + ":" + line));
+            }
+        });
+        assertEquals(List.of(), comparisons,
+                "an assertion compares two indexOf results, which is true when its left anchor is absent: "
+                        + "use TextOrder.assertBefore, which names the missing anchor");
+    }
+
+    @Test
+    void aBarePositionComparisonInAnAssertionIsSeenAndTheHelperCallIsNot() {
+        String source = """
+                class Sample {
+                    void check(String text) {
+                        assertTrue(text.indexOf("a") < text.indexOf("b"), "a precedes b");
+                        assertTrue(text.contains("a")
+                                && text.indexOf("a") >= text.indexOf("b"));
+                        TextOrder.assertBefore("sample", text, "a", "b", "a precedes b");
+                        int cut = text.indexOf("a");
+                        assertTrue(cut >= 0, "a is present");
+                        assertTrue(text.indexOf("a") >= 0, "a is present");
+                        assertFalse(java.util.List.of("a").stream().anyMatch(item -> text.indexOf(item) < 0));
+                    }
+                }
+                """;
+
+        assertEquals(List.of(3, 4), positionComparisonLines(source));
+    }
+
+    /** The 1-based lines of the assertions of {@code source} that compare the position of a found text. */
+    private static List<Integer> positionComparisonLines(String source) {
+        String code = TestSourceText.code(source);
+        java.util.SortedSet<Integer> lines = new java.util.TreeSet<>();
+        Matcher call = ASSERTION_CALL.matcher(code);
+        while (call.find()) {
+            String statement = code.substring(call.end(), closingParenthesis(code, call.end()));
+            if (statement.contains("indexOf(") && POSITION_COMPARISON.matcher(statement).find()) {
+                lines.add((int) code.substring(0, call.start()).chars().filter(character -> character == '\n').count() + 1);
+            }
+        }
+        return List.copyOf(lines);
+    }
+
+    private static int closingParenthesis(String code, int from) {
+        int depth = 1;
+        for (int index = from; index < code.length(); index++) {
+            depth += code.charAt(index) == '(' ? 1 : code.charAt(index) == ')' ? -1 : 0;
+            if (depth == 0) {
+                return index;
+            }
+        }
+        return code.length();
     }
 
     /** The 1-based lines of {@code source} that call the per-rule opt-out in code. */

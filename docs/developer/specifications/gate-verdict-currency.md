@@ -26,6 +26,7 @@ plus ancienne que le code qu'elle prétend mesurer ; et un refus dit laquelle de
 | R4 | A validator SHALL count the executions of declared test methods apart from generated executions | deux comptes, imprimés et écrits, de somme égale au total Surefire | `[EXIGENCE]` |
 | R5 | Each of the two counts SHALL have its own minimum in the living ratchet file | deux clés, chaque compte refusé sous sa clé | `[EXIGENCE]` |
 | R6 | A test factory SHALL fail when it generates nothing | toute `@TestFactory` affirme que sa source n'est pas vide | `[EXIGENCE]` |
+| R7 | The split between written and generated executions SHALL be implemented once per scripting language | `Get-SurefireTotals.ps1` et `surefire-totals.sh` portent seules le comptage ; aucun validateur ne le copie, un test du gate refuse la copie | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -54,6 +55,16 @@ refus nomme le module, la cause `older than the sources it measures` et `./mvnw 
 exécution **générée** vient d'une fabrique ou de toute source à plusieurs invocations par méthode et porte le nom
 `méthode()[N]`. Les deux comptes sont écrits dans `validation-summary.txt` ; leur somme égale le total Surefire. Détail
 dans `.claude/rules/testing.md` (« Deux mesures de présence »).
+
+### Un comptage, une implémentation par langage (R7)
+
+`[EXISTANT VÉRIFIÉ]` ([`RepositoryTreeOwnershipTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/RepositoryTreeOwnershipTest.java), [`test_surefire_totals.py`](../../../scripts/tests/test_surefire_totals.py)).
+
+Les validateurs `m19` à `m27` et `d2`, `.sh` et `.ps1`, délèguent leur comptage à `scripts/lib/Get-SurefireTotals.ps1` ou
+à `scripts/lib/surefire-totals.sh` et ne gardent que la comparaison aux clés du fichier de ratchets. Les deux
+bibliothèques sont rejouées contre une seule liste de cas, si bien que Linux et Windows comptent de la même façon. Le
+motif d'une exécution générée n'est écrit que dans elles : `RepositoryTreeOwnershipTest#onlyTheTwoCountersNameTheSuffixOfAGeneratedExecution`
+refuse sa copie dans un autre script, avec le fichier et la ligne.
 
 ### Les fabriques vides (R6)
 
@@ -172,6 +183,10 @@ R3) et `2026-10-21-count-written-tests-apart-from-generated-ones` (R4, R5, R6).
 | R5 | The architecture minimum counts written executions | idem | `#test_the_architecture_minimum_counts_written_executions_and_a_factory_there_counts_as_generated`, `#test_a_factory_in_the_architecture_module_raises_the_generated_count_only` |
 | R6 | A factory whose source returns nothing | sans diagramme | [`GeneratedCasesTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/GeneratedCasesTest.java)`#aFactoryThatBuiltNoTestFailsAndNamesItself` |
 | R6 | A new factory without the assertion is refused | idem | [`TestFactoryAssertsItsSourceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TestFactoryAssertsItsSourceTest.java)`#everyTestFactoryOfTheRepositoryAssertsItsSourceIsNotEmpty`, `#aFactoryThatDoesNotAssertItsSourceIsReportedByName`, `#noGeneratingTestAllowsZeroInvocations` |
+| R7 | Every validator delegates its count | diagramme de la page `repository-root-location.md` | `RepositoryTreeOwnershipTest#onlyTheTwoCountersNameTheSuffixOfAGeneratedExecution` ; `#theScriptScansSeeTheCountersAndTheValidators` |
+| R7 | A copy of the rule in a validator is refused | idem | même méthode ; violation plantée dans `validate-m22.sh` et `validate-d2.ps1`, refus qui nomme le script et la ligne, puis retour arrière |
+| R7 | Both libraries agree on one list of cases | idem | [`test_surefire_totals.py`](../../../scripts/tests/test_surefire_totals.py) (`ShellCounterTest`, `PowerShellCounterTest`) |
+| R7 | The summary carries the same counts as before | idem | `test_validator_verdicts.py` (cas existants, attentes inchangées) ; relevé réel d'un `validate-*` sur Windows : **preuve manquante** avant un run de CI |
 
 ## Sources
 
