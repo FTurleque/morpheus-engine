@@ -86,6 +86,7 @@ printf '%s\\n' "$*" >> "${MORPHEUS_STUB_RECORD:?}"
 case "${1:-}" in
   -v|--version) echo 'Apache Maven 0.0.0 (stub)'; exit 0 ;;
 esac
+if [[ -n "${MORPHEUS_STUB_FAIL_MATCHING:-}" && "$*" == *"$MORPHEUS_STUB_FAIL_MATCHING"* ]]; then exit 1; fi
 exit "${MORPHEUS_STUB_BUILD_EXIT:-0}"
 """
 
@@ -94,6 +95,9 @@ rem Stands for the Maven Wrapper: records what it was asked, builds nothing.
 >>"%MORPHEUS_STUB_RECORD%" echo %*
 if "%~1"=="-v" goto version
 if "%~1"=="--version" goto version
+if not defined MORPHEUS_STUB_FAIL_MATCHING goto build
+echo %* | findstr /c:"%MORPHEUS_STUB_FAIL_MATCHING%" >nul && exit /b 1
+:build
 if defined MORPHEUS_STUB_BUILD_EXIT exit /b %MORPHEUS_STUB_BUILD_EXIT%
 exit /b 0
 :version
@@ -190,7 +194,8 @@ def clean_environment() -> dict[str, str]:
     # NoDefaultCurrentDirectoryInExePath: Git Bash exports it, and cmd.exe then no longer resolves a command from the
     # current directory, so the provenance writer's `cmd /c "mvnw.cmd -v"` fails under it. A workflow runs the .ps1
     # validators from PowerShell, without it. JAVA_HOME: the validators that discover it must find the stub.
-    dropped = ("NODEFAULTCURRENTDIRECTORYINEXEPATH", "JAVA_HOME")
+    # NVD_API_KEY: a case says itself whether a key is defined, and a fabricated run never sees a real one.
+    dropped = ("NODEFAULTCURRENTDIRECTORYINEXEPATH", "JAVA_HOME", "NVD_API_KEY")
     return {key: value for key, value in os.environ.items()
             if not key.upper().startswith(("MORPHEUS_", "GITHUB_REF")) and key.upper() not in dropped}
 

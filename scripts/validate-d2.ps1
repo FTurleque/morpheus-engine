@@ -164,7 +164,26 @@ Write-Host 'D2 SBOM: PASS'
 
 $securityScan = 'SKIPPED'
 if (-not $SkipSecurityScan) {
-    & .\mvnw.cmd '-Pd2-security' 'org.owasp:dependency-check-maven:13.0.0:aggregate'
+    # The refresh is apart from the scan, as in .github/workflows/security.yml: a failed refresh is never read as a
+    # finding, and the scan never updates. The key is passed by the name of its variable, never by its value. Without a
+    # key the NVD API update is broken in Dependency-Check 13.0.0 (upstream #8715): the key-less data feeds are used.
+    $nvdDatafeedUrl = 'https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz'
+    $refreshed = $false
+    if (-not [string]::IsNullOrEmpty($env:NVD_API_KEY)) {
+        & .\mvnw.cmd '-Pd2-security' '-DnvdApiKeyEnvironmentVariable=NVD_API_KEY' 'org.owasp:dependency-check-maven:13.0.0:update-only'
+        if ($LASTEXITCODE -eq 0) {
+            $refreshed = $true
+        } else {
+            Write-Host 'D2 SCA: the NVD API refresh failed with NVD_API_KEY defined; trying the NVD data feeds'
+        }
+    } else {
+        Write-Host 'D2 SCA: NVD_API_KEY is not defined; refreshing from the NVD data feeds'
+    }
+    if (-not $refreshed) {
+        & .\mvnw.cmd '-Pd2-security' "-DnvdDatafeedUrl=$nvdDatafeedUrl" 'org.owasp:dependency-check-maven:13.0.0:update-only'
+        if ($LASTEXITCODE -ne 0) { throw 'D2 dependency-check database refresh failed: no source renewed it, so nothing is scanned' }
+    }
+    & .\mvnw.cmd '-Pd2-security' '-DautoUpdate=false' 'org.owasp:dependency-check-maven:13.0.0:aggregate'
     Assert-NativeSuccess 'D2 OWASP Dependency-Check aggregate'
     $securityReport = Join-Path $repo 'target\d2-security\dependency-check-report.json'
     if (-not (Test-Path -LiteralPath $securityReport -PathType Leaf)) {

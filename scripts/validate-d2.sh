@@ -144,7 +144,27 @@ printf '%s\n' 'D2 SBOM: PASS'
 
 SECURITY_SCAN=SKIPPED
 if [[ "$SKIP_SECURITY_SCAN" != true ]]; then
-  ./mvnw -Pd2-security org.owasp:dependency-check-maven:13.0.0:aggregate
+  # The refresh is apart from the scan, as in .github/workflows/security.yml: a failed refresh is never read as a
+  # finding, and the scan never updates. The key is passed by the name of its variable, never by its value. Without a
+  # key the NVD API update is broken in Dependency-Check 13.0.0 (upstream #8715): the key-less data feeds are used.
+  NVD_DATAFEED_URL='https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz'
+  REFRESHED=false
+  if [[ -n "${NVD_API_KEY:-}" ]]; then
+    if ./mvnw -Pd2-security -DnvdApiKeyEnvironmentVariable=NVD_API_KEY org.owasp:dependency-check-maven:13.0.0:update-only; then
+      REFRESHED=true
+    else
+      echo 'D2 SCA: the NVD API refresh failed with NVD_API_KEY defined; trying the NVD data feeds' >&2
+    fi
+  else
+    printf '%s\n' 'D2 SCA: NVD_API_KEY is not defined; refreshing from the NVD data feeds'
+  fi
+  if [[ "$REFRESHED" != true ]]; then
+    if ! ./mvnw -Pd2-security "-DnvdDatafeedUrl=$NVD_DATAFEED_URL" org.owasp:dependency-check-maven:13.0.0:update-only; then
+      echo 'D2 dependency-check database refresh failed: no source renewed it, so nothing is scanned' >&2
+      exit 1
+    fi
+  fi
+  ./mvnw -Pd2-security -DautoUpdate=false org.owasp:dependency-check-maven:13.0.0:aggregate
   SECURITY_REPORT="$REPO/target/d2-security/dependency-check-report.json"
   if [[ ! -f "$SECURITY_REPORT" ]]; then
     echo "D2 dependency-check JSON report missing: $SECURITY_REPORT" >&2
