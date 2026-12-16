@@ -41,6 +41,65 @@ qu'aucun ne le **couvre**.
 
 Motivation : voir `proposal.md`, section Why.
 
+### Mesure de départ à `44636ee8` (tâche 2.1)
+
+[EXISTANT VÉRIFIÉ] La mesure de départ est prise le 16/12/2026, sous Windows seule (aucune mesure Linux), au commit
+`44636ee8c1d608328e6126e148922043b4dd3b46`, avant les tests du groupe 3. Elle est lue sur le rapport propre
+`morpheus-store-sqlite/target/site/jacoco/jacoco.xml` d'un `./mvnw clean verify` vert. À ce commit, les seuils du module
+valent 0,803 (lignes) et 0,692 (branches), et ses tests comptent 252 lancés, 0 échec, 0 erreur et 1 ignoré (cas de
+`SqliteDatabaseLeaseTest` réservé à Linux et macOS).
+
+| Rapport | Lignes couvertes / total | Branches couvertes / total |
+|---|---|---|
+| propre au module | 3 223 / 3 978 (81,02 %), 755 manquées | 857 / 1 217 (70,42 %), 360 manquées |
+| agrégé, même module | 3 644 / 3 978 (91,60 %), 334 manquées | 982 / 1 217 (80,69 %), 235 manquées |
+
+Le crédit emprunté d'un fichier est la différence entre le rapport agrégé et le rapport propre. Chemins relatifs à
+`com/morpheus/store/sqlite/`.
+
+| Fichier | Lignes manquées / total | Branches manquées / total | Crédit emprunté (lignes / branches) |
+|---|---|---|---|
+| `adapter/SqliteExternalReferenceStore.java` | 173 / 189 | 33 / 36 | 164 / 32 |
+| `adapter/SqliteVersionedRequirementStore.java` | 97 / 338 | 40 / 96 | 50 / 21 |
+| `adapter/SqliteChangeLifecycleMutationStore.java` | 76 / 246 | 30 / 60 | 49 / 8 |
+| `adapter/SqliteSavedViewStore.java` | 70 / 212 | 34 / 64 | 50 / 16 |
+| `adapter/SqliteCompositionStateStore.java` | 70 / 137 | 20 / 34 | 63 / 12 |
+| `adapter/SqliteSpecificationKnowledgeStore.java` | 41 / 184 | 21 / 62 | 14 / 10 |
+| `adapter/SqlitePolicyPackStore.java` | 39 / 402 | 33 / 117 | 5 / 7 |
+| `adapter/SqlitePortfolioStore.java` | 26 / 231 | 3 / 40 | 0 / 0 |
+| `runtime/SqliteServerMaintenance.java` | 25 / 201 | 24 / 78 | 3 / 1 |
+| `adapter/SqliteSyncStateStore.java` | 22 / 218 | 9 / 48 | 10 / 4 |
+| `runtime/SqliteConnectionScope.java` | 21 / 137 | 17 / 66 | 0 / 0 |
+| `adapter/SqliteEntityIdentityStore.java` | 20 / 61 | 5 / 12 | 8 / 3 |
+| `runtime/SqliteSqlStatements.java` | 14 / 118 | 25 / 120 | 0 / 0 |
+| `adapter/SqliteTraceabilityStore.java` | 12 / 241 | 4 / 72 | 2 / 4 |
+| `adapter/SqliteSnapshotBusinessContentStore.java` | 11 / 63 | 4 / 16 | 3 / 3 |
+| `runtime/SqliteDatabaseSecurity.java` | 9 / 79 | 13 / 42 | 0 / 0 |
+| `runtime/SqlitePreMigrationCopy.java` | 8 / 51 | 4 / 16 | 0 / 0 |
+| `runtime/SqliteSchemaManager.java` | 6 / 71 | 7 / 34 | 0 / 0 |
+| `runtime/SqliteTransactionRunner.java` | 6 / 76 | 2 / 8 | 0 / 0 |
+| `runtime/SqliteDatabaseLease.java` | 5 / 175 | 11 / 58 | 0 / 0 |
+| `runtime/SqliteAtomicFileReplacer.java` | 2 / 10 | 0 / 0 | 0 / 0 |
+| `runtime/SqliteStoreConnection.java` | 2 / 28 | 0 / 6 | 0 / 0 |
+| `runtime/SqliteOperationRuntime.java` | 0 / 68 | 10 / 36 | 0 / 2 |
+| `adapter/SqliteSnapshotBusinessContentReader.java` | 0 / 204 | 5 / 38 | 0 / 1 |
+| `runtime/SqliteFailureClassifier.java` | 0 / 18 | 4 / 18 | 0 / 0 |
+| `adapter/SqliteSnapshotBusinessContentWriter.java` | 0 / 186 | 1 / 32 | 0 / 1 |
+| `runtime/SqliteContentionMetrics.java` | 0 / 34 | 1 / 8 | 0 / 0 |
+| **Total** | **755 / 3 978** | **360 / 1 217** | **421 / 125** |
+
+Classes qui portent le crédit emprunté du module : les quinze dont la dernière colonne n'est pas `0 / 0`, d'abord
+`SqliteExternalReferenceStore` (164 / 32), `SqliteCompositionStateStore` (63 / 12),
+`SqliteVersionedRequirementStore` (50 / 21), `SqliteSavedViewStore` (50 / 16) et
+`SqliteChangeLifecycleMutationStore` (49 / 8). Le total du module (421 lignes, 125 branches) est celui du résumé
+`m21-borrowed-coverage-summary.txt`, que le gate écrit dans `morpheus-architecture-tests/target/` ; ce résumé ne
+détaille pas par classe, la répartition vient de la comparaison des deux rapports XML. Aucune classe du store n'est
+entièrement empruntée.
+
+La mesure n'est pas parfaitement stable : un premier run au même commit, dont le build a échoué hors de ce module,
+donne 750 lignes et 358 branches manquées, les chiffres du tableau du 17/11. L'écart de 5 lignes et 2 branches est
+entièrement dans `SqliteVersionedRequirementStore`. Le tableau retient le second run, dont le build entier est vert.
+
 ## Exigences couvertes
 
 Sans objet : aucune exigence ne change (`skip_specs: true`). Les exigences appliquées sans changement :

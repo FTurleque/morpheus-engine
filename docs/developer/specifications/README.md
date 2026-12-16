@@ -117,7 +117,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `adr-briefing-budget` | [borne du briefing des ADR remis aux agents](adr-briefing-budget.md) | [spec](../../../openspec/specs/adr-briefing-budget/spec.md) |
 | `vulnerability-feed-freshness` | [fraîcheur de la base de vulnérabilités du gate CVE](vulnerability-feed-freshness.md) | [spec](../../../openspec/specs/vulnerability-feed-freshness/spec.md) |
 | `dependency-check-suppression-contract` | [contrat du fichier de suppressions du gate CVE](dependency-check-suppression-contract.md) | [spec](../../../openspec/specs/dependency-check-suppression-contract/spec.md) |
-| `release-attestation-isolation` | [attestation de release dans un job sans code du dépôt](release-attestation-isolation.md) | [changement](../../../openspec/changes/attest-release-artifacts-in-a-job-that-runs-no-repository-code/specs/release-attestation-isolation/spec.md) |
+| `release-attestation-isolation` | [attestation de release dans un job sans code du dépôt](release-attestation-isolation.md) | [spec](../../../openspec/specs/release-attestation-isolation/spec.md) |
 | `sonar-quality-gate-classification` | [rapport lu et hôte du jeton du classificateur Sonar](sonar-quality-gate-classification.md) | [spec](../../../openspec/specs/sonar-quality-gate-classification/spec.md) |
 | `maven-artifact-integrity` | [sommes de contrôle des artefacts Maven résolus](maven-artifact-integrity.md) | [spec](../../../openspec/specs/maven-artifact-integrity/spec.md) |
 

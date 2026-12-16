@@ -2,6 +2,7 @@
   "_doc": "Surcharges du superviseur de code pour MORPHEUS (le reste vient de la configuration globale). log_subdir : rapports et état de session sous docs/project/rapport-supervisor, à la racine Git (dossier local, auto-ignoré). quiet_paths : relevés datés que le superviseur ne relit pas. llm.convention_files remplace la liste globale. accepted_findings : faux positifs écartés, chacun avec la raison qui prouve que le code est correct (code-supervisor 1.4.0 et suivants).",
   "log_subdir": "docs/project/rapport-supervisor",
   "llm": {
+    "on_subagent_stop": false,
     "convention_files": [
       ".claude/rules/code-review.md",
       ".claude/CLAUDE.md",
