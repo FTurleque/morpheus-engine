@@ -1,7 +1,6 @@
 # Un état de composition pour un snapshot existant (`composition-state-snapshot-integrity`)
 
-Spec de référence : [`spec.md` du changement](../../../openspec/changes/require-a-snapshot-for-every-composition-state/specs/composition-state-snapshot-integrity/spec.md)
-(changement en cours, spec principale à l'archivage) · Relevé du 2026-12-16, à partir de `179fcdc2`.
+Spec de référence : [`spec.md`](../../../openspec/specs/composition-state-snapshot-integrity/spec.md) · Relevé du 2026-12-16, à partir de `179fcdc2`.
 
 ## Objet et périmètre
 
@@ -100,6 +99,6 @@ erDiagram
 
 ## Sources
 
-- Changement [`require-a-snapshot-for-every-composition-state`](../../../openspec/changes/require-a-snapshot-for-every-composition-state/proposal.md) :
+- Changement [`require-a-snapshot-for-every-composition-state`](../../../openspec/changes/archive/2026-12-16-require-a-snapshot-for-every-composition-state/proposal.md) :
   proposition, conception (décisions D1 à D7) et tâches.
 - [`sqlite-schema-history`](sqlite-schema-history.md) pour la copie de pré-migration et l'épinglage des migrations.
