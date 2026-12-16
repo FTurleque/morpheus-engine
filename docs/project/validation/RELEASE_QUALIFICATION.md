@@ -117,6 +117,40 @@ version de base ne se consigne qu'avec la sortie de la variante Windows.
 Prérequis : `gh` authentifié sur le dépôt, `git`, et — pour la variante shell — `sha256sum` et un
 interpréteur Python 3 (résolu par `scripts/lib/python.sh`).
 
+### Après chaque publication : vérifier l'attestation de chaque artefact
+
+Dans `release.yml`, seul le job `attest` détient `id-token: write` et `attestations: write`. Il n'exécute aucun code du
+dépôt (ni `actions/checkout`, ni `run:`), télécharge avec `digest-mismatch: error` les octets téléversés par les deux
+jobs de construction, puis les atteste. Le contrat de workflow tient la forme de ce job ; il ne prouve pas que les
+attestations produites se vérifient. Le mainteneur le vérifie après chaque publication, depuis la racine d'un clone du
+dépôt, avec le tag publié :
+
+```bash
+bash scripts/verify-release-provenance.sh vX.Y.Z
+```
+
+```powershell
+scripts\verify-release-provenance.ps1 -Tag vX.Y.Z
+```
+
+Les deux scripts téléchargent les assets publiés et lancent `gh attestation verify <fichier> --repo <propriétaire>/<dépôt>`
+sur chacun des quatre artefacts attestés :
+
+```text
+morpheus-X.Y.Z-linux-x64.tar.gz
+morpheus-X.Y.Z-sbom.cdx.json
+morpheus-X.Y.Z-windows-x64.zip
+MORPHEUS-X.Y.Z-windows-x64-setup.exe
+```
+
+L'étape est réussie quand la sortie porte `public provenance (4 artifacts): PASS` puis
+`preserved attestation bundles: PASS` : le job `attest` produit des attestations qui se vérifient. Un refus
+`provenance attestation did not verify for <fichier>` laisse la release non qualifiée. Les checksums et les manifestes
+ne sont pas attestés ; les contrôles 3 et 4 les couvrent.
+
+Aucune release attestée par le job `attest` n'est encore relue (`v1.2.1` lui est antérieure) : la prochaine release
+porte cette vérification, consignée comme le dit « [Enregistrement de la preuve](#enregistrement-de-la-preuve) ».
+
 Le contrôle 2 refuse aussi les assets **inattendus** : une release correcte n'est pas seulement une
 release qui contient ce qu'il faut, c'est une release qui ne contient rien d'autre.
 
