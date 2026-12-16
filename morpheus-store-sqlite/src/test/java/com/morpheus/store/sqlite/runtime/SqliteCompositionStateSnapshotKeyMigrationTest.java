@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -88,27 +89,35 @@ class SqliteCompositionStateSnapshotKeyMigrationTest {
         String snapshot = KnowledgeSnapshotId.generate().toString();
         try (Connection connection = open(database)) {
             ReleasedSchemaUpgradeTest.applyBaseline(connection, LEVEL_BEFORE);
-            try (Statement statement = connection.createStatement()) {
-                statement.execute("INSERT INTO projects(id, root_scheme, root_value) VALUES ('" + project
-                        + "', 'file', 'workspace')");
-                statement.execute("INSERT INTO knowledge_snapshots(id, project_id, state, created_at) VALUES ('"
-                        + snapshot + "', '" + project + "', 'READY', '2026-12-16T09:00:00Z')");
-            }
+            insert(connection, "INSERT INTO projects(id, root_scheme, root_value) VALUES (?, 'file', 'workspace')",
+                    project.toString());
+            insert(connection, "INSERT INTO knowledge_snapshots(id, project_id, state, created_at) "
+                    + "VALUES (?, ?, 'READY', '2026-12-16T09:00:00Z')", snapshot, project.toString());
         }
         return snapshot;
     }
 
     /** One state with two providers and a conflict of two candidates, written past the store, foreign keys off. */
     private static void write(Path database, String snapshot, long conflictId) throws SQLException {
-        try (Connection connection = open(database); Statement statement = connection.createStatement()) {
-            statement.execute("INSERT INTO composition_snapshot_state VALUES ('" + snapshot + "', 'openspec')");
-            statement.execute("INSERT INTO composition_provider_state VALUES "
-                    + "('" + snapshot + "', 'openspec', 100, 1, 1, 0), ('" + snapshot + "', 'markdown', 50, 0, 1, 2)");
-            statement.execute("INSERT INTO composition_conflict VALUES (" + conflictId + ", '" + snapshot
-                    + "', 'REQUIREMENT', 'auth', 'title', 'PRECEDENCE_RECORDED', 'openspec', 'higher precedence')");
-            statement.execute("INSERT INTO composition_conflict_candidate VALUES "
-                    + "(" + conflictId + ", 0, 'openspec', 100, 'Login', 'specs/a.md', 'evidence-1'), "
-                    + "(" + conflictId + ", 1, 'markdown', 50, 'Sign in', 'docs/a.md', 'evidence-2')");
+        try (Connection connection = open(database)) {
+            insert(connection, "INSERT INTO composition_snapshot_state VALUES (?, 'openspec')", snapshot);
+            insert(connection, "INSERT INTO composition_provider_state VALUES "
+                    + "(?, 'openspec', 100, 1, 1, 0), (?, 'markdown', 50, 0, 1, 2)", snapshot, snapshot);
+            insert(connection, "INSERT INTO composition_conflict VALUES "
+                    + "(?, ?, 'REQUIREMENT', 'auth', 'title', 'PRECEDENCE_RECORDED', 'openspec', 'higher precedence')",
+                    conflictId, snapshot);
+            insert(connection, "INSERT INTO composition_conflict_candidate VALUES "
+                    + "(?, 0, 'openspec', 100, 'Login', 'specs/a.md', 'evidence-1'), "
+                    + "(?, 1, 'markdown', 50, 'Sign in', 'docs/a.md', 'evidence-2')", conflictId, conflictId);
+        }
+    }
+
+    private static void insert(Connection connection, String sql, Object... values) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int index = 0; index < values.length; index++) {
+                statement.setObject(index + 1, values[index]);
+            }
+            statement.executeUpdate();
         }
     }
 
