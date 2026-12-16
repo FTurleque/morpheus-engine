@@ -1,10 +1,16 @@
 package com.morpheus.store.sqlite.runtime;
 
+import com.morpheus.application.composition.CompositionCandidate;
 import com.morpheus.application.composition.CompositionConflict;
+import com.morpheus.application.composition.CompositionEntityType;
+import com.morpheus.application.composition.CompositionProviderState;
+import com.morpheus.application.composition.CompositionResolution;
+import com.morpheus.application.composition.CompositionSnapshotState;
 import com.morpheus.application.policy.PolicyConfiguration;
 import com.morpheus.application.policy.PolicyIds;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.store.sqlite.adapter.SqliteCompositionStateStore;
 import com.morpheus.store.sqlite.adapter.SqlitePolicyPackStore;
@@ -27,6 +33,7 @@ import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -90,6 +97,7 @@ final class PublishedDatabaseUpgrade {
         }
 
         readBackThroughTheStores(database, history, level);
+        assertCompositionIsStillWritable(database, history.snapshotsInOrder.getFirst());
 
         try (var ignored = new SqliteSpecificationKnowledgeStore(database)) {
             // A second opening must not replay an applied migration.
@@ -136,6 +144,37 @@ final class PublishedDatabaseUpgrade {
         assertEquals(level >= 15, history.pack.isPresent(),
                 "a database of level " + level + " must hold a policy pack exactly when its level has the tables");
         history.pack.ifPresent(pack -> readBackPolicies(database, history, pack));
+    }
+
+    /**
+     * A state can be saved for an existing snapshot of the upgraded database, and a second conflict of one snapshot,
+     * entity type, logical key and field is still refused.
+     */
+    static void assertCompositionIsStillWritable(Path database, KnowledgeSnapshotId snapshotId) throws SQLException {
+        CompositionSnapshotState state = new CompositionSnapshotState(
+                snapshotId, new ProviderId("openspec"),
+                List.of(new CompositionProviderState(new ProviderId("openspec"), 100, true, true, 0)),
+                List.of(new CompositionConflict(
+                        CompositionEntityType.REQUIREMENT, "written-after-upgrade", "title",
+                        List.of(new CompositionCandidate(new ProviderId("openspec"), 100, "A", "specs/a.md", "ev-a"),
+                                new CompositionCandidate(new ProviderId("markdown"), 50, "B", "docs/a.md", "ev-b")),
+                        CompositionResolution.UNRESOLVED, Optional.empty(), "written after the upgrade")));
+        try (var composition = new SqliteCompositionStateStore(database)) {
+            composition.save(state);
+            assertEquals(Optional.of(state), composition.find(snapshotId),
+                    "SqliteCompositionStateStore.save: the upgraded database must accept a new state");
+        }
+
+        try (Connection connection = open(database);
+             PreparedStatement insert = connection.prepareStatement("""
+                     INSERT INTO composition_conflict(
+                         snapshot_id, entity_type, logical_key, field_name, resolution, reason)
+                     VALUES (?, 'REQUIREMENT', 'written-after-upgrade', 'title', 'UNRESOLVED', 'duplicate')
+                     """)) {
+            insert.setString(1, snapshotId.toString());
+            SQLException refused = assertThrows(SQLException.class, insert::executeUpdate);
+            assertTrue(refused.getMessage().contains("UNIQUE constraint failed"), refused.getMessage());
+        }
     }
 
     private static void readBackPolicies(Path database, History history, PolicyIds.PackId pack) {

@@ -18,7 +18,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -129,6 +136,53 @@ class SqliteCompositionStatePersistenceTest {
     }
 
     @Test
+    void aStateForAnUnknownSnapshotIsRefusedByNameAndWritesNothing() throws SQLException {
+        Path database = tempDir.resolve("unknown.db");
+        KnowledgeSnapshotId known = snapshot(database);
+        KnowledgeSnapshotId unknown = KnowledgeSnapshotId.generate();
+        CompositionSnapshotState kept = conflicted(known);
+
+        try (SqliteCompositionStateStore store = new SqliteCompositionStateStore(database)) {
+            store.save(kept);
+
+            KnowledgeStoreException refused = assertThrows(
+                    KnowledgeStoreException.class, () -> store.save(conflicted(unknown)));
+
+            assertEquals("snapshot not found for composition state: " + unknown, refused.getMessage());
+            assertEquals(Optional.empty(), store.find(unknown));
+            assertEquals(Optional.of(kept), store.find(known));
+        }
+        assertEquals(List.of(1, 2, 1, 2), compositionRowCounts(database), "only the rows of the known snapshot");
+    }
+
+    @Test
+    void deletingASnapshotRemovesItsWholeCompositionStateAndNoOther() throws SQLException {
+        Path database = tempDir.resolve("cascade.db");
+        KnowledgeSnapshotId deleted = snapshot(database);
+        KnowledgeSnapshotId kept = snapshot(database);
+        try (SqliteCompositionStateStore store = new SqliteCompositionStateStore(database)) {
+            store.save(conflicted(deleted));
+            store.save(conflicted(kept));
+        }
+
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath())) {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA foreign_keys = ON");
+            }
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM knowledge_snapshots WHERE id = ?")) {
+                delete.setString(1, deleted.toString());
+                assertEquals(1, delete.executeUpdate());
+            }
+        }
+
+        assertEquals(List.of(1, 2, 1, 2), compositionRowCounts(database), "only the rows of the kept snapshot");
+        try (SqliteCompositionStateStore store = new SqliteCompositionStateStore(database)) {
+            assertEquals(Optional.of(conflicted(kept)), store.find(kept));
+        }
+    }
+
+    @Test
     void aNullArgumentIsRefusedByItsNameAndAClosedStoreByItsState() {
         SqliteCompositionStateStore store = new SqliteCompositionStateStore(tempDir.resolve("null.db"));
 
@@ -139,6 +193,35 @@ class SqliteCompositionStatePersistenceTest {
         store.close();
         assertEquals("SQLite composition state store is closed", assertThrows(
                 KnowledgeStoreException.class, () -> store.find(KnowledgeSnapshotId.generate())).getMessage());
+    }
+
+    /** One state with two providers and one conflict of two candidates: rows in each of the four tables. */
+    private static CompositionSnapshotState conflicted(KnowledgeSnapshotId snapshotId) {
+        return new CompositionSnapshotState(
+                snapshotId, OPENSPEC,
+                List.of(new CompositionProviderState(OPENSPEC, 20, true, true, 0),
+                        new CompositionProviderState(MARKDOWN, 10, false, true, 0)),
+                List.of(new CompositionConflict(
+                        CompositionEntityType.REQUIREMENT, "REQ-1", "title",
+                        List.of(candidate(OPENSPEC, 20, "A", "specs/a.md", "ev-1"),
+                                candidate(MARKDOWN, 10, "B", "docs/a.md", "ev-2")),
+                        CompositionResolution.PRECEDENCE_RECORDED, Optional.of(OPENSPEC), "openspec ranks first")));
+    }
+
+    /** Rows of the state, provider, conflict and candidate tables, in that order. */
+    private static List<Integer> compositionRowCounts(Path database) throws SQLException {
+        List<Integer> counts = new ArrayList<>();
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath());
+             Statement statement = connection.createStatement()) {
+            for (String table : List.of("composition_snapshot_state", "composition_provider_state",
+                    "composition_conflict", "composition_conflict_candidate")) {
+                try (ResultSet rows = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {
+                    rows.next();
+                    counts.add(rows.getInt(1));
+                }
+            }
+        }
+        return counts;
     }
 
     private static CompositionCandidate candidate(

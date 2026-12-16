@@ -57,6 +57,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `sqlite-read-shaping` | [filtre et ordre des lectures SQLite](sqlite-read-shaping.md) | [spec](../../../openspec/specs/sqlite-read-shaping/spec.md) |
 | `sqlite-schema-history` | [historique des migrations du schéma SQLite](sqlite-schema-history.md) | [spec](../../../openspec/specs/sqlite-schema-history/spec.md) |
 | `sqlite-store-packages` | [paquets du store SQLite](sqlite-store-packages.md) | [spec](../../../openspec/specs/sqlite-store-packages/spec.md) |
+| `composition-state-snapshot-integrity` | [un état de composition pour un snapshot existant](composition-state-snapshot-integrity.md) | [spec](../../../openspec/changes/require-a-snapshot-for-every-composition-state/specs/composition-state-snapshot-integrity/spec.md) (changement en cours) |
 | `store-closed-refusal` | [refus d'un store SQLite fermé](store-closed-refusal.md) | [spec](../../../openspec/specs/store-closed-refusal/spec.md) |
 | `released-schema-upgrade` | [mise à niveau depuis chaque schéma publié](released-schema-upgrade.md) | [spec](../../../openspec/specs/released-schema-upgrade/spec.md) |
 | `schema-upgrade-guidance` | [guide de mise à niveau et schéma SQLite](schema-upgrade-guidance.md) | [spec](../../../openspec/specs/schema-upgrade-guidance/spec.md) |

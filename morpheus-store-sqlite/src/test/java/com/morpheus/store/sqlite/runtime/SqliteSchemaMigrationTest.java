@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -218,6 +219,36 @@ class SqliteSchemaMigrationTest {
             assertEquals(List.of(1L, 2L, 3L), sequences);
             assertTrue(indexExists(connection, "uq_specification_versions_project_sequence"));
             assertEquals(SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION, new SqliteSchemaManager().currentVersion(connection));
+        }
+    }
+
+    @Test
+    void theSchemaTiesEveryCompositionStateToItsSnapshot() throws Exception {
+        Path database = tempDir.resolve("composition-key.db");
+        try (var ignored = new SqliteSpecificationKnowledgeStore(database)) {
+            // Constructor applies migrations.
+        }
+
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath());
+             var statement = connection.createStatement()) {
+            try (ResultSet keys = statement.executeQuery("PRAGMA foreign_key_list(composition_snapshot_state)")) {
+                assertTrue(keys.next(), "composition_snapshot_state declares no foreign key");
+                assertEquals(
+                        List.of("knowledge_snapshots", "snapshot_id", "id", "CASCADE"),
+                        List.of(keys.getString("table"), keys.getString("from"), keys.getString("to"),
+                                keys.getString("on_delete")));
+            }
+            statement.execute("PRAGMA foreign_keys = ON");
+
+            SQLException refused = assertThrows(SQLException.class, () -> statement.execute(
+                    "INSERT INTO composition_snapshot_state(snapshot_id, primary_provider_id) "
+                            + "VALUES ('no-such-snapshot', 'openspec')"));
+
+            assertTrue(refused.getMessage().contains("FOREIGN KEY constraint failed"), refused.getMessage());
+            try (ResultSet rows = statement.executeQuery("SELECT COUNT(*) FROM composition_snapshot_state")) {
+                assertTrue(rows.next());
+                assertEquals(0, rows.getInt(1));
+            }
         }
     }
 
