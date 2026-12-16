@@ -1,6 +1,8 @@
 package com.morpheus.store.sqlite.runtime;
 
+import com.morpheus.application.composition.CompositionCandidate;
 import com.morpheus.application.composition.CompositionConflict;
+import com.morpheus.application.composition.CompositionProviderState;
 import com.morpheus.application.composition.CompositionResolution;
 import com.morpheus.application.policy.PolicyConfiguration;
 import com.morpheus.application.policy.PolicyIds;
@@ -252,15 +254,18 @@ class ReleasedSchemaUpgradeTest {
             var state = composition.find(fixture.activeSnapshot).orElseThrow();
             assertEquals(new ProviderId("openspec"), state.primaryProviderId(),
                     "SqliteCompositionStateStore.find lost the primary provider");
-            assertEquals(2, state.providers().size(), "SqliteCompositionStateStore.find lost a provider state");
+            assertEquals(List.of(new ProviderId("openspec"), new ProviderId("markdown")),
+                    state.providers().stream().map(CompositionProviderState::providerId).toList(),
+                    "SqliteCompositionStateStore.find: providers in priority order");
             CompositionConflict conflict = state.conflicts().getFirst();
             assertEquals(1, state.conflicts().size(), "SqliteCompositionStateStore.find lost the conflict");
             assertEquals(CompositionResolution.PRECEDENCE_RECORDED, conflict.resolution(),
                     "SqliteCompositionStateStore.find: V020 must rename the stored resolution");
             assertEquals(Optional.of(new ProviderId("openspec")), conflict.selectedProviderId(),
                     "SqliteCompositionStateStore.find lost the selected provider");
-            assertEquals(2, conflict.candidates().size(),
-                    "SqliteCompositionStateStore.find lost a candidate of the conflict");
+            assertEquals(List.of("Login", "Sign in"),
+                    conflict.candidates().stream().map(CompositionCandidate::value).toList(),
+                    "SqliteCompositionStateStore.find: candidates in candidate order");
         }
     }
 
@@ -277,7 +282,9 @@ class ReleasedSchemaUpgradeTest {
         }
     }
 
-    private void writeThroughTheStores(Path database, Fixture fixture) {
+    private void writeThroughTheStores(Path database, Fixture fixture) throws SQLException {
+        PublishedDatabaseUpgrade.assertCompositionIsStillWritable(database, fixture.retiredSnapshot);
+
         try (var versions = new SqliteVersionedRequirementStore(database)) {
             long next = versions.nextSpecificationVersionSequence(fixture.project);
             assertEquals(4L, next,
@@ -324,7 +331,7 @@ class ReleasedSchemaUpgradeTest {
         }
     }
 
-    private static Map<Integer, LedgerRow> applyBaseline(Connection connection, int level) throws Exception {
+    static Map<Integer, LedgerRow> applyBaseline(Connection connection, int level) throws Exception {
         List<Path> scripts = migrationScripts(level);
         connection.setAutoCommit(false);
         try (Statement statement = connection.createStatement()) {
@@ -407,7 +414,7 @@ class ReleasedSchemaUpgradeTest {
                         ChangeId.generate(), ChangeLifecycleState.PROPOSED, ChangeLifecycleState.SPECIFIED));
     }
 
-    private record LedgerRow(String name, String checksum, String appliedAt) {
+    record LedgerRow(String name, String checksum, String appliedAt) {
     }
 
     /** The rows a database of the given level holds; each insert follows the store of the tags at that level. */

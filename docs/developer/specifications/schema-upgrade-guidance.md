@@ -88,9 +88,8 @@ flowchart TD
   test ; seul le lien du bandeau l'est.
 - Preuve manquante : la sortie `backup schema version <N> is newer than supported 15` attribuée au programme 1.2.0 publié
   (scénario R4) ne peut pas être produite par ce dépôt ; le test ne vérifie que la présence de `backup schema version`.
-- `[EXISTANT VÉRIFIÉ]` Dans `UPGRADE_1_2_2.md`, l'exemple de refus de 1.2.1 montre `SQLite schema version 23 …` alors
-  que le même guide place la base migrée en V024 : l'exemple n'est pas la valeur que 1.2.1 afficherait. Aucun test ne
-  compare l'exemple.
+- Preuve manquante : l'exemple de refus de 1.2.1 dans `UPGRADE_1_2_2.md` (`SQLite schema version 25 …`) n'est comparé
+  par aucun test.
 - Les « Scenario » de R2 (« contains no wording that makes the backup conditional ») sont tenus par un seul motif
   (`sauvegarde[^.\n]*souhait`) : une autre formulation de conditionnalité passerait.
 

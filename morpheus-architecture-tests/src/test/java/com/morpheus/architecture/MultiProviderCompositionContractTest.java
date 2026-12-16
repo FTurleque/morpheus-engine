@@ -10,23 +10,31 @@ import com.morpheus.application.identity.EntityIdentityResolver;
 import com.morpheus.application.operability.OperationalExecution;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.read.ProviderReadRequest;
+import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
+import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.provider.markdown.StructuredMarkdownSpecificationContentReader;
 import com.morpheus.provider.markdown.StructuredMarkdownSpecificationProvider;
 import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
 import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 import com.morpheus.store.memory.MemoryCompositionStateStore;
+import com.morpheus.store.memory.MemorySpecificationKnowledgeStore;
 import com.morpheus.store.sqlite.adapter.SqliteCompositionStateStore;
+import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -84,12 +92,23 @@ class MultiProviderCompositionContractTest {
 
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
         CompositionSnapshotState expected = CompositionSnapshotState.from(snapshotId, result);
+        ProjectStoreEntry project = new ProjectStoreEntry(projectId, SourceLocator.file("workspace"));
+        KnowledgeSnapshotMetadata snapshot = new KnowledgeSnapshotMetadata(
+                snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.BUILDING, Optional.of("revision"),
+                Instant.parse("2026-12-16T09:00:00Z"));
 
-        var memory = new MemoryCompositionStateStore();
+        var snapshots = new MemorySpecificationKnowledgeStore();
+        snapshots.putProject(project);
+        snapshots.putSnapshot(snapshot);
+        var memory = new MemoryCompositionStateStore(snapshots);
         memory.save(expected);
         assertEquals(expected, memory.find(snapshotId).orElseThrow());
 
         Path database = temporaryDirectory.resolve("composition.db");
+        try (var core = new SqliteSpecificationKnowledgeStore(database)) {
+            core.putProject(project);
+            core.putSnapshot(snapshot);
+        }
         try (var sqlite = new SqliteCompositionStateStore(database)) {
             sqlite.save(expected);
             assertEquals(expected, sqlite.find(snapshotId).orElseThrow());

@@ -132,6 +132,6 @@ class EmptyPopulationQualityPolicyContractTest {
                 new ChangeTransitionEvaluationService(core, content, core, traceability),
                 quality,
                 new QueryExecutionService(core, core, content, new MemoryPortfolioStore()),
-                new CompositionQueryService(core, new MemoryCompositionStateStore()));
+                new CompositionQueryService(core, new MemoryCompositionStateStore(core)));
     }
 }

@@ -71,7 +71,7 @@ class DuplicatedCompositionPolicyContractTest {
     private final MemorySpecificationKnowledgeStore core = new MemorySpecificationKnowledgeStore();
     private final MemorySnapshotBusinessContentStore content = new MemorySnapshotBusinessContentStore(core, core);
     private final MemoryTraceabilityStore traceability = new MemoryTraceabilityStore(core);
-    private final MemoryCompositionStateStore compositions = new MemoryCompositionStateStore();
+    private final MemoryCompositionStateStore compositions = new MemoryCompositionStateStore(core);
 
     @Test
     void aProjectWithoutCompositionStateKeepsMeasuringItsRatio() {
