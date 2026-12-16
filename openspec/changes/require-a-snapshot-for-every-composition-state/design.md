@@ -349,6 +349,23 @@ nocturne reste l'arbitre. Aucun budget n'est ajouté ni baissé.
 | Un test insère `'s'` dans `composition_snapshot_state` par une connexion JDBC nue | `SqliteCompositionResolutionMigrationTest` (ligne 25) | clé étrangère de la cible | la connexion nue n'active pas les clés étrangères : le test passe tel quel ; à vérifier à l'application (tâche 1.1) |
 | Six sites construisent `MemoryCompositionStateStore` sans argument | arbre courant (`new MemoryCompositionStateStore()`) | constructeur à un argument (D3) | inventaire et réécriture en tâche 1.1, avec les tests qui sauvent un état pour un snapshot sans le créer |
 
+### Inventaire des tests qui sauvent un état ou construisent le store mémoire (tâche 1.1, 16/12/2026)
+
+Six sites construisaient `MemoryCompositionStateStore` sans argument, comme relevé ci-dessus.
+
+| Test | Classement | Ce qui a été fait |
+|---|---|---|
+| `MemoryCompositionStateStoreTest` (3 sites) | à corriger | snapshots créés dans un `MemorySpecificationKnowledgeStore` |
+| `DuplicatedCompositionPolicyContractTest` (1 site) | crée déjà son snapshot | constructeur à un argument |
+| `EmptyPopulationQualityPolicyContractTest` (1 site) | ne sauve aucun état | constructeur à un argument |
+| `MultiProviderCompositionContractTest` (1 site mémoire, 1 store SQLite) | à corriger | snapshot créé dans les deux stores |
+| `MorpheusCompositionApiContractTest` | crée déjà son snapshot (`publishFull`) | inchangé |
+| `MorpheusCompositionMcpToolsTest` | crée déjà son snapshot (projet publié) | inchangé |
+| `M19CompositionPerformanceGate` | crée déjà son snapshot (`putSnapshot`) | inchangé |
+| `SqliteConnectionScopeTest`, `SqliteLocalSecurityContractTest`, `ApiRuntimeSqliteSessionTest` | ne sauvent aucun état | inchangés |
+| `SqliteClosedStoreRefusalTest` | `save(null)` après `close()` : refusé avant le contrôle | inchangé |
+| `SqliteCompositionResolutionMigrationTest` | écrit par JDBC nu, clés étrangères inactives | inchangé |
+
 ## Stratégie de vérification
 
 | Exigence | Scénario | Preuve | État |

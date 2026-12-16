@@ -41,6 +41,7 @@ public final class SqliteCompositionStateStore implements CompositionStateStore,
         Objects.requireNonNull(state, "state");
         SqliteTransactionRunner.runVoid(connection,
                 "Cannot save composition state for " + state.snapshotId(), ignored -> {
+            requireSnapshot(state.snapshotId());
             deleteExisting(state.snapshotId());
             insertSnapshot(state);
             insertProviders(state);
@@ -68,6 +69,18 @@ public final class SqliteCompositionStateStore implements CompositionStateStore,
             }
         } catch (SQLException exception) {
             throw new KnowledgeStoreException("Cannot read composition state for " + snapshotId, exception);
+        }
+    }
+
+    private void requireSnapshot(KnowledgeSnapshotId snapshotId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT 1 FROM knowledge_snapshots WHERE id = ?")) {
+            statement.setString(1, snapshotId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw new KnowledgeStoreException("snapshot not found for composition state: " + snapshotId);
+                }
+            }
         }
     }
 
