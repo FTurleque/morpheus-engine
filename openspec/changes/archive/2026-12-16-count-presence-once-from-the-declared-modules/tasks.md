@@ -44,9 +44,10 @@
   avertissement
 - [x] 4.2 Compléter la matrice de traçabilité des deux pages durables (exigence → scénario → D1/D2/D3 → tâche → preuve)
   — vérification : chaque scénario a une preuve existante ou « preuve manquante »
-- [ ] 4.3 Lancer `python -m pytest scripts/tests` sous Linux et sous Windows, `./mvnw test -pl morpheus-architecture-tests
+- [x] 4.3 Lancer `python -m pytest scripts/tests` sous Linux et sous Windows, `./mvnw test -pl morpheus-architecture-tests
   -Dtest=RepositoryTreeOwnershipTest`, puis `scripts\validate.cmd d2 -Version <version de ProductMetadata>` sur un poste
   où une copie existe sous `.claude/worktrees` — vérification : verts, et le relevé D2 égal à celui d'un poste sans copie
+  - Preuve (16/12/2026, `298f9b1c`, 1.2.2) : `pytest` 656 réussis / 5 sautés sous Windows et 358 / 303 sous Linux (WSL, hors CI ; sauts PowerShell et `jq`), 0 échec ; `RepositoryTreeOwnershipTest` 12/12 ; D2 PASS deux fois avec la copie et deux fois sans (scan inclus, base NVD rafraîchie à part après un premier échec de clé) : compteurs et verdicts égaux (5710 / 3828 / 1882 / 16 / 1155), ratios de couverture non égaux à l'octet, l'écart existant aussi entre les deux passages sans copie.
 
 ## Workflow follow-up
 
