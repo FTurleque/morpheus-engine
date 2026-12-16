@@ -436,7 +436,7 @@ critères de remplacement de `jdk.httpserver`, que le guide d'exploitation énon
 `--max-concurrent 8` que ce guide cite est celui du harnais.
 
 `MorpheusRemoteAdversarialClientTest` pilote, depuis une socket TLS brute contre la vraie façade, les trois
-comportements de client que borne ADR-0099 : lecture des seuls en-têtes puis arrêt, lecture lente avec pauses, et
+comportements de client que borne ADR-0170 : lecture des seuls en-têtes puis arrêt, lecture lente avec pauses, et
 disparition brutale en cours de réponse.
 
 ## Tests

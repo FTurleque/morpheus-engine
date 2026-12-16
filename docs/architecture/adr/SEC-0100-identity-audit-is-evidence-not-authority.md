@@ -117,5 +117,5 @@ première mutation, elle redevient lisible sur le fichier même qu'elle refusait
 
 - [ADR-0094](SEC-0094-optional-team-remote-server-mode.md) — mode serveur remote d'équipe, fichier d'identités.
 - [ADR-0105](SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md) — aucun secret réutilisable au repos.
-- [ADR-0113](SEC-0113-the-remote-server-records-who-was-authorized-to-do-what.md) — journal d'accès remote, distinct
+- [ADR-0113](archive/0113-the-remote-server-records-who-was-authorized-to-do-what.md) — journal d'accès remote, distinct
   de l'audit d'identités.

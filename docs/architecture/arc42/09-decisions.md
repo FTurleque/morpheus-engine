@@ -106,7 +106,6 @@ Serveur distant, données, journaux, budgets et gouvernance.
 | Opérabilité local-first et diagnostics sûrs par défaut | [ADR-0087](../adr/SEC-0087-local-first-operability-and-secure-diagnostic-defaults.md) |
 | Production integrity and public-surface convergence | [ADR-0089](../adr/GEN-0089-production-integrity-surface-convergence.md) |
 | Optional team / remote server mode | [ADR-0094](../adr/SEC-0094-optional-team-remote-server-mode.md) |
-| Durée de vie bornée d'une réponse sur la façade remote | [ADR-0099](../adr/SEC-0099-bounded-response-lifetime-on-the-remote-facade.md) |
 | La façade remote borne une connexion avant sa requête et pendant sa réponse | [ADR-0170](../adr/SEC-0170-the-remote-server-bounds-a-connection-before-and-after-its-request.md) |
 | L'API locale ne sert que le compte qui la lance : une capacité par processus, publiée dans un fichier privé | [ADR-0171](../adr/SEC-0171-l-api-locale-ne-sert-que-le-compte-qui-la-lance.md) |
 | Le journal d'accès distant garde les écritures dans une rétention que les lectures ne font pas tourner | [ADR-0172](../adr/SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md) |
@@ -115,7 +114,6 @@ Serveur distant, données, journaux, budgets et gouvernance.
 | Une borne entrante est défensive, une borne sortante est un défaut interne | [ADR-0106](../adr/BE-0106-inbound-bound-is-defensive-outbound-bound-is-a-defect.md) |
 | Une copie de la base est conservée avant que son schéma n'avance, et sans elle la migration n'a pas lieu | [ADR-0110](../adr/DATA-0110-a-copy-is-kept-before-the-schema-advances.md) |
 | Journal opérationnel : un seul binding SLF4J, un fichier borné à la demande | [ADR-0146](../adr/BE-0146-journal-operationnel-slf4j-et-fichier-borne.md) |
-| Le serveur distant consigne qui a été autorisé à faire quoi | [ADR-0113](../adr/SEC-0113-the-remote-server-records-who-was-authorized-to-do-what.md) |
 | Le travail sur la base s'exécute sur un pool borné de threads plateforme | [ADR-0159](../adr/BE-0159-database-work-runs-on-a-bounded-pool-of-platform-threads.md) |
 | Le runtime opérationnel est une valeur que le lanceur remet ; le parallélisme JUnit en dépend | [ADR-0115](../adr/ARCH-0115-the-operational-runtime-is-a-value-the-launcher-hands-on.md) |
 | Un plugin provider est du code de confiance, sondé hors du processus MORPHEUS | [ADR-0129](../adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) |

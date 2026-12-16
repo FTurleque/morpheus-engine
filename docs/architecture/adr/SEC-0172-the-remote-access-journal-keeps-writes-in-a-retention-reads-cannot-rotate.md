@@ -8,7 +8,7 @@ files: ["docs/user/TEAM_REMOTE_SERVER.md"]
 
 # Le journal d'accès distant garde les écritures dans une rétention que les lectures ne font pas tourner
 
-- Statut : **Proposée**
+- Statut : **Acceptée**
 - Date : 2026-12-15
 - Remplace : ADR-0113
 
@@ -131,7 +131,7 @@ rôle va avec les lectures : un principal qui n'a pas le droit d'écrire ne doit
 
 ## References
 
-- [ADR-0113](SEC-0113-the-remote-server-records-who-was-authorized-to-do-what.md) — décision que celle-ci remplace.
+- [ADR-0113](archive/0113-the-remote-server-records-who-was-authorized-to-do-what.md) — décision que celle-ci remplace.
 - [ADR-0105](SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md) — aucun secret réutilisable persisté.
 - [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md) — une réponse dit ce qu'elle n'a pas pu observer.
 - [ADR-0146](BE-0146-journal-operationnel-slf4j-et-fichier-borne.md) — journal opérationnel borné en fichier.
