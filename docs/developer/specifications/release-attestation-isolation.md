@@ -1,6 +1,6 @@
 # Attestation de release dans un job sans code du dépôt (`release-attestation-isolation`)
 
-Spec de référence : [`openspec/changes/attest-release-artifacts-in-a-job-that-runs-no-repository-code/specs/release-attestation-isolation/spec.md`](../../../openspec/changes/attest-release-artifacts-in-a-job-that-runs-no-repository-code/specs/release-attestation-isolation/spec.md)
+Spec de référence : [`openspec/specs/release-attestation-isolation/spec.md`](../../../openspec/specs/release-attestation-isolation/spec.md)
 · Relevé du 2026-12-15 sur `6d062450`.
 
 ## Objet et périmètre
@@ -65,7 +65,8 @@ sequenceDiagram
 ## Écarts et questions ouvertes
 
 - **Preuve manquante (R2, « Une release vérifie publiquement »)** : le workflow n'a pas été rejoué sur un tag ; la preuve
-  est la première release qui suit, relue par `scripts/verify-release-provenance.sh` ou `.ps1`.
+  est la première release qui suit, relue par `scripts/verify-release-provenance.sh` ou `.ps1` selon l'étape de la
+  [procédure de qualification](../../project/validation/RELEASE_QUALIFICATION.md#après-chaque-publication--vérifier-lattestation-de-chaque-artefact).
 - `[EXISTANT VÉRIFIÉ]` **Noms des sujets** : `actions/attest` reçoit des motifs (`release-assets/morpheus-*-linux-x64.tar.gz`…)
   parce que la version n'est connue que d'un script ; le test ne vérifie pas que chaque motif désigne un fichier.
 

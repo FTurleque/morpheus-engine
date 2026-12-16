@@ -18,8 +18,8 @@
   vérification : tests de 1.1 et 1.2 verts ; `AuditHardeningWorkflowContractTest` et `ProductReleaseContractTest`
   verts (liste des actifs inchangée)
 - [ ] 2.2 Rejouer le workflow sur un tag de répétition ou relire la première release suivante avec
-  _Reste ouverte (2026-12-15) : rejeu sur un tag de répétition ou première release suivante._
   `scripts/verify-release-provenance.sh` et `.ps1` — vérification : chaque artefact vérifie son attestation
+  _Non faite (décision du 2026-12-16) : portée par `docs/project/validation/RELEASE_QUALIFICATION.md`, à la prochaine release._
 - [x] 2.3 Créer `docs/developer/specifications/release-attestation-isolation.md` depuis le gabarit de
   `docs/developer/specifications/README.md` (exigences, diagramme, traçabilité), l'ajouter à l'index, et dire dans
   `docs/developer/BUILD_AND_TEST.md` et `docs/developer/PRODUCTION_INTEGRITY.md` quel job atteste — vérification :
