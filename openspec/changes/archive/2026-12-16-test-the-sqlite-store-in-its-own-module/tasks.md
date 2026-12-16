@@ -9,11 +9,12 @@
 
 ## 2. Mesure de départ
 
-- [ ] 2.1 Après un `./mvnw clean verify` complet, relire le rapport propre
+- [x] 2.1 Après un `./mvnw clean verify` complet, relire le rapport propre
   `morpheus-store-sqlite/target/site/jacoco/jacoco.xml` et dresser, par fichier, lignes et branches manquées (design.md,
   Contexte) ; noter les classes qui portent le crédit emprunté du module dans
   `morpheus-coverage-report/target/m21-borrowed-coverage-summary.txt` — exigence : aucune modifiée (constat
   `AUD-TST-31`) ; vérification : tableau daté joint à la PR.
+  _Constaté (2026-12-16) : `./mvnw clean verify` vert sous Windows à `44636ee8`, tableau daté dans `design.md`, Contexte (755 lignes et 360 branches manquées, crédit emprunté 421 / 125, résumé écrit dans `morpheus-architecture-tests/target/`)_
 
 ## 3. Tests dans le module
 
