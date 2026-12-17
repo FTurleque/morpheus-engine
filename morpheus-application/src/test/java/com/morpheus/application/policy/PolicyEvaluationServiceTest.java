@@ -101,6 +101,45 @@ class PolicyEvaluationServiceTest {
     }
 
     @Test
+    void aRuleOfTheSameIdentityInTwoPacksReceivesTheOverrideOfItsOwnPack() {
+        PolicyRule shared = rule("shared", PolicyRule.Severity.BLOCKER);
+        PolicyRule alone = rule("alone", PolicyRule.Severity.BLOCKER);
+        facts.put(shared.id(), PolicyEvaluation.Fact.fail("broken", List.of()));
+        facts.put(alone.id(), PolicyEvaluation.Fact.fail("broken", List.of()));
+        PolicyPack.Version warned = active(shared, alone);
+        PolicyPack.Version disabled = active(shared);
+        override(warned, shared, PolicyConfiguration.OverrideMode.FORCE_WARN);
+        override(disabled, shared, PolicyConfiguration.OverrideMode.DISABLE);
+
+        PolicyEvaluation.GovernanceReport report = service.evaluate(scope);
+
+        PolicyEvaluation.RuleResult inWarned = result(packReport(report, warned), shared);
+        PolicyEvaluation.RuleResult inDisabled = result(packReport(report, disabled), shared);
+        assertEquals(PolicyEvaluation.Decision.WARN, inWarned.effectiveDecision());
+        assertEquals("broken; override=FORCE_WARN by operator because accepted risk", inWarned.reason());
+        assertEquals(PolicyEvaluation.Decision.PASS, inDisabled.effectiveDecision());
+        assertEquals("broken; override=DISABLE by operator because accepted risk", inDisabled.reason());
+        PolicyEvaluation.RuleResult untouched = result(packReport(report, warned), alone);
+        assertEquals(PolicyEvaluation.Decision.BLOCK, untouched.effectiveDecision());
+        assertTrue(untouched.appliedOverride().isEmpty());
+    }
+
+    @Test
+    void anOverrideOfAnotherScopeIsNotApplied() {
+        PolicyRule blocker = rule("blocker", PolicyRule.Severity.BLOCKER);
+        facts.put(blocker.id(), PolicyEvaluation.Fact.fail("broken", List.of()));
+        PolicyPack.Version version = active(blocker);
+        store.putOverride(new PolicyConfiguration.Override(
+                new PolicyScope.Project(ProjectSpecificationId.generate()), version.packId(), blocker.id(),
+                PolicyConfiguration.OverrideMode.DISABLE, "accepted risk", "operator", 1, AT));
+
+        PolicyEvaluation.Report report = service.evaluatePack(scope, version.packId());
+
+        assertEquals(PolicyEvaluation.Decision.BLOCK, result(report, blocker).effectiveDecision());
+        assertTrue(result(report, blocker).appliedOverride().isEmpty());
+    }
+
+    @Test
     void theGovernanceReportAggregatesEveryActivePackOfTheScope() {
         PolicyRule warning = rule("warning", PolicyRule.Severity.WARNING);
         PolicyRule unknown = rule("unknown", PolicyRule.Severity.WARNING);
@@ -182,6 +221,15 @@ class PolicyEvaluationServiceTest {
     private static PolicyRule rule(String description, PolicyRule.Severity severity) {
         return new PolicyRule(PolicyIds.RuleId.generate(), description, PolicyRule.Kind.QUALITY_THRESHOLD, severity,
                 new PolicyRule.QualityThreshold(PolicyRule.QualityMetric.FINDINGS, PolicyRule.Comparison.LTE, 0));
+    }
+
+    private static PolicyEvaluation.Report packReport(
+            PolicyEvaluation.GovernanceReport report,
+            PolicyPack.Version version) {
+        return report.packs().stream()
+                .filter(pack -> pack.packId().equals(version.packId()))
+                .findFirst()
+                .orElseThrow();
     }
 
     private static PolicyEvaluation.RuleResult result(PolicyEvaluation.Report report, PolicyRule rule) {

@@ -136,6 +136,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `change-analysis-traversal-cost` | [coût de l'explication des dépendances d'un changement](change-analysis-traversal-cost.md) | [spec](../../../openspec/specs/change-analysis-traversal-cost/spec.md) |
 | `workspace-boundary-scan-cost` | [frontière physique de l'espace de travail et coût d'un scan](workspace-boundary-scan-cost.md) | [spec](../../../openspec/specs/workspace-boundary-scan-cost/spec.md) |
 | `change-orchestration-state` | [état d'orchestration d'un changement](change-orchestration-state.md) | [spec](../../../openspec/specs/change-orchestration-state/spec.md) |
+| `policy-evaluation-cost` | [coût d'une évaluation de gouvernance](policy-evaluation-cost.md) | changement `resolve-each-governance-report-once-per-evaluation` (spec principale à l'archivage) |
 | `release-component-disclosure` | [divulgation des composants d'une release](release-component-disclosure.md) | [spec](../../../openspec/specs/release-component-disclosure/spec.md) |
 
 ## Conventions

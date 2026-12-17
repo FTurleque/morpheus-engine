@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /** Deterministic snapshot-derived completeness analysis for normalized change proposals. */
@@ -75,9 +76,23 @@ public final class ChangeCompletenessService {
             KnowledgeSnapshotMetadata snapshot,
             SnapshotBusinessContent content,
             ChangeId changeId) {
+        return assessChange(snapshot, content, changeId, () -> currentRequirementIdentities(snapshot));
+    }
+
+    /**
+     * As {@link #assessChange(KnowledgeSnapshotMetadata, SnapshotBusinessContent, ChangeId)}, the current requirements
+     * coming from the caller's supplier, asked for only once the change is found, so that a caller which assesses
+     * several changes of one snapshot lists them once.
+     */
+    public Optional<ChangeCompletenessAssessment> assessChange(
+            KnowledgeSnapshotMetadata snapshot,
+            SnapshotBusinessContent content,
+            ChangeId changeId,
+            Supplier<Set<DomainIdentity>> currentRequirementIdentities) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(content, "content");
         Objects.requireNonNull(changeId, "changeId");
+        Objects.requireNonNull(currentRequirementIdentities, "currentRequirementIdentities");
         requirePublished(snapshot);
         if (!content.snapshotId().equals(snapshot.id())) {
             throw new IllegalArgumentException(
@@ -86,7 +101,7 @@ public final class ChangeCompletenessService {
         return content.changes().stream()
                 .filter(change -> change.id().equals(changeId))
                 .findFirst()
-                .map(change -> assessChange(snapshot, content, change, currentRequirementIdentities(snapshot)));
+                .map(change -> assessChange(snapshot, content, change, currentRequirementIdentities.get()));
     }
 
     private ChangeCompletenessReport assessPublished(KnowledgeSnapshotMetadata snapshot) {
@@ -103,7 +118,8 @@ public final class ChangeCompletenessService {
         return new ChangeCompletenessReport(snapshot, assessments);
     }
 
-    private Set<DomainIdentity> currentRequirementIdentities(KnowledgeSnapshotMetadata snapshot) {
+    public Set<DomainIdentity> currentRequirementIdentities(KnowledgeSnapshotMetadata snapshot) {
+        Objects.requireNonNull(snapshot, "snapshot");
         return requirementStore.listCurrentRequirementVersions(snapshot.id()).stream()
                 .map(RequirementVersionRecord::entityVersion)
                 .map(version -> version.content().id().value())

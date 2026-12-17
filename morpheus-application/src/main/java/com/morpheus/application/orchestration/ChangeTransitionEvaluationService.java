@@ -7,7 +7,6 @@ import com.morpheus.application.quality.ChangeCompletenessAssessment;
 import com.morpheus.application.quality.ChangeCompletenessService;
 import com.morpheus.application.quality.ChangeLifecycleQualityAssessment;
 import com.morpheus.application.quality.ChangeLifecycleQualityService;
-import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
@@ -61,21 +60,21 @@ public final class ChangeTransitionEvaluationService {
         Objects.requireNonNull(policy, "policy");
         Objects.requireNonNull(targetAbandonmentReason, "targetAbandonmentReason");
 
-        Optional<KnowledgeSnapshotMetadata> active = snapshotStore.activeSnapshot(projectId);
-        if (active.isEmpty()) {
-            return Optional.empty();
-        }
-        KnowledgeSnapshotMetadata snapshot = active.orElseThrow();
-        SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.id())
-                .orElseThrow(() -> new KnowledgeStoreException(
-                        "published snapshot has no business-content projection: " + snapshot.id()));
-        ChangeCompletenessAssessment completeness = completenessService
-                .assessChange(snapshot, content, source.changeId())
-                .orElseThrow(() -> new KnowledgeStoreException(
-                        "change lifecycle references a change absent from snapshot "
-                                + snapshot.id() + ": " + source.changeId()));
-        return Optional.of(evaluate(
-                snapshot, content, completeness, source, targetState, policy, targetAbandonmentReason));
+        return activeSnapshot(projectId)
+                .map(snapshot -> onSnapshot(snapshot).evaluate(source, targetState, policy, targetAbandonmentReason));
+    }
+
+    public Optional<KnowledgeSnapshotMetadata> activeSnapshot(ProjectSpecificationId projectId) {
+        Objects.requireNonNull(projectId, "projectId");
+        return snapshotStore.activeSnapshot(projectId);
+    }
+
+    /**
+     * Opens the evaluations of one published snapshot: the content, the current requirements and the completeness of
+     * each change are read once, however many transitions the caller evaluates.
+     */
+    public SnapshotTransitionEvaluations onSnapshot(KnowledgeSnapshotMetadata snapshot) {
+        return new SnapshotTransitionEvaluations(this, completenessService, contentStore, snapshot);
     }
 
     /**
