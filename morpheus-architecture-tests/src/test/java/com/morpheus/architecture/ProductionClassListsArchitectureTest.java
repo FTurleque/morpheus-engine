@@ -102,6 +102,7 @@ class ProductionClassListsArchitectureTest {
     /** Each remaining list, by {@code TestClass.FIELD}, with its kind. */
     private static final Map<String, Kind> KINDS = Map.ofEntries(
             Map.entry("AdapterCompositionRootArchitectureTest.COMPOSITION_ROOTS", Kind.debtCounterUnder("ARCH-0162")),
+            Map.entry("AdapterSiblingArchitectureTest.API_CLASSES_REACHING_THE_SDK", Kind.TABLE_OF_FACTS),
             Map.entry("ApiEntryTypesArchitectureTest.ENTRY_TYPES", Kind.tableOfFactsEnumeratedBy("ARCH-0155", SIMPLE_NAMES)),
             Map.entry("ApiTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES", Kind.tableOfFactsUnder("ARCH-0165")),
             Map.entry("AppendOnlyJournalReadsArchitectureTest.JOURNAL_PAGES", Kind.TABLE_OF_FACTS),

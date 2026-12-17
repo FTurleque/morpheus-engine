@@ -151,12 +151,12 @@ Aucune donnée. Retour arrière : retirer les cibles ajoutées aux règles.
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Le serveur MCP NE DOIT dépendre d'aucune intégration MINOS ou NEXUS | Une dépendance du serveur MCP vers une intégration fait échouer le build | règle étendue, violation plantée | à écrire |
+| Le serveur MCP NE DOIT dépendre d'aucune intégration MINOS ou NEXUS | Une dépendance du serveur MCP vers une intégration fait échouer le build | `AdapterSiblingArchitectureTest#mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk` et son jumeau textuel `#noMcpSourceNamesAnIntegrationOrSdkPackage`, violation plantée | écrit |
 | idem | La règle juge au moins une classe | `everyPackageTheseRulesNameResolvesToImportedClasses`, `failOnEmptyShould` | existant |
-| Le serveur MCP NE DOIT dépendre d'aucune classe du SDK provider | Le serveur MCP sans dépendance au SDK | règle étendue | à écrire |
-| idem | Une classe MCP qui importe la découverte de plugins fait échouer le build | violation plantée | à écrire |
-| L'adaptateur HTTP N'atteint le SDK provider que par des classes nommées | Une nouvelle classe HTTP qui atteint le SDK | règle de la liste (option retenue) | à écrire |
-| idem | Une classe nommée qui n'atteint plus le SDK | test d'exactitude de la liste | à écrire |
+| Le serveur MCP NE DOIT dépendre d'aucune classe du SDK provider | Le serveur MCP sans dépendance au SDK | même règle | écrit |
+| idem | Une classe MCP qui importe la découverte de plugins fait échouer le build | violation plantée (classe de `morpheus-mcp` référençant `ProviderPluginDiscovery`) | écrit |
+| L'adaptateur HTTP N'atteint le SDK provider que par des classes nommées | Une nouvelle classe HTTP qui atteint le SDK | `#aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk` et `#noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses` (option B) | écrit |
+| idem | Une classe nommée qui n'atteint plus le SDK | `#everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk` | écrit |
 
 ## Documentation durable et diagrammes à mettre à jour
 

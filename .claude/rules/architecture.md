@@ -225,6 +225,14 @@ est son POM. Les familles que `AdapterSiblingArchitectureTest` juge sont déclar
 règles.
 > `AdapterSiblingArchitectureTest#theProviderSdkDependsOnNoAdapter`, `#noProviderSdkSourceNamesAnAdapterPackage`, `#everyDeclaredSubjectIsTheSubjectOfARuleAndNoOther`
 
+### `com.morpheus.mcp..` n'atteint ni une intégration ni le SDK ; `api` n'atteint le SDK que par des classes nommées
+Le serveur MCP ne dépend d'aucune classe de `com.morpheus.integration..` (un outil qui sollicite MINOS ou NEXUS passe par
+un port de l'application) ni de `com.morpheus.sdk..` : aucun outil model-facing n'atteint l'hôte de plugins qui lance des
+processus (ADR-0129). Chaque règle a son jumeau textuel, ces deux familles déclarant des constantes que `javac` inline.
+L'adaptateur HTTP n'atteint le SDK que par les classes de `AdapterSiblingArchitectureTest.API_CLASSES_REACHING_THE_SDK`,
+table de faits exacte dans les deux sens, avec la raison de chaque entrée.
+> `AdapterSiblingArchitectureTest#mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk`, `#noMcpSourceNamesAnIntegrationOrSdkPackage`, `#aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk`, `#everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk`, `#noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses`
+
 ### `api` / `mcp` → stores et providers concrets : seulement par les racines nommées (ADR-0162)
 Les serveurs HTTP et MCP construisent le runtime de chaque requête à partir de `store-sqlite` (et le provider OpenSpec
 pour la synchronisation HTTP). Seules les classes de `AdapterCompositionRootArchitectureTest.COMPOSITION_ROOTS` y ont

@@ -1,7 +1,8 @@
 # Frontière de dépendance du SDK de provider (`provider-sdk-dependency-boundary`)
 
 Spec de référence : [`openspec/specs/provider-sdk-dependency-boundary/spec.md`](../../../openspec/specs/provider-sdk-dependency-boundary/spec.md)
-· Relevé du 2026-11-04 sur `2913fc30`.
+· Relevé du 2026-11-04 sur `2913fc30` ; R4 à R6 ajoutées par le change
+`forbid-the-mcp-server-from-reaching-an-integration-or-the-plugin-host`, pas encore archivé.
 
 ## Objet et périmètre
 
@@ -24,6 +25,9 @@ code.
 | R1 | The provider SDK SHALL depend on no adapter | aucune classe sous `com.morpheus.sdk..` ne dépend d'un store, provider, intégration, adaptateur MCP, HTTP ou CLI | `[EXIGENCE]` |
 | R2 | The sibling rules SHALL have every subject they declare | chaque famille de `SUBJECTS` est sujet d'une règle de `RULES`, et réciproquement | `[EXIGENCE]` |
 | R3 | The repository rules SHALL name the SDK's package as the code does | `.claude/` écrit `com.morpheus.sdk.provider`, jamais `provider.sdk`, et cite la règle par son nom de méthode | `[EXIGENCE]` |
+| R4 | Le serveur MCP NE DOIT dépendre d'aucune intégration MINOS ou NEXUS | aucune classe de `com.morpheus.mcp..` ne dépend de `com.morpheus.integration..`, même si le POM le permet | `[EXIGENCE]` |
+| R5 | Le serveur MCP NE DOIT dépendre d'aucune classe du SDK provider | aucune classe de `com.morpheus.mcp..` ne dépend de `com.morpheus.sdk..` | `[EXIGENCE]` |
+| R6 | L'adaptateur HTTP N'atteint le SDK provider que par des classes nommées | une liste exacte (table de faits) des classes de `com.morpheus.api..` qui atteignent le SDK, dans les deux sens | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -55,11 +59,31 @@ aussi. Les familles `api` et `cli` n'y figurent que comme cibles interdites.
 et cite `AdapterSiblingArchitectureTest#theProviderSdkDependsOnNoAdapter` ; une recherche de `provider.sdk` dans les
 `.md` de `.claude/` ne trouve rien. Le Javadoc de la classe renvoie à `{@link #SUBJECTS}` sans énumérer les familles.
 
+### R4 et R5 : le serveur MCP n'atteint ni une intégration ni le SDK
+
+`[EXISTANT VÉRIFIÉ]` `MCP_IGNORES_THE_OTHER_ADAPTERS_THE_INTEGRATIONS_AND_THE_SDK` interdit à `com.morpheus.mcp..` les
+paquets `api`, `cli`, `integration` et `sdk`. Sa raison cite l'ADR-0151 (adaptateurs frères) et l'ADR-0129 (le
+transport model-facing n'atteint pas l'hôte de plugins). Deux moitiés : le bytecode
+(`mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk`) et le texte
+(`noMcpSourceNamesAnIntegrationOrSdkPackage`), car les classes d'intégration et du SDK déclarent des constantes de
+compilation que `javac` inline. Le retrait de l'outil MCP de plugins
+(`remove-the-unserved-provider-plugin-mcp-tool`) est la condition de R5.
+
+### R6 : l'adaptateur HTTP et le SDK
+
+`[EXISTANT VÉRIFIÉ]` `API_CLASSES_REACHING_THE_SDK` nomme, avec sa raison, la seule classe de `com.morpheus.api..` qui
+atteint le SDK (`MorpheusProviderPluginApiService`, mesurée par ArchUnit). C'est une table de faits déclarée dans
+`ProductionClassListsArchitectureTest`, pas une racine de composition d'ADR-0162 : elle ne promet pas de rétrécir.
+`aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk` refuse une classe absente de la table et nomme la classe
+du SDK atteinte ; `everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk` refuse une entrée qui n'atteint plus le
+SDK ; `noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses` tient le jumeau textuel.
+
 ### Comportement vérifié absent de la spec
 
 - `[EXISTANT VÉRIFIÉ]` La même classe porte les règles de domaine et d'application (qui ignorent le SDK), des
   providers intégrés (qui l'ignorent), des stores et des providers (frères), de MINOS, de NEXUS et de l'adaptateur MCP.
-  Seule la règle du SDK est exigée par cette spec.
+  La règle du SDK (R1), celle du MCP et la table de l'adaptateur HTTP (R4 à R6) sont exigées par cette spec ; les
+  autres ne le sont pas.
 
 ## Diagrammes
 
@@ -121,6 +145,12 @@ flowchart TD
 | R2 | A subject is declared and no rule has it | idem | idem | `AdapterSiblingArchitectureTest#everyDeclaredSubjectIsTheSubjectOfARuleAndNoOther` (comparaison des constantes `SUBJECTS` et `RULES` de la classe) |
 | R2 | The documentation of the class does not restate the list | — | idem | revue seule (Javadoc de `AdapterSiblingArchitectureTest`) ; preuve automatique manquante |
 | R3 | The misspelled package is gone | — | idem | revue seule : `.claude/rules/architecture.md` ; preuve automatique manquante |
+| R4 | Une dépendance du serveur MCP vers une intégration fait échouer le build | — | `forbid-the-mcp-server-from-reaching-an-integration-or-the-plugin-host` (D1) | `AdapterSiblingArchitectureTest#mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk` et `#noMcpSourceNamesAnIntegrationOrSdkPackage` ; violation plantée consignée dans le Javadoc de la classe |
+| R4 | La règle juge au moins une classe | — | idem | `AdapterSiblingArchitectureTest#everyPackageTheseRulesNameResolvesToImportedClasses`, `failOnEmptyShould` |
+| R5 | Le serveur MCP sans dépendance au SDK | — | idem (D2) | même règle, passe après `remove-the-unserved-provider-plugin-mcp-tool` |
+| R5 | Une classe MCP qui importe la découverte de plugins fait échouer le build | — | idem | même règle ; violation plantée consignée (classe de `morpheus-mcp` référençant `ProviderPluginDiscovery`) |
+| R6 | Une nouvelle classe HTTP qui atteint le SDK | — | idem (D3, option B) | `AdapterSiblingArchitectureTest#aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk`, `#noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses` |
+| R6 | Une classe nommée qui n'atteint plus le SDK | — | idem | `AdapterSiblingArchitectureTest#everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk` |
 
 ## Sources
 
