@@ -1,7 +1,8 @@
 # Entrée épinglée du code de plugin provider (`provider-plugin-pinned-entry`)
 
 Spec de référence : [`openspec/specs/provider-plugin-pinned-entry/spec.md`](../../../openspec/specs/provider-plugin-pinned-entry/spec.md)
-· Relevé du 2026-11-04 sur `2913fc30`.
+· Relevé du 2026-11-04 sur `2913fc30` ; R6 et R7 ajoutées par le change
+`build-the-probe-worker-classpath-from-the-launcher-classpath-only`, pas encore archivé.
 
 ## Objet et périmètre
 
@@ -12,8 +13,8 @@ refuse avant toute lecture, ce que le chargeur de classes voit, et comment le bu
   `ProviderPluginActivation` (non publics, dans `morpheus-provider-sdk`), `ExternalJarIntegrity` (pin, copie vérifiée).
 - **Inclus** : la visibilité des entrées, les refus d'un pin absent, vide ou mal formé, le chargement de la copie
   vérifiée, la citation de ces refus dans la règle de sécurité du dépôt.
-- **Exclus** : la découverte (métadonnées seules), le worker du probe et le cycle de vie de son sous-arbre de
-  processus, l'exposition remote-only et ADMIN du probe. Ces propriétés relèvent de
+- **Exclus** : la découverte (métadonnées seules), le cycle de vie du sous-arbre de processus du worker du probe
+  (son classpath est couvert par R6 et R7), l'exposition remote-only et ADMIN du probe. Ces propriétés relèvent de
   [`SEC-0129`](../../architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) et de
   `.claude/rules/security.md`.
 
@@ -25,6 +26,8 @@ refuse avant toute lecture, ce que le chargeur de classes voit, et comment le bu
 | R2 | The probe SHALL refuse a missing pin by name before reading the plugin directory | pin nul ou blanc : refus nommé, avant lecture du répertoire | `[EXIGENCE]` |
 | R3 | Activation SHALL refuse a missing or malformed pin by name before reading the JAR | pin absent ou mal formé refusé par nom, sans copie ni chargeur ; pin bien formé mais faux : refus d'intégrité avant tout chargement de classe | `[EXIGENCE]` |
 | R4 | Activation SHALL load the verified copy or nothing | le chargeur ne lit que la copie préparée, jamais le chemin d'origine | `[EXIGENCE]` |
+| R6 | Le worker du probe DOIT être lancé avec le classpath de la JVM hôte seulement | le `-cp` de la JVM enfant vient d'un fournisseur ; la production lit `java.class.path` et rien d'autre ; vide ou absent : refus nommé « current JVM classpath is unavailable », sans processus | `[EXIGENCE]` |
+| R7 | Aucune source principale NE DOIT lire une propriété de l'outillage de test | aucune source de `src/main/java` du réacteur ne nomme une propriété `surefire.` ; les sources de test gardent leur lecture | `[EXIGENCE]` |
 | R5 | The security rule SHALL cite what is enforced | la règle de sécurité et sa commande d'audit citent les tests qui tiennent le pin, pas un message que le chemin d'activation ne produit pas | `[EXIGENCE]` |
 
 ## Comportement détaillé
@@ -45,6 +48,17 @@ refuse avant toute lecture, ce que le chargeur de classes voit, et comment le bu
 - `[EXISTANT VÉRIFIÉ]` Un échec pendant l'exécution du code tiers (initialiseur statique, `LinkageError`, métadonnées
   discordantes) ferme le chargeur et supprime la copie préparée (`releaseLoaderAndStaging`) ; voir
   `ProviderPluginActivationCleanupTest`. Ce volet est hors de la spec.
+
+### Classpath du worker (R6, R7)
+
+`[EXISTANT VÉRIFIÉ]` `ProviderPluginProbeProcess.command` compose
+`java.home/bin/java -cp <classpath> ProviderPluginProbeWorker <jar> <espace> <pin> <résultat>`. Le classpath vient d'un
+`Supplier<String>` que reçoit le constructeur complet de la classe (paquet seulement) ; les constructeurs de production
+lui passent `java.class.path`, et une valeur nulle ou blanche lève `ProviderPluginProbeProcessException` « current JVM
+classpath is unavailable » avant tout processus. Il n'y a plus de lecture de `surefire.test.class.path` dans le code
+principal : les tests qui lancent un vrai probe sous Surefire passent un fournisseur qui la lit dans leur propre source
+(`ProbeTestClasspath`). `MainSourcesReadNoTestHarnessPropertyArchitectureTest` refuse, par texte, le littéral `"surefire.`
+dans toute source de `src/main/java` ; la recherche d'une propriété dont le nom serait construit reste à la revue.
 
 ## Diagrammes
 
@@ -74,6 +88,25 @@ sequenceDiagram
 
 L'hôte n'atteint jamais l'activateur : le code du plugin ne s'exécute que dans le worker (R1). Le pin est exigé à
 l'entrée du probe, revérifié par le parent, puis revérifié par l'activateur dans l'enfant.
+
+### D'où vient le classpath de la JVM enfant du probe ?
+
+Existant vérifié (R6).
+
+```mermaid
+sequenceDiagram
+  participant S as ProviderPluginService
+  participant P as ProviderPluginProbeProcess
+  participant C as JVM enfant (ProviderPluginProbeWorker)
+  S->>P: probe(candidat, espace, pin)
+  P->>P: classpath = fournisseur injecté (production : java.class.path)
+  alt classpath absent ou vide
+    P-->>S: ProviderPluginProbeProcessException "current JVM classpath is unavailable"
+  else classpath présent
+    P->>C: java.home/bin/java -cp classpath ProviderPluginProbeWorker ...
+    C-->>P: fichier de résultat
+  end
+```
 
 ### Comment le build tient-il la visibilité des entrées ?
 
@@ -112,6 +145,11 @@ La règle de bytecode tient la forme ; le texte tient ce qu'une règle ne voit p
 | R3 | A pin of the wrong shape | séquence | idem | `ProviderPluginActivatorTest#aPinOfTheWrongShapeIsRefusedWithTheExpectedShapeBeforeAnyCopyIsStaged` |
 | R3 | A pin that does not match | séquence | idem | `ProviderPluginActivatorTest#rejectsDigestMismatchBeforeCreatingPluginClassLoader` |
 | R4 | No fallback to the original file | flowchart | idem | [`ExternalCodeTrustBoundaryArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ExternalCodeTrustBoundaryArchitectureTest.java)`#executablePluginActivationStaysPinnedStagedAndFailClosed` |
+| R6 | Une propriété d'outillage de test posée au lanceur est ignorée | séquence | `build-the-probe-worker-classpath-from-the-launcher-classpath-only` (D1) | `ProviderPluginProbeCommandTest#theChildClasspathIsTheHostClasspathWhateverTheTestHarnessSets`, `#aClasspathSupplierChoosesTheChildClasspathAndNothingElseDoes` ; la propriété n'est pas posée par un test (elle serait en course avec ceux qui la lisent) : la lecture est refusée par R7 |
+| R6 | Classpath de l'hôte indisponible | séquence | idem | `ProviderPluginProbeCommandTest#anEmptyHostClasspathIsRefusedByNameAndNoResultFileIsWritten` |
+| R6 | Non-régression : un vrai probe | séquence | idem | `ProviderPluginProcessRoundTripTest`, `ProviderPluginProcessIsolationTest` (fournisseur de test) |
+| R7 | Une lecture de propriété Surefire dans le code principal fait échouer le build | — | idem (D2) | `MainSourcesReadNoTestHarnessPropertyArchitectureTest#noMainSourceReadsASurefireProperty` ; rouge avant le correctif sur `ProviderPluginProbeProcess.java:260` |
+| R7 | Les sources de test gardent leur lecture | — | idem | `#aMainSourceNamingASurefirePropertyIsReportedWithItsLineAndATestSourceIsNot` |
 | R5 | The cited message is one the product says | — | idem | `ProviderPluginServicePinTest#aProbeWithoutAPinIsRefusedByName` et `ProviderPluginActivatorTest#aMissingPinIsRefusedByNameBeforeAnyCopyIsStaged` ; [`ProviderPluginPlatformContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m22/ProviderPluginPlatformContractTest.java) sur le JAR de référence ; citation dans la règle : revue |
 
 ## Sources

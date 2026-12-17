@@ -29,7 +29,8 @@ class ProviderPluginProcessRoundTripTest {
         ProviderPluginService service = new ProviderPluginService(
                 new ProviderPluginDiscovery(),
                 new ProviderPluginActivator(),
-                new ProviderPluginProbeProcess(Duration.ofSeconds(10), OperationalRecorder.noop()));
+                new ProviderPluginProbeProcess(
+                        Duration.ofSeconds(10), OperationalRecorder.noop(), ProbeTestClasspath.supplier()));
 
         ProviderPluginProbeOutcome outcome = service.probe(
                 directory,

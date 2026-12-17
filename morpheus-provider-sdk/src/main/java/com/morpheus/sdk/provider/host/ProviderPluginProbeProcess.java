@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * Executes hash-pinned third-party provider probe code in a killable, environment-minimized child JVM.
@@ -55,14 +56,20 @@ final class ProviderPluginProbeProcess {
 
     private final Duration timeout;
     private final OperationalRecorder recorder;
+    private final Supplier<String> classPath;
 
     ProviderPluginProbeProcess(OperationalRecorder recorder) {
         this(DEFAULT_TIMEOUT, recorder);
     }
 
     ProviderPluginProbeProcess(Duration timeout, OperationalRecorder recorder) {
+        this(timeout, recorder, () -> System.getProperty("java.class.path"));
+    }
+
+    ProviderPluginProbeProcess(Duration timeout, OperationalRecorder recorder, Supplier<String> classPath) {
         this.timeout = Objects.requireNonNull(timeout, "timeout");
         this.recorder = Objects.requireNonNull(recorder, "recorder");
+        this.classPath = Objects.requireNonNull(classPath, "classPath");
         if (timeout.isZero() || timeout.isNegative()) {
             throw new IllegalArgumentException("provider plugin probe timeout must be positive");
         }
@@ -245,22 +252,19 @@ final class ProviderPluginProbeProcess {
         }
     }
 
-    private List<String> command(
+    List<String> command(
             ProviderPluginCandidate candidate,
             Path workspaceRoot,
             String trustedSha256,
             Path resultFile) {
-        String classPath = System.getProperty("surefire.test.class.path");
-        if (classPath == null || classPath.isBlank()) {
-            classPath = System.getProperty("java.class.path");
-        }
-        if (classPath == null || classPath.isBlank()) {
+        String childClassPath = classPath.get();
+        if (childClassPath == null || childClassPath.isBlank()) {
             throw new ProviderPluginProbeProcessException("current JVM classpath is unavailable", false);
         }
         return List.of(
                 javaExecutable().toString(),
                 "-cp",
-                classPath,
+                childClassPath,
                 ProviderPluginProbeWorker.class.getName(),
                 candidate.jarPath().toString(),
                 workspaceRoot.toAbsolutePath().normalize().toString(),

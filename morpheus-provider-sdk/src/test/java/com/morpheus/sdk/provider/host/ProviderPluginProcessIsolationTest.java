@@ -208,7 +208,8 @@ class ProviderPluginProcessIsolationTest {
         return new ProviderPluginService(
                 new ProviderPluginDiscovery(),
                 new ProviderPluginActivator(),
-                new ProviderPluginProbeProcess(timeout, OperationalRecorder.noop()));
+                new ProviderPluginProbeProcess(
+                        timeout, OperationalRecorder.noop(), ProbeTestClasspath.supplier()));
     }
 
     private void assertDescendantTerminated(Path childPidFile) throws Exception {
