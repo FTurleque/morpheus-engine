@@ -20,12 +20,22 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
 /** SQLite V012 persistence of provider participation, provenance references and explicit composition conflicts. */
 public final class SqliteCompositionStateStore implements CompositionStateStore, AutoCloseable {
+    static final String READ_CANDIDATES_SQL = """
+            SELECT k.conflict_id, c.provider_id, c.priority, c.candidate_value, c.source_locator, c.evidence_id
+            FROM composition_conflict_candidate c
+            JOIN composition_conflict k ON k.conflict_id = c.conflict_id
+            WHERE k.snapshot_id = ?
+            ORDER BY k.entity_type, k.logical_key, k.field_name, c.candidate_order
+            """;
+
     private final Connection connection;
     private boolean closed;
 
@@ -33,6 +43,11 @@ public final class SqliteCompositionStateStore implements CompositionStateStore,
         Objects.requireNonNull(databasePath, "databasePath");
         connection = SqliteStoreConnection.openAndMigrate(
                 databasePath, "Cannot initialize SQLite composition state store", SqliteCompositionStateStore::configure);
+    }
+
+    /** Over a connection the caller opened on a migrated database, so that a test can count what the store prepares. */
+    SqliteCompositionStateStore(Connection connection) {
+        this.connection = Objects.requireNonNull(connection, "connection");
     }
 
     @Override
@@ -197,6 +212,7 @@ public final class SqliteCompositionStateStore implements CompositionStateStore,
     }
 
     private List<CompositionConflict> readConflicts(KnowledgeSnapshotId snapshotId) throws SQLException {
+        Map<Long, List<CompositionCandidate>> candidates = readCandidates(snapshotId);
         List<CompositionConflict> conflicts = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement("""
                 SELECT conflict_id, entity_type, logical_key, field_name, resolution, selected_provider_id, reason
@@ -212,7 +228,7 @@ public final class SqliteCompositionStateStore implements CompositionStateStore,
                             CompositionEntityType.valueOf(result.getString("entity_type")),
                             result.getString("logical_key"),
                             result.getString("field_name"),
-                            readCandidates(result.getLong("conflict_id")),
+                            candidates.getOrDefault(result.getLong("conflict_id"), List.of()),
                             CompositionResolution.valueOf(result.getString("resolution")),
                             Optional.ofNullable(selected).map(ProviderId::new),
                             result.getString("reason")));
@@ -222,27 +238,23 @@ public final class SqliteCompositionStateStore implements CompositionStateStore,
         return List.copyOf(conflicts);
     }
 
-    private List<CompositionCandidate> readCandidates(long conflictId) throws SQLException {
-        List<CompositionCandidate> candidates = new ArrayList<>();
-        try (PreparedStatement statement = connection.prepareStatement("""
-                SELECT provider_id, priority, candidate_value, source_locator, evidence_id
-                FROM composition_conflict_candidate
-                WHERE conflict_id = ?
-                ORDER BY candidate_order
-                """)) {
-            statement.setLong(1, conflictId);
+    private Map<Long, List<CompositionCandidate>> readCandidates(KnowledgeSnapshotId snapshotId) throws SQLException {
+        Map<Long, List<CompositionCandidate>> candidates = new HashMap<>();
+        try (PreparedStatement statement = connection.prepareStatement(READ_CANDIDATES_SQL)) {
+            statement.setString(1, snapshotId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
-                    candidates.add(new CompositionCandidate(
-                            new ProviderId(result.getString("provider_id")),
-                            result.getInt("priority"),
-                            result.getString("candidate_value"),
-                            result.getString("source_locator"),
-                            result.getString("evidence_id")));
+                    candidates.computeIfAbsent(result.getLong("conflict_id"), ignored -> new ArrayList<>())
+                            .add(new CompositionCandidate(
+                                    new ProviderId(result.getString("provider_id")),
+                                    result.getInt("priority"),
+                                    result.getString("candidate_value"),
+                                    result.getString("source_locator"),
+                                    result.getString("evidence_id")));
                 }
             }
         }
-        return List.copyOf(candidates);
+        return candidates;
     }
 
     private static void configure(Connection opened) throws SQLException {

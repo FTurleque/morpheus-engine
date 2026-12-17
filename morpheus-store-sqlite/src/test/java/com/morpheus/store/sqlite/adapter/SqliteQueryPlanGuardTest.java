@@ -109,7 +109,13 @@ class SqliteQueryPlanGuardTest {
             Guarded.searching("traceability.kinds-evidence-all-filters",
                     SqliteTraceabilityStore.linksBetweenKindsEvidenceSql(1, 1, 1), "snapshot_id=?"),
             Guarded.searching("traceability.identities-with-any-link",
-                    SqliteTraceabilityStore.IDENTITIES_WITH_ANY_LINK, "snapshot_id=?"));
+                    SqliteTraceabilityStore.IDENTITIES_WITH_ANY_LINK, "snapshot_id=?"),
+            Guarded.searching("external-references.attributes-of-an-owner",
+                    SqliteExternalReferenceStore.READ_ATTRIBUTES_OF_OWNER_SQL, "reference_id=?"),
+            Guarded.searching("external-references.history-of-an-owner",
+                    SqliteExternalReferenceStore.READ_HISTORY_OF_OWNER_SQL, "reference_id=?"),
+            Guarded.searching("composition-state.candidates-of-a-snapshot",
+                    SqliteCompositionStateStore.READ_CANDIDATES_SQL, "snapshot_id=?"));
 
     @TempDir
     Path tempDir;
