@@ -54,9 +54,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   established either.</li>
  *   <li>Whether the page is bounded at the source. The slice is taken from a collection already read, so the bound
  *   limits the response and not the cost of reading it.</li>
- *   <li>Tools the default wiring does not serve. It judges {@code MorpheusMcpServer.toolSpecifications} as built
- *   with no plugin directory; {@code discover_provider_plugins} is declared by a class that wiring does not
- *   instantiate with a directory, and returns one discovery result.</li>
+ *   <li>Tools the default wiring does not serve. It judges {@code MorpheusMcpServer.toolSpecifications} as built by
+ *   the default wiring; the module declares no provider-plugin tool, which a test of the architecture suite holds.</li>
  * </ul>
  */
 class GrowingCollectionToolsArePageableTest {

@@ -150,7 +150,6 @@ $requiredEntries = @(
     "com/morpheus/mcp/MorpheusControlledLifecycleMcpTools.class",
     "com/morpheus/mcp/MorpheusCompositionMcpTools.class",
     "com/morpheus/mcp/MorpheusProductMcpTools.class",
-    "com/morpheus/mcp/MorpheusProviderPluginMcpTools.class",
     "io/modelcontextprotocol/server/McpServer.class",
     "io/modelcontextprotocol/client/McpClient.class",
     "io/modelcontextprotocol/client/transport/StdioClientTransport.class",

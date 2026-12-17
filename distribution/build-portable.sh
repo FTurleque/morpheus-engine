@@ -45,7 +45,6 @@ for entry in \
   'com/morpheus/mcp/server/MorpheusMcpServer.class' \
   'com/morpheus/mcp/MorpheusJarvisOrchestrationMcpTools.class' \
   'com/morpheus/mcp/MorpheusProductMcpTools.class' \
-  'com/morpheus/mcp/MorpheusProviderPluginMcpTools.class' \
   'io/modelcontextprotocol/server/McpServer.class' \
   'io/modelcontextprotocol/client/McpClient.class' \
   'io/modelcontextprotocol/client/transport/StdioClientTransport.class' \

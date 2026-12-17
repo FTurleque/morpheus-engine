@@ -334,8 +334,10 @@ morpheus --json provider-plugins discover --directory <plugins>
 morpheus --json provider-plugins probe --directory <plugins> --plugin <pluginId> --workspace <workspace> --sha256 <digest>
 ```
 
-MCP : `discover_provider_plugins`, servi seulement quand l'opérateur configure un répertoire de plugins au
-lancement du serveur MCP, et limité à ce répertoire. Le probe exécute du code tiers : il n'est jamais exposé au MCP.
+MCP : aucun outil de plugin. Le module `morpheus-mcp` ne déclare ni la découverte ni le probe, et aucune option de
+lancement du serveur MCP ne fournit de répertoire de plugins ; `contracts/public-surfaces.tsv` porte
+`EXPLICITLY_NOT_EXPOSED` en colonne `mcp` des deux lignes `provider.plugins.*`, et un test d'architecture refuse tout
+nom d'outil de plugin dans les sources du module. Le probe exécute du code tiers : il n'est jamais exposé au MCP.
 
 Le pin `sha256` est obligatoire pour toute activation : la seule entrée publique vers du code de plugin est
 `ProviderPluginService.probe`, qui prend le pin ; `ProviderPluginActivator` n'est pas public et n'active un

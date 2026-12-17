@@ -3,6 +3,7 @@ package com.morpheus.architecture.m22;
 import com.morpheus.application.product.ProductMetadata;
 import com.morpheus.architecture.ProductionSources;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.mcp.ProviderPluginToolDeclarations;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.sdk.provider.ProviderPluginCandidate;
 import com.morpheus.sdk.provider.ProviderPluginDiscovery;
@@ -55,7 +56,6 @@ class ProviderPluginPlatformContractTest {
         String cliPom = Files.readString(root.resolve("morpheus-cli/pom.xml"));
         String surfaces = Files.readString(root.resolve("contracts/public-surfaces.tsv"));
         String main = Files.readString(ProductionSources.mainSource("morpheus-cli", "MorpheusMain"));
-        String mcp = Files.readString(ProductionSources.mainSource("morpheus-mcp", "MorpheusProviderPluginMcpTools"));
         String http = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusHttpServer"));
         String httpRoutes = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusProviderPluginHttpRoutes"));
 
@@ -63,15 +63,7 @@ class ProviderPluginPlatformContractTest {
         assertTrue(surfaces.contains("provider.plugins.discover\tREAD\tprovider-plugins discover\tEXPLICITLY_NOT_EXPOSED\tGET /api/v1/provider-plugins/discover"));
         assertTrue(surfaces.contains("provider.plugins.probe\tWRITE\tprovider-plugins probe\tEXPLICITLY_NOT_EXPOSED\tPOST /api/v1/provider-plugins/probe"));
         assertTrue(main.contains("Provider plugins (M22, explicit only)"));
-        assertTrue(mcp.contains("discover_provider_plugins"));
-        assertTrue(mcp.contains("this.pluginDirectory = Optional.empty()"),
-                "default MCP wiring must expose no filesystem discovery root");
-        assertTrue(mcp.contains("ProviderPluginViews.remoteDiscovery"),
-                "any explicitly configured future MCP discovery must use the remote-safe projection");
-        assertFalse(mcp.contains("requiredString(arguments, \"directory\")"),
-                "an MCP caller must never choose a local provider-plugin directory");
-        assertTrue(mcp.contains("RETIRED_PROBE_TOOL"));
-        assertFalse(mcp.contains("case RETIRED_PROBE_TOOL"));
+        ProviderPluginToolDeclarations.assertNoneDeclared();
         assertTrue(http.contains("new MorpheusProviderPluginHttpRoutes("));
         assertTrue(http.contains("providerPluginProbeEnabled, operabilityService.recorder());"),
                 "the probe stays enabled by the server alone, and what its clean-up sets aside is counted where "

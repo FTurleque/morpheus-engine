@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.mcp.ProviderPluginToolDeclarations;
 import com.morpheus.sdk.provider.ProviderPluginService;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -199,14 +200,12 @@ class ProviderPluginTrustBoundaryContractTest {
     @Test
     void executingThirdPartyCodeIsNeverModelFacingAndTheDirectoryIsServerChosen() throws IOException {
         String manifest = read("contracts/public-surfaces.tsv");
-        String mcpTools = ProductionSources.readMain("morpheus-mcp", "MorpheusProviderPluginMcpTools");
         String httpRoutes = ProductionSources.readMain("morpheus-api", "MorpheusProviderPluginHttpRoutes");
 
         assertTrue(manifest.contains(
                         "provider.plugins.probe\tWRITE\tprovider-plugins probe\tEXPLICITLY_NOT_EXPOSED\t"),
                 "executable third-party code must stay absent from the model-facing transport");
-        assertTrue(mcpTools.contains("this.pluginDirectory = Optional.empty()"),
-                "a model must not choose which directory is searched for executable code");
+        ProviderPluginToolDeclarations.assertNoneDeclared();
         assertTrue(httpRoutes.contains("provider-plugin probe is remote-only"),
                 "the probe must stay refused on the local facade");
     }

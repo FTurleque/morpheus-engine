@@ -29,13 +29,9 @@ voir l'ordre de résolution dans [TEAM_REMOTE_SERVER.md](TEAM_REMOTE_SERVER.md) 
 
 ## MCP
 
-Le MCP n'expose pas l'exécution du probe. Seule la découverte de métadonnées reste model-facing :
-
-```text
-discover_provider_plugins(directory)
-```
-
-Le nom historique `probe_provider_plugin` n'est plus enregistré comme outil MCP.
+Le serveur MCP ne propose aucun outil de plugin : ni le probe, qui exécute du code tiers, ni la découverte de
+métadonnées. Un assistant branché sur le serveur MCP ne peut ni choisir un répertoire de plugins ni lancer un plugin ;
+la découverte et le probe passent par la CLI et, côté serveur remote, par l'API HTTP décrite ci-dessous.
 
 ## HTTP
 

@@ -145,9 +145,6 @@ class SilentCatchArchitectureTest {
         assertFalse(service.contains("OperationalRecorder.noop()"), "the SDK must not choose a recorder that counts nowhere");
         assertFalse(Files.readString(root.resolve(sdk + "ProviderPluginProbeProcess.java"))
                 .contains("OperationalRecorder.noop()"), "the probe process must not choose a recorder that counts nowhere");
-        assertFalse(Files.readString(ProductionSources.mainSource("morpheus-mcp", "MorpheusProviderPluginMcpTools"))
-                .contains("ProviderPluginService"),
-                "the MCP adapter only discovers: it holds no service that could probe, so it needs no recorder");
     }
 
     @Test

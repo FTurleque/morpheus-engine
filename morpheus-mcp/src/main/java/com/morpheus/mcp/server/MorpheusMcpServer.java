@@ -20,7 +20,6 @@ import com.morpheus.mcp.MorpheusPolicyMcpManagementTools;
 import com.morpheus.mcp.MorpheusPolicyMcpTools;
 import com.morpheus.mcp.MorpheusPortfolioMcpTools;
 import com.morpheus.mcp.MorpheusProductMcpTools;
-import com.morpheus.mcp.MorpheusProviderPluginMcpTools;
 import com.morpheus.mcp.MorpheusQueryMcpTools;
 import com.morpheus.mcp.MorpheusReasoningMcpTools;
 import com.morpheus.mcp.MorpheusRequirementMcpTools;
@@ -161,7 +160,6 @@ public final class MorpheusMcpServer {
             OperationalRecorder recorder) {
         List<McpServerFeatures.SyncToolSpecification> tools = new ArrayList<>(catalogueTools(databasePath, recorder));
         tools.addAll(new MorpheusProductMcpTools().specifications());
-        tools.addAll(new MorpheusProviderPluginMcpTools().specifications());
         tools.addAll(new MorpheusPortfolioMcpTools(databasePath, recorder).specifications());
         tools.addAll(new MorpheusQueryMcpTools(databasePath, recorder).specifications());
         tools.addAll(new MorpheusPolicyMcpTools(databasePath, recorder).specifications());
