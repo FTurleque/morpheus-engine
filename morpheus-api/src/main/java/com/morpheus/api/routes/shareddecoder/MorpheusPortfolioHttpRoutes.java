@@ -6,6 +6,7 @@ import com.morpheus.api.transport.MorpheusHttpQuery;
 import com.morpheus.api.transport.MorpheusHttpRequestDecoder;
 import com.morpheus.api.transport.MorpheusHttpRouteGuards;
 import com.morpheus.api.transport.MorpheusHttpRouteResponse;
+import com.morpheus.application.portfolio.PortfolioPublicViews;
 import com.morpheus.application.portfolio.PortfolioQueryService;
 import com.sun.net.httpserver.HttpExchange;
 
@@ -42,7 +43,7 @@ public final class MorpheusPortfolioHttpRoutes {
             }
             if (method.equals("POST")) {
                 query.rejectUnknown(Set.of());
-                Object created = service.create(
+                PortfolioPublicViews.PortfolioView created = service.create(
                         requestDecoder.readRequiredJson(exchange, MorpheusPortfolioApiService.CreatePortfolioRequest.class));
                 return new MorpheusHttpRouteResponse(201, created);
             }

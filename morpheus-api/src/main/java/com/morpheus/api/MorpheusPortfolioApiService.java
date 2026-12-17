@@ -9,6 +9,7 @@ import com.morpheus.application.portfolio.PortfolioTraversalService;
 import com.morpheus.application.store.PortfolioStore;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
+import com.morpheus.domain.portfolio.CrossProjectReference;
 import com.morpheus.domain.portfolio.PortfolioEntityRef;
 import com.morpheus.domain.portfolio.PortfolioFreshnessState;
 import com.morpheus.domain.portfolio.PortfolioId;
@@ -18,6 +19,7 @@ import com.morpheus.domain.source.SourceLocator;
 
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -34,19 +36,19 @@ public final class MorpheusPortfolioApiService {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public Object create(CreatePortfolioRequest request) {
+    public PortfolioPublicViews.PortfolioView create(CreatePortfolioRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             PortfolioStore store = runtime.portfolios();
-            return PortfolioPublicViews.project(new PortfolioRegistryService(store).create(requireText(request.name(), "name")));
+            return PortfolioPublicViews.portfolio(new PortfolioRegistryService(store).create(requireText(request.name(), "name")));
         }
     }
 
-    public Object registerProject(String portfolioId, RegisterProjectRequest request) {
+    public PortfolioPublicViews.MembershipView registerProject(String portfolioId, RegisterProjectRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             PortfolioStore store = runtime.portfolios();
-            return PortfolioPublicViews.project(new PortfolioRegistryService(store).registerProject(
+            return PortfolioPublicViews.membership(new PortfolioRegistryService(store).registerProject(
                     PortfolioId.parse(portfolioId),
                     ProjectSpecificationId.parse(requireText(request.projectId(), "projectId")),
                     requireText(request.name(), "name"),
@@ -56,19 +58,19 @@ public final class MorpheusPortfolioApiService {
         }
     }
 
-    public Object markMissing(String portfolioId, String projectId) {
+    public PortfolioPublicViews.MembershipView markMissing(String portfolioId, String projectId) {
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             PortfolioStore store = runtime.portfolios();
-            return PortfolioPublicViews.project(new PortfolioRegistryService(store).markMissing(
+            return PortfolioPublicViews.membership(new PortfolioRegistryService(store).markMissing(
                     PortfolioId.parse(portfolioId), ProjectSpecificationId.parse(projectId)));
         }
     }
 
-    public Object observeFreshness(String portfolioId, String projectId, FreshnessRequest request) {
+    public PortfolioPublicViews.FreshnessView observeFreshness(String portfolioId, String projectId, FreshnessRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             PortfolioStore store = runtime.portfolios();
-            return PortfolioPublicViews.project(new PortfolioRegistryService(store).observeFreshness(
+            return PortfolioPublicViews.freshness(new PortfolioRegistryService(store).observeFreshness(
                     PortfolioId.parse(portfolioId),
                     ProjectSpecificationId.parse(projectId),
                     PortfolioFreshnessState.valueOf(requireText(request.state(), "state").toUpperCase(Locale.ROOT)),
@@ -77,11 +79,11 @@ public final class MorpheusPortfolioApiService {
         }
     }
 
-    public Object addReference(String portfolioId, CrossProjectReferenceRequest request) {
+    public PortfolioPublicViews.ReferenceView addReference(String portfolioId, CrossProjectReferenceRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             PortfolioStore store = runtime.portfolios();
-            return PortfolioPublicViews.project(new PortfolioRegistryService(store).addReference(
+            return PortfolioPublicViews.reference(new PortfolioRegistryService(store).addReference(
                     PortfolioId.parse(portfolioId),
                     entity(request.sourceProjectId(), request.sourceType(), request.sourceId(), "source"),
                     entity(request.targetProjectId(), request.targetType(), request.targetId(), "target"),
@@ -92,53 +94,58 @@ public final class MorpheusPortfolioApiService {
         }
     }
 
-    public Object list(int offset, int limit) {
+    public List<PortfolioPublicViews.PortfolioView> list(int offset, int limit) {
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             PortfolioStore store = runtime.portfolios();
-            return PortfolioPublicViews.project(new PortfolioQueryService(store).listPortfolios(offset, limit));
+            return new PortfolioQueryService(store).listPortfolios(offset, limit).stream()
+                    .map(PortfolioPublicViews::portfolio)
+                    .toList();
         }
     }
 
-    public Object overview(String portfolioId) {
+    public PortfolioPublicViews.OverviewView overview(String portfolioId) {
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             PortfolioStore store = runtime.portfolios();
-            return PortfolioPublicViews.project(new PortfolioQueryService(store).overview(PortfolioId.parse(portfolioId)));
+            return PortfolioPublicViews.overview(new PortfolioQueryService(store).overview(PortfolioId.parse(portfolioId)));
         }
     }
 
-    public Object members(String portfolioId, int offset, int limit) {
+    public List<PortfolioPublicViews.MembershipView> members(String portfolioId, int offset, int limit) {
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             PortfolioStore store = runtime.portfolios();
-            return PortfolioPublicViews.project(
-                    new PortfolioQueryService(store).memberships(PortfolioId.parse(portfolioId), offset, limit));
+            return new PortfolioQueryService(store).memberships(PortfolioId.parse(portfolioId), offset, limit).stream()
+                    .map(PortfolioPublicViews::membership)
+                    .toList();
         }
     }
 
-    public Object references(String portfolioId, Optional<String> projectId, int offset, int limit) {
+    public List<PortfolioPublicViews.ReferenceView> references(String portfolioId, Optional<String> projectId, int offset, int limit) {
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             PortfolioStore store = runtime.portfolios();
             PortfolioQueryService query = new PortfolioQueryService(store);
             PortfolioId id = PortfolioId.parse(portfolioId);
-            Object references = projectId
+            List<CrossProjectReference> references = projectId
                     .map(ProjectSpecificationId::parse)
                     .map(project -> query.projectReferences(id, project, offset, limit))
                     .orElseGet(() -> query.references(id, offset, limit));
-            return PortfolioPublicViews.project(references);
+            return references.stream().map(PortfolioPublicViews::reference).toList();
         }
     }
 
-    public Object conflicts(String portfolioId) {
+    public List<PortfolioPublicViews.ConflictView> conflicts(String portfolioId) {
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             PortfolioStore store = runtime.portfolios();
-            return PortfolioPublicViews.project(new PortfolioQueryService(store).conflicts(PortfolioId.parse(portfolioId)));
+            return new PortfolioQueryService(store).conflicts(PortfolioId.parse(portfolioId)).stream()
+                    .map(PortfolioPublicViews::conflict)
+                    .toList();
         }
     }
 
-    public Object traverse(String portfolioId, TraversalRequest request) {
+    public PortfolioPublicViews.TraversalView traverse(String portfolioId, TraversalRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             PortfolioStore store = runtime.portfolios();
-            return PortfolioPublicViews.project(new PortfolioTraversalService(store).traverse(
+            return PortfolioPublicViews.traversal(new PortfolioTraversalService(store).traverse(
                     PortfolioId.parse(portfolioId),
                     entity(request.startProjectId(), request.startType(), request.startId(), "start"),
                     request.maxDepth() == null ? 4 : request.maxDepth(),

@@ -48,7 +48,7 @@ effet sur une réponse.
 ## Décisions
 
 ### D1 : tout typer d'un coup, ou plafonner et typer progressivement
-- **Nature** : [QUESTION]
+- **Nature** : [DÉCISION]
 - **Exigences servies** : `http-service-answer-types` › A public method of an HTTP adapter service SHALL declare the type of the answer it returns
 - **Options** :
   - (A) typer les 91 méthodes dans ce changement, et une règle sans exception ;
@@ -58,9 +58,10 @@ effet sur une réponse.
     `config/enforcement-ceiling-ratchets.properties`, qui refuse aujourd'hui une clé qu'il ne connaît pas. En B,
     l'exigence est réécrite (« sauf les méthodes comptées par le plafond ») avant l'application ;
   - (C) typer sans règle.
-- **[PROPOSITION]** : A. Le typage est mécanique (le type existe à chaque site), l'effort reste celui que l'audit
-  estime (M), et une règle sans exception ne demande ni clé de cliquet, ni fichier de gouvernance de plus, ni suivi.
-  B ne se justifie que si le diff doit être découpé ; C laisse revenir le défaut.
+- **Choix** : A, retenue par défaut (option recommandée, réversible). Le typage est mécanique (le type existe à
+  chaque site), l'effort reste celui que l'audit estime (M), et une règle sans exception ne demande ni clé de cliquet,
+  ni fichier de gouvernance de plus, ni suivi. B ne se justifie que si le diff doit être découpé ; C laisse revenir le
+  défaut.
 - **ADR** : non concerné (convention locale d'un adaptateur, tenue par un test).
 
 ### D2 : le type déclaré est le type statique de l'expression rendue
@@ -109,4 +110,5 @@ effet sur une réponse.
 
 ## Questions ouvertes
 
-D1 attend le mainteneur ; en option B, l'exigence et les tâches 2.x sont révisées avant l'application.
+Aucune : D1 a été retenue par défaut (option A) ; le mainteneur peut la rouvrir, auquel cas l'exigence et les tâches 2.x
+sont révisées avant de continuer.

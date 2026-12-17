@@ -16,10 +16,13 @@ import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.portfolio.PortfolioId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 
+import java.lang.Object;
+import java.lang.String;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 /** HTTP-facing M25 adapter: strict transport parsing and persistence wiring only. */
@@ -33,7 +36,7 @@ public final class MorpheusPolicyApiService {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public Object create(CreateRequest request) {
+    public PolicyPublicViews.DefinitionView create(CreateRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = runtime()) {
             return PolicyPublicViews.definition(runtime.registry().create(
@@ -42,25 +45,25 @@ public final class MorpheusPolicyApiService {
         }
     }
 
-    public Object list() {
+    public List<PolicyPublicViews.DefinitionView> list() {
         try (ApiRuntime runtime = runtime()) {
             return PolicyPublicViews.definitions(runtime.registry().list());
         }
     }
 
-    public Object get(String id) {
+    public PolicyPublicViews.DefinitionView get(String id) {
         try (ApiRuntime runtime = runtime()) {
             return PolicyPublicViews.definition(runtime.registry().get(PolicyIds.PackId.parse(id)));
         }
     }
 
-    public Object versions(String id) {
+    public List<PolicyPublicViews.VersionView> versions(String id) {
         try (ApiRuntime runtime = runtime()) {
             return PolicyPublicViews.versions(runtime.registry().versions(PolicyIds.PackId.parse(id)));
         }
     }
 
-    public Object update(String id, UpdateRequest request) {
+    public PolicyPublicViews.DefinitionView update(String id, UpdateRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = runtime()) {
             return PolicyPublicViews.definition(runtime.registry().update(
@@ -70,7 +73,7 @@ public final class MorpheusPolicyApiService {
         }
     }
 
-    public Object activate(String id, ActivationRequest request) {
+    public PolicyPublicViews.ActivationView activate(String id, ActivationRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = runtime()) {
             return PolicyPublicViews.activation(runtime.registry().activate(
@@ -81,7 +84,7 @@ public final class MorpheusPolicyApiService {
         }
     }
 
-    public Object deactivate(String id, DeactivationRequest request) {
+    public MutationView deactivate(String id, DeactivationRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = runtime()) {
             runtime.registry().deactivate(
@@ -92,7 +95,7 @@ public final class MorpheusPolicyApiService {
         }
     }
 
-    public Object putOverride(String id, String ruleId, OverrideRequest request) {
+    public PolicyPublicViews.OverrideView putOverride(String id, String ruleId, OverrideRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = runtime()) {
             return PolicyPublicViews.override(runtime.registry().putOverride(
@@ -103,13 +106,13 @@ public final class MorpheusPolicyApiService {
         }
     }
 
-    public Object listOverrides(String scopeKind, String scopeId) {
+    public List<PolicyPublicViews.OverrideView> listOverrides(String scopeKind, String scopeId) {
         try (ApiRuntime runtime = runtime()) {
             return PolicyPublicViews.overrides(runtime.registry().overrides(scope(scopeKind, scopeId)));
         }
     }
 
-    public Object evaluate(EvaluateRequest request) {
+    public PolicyPublicViews.EvaluationView evaluate(EvaluateRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = runtime()) {
             PolicyScope scope = scope(request.scopeKind(), request.scopeId());
@@ -120,7 +123,7 @@ public final class MorpheusPolicyApiService {
         }
     }
 
-    public Object dryRun(DryRunRequest request) {
+    public PolicyPublicViews.ReportView dryRun(DryRunRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = runtime()) {
             return PolicyPublicViews.report(runtime.evaluation().dryRun(
@@ -129,7 +132,7 @@ public final class MorpheusPolicyApiService {
         }
     }
 
-    public Object audit(String id, PageRequest pageRequest) {
+    public Map<String, Object> audit(String id, PageRequest pageRequest) {
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = runtime()) {
             PolicyAuditPage page = runtime.registry().audit(PolicyIds.PackId.parse(id), pageRequest);

@@ -10,6 +10,8 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.reference.ExternalReference;
 import com.morpheus.domain.reference.ExternalReferenceId;
 
+import java.lang.Object;
+import java.lang.String;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.LinkedHashMap;
@@ -34,11 +36,11 @@ public final class MorpheusExternalReferenceApiService {
         this.minosStatus = Objects.requireNonNull(minosStatus, "minosStatus");
     }
 
-    public Object minosStatus() {
+    public Map<String, Object> minosStatus() {
         return IntegrationStatusViews.status(minosStatus.status());
     }
 
-    public Object list(String projectIdValue, String ownerIdValue) {
+    public Map<String, Object> list(String projectIdValue, String ownerIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         DomainIdentity ownerId = DomainIdentity.parse(ownerIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
@@ -56,7 +58,7 @@ public final class MorpheusExternalReferenceApiService {
         }
     }
 
-    public Object resolve(String projectIdValue, String referenceIdValue) {
+    public Map<String, Object> resolve(String projectIdValue, String referenceIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ExternalReferenceId referenceId = ExternalReferenceId.parse(referenceIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
