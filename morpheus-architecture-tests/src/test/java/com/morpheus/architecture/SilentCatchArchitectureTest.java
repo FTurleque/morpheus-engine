@@ -137,7 +137,7 @@ class SilentCatchArchitectureTest {
                         .contains("providerPluginProbeEnabled, operabilityService.recorder());"),
                 "the HTTP probe must count where the same server serves its metrics");
 
-        String sdk = "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/";
+        String sdk = "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/host/";
         String service = Files.readString(root.resolve(sdk + "ProviderPluginService.java"));
         assertTrue(service.contains("public ProviderPluginService(OperationalRecorder recorder)"));
         assertFalse(service.contains("public ProviderPluginService()"),

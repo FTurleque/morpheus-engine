@@ -67,7 +67,7 @@ class MorpheusMcpServesNoProviderPluginToolTest {
     @Test
     void theModuleDoesNotCarryTheProviderPluginHost() {
         assertThrows(ClassNotFoundException.class,
-                () -> Class.forName("com.morpheus.sdk.provider.ProviderPluginDiscovery"),
+                () -> Class.forName("com.morpheus.sdk.provider.host.ProviderPluginDiscovery"),
                 "a module that serves no plugin tool has no reason to reach the plugin host");
     }
 

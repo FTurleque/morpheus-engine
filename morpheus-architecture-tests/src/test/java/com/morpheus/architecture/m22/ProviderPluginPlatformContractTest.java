@@ -5,9 +5,9 @@ import com.morpheus.architecture.ProductionSources;
 import com.morpheus.architecture.RepositoryRoot;
 import com.morpheus.mcp.ProviderPluginToolDeclarations;
 import com.morpheus.application.operability.OperationalRecorder;
-import com.morpheus.sdk.provider.ProviderPluginCandidate;
-import com.morpheus.sdk.provider.ProviderPluginDiscovery;
-import com.morpheus.sdk.provider.ProviderPluginService;
+import com.morpheus.sdk.provider.host.ProviderPluginCandidate;
+import com.morpheus.sdk.provider.host.ProviderPluginDiscovery;
+import com.morpheus.sdk.provider.host.ProviderPluginService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -138,7 +138,7 @@ class ProviderPluginPlatformContractTest {
      */
     @Test
     void theRemoteProviderSurfaceIsAnAllowlistedProjectionRatherThanAFilteredInternalModel() throws IOException {
-        Path sdk = RepositoryRoot.locate().resolve("morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider");
+        Path sdk = RepositoryRoot.locate().resolve("morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/host");
         String views = Files.readString(sdk.resolve("ProviderPluginViews.java"));
 
         assertTrue(Files.isRegularFile(sdk.resolve("RemoteTextPolicy.java")),

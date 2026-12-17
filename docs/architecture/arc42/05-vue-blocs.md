@@ -85,7 +85,7 @@ nombre se compte dans le POM, il ne s'écrit pas ici) :
 |---------|---------|----------------|
 | Domaine | `morpheus-domain` | Modèle métier, value objects, invariants et state machines |
 | Application | `morpheus-application` | Use cases, orchestration et ports possédés par MORPHEUS ; accès au disque local, à l'environnement et à l'horloge par des classes nommées, ni SQL, ni JSON, ni processus ([ADR-0150](../adr/ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md)) |
-| Provider SDK | `morpheus-provider-sdk`, `morpheus-provider-testkit`, `morpheus-provider-reference` | Contrats d'extension, qualification et plugin de référence |
+| Provider SDK | `morpheus-provider-sdk`, `morpheus-provider-testkit`, `morpheus-provider-reference` | Contrat d'extension (SPI, paquet `com.morpheus.sdk.provider`) et hôte de plugins (paquet `com.morpheus.sdk.provider.host`, du même module), qualification et plugin de référence |
 | Providers | `morpheus-provider-openspec`, `morpheus-provider-markdown`, `morpheus-provider-synthetic` | Adaptation des sources vers les contrats MORPHEUS |
 | Stores | `morpheus-store-memory`, `morpheus-store-sqlite` | Persistance derrière les ports applicatifs |
 | Transport partagé | `morpheus-mcp-transport` | Transport MCP STDIO borné (paquet `com.morpheus.transport.mcp`), utilisé par le serveur MCP et par les deux intégrations ; il ne dépend d'aucun autre paquet MORPHEUS |
@@ -159,7 +159,9 @@ flowchart LR
 ```
 
 Le Provider SDK permet l'ajout de plugins sans exposer des types provider dans
-le domaine. L'activation d'un JAR externe reste explicite et sa provenance / son
+le domaine. Il tient en deux paquets : le SPI qu'un plugin implémente, et l'hôte
+qui découvre, active et sonde les plugins, qu'aucun plugin n'atteint
+([ADR-0173](../adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md)). L'activation d'un JAR externe reste explicite et sa provenance / son
 intégrité sont contrôlées par la baseline de hardening.
 
 ---

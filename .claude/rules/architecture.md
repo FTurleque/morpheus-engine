@@ -225,6 +225,13 @@ est son POM. Les familles que `AdapterSiblingArchitectureTest` juge sont déclar
 règles.
 > `AdapterSiblingArchitectureTest#theProviderSdkDependsOnNoAdapter`, `#noProviderSdkSourceNamesAnAdapterPackage`, `#everyDeclaredSubjectIsTheSubjectOfARuleAndNoOther`
 
+### Le SDK publie un SPI de trois types, l'hôte de plugins est un paquet à part
+`com.morpheus.sdk.provider` ne déclare que `MorpheusProviderPlugin`, `ProviderPluginMetadata` et `ProviderSdk`
+(`ProviderPluginSpiArchitectureTest.SPI_TYPES`, table de faits exacte). Découverte, activation, probe, worker, service et
+vues sont dans `com.morpheus.sdk.provider.host` (ADR-0173) : le SPI n'en dépend pas, et ni `morpheus-provider-reference` ni
+`morpheus-provider-testkit` n'en dépendent ni ne le nomment. Le contrôle de code mort juge l'hôte et dispense le seul SPI.
+> `theSpiDeclaresExactlyTheTypesAPluginImplementsOrReads`, `noPluginDependsOnTheHost`, `noPluginSourceNamesThePluginHost`, `ofTheSdkModuleOnlyThePluginHostIsJudged`
+
 ### Les modules qui compilent contre le SDK sont une liste exacte
 Le launcher (`morpheus-cli`) porte le SDK : il exécute la découverte, le probe et le worker (ADR-0173, qui remplace
 ADR-0129 §1). Les POM qui le déclarent en compilation sont exactement `MODULES_COMPILING_AGAINST_THE_SDK` de

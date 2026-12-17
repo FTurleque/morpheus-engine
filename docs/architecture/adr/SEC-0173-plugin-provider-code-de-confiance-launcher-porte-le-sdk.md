@@ -75,6 +75,14 @@ La projection remote sur liste blanche, jamais un modèle interne filtré, empê
 révéler un emplacement du serveur. Le module MCP ne déclare aucun outil de plugin, sous aucun câblage : le serveur MCP
 n'a ni dépendance au SDK ni accès à une intégration.
 
+Un plugin n'utilise que trois types : le contrat qu'il implémente, ses métadonnées et la version d'API. Le service du
+probe, la découverte et les projections remote (une liste blanche de divulgation de 336 lignes) n'étaient pas à lui, et
+l'artefact les lui publiait avec le reste : un plugin pouvait compiler contre l'hôte, et le contrôle de code mort
+dispensait le module entier. L'hôte est donc un paquet à part, jugé comme tout code du produit ; le SPI reste
+dispensé, ses méthodes étant une API offerte. Un module d'hôte distinct, écarté, aurait ajouté une entrée au réacteur,
+à sa couverture et à `05-vue-blocs.md` sans changer ce qu'un plugin voit tant que le SDK n'est pas publié à part ;
+`ProviderSdk.API_VERSION` est gardée : le contrat du plugin ne change pas.
+
 Le launcher unique est `MorpheusMain`, dans `morpheus-cli` (ADR-0127). Il exécute la découverte, le probe et le worker,
 et la JVM enfant du probe reçoit son classpath : il compile donc contre le SDK. Ce que l'ADR-0129 écrivait en §1 (« ni
 le launcher ne dépend du SDK ») était la formulation fautive d'une intention plus étroite, celle de l'ADR-0090 (archivé)
@@ -122,14 +130,14 @@ documentée comme limitée à une plateforme.
 
 ## Decision
 
-1. **SDK** : `morpheus-provider-sdk` expose le SPI `MorpheusProviderPlugin`. Ni `morpheus-domain`, ni
-   `morpheus-application` (POM compris), ni un provider intégré n'en dépendent ; le launcher le porte ; aucun module
-   n'embarque `morpheus-provider-reference`. Les modules qui compilent contre le SDK sont la liste exacte de
-   `ProviderPluginPlatformContractTest`.
-2. **Découverte** : explicite, jamais au démarrage ; lit le seul `META-INF/morpheus-provider.properties`, sans
-   classloading ni processus ; répertoire ou JAR lié refusé, ancêtre lié déclaré (`PLUGIN_DIRECTORY_PATH_RESOLVED`).
-3. **Compatibilité** : `sdk.apiVersion` = `ProviderSdk.API_VERSION`, version dans l'intervalle, manifeste valide,
-   sinon non chargé.
+1. **SDK** : `morpheus-provider-sdk` publie le SPI (`com.morpheus.sdk.provider` : `MorpheusProviderPlugin`,
+   `ProviderPluginMetadata`, `ProviderSdk`) ; découverte, activation, probe, worker, service et vues sont l'hôte,
+   paquet `com.morpheus.sdk.provider.host` du même module, qu'aucun plugin n'atteint. `domain`, `application` et les
+   providers intégrés ne dépendent pas du SDK ; le launcher le porte ; aucun module n'embarque
+   `morpheus-provider-reference`.
+2. **Découverte** : explicite ; lit le seul `META-INF/morpheus-provider.properties`, sans classloading ni processus ;
+   répertoire ou JAR lié refusé, ancêtre lié déclaré (`PLUGIN_DIRECTORY_PATH_RESOLVED`).
+3. **Compatibilité** : `sdk.apiVersion` = `ProviderSdk.API_VERSION`, version dans l'intervalle, sinon non chargé.
 4. **Activation** : pin SHA-256 exigé, revérifié par la JVM enfant ; seule la copie de staging vérifiée va au
    `URLClassLoader` dédié, puis à `ServiceLoader<MorpheusProviderPlugin>`. Manifeste, métadonnées,
    `SpecificationProvider.id()` et `SpecificationContentReader.providerId()` concordent ; `plugin.id` en double :
@@ -164,6 +172,8 @@ documentée comme limitée à une plateforme.
 - Ne pas laisser un appelant MCP ou remote choisir le répertoire de plugins.
 - Ne pas faire dépendre `morpheus-domain`, `morpheus-application` ou un provider intégré du SDK, ni un module du plugin
   de référence.
+- Ne pas déclarer dans le paquet du SPI un type qu'un plugin n'implémente ni ne lit, ni faire dépendre un plugin de
+  `com.morpheus.sdk.provider.host`.
 - Ne pas déclarer d'outil MCP de plugin, ni faire dépendre `morpheus-mcp` du SDK ou d'une intégration.
 - Ne pas embarquer `morpheus-provider-reference` dans `morpheus-cli`.
 - Ne jamais présenter la frontière comme une sandbox, ni promettre la terminaison des descendants d'un pair MCP.
@@ -179,7 +189,7 @@ documentée comme limitée à une plateforme.
 
 ### Négatives
 
-- Le SDK est une surface publique à maintenir de façon compatible.
+- Le SPI est une surface publique à maintenir de façon compatible ; l'hôte, dans le même artefact, n'en est pas une.
 - Les métadonnées sont dupliquées entre manifeste et objet plugin, puis comparées à l'activation.
 - L'hôte doit décider explicitement quand utiliser un reader de plugin.
 - Le runtime embarqué est légèrement plus gros, puisqu'il garde ses commandes natives.
@@ -211,6 +221,9 @@ documentée comme limitée à une plateforme.
 - `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AdapterSiblingArchitectureTest.java` :
   `domain` et `application` ne dépendent pas du SDK, le serveur MCP n'atteint ni le SDK ni une intégration, et
   l'adaptateur HTTP n'atteint le SDK que par `API_CLASSES_REACHING_THE_SDK`.
+- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProviderPluginSpiArchitectureTest.java` : le
+  paquet du SPI déclare exactement `SPI_TYPES`, ne dépend pas de l'hôte, et aucun plugin (référence, testkit) ne
+  dépend de l'hôte ni ne nomme son paquet ; `UnreferencedPublicMethodArchitectureTest` juge l'hôte et dispense le SPI.
 - `morpheus-architecture-tests/src/test/java/com/morpheus/mcp/McpDeclaresNoProviderPluginToolTest.java` : aucune source
   de `morpheus-mcp` ne nomme un outil de plugin, câblé ou non.
 - `distribution/build-portable.ps1` et `distribution/build-portable.sh` échouent si le runtime embarqué n'a pas son

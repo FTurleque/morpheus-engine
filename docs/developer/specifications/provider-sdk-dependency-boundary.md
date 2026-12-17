@@ -2,8 +2,9 @@
 
 Spec de référence : [`openspec/specs/provider-sdk-dependency-boundary/spec.md`](../../../openspec/specs/provider-sdk-dependency-boundary/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30` ; R4 à R6 ajoutées par le change
-`forbid-the-mcp-server-from-reaching-an-integration-or-the-plugin-host` et R7 par
-`state-that-the-launcher-carries-the-provider-sdk`, pas encore archivés.
+`forbid-the-mcp-server-from-reaching-an-integration-or-the-plugin-host`, R7 par
+`state-that-the-launcher-carries-the-provider-sdk` et R8 et R9 par `separate-the-provider-plugin-spi-from-the-plugin-host`,
+pas encore archivés.
 
 ## Objet et périmètre
 
@@ -30,6 +31,8 @@ code.
 | R5 | Le serveur MCP NE DOIT dépendre d'aucune classe du SDK provider | aucune classe de `com.morpheus.mcp..` ne dépend de `com.morpheus.sdk..` | `[EXIGENCE]` |
 | R6 | L'adaptateur HTTP N'atteint le SDK provider que par des classes nommées | une liste exacte (table de faits) des classes de `com.morpheus.api..` qui atteignent le SDK, dans les deux sens | `[EXIGENCE]` |
 | R7 | Les modules qui compilent contre le SDK provider DOIVENT être exactement ceux que le build nomme | les POM qui déclarent `morpheus-provider-sdk` en compilation égalent une liste exacte, dont le launcher ; `domain`, `application` et les providers intégrés n'y sont jamais | `[EXIGENCE]` |
+| R8 | Le SPI publié aux auteurs de plugins NE DOIT contenir que les types destinés aux plugins | le paquet `com.morpheus.sdk.provider` déclare exactement `SPI_TYPES` (le contrat, les métadonnées, la version d'API) ; l'hôte vit dans `com.morpheus.sdk.provider.host` et le SPI n'en dépend pas | `[EXIGENCE]` |
+| R9 | Un plugin NE DOIT dépendre que du SPI, jamais de l'hôte de plugins | ni `morpheus-provider-reference` ni `morpheus-provider-testkit` ne dépendent ni ne nomment le paquet de l'hôte | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -90,6 +93,20 @@ qui exécute la découverte, le probe et le worker), `morpheus-coverage-report`,
 module nommé sans le SDK et un provider intégré nommé sont refusés en nommant le module ; le plugin de référence reste
 absent du POM de `morpheus-cli`. La décision écrite est ADR-0173 (proposée), qui remplace la formulation de l'ADR-0129
 selon laquelle le launcher ne dépend pas du SDK.
+
+### R8 et R9 : le SPI et l'hôte
+
+`[EXISTANT VÉRIFIÉ]` `morpheus-provider-sdk` porte deux paquets. `com.morpheus.sdk.provider` (le SPI) déclare
+`MorpheusProviderPlugin`, `ProviderPluginMetadata` et `ProviderSdk` : `ProviderPluginSpiArchitectureTest.SPI_TYPES`, table
+de faits exacte dans les deux sens (types compilés et fichiers sources), déclarée dans
+`ProductionClassListsArchitectureTest`. `com.morpheus.sdk.provider.host` porte la découverte, la compatibilité,
+l'activation, le probe, le worker, le service et les projections des transports ; les bornes de découverte
+(`MAX_PLUGIN_JARS` et ses trois voisines) y sont des constantes de `ProviderPluginDiscovery`, plus de `ProviderSdk`.
+Le SPI ne dépend d'aucun type de l'hôte, et ni le plugin de référence ni le testkit ne dépendent de l'hôte : une règle
+sur le bytecode (le plugin de référence est dans l'ensemble importé) et son jumeau textuel, le paquet de l'hôte
+déclarant des constantes de compilation que `javac` inline. Le testkit n'est pas dans l'ensemble importé : le texte le
+tient. `ProviderSdk.API_VERSION` est inchangée, le contrat du plugin ne changeant pas. Une dépendance d'un plugin
+vers l'hôte reste possible pour un auteur tiers ; la règle tient les plugins du dépôt.
 
 ### Comportement vérifié absent de la spec
 
@@ -168,6 +185,11 @@ flowchart TD
 | R7 | Un module ajoute le SDK sans être nommé | — | idem | `#aModuleThatAddsTheProviderSdkWithoutBeingNamedIsRefusedByName` ; violation plantée sur `morpheus-store-sqlite/pom.xml` constatée puis retirée |
 | R7 | Un module nommé ne déclare plus le SDK | — | idem | `#aNamedModuleThatNoLongerDeclaresTheProviderSdkIsRefusedByName` |
 | R7 | Un provider intégré nommé est refusé | — | idem | `#aBuiltInProviderNamedAsAConsumerIsRefused` |
+| R8 | Le SPI ne porte que les types d'un plugin | — | `separate-the-provider-plugin-spi-from-the-plugin-host` (D1, D2) | `ProviderPluginSpiArchitectureTest#theSpiDeclaresExactlyTheTypesAPluginImplementsOrReads`, `#theSpiSourcesDeclareExactlyTheTypesTheSpiNames` |
+| R8 | Un type hôte ajouté au SPI fait échouer le build | — | idem | mêmes méthodes ; violation plantée `ProviderPluginServiceView` dans le paquet du SPI, retirée |
+| R8 | Le SPI ne dépend pas de l'hôte | — | idem | `#theSpiDependsOnNoTypeOfThePluginHost` |
+| R9 | Le plugin de référence compile contre le seul SPI | — | idem (D4) | `#noPluginDependsOnTheHost`, `#noPluginSourceNamesThePluginHost` |
+| R9 | Un plugin qui appelle le service du probe fait échouer le build | — | idem | mêmes méthodes ; violation plantée dans `ReferenceProviderPlugin`, retirée |
 
 ## Sources
 

@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ExternalCodeTrustBoundaryArchitectureTest {
     private static final Path PROBE_PROCESS = Path.of(
-            "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/ProviderPluginProbeProcess.java");
+            "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/host/ProviderPluginProbeProcess.java");
     private static final Path MCP_TRANSPORT = Path.of(
             "morpheus-mcp-transport/src/main/java/com/morpheus/transport/mcp/BoundedStdioClientTransport.java");
     private static final String SDK_SERVER_PARAMETERS = "io.modelcontextprotocol.client.transport.ServerParameters";
@@ -155,9 +155,9 @@ class ExternalCodeTrustBoundaryArchitectureTest {
     void executablePluginActivationStaysPinnedStagedAndFailClosed() throws IOException {
         Path root = RepositoryRoot.locate();
         String activator = Files.readString(root.resolve(
-                "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/ProviderPluginActivator.java"));
+                "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/host/ProviderPluginActivator.java"));
         String discovery = Files.readString(root.resolve(
-                "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/ProviderPluginDiscovery.java"));
+                "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/host/ProviderPluginDiscovery.java"));
 
         assertFalse(activator.contains("orElse(candidate.jarPath())"),
                 "the classloader must never fall back to the unverified original JAR");

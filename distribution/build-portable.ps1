@@ -165,7 +165,7 @@ $requiredEntries = @(
     "com/morpheus/cli/command/MorpheusProductCli.class",
     "com/morpheus/cli/command/MorpheusProviderPluginCli.class",
     "com/morpheus/sdk/provider/MorpheusProviderPlugin.class",
-    "com/morpheus/sdk/provider/ProviderPluginService.class",
+    "com/morpheus/sdk/provider/host/ProviderPluginService.class",
     "com/morpheus/application/product/ProductMetadata.class",
     "com/morpheus/application/product/UpdateDiscoveryService.class",
     "com/morpheus/application/orchestration/ChangeOrchestrationStateService.class",
