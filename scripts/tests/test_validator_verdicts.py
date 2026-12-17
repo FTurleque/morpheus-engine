@@ -14,18 +14,22 @@ checkout holds no product, so what a validator does to a packaged launcher is no
 from __future__ import annotations
 
 import hashlib
+import re
 import unittest
 from dataclasses import dataclass
 
 from validator_harness import (COVERAGE_EVIDENCE, FABRICATED_ARCHITECTURE_TESTS, FABRICATED_BRANCH_RATIO,
                                FABRICATED_GENERATED_TESTS, FABRICATED_LINE_RATIO, FABRICATED_RATCHETS, FABRICATED_TESTS,
-                               FABRICATED_TOTAL_TESTS, RATCHETS_FILE, SBOM_JSON, SBOM_XML, FabricatedCheckout,
-                               PlayedScenarios, Run, require_bash, require_powershell)
+                               FABRICATED_TOTAL_TESTS, RATCHETS_FILE, REPOSITORY, SBOM_JSON, SBOM_XML,
+                               FabricatedCheckout, PlayedScenarios, Run, require_bash, require_powershell)
 
 REFERENCE_JAR = "morpheus-provider-reference/target/morpheus-provider-reference-{version}.jar"
 SECURITY_REPORT = "target/d2-security/dependency-check-report.json"
 MIGRATIONS = "morpheus-store-sqlite/src/main/resources/db/migration"
 MANIFEST = "contracts/public-surfaces.tsv"
+FABRICATED_NVD_KEY = "fabricated-nvd-key"
+NVD_DATAFEED_URL = re.search(r"NVD_DATAFEED_URL: '([^']+)'", (REPOSITORY / ".github/workflows/security.yml").read_text(
+    encoding="utf-8")).group(1)
 
 
 @dataclass(frozen=True)
@@ -65,9 +69,9 @@ class Shell:
 
     @staticmethod
     def run(checkout: FabricatedCheckout, target: Target, version: str, base_ref: str | None = None,
-            build_exit: int = 0) -> Run:
+            build_exit: int = 0, extra: dict[str, str] | None = None) -> Run:
         prefix = f"MORPHEUS_{target.label}_"
-        environment = {prefix + "SKIP_PORTABLE": "true", "MORPHEUS_STUB_BUILD_EXIT": str(build_exit)}
+        environment = {prefix + "SKIP_PORTABLE": "true", "MORPHEUS_STUB_BUILD_EXIT": str(build_exit), **(extra or {})}
         if base_ref is not None:
             environment[prefix + "BASE_REF"] = base_ref
         return checkout.bash(f"validate-{target.name}.sh", version, environment=environment)
@@ -79,12 +83,12 @@ class PowerShell:
 
     @staticmethod
     def run(checkout: FabricatedCheckout, target: Target, version: str, base_ref: str | None = None,
-            build_exit: int = 0) -> Run:
+            build_exit: int = 0, extra: dict[str, str] | None = None) -> Run:
         arguments = ["-SkipPortable", "-Version", version]
         if base_ref is not None:
             arguments += ["-BaseRef", base_ref]
         return checkout.powershell(f"validate-{target.name}.ps1", *arguments,
-                                   environment={"MORPHEUS_STUB_BUILD_EXIT": str(build_exit)})
+                                   environment={"MORPHEUS_STUB_BUILD_EXIT": str(build_exit), **(extra or {})})
 
 
 def _failing_domain_suite(failures: int, errors: int):
@@ -538,6 +542,11 @@ class M21Cases:
         self.assertIn("-v", checkout.builds(), "the provenance states the Maven the wrapper answers for")
 
 
+def goal(build: str) -> str:
+    """The Maven goal of a recorded invocation; cmd.exe keeps the quotes of an argument."""
+    return build.rstrip("'\" ").rsplit(":", 1)[1]
+
+
 class D2Cases:
     @staticmethod
     def given_another_version(checkout, validate):
@@ -570,10 +579,66 @@ class D2Cases:
 
     def test_the_dependency_scan_is_asked_of_the_security_profile_and_its_missing_report_is_refused(self) -> None:
         run = self.refused("no_security_report", "D2 dependency-check JSON report missing")
-        scans = [build for build in self.played("no_security_report")[0].builds() if "d2-security" in build]
+        scans = [build for build in self.security_builds("no_security_report") if goal(build) == "aggregate"]
         self.assertEqual(1, len(scans), scans)
         self.assertIn("-Pd2-security", scans[0])
-        self.assertTrue(scans[0].rstrip("'\"").endswith(":aggregate"), scans[0])
+        self.assertNoPassLine(run, "D2 SCA: PASS")
+
+    def security_builds(self, scenario: str) -> list[str]:
+        return [build for build in self.played(scenario)[0].builds() if "d2-security" in build]
+
+    def passed_with(self, scenario: str, *goals: str) -> list[str]:
+        checkout, run = self.played(scenario)
+        self.assertEqual(0, run.returncode, run.output)
+        self.assertTrue(run.says("D2 SCA: PASS"), run.output)
+        builds = self.security_builds(scenario)
+        self.assertEqual(list(goals), [goal(build) for build in builds], builds)
+        self.assertIn("-DautoUpdate=false", builds[-1], "the scan reads the database the refresh left")
+        for build in builds:
+            self.assertNotIn("-DnvdApiKey=", build)
+            self.assertNotIn(FABRICATED_NVD_KEY, build)
+        self.assertFalse(run.says(FABRICATED_NVD_KEY), "the key is never printed")
+        return builds
+
+    @staticmethod
+    def given_a_defined_nvd_key(checkout, validate):
+        return {"extra": {"NVD_API_KEY": FABRICATED_NVD_KEY}}
+
+    def test_a_defined_nvd_key_is_passed_to_the_refresh_by_the_name_of_its_variable(self) -> None:
+        builds = self.passed_with("a_defined_nvd_key", "update-only", "aggregate")
+
+        self.assertIn("-DnvdApiKeyEnvironmentVariable=NVD_API_KEY", builds[0])
+        self.assertNotIn("nvdDatafeedUrl", builds[0])
+
+    @staticmethod
+    def given_no_nvd_key(checkout, validate):
+        pass
+
+    def test_without_an_nvd_key_the_database_is_refreshed_from_the_data_feeds_of_the_security_workflow(self) -> None:
+        builds = self.passed_with("no_nvd_key", "update-only", "aggregate")
+
+        self.assertIn(f"-DnvdDatafeedUrl={NVD_DATAFEED_URL}", builds[0])
+        self.assertNotIn("nvdApiKey", builds[0])
+        self.assertTrue(self.played("no_nvd_key")[1].says("NVD_API_KEY is not defined"))
+
+    @staticmethod
+    def given_a_failed_nvd_api_refresh(checkout, validate):
+        return {"extra": {"NVD_API_KEY": FABRICATED_NVD_KEY,
+                          "MORPHEUS_STUB_FAIL_MATCHING": "nvdApiKeyEnvironmentVariable"}}
+
+    def test_a_refresh_the_nvd_api_fails_falls_back_to_the_data_feeds(self) -> None:
+        builds = self.passed_with("a_failed_nvd_api_refresh", "update-only", "update-only", "aggregate")
+
+        self.assertIn(f"-DnvdDatafeedUrl={NVD_DATAFEED_URL}", builds[1])
+        self.assertTrue(self.played("a_failed_nvd_api_refresh")[1].says("the NVD API refresh failed"))
+
+    @staticmethod
+    def given_no_refresh_source(checkout, validate):
+        return {"extra": {"NVD_API_KEY": FABRICATED_NVD_KEY, "MORPHEUS_STUB_FAIL_MATCHING": "update-only"}}
+
+    def test_a_database_that_no_source_refreshed_is_refused_before_the_scan(self) -> None:
+        run = self.refused("no_refresh_source", "D2 dependency-check database refresh failed")
+        self.assertNotIn("aggregate", [goal(build) for build in self.security_builds("no_refresh_source")])
         self.assertNoPassLine(run, "D2 SCA: PASS")
 
 

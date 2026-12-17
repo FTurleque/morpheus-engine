@@ -111,6 +111,16 @@ same SHA Windows/Linux required
 
 Il n'est pas destiné à qualifier une PR qui modifie précisément les workflows GitHub ; le gate durable de ces PR reste M21, complété par `MORPHEUS Security` sur `main`.
 
+Avant le scan, la base Dependency-Check est rafraîchie comme dans `security.yml`, puis le scan la lit avec
+`-DautoUpdate=false` :
+
+- `NVD_API_KEY` définie : rafraîchissement par l'API du NVD (`-DnvdApiKeyEnvironmentVariable=NVD_API_KEY`, la valeur
+  n'est jamais passée en argument) ;
+- `NVD_API_KEY` absente, ou rafraîchissement par l'API en échec : flux de données CVE du NVD, qui ne demandent pas de
+  clé ;
+- aucune des deux sources : le gate refuse et ne scanne pas. Contrairement au workflow, il n'y a pas de repli sur la
+  base en place, qu'un poste ne sait pas dater.
+
 Les switches/variables de skip D2 sont réservés au diagnostic et ne constituent jamais une qualification finale.
 
 ## Qualification d'une release publiée
