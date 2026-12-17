@@ -158,6 +158,36 @@ class SqliteTraceabilityStorePersistenceTest {
         }
     }
 
+    @Test
+    void readingTheLinksOfAnUnknownSnapshotIsRefusedByNameInBothDirections() {
+        Path database = tempDir.resolve("unknown-read.db");
+        snapshot(database);
+        KnowledgeSnapshotId unknown = KnowledgeSnapshotId.generate();
+        TraceabilityEntityRef endpoint = ref(TraceabilityEntityKind.REQUIREMENT);
+
+        try (SqliteTraceabilityStore store = new SqliteTraceabilityStore(database)) {
+            assertEquals("snapshot not found for traceability link: " + unknown,
+                    assertThrows(KnowledgeStoreException.class, () -> store.outgoing(unknown, endpoint, Set.of()))
+                            .getMessage());
+            assertEquals("snapshot not found for traceability link: " + unknown,
+                    assertThrows(KnowledgeStoreException.class, () -> store.incoming(unknown, endpoint, Set.of()))
+                            .getMessage(),
+                    "an unknown snapshot must never look like a snapshot without link");
+        }
+    }
+
+    @Test
+    void aKnownSnapshotWithoutLinkAnswersEmptyInBothDirections() {
+        Path database = tempDir.resolve("known-empty.db");
+        KnowledgeSnapshotId snapshotId = snapshot(database);
+        TraceabilityEntityRef endpoint = ref(TraceabilityEntityKind.REQUIREMENT);
+
+        try (SqliteTraceabilityStore store = new SqliteTraceabilityStore(database)) {
+            assertEquals(List.of(), store.outgoing(snapshotId, endpoint, Set.of()));
+            assertEquals(List.of(), store.incoming(snapshotId, endpoint, Set.of()));
+        }
+    }
+
     /** One identity means one link. A second link claiming it is a collision, not an update. */
     @Test
     void reusingALinkIdentityForADifferentLinkIsRefused() {

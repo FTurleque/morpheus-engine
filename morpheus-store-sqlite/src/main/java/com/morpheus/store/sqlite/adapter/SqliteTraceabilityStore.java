@@ -153,17 +153,38 @@ public final class SqliteTraceabilityStore implements TraceabilityStore, AutoClo
      * never on which: the types are bound, in the order of the enum. No type named reads every type.
      */
     static String endpointSql(boolean outgoing, int relationTypeCount) {
-        String kindColumn = outgoing ? "source_kind" : "target_kind";
-        String identityColumn = outgoing ? "source_identity_id" : "target_identity_id";
-        StringBuilder sql = new StringBuilder("SELECT l.* FROM traceability_links l "
+        return "SELECT l.* FROM traceability_links l "
                 + "JOIN snapshot_traceability_links m ON m.link_id = l.link_id "
-                + "WHERE m.snapshot_id = ? AND l." + kindColumn + " = ? AND l." + identityColumn + " = ?");
-        if (relationTypeCount > 0) {
-            sql.append(" AND l.relation_type IN (").append("?, ".repeat(relationTypeCount - 1)).append("?)");
-        }
-        return sql.append(" ORDER BY l.link_id").toString();
+                + endpointFilter(outgoing, relationTypeCount) + " ORDER BY l.link_id";
     }
 
+    /**
+     * The evidence of the links {@link #endpointSql} returns, from the same selection and the same bound values. The
+     * order of the rows is not observable: the evidence of a link is a set.
+     */
+    static String endpointEvidenceSql(boolean outgoing, int relationTypeCount) {
+        return "SELECT e.link_id, e.evidence_id FROM traceability_link_evidence e "
+                + "JOIN traceability_links l ON l.link_id = e.link_id "
+                + "JOIN snapshot_traceability_links m ON m.link_id = l.link_id "
+                + endpointFilter(outgoing, relationTypeCount);
+    }
+
+    private static String endpointFilter(boolean outgoing, int relationTypeCount) {
+        String kindColumn = outgoing ? "source_kind" : "target_kind";
+        String identityColumn = outgoing ? "source_identity_id" : "target_identity_id";
+        StringBuilder filter = new StringBuilder(
+                "WHERE m.snapshot_id = ? AND l." + kindColumn + " = ? AND l." + identityColumn + " = ?");
+        if (relationTypeCount > 0) {
+            filter.append(" AND l.relation_type IN (").append("?, ".repeat(relationTypeCount - 1)).append("?)");
+        }
+        return filter.toString();
+    }
+
+    /**
+     * Reads the links of an endpoint and their evidence with two prepared statements whatever the number of links and
+     * of evidence. The snapshot is checked only when the read returns no link: that is the one case where an unknown
+     * snapshot and a snapshot without link would otherwise look the same.
+     */
     private List<TraceabilityLink> endpointQuery(
             KnowledgeSnapshotId snapshotId,
             TraceabilityEntityRef endpoint,
@@ -177,24 +198,64 @@ public final class SqliteTraceabilityStore implements TraceabilityStore, AutoClo
                 .map(Enum::name)
                 .toList();
         try {
-            requireSnapshot(snapshotId);
-            try (PreparedStatement statement = connection.prepareStatement(endpointSql(outgoing, filter.size()))) {
-                statement.setString(1, snapshotId.toString());
-                statement.setString(2, endpoint.kind().name());
-                statement.setString(3, endpoint.identity().toString());
-                for (int index = 0; index < filter.size(); index++) {
-                    statement.setString(4 + index, filter.get(index));
-                }
-                try (ResultSet result = statement.executeQuery()) {
-                    List<TraceabilityLink> links = new ArrayList<>();
-                    while (result.next()) {
-                        links.add(mapLink(result));
-                    }
-                    return List.copyOf(links);
-                }
+            List<LinkRow> rows = readRows(endpointSql(outgoing, filter.size()), snapshotId, endpoint, filter);
+            if (rows.isEmpty()) {
+                requireSnapshot(snapshotId);
+                return List.of();
             }
+            Map<TraceabilityLinkId, Set<EvidenceId>> evidence =
+                    readEvidence(endpointEvidenceSql(outgoing, filter.size()), snapshotId, endpoint, filter);
+            List<TraceabilityLink> links = new ArrayList<>(rows.size());
+            for (LinkRow row : rows) {
+                links.add(row.withEvidence(Set.copyOf(evidence.getOrDefault(row.id(), Set.of()))));
+            }
+            return List.copyOf(links);
         } catch (SQLException exception) {
             throw new KnowledgeStoreException("Cannot query snapshot traceability for " + endpoint, exception);
+        }
+    }
+
+    private List<LinkRow> readRows(
+            String sql, KnowledgeSnapshotId snapshotId, TraceabilityEntityRef endpoint, List<String> filter)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            bindEndpoint(statement, snapshotId, endpoint, filter);
+            try (ResultSet result = statement.executeQuery()) {
+                List<LinkRow> rows = new ArrayList<>();
+                while (result.next()) {
+                    rows.add(LinkRow.of(result));
+                }
+                return rows;
+            }
+        }
+    }
+
+    private Map<TraceabilityLinkId, Set<EvidenceId>> readEvidence(
+            String sql, KnowledgeSnapshotId snapshotId, TraceabilityEntityRef endpoint, List<String> filter)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            bindEndpoint(statement, snapshotId, endpoint, filter);
+            try (ResultSet result = statement.executeQuery()) {
+                Map<TraceabilityLinkId, Set<EvidenceId>> evidence = new HashMap<>();
+                while (result.next()) {
+                    evidence.computeIfAbsent(TraceabilityLinkId.parse(result.getString(1)), absent -> new HashSet<>())
+                            .add(EvidenceId.parse(result.getString(2)));
+                }
+                return evidence;
+            }
+        }
+    }
+
+    private static void bindEndpoint(
+            PreparedStatement statement,
+            KnowledgeSnapshotId snapshotId,
+            TraceabilityEntityRef endpoint,
+            List<String> filter) throws SQLException {
+        statement.setString(1, snapshotId.toString());
+        statement.setString(2, endpoint.kind().name());
+        statement.setString(3, endpoint.identity().toString());
+        for (int index = 0; index < filter.size(); index++) {
+            statement.setString(4 + index, filter.get(index));
         }
     }
 
@@ -412,30 +473,53 @@ public final class SqliteTraceabilityStore implements TraceabilityStore, AutoClo
     }
 
     private TraceabilityLink mapLink(ResultSet result) throws SQLException {
-        TraceabilityLinkId linkId = TraceabilityLinkId.parse(result.getString("link_id"));
-        return mapLink(result, linkId, evidence(linkId));
+        LinkRow row = LinkRow.of(result);
+        return row.withEvidence(evidence(row.id()));
     }
 
     private static TraceabilityLink mapLink(ResultSet result, TraceabilityLinkId linkId, Set<EvidenceId> evidence)
             throws SQLException {
-        double rawConfidence = result.getDouble("confidence");
-        Optional<TraceabilityConfidence> confidence = result.wasNull()
-                ? Optional.empty()
-                : Optional.of(TraceabilityConfidence.of(rawConfidence));
-        return new TraceabilityLink(
-                linkId,
-                new TraceabilityEntityRef(
-                        TraceabilityEntityKind.valueOf(result.getString("source_kind")),
-                        DomainIdentity.parse(result.getString("source_identity_id"))),
-                TraceabilityRelationType.valueOf(result.getString("relation_type")),
-                new TraceabilityEntityRef(
-                        TraceabilityEntityKind.valueOf(result.getString("target_kind")),
-                        DomainIdentity.parse(result.getString("target_identity_id"))),
-                TraceabilityLinkOrigin.valueOf(result.getString("origin")),
-                TraceabilityResolutionState.valueOf(result.getString("resolution")),
-                confidence,
-                evidence,
-                Instant.parse(result.getString("observed_at")));
+        return LinkRow.of(result, linkId).withEvidence(evidence);
+    }
+
+    /** A row of {@code traceability_links}, waiting for the evidence a link cannot be built without. */
+    private record LinkRow(
+            TraceabilityLinkId id,
+            TraceabilityEntityRef source,
+            TraceabilityRelationType relationType,
+            TraceabilityEntityRef target,
+            TraceabilityLinkOrigin origin,
+            TraceabilityResolutionState resolution,
+            Optional<TraceabilityConfidence> confidence,
+            Instant observedAt) {
+
+        static LinkRow of(ResultSet result) throws SQLException {
+            return of(result, TraceabilityLinkId.parse(result.getString("link_id")));
+        }
+
+        static LinkRow of(ResultSet result, TraceabilityLinkId linkId) throws SQLException {
+            double rawConfidence = result.getDouble("confidence");
+            Optional<TraceabilityConfidence> confidence = result.wasNull()
+                    ? Optional.empty()
+                    : Optional.of(TraceabilityConfidence.of(rawConfidence));
+            return new LinkRow(
+                    linkId,
+                    new TraceabilityEntityRef(
+                            TraceabilityEntityKind.valueOf(result.getString("source_kind")),
+                            DomainIdentity.parse(result.getString("source_identity_id"))),
+                    TraceabilityRelationType.valueOf(result.getString("relation_type")),
+                    new TraceabilityEntityRef(
+                            TraceabilityEntityKind.valueOf(result.getString("target_kind")),
+                            DomainIdentity.parse(result.getString("target_identity_id"))),
+                    TraceabilityLinkOrigin.valueOf(result.getString("origin")),
+                    TraceabilityResolutionState.valueOf(result.getString("resolution")),
+                    confidence,
+                    Instant.parse(result.getString("observed_at")));
+        }
+
+        TraceabilityLink withEvidence(Set<EvidenceId> evidence) {
+            return new TraceabilityLink(id, source, relationType, target, origin, resolution, confidence, evidence, observedAt);
+        }
     }
 
     private Set<EvidenceId> evidence(TraceabilityLinkId linkId) throws SQLException {

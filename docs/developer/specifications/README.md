@@ -64,6 +64,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `requirement-page-reads` | [lecture paginée des exigences d'un snapshot](requirement-page-reads.md) | [spec](../../../openspec/specs/requirement-page-reads/spec.md) |
 | `append-only-journal-reads` | [lecture des journaux en ajout seul](append-only-journal-reads.md) | [spec](../../../openspec/specs/append-only-journal-reads/spec.md) |
 | `traceability-link-batch-write` | [écriture d'un lot de liens de traçabilité](traceability-link-batch-write.md) | [spec](../../../openspec/specs/traceability-link-batch-write/spec.md) |
+| `traceability-link-read-cost` | [coût de la lecture des liens de traçabilité](traceability-link-read-cost.md) | changement `read-traceability-links-in-a-fixed-number-of-statements` (spec principale à l'archivage) |
 | `policy-store-refusals` | [refus d'écriture du store de policies](policy-store-refusals.md) | [spec](../../../openspec/specs/policy-store-refusals/spec.md) |
 | `policy-audit-order` | [ordre de l'audit des policies](policy-audit-order.md) | [spec](../../../openspec/specs/policy-audit-order/spec.md) |
 

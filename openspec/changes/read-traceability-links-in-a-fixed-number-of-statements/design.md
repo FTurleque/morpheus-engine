@@ -53,7 +53,7 @@ sequenceDiagram
     Note over C,DB: Cible : nombre fixe
     C->>S: outgoing(snapshot, extrémité, types)
     S->>DB: liens de l'extrémité (ordre link_id)
-    S->>DB: preuves des liens retournés (ordre link_id, evidence_id)
+    S->>DB: preuves des liens retournés (même sélection, sans tri)
     alt aucun lien retourné
         S->>DB: SELECT 1 FROM knowledge_snapshots
         alt snapshot inconnu
@@ -79,8 +79,9 @@ Sans objet : `TraceabilityStore.outgoing` / `incoming` gardent signature et cont
 
 [PROPOSITION] Lecture des preuves par une seconde requête jointe à la même sélection d'extrémité
 (`SELECT e.link_id, e.evidence_id FROM traceability_link_evidence e JOIN snapshot_traceability_links m … WHERE
-m.snapshot_id = ? AND l.<kind> = ? AND l.<identity> = ? [AND relation_type IN (…)] ORDER BY e.link_id, e.evidence_id`),
-regroupée en mémoire par lien dans une table ordonnée. Aucune migration.
+m.snapshot_id = ? AND l.<kind> = ? AND l.<identity> = ? [AND l.relation_type IN (…)]`), sans `ORDER BY` : l'ordre des preuves
+n'est pas observable (ensemble) et, hors filtre d'un seul type, un tri imposerait un `USE TEMP B-TREE FOR ORDER BY` que le garde de plan
+refuse. Les lignes sont regroupées en mémoire par lien. Aucune migration.
 
 ## Transactions, concurrence et idempotence
 
@@ -118,7 +119,7 @@ Aucune donnée ni contrat ne change. Retour arrière : revert.
 ### D1 : deux requêtes, liens puis preuves de la même sélection
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : les deux exigences de `traceability-link-read-cost`
-- **Choix** : une requête de preuves jointe à la même sélection d'extrémité, ordonnée par `(link_id, evidence_id)`.
+- **Choix** : une requête de preuves jointe à la même sélection d'extrémité, sans tri (écart constaté à l'implémentation : la conception proposait un ordre `(link_id, evidence_id)`, inutile et coûteux).
 - **Alternatives écartées** : `LEFT JOIN` unique liens + preuves (répète les colonnes du lien par preuve et complique le
   mappage) ; réutiliser la lecture en tranches de `findDefinitions` (nombre de requêtes qui dépend du nombre de
   tranches, donc de L).
