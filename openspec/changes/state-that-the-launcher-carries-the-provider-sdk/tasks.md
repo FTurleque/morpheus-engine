@@ -40,6 +40,8 @@
 - [x] 4.2 Compléter la matrice exigence → scénario → D2 → tâche 2.1 → test — vérification : chaque scénario a sa preuve
 - [ ] 4.3 Lancer `./mvnw test -pl morpheus-architecture-tests -Dtest=ProviderPluginPlatformContractTest,AdrIndexCoherenceTest,AdrBriefingBudgetTest`
   puis `./mvnw clean verify` — vérification : verts
+  Non coché : les trois tests ciblés sont verts (20 exécutions) ; le `clean verify` du réacteur est laissé à la
+  vérification d'ensemble.
 
 ## Workflow follow-up
 
