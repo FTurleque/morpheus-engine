@@ -42,14 +42,27 @@ flowchart TB
   USER --> MCP
   USER --> API
 
+  CLI --> API
+  CLI --> MCP
+  CLI --> MINOS
+  CLI --> NEXUS
+  CLI --> POS
+  CLI --> PMD
+  CLI --> PSDk
+  CLI --> SQL
+  API -- "ARCH-0162" --> SQL
+  API -- "ARCH-0162" --> POS
+  API --> PSDk
+  MCP -- "ARCH-0162" --> SQL
+
   CLI --> APP
   MCP --> APP
   API --> APP
   APP --> DOMAIN
 
-  POS --> PSDk
-  PMD --> PSDk
-  PSYN --> PSDk
+  POS --> APP
+  PMD --> APP
+  PSYN --> APP
   PREF --> PSDk
   PSDk --> APP
 
@@ -73,6 +86,19 @@ flowchart TB
 Le diagramme exprime les dépendances logiques, pas un ordre de démarrage. Les
 providers **OpenSpec** et **Structured Markdown** lisent les formats qu'ils
 supportent ; OpenSpec ne doit pas être confondu avec OpenAPI.
+
+Chaque arête entre deux modules est une dépendance de compilation du POM de sa
+source, et chaque module atteint par ses arêtes ce que ses POM lui font
+atteindre : `BlockViewDependenciesCoherenceTest` le compare. Les providers
+intégrés ne dépendent pas du SDK (seuls le plugin de référence, le testkit,
+l'adaptateur HTTP et le launcher le compilent) ; la CLI câble le processus et
+compile donc chaque adaptateur, `morpheus-api` et `morpheus-mcp`. Les arêtes
+`ARCH-0162` sont les exceptions bornées des racines de composition
+([ADR-0162](../adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md)) :
+`api` et `mcp` construisent le runtime de chaque requête à partir de
+`morpheus-store-sqlite`, et `api` appelle le provider OpenSpec pour la
+synchronisation. Une arête vers `morpheus-domain` n'est dessinée que pour
+l'application : les autres modules l'atteignent par elle.
 
 ---
 
@@ -144,19 +170,25 @@ exécutable.
 ```mermaid
 flowchart LR
   WS[Workspace]
-  O[OpenSpec provider]
-  M[Structured Markdown provider]
+  O[morpheus-provider-openspec\nOpenSpec provider]
+  M[morpheus-provider-markdown\nStructured Markdown provider]
   X[External provider plugin]
-  SDK[Provider SDK]
-  APP[Application ingestion]
+  R[morpheus-provider-reference\nplugin de référence]
+  SDK[morpheus-provider-sdk\nProvider SDK]
+  APP[morpheus-application\nApplication ingestion]
 
   WS --> O
   WS --> M
-  O --> SDK
-  M --> SDK
+  O --> APP
+  M --> APP
   X --> SDK
+  R --> SDK
   SDK --> APP
 ```
+
+Les providers intégrés ne passent pas par le SDK : ils implémentent directement les
+ports de l'application ([ADR-0028](../adr/BE-0028-unified-provider-read-contract.md)). Le SDK est la porte
+des plugins externes, et le plugin de référence en est le modèle vérifiable.
 
 Le Provider SDK permet l'ajout de plugins sans exposer des types provider dans
 le domaine. Il tient en deux paquets : le SPI qu'un plugin implémente, et l'hôte
