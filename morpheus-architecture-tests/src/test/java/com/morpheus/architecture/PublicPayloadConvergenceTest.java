@@ -112,7 +112,7 @@ class PublicPayloadConvergenceTest {
         projectIds = List.of(openSpecProject, publishSyntheticBasic(database));
         server = MorpheusHttpServer.start(database, "127.0.0.1", 0);
         tools = MorpheusMcpServer.toolSpecifications(database, new ExternalReferenceResolverRegistry(List.of()),
-                MorpheusMcpServer.unconfiguredTechnicalContext(), MorpheusMcpServer.deniedWriteCapability(),
+                McpServerTestDefaults.unconfiguredTechnicalContext(), McpServerTestDefaults.deniedWriteCapability(),
                 OperationalRecorder.noop());
     }
 

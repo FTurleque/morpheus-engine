@@ -148,8 +148,8 @@ class McpFailureContractTest {
         return MorpheusMcpServer.toolSpecifications(
                 database(),
                 new ExternalReferenceResolverRegistry(List.of()),
-                MorpheusMcpServer.unconfiguredTechnicalContext(),
-                MorpheusMcpServer.deniedWriteCapability(), OperationalRecorder.noop());
+                McpServerTestDefaults.unconfiguredTechnicalContext(),
+                McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop());
     }
 
     private Path database() {

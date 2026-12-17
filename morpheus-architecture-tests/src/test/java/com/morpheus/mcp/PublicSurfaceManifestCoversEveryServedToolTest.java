@@ -2,6 +2,7 @@ package com.morpheus.mcp;
 
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
+import com.morpheus.architecture.McpServerTestDefaults;
 import com.morpheus.architecture.RepositoryRoot;
 import com.morpheus.architecture.m21.PublicSurfaceManifest;
 import com.morpheus.mcp.server.MorpheusMcpServer;
@@ -238,8 +239,8 @@ class PublicSurfaceManifestCoversEveryServedToolTest {
         return MorpheusMcpServer.toolSpecifications(
                         temporaryDirectory.resolve("manifest-guard.db").toAbsolutePath().normalize(),
                         new ExternalReferenceResolverRegistry(List.of()),
-                        MorpheusMcpServer.unconfiguredTechnicalContext(),
-                        MorpheusMcpServer.deniedWriteCapability(), OperationalRecorder.noop())
+                        McpServerTestDefaults.unconfiguredTechnicalContext(),
+                        McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop())
                 .stream()
                 .map(specification -> specification.tool().name())
                 .collect(Collectors.toUnmodifiableSet());

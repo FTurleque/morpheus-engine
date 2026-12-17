@@ -32,10 +32,6 @@ public final class MorpheusQueryApiService {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public Object executeProject(String projectId, QueryRequest request) {
-        return execute(new ProjectQueryScope(ProjectSpecificationId.parse(projectId)), request);
-    }
-
     public Object execute(ScopedQueryRequest request) {
         Objects.requireNonNull(request, "request");
         return execute(scope(request.scopeKind(), request.scopeId()), request.query());

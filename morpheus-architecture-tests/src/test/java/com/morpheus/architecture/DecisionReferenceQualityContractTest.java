@@ -367,8 +367,9 @@ class DecisionReferenceQualityContractTest {
         }
 
         private static ExternalReference unvalidated(ChangeProposal change, Provenance provenance, String suffix) {
-            return ExternalReference.unvalidated(
-                    ExternalReferenceId.generate(), change.id().value(), target(suffix), Optional.of(provenance));
+            return new ExternalReference(ExternalReferenceId.generate(), change.id().value(), target(suffix),
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.of(provenance), List.of());
         }
 
         private static TraceabilityLink external(

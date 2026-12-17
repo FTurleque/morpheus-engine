@@ -18,10 +18,4 @@ public record ProviderSelectionRequest(
         preferredCapabilities = Set.copyOf(Objects.requireNonNull(preferredCapabilities, "preferredCapabilities"));
         explicitProvider = Objects.requireNonNull(explicitProvider, "explicitProvider");
     }
-
-    public static ProviderSelectionRequest localOnly(
-            Set<ProviderCapability> requiredCapabilities,
-            Set<ProviderCapability> preferredCapabilities) {
-        return new ProviderSelectionRequest(requiredCapabilities, preferredCapabilities, Optional.empty(), false);
-    }
 }

@@ -15,6 +15,7 @@ import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
+import com.morpheus.domain.constraint.ConstraintBlockingMode;
 import com.morpheus.domain.constraint.ConstraintBlockingPolicy;
 import com.morpheus.domain.constraint.ConstraintId;
 import com.morpheus.domain.constraint.ConstraintSatisfaction;
@@ -98,9 +99,9 @@ class ChangeOrchestrationStateServiceTest {
     void explicitConstraintsCountTheViolatedBlockingOnesAndUnknownSemanticsAreNeverBlocking() {
         snapshots.active = true;
         content.constraints.add(constraint(ConstraintApplicability.APPLICABLE, ConstraintSatisfaction.VIOLATED,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.COMPLETED))));
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.COMPLETED))));
         content.constraints.add(constraint(ConstraintApplicability.APPLICABLE, ConstraintSatisfaction.SATISFIED,
-                ConstraintBlockingPolicy.nonBlocking()));
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.NON_BLOCKING, List.of())));
         content.constraints.add(constraint(ConstraintApplicability.NOT_APPLICABLE, ConstraintSatisfaction.UNKNOWN,
                 ConstraintBlockingPolicy.unknown()));
 
@@ -122,9 +123,9 @@ class ChangeOrchestrationStateServiceTest {
 
         content.constraints.clear();
         content.constraints.add(constraint(ConstraintApplicability.UNKNOWN, ConstraintSatisfaction.VIOLATED,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.COMPLETED))));
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.COMPLETED))));
         content.constraints.add(constraint(ConstraintApplicability.APPLICABLE, ConstraintSatisfaction.UNKNOWN,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.COMPLETED))));
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.COMPLETED))));
         content.constraints.add(constraint(ConstraintApplicability.APPLICABLE, ConstraintSatisfaction.VIOLATED,
                 ConstraintBlockingPolicy.unknown()));
         ChangeOrchestrationState unknown = service.active(projectId, changeId, ChangeLifecycleObservation.unavailable())

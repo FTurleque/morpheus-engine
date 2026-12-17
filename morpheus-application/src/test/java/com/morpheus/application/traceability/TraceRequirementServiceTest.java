@@ -15,6 +15,8 @@ import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.reference.ExternalReference;
 import com.morpheus.domain.reference.ExternalReferenceId;
+import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
+import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementId;
@@ -299,10 +301,10 @@ class TraceRequirementServiceTest {
         private final Map<String, ExternalReference> byKey = new LinkedHashMap<>();
 
         ExternalReference add(KnowledgeSnapshotId snapshotId, DomainIdentity owner) {
-            ExternalReference reference = ExternalReference.unvalidated(ExternalReferenceId.generate(), owner,
-                    new ExternalReferenceTarget("MINOS", Optional.of("morpheus-engine"), "CODE_SYMBOL",
+            ExternalReference reference = new ExternalReference(ExternalReferenceId.generate(), owner, new ExternalReferenceTarget("MINOS", Optional.of("morpheus-engine"), "CODE_SYMBOL",
                             "com.morpheus.Sample", Optional.of("rev-1")),
-                    Optional.empty());
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
             byKey.put(snapshotId + "/" + reference.id(), reference);
             return reference;
         }

@@ -112,7 +112,7 @@ class RefusalPathTextArchitectureTest {
 
     private static final Pattern BUDGET_CALL = Pattern.compile("\\.\\s*(addBlocks|addEntities|addEvidenceFragment"
             + "|requireAdditionalFiles|requireFiles|requireDocumentBytes|requireAggregateBytes|requireLines"
-            + "|requireEntities|requireBlocks|requireEvidenceBytes|requireUtf8Document)\\s*\\(");
+            + "|requireEntities|requireBlocks|requireEvidenceBytes)\\s*\\(");
 
     @Test
     void aClassThatWritesARefusalPathThroughThePointDoesNotAlsoWriteItAsALocatorOrByThePlatform() throws IOException {

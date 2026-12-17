@@ -98,18 +98,6 @@ class StartupOwnershipTest {
     }
 
     @Test
-    void keepActionRegistersAReleaseForAHandleTheCallerHoldsItself() {
-        AtomicBoolean released = new AtomicBoolean();
-
-        IllegalStateException failure = assertThrows(
-                IllegalStateException.class,
-                () -> failAfterKeepingAnAction(released));
-
-        assertEquals("bind failed", failure.getMessage());
-        assertTrue(released.get());
-    }
-
-    @Test
     void aResourceOrReleaseThatIsNullIsRejectedAtRegistration() {
         try (StartupOwnership owned = new StartupOwnership()) {
             NullPointerException nullResource = assertThrows(
@@ -118,9 +106,6 @@ class StartupOwnershipTest {
             NullPointerException nullRelease = assertThrows(
                     NullPointerException.class, () -> owned.keep("socket", null));
             assertEquals("release", nullRelease.getMessage());
-            NullPointerException nullAction = assertThrows(
-                    NullPointerException.class, () -> owned.keepAction(null));
-            assertEquals("release", nullAction.getMessage());
             owned.transferred();
         }
     }
@@ -160,13 +145,6 @@ class StartupOwnershipTest {
         try (StartupOwnership owned = new StartupOwnership()) {
             owned.keep("socket", ignored -> released.set(true));
             throw new ExceptionInInitializerError("static initializer failed");
-        }
-    }
-
-    private static void failAfterKeepingAnAction(AtomicBoolean released) {
-        try (StartupOwnership owned = new StartupOwnership()) {
-            owned.keepAction(() -> released.set(true));
-            throw new IllegalStateException("bind failed");
         }
     }
 }

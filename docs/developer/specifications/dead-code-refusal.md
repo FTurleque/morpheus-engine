@@ -23,7 +23,7 @@ teste : elle est sûre tant qu'une garde tient, et à une garde relâchée de ne
 |---|---|---|---|
 | R1 | A source scan SHALL never follow symbolic links, and no parameter SHALL offer to | aucun réglage de parcours de liens dans `SourceScanPolicy` ; le scanneur refuse sans condition une racine, un répertoire ou un fichier symboliques | `[EXIGENCE]` |
 | R2 | An MCP peer SHALL be launched from the verified copy of its JAR or not at all | les passerelles lancent la copie vérifiée et ne portent aucun chemin qui nomme le JAR d'origine | `[EXIGENCE]` |
-| R3 | A public method of a product module SHALL be referenced or excused by name | toute méthode publique d'un module du produit est appelée, redéfinit un supertype, ou figure sur une liste avec sa raison ; le SDK publié est hors règle ; sinon le build échoue | `[EXIGENCE]` |
+| R3 | A public method of a product module SHALL be referenced or excused by name | toute méthode publique d'un module du produit est appelée par une classe de production, redéfinit un supertype, ou figure sur une liste avec sa raison ; un appel écrit dans un test ne compte pas ; le SDK publié est hors règle ; sinon le build échoue | `[EXIGENCE]` |
 | R4 | A public type of a product module SHALL have a production caller or a written reason | tout type public de premier rang d'un module du produit est nommé par une autre source principale, déclaré par un fichier de service d'un module de production, ou listé avec sa raison ; les tests ne comptent pas ; l'outillage de vérification et le SDK publié sont hors règle | `[EXIGENCE]` |
 
 ## Comportement détaillé
@@ -50,11 +50,15 @@ passerelle. Un échec d'intégrité supprime la copie et lève `MinosIntegration
 
 `[EXISTANT VÉRIFIÉ]`
 [`UnreferencedPublicMethodArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/UnreferencedPublicMethodArchitectureTest.java)
-lit les sources Java de tous les modules `morpheus-*` (tests compris), blanchit chaînes, commentaires et blocs de texte,
-puis compte les occurrences d'identifiant. Une méthode publique de `src/main/java` d'un module jugé est « nommée
-ailleurs » quand son nom apparaît plus souvent qu'il n'est déclaré ; un `@Override` et le `main` statique ne sont pas
-jugés. `PUBLIC_AND_NAMED_NOWHERE_ELSE` (table `fichier#méthode` vers raison) est vide. L'exécution compte plus de 300
-méthodes examinées, sinon elle échoue.
+lit les seules sources `src/main/java` de tous les modules `morpheus-*`, blanchit chaînes, commentaires et blocs de texte,
+puis compte les occurrences d'identifiant. Une méthode publique d'un module jugé est « nommée ailleurs » quand son nom
+apparaît dans une source de production plus souvent qu'il n'est déclaré : un appel écrit dans un test ne la sauve pas, et
+une fabrique de record que seuls les tests appellent est refusée (les tests passent par le constructeur canonique). Un
+`@Override` et le `main` statique ne sont pas jugés. `PUBLIC_AND_NAMED_NOWHERE_ELSE` (table de faits `fichier#méthode`
+vers raison, déclarée dans `ProductionClassListsArchitectureTest`) porte huit entrées : des méthodes qu'une porte ou un test
+d'observation lit, ou qu'un ADR accepté fixe sans qu'aucune surface les serve encore, chacune avec sa raison. La porte
+refuse une entrée sans raison, et une entrée dont la méthode a désormais un appelant de production ou n'existe plus.
+L'exécution compte plus de 300 méthodes examinées, sinon elle échoue.
 
 ### Aucun type public sans appelant de production (R4)
 
@@ -87,7 +91,7 @@ flowchart TD
         B["passerelles MINOS et NEXUS :<br/>Path launchJar = staged.orElseThrow();<br/>pas de staged.orElse( ni orElseGet( (R2)"]
     end
     subgraph pub["UnreferencedPublicMethodArchitectureTest (noms)"]
-        C["méthode publique d'un module jugé :<br/>nom plus fréquent que ses déclarations,<br/>ou @Override, ou entrée de liste avec raison (R3)"]
+        C["méthode publique d'un module jugé :<br/>nom plus fréquent que ses déclarations<br/>dans les sources principales, ou @Override,<br/>ou entrée de liste avec raison (R3)"]
     end
     subgraph typ["UnreferencedPublicTypeArchitectureTest (noms, sources principales seules)"]
         T["type public de premier rang d'un module jugé :<br/>nommé par une autre source principale,<br/>ou fichier de service, ou entrée de table avec raison (R4)"]
@@ -130,9 +134,6 @@ flowchart TD
   testkit, la référence de plugin, les tests d'architecture et le rapport de couverture). Les quatre autres sont de l'outillage,
   non nommés par la spec. Aucun test ne démontre que le SDK n'est pas jugé (« The plugin SDK is not judged by MORPHEUS's own
   calls ») : c'est une conséquence du jeu `NOT_JUDGED`.
-- **Preuve manquante : « An excuse without a reason, or for a method that is called, fails ».** Le code de la porte vérifie
-  la raison non vide et la péremption de chaque entrée, mais la liste est vide : aucune exécution n'exerce ces branches, et aucun
-  test ne construit une liste non vide pour les prouver.
 - **« The sixteen methods ».** Le nombre de la spec est celui de l'audit. Le changement archivé relève après revue **dix-sept**
   méthodes (la porte corrigée a trouvé `MinosIntegrationRuntime.disabled()`) ; la spec garde seize.
 - **Preuve manquante : « The misleading peer environment is gone ».** Aucun test ne fige l'absence de `processEnvironment` dans
@@ -157,10 +158,12 @@ flowchart TD
 | R1 | Links are still refused | portes textuelles | idem | [`LocalSourceInventorySecurityTest`](../../../morpheus-application/src/test/java/com/morpheus/application/sync/LocalSourceInventorySecurityTest.java)`#safeDefaultDoesNotTraverseExternalSymbolicLinkWhenPlatformSupportsLinks`, `#rejectsSourceRootThatIsItselfASymbolicLinkWithoutTraversingItsTarget`, `#replacementBySymbolicLinkDuringScanProducesNoInventoryWhenLinksAreSupported` ; [`IntermediateSymlinkBoundaryTest`](../../../morpheus-application/src/test/java/com/morpheus/application/sync/IntermediateSymlinkBoundaryTest.java)`#scannerRejectsRootWhoseIntermediateComponentEscapesWorkspace` |
 | R2 | The launch cannot name the unverified JAR | arbre de lancement | idem | `UnreachableSecurityBranchArchitectureTest#anMcpPeerIsLaunchedFromItsVerifiedCopyOrNotAtAll` |
 | R2 | An unpinned JAR is still never executed | arbre de lancement | idem | [`MinosUnpinnedExecutionTest`](../../../morpheus-integration-minos/src/test/java/com/morpheus/integration/minos/MinosUnpinnedExecutionTest.java)`#existingUnpinnedJarIsNeverExecutable` ; homologue NEXUS : **preuve manquante** ; lancement d'une copie épinglée : [`MinosIntegrationSettingsTest`](../../../morpheus-integration-minos/src/test/java/com/morpheus/integration/minos/MinosIntegrationSettingsTest.java)`#aPinnedJarThatStillMatchesPassesTheIntegrityCheckAndIsLaunched` et [`NexusIntegrationSettingsTest`](../../../morpheus-integration-nexus/src/test/java/com/morpheus/integration/nexus/NexusIntegrationSettingsTest.java)`#aPinnedJarThatStillMatchesPassesTheIntegrityCheckAndIsLaunched` |
-| R3 | The sixteen methods are gone | porte par noms | idem | `UnreferencedPublicMethodArchitectureTest#everyPublicMethodOfAProductModuleIsNamedSomewhereElseOrSaysWhy` |
+| R3 | The sixteen methods are gone | porte par noms | `count-only-production-sources-as-callers-of-a-public-method` | `UnreferencedPublicMethodArchitectureTest#everyPublicMethodOfAProductModuleHasAProductionCallerOrSaysWhy` |
+| R3 | A public method called only by tests fails the build | porte par noms | idem | `UnreferencedPublicMethodArchitectureTest#aMethodCalledOnlyByATestIsReported` |
+| R3 | A static factory of a record called only by tests fails the build | porte par noms | idem | `UnreferencedPublicMethodArchitectureTest#aRecordFactoryCalledOnlyByATestIsReported` |
 | R3 | A new uncalled public method fails the build | porte par noms | idem | même test ; la forme du refus : `#aMethodNamedOnlyByItsOwnDeclarationIsReportedAndACallerClearsIt`, `#overloadsNothingCallsDoNotVouchForEachOther`, `#aMentionInACommentInDocumentationOrInAStringIsNotAReference` |
-| R3 | The plugin SDK is not judged by MORPHEUS's own calls | porte par noms | idem | **preuve manquante** dédiée (voir Écarts) |
-| R3 | An excuse without a reason, or for a method that is called, fails | porte par noms | idem | **preuve manquante** (liste vide) |
+| R3 | The plugin SDK is not judged by MORPHEUS's own calls | porte par noms | idem | `UnreferencedPublicMethodArchitectureTest#aCallFromANonJudgedProductionModuleStillCounts` (une méthode déclarée dans le SDK n'est pas jugée, un appel du SDK compte) ; le jeu `NOT_JUDGED` pour le reste (voir Écarts) |
+| R3 | An excuse without a reason, or for a method that is called, fails | porte par noms | idem | `UnreferencedPublicMethodArchitectureTest#anExcuseWithoutAReasonOrForACalledMethodFails` |
 | R3 | The misleading peer environment is gone | — | idem | **preuve manquante** dédiée |
 | R4 | A type named only by its tests fails the build | porte par noms (types) | `give-every-public-type-of-the-product-a-production-caller` | `UnreferencedPublicTypeArchitectureTest#aTypeNamedOnlyByItsTestsIsReportedAndAProductionCallerClearsIt`, `#aTypeNamedOnlyByItsOwnFileIsReported`, `#aMentionInACommentInDocumentationOrInAStringIsNotAReference` |
 | R4 | A type loaded through a service registration is not reported | porte par noms (types) | idem | `UnreferencedPublicTypeArchitectureTest#aTypeDeclaredByAServiceRegistrationIsNotReported`, `#aServiceRegistrationOfANonJudgedModuleDoesNotVouchForAJudgedType` |

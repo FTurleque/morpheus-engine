@@ -32,8 +32,8 @@ plusieurs fois.
 
 ### Deux familles de grandeurs (R1)
 
-- `[EXISTANT VÉRIFIÉ]` **Par document** : `document bytes` (taille d'un document) et `document line count` (lignes
-  d'un texte vérifié seul par `requireUtf8Document`). Le document nommé est la cause du refus.
+- `[EXISTANT VÉRIFIÉ]` **Par document** : `document bytes` (taille d'un document). Le document nommé est la cause du
+  refus.
 - `[EXISTANT VÉRIFIÉ]` **Cumulatives**, comptées sur toute la session : `file count`, `aggregate bytes`, `line count`,
   `block count`, `entity count`, `evidence bytes`. Chaque fichier lu avant l'arrêt a contribué au total ; le fichier
   nommé est celui qu'on lisait quand le total a dépassé sa borne. Des lignes citées par
@@ -96,7 +96,7 @@ Existant vérifié dans `ProviderIngestionBudget`. Organigramme, pas UML. Exigen
 ```mermaid
 flowchart TD
     Q["grandeur au-delà de sa borne"] --> F{"grandeur d'un seul document ?"}
-    F -- "oui : document bytes,<br/>document line count" --> D["exceeds budget for &lt;fichier&gt;<br/>le fichier est la cause"]
+    F -- "oui : document bytes" --> D["exceeds budget for &lt;fichier&gt;<br/>le fichier est la cause"]
     F -- "non : total de la session" --> W["for the whole read exceeds the budget<br/>reached while reading &lt;fichier&gt;"]
     D --> M{"taille mesurée ?"}
     W --> M

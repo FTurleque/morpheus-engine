@@ -19,14 +19,6 @@ public record PortfolioDefinition(
         }
     }
 
-    public PortfolioDefinition rename(String newName, Instant at) {
-        Objects.requireNonNull(at, "at");
-        if (at.isBefore(updatedAt)) {
-            throw new IllegalArgumentException("updatedAt must not move backwards");
-        }
-        return new PortfolioDefinition(id, newName, createdAt, at);
-    }
-
     @Override
     public int compareTo(PortfolioDefinition other) {
         return id.compareTo(other.id);

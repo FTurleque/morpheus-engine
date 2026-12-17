@@ -131,10 +131,6 @@ public final class ReasoningContracts {
                 throw new IllegalArgumentException("maxClaims must be between 1 and " + MAX_CLAIMS);
             }
         }
-
-        public static Request factsOnly(String question, List<Evidence> evidence) {
-            return new Request(question, evidence, List.of(), Map.of(), MAX_CLAIMS);
-        }
     }
 
     public record AdapterRequest(

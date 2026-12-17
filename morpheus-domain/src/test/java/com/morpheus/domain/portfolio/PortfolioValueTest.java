@@ -26,16 +26,14 @@ class PortfolioValueTest {
     private static final Instant T1 = Instant.parse("2026-10-08T01:00:00Z");
 
     @Test
-    void aDefinitionOrdersByIdAndRenamesForwardInTime() {
+    void aDefinitionOrdersByIdAndRefusesAnUpdateBeforeItsCreation() {
         PortfolioDefinition first = new PortfolioDefinition(PortfolioId.parse(FIRST), "Core", T0, T0);
         assertStrictlyOrdered(first, new PortfolioDefinition(PortfolioId.parse(SECOND), "Core", T0, T0));
 
-        PortfolioDefinition renamed = first.rename("Platform", T1);
-        assertEquals(new PortfolioDefinition(PortfolioId.parse(FIRST), "Platform", T0, T1), renamed);
-        assertEquals("Edge", renamed.rename("Edge", T1).name(), "a rename at the same instant is not a move backwards");
+        assertEquals(T1, new PortfolioDefinition(PortfolioId.parse(FIRST), "Platform", T0, T1).updatedAt());
         IllegalArgumentException backwards = assertThrows(IllegalArgumentException.class,
-                () -> renamed.rename("Late", T0));
-        assertEquals("updatedAt must not move backwards", backwards.getMessage());
+                () -> new PortfolioDefinition(PortfolioId.parse(FIRST), "Late", T1, T0));
+        assertEquals("updatedAt must not be before createdAt", backwards.getMessage());
     }
 
     @Test

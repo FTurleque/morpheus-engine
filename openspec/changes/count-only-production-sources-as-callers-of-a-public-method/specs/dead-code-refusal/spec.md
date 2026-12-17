@@ -11,7 +11,7 @@ MUST NOT count as a reference; the published plugin SDK is outside this rule; an
 #### Scenario: The sixteen methods are gone
 
 - **WHEN** the gate runs after this change
-- **THEN** none of the sixteen methods of the audit exists, and the gate passes
+- **THEN** each method of the audit has a production caller, is removed, or is listed with the reason it is public, and the gate passes
 
 #### Scenario: A new uncalled public method fails the build
 

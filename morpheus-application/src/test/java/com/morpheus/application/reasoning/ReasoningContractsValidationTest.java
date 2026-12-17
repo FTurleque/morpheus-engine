@@ -167,7 +167,7 @@ class ReasoningContractsValidationTest {
 
     @Test
     void aFactsOnlyRequestNamesNoAdapterAndAsksForTheMaximumOfClaims() {
-        Request request = Request.factsOnly("  what holds?  ", List.of(fact("e1")));
+        Request request = new Request("  what holds?  ", List.of(fact("e1")), List.of(), Map.of(), ReasoningContracts.MAX_CLAIMS);
 
         assertEquals("what holds?", request.question());
         assertTrue(request.adapterIds().isEmpty());

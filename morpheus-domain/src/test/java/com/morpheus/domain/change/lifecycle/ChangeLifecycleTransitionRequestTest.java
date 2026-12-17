@@ -25,7 +25,7 @@ class ChangeLifecycleTransitionRequestTest {
     void acceptsTheNominalLifecycle() {
         ChangeId changeId = ChangeId.generate();
         ChangeLifecycle lifecycle = ChangeLifecycle.of(changeId, ChangeLifecycleState.DRAFT);
-        ChangeLifecycleFacts facts = ChangeLifecycleFacts.permissive();
+        ChangeLifecycleFacts facts = everyFactKnownAndNoBlocker();
         ChangeLifecyclePolicy policy = ChangeLifecyclePolicy.forwardOnly();
 
         for (ChangeLifecycleState target : new ChangeLifecycleState[]{
@@ -123,15 +123,15 @@ class ChangeLifecycleTransitionRequestTest {
         var denied = ChangeLifecycleTransitionRequest.to(
                 source,
                 ChangeLifecycleState.IMPLEMENTING,
-                ChangeLifecycleFacts.permissive(),
+                everyFactKnownAndNoBlocker(),
                 ChangeLifecyclePolicy.forwardOnly()).decide();
         assertEquals(java.util.List.of(ChangeLifecycleBlocker.BACKWARD_TRANSITION_DISABLED), denied.blockers());
 
         var allowed = ChangeLifecycleTransitionRequest.to(
                 source,
                 ChangeLifecycleState.IMPLEMENTING,
-                ChangeLifecycleFacts.permissive(),
-                ChangeLifecyclePolicy.revisionsAllowed()).decide();
+                everyFactKnownAndNoBlocker(),
+                new ChangeLifecyclePolicy(true, false)).decide();
         assertTrue(allowed.allowed());
     }
 
@@ -141,15 +141,15 @@ class ChangeLifecycleTransitionRequestTest {
         var denied = ChangeLifecycleTransitionRequest.to(
                 source,
                 ChangeLifecycleState.VERIFYING,
-                ChangeLifecycleFacts.permissive(),
-                ChangeLifecyclePolicy.revisionsAllowed()).decide();
+                everyFactKnownAndNoBlocker(),
+                new ChangeLifecyclePolicy(true, false)).decide();
         assertEquals(java.util.List.of(ChangeLifecycleBlocker.COMPLETED_REOPEN_DISABLED), denied.blockers());
 
         var allowed = ChangeLifecycleTransitionRequest.to(
                 source,
                 ChangeLifecycleState.VERIFYING,
-                ChangeLifecycleFacts.permissive(),
-                ChangeLifecyclePolicy.revisionsAndCompletedReopenAllowed()).decide();
+                everyFactKnownAndNoBlocker(),
+                new ChangeLifecyclePolicy(true, true)).decide();
         assertTrue(allowed.allowed());
     }
 
@@ -159,14 +159,14 @@ class ChangeLifecycleTransitionRequestTest {
         var missingReason = ChangeLifecycleTransitionRequest.to(
                 source,
                 ChangeLifecycleState.ABANDONED,
-                ChangeLifecycleFacts.permissive(),
+                everyFactKnownAndNoBlocker(),
                 ChangeLifecyclePolicy.forwardOnly()).decide();
         assertEquals(java.util.List.of(ChangeLifecycleBlocker.ABANDONMENT_REASON_REQUIRED), missingReason.blockers());
 
         var withReason = new ChangeLifecycleTransitionRequest(
                 source,
                 ChangeLifecycleState.ABANDONED,
-                ChangeLifecycleFacts.permissive(),
+                everyFactKnownAndNoBlocker(),
                 ChangeLifecyclePolicy.forwardOnly(),
                 Optional.of(ChangeAbandonmentReason.NOT_FEASIBLE)).decide();
         assertTrue(withReason.allowed());
@@ -181,7 +181,7 @@ class ChangeLifecycleTransitionRequestTest {
         var decision = ChangeLifecycleTransitionRequest.to(
                 source,
                 ChangeLifecycleState.PROPOSED,
-                ChangeLifecycleFacts.permissive(),
+                everyFactKnownAndNoBlocker(),
                 ChangeLifecyclePolicy.forwardOnly()).decide();
 
         assertTrue(decision.allowed());
@@ -196,8 +196,8 @@ class ChangeLifecycleTransitionRequestTest {
         var decision = ChangeLifecycleTransitionRequest.to(
                 source,
                 ChangeLifecycleState.PROPOSED,
-                ChangeLifecycleFacts.permissive(),
-                ChangeLifecyclePolicy.revisionsAndCompletedReopenAllowed()).decide();
+                everyFactKnownAndNoBlocker(),
+                new ChangeLifecyclePolicy(true, true)).decide();
 
         assertFalse(decision.allowed());
         assertEquals(java.util.List.of(ChangeLifecycleBlocker.ARCHIVED_REOPEN_NOT_ALLOWED), decision.blockers());
@@ -210,7 +210,7 @@ class ChangeLifecycleTransitionRequestTest {
         var completion = ChangeLifecycleTransitionRequest.to(
                 verifying,
                 ChangeLifecycleState.COMPLETED,
-                ChangeLifecycleFacts.permissive(),
+                everyFactKnownAndNoBlocker(),
                 ChangeLifecyclePolicy.forwardOnly()).decide();
         ChangeLifecycle completed = completion.target().orElseThrow();
 
@@ -254,5 +254,9 @@ class ChangeLifecycleTransitionRequestTest {
                 Optional.of("change:test"),
                 Optional.empty(),
                 EvidenceId.generate());
+    }
+
+    private static ChangeLifecycleFacts everyFactKnownAndNoBlocker() {
+        return new ChangeLifecycleFacts(true, true, true, true, true, true, false, false, false);
     }
 }

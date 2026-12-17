@@ -59,10 +59,6 @@ public final class SavedViewService {
                 .toList();
     }
 
-    public List<SavedViewEntry> listIncludingArchived(QueryScope scope) {
-        return store.list(Objects.requireNonNull(scope, "scope"));
-    }
-
     public List<SavedViewVersion> versions(SavedViewId id) {
         get(id);
         return store.listVersions(id);

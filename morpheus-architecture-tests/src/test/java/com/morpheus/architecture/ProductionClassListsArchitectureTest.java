@@ -158,6 +158,7 @@ class ProductionClassListsArchitectureTest {
             Map.entry("StaticOperationalRuntimeUsersArchitectureTest.PROCESS_RUNTIME_TAKERS", Kind.TABLE_OF_FACTS),
             Map.entry("TextDigestOwnershipArchitectureTest.DIGEST_SITES", Kind.TABLE_OF_FACTS),
             Map.entry("TextDigestOwnershipArchitectureTest.HELPER_OWNERS", Kind.TABLE_OF_FACTS),
+            Map.entry("UnreferencedPublicMethodArchitectureTest.PUBLIC_AND_NAMED_NOWHERE_ELSE", Kind.TABLE_OF_FACTS),
             Map.entry("UnreferencedPublicTypeArchitectureTest.PUBLIC_AND_NAMED_NOWHERE_ELSE", Kind.TABLE_OF_FACTS));
 
     private static final Pattern LIST_DECLARATION = Pattern.compile(

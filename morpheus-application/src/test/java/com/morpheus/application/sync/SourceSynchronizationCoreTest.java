@@ -118,7 +118,7 @@ class SourceSynchronizationCoreTest {
         IncrementalSyncService service = new IncrementalSyncService(store, OperationalRecorder.noop());
         SourceInventory current = inventory(projectId, "r1", T0, entry("a.md", "a"));
 
-        SyncPlan plan = service.prepare(SourceInventoryScanResult.complete(current), SyncPlan.Trigger.startup(), T0.plusSeconds(1));
+        SyncPlan plan = service.prepare(SourceInventoryScanResult.complete(current), new SyncPlan.Trigger(SyncPlan.TriggerKind.STARTUP, List.of(), false, false), T0.plusSeconds(1));
         assertEquals(SyncPlan.SyncMode.FULL_REBUILD, plan.mode());
         assertEquals(SyncPlan.FullRebuildReason.NO_BASELINE, plan.fullRebuildReason().orElseThrow());
         assertEquals(List.of(new SourcePath("a.md")), plan.invalidation().refreshRequired());
@@ -230,7 +230,7 @@ class SourceSynchronizationCoreTest {
         FakeSyncStateStore overflowStore = seededStore(baseline);
         SyncPlan overflow = new IncrementalSyncService(overflowStore, OperationalRecorder.noop()).prepare(
                 SourceInventoryScanResult.complete(inventory(projectId, "r2", T0.plusSeconds(1), entry("a.md", "dup"), entry("b.md", "dup"))),
-                SyncPlan.Trigger.watcher(List.of(SourceWatchSignal.overflow())), T0.plusSeconds(2));
+                new SyncPlan.Trigger(SyncPlan.TriggerKind.WATCHER, List.of(SourceWatchSignal.overflow()), false, false), T0.plusSeconds(2));
         assertEquals(SyncPlan.FullRebuildReason.WATCH_OVERFLOW, overflow.fullRebuildReason().orElseThrow());
 
         FakeSyncStateStore incompleteStore = seededStore(baseline);
@@ -290,7 +290,7 @@ class SourceSynchronizationCoreTest {
     }
 
     @Test
-    void watchSignalPolicyKeepsPathsStableAndOverflowDominates() {
+    void anOverflowSignalAmongOthersRequiresAFullRebuild() {
         WatchSignalPolicy policy = new WatchSignalPolicy();
         List<SourceWatchSignal> signals = List.of(
                 new SourceWatchSignal(SourceWatchSignal.Kind.MODIFY, Optional.of(new SourcePath("b.md"))),
@@ -298,7 +298,6 @@ class SourceSynchronizationCoreTest {
                 new SourceWatchSignal(SourceWatchSignal.Kind.MODIFY, Optional.of(new SourcePath("b.md"))),
                 SourceWatchSignal.overflow());
         assertTrue(policy.requiresFullRebuild(signals));
-        assertEquals(List.of("a.md", "b.md"), policy.affectedPaths(signals).stream().map(SourcePath::toString).toList());
     }
 
     private long count(SourceInventoryDiff diff, SourceInventoryDiff.ChangeKind kind) {

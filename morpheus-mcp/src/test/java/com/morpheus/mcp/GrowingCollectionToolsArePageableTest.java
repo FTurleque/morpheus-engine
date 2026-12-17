@@ -181,8 +181,8 @@ class GrowingCollectionToolsArePageableTest {
         List<McpServerFeatures.SyncToolSpecification> specifications = MorpheusMcpServer.toolSpecifications(
                 temporaryDirectory.resolve("guard.db").toAbsolutePath().normalize(),
                 new ExternalReferenceResolverRegistry(List.of()),
-                MorpheusMcpServer.unconfiguredTechnicalContext(),
-                MorpheusMcpServer.deniedWriteCapability(), OperationalRecorder.noop());
+                McpServerTestDefaults.unconfiguredTechnicalContext(),
+                McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop());
         Map<String, Set<String>> served = new LinkedHashMap<>();
         for (McpServerFeatures.SyncToolSpecification specification : specifications) {
             Object properties = specification.tool().inputSchema().get("properties");

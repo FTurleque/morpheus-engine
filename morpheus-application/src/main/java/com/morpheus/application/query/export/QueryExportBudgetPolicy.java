@@ -13,14 +13,4 @@ public final class QueryExportBudgetPolicy {
                     "export rows exceed " + QueryBudgets.MAX_EXPORT_ROWS + ": " + rows);
         }
     }
-
-    public void requireBytes(int bytes) {
-        if (bytes < 0) {
-            throw new IllegalArgumentException("export byte count must be non-negative");
-        }
-        if (bytes > QueryBudgets.MAX_EXPORT_BYTES) {
-            throw new QueryExportBudgetException(
-                    "export bytes exceed " + QueryBudgets.MAX_EXPORT_BYTES + ": " + bytes);
-        }
-    }
 }

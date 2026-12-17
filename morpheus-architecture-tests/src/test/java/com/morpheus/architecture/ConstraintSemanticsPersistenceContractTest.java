@@ -11,6 +11,7 @@ import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
+import com.morpheus.domain.constraint.ConstraintBlockingMode;
 import com.morpheus.domain.constraint.ConstraintBlockingPolicy;
 import com.morpheus.domain.constraint.ConstraintId;
 import com.morpheus.domain.constraint.ConstraintSatisfaction;
@@ -148,7 +149,7 @@ class ConstraintSemanticsPersistenceContractTest {
                 ConstraintApplicability.APPLICABLE,
                 ConstraintSeverity.CRITICAL,
                 ConstraintSatisfaction.VIOLATED,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.VERIFYING)),
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.VERIFYING)),
                 List.of(support.id()),
                 provenance);
         SnapshotBusinessContent content = new SnapshotBusinessContent(

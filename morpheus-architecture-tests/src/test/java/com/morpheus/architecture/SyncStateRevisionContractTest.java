@@ -127,7 +127,7 @@ class SyncStateRevisionContractTest {
             register(store, project);
             IncrementalSyncService service = new IncrementalSyncService(store.store(), OperationalRecorder.noop());
             SyncPlan baseline = service.prepare(
-                    SourceInventoryScanResult.complete(inventory(project, "r1")), SyncPlan.Trigger.startup(), T0);
+                    SourceInventoryScanResult.complete(inventory(project, "r1")), new SyncPlan.Trigger(SyncPlan.TriggerKind.STARTUP, List.of(), false, false), T0);
             service.complete(baseline, T0.plusSeconds(1));
 
             SyncPlan b = service.prepare(
@@ -159,9 +159,9 @@ class SyncStateRevisionContractTest {
             register(store, project);
             IncrementalSyncService service = new IncrementalSyncService(store.store(), OperationalRecorder.noop());
             SyncPlan older = service.prepare(
-                    SourceInventoryScanResult.complete(inventory(project, "r1")), SyncPlan.Trigger.startup(), T0);
+                    SourceInventoryScanResult.complete(inventory(project, "r1")), new SyncPlan.Trigger(SyncPlan.TriggerKind.STARTUP, List.of(), false, false), T0);
             SyncPlan newer = service.prepare(
-                    SourceInventoryScanResult.complete(inventory(project, "r1")), SyncPlan.Trigger.startup(),
+                    SourceInventoryScanResult.complete(inventory(project, "r1")), new SyncPlan.Trigger(SyncPlan.TriggerKind.STARTUP, List.of(), false, false),
                     T0.plusSeconds(1));
 
             assertThrows(SyncStateConflictException.class, () -> service.fail(older, T0.plusSeconds(2)));

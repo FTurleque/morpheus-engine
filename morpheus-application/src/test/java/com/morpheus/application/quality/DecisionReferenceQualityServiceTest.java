@@ -264,8 +264,9 @@ class DecisionReferenceQualityServiceTest {
     private static ExternalReference state(ExternalReferenceResolutionState state) {
         ExternalReferenceTarget target = new ExternalReferenceTarget(
                 "MINOS", Optional.of("morpheus-engine"), "CODE_SYMBOL", "com.morpheus.Sample", Optional.of("rev-1"));
-        ExternalReference unvalidated = ExternalReference.unvalidated(
-                ExternalReferenceId.generate(), DomainIdentity.generate(), target, Optional.empty());
+        ExternalReference unvalidated = new ExternalReference(ExternalReferenceId.generate(), DomainIdentity.generate(), target,
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
         return switch (state) {
             case UNVALIDATED -> unvalidated;
             case RESOLVED -> unvalidated.transition(state, ExternalReferenceResolutionReason.RESOLVED,

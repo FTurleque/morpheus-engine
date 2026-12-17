@@ -2,6 +2,7 @@ package com.morpheus.domain.reference;
 
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.traceability.TraceabilityResolutionState;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -68,9 +69,9 @@ class ExternalReferenceResolutionTest {
     }
 
     private static ExternalReference unvalidated() {
-        return ExternalReference.unvalidated(ExternalReferenceId.generate(), DomainIdentity.generate(),
-                new ExternalReferenceTarget("jira", Optional.empty(), "issue", "MOR-1", Optional.empty()),
-                Optional.empty());
+        return new ExternalReference(ExternalReferenceId.generate(), DomainIdentity.generate(), new ExternalReferenceTarget("jira", Optional.empty(), "issue", "MOR-1", Optional.empty()),
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
     }
 
     private static ResolvedExternalTarget target() {

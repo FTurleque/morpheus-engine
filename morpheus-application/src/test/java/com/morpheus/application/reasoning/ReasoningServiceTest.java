@@ -23,7 +23,7 @@ class ReasoningServiceTest {
     void noSelectedAdapterReturnsFactsOnlyWithoutFailureOrMutation() {
         Evidence fact = fact("fact-1", "Authentication requires TLS");
         var result = new ReasoningService(ReasoningAdapterRegistry.empty())
-                .execute(Request.factsOnly("Is remote access protected?", List.of(fact)));
+                .execute(new Request("Is remote access protected?", List.of(fact), List.of(), Map.of(), ReasoningContracts.MAX_CLAIMS));
 
         assertEquals(List.of(fact), result.facts());
         assertTrue(result.inferences().isEmpty());

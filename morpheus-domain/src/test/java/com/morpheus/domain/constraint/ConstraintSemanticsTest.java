@@ -31,7 +31,6 @@ class ConstraintSemanticsTest {
         assertEquals(ConstraintSatisfaction.UNKNOWN, constraint.satisfaction());
         assertEquals(ConstraintBlockingMode.UNKNOWN, constraint.blockingPolicy().mode());
         assertTrue(constraint.supportingEvidenceIds().isEmpty());
-        assertFalse(constraint.hasExplicitSemantics());
         assertEquals(
                 new Constraint(
                         id,
@@ -79,7 +78,7 @@ class ConstraintSemanticsTest {
                     ConstraintApplicability.APPLICABLE,
                     ConstraintSeverity.WARNING,
                     satisfaction,
-                    ConstraintBlockingPolicy.nonBlocking(),
+                    new ConstraintBlockingPolicy(ConstraintBlockingMode.NON_BLOCKING, List.of()),
                     List.of(),
                     provenance()));
             assertEquals("supporting evidence is required for constraint satisfaction state " + satisfaction, failure.getMessage());
@@ -97,12 +96,11 @@ class ConstraintSemanticsTest {
                 ConstraintApplicability.APPLICABLE,
                 ConstraintSeverity.ERROR,
                 ConstraintSatisfaction.VIOLATED,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.VERIFYING)),
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.VERIFYING)),
                 List.of(second, first),
                 provenance());
 
         assertEquals(List.of(first, second).stream().sorted().toList(), constraint.supportingEvidenceIds());
-        assertTrue(constraint.hasExplicitSemantics());
 
         IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> new Constraint(
                 ConstraintId.generate(),
@@ -111,7 +109,7 @@ class ConstraintSemanticsTest {
                 ConstraintApplicability.APPLICABLE,
                 ConstraintSeverity.ERROR,
                 ConstraintSatisfaction.VIOLATED,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.VERIFYING)),
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.VERIFYING)),
                 List.of(first, first),
                 provenance()));
         assertTrue(failure.getMessage().contains("duplicate supporting evidence identity"), failure.getMessage());
@@ -126,7 +124,7 @@ class ConstraintSemanticsTest {
                 ConstraintApplicability.NOT_APPLICABLE,
                 ConstraintSeverity.CRITICAL,
                 ConstraintSatisfaction.UNKNOWN,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.VERIFYING)),
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.VERIFYING)),
                 List.of(),
                 provenance()));
         assertEquals("NOT_APPLICABLE constraint cannot declare a blocking policy", failure.getMessage());
@@ -142,7 +140,7 @@ class ConstraintSemanticsTest {
                 ConstraintApplicability.APPLICABLE,
                 ConstraintSeverity.CRITICAL,
                 ConstraintSatisfaction.UNKNOWN,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.VERIFYING)),
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.VERIFYING)),
                 "invalid",
                 List.of(),
                 EvidenceId.generate()));

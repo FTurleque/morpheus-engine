@@ -80,13 +80,6 @@ public record ProviderIngestionBudget(
         requireWithin(bytes, maxEvidenceBytes, Scope.WHOLE_READ, "evidence bytes", source);
     }
 
-    /** Checks one text on its own: both quantities belong to that document, which a refusal names as the cause. */
-    public void requireUtf8Document(String text, String source) {
-        Objects.requireNonNull(text, "text");
-        requireDocumentBytes(utf8Bytes(text), source);
-        requireWithin(text.lines().count(), maxLines, Scope.DOCUMENT, "document line count", source);
-    }
-
     public Session open(SafeWorkspaceFileResolver files) {
         return new Session(this, files);
     }

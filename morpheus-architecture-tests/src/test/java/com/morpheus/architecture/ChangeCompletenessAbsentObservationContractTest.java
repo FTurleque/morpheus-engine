@@ -23,6 +23,7 @@ import com.morpheus.domain.change.lifecycle.ChangeLifecycle;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
+import com.morpheus.domain.constraint.ConstraintBlockingMode;
 import com.morpheus.domain.constraint.ConstraintBlockingPolicy;
 import com.morpheus.domain.constraint.ConstraintId;
 import com.morpheus.domain.constraint.ConstraintSatisfaction;
@@ -250,7 +251,7 @@ class ChangeCompletenessAbsentObservationContractTest {
             return new Constraint(
                     ConstraintId.generate(), changeId, "Known", ConstraintApplicability.APPLICABLE,
                     ConstraintSeverity.WARNING, ConstraintSatisfaction.UNKNOWN,
-                    ConstraintBlockingPolicy.nonBlocking(), List.of(), provenance);
+                    new ConstraintBlockingPolicy(ConstraintBlockingMode.NON_BLOCKING, List.of()), List.of(), provenance);
         }
 
         private static TraceabilityLink affects(ChangeId changeId, RequirementId requirementId, EvidenceId evidenceId) {

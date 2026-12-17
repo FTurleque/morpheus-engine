@@ -48,6 +48,7 @@ import com.morpheus.store.sqlite.adapter.SqliteExternalReferenceStore;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import com.morpheus.store.sqlite.adapter.SqliteTraceabilityStore;
 import com.morpheus.store.sqlite.adapter.SqliteVersionedRequirementStore;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -280,11 +281,9 @@ class TraceRequirementFinalValidationTest {
                 fixture.change(), fixture.evidenceId(), T0.plusSeconds(16)));
 
         ExternalReference unresolved = unresolvedReference(fixture.unresolvedReferenceId(), fixture.requirementId(), fixture.evidenceId());
-        ExternalReference broken = ExternalReference.unvalidated(
-                fixture.brokenReferenceId(),
-                fixture.requirementId().value(),
-                externalTarget("com.morpheus.BrokenTarget"),
-                Optional.empty());
+        ExternalReference broken = new ExternalReference(fixture.brokenReferenceId(), fixture.requirementId().value(), externalTarget("com.morpheus.BrokenTarget"),
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
         references.putReference(fixture.activeSnapshotId(), unresolved);
         traceability.putLink(fixture.activeSnapshotId(), externalLinkFactory.create(
                 fixture.unresolvedLinkId(),
@@ -412,11 +411,9 @@ class TraceRequirementFinalValidationTest {
             ExternalReferenceId id,
             RequirementId owner,
             EvidenceId evidenceId) {
-        return ExternalReference.unvalidated(
-                        id,
-                        owner.value(),
-                        externalTarget("com.morpheus.PaymentService"),
-                        Optional.of(provenance(evidenceId)))
+        return new ExternalReference(id, owner.value(), externalTarget("com.morpheus.PaymentService"),
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.of(provenance(evidenceId)), List.of())
                 .transition(
                         ExternalReferenceResolutionState.UNRESOLVED,
                         ExternalReferenceResolutionReason.TARGET_UNAVAILABLE,
