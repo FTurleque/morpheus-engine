@@ -1,7 +1,6 @@
 package com.morpheus.provider.openspec;
 
 import com.morpheus.application.foundation.StableKey;
-import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.identity.EntityIdentityResolver;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.read.ProviderIngestionBudget;
@@ -10,11 +9,8 @@ import com.morpheus.domain.diagnostic.Diagnostic;
 import com.morpheus.domain.diagnostic.DiagnosticCode;
 import com.morpheus.domain.diagnostic.DiagnosticSeverity;
 import com.morpheus.domain.evidence.Evidence;
-import com.morpheus.domain.evidence.EvidenceId;
-import com.morpheus.domain.evidence.SourceRange;
 import com.morpheus.domain.project.ProjectSpecification;
 import com.morpheus.domain.project.ProjectSpecificationId;
-import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderCapability;
 import com.morpheus.domain.provider.ProviderProbeResult;
 import com.morpheus.domain.provider.ProviderProbeStatus;
@@ -29,7 +25,6 @@ import com.morpheus.domain.specification.SpecificationId;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -45,9 +40,6 @@ import java.util.regex.Pattern;
 public final class OpenSpecCurrentSpecificationReader {
     static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###\\s+Requirement:(.+)$");
     static final Pattern SCENARIO_HEADING = Pattern.compile("^####\\s+Scenario:(.+)$");
-    static final Pattern SCENARIO_STEP = Pattern.compile(
-            "^-\\s+\\*\\*(GIVEN|AND|WHEN|THEN)\\*\\*\\s(.+)$",
-            Pattern.CASE_INSENSITIVE);
 
     private final OpenSpecSpecificationProvider provider;
 
@@ -169,7 +161,7 @@ public final class OpenSpecCurrentSpecificationReader {
                 .orElseThrow(() -> new IllegalArgumentException("OpenSpec specification has no title"));
         Optional<String> purpose = sectionBody(lines, fences, "## Purpose");
 
-        Evidence specificationEvidence = evidence(
+        Evidence specificationEvidence = OpenSpecEvidence.evidence(
                 identityResolver,
                 specificationExternalId,
                 source,
@@ -189,7 +181,7 @@ public final class OpenSpecCurrentSpecificationReader {
                 specificationKey,
                 title,
                 purpose,
-                provenance(specificationExternalId, source, specificationEvidence.id())));
+                OpenSpecEvidence.provenance(specificationExternalId, source, specificationEvidence.id())));
 
         // Structure is read outside fenced code only, as the delta reader reads its sections: a requirement ends at the
         // next requirement or level-two heading, and a heading shown as an example inside a fence is neither.
@@ -271,7 +263,7 @@ public final class OpenSpecCurrentSpecificationReader {
             throw new IllegalArgumentException("OpenSpec requirement has no statement: " + requirementKey);
         }
 
-        Evidence requirementEvidence = evidence(
+        Evidence requirementEvidence = OpenSpecEvidence.evidence(
                 identityResolver,
                 requirementExternalId,
                 source,
@@ -295,7 +287,7 @@ public final class OpenSpecCurrentSpecificationReader {
                 Optional.of(requirementKey),
                 title,
                 statement,
-                provenance(requirementExternalId, source, requirementEvidence.id())));
+                OpenSpecEvidence.provenance(requirementExternalId, source, requirementEvidence.id())));
 
         List<Integer> scenarioHeadings = new ArrayList<>();
         for (int index = firstScenario; index < endExclusive; index++) {
@@ -341,40 +333,13 @@ public final class OpenSpecCurrentSpecificationReader {
 
         String title = heading.group(1).trim();
         String scenarioExternalId = "scenario:" + requirementKey + "/" + StableKey.fromTitle(title);
-        List<String> preconditions = new ArrayList<>();
-        StringBuilder action = new StringBuilder();
-        StringBuilder expectedOutcome = new StringBuilder();
+        OpenSpecScenarioSteps steps = OpenSpecScenarioSteps.read(lines, start + 1, endExclusive);
 
-        for (int index = start + 1; index < endExclusive; index++) {
-            Matcher step = SCENARIO_STEP.matcher(lines.get(index).trim());
-            if (!step.matches()) {
-                continue;
-            }
-
-            String keyword = step.group(1).toUpperCase(Locale.ROOT);
-            String text = step.group(2).trim();
-            switch (keyword) {
-                case "GIVEN" -> preconditions.add(text);
-                case "AND" -> {
-                    if (action.isEmpty()) {
-                        preconditions.add(text);
-                    } else if (expectedOutcome.isEmpty()) {
-                        append(action, text);
-                    } else {
-                        append(expectedOutcome, text);
-                    }
-                }
-                case "WHEN" -> append(action, text);
-                case "THEN" -> append(expectedOutcome, text);
-                default -> throw new IllegalStateException("Unexpected scenario keyword: " + keyword);
-            }
-        }
-
-        if (action.isEmpty() || expectedOutcome.isEmpty()) {
+        if (!steps.statesAnActionAndAnOutcome()) {
             throw new IllegalArgumentException("OpenSpec scenario is missing WHEN/THEN semantics: " + scenarioExternalId);
         }
 
-        Evidence scenarioEvidence = evidence(
+        Evidence scenarioEvidence = OpenSpecEvidence.evidence(
                 identityResolver,
                 scenarioExternalId,
                 source,
@@ -395,42 +360,10 @@ public final class OpenSpecCurrentSpecificationReader {
                 scenarioId,
                 Optional.of(requirementId),
                 title,
-                preconditions,
-                action.toString(),
-                expectedOutcome.toString(),
-                provenance(scenarioExternalId, source, scenarioEvidence.id())));
-    }
-
-    private Provenance provenance(String externalId, SourceLocator source, EvidenceId evidenceId) {
-        return new Provenance(
-                OpenSpecSpecificationProvider.ID,
-                Optional.of(OpenSpecSpecificationProvider.PROVIDER_VERSION),
-                source,
-                Optional.of(externalId),
-                Optional.empty(),
-                evidenceId);
-    }
-
-    private Evidence evidence(
-            EntityIdentityResolver identityResolver,
-            String externalId,
-            SourceLocator source,
-            List<String> lines,
-            int startLine,
-            int endLineExclusive,
-            ProviderIngestionBudget.Session budget) {
-        int normalizedEndLine = Math.max(startLine, endLineExclusive);
-        String excerpt = String.join("\n", lines.subList(startLine - 1, normalizedEndLine));
-        budget.addEvidenceLines(lines, startLine, normalizedEndLine);
-        EvidenceId evidenceId = new EvidenceId(identityResolver.resolve(
-                OpenSpecSpecificationProvider.ID,
-                "evidence",
-                "evidence:" + externalId));
-        return new Evidence(
-                evidenceId,
-                source,
-                Optional.of(new SourceRange(startLine, normalizedEndLine)),
-                Optional.of(TextDigest.sha256(excerpt)));
+                steps.preconditions(),
+                steps.action(),
+                steps.expectedOutcome(),
+                OpenSpecEvidence.provenance(scenarioExternalId, source, scenarioEvidence.id())));
     }
 
     private String specificationKey(Path specsRoot, Path specificationFile) {
@@ -475,10 +408,4 @@ public final class OpenSpecCurrentSpecificationReader {
         return indexes;
     }
 
-    private void append(StringBuilder target, String value) {
-        if (!target.isEmpty()) {
-            target.append(" AND ");
-        }
-        target.append(value);
-    }
 }

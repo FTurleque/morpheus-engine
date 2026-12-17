@@ -6,9 +6,12 @@ import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderId;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -119,6 +122,60 @@ class OpenSpecChangeMetadataReaderTest {
         assertEquals(first.designDecisions().getFirst().id(), second.designDecisions().getFirst().id());
         assertEquals(first.tasks().getFirst().id(), second.tasks().getFirst().id());
         assertEquals(first.evidence().getFirst().id(), second.evidence().getFirst().id());
+    }
+
+    /** A decision heading shown as an example inside a fence is no decision, as it is no requirement in the other readers. */
+    @Test
+    void aDecisionHeadingInsideAClosedCodeBlockIsNotADecisionAndALevelTwoHeadingInsideItDoesNotEndOne(
+            @TempDir Path workspace) throws Exception {
+        writeDesign(workspace, """
+                ## Decisions
+
+                ### Real decision
+                Keep the format.
+
+                ```markdown
+                ### Example decision
+                ## Example section
+                ```
+
+                Still the real decision.
+                """);
+
+        var content = new OpenSpecChangeMetadataReader().read(
+                workspace, ProjectSpecificationId.generate(), new StableTestIdentityResolver());
+
+        assertEquals(1, content.designDecisions().size());
+        var decision = content.designDecisions().getFirst();
+        assertEquals("Real decision", decision.title());
+        assertTrue(decision.decision().contains("Still the real decision."), decision.decision());
+    }
+
+    /** A fence that never closes masks the rest of the file, as in the current specification and delta readers. */
+    @Test
+    void aDecisionHeadingAfterACodeBlockThatNeverClosesIsNotADecision(@TempDir Path workspace) throws Exception {
+        writeDesign(workspace, """
+                ## Decisions
+
+                ### Real decision
+                Keep the format.
+
+                ```markdown
+                ### Swallowed decision
+                Never closed.
+                """);
+
+        var content = new OpenSpecChangeMetadataReader().read(
+                workspace, ProjectSpecificationId.generate(), new StableTestIdentityResolver());
+
+        assertEquals(List.of("Real decision"), content.designDecisions().stream().map(d -> d.title()).toList());
+    }
+
+    private static void writeDesign(Path workspace, String design) throws Exception {
+        Path change = Files.createDirectories(workspace.resolve("openspec/changes/demo"));
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: spec-driven\n");
+        Files.writeString(change.resolve("proposal.md"), "# Proposal: Demo\n\n## Intent\n\nExercise fences.\n");
+        Files.writeString(change.resolve("design.md"), design);
     }
 
     private static final class StableTestIdentityResolver implements EntityIdentityResolver {

@@ -128,6 +128,20 @@ les variantes d'encodage courantes sont acceptées, et les sections Markdown se 
   (`OpenSpecRequirementDeltaReaderTest#aTitleFollowedByTrailingSpacesKeepsItsTitleAndItsKey`). Le coût se mesure en
   lectures de caractères, pas en secondes (`OpenSpecLineReadingCostTest`) : un chronomètre est instable en CI.
 
+### Composants partagés des trois lecteurs
+
+- `[DÉCISION]` `OpenSpecEvidence` (paquet privé) écrit une fois la provenance et la preuve citée d'une entité des trois
+  lecteurs (spécifications courantes, deltas, métadonnées de changement). Son intervalle de lignes est ramené au
+  document aux deux bouts, comme le faisait le lecteur de deltas : un intervalle qui sort du document cite la part qui
+  reste, et le budget compte cette part.
+- `[DÉCISION]` `OpenSpecScenarioSteps` (paquet privé) lit une fois les étapes GIVEN, AND, WHEN, THEN d'un scénario pour
+  le lecteur de spécifications courantes et le lecteur de deltas : un GIVEN est une précondition, un AND suit la
+  dernière section ouverte, un WHEN ou un THEN s'ajoute à l'action ou au résultat attendu, joints par `AND`. Son motif
+  est celui que mesure `OpenSpecLineReadingCostTest`.
+- `[DÉCISION]` `OpenSpecChangeMetadataReader` lit `design.md` avec le masque `OpenSpecCodeFences` des deux autres
+  lecteurs : un titre `### …` dans un bloc de code n'est pas une décision, un `## ` dans un bloc ne termine pas la
+  section, et un bloc jamais refermé masque la suite du fichier.
+
 ## Diagrammes
 
 ### Que devient un fichier de l'espace de travail entre le disque et le diagnostic ?
@@ -181,9 +195,6 @@ stateDiagram-v2
 - `[EXISTANT VÉRIFIÉ]` Le scénario « A requirement example inside a fenced code block of its Purpose section » est
   couvert par un test dont l'exemple est dans la section Purpose (`aRequirementHeadingInsideACodeFenceIsNotARequirement`).
 - Un échec hors fichier traverse `read` (voir R2 ci-dessus) : comportement vérifié, absent de la spec.
-- `[EXISTANT VÉRIFIÉ]` `OpenSpecChangeMetadataReader.headingIndexes` cherche les titres `###` de `design.md` sans masque de
-  blocs de code : un exemple de décision dans un bloc y est lu comme une décision. Hors du périmètre de R7 (exigences et
-  scénarios) : le masque de blocs de code n'y est pas appliqué.
 
 ## Traçabilité
 
@@ -211,6 +222,8 @@ stateDiagram-v2
 | R8 | A scenario shown as an example in a statement | organigramme | tâche 1.3 | `OpenSpecRequirementDeltaReaderTest#aScenarioHeadingInsideACodeFenceIsNotAScenarioOfADelta` ; `OpenSpecCurrentSpecificationReaderTest#aScenarioHeadingInsideACodeFenceIsNotAScenario` |
 | R9 | A requirement heading followed by a long run of spaces | — | tâches 2.1, 2.2 | [`OpenSpecLineReadingCostTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecLineReadingCostTest.java) |
 | R9 | A title with trailing spaces keeps its identity | — | tâche 2.3 | `OpenSpecRequirementDeltaReaderTest#aTitleFollowedByTrailingSpacesKeepsItsTitleAndItsKey` ; les tests de titre existants des trois lecteurs |
+| (décisions de `design.md`) | A decision example inside a code fence of a design | texte des composants partagés | `share-whole-read-refusals-and-openspec-evidence-between-readers`, tâche 4.0 | [`OpenSpecChangeMetadataReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecChangeMetadataReaderTest.java)`#aDecisionHeadingInsideAClosedCodeBlockIsNotADecisionAndALevelTwoHeadingInsideItDoesNotEndOne`, `#aDecisionHeadingAfterACodeBlockThatNeverClosesIsNotADecision` |
+| (composants partagés) | — | texte des composants partagés | `share-whole-read-refusals-and-openspec-evidence-between-readers`, tâches 3.1, 3.2 | [`OpenSpecEvidenceTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecEvidenceTest.java) ; [`OpenSpecScenarioStepsTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecScenarioStepsTest.java) ; les tests existants des trois lecteurs, inchangés |
 
 ## Sources
 

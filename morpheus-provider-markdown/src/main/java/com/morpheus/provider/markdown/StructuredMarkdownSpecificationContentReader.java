@@ -13,7 +13,7 @@ import com.morpheus.application.read.ReadCategory;
 import com.morpheus.application.read.ReadCategoryReport;
 import com.morpheus.application.read.ReadCategoryStatus;
 import com.morpheus.application.read.SpecificationContentReader;
-import com.morpheus.application.security.ServerLocationDisclosure;
+import com.morpheus.application.read.WholeReadRefusal;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.acceptance.AcceptanceCriterionId;
 import com.morpheus.domain.acceptance.VerificationStatus;
@@ -54,7 +54,6 @@ import java.util.Optional;
 
 /** Strict normalization of provider-neutral records embedded in Markdown fenced blocks. */
 public final class StructuredMarkdownSpecificationContentReader implements SpecificationContentReader {
-    private static final String INGESTION_BUDGET_GROUP = "ingestion-budget";
 
     private final StructuredMarkdownSpecificationProvider provider;
     private final StructuredMarkdownBlockParser parser;
@@ -108,51 +107,15 @@ public final class StructuredMarkdownSpecificationContentReader implements Speci
                     List.of());
             return new ProviderReadResult(providerId(), Optional.of(content), reports, List.of());
         } catch (ProviderIngestionLimitException limit) {
-            return budgetRefusal(request, limit);
+            return WholeReadRefusal.budgetExceeded(providerId(), "Structured Markdown", request, limit);
         } catch (IOException | IllegalArgumentException exception) {
-            Diagnostic diagnostic = Diagnostic.error(
-                    DiagnosticCode.INVALID_SOURCE,
-                    "Structured Markdown normalization failed: " + exception.getMessage(),
-                    Map.of("provider", providerId().value(), "source", StructuredMarkdownSpecificationProvider.SOURCE_FILE));
-            return new ProviderReadResult(
+            return WholeReadRefusal.unreadableSource(
                     providerId(),
-                    Optional.empty(),
-                    request.requestedCategories().stream()
-                            .sorted()
-                            .map(category -> new ReadCategoryReport(
-                                    category,
-                                    ReadCategoryStatus.FAILED,
-                                    0,
-                                    List.of(DiagnosticCode.INVALID_SOURCE),
-                                    Optional.of(exception.getMessage() == null ? "invalid source" : exception.getMessage())))
-                            .toList(),
-                    List.of(diagnostic));
+                    "Structured Markdown normalization failed",
+                    StructuredMarkdownSpecificationProvider.SOURCE_FILE,
+                    request,
+                    exception);
         }
-    }
-
-    /** A refusal of the whole read: every category fails, and the refusal is not attributed to a file (ADR-0028). */
-    private ProviderReadResult budgetRefusal(ProviderReadRequest request, ProviderIngestionLimitException limit) {
-        Diagnostic diagnostic = Diagnostic.error(
-                DiagnosticCode.INVALID_SOURCE,
-                "Structured Markdown content reader failed for group " + INGESTION_BUDGET_GROUP + ": "
-                        + ServerLocationDisclosure.relayableText(limit),
-                Map.of(
-                        "provider", providerId().value(),
-                        "group", INGESTION_BUDGET_GROUP,
-                        "exception", limit.getClass().getSimpleName()));
-        return new ProviderReadResult(
-                providerId(),
-                Optional.empty(),
-                request.requestedCategories().stream()
-                        .sorted()
-                        .map(category -> new ReadCategoryReport(
-                                category,
-                                ReadCategoryStatus.FAILED,
-                                0,
-                                List.of(DiagnosticCode.INVALID_SOURCE),
-                                Optional.of("provider ingestion budget exceeded")))
-                        .toList(),
-                List.of(diagnostic));
     }
 
     private Normalization normalize(

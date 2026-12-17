@@ -13,7 +13,7 @@ import com.morpheus.application.read.ReadCategory;
 import com.morpheus.application.read.ReadCategoryReport;
 import com.morpheus.application.read.ReadCategoryStatus;
 import com.morpheus.application.read.SpecificationContentReader;
-import com.morpheus.application.security.ServerLocationDisclosure;
+import com.morpheus.application.read.WholeReadRefusal;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.acceptance.AcceptanceCriterionId;
 import com.morpheus.domain.acceptance.VerificationStatus;
@@ -48,7 +48,6 @@ import java.util.Optional;
 
 /** Normalizes the verification-only synthetic JSON source through the public read contract. */
 public final class SyntheticSpecificationContentReader implements SpecificationContentReader {
-    private static final String INGESTION_BUDGET_GROUP = "ingestion-budget";
 
     private final SyntheticSpecificationProvider provider;
     private final SyntheticConstraintSemanticsReader constraintReader = new SyntheticConstraintSemanticsReader();
@@ -118,46 +117,15 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
                     diagnostics);
             return new ProviderReadResult(providerId(), Optional.of(content), reports, diagnostics);
         } catch (ProviderIngestionLimitException limit) {
-            return budgetRefusal(request, limit);
+            return WholeReadRefusal.budgetExceeded(providerId(), "Synthetic", request, limit);
         } catch (IOException | IllegalArgumentException exception) {
-            Diagnostic diagnostic = Diagnostic.error(
-                    DiagnosticCode.INVALID_SOURCE,
-                    "Synthetic source read failed: " + exception.getMessage(),
-                    Map.of("source", SyntheticSpecificationProvider.SOURCE_FILE));
-            return new ProviderReadResult(
+            return WholeReadRefusal.unreadableSource(
                     providerId(),
-                    Optional.empty(),
-                    request.requestedCategories().stream()
-                            .sorted()
-                            .map(category -> report(category, ReadCategoryStatus.FAILED, 0, diagnostic.code()))
-                            .toList(),
-                    List.of(diagnostic));
+                    "Synthetic source read failed",
+                    SyntheticSpecificationProvider.SOURCE_FILE,
+                    request,
+                    exception);
         }
-    }
-
-    /** A refusal of the whole read: every category fails, and the refusal is not attributed to a file (ADR-0028). */
-    private ProviderReadResult budgetRefusal(ProviderReadRequest request, ProviderIngestionLimitException limit) {
-        Diagnostic diagnostic = Diagnostic.error(
-                DiagnosticCode.INVALID_SOURCE,
-                "Synthetic content reader failed for group " + INGESTION_BUDGET_GROUP + ": "
-                        + ServerLocationDisclosure.relayableText(limit),
-                Map.of(
-                        "provider", providerId().value(),
-                        "group", INGESTION_BUDGET_GROUP,
-                        "exception", limit.getClass().getSimpleName()));
-        return new ProviderReadResult(
-                providerId(),
-                Optional.empty(),
-                request.requestedCategories().stream()
-                        .sorted()
-                        .map(category -> new ReadCategoryReport(
-                                category,
-                                ReadCategoryStatus.FAILED,
-                                0,
-                                List.of(DiagnosticCode.INVALID_SOURCE),
-                                Optional.of("provider ingestion budget exceeded")))
-                        .toList(),
-                List.of(diagnostic));
     }
 
     private Normalization normalize(

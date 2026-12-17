@@ -16,7 +16,7 @@ plusieurs fois.
   OpenSpec et Markdown structuré, qui l'ouvrent et la chargent.
 - **Inclus** : les deux familles de grandeurs, les deux formes de refus, le refus d'une lecture bornée qui s'arrête
   avant de connaître la taille du document, la borne d'évidence par défaut et le comptage des lignes citées.
-- **Exclus** : la valeur des autres bornes de `ProviderIngestionBudget.DEFAULT` ; un budget réglable par l'opérateur ;
+- **Exclus** : le refus de budget du lecteur OpenSpec, qui garde son diagnostic propre (voir Écarts) ; la valeur des autres bornes de `ProviderIngestionBudget.DEFAULT` ; un budget réglable par l'opérateur ;
   une publication partielle ; la traduction du refus en diagnostic
   `INVALID_SOURCE` de source `ingestion-budget`, qui relève de chaque provider (voir
   [`openspec-provider-reading`](openspec-provider-reading.md)).
@@ -27,6 +27,7 @@ plusieurs fois.
 |---|---|---|---|
 | R1 | A cumulative budget refusal names the whole read, not the file being read | un total de session dépassé se dit « pour toute la lecture » et nomme le fichier comme l'endroit de l'arrêt ; une grandeur d'un seul document nomme ce document comme la cause | `[EXIGENCE]` |
 | R2 | The default evidence budget is qualified on measured corpora | la borne d'évidence par défaut admet les corpus de qualification avec la marge déclarée et refuse toujours au-delà, sans rien publier | `[EXIGENCE]` |
+| R3 | The synthetic and structured Markdown providers word a refusal of a whole read the same way | un refus de budget et un refus de source illisible portent le même code, les mêmes clés de détail et la même raison de catégorie chez les deux providers ; seuls le provider, le groupe et la cause relayée changent | `[EXIGENCE]` (change `share-whole-read-refusals-and-openspec-evidence-between-readers`, non archivé) |
 
 ## Comportement détaillé
 
@@ -87,6 +88,20 @@ plusieurs fois.
   `DEFAULT` et exige que tout soit lu sous la marge. Un second espace, au-delà de la borne, est refusé sans rien
   publier.
 
+### Un refus de lecture complète, écrit une fois (R3)
+
+- `[DÉCISION]` `WholeReadRefusal` (`com.morpheus.application.read`, à côté de `ProviderIngestionBudget`) construit le
+  `ProviderReadResult` d'une lecture complète refusée : toutes les catégories demandées, triées, sont `FAILED` avec le
+  code `INVALID_SOURCE`, aucun contenu n'est rendu, le refus n'est attribué à aucun fichier (ADR-0028). Le lecteur
+  synthétique et le lecteur Markdown structuré lui délèguent, sans classe de base commune ni arête nouvelle entre
+  adaptateurs.
+- `[DÉCISION]` Budget dépassé : détails `provider`, `group` (`ingestion-budget`) et `exception`, raison de catégorie
+  `provider ingestion budget exceeded`, cause relayée par `ServerLocationDisclosure.relayableText`.
+- `[DÉCISION]` Source illisible (`IOException` ou `IllegalArgumentException`) : détails `provider` et `source`, raison de
+  catégorie fixe `provider source could not be read`, cause relayée par le même filtre dans le message du diagnostic. Le
+  lecteur synthétique n'écrivait pas la clé `provider` et laissait la raison vide ; le lecteur Markdown mettait le
+  message brut de l'exception en raison de catégorie, que rien ne filtrait.
+
 ## Diagrammes
 
 ### Quelle forme prend un refus ?
@@ -131,6 +146,10 @@ d'imbrication des citations.
 
 ## Écarts et questions ouvertes
 
+- `[QUESTION]` Le refus de budget du lecteur OpenSpec (`OpenSpecSpecificationContentReader`, diagnostic
+  `invalidSource("ingestion-budget", …)`, raisons par `failed(…)`) a une forme propre et ne passe pas par
+  `WholeReadRefusal` : l'y aligner changerait le diagnostic d'une lecture OpenSpec refusée. Laissé à une décision du
+  mainteneur.
 - Les autres bornes de `DEFAULT` (fichiers, agrégat, lignes, blocs, entités) n'ont pas été qualifiées sur ces corpus ;
   elles y tiennent.
 
@@ -145,6 +164,8 @@ d'imbrication des citations.
 | R2 | The qualification corpus larger than the largest measured project | organigramme du comptage | archive `2026-11-16-qualify-the-evidence-budget-on-real-corpora` | [`OpenSpecEvidenceBudgetQualificationTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecEvidenceBudgetQualificationTest.java)`#aCorpusLargerThanTheLargestMeasuredProjectIsRead` ; `ProviderIngestionBudgetTest#aLineCitedSeveralTimesFromTheSameDocumentIsCountedOnce` |
 | R2 | A corpus beyond the limit | organigramme du comptage | idem | `OpenSpecEvidenceBudgetQualificationTest#aCorpusBeyondTheLimitIsRefusedAndPublishesNothing` |
 | R2 | The specification corpus of this repository | — | idem | [`RepositorySpecificationCorpusFitsTheDefaultBudgetTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/RepositorySpecificationCorpusFitsTheDefaultBudgetTest.java)`#theOpenSpecCorpusOfThisRepositoryIsProbedAndReadWithinTheDefaultBudget` |
+| R3 | A budget exceeded by either provider | texte de R3 | `share-whole-read-refusals-and-openspec-evidence-between-readers`, tâches 2.1, 2.2 | [`WholeReadRefusalTest`](../../../morpheus-application/src/test/java/com/morpheus/application/read/WholeReadRefusalTest.java) ; les cas « budget » de [`SyntheticSpecificationContentReaderTest`](../../../morpheus-provider-synthetic/src/test/java/com/morpheus/provider/synthetic/SyntheticSpecificationContentReaderTest.java) et de [`StructuredMarkdownSpecificationContentReaderTest`](../../../morpheus-provider-markdown/src/test/java/com/morpheus/provider/markdown/StructuredMarkdownSpecificationContentReaderTest.java) |
+| R3 | A source that cannot be read by either provider | texte de R3 | idem | `WholeReadRefusalTest` ; `SyntheticSpecificationContentReaderTest` et `StructuredMarkdownSpecificationContentReaderTest#aMalformedSourceFailsEveryCategoryAsAnInvalidSourceWithTheReasonTheSyntheticProviderGives` |
 
 ## Sources
 

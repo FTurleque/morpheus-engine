@@ -1,7 +1,6 @@
 package com.morpheus.provider.openspec;
 
 import com.morpheus.application.foundation.StableKey;
-import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.identity.EntityIdentityResolver;
 import com.morpheus.application.read.ProviderIngestionBudget;
 import com.morpheus.domain.change.ChangeId;
@@ -9,9 +8,6 @@ import com.morpheus.domain.diagnostic.Diagnostic;
 import com.morpheus.domain.diagnostic.DiagnosticCode;
 import com.morpheus.domain.diagnostic.DiagnosticSeverity;
 import com.morpheus.domain.evidence.Evidence;
-import com.morpheus.domain.evidence.EvidenceId;
-import com.morpheus.domain.evidence.SourceRange;
-import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderCapability;
 import com.morpheus.domain.provider.ProviderProbeResult;
 import com.morpheus.domain.provider.ProviderProbeStatus;
@@ -44,9 +40,6 @@ public final class OpenSpecRequirementDeltaReader {
     private static final String SECTION_PREFIX = "## ";
     static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###\\s+Requirement:(.+)$");
     static final Pattern SCENARIO_HEADING = Pattern.compile("^####\\s+Scenario:(.+)$");
-    static final Pattern SCENARIO_STEP = Pattern.compile(
-            "^-\\s+\\*\\*(GIVEN|AND|WHEN|THEN)\\*\\*\\s(.+)$",
-            Pattern.CASE_INSENSITIVE);
 
     private final OpenSpecSpecificationProvider provider;
 
@@ -283,7 +276,7 @@ public final class OpenSpecRequirementDeltaReader {
         String statementText = OpenSpecSourceText.joinContent(lines, start + 1, firstScenario);
         Optional<String> statement = statementText.isBlank() ? Optional.empty() : Optional.of(statementText);
         int deltaEvidenceEnd = Math.max(start + 1, firstScenario);
-        Evidence deltaEvidence = evidence(
+        Evidence deltaEvidence = OpenSpecEvidence.evidence(
                 identities,
                 deltaExternalId,
                 source,
@@ -336,7 +329,7 @@ public final class OpenSpecRequirementDeltaReader {
                 title,
                 statement,
                 deltaScenarios,
-                provenance(deltaExternalId, source, deltaEvidence.id())));
+                OpenSpecEvidence.provenance(deltaExternalId, source, deltaEvidence.id())));
     }
 
     private Scenario normalizeScenario(
@@ -361,40 +354,13 @@ public final class OpenSpecRequirementDeltaReader {
                 + changeKey + ":"
                 + kind.name().toLowerCase(Locale.ROOT) + ":"
                 + requirementKey + "/" + StableKey.fromTitle(title);
-        List<String> preconditions = new ArrayList<>();
-        StringBuilder action = new StringBuilder();
-        StringBuilder expectedOutcome = new StringBuilder();
+        OpenSpecScenarioSteps steps = OpenSpecScenarioSteps.read(lines, start + 1, endExclusive);
 
-        for (int index = start + 1; index < endExclusive; index++) {
-            Matcher step = SCENARIO_STEP.matcher(lines.get(index).trim());
-            if (!step.matches()) {
-                continue;
-            }
-
-            String keyword = step.group(1).toUpperCase(Locale.ROOT);
-            String text = step.group(2).trim();
-            switch (keyword) {
-                case "GIVEN" -> preconditions.add(text);
-                case "AND" -> {
-                    if (action.isEmpty()) {
-                        preconditions.add(text);
-                    } else if (expectedOutcome.isEmpty()) {
-                        append(action, text);
-                    } else {
-                        append(expectedOutcome, text);
-                    }
-                }
-                case "WHEN" -> append(action, text);
-                case "THEN" -> append(expectedOutcome, text);
-                default -> throw new IllegalStateException("Unexpected scenario keyword: " + keyword);
-            }
-        }
-
-        if (action.isEmpty() || expectedOutcome.isEmpty()) {
+        if (!steps.statesAnActionAndAnOutcome()) {
             throw new IllegalArgumentException("OpenSpec delta scenario is missing WHEN/THEN semantics: " + externalId);
         }
 
-        Evidence scenarioEvidence = evidence(
+        Evidence scenarioEvidence = OpenSpecEvidence.evidence(
                 identities,
                 externalId,
                 source,
@@ -412,10 +378,10 @@ public final class OpenSpecRequirementDeltaReader {
                 scenarioId,
                 Optional.of(requirementId),
                 title,
-                preconditions,
-                action.toString(),
-                expectedOutcome.toString(),
-                provenance(externalId, source, scenarioEvidence.id()));
+                steps.preconditions(),
+                steps.action(),
+                steps.expectedOutcome(),
+                OpenSpecEvidence.provenance(externalId, source, scenarioEvidence.id()));
     }
 
     /**
@@ -473,46 +439,6 @@ public final class OpenSpecRequirementDeltaReader {
             throw new IllegalArgumentException("OpenSpec delta specification must live under a specification key directory");
         }
         return key;
-    }
-
-    private Provenance provenance(String externalId, SourceLocator source, EvidenceId evidenceId) {
-        return new Provenance(
-                OpenSpecSpecificationProvider.ID,
-                Optional.of(OpenSpecSpecificationProvider.PROVIDER_VERSION),
-                source,
-                Optional.of(externalId),
-                Optional.empty(),
-                evidenceId);
-    }
-
-    private Evidence evidence(
-            EntityIdentityResolver identities,
-            String externalId,
-            SourceLocator source,
-            List<String> lines,
-            int startLine,
-            int endLine,
-            ProviderIngestionBudget.Session budget) {
-        int normalizedStart = Math.max(1, Math.min(startLine, lines.size()));
-        int normalizedEnd = Math.max(normalizedStart, Math.min(endLine, lines.size()));
-        String excerpt = String.join("\n", lines.subList(normalizedStart - 1, normalizedEnd));
-        budget.addEvidenceLines(lines, normalizedStart, normalizedEnd);
-        EvidenceId evidenceId = new EvidenceId(identities.resolve(
-                OpenSpecSpecificationProvider.ID,
-                "evidence",
-                "evidence:" + externalId));
-        return new Evidence(
-                evidenceId,
-                source,
-                Optional.of(new SourceRange(normalizedStart, normalizedEnd)),
-                Optional.of(TextDigest.sha256(excerpt)));
-    }
-
-    private void append(StringBuilder target, String value) {
-        if (!target.isEmpty()) {
-            target.append(" AND ");
-        }
-        target.append(value);
     }
 
     public record ReadResult(
