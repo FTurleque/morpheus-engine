@@ -7,6 +7,7 @@ import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.store.VersionedRequirementStore;
+import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
@@ -64,21 +65,49 @@ public final class ChangeCompletenessService {
         return assessPublished(snapshot);
     }
 
+    /**
+     * Assesses one change of a published snapshot whose business content the caller has already read, so that a caller
+     * which evaluates the same change many times reads that content once. The assessment equals the one
+     * {@link #assessSnapshot} gives for the change; the traceability read is that of the requested change alone. A
+     * change the content does not hold is answered empty, before any requirement is listed.
+     */
+    public Optional<ChangeCompletenessAssessment> assessChange(
+            KnowledgeSnapshotMetadata snapshot,
+            SnapshotBusinessContent content,
+            ChangeId changeId) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(content, "content");
+        Objects.requireNonNull(changeId, "changeId");
+        requirePublished(snapshot);
+        if (!content.snapshotId().equals(snapshot.id())) {
+            throw new IllegalArgumentException(
+                    "business content of snapshot " + content.snapshotId() + " cannot assess snapshot " + snapshot.id());
+        }
+        return content.changes().stream()
+                .filter(change -> change.id().equals(changeId))
+                .findFirst()
+                .map(change -> assessChange(snapshot, content, change, currentRequirementIdentities(snapshot)));
+    }
+
     private ChangeCompletenessReport assessPublished(KnowledgeSnapshotMetadata snapshot) {
         SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
 
-        Set<DomainIdentity> currentRequirementIdentities = requirementStore.listCurrentRequirementVersions(snapshot.id()).stream()
-                .map(RequirementVersionRecord::entityVersion)
-                .map(version -> version.content().id().value())
-                .collect(Collectors.toUnmodifiableSet());
+        Set<DomainIdentity> currentRequirementIdentities = currentRequirementIdentities(snapshot);
 
         List<ChangeCompletenessAssessment> assessments = content.changes().stream()
                 .sorted(CHANGE_ORDER)
                 .map(change -> assessChange(snapshot, content, change, currentRequirementIdentities))
                 .toList();
         return new ChangeCompletenessReport(snapshot, assessments);
+    }
+
+    private Set<DomainIdentity> currentRequirementIdentities(KnowledgeSnapshotMetadata snapshot) {
+        return requirementStore.listCurrentRequirementVersions(snapshot.id()).stream()
+                .map(RequirementVersionRecord::entityVersion)
+                .map(version -> version.content().id().value())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     private ChangeCompletenessAssessment assessChange(

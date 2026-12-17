@@ -43,7 +43,7 @@ public final class ChangeLifecycleQualityService {
             Optional<ChangeAbandonmentReason> abandonmentReason) {
         Objects.requireNonNull(projectId, "projectId");
         return snapshotStore.activeSnapshot(projectId)
-                .map(snapshot -> assessDerived(snapshot, source, targetState, policy, abandonmentReason));
+                .map(snapshot -> assessDerivedFromReport(snapshot, source, targetState, policy, abandonmentReason));
     }
 
     public ChangeLifecycleQualityAssessment assessDerivedSnapshot(
@@ -55,7 +55,7 @@ public final class ChangeLifecycleQualityService {
         Objects.requireNonNull(snapshotId, "snapshotId");
         KnowledgeSnapshotMetadata snapshot = snapshotStore.findSnapshot(snapshotId)
                 .orElseThrow(() -> new KnowledgeStoreException("unknown knowledge snapshot: " + snapshotId));
-        return assessDerived(snapshot, source, targetState, policy, abandonmentReason);
+        return assessDerivedFromReport(snapshot, source, targetState, policy, abandonmentReason);
     }
 
     public Optional<ChangeLifecycleQualityAssessment> assessExplicitActive(
@@ -70,14 +70,35 @@ public final class ChangeLifecycleQualityService {
                 .map(snapshot -> assessExplicit(snapshot, source, targetState, facts, policy, abandonmentReason));
     }
 
-    private ChangeLifecycleQualityAssessment assessDerived(
+    private ChangeLifecycleQualityAssessment assessDerivedFromReport(
             KnowledgeSnapshotMetadata snapshot,
             ChangeLifecycle source,
             ChangeLifecycleState targetState,
             ChangeLifecyclePolicy policy,
             Optional<ChangeAbandonmentReason> abandonmentReason) {
         validateInputs(source, targetState, policy, abandonmentReason);
-        ChangeCompletenessAssessment completeness = completeness(snapshot.id(), source);
+        return assessDerived(snapshot, completeness(snapshot.id(), source), source, targetState, policy, abandonmentReason);
+    }
+
+    /**
+     * Evaluates a transition from the completeness of the source change that the caller has already assessed on
+     * {@code snapshot}, so that evaluating many target states assesses the change once.
+     */
+    public ChangeLifecycleQualityAssessment assessDerived(
+            KnowledgeSnapshotMetadata snapshot,
+            ChangeCompletenessAssessment completeness,
+            ChangeLifecycle source,
+            ChangeLifecycleState targetState,
+            ChangeLifecyclePolicy policy,
+            Optional<ChangeAbandonmentReason> abandonmentReason) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(completeness, "completeness");
+        validateInputs(source, targetState, policy, abandonmentReason);
+        if (!completeness.change().id().equals(source.changeId())) {
+            throw new IllegalArgumentException(
+                    "completeness of change " + completeness.change().id()
+                            + " cannot evaluate a transition of change " + source.changeId());
+        }
         ChangeLifecycleFactAssessment facts = completeness.lifecycleFacts();
         List<String> requiredFacts = requiredFacts(source.state(), targetState);
         List<String> unavailable = requiredFacts.stream()

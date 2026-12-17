@@ -26,6 +26,7 @@ target states evaluated. The number of store reads of one state MUST NOT grow wi
 - **GIVEN** the requested change with the same constraints, criteria, tasks, decisions and links in both snapshots
 - **WHEN** its orchestration state is built on each
 - **THEN** every field but `snapshot` is equal between the two states, `transitionEvaluations` included
+- **AND** the quality findings differ only by the identity of the snapshot they name
 
 #### Scenario: The count is checked on every build
 

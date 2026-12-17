@@ -3,10 +3,12 @@ package com.morpheus.application.orchestration;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleBlocker;
 import com.morpheus.domain.change.lifecycle.ChangeLifecyclePolicy;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleTransitionDecision;
+import com.morpheus.application.quality.ChangeCompletenessAssessment;
 import com.morpheus.application.quality.ChangeCompletenessService;
 import com.morpheus.application.quality.ChangeLifecycleQualityAssessment;
 import com.morpheus.application.quality.ChangeLifecycleQualityService;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
@@ -17,6 +19,7 @@ import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.ConstraintEvaluation;
 import com.morpheus.domain.constraint.ConstraintEvaluationState;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -26,22 +29,24 @@ import java.util.Optional;
 
 /** Read-only lifecycle evaluation enriched by explicit M16 constraint policy. */
 public final class ChangeTransitionEvaluationService {
-    private final ChangeLifecycleQualityService lifecycleQuality;
+    private final SpecificationKnowledgeStore snapshotStore;
     private final SnapshotBusinessContentStore contentStore;
+    private final ChangeCompletenessService completenessService;
+    private final ChangeLifecycleQualityService lifecycleQuality;
 
     public ChangeTransitionEvaluationService(
             SpecificationKnowledgeStore snapshotStore,
             SnapshotBusinessContentStore contentStore,
             VersionedRequirementStore requirementStore,
             TraceabilityStore traceabilityStore) {
-        Objects.requireNonNull(snapshotStore, "snapshotStore");
+        this.snapshotStore = Objects.requireNonNull(snapshotStore, "snapshotStore");
         this.contentStore = Objects.requireNonNull(contentStore, "contentStore");
-        ChangeCompletenessService completeness = new ChangeCompletenessService(
+        this.completenessService = new ChangeCompletenessService(
                 snapshotStore,
                 contentStore,
                 Objects.requireNonNull(requirementStore, "requirementStore"),
                 Objects.requireNonNull(traceabilityStore, "traceabilityStore"));
-        this.lifecycleQuality = new ChangeLifecycleQualityService(snapshotStore, completeness);
+        this.lifecycleQuality = new ChangeLifecycleQualityService(snapshotStore, completenessService);
     }
 
     public Optional<ChangeTransitionEvaluation> evaluateActive(
@@ -56,17 +61,46 @@ public final class ChangeTransitionEvaluationService {
         Objects.requireNonNull(policy, "policy");
         Objects.requireNonNull(targetAbandonmentReason, "targetAbandonmentReason");
 
-        return lifecycleQuality.assessDerivedActive(
-                        projectId,
-                        source,
-                        targetState,
-                        policy,
-                        targetAbandonmentReason)
-                .map(this::toEvaluation);
+        Optional<KnowledgeSnapshotMetadata> active = snapshotStore.activeSnapshot(projectId);
+        if (active.isEmpty()) {
+            return Optional.empty();
+        }
+        KnowledgeSnapshotMetadata snapshot = active.orElseThrow();
+        SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.id())
+                .orElseThrow(() -> new KnowledgeStoreException(
+                        "published snapshot has no business-content projection: " + snapshot.id()));
+        ChangeCompletenessAssessment completeness = completenessService
+                .assessChange(snapshot, content, source.changeId())
+                .orElseThrow(() -> new KnowledgeStoreException(
+                        "change lifecycle references a change absent from snapshot "
+                                + snapshot.id() + ": " + source.changeId()));
+        return Optional.of(evaluate(
+                snapshot, content, completeness, source, targetState, policy, targetAbandonmentReason));
     }
 
-    private ChangeTransitionEvaluation toEvaluation(ChangeLifecycleQualityAssessment assessment) {
-        List<ConstraintEvaluation> constraintEvaluations = constraintEvaluations(assessment);
+    /**
+     * Evaluates one target state from the snapshot, its business content and the completeness of the source change
+     * that the caller has already read, so that evaluating every target state reads and assesses them once.
+     */
+    public ChangeTransitionEvaluation evaluate(
+            KnowledgeSnapshotMetadata snapshot,
+            SnapshotBusinessContent content,
+            ChangeCompletenessAssessment completeness,
+            ChangeLifecycle source,
+            ChangeLifecycleState targetState,
+            ChangeLifecyclePolicy policy,
+            Optional<ChangeAbandonmentReason> targetAbandonmentReason) {
+        Objects.requireNonNull(content, "content");
+        return toEvaluation(
+                lifecycleQuality.assessDerived(
+                        snapshot, completeness, source, targetState, policy, targetAbandonmentReason),
+                content);
+    }
+
+    private ChangeTransitionEvaluation toEvaluation(
+            ChangeLifecycleQualityAssessment assessment,
+            SnapshotBusinessContent content) {
+        List<ConstraintEvaluation> constraintEvaluations = constraintEvaluations(assessment, content);
         List<ConstraintEvaluation> blocking = constraintEvaluations.stream()
                 .filter(item -> item.state() == ConstraintEvaluationState.BLOCKING)
                 .toList();
@@ -159,10 +193,9 @@ public final class ChangeTransitionEvaluationService {
                 constraintViews);
     }
 
-    private List<ConstraintEvaluation> constraintEvaluations(ChangeLifecycleQualityAssessment assessment) {
-        var content = contentStore.findSnapshotContent(assessment.snapshot().id())
-                .orElseThrow(() -> new KnowledgeStoreException(
-                        "published snapshot has no business-content projection: " + assessment.snapshot().id()));
+    private List<ConstraintEvaluation> constraintEvaluations(
+            ChangeLifecycleQualityAssessment assessment,
+            SnapshotBusinessContent content) {
         return content.constraints().stream()
                 .filter(item -> item.changeId().equals(assessment.source().changeId()))
                 .sorted(Comparator.comparing(item -> item.id().toString()))

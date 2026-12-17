@@ -76,6 +76,13 @@ class ChangeOrchestrationStateServiceTest {
         KnowledgeStoreException unknown = assertThrows(KnowledgeStoreException.class,
                 () -> service.active(projectId, ChangeId.generate(), ChangeLifecycleObservation.unavailable()));
         assertTrue(unknown.getMessage().startsWith("change not found in ACTIVE snapshot"), unknown::getMessage);
+
+        KnowledgeStoreException refusedWithAnObservedState = assertThrows(KnowledgeStoreException.class,
+                () -> service.active(projectId, ChangeId.generate(),
+                        ChangeLifecycleObservation.callerSupplied(ChangeLifecycleState.PROPOSED, Optional.empty())));
+        assertTrue(refusedWithAnObservedState.getMessage().startsWith("change not found in ACTIVE snapshot"),
+                "an unknown change is refused by name before any transition is evaluated: "
+                        + refusedWithAnObservedState.getMessage());
     }
 
     @Test
