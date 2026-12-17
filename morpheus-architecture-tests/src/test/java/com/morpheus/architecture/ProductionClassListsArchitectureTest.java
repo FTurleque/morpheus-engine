@@ -124,6 +124,7 @@ class ProductionClassListsArchitectureTest {
             Map.entry("FailureTextOwnershipArchitectureTest.OTHER_SPELLINGS", Kind.TABLE_OF_FACTS),
             Map.entry("FailureTextOwnershipArchitectureTest.OWNER_FILES", Kind.TABLE_OF_FACTS),
             Map.entry("HttpFailureDisclosureArchitectureTest.AUTHORED_FOR_THE_CALLER", Kind.TABLE_OF_FACTS),
+            Map.entry("HttpFailureStatusMappingArchitectureTest.TRACING_FACADES", Kind.TABLE_OF_FACTS),
             Map.entry("HttpPathReadingArchitectureTest.FORM_DECODERS", Kind.TABLE_OF_FACTS),
             Map.entry("HttpPathReadingArchitectureTest.OTHER_GET_PATH_CALLERS", Kind.TABLE_OF_FACTS),
             Map.entry("HttpPathReadingArchitectureTest.RAW_PATH_READERS", Kind.TABLE_OF_FACTS),

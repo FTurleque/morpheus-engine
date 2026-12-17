@@ -351,7 +351,7 @@ MORPHEUS validates state invariants and may apply an explicit authorized command
 |---|---|
 | argument/body invalide | corriger la requête |
 | `NOT_FOUND` | identité inexistante dans la base/snapshot ciblé |
-| erreur HTTP `STATE_CONFLICT` | précondition de lecture/runtime non satisfaisable |
+| erreur HTTP `STATE_CONFLICT` | précondition de lecture/runtime non satisfaisable ; conflit de stockage, d'historique publié ou d'état, rendu de même sur toutes les routes |
 | `data.state=CONFLICT` | conflit métier/CAS/idempotency d’une commande valide |
 | `data.state=NOT_AUTHORIZED` | aucun provider n’expose explicitement `WRITE_CHANGE` |
 | `data.state=REQUIRES_CONFIRMATION` | confirmer explicitement avant retry |

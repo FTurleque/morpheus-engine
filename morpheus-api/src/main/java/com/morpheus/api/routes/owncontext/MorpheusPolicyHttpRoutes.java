@@ -2,21 +2,17 @@ package com.morpheus.api.routes.owncontext;
 
 import com.morpheus.api.MorpheusApiService;
 import com.morpheus.api.MorpheusPolicyApiService;
-import com.morpheus.api.transport.ApiError;
-import com.morpheus.api.transport.ApiErrorEnvelope;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.api.transport.ApiSuccess;
-import com.morpheus.api.transport.BoundaryFailureMessage;
 import com.morpheus.api.transport.MorpheusHttpAllowedMethods;
+import com.morpheus.api.transport.MorpheusHttpFailureResponses;
 import com.morpheus.api.transport.MorpheusHttpQuery;
 import com.morpheus.api.transport.MorpheusHttpRequestDecoder;
 import com.morpheus.api.transport.MorpheusHttpResponseWriter;
 import com.morpheus.api.transport.MorpheusHttpRouteTable;
-import com.morpheus.api.transport.UnforeseenFailureTrace;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.policy.PolicyConflictException;
 import com.morpheus.application.query.PageRequest;
-import com.morpheus.application.store.KnowledgeStoreException;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -24,7 +20,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -37,19 +32,23 @@ final class MorpheusPolicyHttpRoutes {
     private static final String POLICY_CONTEXT = MorpheusHttpRouteTable.API_PREFIX + "/" + POLICIES;
     private static final String OVERRIDE_CONTEXT = MorpheusHttpRouteTable.API_PREFIX + "/" + OVERRIDES;
 
+    static final List<MorpheusHttpFailureResponses.Mapping> OWN_FAILURES = List.of(
+            new MorpheusHttpFailureResponses.Mapping(PolicyConflictException.class, 409, "REVISION_CONFLICT"));
+
     private final MorpheusPolicyApiService service;
-    private final OperationalRecorder recorder;
     private final MorpheusHttpRequestDecoder requestDecoder;
-    private final MorpheusHttpAllowedMethods allowedMethods;
+    private final MorpheusHttpFailureResponses failureResponses;
     private final MorpheusHttpResponseWriter responseWriter;
 
     private MorpheusPolicyHttpRoutes(Path databasePath, OperationalRecorder recorder,
             MorpheusHttpRequestDecoder requestDecoder, MorpheusHttpAllowedMethods allowedMethods,
             MorpheusHttpResponseWriter responseWriter) {
         service = new MorpheusPolicyApiService(databasePath, recorder);
-        this.recorder = Objects.requireNonNull(recorder, "recorder");
         this.requestDecoder = Objects.requireNonNull(requestDecoder, "requestDecoder");
-        this.allowedMethods = Objects.requireNonNull(allowedMethods, "allowedMethods");
+        this.failureResponses = new MorpheusHttpFailureResponses(
+                Objects.requireNonNull(recorder, "recorder"),
+                Objects.requireNonNull(allowedMethods, "allowedMethods"),
+                OWN_FAILURES);
         this.responseWriter = Objects.requireNonNull(responseWriter, "responseWriter");
     }
 
@@ -167,25 +166,11 @@ final class MorpheusPolicyHttpRoutes {
         try {
             Response response = handler.route();
             responseWriter.send(exchange, response.status(), new ApiSuccess("v1", response.data()));
-        } catch (PolicyConflictException failure) {
-            responseWriter.send(exchange, 409, new ApiErrorEnvelope(
-                    "v1", new ApiError("REVISION_CONFLICT", BoundaryFailureMessage.safe(failure), Map.of())));
-        } catch (ApiFailure failure) {
-            if (failure.status() == 405) {
-                exchange.getResponseHeaders().set("Allow", allowedMethods.forPath(exchange.getRequestURI().getRawPath()));
-            }
-            responseWriter.send(exchange, failure.status(), new ApiErrorEnvelope(
-                    "v1", new ApiError(failure.code(), failure.getMessage(), failure.details())));
-        } catch (IllegalArgumentException failure) {
-            responseWriter.send(exchange, 400, new ApiErrorEnvelope(
-                    "v1", new ApiError("BAD_REQUEST", BoundaryFailureMessage.safe(failure), Map.of())));
-        } catch (KnowledgeStoreException | IllegalStateException failure) {
-            responseWriter.send(exchange, 409, new ApiErrorEnvelope(
-                    "v1", new ApiError("STATE_CONFLICT", BoundaryFailureMessage.safe(failure), Map.of())));
         } catch (RuntimeException failure) {
-            UnforeseenFailureTrace.record(recorder, failure);
-            responseWriter.send(exchange, 500, new ApiErrorEnvelope(
-                    "v1", new ApiError("INTERNAL_ERROR", "internal MORPHEUS API error", Map.of())));
+            MorpheusHttpFailureResponses.Answer answer =
+                    failureResponses.answer(failure, exchange.getRequestURI().getRawPath());
+            answer.applyAllow(exchange.getResponseHeaders());
+            responseWriter.send(exchange, answer.status(), answer.body());
         } finally {
             exchange.close();
         }

@@ -1,23 +1,19 @@
 package com.morpheus.api.routes.owncontext;
 
 import com.morpheus.api.MorpheusQueryApiService;
-import com.morpheus.api.transport.ApiError;
-import com.morpheus.api.transport.ApiErrorEnvelope;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.api.transport.ApiSuccess;
-import com.morpheus.api.transport.BoundaryFailureMessage;
 import com.morpheus.api.transport.MorpheusHttpAllowedMethods;
+import com.morpheus.api.transport.MorpheusHttpFailureResponses;
 import com.morpheus.api.transport.MorpheusHttpQuery;
 import com.morpheus.api.transport.MorpheusHttpRequestDecoder;
 import com.morpheus.api.transport.MorpheusHttpResponseWriter;
 import com.morpheus.api.transport.MorpheusHttpRouteTable;
-import com.morpheus.api.transport.UnforeseenFailureTrace;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.dsl.QueryValidationException;
 import com.morpheus.application.query.export.QueryExport;
 import com.morpheus.application.query.export.QueryExportBudgetException;
 import com.morpheus.application.query.saved.SavedViewConflictException;
-import com.morpheus.application.store.KnowledgeStoreException;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -25,7 +21,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -39,19 +34,25 @@ public final class MorpheusQueryHttpRoutes {
     private static final String VIEW_CONTEXT = MorpheusHttpRouteTable.API_PREFIX + "/" + VIEWS;
     private static final String EXPORT_CONTEXT = MorpheusHttpRouteTable.API_PREFIX + "/" + EXPORTS;
 
+    static final List<MorpheusHttpFailureResponses.Mapping> OWN_FAILURES = List.of(
+            new MorpheusHttpFailureResponses.Mapping(QueryValidationException.class, 400, "QUERY_VALIDATION"),
+            new MorpheusHttpFailureResponses.Mapping(QueryExportBudgetException.class, 400, "QUERY_BUDGET_EXCEEDED"),
+            new MorpheusHttpFailureResponses.Mapping(SavedViewConflictException.class, 409, "REVISION_CONFLICT"));
+
     private final MorpheusQueryApiService service;
-    private final OperationalRecorder recorder;
     private final MorpheusHttpRequestDecoder requestDecoder;
-    private final MorpheusHttpAllowedMethods allowedMethods;
+    private final MorpheusHttpFailureResponses failureResponses;
     private final MorpheusHttpResponseWriter responseWriter;
 
     private MorpheusQueryHttpRoutes(Path databasePath, OperationalRecorder recorder,
             MorpheusHttpRequestDecoder requestDecoder, MorpheusHttpAllowedMethods allowedMethods,
             MorpheusHttpResponseWriter responseWriter) {
         service = new MorpheusQueryApiService(databasePath, recorder);
-        this.recorder = Objects.requireNonNull(recorder, "recorder");
         this.requestDecoder = Objects.requireNonNull(requestDecoder, "requestDecoder");
-        this.allowedMethods = Objects.requireNonNull(allowedMethods, "allowedMethods");
+        this.failureResponses = new MorpheusHttpFailureResponses(
+                Objects.requireNonNull(recorder, "recorder"),
+                Objects.requireNonNull(allowedMethods, "allowedMethods"),
+                OWN_FAILURES);
         this.responseWriter = Objects.requireNonNull(responseWriter, "responseWriter");
     }
 
@@ -159,31 +160,11 @@ public final class MorpheusQueryHttpRoutes {
             } else {
                 responseWriter.send(exchange, response.status(), new ApiSuccess("v1", response.data()));
             }
-        } catch (QueryValidationException failure) {
-            responseWriter.send(exchange, 400, new ApiErrorEnvelope(
-                    "v1", new ApiError("QUERY_VALIDATION", BoundaryFailureMessage.safe(failure), Map.of())));
-        } catch (QueryExportBudgetException failure) {
-            responseWriter.send(exchange, 400, new ApiErrorEnvelope(
-                    "v1", new ApiError("QUERY_BUDGET_EXCEEDED", BoundaryFailureMessage.safe(failure), Map.of())));
-        } catch (SavedViewConflictException failure) {
-            responseWriter.send(exchange, 409, new ApiErrorEnvelope(
-                    "v1", new ApiError("REVISION_CONFLICT", BoundaryFailureMessage.safe(failure), Map.of())));
-        } catch (ApiFailure failure) {
-            if (failure.status() == 405) {
-                exchange.getResponseHeaders().set("Allow", allowedMethods.forPath(exchange.getRequestURI().getRawPath()));
-            }
-            responseWriter.send(exchange, failure.status(), new ApiErrorEnvelope(
-                    "v1", new ApiError(failure.code(), failure.getMessage(), failure.details())));
-        } catch (IllegalArgumentException failure) {
-            responseWriter.send(exchange, 400, new ApiErrorEnvelope(
-                    "v1", new ApiError("BAD_REQUEST", BoundaryFailureMessage.safe(failure), Map.of())));
-        } catch (KnowledgeStoreException | IllegalStateException failure) {
-            responseWriter.send(exchange, 409, new ApiErrorEnvelope(
-                    "v1", new ApiError("STATE_CONFLICT", BoundaryFailureMessage.safe(failure), Map.of())));
         } catch (RuntimeException failure) {
-            UnforeseenFailureTrace.record(recorder, failure);
-            responseWriter.send(exchange, 500, new ApiErrorEnvelope(
-                    "v1", new ApiError("INTERNAL_ERROR", "internal MORPHEUS API error", Map.of())));
+            MorpheusHttpFailureResponses.Answer answer =
+                    failureResponses.answer(failure, exchange.getRequestURI().getRawPath());
+            answer.applyAllow(exchange.getResponseHeaders());
+            responseWriter.send(exchange, answer.status(), answer.body());
         } finally {
             exchange.close();
         }
