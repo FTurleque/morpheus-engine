@@ -14,8 +14,8 @@ import java.util.function.Supplier;
  *
  * <p>The transport answers an oversized response with {@code MorpheusMcpServer.OVERSIZED_RESPONSE_GUIDANCE}:
  * paginated read tools accept {@code offset} and {@code limit}. A tool whose schema forbids them makes that
- * advice impossible to follow, so the three tools of the MCP-2 finding (the policy audit journal, the policy pack
- * versions, the saved-view versions) take these arguments (ADR-0151).
+ * advice impossible to follow, so the three paginated read tools that the oversized-response guidance points to
+ * (the policy audit journal, the policy pack versions, the saved-view versions) take these arguments (ADR-0151).
  * Other growing collections are still served whole, such as {@code list_policy_packs}; each is named with its
  * reason in {@code GrowingCollectionToolsArePageableTest}. The default and the maximum are the catalog's
  * ({@code MorpheusMcpToolCatalog.DEFAULT_LIMIT} and {@code MAX_LIMIT}). The maximum equals
@@ -35,8 +35,8 @@ import java.util.function.Supplier;
  * maximum {@code QueryBudgets.MAX_PAGE_SIZE}, and an {@code offset} whose schema declares no maximum although the code
  * enforces {@code Integer.MAX_VALUE}), and the catalog tools ({@code MorpheusMcpToolCatalog} and
  * {@code McpCatalogTool}: 50 and 100, {@code offset} up to 1 000 000). They differ in value, so an equality guard
- * across them would be wrong, and the schema-versus-code disagreement of the query tools is the defect class of the
- * export finding (MCP-3), not of this one: no guard on it is claimed here.</p>
+ * across them would be wrong, and the disagreement between a published schema and the bound the code enforces, which
+ * concerns the export and query tools, is not guarded here.</p>
  */
 final class PageArguments {
     static final int DEFAULT_LIMIT = MorpheusMcpToolCatalog.DEFAULT_LIMIT;
