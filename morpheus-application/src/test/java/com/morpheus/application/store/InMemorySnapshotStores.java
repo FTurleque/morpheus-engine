@@ -7,6 +7,7 @@ import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.temporal.TemporalState;
+import com.morpheus.domain.traceability.TraceabilityEntityKind;
 import com.morpheus.domain.traceability.TraceabilityEntityRef;
 import com.morpheus.domain.traceability.TraceabilityLink;
 import com.morpheus.domain.traceability.TraceabilityLinkId;
@@ -21,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 
 /**
@@ -202,6 +205,31 @@ public final class InMemorySnapshotStores implements
             TraceabilityEntityRef target,
             Set<TraceabilityRelationType> relationTypes) {
         return matching(snapshotId, relationTypes, link -> link.target().equals(target));
+    }
+
+    @Override
+    public SortedSet<DomainIdentity> identitiesWithAnyLink(KnowledgeSnapshotId snapshotId, TraceabilityEntityKind kind) {
+        SortedSet<DomainIdentity> identities = new TreeSet<>();
+        links.getOrDefault(snapshotId, Map.of()).values().forEach(link -> {
+            if (link.source().kind() == kind) {
+                identities.add(link.source().identity());
+            }
+            if (link.target().kind() == kind) {
+                identities.add(link.target().identity());
+            }
+        });
+        return identities;
+    }
+
+    @Override
+    public List<TraceabilityLink> linksBetweenKinds(
+            KnowledgeSnapshotId snapshotId,
+            Set<TraceabilityEntityKind> sourceKinds,
+            Set<TraceabilityRelationType> relationTypes,
+            Set<TraceabilityEntityKind> targetKinds) {
+        return matching(snapshotId, relationTypes,
+                link -> (sourceKinds.isEmpty() || sourceKinds.contains(link.source().kind()))
+                        && (targetKinds.isEmpty() || targetKinds.contains(link.target().kind())));
     }
 
     private List<TraceabilityLink> matching(

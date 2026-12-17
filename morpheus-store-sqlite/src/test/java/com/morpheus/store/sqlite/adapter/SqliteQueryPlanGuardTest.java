@@ -97,7 +97,19 @@ class SqliteQueryPlanGuardTest {
             Guarded.searching("traceability.incoming-evidence-unfiltered",
                     SqliteTraceabilityStore.endpointEvidenceSql(false, 0), "target_identity_id=?"),
             Guarded.searching("traceability.incoming-evidence-several-types",
-                    SqliteTraceabilityStore.endpointEvidenceSql(false, 3), "relation_type=?"));
+                    SqliteTraceabilityStore.endpointEvidenceSql(false, 3), "relation_type=?"),
+            Guarded.searching("traceability.kinds-unfiltered",
+                    SqliteTraceabilityStore.linksBetweenKindsSql(0, 0, 0), "snapshot_id=?"),
+            Guarded.searching("traceability.kinds-all-filters",
+                    SqliteTraceabilityStore.linksBetweenKindsSql(1, 1, 1), "snapshot_id=?"),
+            Guarded.searching("traceability.kinds-several-values",
+                    SqliteTraceabilityStore.linksBetweenKindsSql(2, 3, 2), "snapshot_id=?"),
+            Guarded.searching("traceability.kinds-evidence-unfiltered",
+                    SqliteTraceabilityStore.linksBetweenKindsEvidenceSql(0, 0, 0), "snapshot_id=?"),
+            Guarded.searching("traceability.kinds-evidence-all-filters",
+                    SqliteTraceabilityStore.linksBetweenKindsEvidenceSql(1, 1, 1), "snapshot_id=?"),
+            Guarded.searching("traceability.identities-with-any-link",
+                    SqliteTraceabilityStore.IDENTITIES_WITH_ANY_LINK, "snapshot_id=?"));
 
     @TempDir
     Path tempDir;

@@ -33,6 +33,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 /** SQLite adapter for snapshot-scoped traceability persistence introduced by M4-S2. */
 public final class SqliteTraceabilityStore implements TraceabilityStore, AutoCloseable {
@@ -42,6 +44,13 @@ public final class SqliteTraceabilityStore implements TraceabilityStore, AutoClo
                 target_kind, target_identity_id, origin, resolution, confidence, observed_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
+    /** The identities that are an end of a link of the snapshot: as source, then as target, each once. */
+    static final String IDENTITIES_WITH_ANY_LINK = "SELECT l.source_identity_id FROM traceability_links l "
+            + "JOIN snapshot_traceability_links m ON m.link_id = l.link_id "
+            + "WHERE m.snapshot_id = ? AND l.source_kind = ? "
+            + "UNION SELECT l.target_identity_id FROM traceability_links l "
+            + "JOIN snapshot_traceability_links m ON m.link_id = l.link_id "
+            + "WHERE m.snapshot_id = ? AND l.target_kind = ?";
     /** Rows handed to the driver at a time, so that a large batch does not build an unbounded buffer. */
     private static final int BATCH_SLICE = 500;
     /** Identities looked up at a time; well under the bound SQLite puts on the parameters of one statement. */
@@ -135,6 +144,69 @@ public final class SqliteTraceabilityStore implements TraceabilityStore, AutoClo
         return endpointQuery(snapshotId, target, relationTypes, false);
     }
 
+    /**
+     * One statement whatever the number of links. The snapshot is checked only when the read returns nothing, for the
+     * reason {@link #endpointQuery} gives.
+     */
+    @Override
+    public SortedSet<DomainIdentity> identitiesWithAnyLink(KnowledgeSnapshotId snapshotId, TraceabilityEntityKind kind) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(kind, "kind");
+        try (PreparedStatement statement = connection.prepareStatement(IDENTITIES_WITH_ANY_LINK)) {
+            statement.setString(1, snapshotId.toString());
+            statement.setString(2, kind.name());
+            statement.setString(3, snapshotId.toString());
+            statement.setString(4, kind.name());
+            SortedSet<DomainIdentity> identities = new TreeSet<>();
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    identities.add(DomainIdentity.parse(result.getString(1)));
+                }
+            }
+            if (identities.isEmpty()) {
+                requireSnapshot(snapshotId);
+            }
+            return Collections.unmodifiableSortedSet(identities);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException("Cannot read the " + kind + " identities that traceability links", exception);
+        }
+    }
+
+    @Override
+    public List<TraceabilityLink> linksBetweenKinds(
+            KnowledgeSnapshotId snapshotId,
+            Set<TraceabilityEntityKind> sourceKinds,
+            Set<TraceabilityRelationType> relationTypes,
+            Set<TraceabilityEntityKind> targetKinds) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        List<String> sources = names(Objects.requireNonNull(sourceKinds, "sourceKinds"));
+        List<String> relations = names(Objects.requireNonNull(relationTypes, "relationTypes"));
+        List<String> targets = names(Objects.requireNonNull(targetKinds, "targetKinds"));
+        StatementBinder binder = statement -> {
+            statement.setString(1, snapshotId.toString());
+            int index = 2;
+            for (List<String> filter : List.of(sources, relations, targets)) {
+                for (String name : filter) {
+                    statement.setString(index++, name);
+                }
+            }
+        };
+        try {
+            List<LinkRow> rows = readRows(linksBetweenKindsSql(sources.size(), relations.size(), targets.size()), binder);
+            if (rows.isEmpty()) {
+                requireSnapshot(snapshotId);
+                return List.of();
+            }
+            Map<TraceabilityLinkId, Set<EvidenceId>> evidence = readEvidence(
+                    linksBetweenKindsEvidenceSql(sources.size(), relations.size(), targets.size()), binder);
+            return withEvidence(rows, evidence);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException("Cannot read the traceability links of snapshot " + snapshotId, exception);
+        }
+    }
+
     @Override
     public void close() {
         if (closed) {
@@ -169,6 +241,42 @@ public final class SqliteTraceabilityStore implements TraceabilityStore, AutoClo
                 + endpointFilter(outgoing, relationTypeCount);
     }
 
+    /**
+     * The statement of a read of the links between kinds. Its text depends on how many values each filter names, never
+     * on which: the values are bound, in the order of their enum. A filter that names none keeps every value.
+     */
+    static String linksBetweenKindsSql(int sourceKindCount, int relationTypeCount, int targetKindCount) {
+        return "SELECT l.* FROM traceability_links l "
+                + "JOIN snapshot_traceability_links m ON m.link_id = l.link_id "
+                + kindsFilter(sourceKindCount, relationTypeCount, targetKindCount) + " ORDER BY m.link_id";
+    }
+
+    /** The evidence of the links {@link #linksBetweenKindsSql} returns, from the same selection and bound values. */
+    static String linksBetweenKindsEvidenceSql(int sourceKindCount, int relationTypeCount, int targetKindCount) {
+        return "SELECT e.link_id, e.evidence_id FROM traceability_link_evidence e "
+                + "JOIN traceability_links l ON l.link_id = e.link_id "
+                + "JOIN snapshot_traceability_links m ON m.link_id = l.link_id "
+                + kindsFilter(sourceKindCount, relationTypeCount, targetKindCount);
+    }
+
+    private static String kindsFilter(int sourceKindCount, int relationTypeCount, int targetKindCount) {
+        StringBuilder filter = new StringBuilder("WHERE m.snapshot_id = ?");
+        appendIn(filter, "l.source_kind", sourceKindCount);
+        appendIn(filter, "l.relation_type", relationTypeCount);
+        appendIn(filter, "l.target_kind", targetKindCount);
+        return filter.toString();
+    }
+
+    private static void appendIn(StringBuilder filter, String column, int count) {
+        if (count > 0) {
+            filter.append(" AND ").append(column).append(" IN (").append("?, ".repeat(count - 1)).append("?)");
+        }
+    }
+
+    private static <E extends Enum<E>> List<String> names(Set<E> values) {
+        return values.stream().sorted().map(Enum::name).toList();
+    }
+
     private static String endpointFilter(boolean outgoing, int relationTypeCount) {
         String kindColumn = outgoing ? "source_kind" : "target_kind";
         String identityColumn = outgoing ? "source_identity_id" : "target_identity_id";
@@ -193,33 +301,23 @@ public final class SqliteTraceabilityStore implements TraceabilityStore, AutoClo
         ensureOpen();
         Objects.requireNonNull(snapshotId, "snapshotId");
         Objects.requireNonNull(endpoint, "endpoint");
-        List<String> filter = Objects.requireNonNull(relationTypes, "relationTypes").stream()
-                .sorted()
-                .map(Enum::name)
-                .toList();
+        List<String> filter = names(Objects.requireNonNull(relationTypes, "relationTypes"));
         try {
-            List<LinkRow> rows = readRows(endpointSql(outgoing, filter.size()), snapshotId, endpoint, filter);
+            StatementBinder binder = endpointBinder(snapshotId, endpoint, filter);
+            List<LinkRow> rows = readRows(endpointSql(outgoing, filter.size()), binder);
             if (rows.isEmpty()) {
                 requireSnapshot(snapshotId);
                 return List.of();
             }
-            Map<TraceabilityLinkId, Set<EvidenceId>> evidence =
-                    readEvidence(endpointEvidenceSql(outgoing, filter.size()), snapshotId, endpoint, filter);
-            List<TraceabilityLink> links = new ArrayList<>(rows.size());
-            for (LinkRow row : rows) {
-                links.add(row.withEvidence(Set.copyOf(evidence.getOrDefault(row.id(), Set.of()))));
-            }
-            return List.copyOf(links);
+            return withEvidence(rows, readEvidence(endpointEvidenceSql(outgoing, filter.size()), binder));
         } catch (SQLException exception) {
             throw new KnowledgeStoreException("Cannot query snapshot traceability for " + endpoint, exception);
         }
     }
 
-    private List<LinkRow> readRows(
-            String sql, KnowledgeSnapshotId snapshotId, TraceabilityEntityRef endpoint, List<String> filter)
-            throws SQLException {
+    private List<LinkRow> readRows(String sql, StatementBinder binder) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            bindEndpoint(statement, snapshotId, endpoint, filter);
+            binder.bind(statement);
             try (ResultSet result = statement.executeQuery()) {
                 List<LinkRow> rows = new ArrayList<>();
                 while (result.next()) {
@@ -230,11 +328,10 @@ public final class SqliteTraceabilityStore implements TraceabilityStore, AutoClo
         }
     }
 
-    private Map<TraceabilityLinkId, Set<EvidenceId>> readEvidence(
-            String sql, KnowledgeSnapshotId snapshotId, TraceabilityEntityRef endpoint, List<String> filter)
+    private Map<TraceabilityLinkId, Set<EvidenceId>> readEvidence(String sql, StatementBinder binder)
             throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            bindEndpoint(statement, snapshotId, endpoint, filter);
+            binder.bind(statement);
             try (ResultSet result = statement.executeQuery()) {
                 Map<TraceabilityLinkId, Set<EvidenceId>> evidence = new HashMap<>();
                 while (result.next()) {
@@ -246,17 +343,31 @@ public final class SqliteTraceabilityStore implements TraceabilityStore, AutoClo
         }
     }
 
-    private static void bindEndpoint(
-            PreparedStatement statement,
-            KnowledgeSnapshotId snapshotId,
-            TraceabilityEntityRef endpoint,
-            List<String> filter) throws SQLException {
-        statement.setString(1, snapshotId.toString());
-        statement.setString(2, endpoint.kind().name());
-        statement.setString(3, endpoint.identity().toString());
-        for (int index = 0; index < filter.size(); index++) {
-            statement.setString(4 + index, filter.get(index));
+    private static List<TraceabilityLink> withEvidence(
+            List<LinkRow> rows, Map<TraceabilityLinkId, Set<EvidenceId>> evidence) {
+        List<TraceabilityLink> links = new ArrayList<>(rows.size());
+        for (LinkRow row : rows) {
+            links.add(row.withEvidence(Set.copyOf(evidence.getOrDefault(row.id(), Set.of()))));
         }
+        return List.copyOf(links);
+    }
+
+    /** Binds the values of one statement, in the order of its placeholders. */
+    @FunctionalInterface
+    private interface StatementBinder {
+        void bind(PreparedStatement statement) throws SQLException;
+    }
+
+    private static StatementBinder endpointBinder(
+            KnowledgeSnapshotId snapshotId, TraceabilityEntityRef endpoint, List<String> filter) {
+        return statement -> {
+            statement.setString(1, snapshotId.toString());
+            statement.setString(2, endpoint.kind().name());
+            statement.setString(3, endpoint.identity().toString());
+            for (int index = 0; index < filter.size(); index++) {
+                statement.setString(4 + index, filter.get(index));
+            }
+        };
     }
 
     /**

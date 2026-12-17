@@ -80,7 +80,8 @@ Sans objet : `quality.report` (CLI seule), `policy.evaluate` et `policy.dry-run`
   target_identity_id … WHERE target_kind = ?`, chacune jointe à `snapshot_traceability_links` sur `snapshot_id`,
   résultat ordonné par identité.
 - `linksBetweenKinds(snapshot, sourceKinds, relationTypes, targetKinds)` : jointure sur `snapshot_id`, filtres `IN`
-  liés par paramètres (un ensemble vide vaut « tous », comme `outgoing` — `sqlite-read-shaping`), ordre `link_id`,
+  liés par paramètres (un ensemble vide vaut « tous », comme `outgoing` — `sqlite-read-shaping`), ordre `m.link_id` (l'index
+  d'appartenance du snapshot le sert sans tri temporaire ; `ORDER BY l.link_id` en aurait imposé un),
   preuves lues par la forme que livre `AUD-PRF-24` si elle est livrée, sinon par la lecture en tranches existante
   (`findDefinitions`, `:304-336`), jamais une requête par lien.
 - Le snapshot inconnu est refusé par `requireSnapshot`, avec le message existant.
@@ -119,7 +120,8 @@ Aucune donnée ni format ne change ; `outgoing` / `incoming` restent pour les tr
 ### D1 : deux lectures ensemblistes au port
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : les deux exigences de `quality-report-traceability-cost`
-- **Choix** : `Set<DomainIdentity> identitiesWithAnyLink(KnowledgeSnapshotId, TraceabilityEntityKind)` (ensemble trié)
+- **Choix** : `SortedSet<DomainIdentity> identitiesWithAnyLink(KnowledgeSnapshotId, TraceabilityEntityKind)` (ensemble trié,
+  l'ordre fait partie du contrat du port)
   et `List<TraceabilityLink> linksBetweenKinds(KnowledgeSnapshotId, Set<TraceabilityEntityKind>,
   Set<TraceabilityRelationType>, Set<TraceabilityEntityKind>)` (ensemble vide = tous, ordre `link_id`).
 - **Alternatives écartées** : une seule méthode « tous les liens du snapshot » (construit des liens et preuves inutiles
@@ -162,6 +164,7 @@ Aucune donnée ni format ne change ; `outgoing` / `incoming` restent pour les tr
 |---|---|---|---|
 | `ChangeCompletenessService` lit aussi la traçabilité par changement dans le rapport | constat `AUD-PRF-23` (quatre sites) | code `ChangeCompletenessService.java:93-94` | traité ici (D2) |
 | `TaskQualityService` relit les liens du même changement pour chaque tâche | code `:76-90` | constat (« par tâche ») | couvert par la lecture ensembliste |
+| Le rapport lit les liens `AFFECTS` des changements deux fois (tâches, puis complétude des changements) | `TaskQualityService`, `ChangeCompletenessService` | exigence « un nombre de lectures qui ne dépend pas de la taille » | tenu : deux lectures constantes, indexées par `ChangeAffectedRequirements` ; la lecture unique entre les deux services exigerait de les relier, hors périmètre |
 
 ## Stratégie de vérification
 

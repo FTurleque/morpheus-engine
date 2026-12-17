@@ -46,6 +46,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -288,6 +290,30 @@ class TraceRequirementServiceTest {
 
         private java.util.stream.Stream<TraceabilityLink> scoped(KnowledgeSnapshotId id) {
             return id.equals(active.id()) ? links.stream() : java.util.stream.Stream.empty();
+        }
+
+        @Override public SortedSet<DomainIdentity> identitiesWithAnyLink(KnowledgeSnapshotId id, TraceabilityEntityKind kind) {
+            SortedSet<DomainIdentity> identities = new TreeSet<>();
+            scoped(id).forEach(link -> {
+                if (link.source().kind() == kind) {
+                    identities.add(link.source().identity());
+                }
+                if (link.target().kind() == kind) {
+                    identities.add(link.target().identity());
+                }
+            });
+            return identities;
+        }
+
+        @Override public List<TraceabilityLink> linksBetweenKinds(KnowledgeSnapshotId id,
+                Set<TraceabilityEntityKind> sourceKinds, Set<TraceabilityRelationType> relationTypes,
+                Set<TraceabilityEntityKind> targetKinds) {
+            return scoped(id)
+                    .filter(link -> sourceKinds.isEmpty() || sourceKinds.contains(link.source().kind()))
+                    .filter(link -> relationTypes.isEmpty() || relationTypes.contains(link.relationType()))
+                    .filter(link -> targetKinds.isEmpty() || targetKinds.contains(link.target().kind()))
+                    .sorted(Comparator.comparing(link -> link.id().toString()))
+                    .toList();
         }
 
         @Override public void putLink(KnowledgeSnapshotId id, TraceabilityLink link) { throw new UnsupportedOperationException(); }

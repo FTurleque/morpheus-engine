@@ -3,12 +3,15 @@ package com.morpheus.store.memory;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
+import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
+import com.morpheus.domain.traceability.TraceabilityEntityKind;
 import com.morpheus.domain.traceability.TraceabilityEntityRef;
 import com.morpheus.domain.traceability.TraceabilityLink;
 import com.morpheus.domain.traceability.TraceabilityLinkId;
 import com.morpheus.domain.traceability.TraceabilityRelationType;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -17,6 +20,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 /** Reference in-memory adapter for snapshot-scoped traceability persistence. */
 public final class MemoryTraceabilityStore implements TraceabilityStore {
@@ -99,6 +104,42 @@ public final class MemoryTraceabilityStore implements TraceabilityStore {
         return links(snapshotId).stream()
                 .filter(link -> link.target().equals(target))
                 .filter(link -> filter.isEmpty() || filter.contains(link.relationType()))
+                .sorted((left, right) -> left.id().compareTo(right.id()))
+                .toList();
+    }
+
+    @Override
+    public synchronized SortedSet<DomainIdentity> identitiesWithAnyLink(
+            KnowledgeSnapshotId snapshotId,
+            TraceabilityEntityKind kind) {
+        requireSnapshot(snapshotId);
+        Objects.requireNonNull(kind, "kind");
+        SortedSet<DomainIdentity> identities = new TreeSet<>();
+        for (TraceabilityLink link : links(snapshotId)) {
+            if (link.source().kind() == kind) {
+                identities.add(link.source().identity());
+            }
+            if (link.target().kind() == kind) {
+                identities.add(link.target().identity());
+            }
+        }
+        return Collections.unmodifiableSortedSet(identities);
+    }
+
+    @Override
+    public synchronized List<TraceabilityLink> linksBetweenKinds(
+            KnowledgeSnapshotId snapshotId,
+            Set<TraceabilityEntityKind> sourceKinds,
+            Set<TraceabilityRelationType> relationTypes,
+            Set<TraceabilityEntityKind> targetKinds) {
+        requireSnapshot(snapshotId);
+        Set<TraceabilityEntityKind> sources = Set.copyOf(Objects.requireNonNull(sourceKinds, "sourceKinds"));
+        Set<TraceabilityRelationType> relations = immutableFilter(relationTypes);
+        Set<TraceabilityEntityKind> targets = Set.copyOf(Objects.requireNonNull(targetKinds, "targetKinds"));
+        return links(snapshotId).stream()
+                .filter(link -> sources.isEmpty() || sources.contains(link.source().kind()))
+                .filter(link -> relations.isEmpty() || relations.contains(link.relationType()))
+                .filter(link -> targets.isEmpty() || targets.contains(link.target().kind()))
                 .sorted((left, right) -> left.id().compareTo(right.id()))
                 .toList();
     }

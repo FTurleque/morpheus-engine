@@ -58,6 +58,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -429,6 +430,22 @@ class ChangeOrchestrationStateCostTest {
 
         private CountingTraceabilityStore(TraceabilityStore delegate) {
             this.delegate = delegate;
+        }
+
+        @Override
+        public SortedSet<DomainIdentity> identitiesWithAnyLink(KnowledgeSnapshotId snapshotId, TraceabilityEntityKind kind) {
+            reads.incrementAndGet();
+            return delegate.identitiesWithAnyLink(snapshotId, kind);
+        }
+
+        @Override
+        public List<TraceabilityLink> linksBetweenKinds(
+                KnowledgeSnapshotId snapshotId,
+                Set<TraceabilityEntityKind> sourceKinds,
+                Set<TraceabilityRelationType> relationTypes,
+                Set<TraceabilityEntityKind> targetKinds) {
+            reads.incrementAndGet();
+            return delegate.linksBetweenKinds(snapshotId, sourceKinds, relationTypes, targetKinds);
         }
 
         @Override

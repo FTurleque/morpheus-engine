@@ -101,7 +101,10 @@ public final class ChangeCompletenessService {
         return content.changes().stream()
                 .filter(change -> change.id().equals(changeId))
                 .findFirst()
-                .map(change -> assessChange(snapshot, content, change, currentRequirementIdentities.get()));
+                .map(change -> {
+                    Set<DomainIdentity> current = currentRequirementIdentities.get();
+                    return assessChange(snapshot, content, change, affectedBy(snapshot, change, current));
+                });
     }
 
     private ChangeCompletenessReport assessPublished(KnowledgeSnapshotMetadata snapshot) {
@@ -110,10 +113,18 @@ public final class ChangeCompletenessService {
                         "published snapshot has no business-content projection: " + snapshot.id()));
 
         Set<DomainIdentity> currentRequirementIdentities = currentRequirementIdentities(snapshot);
+        Map<DomainIdentity, Set<DomainIdentity>> affectedByChange =
+                ChangeAffectedRequirements.byChange(traceabilityStore, snapshot.id());
 
         List<ChangeCompletenessAssessment> assessments = content.changes().stream()
                 .sorted(CHANGE_ORDER)
-                .map(change -> assessChange(snapshot, content, change, currentRequirementIdentities))
+                .map(change -> assessChange(
+                        snapshot,
+                        content,
+                        change,
+                        affectedByChange.getOrDefault(change.id().value(), Set.of()).stream()
+                                .filter(currentRequirementIdentities::contains)
+                                .collect(Collectors.toUnmodifiableSet())))
                 .toList();
         return new ChangeCompletenessReport(snapshot, assessments);
     }
@@ -126,23 +137,33 @@ public final class ChangeCompletenessService {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    private ChangeCompletenessAssessment assessChange(
+    /** The current requirements one change affects, from the links of that change alone. */
+    private Set<DomainIdentity> affectedBy(
             KnowledgeSnapshotMetadata snapshot,
-            SnapshotBusinessContent content,
             ChangeProposal change,
             Set<DomainIdentity> currentRequirementIdentities) {
-        TraceabilityEntityRef changeRef = new TraceabilityEntityRef(
-                TraceabilityEntityKind.CHANGE,
-                change.id().value());
-
-        Set<DomainIdentity> affectedRequirements = traceabilityStore
-                .outgoing(snapshot.id(), changeRef, Set.of(TraceabilityRelationType.AFFECTS))
+        return traceabilityStore
+                .outgoing(
+                        snapshot.id(),
+                        new TraceabilityEntityRef(TraceabilityEntityKind.CHANGE, change.id().value()),
+                        Set.of(TraceabilityRelationType.AFFECTS))
                 .stream()
                 .map(link -> link.target())
                 .filter(target -> target.kind() == TraceabilityEntityKind.REQUIREMENT)
                 .map(TraceabilityEntityRef::identity)
                 .filter(currentRequirementIdentities::contains)
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private ChangeCompletenessAssessment assessChange(
+            KnowledgeSnapshotMetadata snapshot,
+            SnapshotBusinessContent content,
+            ChangeProposal change,
+            Set<DomainIdentity> affectedRequirements) {
+        TraceabilityEntityRef changeRef = new TraceabilityEntityRef(
+                TraceabilityEntityKind.CHANGE,
+                change.id().value());
+
         int currentRequirementCount = affectedRequirements.size();
 
         List<Constraint> changeConstraints = content.constraints().stream()

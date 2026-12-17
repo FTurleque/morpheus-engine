@@ -145,6 +145,57 @@ class SqliteTraceabilityReadCostTest {
         }
     }
 
+    @Test
+    void theSetReadsPrepareTheSameStatementsWhateverTheNumberOfLinksAndOfEvidence() throws Exception {
+        Path database = tempDir.resolve("set-read-cost.db");
+        KnowledgeSnapshotId snapshot = snapshot(database);
+        Fan small = fan(SMALL, 1);
+        Fan large = fan(LARGE, 4);
+        try (SqliteTraceabilityStore writer = new SqliteTraceabilityStore(database)) {
+            writer.putLinks(snapshot, small.links());
+            writer.putLinks(snapshot, large.links());
+        }
+
+        Counted<List<TraceabilityLink>> kinds = counting(database, store -> store.linksBetweenKinds(
+                snapshot, Set.of(TraceabilityEntityKind.CHANGE), Set.of(TraceabilityRelationType.AFFECTS),
+                Set.of(TraceabilityEntityKind.REQUIREMENT)));
+        Counted<List<TraceabilityLink>> everything = counting(database,
+                store -> store.linksBetweenKinds(snapshot, Set.of(), Set.of(), Set.of()));
+        Counted<Set<DomainIdentity>> identities = counting(database,
+                store -> store.identitiesWithAnyLink(snapshot, TraceabilityEntityKind.REQUIREMENT));
+        Counted<List<TraceabilityLink>> onlyTheSmall = counting(database, store -> store.linksBetweenKinds(
+                snapshot, Set.of(TraceabilityEntityKind.CHANGE), Set.of(TraceabilityRelationType.AFFECTS),
+                Set.of(TraceabilityEntityKind.REQUIREMENT)));
+
+        assertEquals(SMALL + LARGE, kinds.result().size());
+        assertEquals(small.outgoing().size() + large.outgoing().size() + small.incoming().size()
+                + large.incoming().size(), everything.result().size());
+        assertEquals(SMALL + LARGE + SMALL + LARGE, identities.result().size());
+        assertEquals(STATEMENTS_OF_A_READ_THAT_RETURNS_LINKS, kinds.statements(),
+                "a read of links prepares the read of the links and the read of their evidence, nothing else");
+        assertEquals(STATEMENTS_OF_A_READ_THAT_RETURNS_LINKS, everything.statements());
+        assertEquals(1, identities.statements(), "the identities are one statement");
+        assertEquals(kinds.statements(), onlyTheSmall.statements());
+        assertEquals(0, kinds.changesMade() + everything.changesMade() + identities.changesMade(),
+                "a read writes nothing");
+    }
+
+    @Test
+    void anEmptySetReadPreparesTheReadAndTheCheckThatTheSnapshotExists() throws Exception {
+        Path database = tempDir.resolve("set-read-empty.db");
+        KnowledgeSnapshotId snapshot = snapshot(database);
+
+        Counted<List<TraceabilityLink>> links = counting(database,
+                store -> store.linksBetweenKinds(snapshot, Set.of(), Set.of(), Set.of()));
+        Counted<Set<DomainIdentity>> identities = counting(database,
+                store -> store.identitiesWithAnyLink(snapshot, TraceabilityEntityKind.REQUIREMENT));
+
+        assertEquals(List.of(), links.result());
+        assertEquals(2, links.statements());
+        assertEquals(Set.of(), identities.result());
+        assertEquals(2, identities.statements());
+    }
+
     private record Counted<T>(T result, int statements, long changesMade) {
     }
 

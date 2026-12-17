@@ -7,6 +7,7 @@ import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
+import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecification;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
@@ -18,6 +19,7 @@ import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.specification.SpecificationId;
+import com.morpheus.domain.traceability.TraceabilityEntityKind;
 import com.morpheus.domain.traceability.TraceabilityEntityRef;
 import com.morpheus.domain.traceability.TraceabilityLink;
 import com.morpheus.domain.traceability.TraceabilityLinkId;
@@ -36,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -232,6 +235,20 @@ class FailedPublishRecoveryContractTest {
     private record FailingTraceabilityStore(TraceabilityStore delegate) implements TraceabilityStore {
         private FailingTraceabilityStore {
             java.util.Objects.requireNonNull(delegate, "delegate");
+        }
+
+        @Override
+        public SortedSet<DomainIdentity> identitiesWithAnyLink(KnowledgeSnapshotId snapshotId, TraceabilityEntityKind kind) {
+            return delegate.identitiesWithAnyLink(snapshotId, kind);
+        }
+
+        @Override
+        public List<TraceabilityLink> linksBetweenKinds(
+                KnowledgeSnapshotId snapshotId,
+                Set<TraceabilityEntityKind> sourceKinds,
+                Set<TraceabilityRelationType> relationTypes,
+                Set<TraceabilityEntityKind> targetKinds) {
+            return delegate.linksBetweenKinds(snapshotId, sourceKinds, relationTypes, targetKinds);
         }
 
         @Override

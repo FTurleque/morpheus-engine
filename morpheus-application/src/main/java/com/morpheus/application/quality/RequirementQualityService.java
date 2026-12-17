@@ -6,6 +6,7 @@ import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.diagnostic.DiagnosticSeverity;
+import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -58,6 +59,8 @@ public final class RequirementQualityService {
                 .sorted(REQUIREMENT_ORDER)
                 .toList();
 
+        Set<DomainIdentity> linkedRequirements =
+                traceabilityStore.identitiesWithAnyLink(snapshot.id(), TraceabilityEntityKind.REQUIREMENT);
         int linked = 0;
         List<QualityFinding> findings = new ArrayList<>();
         for (RequirementVersionRecord record : currentRequirements) {
@@ -66,9 +69,7 @@ public final class RequirementQualityService {
                     TraceabilityEntityKind.REQUIREMENT,
                     requirement.id().value());
 
-            boolean hasOutgoing = !traceabilityStore.outgoing(snapshot.id(), subject, Set.of()).isEmpty();
-            boolean hasIncoming = !traceabilityStore.incoming(snapshot.id(), subject, Set.of()).isEmpty();
-            if (hasOutgoing || hasIncoming) {
+            if (linkedRequirements.contains(requirement.id().value())) {
                 linked++;
                 continue;
             }
