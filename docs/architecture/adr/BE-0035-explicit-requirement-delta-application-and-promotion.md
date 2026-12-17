@@ -99,7 +99,7 @@ Les conflits qui font rejeter un lot avant écriture sont notamment :
 
 Une dépendance à l'ordre des deltas est un conflit, rejeté plutôt qu'interprété. Les occurrences `PROPOSED` de
 l'ancien `ACTIVE` restent stockées et inchangées, de sorte que coexistent sans fuite dans
-`CurrentRequirementQueryService` :
+la lecture `CURRENT` (`VersionedRequirementStore.currentRequirement`) :
 
 ```text
 ACTIVE CURRENT baseline
@@ -121,8 +121,7 @@ conservent la provenance et l'evidence du delta, les occurrences inchangées la 
 projection candidate. Un journal générique durable de décisions ou d'actions se décide séparément.
 
 L'activation est exclusivement celle d'ADR-0143, `SnapshotLifecycleService.activate(candidateSnapshotId)`. Avant
-activation, `CurrentRequirementQueryService` lit l'ancien `ACTIVE` et l'ancien `CURRENT` ; après activation atomique, il
-lit le nouveau.
+activation, la lecture `CURRENT` rend l'ancien `ACTIVE` et l'ancien `CURRENT` ; après activation atomique, le nouveau.
 
 Les tables réutilisées de la persistance versionnée des requirements (ADR-0141) sont :
 

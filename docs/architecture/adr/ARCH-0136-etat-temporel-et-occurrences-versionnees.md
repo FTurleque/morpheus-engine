@@ -71,8 +71,8 @@ métier : une réingestion n'impose pas intrinsèquement une nouvelle version (A
 complète officielle est un choix applicatif, non une identité entre `KnowledgeSnapshot` et `SpecificationVersion` ;
 d'autres orchestrations peuvent réutiliser explicitement une version.
 
-`com.morpheus.application.temporal.TemporalProjection<T>` fournit `all()`, `current()`, `proposed()`, `historical()`,
-`byState(state)`, `forEntity(identity)` et `currentFor(identity)`.
+La vue d'un état est tenue par le port : `VersionedRequirementStore` filtre sur `temporal_state = 'CURRENT'` (SQL
+`LIST_CURRENT_SQL`, filtre du store mémoire), sans projection générique intermédiaire.
 
 ```text
 snapshot/reingestion A -> EntityVersionId A -> SpecificationVersionId V1
@@ -105,8 +105,8 @@ same DomainIdentity
    `KnowledgeSnapshot` ; créer ou réutiliser une version relève d'une politique explicite.
    `ProjectSnapshotImportService.publishFull()` (ADR-0144) crée par tentative une version à séquence locale unique,
    gardée par un candidat `FAILED` (une reprise prend la suivante), de prédécesseur la version `ACTIVE` précédente.
-5. **Vue courante** : `current()` et `currentFor` de `TemporalProjection<T>` filtrent sur `TemporalState == CURRENT`
-   seul ; deux `CURRENT` d'une identité sont rejetés, plusieurs `PROPOSED` admis. `get_current_specification`
+5. **Vue courante** : `VersionedRequirementStore.listCurrentRequirementVersions` et `currentRequirement` filtrent sur
+   `TemporalState == CURRENT` seul ; deux `CURRENT` d'une identité sont rejetés, plusieurs `PROPOSED` admis. `get_current_specification`
    n'incorpore aucun delta actif ; `preview_specification_after(changeId)` se déclare simulation.
 6. **Concurrence** : des changements actifs ne sont ni supposés compatibles ni fusionnés ; chacun garde identité,
    base, spécifications affectées, dépendances, conflits. Archives et éléments supersédés restent interrogeables.
@@ -177,14 +177,10 @@ same DomainIdentity
 - `morpheus-domain/src/test/java/com/morpheus/domain/version/TemporalVersioningTest.java` : trois états temporels
   seulement, `EntityVersionId` distinct de la `DomainIdentity`, plusieurs occurrences par identité, `sequence`
   positive, prédécesseur différent de la version.
-- `morpheus-application/src/test/java/com/morpheus/application/temporal/TemporalProjectionTest.java`
-  (`currentViewNeverIncludesProposedOrHistoricalContent` notamment) : la vue courante exclut `PROPOSED` et
-  `HISTORICAL`, propositions concurrentes conservées, deux `CURRENT` rejetés, réutilisation explicite d'une
-  `SpecificationVersionId` par une réingestion.
 - `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/VersionedRequirementPersistenceTest.java` :
   la requête courante ne lit que le snapshot actif et l'état temporel `CURRENT`, en mémoire et en SQLite, et la
   séparation courant/proposé survit à la réouverture SQLite.
-- Constructeur compact de `SpecificationVersion` et `TemporalProjection` : rejets à la construction.
+- Constructeur compact de `SpecificationVersion` : rejets à la construction.
 - Revue : orthogonalité des dimensions, aucun record du modèle normalisé ne porte `TemporalState`, absence de fusion
   silencieuse de changements concurrents, conservation du statut provider dans la provenance.
 

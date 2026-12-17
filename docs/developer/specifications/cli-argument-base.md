@@ -48,10 +48,9 @@ ce qui refuse une sous-commande qui en garde sa propre copie.
 - **Codes de sortie** (`CliExitCode`) : `SUCCESS` 0, `USAGE` 2, `NOT_FOUND` 3, `STATE_ERROR` 4, `IO_ERROR` 5,
   `INTERNAL_ERROR` 10.
 - **Cadre d'exécution** (`CliCommandRun`) : `CliFailure` → son propre code ; `IllegalArgumentException` → `USAGE` ;
-  `KnowledgeStoreException`, `IllegalStateException` ou l'un des sept refus de l'application qui ne sont ni l'un ni
+  `KnowledgeStoreException`, `IllegalStateException` ou l'un des six refus de l'application qui ne sont ni l'un ni
   l'autre (`PolicyConflictException`, `SyncStateConflictException`, `PublishedHistoryException`,
-  `IdentityCollisionException`, `IdentityContinuityException`, `SnapshotValidationException`,
-  `RequirementDeltaApplicationException`) → `STATE_ERROR` ; autre `RuntimeException` → `INTERNAL_ERROR`,
+  `IdentityCollisionException`, `IdentityContinuityException`, `SnapshotValidationException`) → `STATE_ERROR` ; autre `RuntimeException` → `INTERNAL_ERROR`,
   compté sur le recorder du processus sous `cli-internal-error` (R8). Cette classification est écrite une fois, dans
   `CliCommandRun.refuse` : `run` et le dernier `catch (RuntimeException)` des familles qui gardent leurs refus nommés
   (`acceptance-criteria`, `augmented-context`, `composition`, `constraints evaluate`, `lifecycle`,

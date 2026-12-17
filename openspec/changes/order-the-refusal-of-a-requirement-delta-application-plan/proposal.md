@@ -32,7 +32,7 @@ Aucune : la classe n'a aucun appelant de production (AUD-QUA-27), donc aucun com
 
 ## Périmètre et exclusions
 
-**Inclus :** `validateEntityVersionIds` de `RequirementDeltaApplicationService` (`com.morpheus.application.delta`) et
+**Inclus :** `validateEntityVersionIds` de `RequirementDeltaApplicationService` (`com.morpheus.application.delta` (ancien nom)) et
 son test.
 
 **Exclus :** la décision de garder ou supprimer la classe (AUD-QUA-27, change
@@ -53,7 +53,7 @@ Aucun acteur externe : la classe n'est servie par aucune surface.
 
 ## Impact
 
-`morpheus-application` (`com.morpheus.application.delta`) et `RequirementDeltaApplicationServiceTest`. Aucun ADR, aucune
+`morpheus-application` (`com.morpheus.application.delta` (ancien nom)) et `RequirementDeltaApplicationServiceTest`. Aucun ADR, aucune
 surface, aucun test d'architecture.
 
 ## Questions ouvertes

@@ -12,9 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -41,19 +39,6 @@ class IntermediateSymlinkBoundaryTest {
         assertTrue(result.inventory().isEmpty());
         assertTrue(result.failures().stream().anyMatch(failure ->
                 failure.message().contains("symbolic link") || failure.message().contains("outside the workspace")));
-    }
-
-    @Test
-    void watcherRejectsRootWhoseIntermediateComponentEscapesWorkspace() throws Exception {
-        Path workspace = Files.createDirectory(temp.resolve("watch-workspace"));
-        Path outside = Files.createDirectories(temp.resolve("watch-outside/nested"));
-        Path link = workspace.resolve("link");
-        assumeTrue(createSymlink(link, outside.getParent()), "symbolic links cannot be created in this environment");
-
-        IOException failure = assertThrows(IOException.class,
-                () -> new LocalSourceWatcher(workspace, List.of(Path.of("link/nested")),
-                        SourceScanPolicy.safeDefaults(), OperationalRecorder.noop()));
-        assertEquals("source path crosses a symbolic link inside the workspace", failure.getMessage());
     }
 
     private boolean createSymlink(Path link, Path target) {

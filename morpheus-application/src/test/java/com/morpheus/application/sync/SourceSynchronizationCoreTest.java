@@ -301,18 +301,6 @@ class SourceSynchronizationCoreTest {
         assertEquals(List.of("a.md", "b.md"), policy.affectedPaths(signals).stream().map(SourcePath::toString).toList());
     }
 
-    @Test
-    void localWatcherEmitsRescanSignalForExistingNestedDirectory() throws Exception {
-        Path watched = Files.createDirectories(tempDir.resolve("specs/nested"));
-        try (LocalSourceWatcher watcher = new LocalSourceWatcher(
-                tempDir, List.of(Path.of("specs")), SourceScanPolicy.safeDefaults(), OperationalRecorder.noop())) {
-            Files.writeString(watched.resolve("created.md"), "content");
-            List<SourceWatchSignal> signals = watcher.poll(Duration.ofSeconds(5));
-            assertTrue(signals.stream().anyMatch(signal ->
-                    signal.path().map(SourcePath::toString).orElse("").equals("specs/nested/created.md")));
-        }
-    }
-
     private long count(SourceInventoryDiff diff, SourceInventoryDiff.ChangeKind kind) {
         return diff.changes().stream().filter(change -> change.kind() == kind).count();
     }

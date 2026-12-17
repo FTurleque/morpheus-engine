@@ -142,6 +142,9 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0170](SEC-0170-the-remote-server-bounds-a-connection-before-and-after-its-request.md) | La façade remote borne une connexion avant sa requête et pendant sa réponse | **Acceptée** |
 | [ADR-0171](SEC-0171-l-api-locale-ne-sert-que-le-compte-qui-la-lance.md) | L'API locale ne sert que le compte qui la lance : une capacité par processus, publiée dans un fichier privé | **Acceptée** |
 | [ADR-0172](SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md) | Le journal d'accès distant garde les écritures dans une rétention que les lectures ne font pas tourner | **Acceptée** |
+| [ADR-0173](BE-0173-la-racine-d-un-workspace-est-le-chemin-fourni-par-l-appelant.md) | La racine d'un workspace est le chemin fourni par l'appelant, sans découverte | **Proposée** |
+| [ADR-0174](DATA-0174-detection-de-changement-des-sources-sans-watcher.md) | Détecter les changements de source par inventaire SHA-256, reconstruire en entier en cas de doute | **Proposée** |
+| [ADR-0175](DATA-0175-historique-publie-lecture-comparaison-et-publication-complete-seule.md) | Historique publié : lecture et comparaison, la baseline ne change que par publication complète et activation | **Proposée** |
 
 Les preuves de qualification de chaque jalon sont dans [`../../project/validation/`](../../project/validation/README.md).
 

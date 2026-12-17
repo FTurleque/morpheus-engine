@@ -22,7 +22,7 @@ Sans objet : aucune exigence de capacité (`skip_specs: true`). La règle servie
 
 ## Composants et frontières
 
-Sans objet : une méthode privée de `com.morpheus.application.delta`.
+Sans objet : une méthode privée de `com.morpheus.application.delta` (ancien nom).
 
 ## Modèle de domaine et invariants
 

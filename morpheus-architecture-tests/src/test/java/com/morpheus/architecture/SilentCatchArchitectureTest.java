@@ -61,8 +61,6 @@ class SilentCatchArchitectureTest {
                     "closing the request body after a read that already timed out or failed; that failure is raised")),
             Map.entry("UpdateManifestFetcher.java#IOException", new Explained(1,
                     "closing the manifest stream after a timeout or an interruption that is raised just after")),
-            Map.entry("LocalSourceWatcher.java#IOException", new Explained(1,
-                    "closing the watch service when the constructor fails; the constructor's failure propagates")),
             Map.entry("SqliteServerMaintenance.java#IOException", new Explained(1,
                     "closing the lease channel when acquiring the server lease failed; that failure propagates")),
             Map.entry("LocalApiCapabilityFile.java#IOException", new Explained(1,

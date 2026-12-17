@@ -1,6 +1,5 @@
 package com.morpheus.cli.command;
 
-import com.morpheus.application.delta.RequirementDeltaApplicationException;
 import com.morpheus.application.foundation.FailureText;
 import com.morpheus.application.history.PublishedHistoryException;
 import com.morpheus.application.identity.IdentityCollisionException;
@@ -133,8 +132,7 @@ public final class CliCommandRun {
                 || failure instanceof PublishedHistoryException
                 || failure instanceof IdentityCollisionException
                 || failure instanceof IdentityContinuityException
-                || failure instanceof SnapshotValidationException
-                || failure instanceof RequirementDeltaApplicationException;
+                || failure instanceof SnapshotValidationException;
     }
 
     private static int internalError(

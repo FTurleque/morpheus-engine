@@ -192,7 +192,7 @@ taille d'un fichier     64 MiB
 volume agrégé           2 GiB
 ```
 
-Le dépassement produit un `SourceInventoryScanResult` incomplet ; la synchronisation ne publie pas cette observation comme nouvelle baseline. Le compteur de répertoires empêche également une arborescence composée de très nombreux répertoires vides de contourner le budget. `LocalSourceWatcher` applique désormais les mêmes limites de profondeur et de répertoires pendant l’enregistrement récursif et n’utilise plus de matérialisation non bornée de l’arbre. Les budgets provider plus fins continuent ensuite de s'appliquer à l'ingestion métier.
+Le dépassement produit un `SourceInventoryScanResult` incomplet ; la synchronisation ne publie pas cette observation comme nouvelle baseline. Le compteur de répertoires empêche également une arborescence composée de très nombreux répertoires vides de contourner le budget. Les budgets provider plus fins continuent ensuite de s'appliquer à l'ingestion métier.
 
 ## TLS
 

@@ -85,8 +85,7 @@ garde le refus de `http:` avant toute I/O, la borne de taille, le délai et l'an
 
 L'accès fichier, l'environnement du processus, les flux standard, l'horloge murale et la réflexion ne sont atteints
 que par les classes que nomme la table « Classes nommées » de la section *Compliance and Enforcement*, avec la famille
-et le sort de chacune. Toutes restent ; `LocalSourceWatcher`, `ProjectDiscoveryService` et `WorkspaceRootResolver`
-restent tant que la classe existe. Pour l'horloge, `java.time.Clock` est le port.
+et le sort de chacune. Toutes restent. Pour l'horloge, `java.time.Clock` est le port.
 
 - Une liste est exactement l'ensemble des classes qui atteignent la famille : elle rétrécit, et un nom ajouté exige un
   ADR consolidé qui remplace celui-ci.
@@ -167,9 +166,6 @@ Ce qu'un transport tient de `SqliteOperationRuntime` et `SqliteServerMaintenance
 | `security.ExternalJarIntegrity` | fichier | reste |
 | `security.PeerLaunchSettingsResolver` | fichier, environnement | reste |
 | `operability.RotatingOperationalLogFile` | fichier, flux standard | reste |
-| `sync.LocalSourceWatcher` | fichier | reste tant que la classe existe |
-| `discovery.ProjectDiscoveryService` | fichier | reste tant que la classe existe |
-| `discovery.WorkspaceRootResolver` | fichier | reste tant que la classe existe |
 | `operability.LocalOperationalRuntime` | environnement | reste |
 | `operability.SensitiveValueRedactor` | environnement | reste |
 | `product.ProductMetadata` | environnement | reste |

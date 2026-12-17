@@ -1,6 +1,5 @@
 package com.morpheus.cli.command;
 
-import com.morpheus.application.delta.RequirementDeltaApplicationException;
 import com.morpheus.application.history.PublishedHistoryException;
 import com.morpheus.application.identity.IdentityCollisionException;
 import com.morpheus.application.identity.IdentityContinuityException;
@@ -110,8 +109,7 @@ class CliInternalErrorCountTest {
                 new PublishedHistoryException("published history is unreadable"),
                 new IdentityCollisionException("identity collision"),
                 new IdentityContinuityException("identity continuity"),
-                new SnapshotValidationException("snapshot is invalid", new IllegalStateException("cause")),
-                new RequirementDeltaApplicationException("delta cannot be applied"));
+                new SnapshotValidationException("snapshot is invalid", new IllegalStateException("cause")));
 
         for (RuntimeException refusal : refusals) {
             Outcome outcome = run(recorder, refusal);

@@ -10,7 +10,6 @@ aucun contenu à travers un lien symbolique ni hors de l'espace. La capacité fi
 d'une validation pendant un scan, et combien de requêtes de frontière il consacre à chaque entrée.
 
 - **Acteurs** : `LocalSourceInventoryScanner`, `ScanWorkspaceBoundary` (une instance par scan),
-  `WorkspacePathBoundary` (contrôle sans mémoire, utilisé par le watcher), `LocalSourceWatcher`,
   `WorkspaceBoundaryEscapeException`.
 - **Inclus** : le refus `WORKSPACE_BOUNDARY_ESCAPED`, le coût en requêtes avant lecture, la revalidation après
   empreinte, le remplacement d'un segment par un lien pendant le scan, la durée de vie de ce que le scan retient.
@@ -25,7 +24,7 @@ d'une validation pendant un scan, et combien de requêtes de frontière il consa
 | R2 | The boundary work of a scan SHALL resolve each directory once and link-test every segment before each read | pas de résolution par fichier ; avant chaque lecture, un test de lien par segment, jamais répondu de mémoire (ADR-0157) | `[EXIGENCE]` |
 | R3 | A segment replaced by a link during a scan MUST still be refused before the file enters the inventory | la validation après empreinte interroge le système de fichiers à cet instant, pour chaque segment | `[EXIGENCE]` |
 | R4 | No content SHALL be read through a link once a validated segment has become one | un ancêtre validé puis remplacé par un lien, ou une racine remplacée, est refusé avant la lecture suivante (ADR-0157) | `[EXIGENCE]` |
-| R5 | What a scan remembers MUST NOT outlive that scan nor reach the watcher | les répertoires validés sont oubliés à la fin du scan ; le watcher interroge le système de fichiers à chaque appel | `[EXIGENCE]` |
+| R5 | What a scan remembers MUST NOT outlive that scan | les répertoires validés sont oubliés à la fin du scan | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -34,8 +33,6 @@ d'une validation pendant un scan, et combien de requêtes de frontière il consa
 - `[EXISTANT VÉRIFIÉ]` `ScanWorkspaceBoundary` garde l'ensemble `validatedDirectories` et la racine physique
   `physicalWorkspace`. `enterSourceRoot()` vide l'ensemble au début de chaque racine de sources ; l'instance est créée
   par `scanInternal` pour un seul scan et n'est jamais réutilisée (R5).
-- `[EXISTANT VÉRIFIÉ]` `WorkspacePathBoundary.requireContained` crée une nouvelle `ScanWorkspaceBoundary` à chaque
-  appel : le watcher ne dispose d'aucune mémoire, et chaque contrôle fait la marche complète (R5).
 
 ### Avant une lecture (R1, R2, R4)
 
@@ -159,13 +156,12 @@ sequenceDiagram
 | R2 | Deepening a tree adds one link test per segment and no resolution per file | organigramme | idem | `ScanWorkspaceBoundaryTest#deepeningATreeAddsOneResolutionPerDirectoryAndOneLinkTestPerSegmentAboveEachEntry` |
 | R2 | A directory is resolved once per scan | organigramme | idem | `ScanWorkspaceBoundaryTest#aFileIsResolvedOnceAndOnlyLinkTestedAboveWhateverNumberOfFilesItsDirectoryHolds` |
 | R2 | The source root still takes the full walk | organigramme | idem | `ScanWorkspaceBoundaryTest#theSourceRootTakesTheFullWalkBeforeAnyEntryIsVisited` |
-| R2 | The proof holds no duration | — | idem | `ScanWorkspaceBoundaryTest` : assertions sur `boundaryQueriesOfLastScan()` ; aucune horloge (seul `Duration.ofMillis(250)` règle l'attente du watcher) |
+| R2 | The proof holds no duration | — | idem | `ScanWorkspaceBoundaryTest` : assertions sur `boundaryQueriesOfLastScan()` ; aucune horloge |
 | R3 | An ancestor is replaced while a file is being fingerprinted | séquence | idem | `ScanWorkspaceBoundaryTest#anAncestorReplacedByALinkInsideTheWorkspaceWhileAFileIsReadIsRefused`, `#anAncestorReplacedByALinkOutsideTheWorkspaceWhileAFileIsReadIsRefused` (Linux seulement) ; revalidation complète : `#theRevalidationAfterFingerprintingStaysAWalkOfTheWholePath` |
 | R3 | The file itself is replaced by a link | séquence | idem | `LocalSourceInventorySecurityTest#replacementBySymbolicLinkDuringScanProducesNoInventoryWhenLinksAreSupported` |
 | R4 | A validated ancestor becomes a link resolving inside the workspace | organigramme, séquence | idem | `ScanWorkspaceBoundaryTest#aValidatedAncestorReplacedByALinkInsideTheWorkspaceIsRefusedBeforeTheNextEntryIsRead`, `#anAncestorReplacedByALinkInsideTheWorkspaceLeavesEveryOtherFileOfTheScanUnread` (Linux seulement) |
 | R4 | The workspace root becomes a link during a scan | organigramme | idem | `ScanWorkspaceBoundaryTest#aWorkspaceRootReplacedByALinkDuringAScanIsRefusedBeforeTheNextEntryIsRead` |
 | R5 | A second scan validates again | — | idem | `ScanWorkspaceBoundaryTest#aDirectoryReplacedByALinkBetweenTwoScansOfTheSameScannerIsRefusedByTheSecond` |
-| R5 | A watcher event is checked afresh | — | idem | `ScanWorkspaceBoundaryTest#theWatcherChecksADirectoryItAlreadyCheckedAgainWhenAnEventArrives` ; racine du watcher : `IntermediateSymlinkBoundaryTest#watcherRejectsRootWhoseIntermediateComponentEscapesWorkspace` |
 
 ## Sources
 

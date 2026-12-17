@@ -3,17 +3,12 @@ package com.morpheus.domain;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleIdempotencyKey;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleMutationId;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleRevision;
-import com.morpheus.domain.provider.ProviderCapabilitySet;
-import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.reference.ExternalReferenceId;
 import com.morpheus.domain.requirement.RequirementDeltaId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.source.SourceLocator;
-import com.morpheus.domain.source.SpecificationSource;
 import com.morpheus.domain.version.SpecificationVersionId;
 import org.junit.jupiter.api.Test;
-
-import java.util.Optional;
 
 import static com.morpheus.domain.OrderingAssertions.assertStrictlyOrdered;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,16 +41,5 @@ class DomainValueOrderingTest {
     void aSourceLocatorOrdersBySchemeThenValue() {
         assertStrictlyOrdered(new SourceLocator("file", "z"), new SourceLocator("https", "a"));
         assertStrictlyOrdered(new SourceLocator("file", "a"), new SourceLocator("file", "b"));
-    }
-
-    @Test
-    void aSpecificationSourceOrdersByProviderThenLocator() {
-        assertStrictlyOrdered(source("markdown", "z"), source("openspec", "a"));
-        assertStrictlyOrdered(source("openspec", "a"), source("openspec", "b"));
-    }
-
-    private static SpecificationSource source(String provider, String locator) {
-        return new SpecificationSource(new ProviderId(provider), SourceLocator.file(locator),
-                Optional.empty(), Optional.empty(), ProviderCapabilitySet.of());
     }
 }

@@ -11,8 +11,9 @@ teste : elle est sûre tant qu'une garde tient, et à une garde relâchée de ne
 
 - **Acteurs** : auteur d'un service applicatif ou d'une passerelle ; relecteur ; les passerelles MCP MINOS et NEXUS ; le
   scanneur d'inventaire de sources.
-- **Inclus** : `SourceScanPolicy`, `LocalSourceInventoryScanner`, `MinosMcpCodeGateway`, `NexusMcpContextGateway`, deux
-  portes d'architecture (`UnreachableSecurityBranchArchitectureTest`, `UnreferencedPublicMethodArchitectureTest`).
+- **Inclus** : `SourceScanPolicy`, `LocalSourceInventoryScanner`, `MinosMcpCodeGateway`, `NexusMcpContextGateway`, trois
+  portes d'architecture (`UnreachableSecurityBranchArchitectureTest`, `UnreferencedPublicMethodArchitectureTest`,
+  `UnreferencedPublicTypeArchitectureTest`).
 - **Exclus** : l'API publiée du SDK de plugins ; le refus de lire à travers un lien dans la lecture de contenu
   (ADR `SEC-0157`).
 
@@ -23,6 +24,7 @@ teste : elle est sûre tant qu'une garde tient, et à une garde relâchée de ne
 | R1 | A source scan SHALL never follow symbolic links, and no parameter SHALL offer to | aucun réglage de parcours de liens dans `SourceScanPolicy` ; le scanneur refuse sans condition une racine, un répertoire ou un fichier symboliques | `[EXIGENCE]` |
 | R2 | An MCP peer SHALL be launched from the verified copy of its JAR or not at all | les passerelles lancent la copie vérifiée et ne portent aucun chemin qui nomme le JAR d'origine | `[EXIGENCE]` |
 | R3 | A public method of a product module SHALL be referenced or excused by name | toute méthode publique d'un module du produit est appelée, redéfinit un supertype, ou figure sur une liste avec sa raison ; le SDK publié est hors règle ; sinon le build échoue | `[EXIGENCE]` |
+| R4 | A public type of a product module SHALL have a production caller or a written reason | tout type public de premier rang d'un module du produit est nommé par une autre source principale, déclaré par un fichier de service d'un module de production, ou listé avec sa raison ; les tests ne comptent pas ; l'outillage de vérification et le SDK publié sont hors règle | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -54,12 +56,29 @@ ailleurs » quand son nom apparaît plus souvent qu'il n'est déclaré ; un `@Ov
 jugés. `PUBLIC_AND_NAMED_NOWHERE_ELSE` (table `fichier#méthode` vers raison) est vide. L'exécution compte plus de 300
 méthodes examinées, sinon elle échoue.
 
+### Aucun type public sans appelant de production (R4)
+
+`[EXISTANT VÉRIFIÉ]`
+[`UnreferencedPublicTypeArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/UnreferencedPublicTypeArchitectureTest.java)
+lit les sources de tous les modules `morpheus-*` et les fichiers `META-INF/services`, blanchit chaînes et commentaires,
+puis compte l'identifiant d'un type public de premier rang dans les **autres** sources principales (`src/main/java`) :
+un test ne vaut pas appelant. Un type est accepté quand une autre source principale le nomme, quand un fichier de
+service d'un module jugé le déclare, ou quand `PUBLIC_AND_NAMED_NOWHERE_ELSE` (table de faits, qualifié vers raison)
+le liste. Les sept modules de `NOT_JUDGED` (SDK, testkit, plugin de référence, store mémoire, provider synthétique, tests
+d'architecture, rapport de couverture) ne sont pas jugés, chacun avec sa raison, mais leurs sources comptent comme
+appelants. Une entrée sans raison, pour un type qui a un appelant ou qui n'existe plus, échoue ; l'exécution examine au
+moins 400 types, sinon elle échoue. Une classe de niveau imbriqué ou privée au paquet n'est pas jugée.
+
+La table ne porte qu'une entrée : `ExternalTraceabilityLinkFactory`, dont DATA-0142 point 4 fixe la règle
+(un lien vers une référence externe n'est jamais créé sans résolution) et qu'aucun chemin livré n'appelle encore ; la
+retirer ne laisserait aucune classe pour tenir ce point.
+
 ## Diagrammes
 
 ### Que garantit chaque porte, et à quel niveau ?
 
-Existant vérifié. Il répond à R1, R2 et R3 : deux portes textuelles ciblées sur la sécurité, une porte par nom sur toute la
-surface publique.
+Existant vérifié. Il répond à R1, R2, R3 et R4 : deux portes textuelles ciblées sur la sécurité, une porte par nom sur toute la
+surface publique des méthodes et une sur celle des types.
 
 ```mermaid
 flowchart TD
@@ -70,9 +89,13 @@ flowchart TD
     subgraph pub["UnreferencedPublicMethodArchitectureTest (noms)"]
         C["méthode publique d'un module jugé :<br/>nom plus fréquent que ses déclarations,<br/>ou @Override, ou entrée de liste avec raison (R3)"]
     end
+    subgraph typ["UnreferencedPublicTypeArchitectureTest (noms, sources principales seules)"]
+        T["type public de premier rang d'un module jugé :<br/>nommé par une autre source principale,<br/>ou fichier de service, ou entrée de table avec raison (R4)"]
+    end
     A --> OK["build"]
     B --> OK
     C --> OK
+    T --> OK
 ```
 
 ### Comment le lancement d'un pair MCP se décide-t-il ?
@@ -115,6 +138,12 @@ flowchart TD
 - **Preuve manquante : « The misleading peer environment is gone ».** Aucun test ne fige l'absence de `processEnvironment` dans
   `MinosIntegrationSettings`. Une recherche des sources (2026-11-04) ne la trouve nulle part ; la porte R3 ne la verrait revenir
   que si elle n'était référencée nulle part.
+- **La porte des types compte aussi des noms (R4).** Un type mort dont le nom est repris par un type vivant d'un autre
+  paquet, ou cité dans le code d'une classe elle-même sans appelant, n'est pas vu ; une classe retirée peut en laisser
+  d'autres sans appelant, que la porte nomme alors à l'exécution suivante (les dix classes du relevé du 2026-11-17 sont
+  parties sans qu'aucune autre ne s'y ajoute).
+- **Le dernier type listé (R4).** `ExternalTraceabilityLinkFactory` reste sur la table de faits tant qu'aucune
+  surface ne crée de lien vers une référence externe ; supprimer la classe est une décision à prendre avec DATA-0142.
 - `[DÉCISION]` Un mécanisme voisin existe pour la lecture de contenu à travers un lien : ADR `SEC-0157`
   ([registre](../../architecture/adr/SEC-0157-aucun-contenu-n-est-lu-a-travers-un-lien-ni-hors-de-l-espace-de-travail.md)).
 - `[EXISTANT VÉRIFIÉ]` `SourceScanPolicySymlinkTest` a été supprimé avec le paramètre qu'il testait (tâche 3.1 du changement
@@ -133,9 +162,16 @@ flowchart TD
 | R3 | The plugin SDK is not judged by MORPHEUS's own calls | porte par noms | idem | **preuve manquante** dédiée (voir Écarts) |
 | R3 | An excuse without a reason, or for a method that is called, fails | porte par noms | idem | **preuve manquante** (liste vide) |
 | R3 | The misleading peer environment is gone | — | idem | **preuve manquante** dédiée |
+| R4 | A type named only by its tests fails the build | porte par noms (types) | `give-every-public-type-of-the-product-a-production-caller` | `UnreferencedPublicTypeArchitectureTest#aTypeNamedOnlyByItsTestsIsReportedAndAProductionCallerClearsIt`, `#aTypeNamedOnlyByItsOwnFileIsReported`, `#aMentionInACommentInDocumentationOrInAStringIsNotAReference` |
+| R4 | A type loaded through a service registration is not reported | porte par noms (types) | idem | `UnreferencedPublicTypeArchitectureTest#aTypeDeclaredByAServiceRegistrationIsNotReported`, `#aServiceRegistrationOfANonJudgedModuleDoesNotVouchForAJudgedType` |
+| R4 | Verification tooling and the plugin SDK are not judged | porte par noms (types) | idem | `UnreferencedPublicTypeArchitectureTest#verificationToolingAndThePluginSdkAreNotJudgedButTheirSourcesStillCallJudgedTypes` |
+| R4 | An excuse without a reason, or for a type that has a caller, fails | porte par noms (types) | idem | `UnreferencedPublicTypeArchitectureTest#anExcuseWithoutAReasonOrForATypeThatHasACallerOrNoLongerExistsFails`, `#aScanThatExaminesTooFewTypesFailsInsteadOfPassingOnNothing` |
+| R4 | No type of the audit remains without a production caller or a reason | porte par noms (types) | idem | `UnreferencedPublicTypeArchitectureTest#everyPublicTypeOfAProductModuleHasAProductionCallerOrSaysWhy` |
 
 ## Sources
 
+- Changement : `give-every-public-type-of-the-product-a-production-caller` (AUD-QUA-27, R4) ; ADR : `BE-0173`,
+  `DATA-0174` et `DATA-0175`, proposés pour remplacer les décisions que portaient les classes retirées.
 - Changement archivé : `2026-10-30-remove-unreachable-and-unreferenced-code` (tâches 1.2, 2.1, 2.2, 3.1 à 3.4 et revues du 2026-10-12 et 2026-10-13).
 - ADR : `SEC-0157` (lecture à travers un lien).
 - Règles du dépôt : [`.claude/rules/security.md`](../../../.claude/rules/security.md), section « Processus MCP externes » ; [`.claude/rules/code-style.md`](../../../.claude/rules/code-style.md), « Jamais de code mort ».

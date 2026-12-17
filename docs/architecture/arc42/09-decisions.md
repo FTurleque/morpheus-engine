@@ -70,11 +70,13 @@ Lecture, analyse, qualité, synchronisation et plateformes métier.
 |---|---|
 | Sélectionner les providers par capacités et non par type de source uniquement | [ADR-0011](../adr/BE-0011-provider-capability-negotiation.md) |
 | Résoudre la racine de workspace sans dépendance Git obligatoire | [ADR-0020](../adr/BE-0020-workspace-root-resolution.md) |
+| La racine d'un workspace est le chemin fourni par l'appelant, sans découverte | [ADR-0173](../adr/BE-0173-la-racine-d-un-workspace-est-le-chemin-fourni-par-l-appelant.md) |
 | Références externes : persistées par snapshot, résolues sur demande, observées sans mutation | [ADR-0142](../adr/DATA-0142-references-externes.md) |
 | Contrat de lecture provider unifié et résultats partiels explicites | [ADR-0028](../adr/BE-0028-unified-provider-read-contract.md) |
 | Contenu métier persisté par snapshot en tables typées | [ADR-0141](../adr/DATA-0141-contenu-metier-par-snapshot.md) |
 | Séparer explicitement application, promotion et activation des RequirementDelta | [ADR-0035](../adr/BE-0035-explicit-requirement-delta-application-and-promotion.md) |
 | Historique publié, comparaison de snapshots et rollback logique | [ADR-0036](../adr/DATA-0036-published-history-comparison-and-logical-rollback.md) |
+| Historique publié : lecture et comparaison, la baseline ne change que par publication complète et activation | [ADR-0175](../adr/DATA-0175-historique-publie-lecture-comparaison-et-publication-complete-seule.md) |
 | Persistance de traçabilité snapshot-scoped | [ADR-0038](../adr/DATA-0038-snapshot-scoped-traceability-persistence.md) |
 | Dérivation déterministe de la traçabilité depuis le modèle normalisé | [ADR-0039](../adr/BE-0039-deterministic-traceability-derivation.md) |
 | Traversée bornée et déterministe de la traçabilité | [ADR-0040](../adr/BE-0040-bounded-deterministic-traceability-traversal.md) |
@@ -91,6 +93,7 @@ Lecture, analyse, qualité, synchronisation et plateformes métier.
 | Vues compactes typées et JSON canonique | [ADR-0123](../adr/ARCH-0123-vues-compactes-et-json-canonique.md) |
 | Findings de qualité explicables et faits tri-état | [ADR-0124](../adr/ARCH-0124-qualite-findings-et-faits-tri-etat.md) |
 | Détecter les changements de source par inventaire SHA-256, reconstruire en entier en cas de doute | [ADR-0125](../adr/DATA-0125-detection-de-changement-des-sources.md) |
+| Détecter les changements de source par inventaire SHA-256, reconstruire en entier en cas de doute | [ADR-0174](../adr/DATA-0174-detection-de-changement-des-sources-sans-watcher.md) |
 | Publication complète d'un snapshot, en CLI comme en HTTP | [ADR-0144](../adr/DATA-0144-publication-complete-cli-et-http.md) |
 | Une page parle un seul vocabulaire, et un journal est conservé et lu par pages | [ADR-0151](../adr/BE-0151-pagination-des-collections-et-journaux.md) |
 

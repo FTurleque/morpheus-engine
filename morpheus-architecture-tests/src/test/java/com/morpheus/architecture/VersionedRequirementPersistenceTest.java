@@ -6,7 +6,6 @@ import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.VersionedRequirementStore;
-import com.morpheus.application.temporal.CurrentRequirementQueryService;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
@@ -120,8 +119,8 @@ class VersionedRequirementPersistenceTest {
             assertEquals(current, requirements.currentRequirement(snapshotId, logicalId.value()).orElseThrow());
             assertEquals(
                     current,
-                    new CurrentRequirementQueryService(snapshots, requirements)
-                            .current(projectId, logicalId.value())
+                    snapshots.activeSnapshot(projectId)
+                            .flatMap(active -> requirements.currentRequirement(active.id(), logicalId.value()))
                             .orElseThrow());
             assertTrue(requirements.listRequirementVersions(snapshotId).contains(proposed));
         }
@@ -229,8 +228,9 @@ class VersionedRequirementPersistenceTest {
         requirements.putRequirementVersion(activeProposed);
         requirements.putRequirementVersion(candidateCurrent);
 
-        CurrentRequirementQueryService query = new CurrentRequirementQueryService(snapshots, requirements);
-        assertEquals(activeCurrent, query.current(projectId, logicalId.value()).orElseThrow());
+        assertEquals(activeCurrent, snapshots.activeSnapshot(projectId)
+                .flatMap(active -> requirements.currentRequirement(active.id(), logicalId.value()))
+                .orElseThrow());
         assertTrue(requirements.listRequirementVersions(activeId).contains(activeProposed));
         assertTrue(requirements.listRequirementVersions(candidateId).contains(candidateCurrent));
     }
