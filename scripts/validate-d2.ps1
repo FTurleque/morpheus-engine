@@ -55,7 +55,7 @@ function Assert-ReactorVersion([string]$ExpectedVersion) {
     }
     $expectedPomPaths = @($expectedPomPaths | ForEach-Object { [IO.Path]::GetFullPath($_) } | Sort-Object -Unique)
 
-    # The POMs a checkout holds are the ones Git lists, so a copy of the repository under .claude/worktrees is not
+    # The POMs a checkout holds are the ones Git lists, so a copy of the repository under .claude/worktrees is not counted.
     $listed = @(git ls-files --cached --others --exclude-standard -- '*pom.xml')
     if ($LASTEXITCODE -ne 0) { throw 'D2 could not list the POMs of the checkout' }
     $poms = @($listed | Where-Object { (Split-Path -Leaf $_) -eq 'pom.xml' } |
