@@ -225,6 +225,13 @@ est son POM. Les familles que `AdapterSiblingArchitectureTest` juge sont déclar
 règles.
 > `AdapterSiblingArchitectureTest#theProviderSdkDependsOnNoAdapter`, `#noProviderSdkSourceNamesAnAdapterPackage`, `#everyDeclaredSubjectIsTheSubjectOfARuleAndNoOther`
 
+### Les modules qui compilent contre le SDK sont une liste exacte
+Le launcher (`morpheus-cli`) porte le SDK : il exécute la découverte, le probe et le worker (ADR-0173, qui remplace
+ADR-0129 §1). Les POM qui le déclarent en compilation sont exactement `MODULES_COMPILING_AGAINST_THE_SDK` de
+`ProviderPluginPlatformContractTest` ; `domain`, `application` et les providers intégrés n'y sont jamais, et aucun module
+n'embarque `morpheus-provider-reference`.
+> `ProviderPluginPlatformContractTest#theModulesThatCompileAgainstTheProviderSdkAreExactlyTheNamedOnes`
+
 ### `com.morpheus.mcp..` n'atteint ni une intégration ni le SDK ; `api` n'atteint le SDK que par des classes nommées
 Le serveur MCP ne dépend d'aucune classe de `com.morpheus.integration..` (un outil qui sollicite MINOS ou NEXUS passe par
 un port de l'application) ni de `com.morpheus.sdk..` : aucun outil model-facing n'atteint l'hôte de plugins qui lance des

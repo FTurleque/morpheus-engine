@@ -117,6 +117,7 @@ Serveur distant, données, journaux, budgets et gouvernance.
 | Le travail sur la base s'exécute sur un pool borné de threads plateforme | [ADR-0159](../adr/BE-0159-database-work-runs-on-a-bounded-pool-of-platform-threads.md) |
 | Le runtime opérationnel est une valeur que le lanceur remet ; le parallélisme JUnit en dépend | [ADR-0115](../adr/ARCH-0115-the-operational-runtime-is-a-value-the-launcher-hands-on.md) |
 | Un plugin provider est du code de confiance, sondé hors du processus MORPHEUS | [ADR-0129](../adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) |
+| Un plugin provider est du code de confiance, sondé hors du processus MORPHEUS ; le launcher porte le SDK | [ADR-0173](../adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) |
 | Aucun contenu de l'espace de travail n'est lu à travers un lien symbolique ni hors de sa frontière | [ADR-0157](../adr/SEC-0157-aucun-contenu-n-est-lu-a-travers-un-lien-ni-hors-de-l-espace-de-travail.md) |
 | Les releases Windows restent non signées tant qu'aucun certificat sans coût n'est accessible, et leur provenance est la somme SHA-256 et l'attestation | [ADR-0164](../adr/SEC-0164-les-releases-windows-restent-non-signees-tant-qu-aucun-certificat-sans-cout-n-est-accessible.md) |
 | Deux échelles de couverture sur une population commune, un seuil propre à chaque module tenu dans une bande sous sa mesure, et le crédit qu'un module emprunte à ses voisins | [ADR-0167](../adr/GEN-0167-deux-echelles-de-couverture-un-seuil-par-module-tenu-dans-une-bande-et-le-credit-emprunte.md) |

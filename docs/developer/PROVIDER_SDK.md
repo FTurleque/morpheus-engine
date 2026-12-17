@@ -2,7 +2,7 @@
 
 Statut : **M22 livré et intégré** — SDK API `1` ; ce document décrit le comportement actuel ; la preuve de qualification du jalon reste `docs/project/validation/VALIDATION_M22.md` (historique).
 
-MORPHEUS M22 permet de livrer un provider comme JAR externe sans modifier `morpheus-domain`, `morpheus-application` ni le launcher.
+MORPHEUS M22 permet de livrer un provider comme JAR externe sans modifier ni recompiler `morpheus-domain`, `morpheus-application` ni le launcher. Le launcher porte déjà le SDK (il exécute la découverte, le probe et le worker) ; `morpheus-domain`, `morpheus-application` et les providers intégrés n'en dépendent pas, et la liste des modules qui le compilent est tenue par `ProviderPluginPlatformContractTest`.
 
 ## Frontière d’architecture
 
@@ -384,4 +384,4 @@ Le reactor/architecture gate charge le JAR externe, exécute son probe puis son 
 
 Avant août, la qualification M22 est locale exact-head uniquement ; le workflow GitHub Actions n’est pas utilisé comme preuve.
 
-ADR : [`../architecture/adr/0090-provider-sdk-plugin-discovery-platform.md`](../architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md).
+ADR : [ADR-0129](../architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md), dont le remplaçant proposé est [ADR-0173](../architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md).

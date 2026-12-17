@@ -142,6 +142,7 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0170](SEC-0170-the-remote-server-bounds-a-connection-before-and-after-its-request.md) | La façade remote borne une connexion avant sa requête et pendant sa réponse | **Acceptée** |
 | [ADR-0171](SEC-0171-l-api-locale-ne-sert-que-le-compte-qui-la-lance.md) | L'API locale ne sert que le compte qui la lance : une capacité par processus, publiée dans un fichier privé | **Acceptée** |
 | [ADR-0172](SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md) | Le journal d'accès distant garde les écritures dans une rétention que les lectures ne font pas tourner | **Acceptée** |
+| [ADR-0173](SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) | Un plugin provider est du code de confiance, sondé hors du processus MORPHEUS ; le launcher porte le SDK | **Proposée** |
 
 Les preuves de qualification de chaque jalon sont dans [`../../project/validation/`](../../project/validation/README.md).
 

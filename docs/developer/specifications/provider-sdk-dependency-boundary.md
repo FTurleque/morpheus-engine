@@ -2,7 +2,8 @@
 
 Spec de référence : [`openspec/specs/provider-sdk-dependency-boundary/spec.md`](../../../openspec/specs/provider-sdk-dependency-boundary/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30` ; R4 à R6 ajoutées par le change
-`forbid-the-mcp-server-from-reaching-an-integration-or-the-plugin-host`, pas encore archivé.
+`forbid-the-mcp-server-from-reaching-an-integration-or-the-plugin-host` et R7 par
+`state-that-the-launcher-carries-the-provider-sdk`, pas encore archivés.
 
 ## Objet et périmètre
 
@@ -28,6 +29,7 @@ code.
 | R4 | Le serveur MCP NE DOIT dépendre d'aucune intégration MINOS ou NEXUS | aucune classe de `com.morpheus.mcp..` ne dépend de `com.morpheus.integration..`, même si le POM le permet | `[EXIGENCE]` |
 | R5 | Le serveur MCP NE DOIT dépendre d'aucune classe du SDK provider | aucune classe de `com.morpheus.mcp..` ne dépend de `com.morpheus.sdk..` | `[EXIGENCE]` |
 | R6 | L'adaptateur HTTP N'atteint le SDK provider que par des classes nommées | une liste exacte (table de faits) des classes de `com.morpheus.api..` qui atteignent le SDK, dans les deux sens | `[EXIGENCE]` |
+| R7 | Les modules qui compilent contre le SDK provider DOIVENT être exactement ceux que le build nomme | les POM qui déclarent `morpheus-provider-sdk` en compilation égalent une liste exacte, dont le launcher ; `domain`, `application` et les providers intégrés n'y sont jamais | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -77,6 +79,17 @@ atteint le SDK (`MorpheusProviderPluginApiService`, mesurée par ArchUnit). C'es
 `aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk` refuse une classe absente de la table et nomme la classe
 du SDK atteinte ; `everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk` refuse une entrée qui n'atteint plus le
 SDK ; `noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses` tient le jumeau textuel.
+
+### R7 : les modules qui compilent contre le SDK
+
+`[EXISTANT VÉRIFIÉ]` `ProviderPluginPlatformContractTest#theModulesThatCompileAgainstTheProviderSdkAreExactlyTheNamedOnes`
+lit les `<module>` du POM racine, puis le POM de chaque module, et compare ceux qui déclarent `morpheus-provider-sdk`
+sans portée ou en portée `compile` à `MODULES_COMPILING_AGAINST_THE_SDK` : `morpheus-api`, `morpheus-cli` (le launcher,
+qui exécute la découverte, le probe et le worker), `morpheus-coverage-report`, `morpheus-provider-reference` et
+`morpheus-provider-testkit`. `morpheus-architecture-tests` ne le déclare qu'en portée de test. Un module en trop, un
+module nommé sans le SDK et un provider intégré nommé sont refusés en nommant le module ; le plugin de référence reste
+absent du POM de `morpheus-cli`. La décision écrite est ADR-0173 (proposée), qui remplace la formulation de l'ADR-0129
+selon laquelle le launcher ne dépend pas du SDK.
 
 ### Comportement vérifié absent de la spec
 
@@ -151,6 +164,10 @@ flowchart TD
 | R5 | Une classe MCP qui importe la découverte de plugins fait échouer le build | — | idem | même règle ; violation plantée consignée (classe de `morpheus-mcp` référençant `ProviderPluginDiscovery`) |
 | R6 | Une nouvelle classe HTTP qui atteint le SDK | — | idem (D3, option B) | `AdapterSiblingArchitectureTest#aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk`, `#noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses` |
 | R6 | Une classe nommée qui n'atteint plus le SDK | — | idem | `AdapterSiblingArchitectureTest#everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk` |
+| R7 | Le launcher porte le SDK et pas le plugin de référence | — | `state-that-the-launcher-carries-the-provider-sdk` (D2) | `ProviderPluginPlatformContractTest#theModulesThatCompileAgainstTheProviderSdkAreExactlyTheNamedOnes`, `#referenceProviderIsNotEmbeddedAndExecutableSurfacesAreFailClosed` |
+| R7 | Un module ajoute le SDK sans être nommé | — | idem | `#aModuleThatAddsTheProviderSdkWithoutBeingNamedIsRefusedByName` ; violation plantée sur `morpheus-store-sqlite/pom.xml` constatée puis retirée |
+| R7 | Un module nommé ne déclare plus le SDK | — | idem | `#aNamedModuleThatNoLongerDeclaresTheProviderSdkIsRefusedByName` |
+| R7 | Un provider intégré nommé est refusé | — | idem | `#aBuiltInProviderNamedAsAConsumerIsRefused` |
 
 ## Sources
 
