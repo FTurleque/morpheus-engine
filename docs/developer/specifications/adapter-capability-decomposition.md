@@ -21,6 +21,7 @@ et ce qu'une extraction hors d'un distributeur doit laisser intact.
 | R2 | Every published command word and tool name SHALL be claimed by exactly one capability class | ni mot orphelin, ni mot revendiqué deux fois ; un mot inconnu reste refusé | `[EXIGENCE]` |
 | R3 | An extraction from a dispatcher SHALL change no output, no exit code, no tool name and no payload | sorties, codes, noms et schémas identiques avant et après une extraction | `[EXIGENCE]` — règle de procédure, voir écarts |
 | R4 | An extraction SHALL NOT add a composition root | aucune classe MCP ne gagne l'accès à un store concret ; la CLI passe par le port provider | `[EXIGENCE]`, `[DÉCISION]` ARCH-0162 |
+| R5 | The embedded help of the CLI SHALL be written by the help branch alone | tout le texte de l'aide générale est écrit par `MorpheusCli`, le lanceur n'écrit rien sur la sortie standard | `[EXIGENCE]`, `[DÉCISION]` ARCH-0149 (décision 2) |
 
 ## Comportement détaillé
 
@@ -28,7 +29,9 @@ et ce qu'une extraction hors d'un distributeur doit laisser intact.
 
 - **Distribution CLI** : `MorpheusMain.run` refuse d'abord un chemin non déclaré (`CliCommandPaths.refusalOf`), puis
   parcourt une liste ordonnée de capacités ; la première qui revendique le chemin le sert ; la branche par défaut
-  (`MorpheusCli`) ne sert que l'aide. `api` et `mcp` sont lancés avant la distribution.
+  (`MorpheusCli`) ne sert que l'aide, tout le texte de l'aide générale compris (usage, commandes de base, modes
+  `mcp`/`api`/serveur distant et familles de commandes) : `MorpheusMain` n'écrit rien sur la sortie standard. `api` et
+  `mcp` sont lancés avant la distribution.
 - **Distribution MCP** : `MorpheusMcpServer.toolSpecifications(...)` assemble les outils des classes de capacité ; un
   outil du catalogue servi par aucune classe, ou par deux, empêche la construction du serveur
   (`IllegalStateException`).
@@ -108,6 +111,10 @@ Exigences : R1 et R4.
 | R3 | The contracts did not move | — | idem | **preuve manquante** comme test permanent ; indirecte : transcriptions de l'aide et du catalogue, gates du manifeste |
 | R4 | A tool class reads a store of a concrete type | composants | archive `2026-10-09-decide-adapter-composition-roots` | [`AdapterCompositionRootArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AdapterCompositionRootArchitectureTest.java)`#onlyTheNamedCompositionRootsReachAConcreteStoreOrProvider` |
 | R4 | A root that no longer reaches a concrete adapter | composants | idem | `AdapterCompositionRootArchitectureTest#everyNamedCompositionRootStillReachesAConcreteStoreOrProvider` |
+| R5 | L'aide complète est imprimée par une seule classe | distribution | `serve-the-whole-cli-help-from-the-help-branch` | [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#theHelpBranchWritesTheWholeHelpForEveryFormOfTheHelpRequest` ; [`CliCommandTranscriptTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/CliCommandTranscriptTest.java) (transcription `help`, inchangée) |
+| R5 | Une option globale devant la commande | distribution | idem | [`MorpheusMainTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusMainTest.java)`#helpIsDetectedAfterSkippingAValueConsumingGlobalFlag` |
+| R5 | Le lanceur écrit une ligne d'aide | distribution | idem | `DispatchersHoldNoUseCaseArchitectureTest#theLauncherWritesNothingOnTheStandardOutput`, `#theStandardOutputRuleSeesAWriteAndNotAnErrorLine` |
+| R5 | Une demande d'aide refusée | — | idem | [`CliOptionRefusalTableTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/CliOptionRefusalTableTest.java) |
 | R4 | A CLI capability class reaches a provider outside the port | composants | idem | [`TransportsReadAProjectThroughTheProviderPortTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TransportsReadAProjectThroughTheProviderPortTest.java)`#aTransportReachesAProviderOnlyThroughThePort` |
 
 ## Sources

@@ -54,7 +54,7 @@ class ProviderPluginPlatformContractTest {
         Path root = RepositoryRoot.locate();
         String cliPom = Files.readString(root.resolve("morpheus-cli/pom.xml"));
         String surfaces = Files.readString(root.resolve("contracts/public-surfaces.tsv"));
-        String main = Files.readString(ProductionSources.mainSource("morpheus-cli", "MorpheusMain"));
+        String embeddedHelp = Files.readString(ProductionSources.mainSource("morpheus-cli", "MorpheusCli"));
         String mcp = Files.readString(ProductionSources.mainSource("morpheus-mcp", "MorpheusProviderPluginMcpTools"));
         String http = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusHttpServer"));
         String httpRoutes = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusProviderPluginHttpRoutes"));
@@ -62,7 +62,7 @@ class ProviderPluginPlatformContractTest {
         assertFalse(cliPom.contains("morpheus-provider-reference"), "reference plugin must remain external to launcher runtime");
         assertTrue(surfaces.contains("provider.plugins.discover\tREAD\tprovider-plugins discover\tEXPLICITLY_NOT_EXPOSED\tGET /api/v1/provider-plugins/discover"));
         assertTrue(surfaces.contains("provider.plugins.probe\tWRITE\tprovider-plugins probe\tEXPLICITLY_NOT_EXPOSED\tPOST /api/v1/provider-plugins/probe"));
-        assertTrue(main.contains("Provider plugins (M22, explicit only)"));
+        assertTrue(embeddedHelp.contains("Provider plugins (M22, explicit only)"));
         assertTrue(mcp.contains("discover_provider_plugins"));
         assertTrue(mcp.contains("this.pluginDirectory = Optional.empty()"),
                 "default MCP wiring must expose no filesystem discovery root");
