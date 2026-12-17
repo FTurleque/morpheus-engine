@@ -4,35 +4,39 @@
 
 - [ ] 1.1 Vérifier que `serve-the-whole-cli-help-from-the-help-branch` (constat `AUD-ARC-31`) est appliqué et que
   `MorpheusMain.run` ne porte plus l'aide — vérification : aucun `println` dans `MorpheusMain`
+  Non coché : l'aide est servie par `MorpheusCli` et `MorpheusMain` n'écrit plus aucune aide, mais deux
+  `err.println` d'annonce d'écoute du serveur (lignes 275 et 298) restent, donc la vérification littérale échoue.
 
 ## 2. Scan d'inventaire
 
-- [ ] 2.1 Écrire `LocalSourceInventoryScanBoundaryRefusalTest` (à écrire, `morpheus-application`) : pour chacun des
+- [x] 2.1 Écrire `LocalSourceInventoryScanBoundaryRefusalTest` (à écrire, `morpheus-application`) : pour chacun des
   quatre sites du refus de frontière (racine, répertoire, fichier avant lecture, fichier pendant l'empreinte), le code
   `WORKSPACE_BOUNDARY_ESCAPED`, le chemin affiché, le texte et l'épuisement du budget (aucune entrée lue après) —
   exigence (inchangée) : `workspace-boundary-scan-cost` › A source scan SHALL refuse every path that leaves the
   workspace physically ; vérification : vert avant 2.2 (il fige l'existant)
-- [ ] 2.2 Extraire le visiteur en classe imbriquée nommée avec `boundaryEscaped` et `depthExceeded` (D1) —
+- [x] 2.2 Extraire le visiteur en classe imbriquée nommée avec `boundaryEscaped` et `depthExceeded` (D1) —
   vérification : 2.1 et les tests du scan du Contexte de design.md verts sans modification,
   `ApplicationTechnologyBoundaryArchitectureTest` vert sans nom ajouté
-- [ ] 2.3 Relire `docs/developer/specifications/workspace-boundary-scan-cost.md` et y remplacer toute mention du
+- [x] 2.3 Relire `docs/developer/specifications/workspace-boundary-scan-cost.md` et y remplacer toute mention du
   visiteur anonyme — vérification : `RepositoryDocumentationCoherenceTest`
 
 ## 3. Provider synthétique et complétude
 
-- [ ] 3.1 Découper `SyntheticSpecificationContentReader.normalize` par catégorie (D2) — vérification :
+- [x] 3.1 Découper `SyntheticSpecificationContentReader.normalize` par catégorie (D2) — vérification :
   `SyntheticSpecificationContentReaderTest` et `SyntheticSpecificationProviderTest` verts sans modification
-- [ ] 3.2 Découper `ChangeCompletenessService.assessChange` par volet (D2) — vérification : `QualityReportServiceTest`,
+- [x] 3.2 Découper `ChangeCompletenessService.assessChange` par volet (D2) — vérification : `QualityReportServiceTest`,
   `QualityThresholdFactTest` et les contrats de complétude du module d'architecture verts sans modification
 
 ## 4. Vérification d'ensemble
 
-- [ ] 4.1 Lancer `openspec validate split-the-longest-production-methods-along-their-refusals --strict` —
+- [x] 4.1 Lancer `openspec validate split-the-longest-production-methods-along-their-refusals --strict` —
   vérification : aucun avertissement
-- [ ] 4.2 Relancer le scan des méthodes de plus de 60 lignes — vérification : `scanRoot`, `normalize` et `assessChange`
+- [x] 4.2 Relancer le scan des méthodes de plus de 60 lignes — vérification : `scanRoot`, `normalize` et `assessChange`
   n'y figurent plus ; le résultat est consigné dans la PR comme mesure datée
 - [ ] 4.3 Lancer `./mvnw clean verify` — vérification : vert, `PublicPayloadConvergenceTest` et gate de couverture des
   lignes modifiées compris
+  Non coché : la vérification du réacteur entier est confiée à la phase suivante ; ici, seuls les tests ciblés des
+  modules touchés et les tests d'architecture qui lisent les fichiers touchés ont été lancés (verts).
 
 ## Workflow follow-up
 
