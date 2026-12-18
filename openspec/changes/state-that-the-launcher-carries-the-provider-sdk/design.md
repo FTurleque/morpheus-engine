@@ -124,10 +124,10 @@ Aucune donnée, aucune surface. Retour arrière : restaurer le texte, retirer la
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Les modules qui compilent contre le SDK provider DOIVENT être exactement ceux que le build nomme | Le launcher porte le SDK et pas le plugin de référence | nouvelle méthode + `#referenceProviderIsNotEmbeddedAndExecutableSurfacesAreFailClosed` | à écrire / existant |
-| idem | Un module ajoute le SDK sans être nommé | nouvelle méthode, violation plantée | à écrire |
-| idem | Un module nommé ne déclare plus le SDK | nouvelle méthode | à écrire |
-| idem | Un provider intégré nommé est refusé | nouvelle méthode | à écrire |
+| Les modules qui compilent contre le SDK provider DOIVENT être exactement ceux que le build nomme | Le launcher porte le SDK et pas le plugin de référence | `ProviderPluginPlatformContractTest#theModulesThatCompileAgainstTheProviderSdkAreExactlyTheNamedOnes` + `#referenceProviderIsNotEmbeddedAndExecutableSurfacesAreFailClosed` | écrit / existant |
+| idem | Un module ajoute le SDK sans être nommé | `#aModuleThatAddsTheProviderSdkWithoutBeingNamedIsRefusedByName`, violation plantée sur `morpheus-store-sqlite/pom.xml` | écrit |
+| idem | Un module nommé ne déclare plus le SDK | `#aNamedModuleThatNoLongerDeclaresTheProviderSdkIsRefusedByName` | écrit |
+| idem | Un provider intégré nommé est refusé | `#aBuiltInProviderNamedAsAConsumerIsRefused` | écrit |
 
 ## Documentation durable et diagrammes à mettre à jour
 

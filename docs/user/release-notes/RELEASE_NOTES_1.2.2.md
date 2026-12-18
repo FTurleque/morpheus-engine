@@ -88,6 +88,10 @@ un refus réessayable lit `10` en 1.2.2 : le défaut est à signaler, pas à rej
 Chaque défaut rendu en `10` est aussi compté, sous le nom `cli-internal-error`, dans le journal opérationnel du
 processus (mode JSON ou fichier).
 
+### Plugins provider : le SDK ne publie plus que le contrat d'un plugin
+
+**BREAKING pour un auteur de plugin.** Le paquet `com.morpheus.sdk.provider` ne contient plus que trois types : `MorpheusProviderPlugin`, `ProviderPluginMetadata` et `ProviderSdk`. La découverte, la compatibilité, l'activation, le probe et leurs projections passent dans `com.morpheus.sdk.provider.host`, qui n'est pas une API de plugin : un plugin qui importait un de ces types ne compile plus. Un plugin qui n'utilise que le contrat n'est pas touché, et un plugin déjà compilé continue de se charger tel quel. Retirer l'import et ne garder que les trois types du contrat.
+
 ### Serveur distant : toute requête relayée a une échéance
 
 Le serveur distant attend la réponse du traitement interne 60 secondes pour une route READ et 300 secondes pour une

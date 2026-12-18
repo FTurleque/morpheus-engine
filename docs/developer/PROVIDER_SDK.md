@@ -2,7 +2,7 @@
 
 Statut : **M22 livré et intégré** — SDK API `1` ; ce document décrit le comportement actuel ; la preuve de qualification du jalon reste `docs/project/validation/VALIDATION_M22.md` (historique).
 
-MORPHEUS M22 permet de livrer un provider comme JAR externe sans modifier `morpheus-domain`, `morpheus-application` ni le launcher.
+MORPHEUS M22 permet de livrer un provider comme JAR externe sans modifier ni recompiler `morpheus-domain`, `morpheus-application` ni le launcher. Le launcher porte déjà le SDK (il exécute la découverte, le probe et le worker) ; `morpheus-domain`, `morpheus-application` et les providers intégrés n'en dépendent pas, et la liste des modules qui le compilent est tenue par `ProviderPluginPlatformContractTest`.
 
 ## Frontière d’architecture
 
@@ -33,6 +33,10 @@ plugin failure != core crash
 ```
 
 `morpheus-domain` et `morpheus-application` ne dépendent jamais du SDK. Le SDK dépend au contraire des ports provider-neutral existants afin qu’un plugin puisse fournir un probe et une lecture normalisée sans type métier provider-specific dans le core.
+
+**Paquet supporté.** Le SPI publié aux auteurs de plugins tient en trois types du paquet `com.morpheus.sdk.provider` : `MorpheusProviderPlugin` (le contrat), `ProviderPluginMetadata` (les métadonnées) et `ProviderSdk` (la version d’API et le chemin du manifeste). Le paquet `com.morpheus.sdk.provider.host` est l’hôte de plugins de MORPHEUS : découverte, compatibilité, activation, probe, worker, service et projections des transports. Il voyage dans le même artefact, mais un plugin ne l’importe pas et n’en dépend pas ; il n’est pas une API supportée. `ProviderPluginSpiArchitectureTest` refuse un type de plus dans le paquet du SPI et une dépendance d’un plugin vers l’hôte.
+
+**BREAKING (1.2.2).** Un plugin tiers qui importe un type de l’hôte (`ProviderPluginDiscovery`, `ProviderPluginService`, `ProviderPluginActivator`, `ProviderPluginCompatibility` ou tout autre type de `com.morpheus.sdk.provider.host`) ne compile plus : ces types ont quitté `com.morpheus.sdk.provider`. Le SPI, lui, ne change pas, et un plugin déjà compilé qui n’emploie que le SPI se charge sans recompilation.
 
 ## 1. Dépendance Maven
 
@@ -334,8 +338,10 @@ morpheus --json provider-plugins discover --directory <plugins>
 morpheus --json provider-plugins probe --directory <plugins> --plugin <pluginId> --workspace <workspace> --sha256 <digest>
 ```
 
-MCP : `discover_provider_plugins`, servi seulement quand l'opérateur configure un répertoire de plugins au
-lancement du serveur MCP, et limité à ce répertoire. Le probe exécute du code tiers : il n'est jamais exposé au MCP.
+MCP : aucun outil de plugin. Le module `morpheus-mcp` ne déclare ni la découverte ni le probe, et aucune option de
+lancement du serveur MCP ne fournit de répertoire de plugins ; `contracts/public-surfaces.tsv` porte
+`EXPLICITLY_NOT_EXPOSED` en colonne `mcp` des deux lignes `provider.plugins.*`, et un test d'architecture refuse tout
+nom d'outil de plugin dans les sources du module. Le probe exécute du code tiers : il n'est jamais exposé au MCP.
 
 Le pin `sha256` est obligatoire pour toute activation : la seule entrée publique vers du code de plugin est
 `ProviderPluginService.probe`, qui prend le pin ; `ProviderPluginActivator` n'est pas public et n'active un
@@ -382,4 +388,4 @@ Le reactor/architecture gate charge le JAR externe, exécute son probe puis son 
 
 Avant août, la qualification M22 est locale exact-head uniquement ; le workflow GitHub Actions n’est pas utilisé comme preuve.
 
-ADR : [`../architecture/adr/0090-provider-sdk-plugin-discovery-platform.md`](../architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md).
+ADR : [ADR-0129](../architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md), dont le remplaçant proposé est [ADR-0173](../architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md).

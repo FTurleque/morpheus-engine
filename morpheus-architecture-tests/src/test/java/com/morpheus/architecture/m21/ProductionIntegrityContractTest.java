@@ -90,7 +90,7 @@ class ProductionIntegrityContractTest {
         assertTrue(manifest.contains("product.update-discovery\tREAD\tupdate-check --manifest\tcheck_product_update\tEXPLICITLY_NOT_EXPOSED"));
         assertTrue(manifest.contains("lifecycle.apply\tWRITE"));
 
-        String main = Files.readString(ProductionSources.mainSource("morpheus-cli", "MorpheusMain"));
+        String embeddedHelp = Files.readString(ProductionSources.mainSource("morpheus-cli", "MorpheusCli"));
         String productCli = Files.readString(ProductionSources.mainSource("morpheus-cli", "MorpheusProductCli"));
         String mcp = Files.readString(ProductionSources.mainSource("morpheus-mcp", "MorpheusProductMcpTools"));
         String http = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusHttpServer"));
@@ -98,7 +98,7 @@ class ProductionIntegrityContractTest {
         String compositionMcp = readJavaTree(root.resolve("morpheus-mcp/src/main/java"));
         String lifecycleCli = readJavaTree(root.resolve("morpheus-cli/src/main/java"));
 
-        assertTrue(main.contains("Product integrity (M21)"));
+        assertTrue(embeddedHelp.contains("Product integrity (M21)"));
         assertTrue(productCli.contains("update-check"));
         assertTrue(mcp.contains("get_product_info"));
         assertTrue(mcp.contains("check_product_update"));

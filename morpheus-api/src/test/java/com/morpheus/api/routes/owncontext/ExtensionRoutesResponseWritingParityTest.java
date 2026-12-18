@@ -37,15 +37,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * {@code <instant>}; everything else is compared literally. Normalizing them is what makes the rest comparable --
  * the envelope's shape, field order and punctuation are pinned exactly.</p>
  *
- * <p><strong>What is deliberately not here.</strong> Each router ends with
- * {@code catch (RuntimeException) -> 500 INTERNAL_ERROR}, and none of those four lines is exercised. They are
- * catch-alls for a failure no request can provoke: every exception these services raise on a reachable path is
- * already caught by name above them. Reaching one would mean injecting a fault below the service, which would pin
- * the behaviour of the injection rather than of the contract. Two more stay out for the same reason -- policy's and
- * policy-management's {@code STATE_CONFLICT}, whose services validate the request before any state conflict can
- * arise, so every attempt lands on {@code BAD_REQUEST} instead -- plus query's {@code QUERY_BUDGET_EXCEEDED}, which
- * needs an export larger than the bounded budget. The changed-line gate is met without them; they are named here so
- * the gap is a recorded decision rather than an oversight.</p>
+ * <p><strong>What is deliberately not here.</strong> Each router hands the failure it caught to
+ * {@code MorpheusHttpFailureResponses}, and four of its branches are not exercised through a request: the
+ * {@code INTERNAL_ERROR} a failure no request can provoke ends in, the {@code STATE_CONFLICT} that policy and policy
+ * management never reach (their services validate the request before any state conflict can arise, so every attempt
+ * lands on {@code BAD_REQUEST}), the conflict of published history no router service raises, and query's
+ * {@code QUERY_BUDGET_EXCEEDED}, which needs an export larger than the bounded budget. Reaching them would mean
+ * injecting a fault below the service, which would pin the behaviour of the injection rather than of the contract.
+ * They are exercised once, on the table every handler shares ({@code MorpheusHttpFailureResponsesTest}), and each
+ * router's own list is asked of them in {@code OwnContextFailureMappingTest}.</p>
  */
 class ExtensionRoutesResponseWritingParityTest {
     private static final Pattern UUID = Pattern.compile(

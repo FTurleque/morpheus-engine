@@ -3,9 +3,14 @@ package com.morpheus.api;
 import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.product.ProductMetadata;
+import com.morpheus.application.quality.compact.CompactQualityReportView;
 import com.morpheus.application.query.PageRequest;
+import com.morpheus.application.query.compact.CompactChangeContextView;
+import com.morpheus.application.query.compact.CompactTraceRequirementView;
 
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -55,15 +60,15 @@ public final class MorpheusApiService {
         this.changeQueryService = new MorpheusChangeQueryApiService(this.databasePath, recorder);
     }
 
-    public Object health() {
+    public Map<String, Object> health() {
         return PayloadMap.of("status", "UP", "service", "morpheus", "apiVersion", ProductMetadata.API_VERSION);
     }
 
-    public Object version() {
+    public Map<String, Object> version() {
         return PayloadMap.of("version", ProductMetadata.version());
     }
 
-    public Object listProjects() {
+    public List<Map<String, Object>> listProjects() {
         return projectRegistryService.listProjects();
     }
 
@@ -72,7 +77,7 @@ public final class MorpheusApiService {
         return new RegistrationResult(result.project(), result.created());
     }
 
-    public Object project(String projectIdValue) {
+    public Map<String, Object> project(String projectIdValue) {
         return projectRegistryService.project(projectIdValue);
     }
 
@@ -104,100 +109,100 @@ public final class MorpheusApiService {
         return changeQueryService;
     }
 
-    public Object sync(String projectIdValue, Optional<String> revision) {
+    public Map<String, Object> sync(String projectIdValue, Optional<String> revision) {
         return projectSyncService.sync(projectIdValue, revision);
     }
 
-    public Object syncStatus(String projectIdValue, long maxAgeMinutes) {
+    public Map<String, Object> syncStatus(String projectIdValue, long maxAgeMinutes) {
         return projectSyncService.syncStatus(projectIdValue, maxAgeMinutes);
     }
 
-    public Object listSpecifications(String projectIdValue, PageRequest pageRequest) {
+    public Map<String, Object> listSpecifications(String projectIdValue, PageRequest pageRequest) {
         return specificationQueryService.listSpecifications(projectIdValue, pageRequest);
     }
 
-    public Object specification(String projectIdValue, String specificationIdValue) {
+    public Map<String, Object> specification(String projectIdValue, String specificationIdValue) {
         return specificationQueryService.specification(projectIdValue, specificationIdValue);
     }
 
-    public Object specificationContext(
+    public Map<String, Object> specificationContext(
             String projectIdValue,
             String specificationIdValue,
             PageRequest pageRequest) {
         return specificationQueryService.specificationContext(projectIdValue, specificationIdValue, pageRequest);
     }
 
-    public Object requirements(String projectIdValue, String query, PageRequest pageRequest) {
+    public Map<String, Object> requirements(String projectIdValue, String query, PageRequest pageRequest) {
         return requirementQueryService.requirements(projectIdValue, query, pageRequest);
     }
 
-    public Object requirement(String projectIdValue, String requirementIdValue) {
+    public Map<String, Object> requirement(String projectIdValue, String requirementIdValue) {
         return requirementQueryService.requirement(projectIdValue, requirementIdValue);
     }
 
-    public Object traceRequirement(String projectIdValue, String requirementIdValue, int depth) {
+    public CompactTraceRequirementView traceRequirement(String projectIdValue, String requirementIdValue, int depth) {
         return requirementQueryService.traceRequirement(projectIdValue, requirementIdValue, depth);
     }
 
-    public Object listChanges(String projectIdValue, PageRequest pageRequest) {
+    public Map<String, Object> listChanges(String projectIdValue, PageRequest pageRequest) {
         return changeQueryService.listChanges(projectIdValue, pageRequest);
     }
 
-    public Object change(String projectIdValue, String changeIdValue) {
+    public Map<String, Object> change(String projectIdValue, String changeIdValue) {
         return changeQueryService.change(projectIdValue, changeIdValue);
     }
 
-    public Object constraints(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
+    public Map<String, Object> constraints(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
         return changeQueryService.constraints(projectIdValue, changeIdValue, pageRequest);
     }
 
-    public Object acceptanceCriteria(String projectIdValue, String changeIdValue) {
+    public Map<String, Object> acceptanceCriteria(String projectIdValue, String changeIdValue) {
         return changeQueryService.acceptanceCriteria(projectIdValue, changeIdValue);
     }
 
-    public Object acceptanceCriteria(
+    public Map<String, Object> acceptanceCriteria(
             String projectIdValue,
             String changeIdValue,
             PageRequest pageRequest) {
         return changeQueryService.acceptanceCriteria(projectIdValue, changeIdValue, pageRequest);
     }
 
-    public Object designDecisions(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
+    public Map<String, Object> designDecisions(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
         return changeQueryService.designDecisions(projectIdValue, changeIdValue, pageRequest);
     }
 
-    public Object implementationTasks(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
+    public Map<String, Object> implementationTasks(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
         return changeQueryService.implementationTasks(projectIdValue, changeIdValue, pageRequest);
     }
 
-    public Object changeContext(String projectIdValue, String changeIdValue, int depth) {
+    public CompactChangeContextView changeContext(String projectIdValue, String changeIdValue, int depth) {
         return changeQueryService.changeContext(projectIdValue, changeIdValue, depth);
     }
 
-    public Object changeStatus(String projectIdValue, String changeIdValue) {
+    public Map<String, Object> changeStatus(String projectIdValue, String changeIdValue) {
         return diagnosticsService.changeStatus(projectIdValue, changeIdValue);
     }
 
-    public Object blockingConditions(String projectIdValue, String changeIdValue) {
+    public Map<String, Object> blockingConditions(String projectIdValue, String changeIdValue) {
         return diagnosticsService.blockingConditions(projectIdValue, changeIdValue);
     }
 
-    public Object versions(String projectIdValue, PageRequest pageRequest) {
+    public Map<String, Object> versions(String projectIdValue, PageRequest pageRequest) {
         return historyService.versions(projectIdValue, pageRequest);
     }
 
-    public Object historicalRequirements(
+    public Map<String, Object> historicalRequirements(
             String projectIdValue,
             String snapshotIdValue,
             PageRequest pageRequest) {
         return historyService.historicalRequirements(projectIdValue, snapshotIdValue, pageRequest);
     }
 
-    public Object compareVersions(String projectIdValue, String sourceIdValue, String targetIdValue) {
+    public Map<String, Object> compareVersions(String projectIdValue, String sourceIdValue, String targetIdValue) {
         return historyService.compareVersions(projectIdValue, sourceIdValue, targetIdValue);
     }
 
-    public Object diagnostics(String projectIdValue) {
+    public CompactQualityReportView diagnostics(String projectIdValue) {
         return diagnosticsService.diagnostics(projectIdValue);
     }
 

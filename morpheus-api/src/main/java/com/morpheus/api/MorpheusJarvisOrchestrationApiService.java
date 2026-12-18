@@ -1,5 +1,7 @@
 package com.morpheus.api;
 
+import com.morpheus.application.orchestration.ChangeOrchestrationState;
+import com.morpheus.application.orchestration.ChangeTransitionEvaluation;
 import com.morpheus.domain.change.lifecycle.ChangeLifecyclePolicy;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.orchestration.ChangeLifecycleObservation;
@@ -27,7 +29,7 @@ public final class MorpheusJarvisOrchestrationApiService {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public Object state(
+    public ChangeOrchestrationState state(
             String projectIdValue,
             String changeIdValue,
             Optional<String> lifecycleState,
@@ -48,7 +50,7 @@ public final class MorpheusJarvisOrchestrationApiService {
         }
     }
 
-    public Object transition(String projectIdValue, String changeIdValue, TransitionCheckRequest request) {
+    public ChangeTransitionEvaluation transition(String projectIdValue, String changeIdValue, TransitionCheckRequest request) {
         Objects.requireNonNull(request, "request");
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);

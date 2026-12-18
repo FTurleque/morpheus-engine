@@ -1,6 +1,5 @@
 package com.morpheus.architecture.m21;
 
-import com.morpheus.architecture.ProductionSources;
 import com.morpheus.architecture.RepositoryRoot;
 import com.morpheus.architecture.TextOrder;
 import org.junit.jupiter.api.Test;
@@ -51,23 +50,6 @@ class AuditRemediationContractTest {
                 "throw new QueryMaterializationLimitException(maximumRows, totalMatches)",
                 "retained.sort(rowOperations.comparator(query))",
                 "over-budget complete materialization must fail before sorting retained rows");
-    }
-
-    @Test
-    void providerPluginMcpFallbackNeverRelaysArbitraryExceptionMessages() throws IOException {
-        String mcp = ProductionSources.readMain("morpheus-mcp", "MorpheusProviderPluginMcpTools");
-
-        assertTrue(mcp.contains("PROVIDER_PLUGIN_DISCOVERY_FAILED"));
-        assertTrue(mcp.contains("McpToolFailure.refusal(REMOTE_DISCOVERY_FAILURE)"));
-        assertFalse(mcp.contains("addTextContent(safeMessage"));
-        assertFalse(mcp.contains("failure.getMessage()"));
-        assertFalse(mcp.contains("McpToolFailure.result("),
-                "this boundary answers a stable code; result(RuntimeException) relays the exception's message");
-        assertFalse(mcp.contains("McpToolFailure.safeMessage"));
-        assertFalse(mcp.contains("FailureText.of"),
-                "this boundary answers a stable code; FailureText.of words the exception's own message");
-        assertEquals(occurrences(mcp, "refusal("), occurrences(mcp, "McpToolFailure.refusal(REMOTE_DISCOVERY_FAILURE)"),
-                "every refusal built here is written McpToolFailure.refusal(REMOTE_DISCOVERY_FAILURE): a bare refusal( or one fed anything else is refused");
     }
 
     @Test
@@ -124,13 +106,5 @@ class AuditRemediationContractTest {
 
     private static String read(Path root, String relative) throws IOException {
         return Files.readString(root.resolve(relative));
-    }
-
-    private static long occurrences(String text, String needle) {
-        long count = 0;
-        for (int at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + needle.length())) {
-            count++;
-        }
-        return count;
     }
 }

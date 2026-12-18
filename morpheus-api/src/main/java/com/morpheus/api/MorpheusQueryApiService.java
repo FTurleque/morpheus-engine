@@ -16,6 +16,7 @@ import com.morpheus.domain.portfolio.PortfolioId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -32,16 +33,16 @@ public final class MorpheusQueryApiService {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public Object executeProject(String projectId, QueryRequest request) {
+    public QueryPublicViews.QueryResultView executeProject(String projectId, QueryRequest request) {
         return execute(new ProjectQueryScope(ProjectSpecificationId.parse(projectId)), request);
     }
 
-    public Object execute(ScopedQueryRequest request) {
+    public QueryPublicViews.QueryResultView execute(ScopedQueryRequest request) {
         Objects.requireNonNull(request, "request");
         return execute(scope(request.scopeKind(), request.scopeId()), request.query());
     }
 
-    public Object createSavedView(CreateSavedViewRequest request) {
+    public QueryPublicViews.SavedViewView createSavedView(CreateSavedViewRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = runtime()) {
             QueryDefinition definition = query(scope(request.scopeKind(), request.scopeId()), request.query());
@@ -49,25 +50,25 @@ public final class MorpheusQueryApiService {
         }
     }
 
-    public Object listSavedViews(String scopeKind, String scopeId) {
+    public List<QueryPublicViews.SavedViewEntryView> listSavedViews(String scopeKind, String scopeId) {
         try (ApiRuntime runtime = runtime()) {
             return QueryPublicViews.savedViews(runtime.views().list(scope(scopeKind, scopeId)));
         }
     }
 
-    public Object getSavedView(String id) {
+    public QueryPublicViews.SavedViewView getSavedView(String id) {
         try (ApiRuntime runtime = runtime()) {
             return QueryPublicViews.savedView(runtime.views().get(SavedViewId.parse(id)));
         }
     }
 
-    public Object savedViewVersions(String id) {
+    public List<QueryPublicViews.SavedViewVersionView> savedViewVersions(String id) {
         try (ApiRuntime runtime = runtime()) {
             return QueryPublicViews.savedVersions(runtime.views().versions(SavedViewId.parse(id)));
         }
     }
 
-    public Object updateSavedView(String id, UpdateSavedViewRequest request) {
+    public QueryPublicViews.SavedViewView updateSavedView(String id, UpdateSavedViewRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = runtime()) {
             SavedViewId savedViewId = SavedViewId.parse(id);
@@ -81,7 +82,7 @@ public final class MorpheusQueryApiService {
         }
     }
 
-    public Object archiveSavedView(String id, RevisionRequest request) {
+    public QueryPublicViews.SavedViewEntryView archiveSavedView(String id, RevisionRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = runtime()) {
             return QueryPublicViews.savedView(runtime.views().archive(
@@ -89,7 +90,7 @@ public final class MorpheusQueryApiService {
         }
     }
 
-    public Object executeSavedView(String id) {
+    public QueryPublicViews.QueryResultView executeSavedView(String id) {
         try (ApiRuntime runtime = runtime()) {
             return QueryPublicViews.result(runtime.views().execute(SavedViewId.parse(id)));
         }
@@ -117,7 +118,7 @@ public final class MorpheusQueryApiService {
         }
     }
 
-    private Object execute(QueryScope scope, QueryRequest request) {
+    private QueryPublicViews.QueryResultView execute(QueryScope scope, QueryRequest request) {
         Objects.requireNonNull(request, "request");
         try (ApiRuntime runtime = runtime()) {
             return QueryPublicViews.result(runtime.queries().execute(query(scope, request)));

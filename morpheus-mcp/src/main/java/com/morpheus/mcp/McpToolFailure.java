@@ -16,10 +16,6 @@ import io.modelcontextprotocol.spec.McpSchema;
  * service <em>returned</em> as a value whose body is already the structured answer. The second form is not an
  * exception in disguise: {@code apply_change_lifecycle_transition} answers a stale revision, a missing capability
  * or a missing confirmation with a result state, and the body keeps that state and its reason.</p>
- *
- * <p>{@link MorpheusProviderPluginMcpTools} does not use {@link #result}: it is a redaction boundary rather than
- * a mapping one, and answers with a stable failure code instead of the exception's own message. It still builds
- * its error through {@link #refusal(String)}.</p>
  */
 final class McpToolFailure {
     private McpToolFailure() {

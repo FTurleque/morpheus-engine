@@ -41,8 +41,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The entry point of a process is called by the launcher, not by Java code, and is not judged: it used to pass only
  * because tests happened to hold local variables named {@code main}.</p>
  *
- * <p>The published plugin SDK and the verification tooling are outside the scan: a method of the SDK that MORPHEUS
- * does not call is an API offered to plugins, not dead code.</p>
+ * <p>The plugin-facing SPI of the published SDK and the verification tooling are outside the scan: a method of the SPI
+ * that MORPHEUS does not call is an API offered to plugins, not dead code. The plugin host, in
+ * {@code com.morpheus.sdk.provider.host}, is MORPHEUS's own code and is judged like any product module.</p>
  */
 class UnreferencedPublicMethodArchitectureTest {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
@@ -56,8 +57,12 @@ class UnreferencedPublicMethodArchitectureTest {
 
     /** Modules whose public methods are an API for others, or tooling: not judged by MORPHEUS's own references. */
     private static final Set<String> NOT_JUDGED = Set.of(
-            "morpheus-provider-sdk", "morpheus-provider-testkit", "morpheus-provider-reference",
+            "morpheus-provider-testkit", "morpheus-provider-reference",
             "morpheus-architecture-tests", "morpheus-coverage-report");
+
+    /** The SDK module is an API for plugin authors except for the plugin host, which only MORPHEUS calls. */
+    private static final String SDK_MODULE = "morpheus-provider-sdk";
+    private static final String SDK_HOST_SOURCES = "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/host/";
 
     /** Methods that are public and named nowhere else, {@code File.java#method}, each with the reason. */
     private static final Map<String, String> PUBLIC_AND_NAMED_NOWHERE_ELSE = Map.of();
@@ -93,6 +98,17 @@ class UnreferencedPublicMethodArchitectureTest {
         assertEquals(List.of(), staleExcuses, "these excuses name a method that is now used or no longer exists");
         assertTrue(namedNowhereElse.isEmpty(), () -> "public method(s) named nowhere else in the repository, tests "
                 + "included; remove them, or list each with the reason it is public: " + namedNowhereElse);
+    }
+
+    @Test
+    void ofTheSdkModuleOnlyThePluginHostIsJudged() {
+        Path root = Path.of("repository");
+        String sdk = "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/";
+
+        assertTrue(isJudged(root, root.resolve(sdk + "host/ProviderPluginService.java")));
+        assertFalse(isJudged(root, root.resolve(sdk + "MorpheusProviderPlugin.java")));
+        assertFalse(isJudged(root, root.resolve("morpheus-provider-testkit/src/main/java/x/Assertions.java")));
+        assertTrue(isJudged(root, root.resolve("morpheus-application/src/main/java/x/Service.java")));
     }
 
     @Test
@@ -240,7 +256,11 @@ class UnreferencedPublicMethodArchitectureTest {
     private static boolean isJudged(Path root, Path source) {
         Path relative = root.relativize(source);
         String module = relative.getName(0).toString();
-        return !NOT_JUDGED.contains(module) && relative.toString().replace('\\', '/').contains("/src/main/java/");
+        String path = relative.toString().replace('\\', '/');
+        if (module.equals(SDK_MODULE)) {
+            return path.startsWith(SDK_HOST_SOURCES);
+        }
+        return !NOT_JUDGED.contains(module) && path.contains("/src/main/java/");
     }
 
     private static List<Path> javaSources(Path root) throws IOException {

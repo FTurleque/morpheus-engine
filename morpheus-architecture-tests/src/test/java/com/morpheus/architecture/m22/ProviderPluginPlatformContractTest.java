@@ -3,10 +3,11 @@ package com.morpheus.architecture.m22;
 import com.morpheus.application.product.ProductMetadata;
 import com.morpheus.architecture.ProductionSources;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.mcp.ProviderPluginToolDeclarations;
 import com.morpheus.application.operability.OperationalRecorder;
-import com.morpheus.sdk.provider.ProviderPluginCandidate;
-import com.morpheus.sdk.provider.ProviderPluginDiscovery;
-import com.morpheus.sdk.provider.ProviderPluginService;
+import com.morpheus.sdk.provider.host.ProviderPluginCandidate;
+import com.morpheus.sdk.provider.host.ProviderPluginDiscovery;
+import com.morpheus.sdk.provider.host.ProviderPluginService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -14,7 +15,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,6 +31,26 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProviderPluginPlatformContractTest {
+    private static final String SDK_ARTIFACT = "morpheus-provider-sdk";
+
+    /**
+     * The modules whose POM declares the provider SDK for compilation. The launcher ({@code morpheus-cli}) is one of
+     * them: it runs the discovery, the probe and the worker. {@code morpheus-coverage-report} aggregates reports and
+     * compiles nothing against the SDK; {@code morpheus-architecture-tests} declares it for tests only, so it is not
+     * listed. The list is exact in both directions.
+     */
+    private static final Set<String> MODULES_COMPILING_AGAINST_THE_SDK = Set.of(
+            "morpheus-api", "morpheus-cli", "morpheus-coverage-report", "morpheus-provider-reference",
+            "morpheus-provider-testkit");
+
+    /** The modules that never declare the SDK, whatever the list above says. */
+    private static final Set<String> MODULES_THAT_NEVER_COMPILE_AGAINST_THE_SDK = Set.of(
+            "morpheus-domain", "morpheus-application", "morpheus-provider-openspec", "morpheus-provider-markdown",
+            "morpheus-provider-synthetic");
+
+    private static final Pattern DEPENDENCY = Pattern.compile("<dependency>(.*?)</dependency>", Pattern.DOTALL);
+    private static final Pattern SCOPE = Pattern.compile("<scope>\\s*([^<\\s]+)\\s*</scope>");
+
     @TempDir
     Path tempDirectory;
 
@@ -54,24 +83,15 @@ class ProviderPluginPlatformContractTest {
         Path root = RepositoryRoot.locate();
         String cliPom = Files.readString(root.resolve("morpheus-cli/pom.xml"));
         String surfaces = Files.readString(root.resolve("contracts/public-surfaces.tsv"));
-        String main = Files.readString(ProductionSources.mainSource("morpheus-cli", "MorpheusMain"));
-        String mcp = Files.readString(ProductionSources.mainSource("morpheus-mcp", "MorpheusProviderPluginMcpTools"));
+        String embeddedHelp = Files.readString(ProductionSources.mainSource("morpheus-cli", "MorpheusCli"));
         String http = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusHttpServer"));
         String httpRoutes = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusProviderPluginHttpRoutes"));
 
         assertFalse(cliPom.contains("morpheus-provider-reference"), "reference plugin must remain external to launcher runtime");
         assertTrue(surfaces.contains("provider.plugins.discover\tREAD\tprovider-plugins discover\tEXPLICITLY_NOT_EXPOSED\tGET /api/v1/provider-plugins/discover"));
         assertTrue(surfaces.contains("provider.plugins.probe\tWRITE\tprovider-plugins probe\tEXPLICITLY_NOT_EXPOSED\tPOST /api/v1/provider-plugins/probe"));
-        assertTrue(main.contains("Provider plugins (M22, explicit only)"));
-        assertTrue(mcp.contains("discover_provider_plugins"));
-        assertTrue(mcp.contains("this.pluginDirectory = Optional.empty()"),
-                "default MCP wiring must expose no filesystem discovery root");
-        assertTrue(mcp.contains("ProviderPluginViews.remoteDiscovery"),
-                "any explicitly configured future MCP discovery must use the remote-safe projection");
-        assertFalse(mcp.contains("requiredString(arguments, \"directory\")"),
-                "an MCP caller must never choose a local provider-plugin directory");
-        assertTrue(mcp.contains("RETIRED_PROBE_TOOL"));
-        assertFalse(mcp.contains("case RETIRED_PROBE_TOOL"));
+        assertTrue(embeddedHelp.contains("Provider plugins (M22, explicit only)"));
+        ProviderPluginToolDeclarations.assertNoneDeclared();
         assertTrue(http.contains("new MorpheusProviderPluginHttpRoutes("));
         assertTrue(http.contains("providerPluginProbeEnabled, operabilityService.recorder());"),
                 "the probe stays enabled by the server alone, and what its clean-up sets aside is counted where "
@@ -118,7 +138,7 @@ class ProviderPluginPlatformContractTest {
      */
     @Test
     void theRemoteProviderSurfaceIsAnAllowlistedProjectionRatherThanAFilteredInternalModel() throws IOException {
-        Path sdk = RepositoryRoot.locate().resolve("morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider");
+        Path sdk = RepositoryRoot.locate().resolve("morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/host");
         String views = Files.readString(sdk.resolve("ProviderPluginViews.java"));
 
         assertTrue(Files.isRegularFile(sdk.resolve("RemoteTextPolicy.java")),
@@ -149,6 +169,118 @@ class ProviderPluginPlatformContractTest {
             assertTrue(producer.contains("\"reasonType\", failureType("),
                     "a producer relaying an exception message must also record the remote-safe failure type");
         }
+    }
+
+    @Test
+    void theModulesThatCompileAgainstTheProviderSdkAreExactlyTheNamedOnes() throws IOException {
+        Path root = RepositoryRoot.locate();
+        Map<String, String> poms = new TreeMap<>();
+        Matcher module = Pattern.compile("<module>([^<]+)</module>").matcher(Files.readString(root.resolve("pom.xml")));
+        while (module.find()) {
+            String name = module.group(1).trim();
+            poms.put(name, Files.readString(root.resolve(name).resolve("pom.xml")));
+        }
+        assertFalse(poms.isEmpty(), "the root POM declares no module: the rule would pass on nothing");
+
+        assertEquals(List.of(), sdkConsumerRefusals(poms, MODULES_COMPILING_AGAINST_THE_SDK,
+                MODULES_THAT_NEVER_COMPILE_AGAINST_THE_SDK));
+        assertTrue(poms.get("morpheus-cli").contains(SDK_ARTIFACT),
+                "the launcher runs discovery, probe and worker: it carries the SDK");
+        assertFalse(poms.get("morpheus-cli").contains("morpheus-provider-reference"),
+                "the reference plugin, third-party code by nature, is never embedded in the launcher");
+    }
+
+    @Test
+    void aModuleThatAddsTheProviderSdkWithoutBeingNamedIsRefusedByName() {
+        Map<String, String> poms = consumerPoms();
+        poms.put("morpheus-store-sqlite", pomDeclaring(SDK_ARTIFACT, null));
+
+        assertEquals(List.of("morpheus-store-sqlite compiles against " + SDK_ARTIFACT + " without being named"),
+                sdkConsumerRefusals(poms, MODULES_COMPILING_AGAINST_THE_SDK, MODULES_THAT_NEVER_COMPILE_AGAINST_THE_SDK));
+    }
+
+    @Test
+    void aNamedModuleThatNoLongerDeclaresTheProviderSdkIsRefusedByName() {
+        Map<String, String> poms = consumerPoms();
+        poms.put("morpheus-api", pomDeclaring("morpheus-application", null));
+
+        assertEquals(List.of("morpheus-api is named but no longer compiles against " + SDK_ARTIFACT),
+                sdkConsumerRefusals(poms, MODULES_COMPILING_AGAINST_THE_SDK, MODULES_THAT_NEVER_COMPILE_AGAINST_THE_SDK));
+    }
+
+    @Test
+    void aBuiltInProviderNamedAsAConsumerIsRefused() {
+        Set<String> named = new TreeSet<>(MODULES_COMPILING_AGAINST_THE_SDK);
+        named.add("morpheus-provider-openspec");
+        Map<String, String> poms = consumerPoms();
+        poms.put("morpheus-provider-openspec", pomDeclaring(SDK_ARTIFACT, null));
+
+        assertEquals(List.of("morpheus-provider-openspec is named as a consumer of " + SDK_ARTIFACT
+                        + ", and a module that never compiles against it"),
+                sdkConsumerRefusals(poms, named, MODULES_THAT_NEVER_COMPILE_AGAINST_THE_SDK));
+    }
+
+    @Test
+    void aTestScopedDeclarationOfTheProviderSdkIsNotACompilationConsumer() {
+        Map<String, String> poms = consumerPoms();
+        poms.put("morpheus-architecture-tests", pomDeclaring(SDK_ARTIFACT, "test"));
+
+        assertEquals(List.of(), sdkConsumerRefusals(poms, MODULES_COMPILING_AGAINST_THE_SDK,
+                MODULES_THAT_NEVER_COMPILE_AGAINST_THE_SDK));
+    }
+
+    private static Map<String, String> consumerPoms() {
+        Map<String, String> poms = new TreeMap<>();
+        MODULES_COMPILING_AGAINST_THE_SDK.forEach(name -> poms.put(name, pomDeclaring(SDK_ARTIFACT, null)));
+        MODULES_THAT_NEVER_COMPILE_AGAINST_THE_SDK.forEach(name -> poms.put(name, pomDeclaring("morpheus-domain", null)));
+        return poms;
+    }
+
+    private static String pomDeclaring(String artifact, String scope) {
+        return "<project><dependencies><dependency><groupId>io.github.fturleque</groupId><artifactId>" + artifact
+                + "</artifactId>" + (scope == null ? "" : "<scope>" + scope + "</scope>")
+                + "</dependency></dependencies></project>";
+    }
+
+    /** The refusals, each naming one module, of the declared consumers against what the POMs say. */
+    private static List<String> sdkConsumerRefusals(Map<String, String> pomByModule, Set<String> named,
+            Set<String> neverConsumers) {
+        Set<String> declaring = new TreeSet<>();
+        pomByModule.forEach((module, pom) -> {
+            if (compilesAgainst(pom, SDK_ARTIFACT)) {
+                declaring.add(module);
+            }
+        });
+        List<String> refusals = new ArrayList<>();
+        for (String module : new TreeSet<>(named)) {
+            if (neverConsumers.contains(module)) {
+                refusals.add(module + " is named as a consumer of " + SDK_ARTIFACT
+                        + ", and a module that never compiles against it");
+            } else if (!declaring.contains(module)) {
+                refusals.add(module + " is named but no longer compiles against " + SDK_ARTIFACT);
+            }
+        }
+        for (String module : declaring) {
+            if (!named.contains(module)) {
+                refusals.add(module + " compiles against " + SDK_ARTIFACT + " without being named");
+            }
+        }
+        return refusals;
+    }
+
+    private static boolean compilesAgainst(String pom, String artifact) {
+        Matcher dependency = DEPENDENCY.matcher(pom);
+        while (dependency.find()) {
+            String block = dependency.group(1);
+            if (!block.contains("<artifactId>" + artifact + "</artifactId>")) {
+                continue;
+            }
+            Matcher scope = SCOPE.matcher(block);
+            if (!scope.find() || scope.group(1).equals("compile")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String readTree(Path root) throws IOException {

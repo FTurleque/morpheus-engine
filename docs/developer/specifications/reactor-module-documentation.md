@@ -1,7 +1,8 @@
 # Modules du reactor dans la documentation courante (`reactor-module-documentation`)
 
 Spec de référence : [`openspec/specs/reactor-module-documentation/spec.md`](../../../openspec/specs/reactor-module-documentation/spec.md)
-· Relevé du 2026-11-04 sur `2913fc30`.
+· Relevé du 2026-11-04 sur `2913fc30` ; R3 et R4 ajoutées par le change
+`draw-the-block-view-from-the-compile-dependencies-of-the-poms`, pas encore archivé.
 
 ## Objet et périmètre
 
@@ -10,7 +11,8 @@ reactor doit l'énumérer en entier, et aucune page courante ne dit combien de m
 compte : un total est la copie que le prochain module rend fausse, même exacte le jour où on l'écrit.
 
 - **Acteurs** : mainteneur qui ajoute ou retire un module ; auteur d'une page `docs/developer/` ou `docs/architecture/`.
-- **Inclus** : les listes de modules (bloc de code, liste à puces, tableau) et les phrases qui énoncent un total.
+- **Inclus** : les listes de modules (bloc de code, liste à puces, tableau), les phrases qui énoncent un total, et les
+  arêtes des diagrammes de dépendances de la vue en blocs (R3, R4).
 - **Exclus** : les ADR, les relevés de validation, les audits, les notes de version et le guide utilisateur, qui sont des
   enregistrements datés ou ne parlent pas du reactor ; les mesures qui portent leur propre date ou leur propre commit.
 
@@ -20,6 +22,9 @@ compte : un total est la copie que le prochain module rend fausse, même exacte 
 |---|---|---|---|
 | R1 | A current page that lists the reactor's modules SHALL list every module the root POM declares | une page qui nomme plus de la moitié des modules les nomme tous ; un module retiré du POM et resté dans une liste échoue aussi | `[EXIGENCE]` |
 | R2 | A current page SHALL NOT state how many modules or Maven projects the reactor has | aucun total présent de modules, projets ou POM, même juste ; une mesure datée est un relevé | `[EXIGENCE]` |
+
+| R3 | Une arête dessinée entre deux modules de la vue en blocs DOIT être une dépendance de compilation | chaque arête d'un diagramme `flowchart` de `05-vue-blocs.md` entre deux nœuds qui désignent des modules du réacteur est une dépendance directe `compile` ou `runtime` du POM de sa source ; une dépendance `test` n'en autorise pas | `[EXIGENCE]` |
+| R4 | Un module de la vue en blocs DOIT atteindre par ses arêtes tout ce que ses POM lui font atteindre | pour chaque module dessiné, les modules dessinés qu'il atteint par les arêtes du diagramme égalent ceux qu'il atteint par les POM | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -43,6 +48,30 @@ texte, puisque les cibles sont du Markdown et un POM.
 - **Relevé daté** : une section (découpée aux titres de niveau 1 et 2, hors blocs de code) qui contient une date
   (`JJ/MM/AAAA` ou `AAAA-MM-JJ`) ou un commit (7 à 40 caractères hexadécimaux avec au moins un chiffre et une lettre)
   est un relevé : ni R1 ni R2 ne la lisent.
+
+### La vue en blocs (R3, R4)
+
+`[EXISTANT VÉRIFIÉ]`
+[`BlockViewDependenciesCoherenceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/BlockViewDependenciesCoherenceTest.java)
+(`@CoherenceCheck`) lit les `<module>` du POM racine, les `<dependency>` de chaque POM de module (hors
+`dependencyManagement`, `build` et `profiles`, commentaires retirés) et les blocs `mermaid` de
+`docs/architecture/arc42/05-vue-blocs.md`.
+
+- **Nœud** : un nœud désigne un module quand son libellé contient exactement un nom `morpheus-…` que le POM racine
+  déclare ; un libellé qui en nomme deux, ou un nom non déclaré, est refusé. Les nœuds qui ne désignent aucun module
+  (utilisateur, base, workspace, moteurs externes) gardent leurs arêtes, non comparées ; les libellés d'arête sont
+  ignorés.
+- **R3** : chaque arête entre deux modules est refusée `diagram N: the edge A -> B is not a compile dependency of the
+  POM of A` quand le POM de `A` ne déclare pas `B` en portée `compile` ou `runtime`.
+- **R4** : pour chaque module dessiné, l'atteignabilité par les arêtes du diagramme, restreinte aux modules que ce
+  diagramme dessine, est comparée à celle des POM (fermeture transitive sur tout le réacteur, restreinte aux mêmes
+  modules) ; chaque module manquant est refusé `diagram N: A does not reach B`. Une arête omise qu'un autre chemin
+  porte (un provider atteint le domaine par l'application) passe, par choix : l'égalité stricte imposerait chaque
+  arête vers le domaine.
+- **Le vide ne passe pas** : une page sans `flowchart`, ou dont aucun diagramme ne nomme un module, échoue ; un diagramme
+  de rôle qui ne nomme aucun module (§5.3, §5.5) est laissé tel quel quand un autre en nomme.
+- **Ce que le contrôle ne voit pas** : un diagramme hors `flowchart`/`graph`, les dépendances `provided` ou
+  `optional`, et l'exactitude des libellés `ARCH-0162` des arêtes, qui sont du texte.
 
 ## Diagrammes
 
@@ -95,6 +124,12 @@ Tests dans [`ReactorModuleDocumentationTest`](../../../morpheus-architecture-tes
 | R2 | The four pages of the finding no longer carry a total | idem | idem | indirecte : `#noCurrentPageStatesHowManyModulesOrProjectsTheReactorHas` |
 | R2 | A dated measurement is left as it is | idem | idem | `#aMeasurementThatCarriesItsDateOrCommitIsARecordAndIsLeftAlone` (et `#aListInASectionThatCarriesItsDateIsARecordOfThatRunAndIsLeftAlone` pour R1) |
 | R2 | A dated record is not scanned | idem | idem | `#decisionRecordsStepsAndTheUserGuideAreNotRead` ; `#theTotalRuleFailsInsteadOfPassingWhenTheScannedSetIsEmpty` pour le garde contre le vide |
+
+| R3 | Une arête provider vers SDK que le POM ne déclare pas | — | `draw-the-block-view-from-the-compile-dependencies-of-the-poms` (D1, D2) | `BlockViewDependenciesCoherenceTest#anEdgeFromABuiltInProviderToTheSdkThatThePomDoesNotDeclareIsRefusedByName` ; sur la page réelle `#theBlockViewEdgesAreTheCompileDependenciesOfThePoms`, rouge avant le correctif sur les trois arêtes des providers intégrés |
+| R3 | Une dépendance de test n'autorise pas une arête | — | idem | `#aTestDependencyDoesNotAuthoriseAnEdge` ; `#aDependencyDeclaredInABuildOrAManagementSectionIsNotACompileDependency` |
+| R4 | Le câblage de la CLI absent du diagramme | — | idem (D3) | `#theWiringOfTheCliThatTheDiagramHidesIsRefusedByName` ; page réelle, rouge avant le correctif sur treize atteignabilités manquantes (api, cli, mcp) |
+| R4 | Une exception d'ARCH-0162 cachée | — | idem | `#anExceptionOfTheAdaptersThatTheDiagramHidesIsRefusedByName` |
+| R4 | Le contrôle a quelque chose à comparer | — | idem | `#aPageWithoutADiagramOrWithoutAModuleNodeFailsInsteadOfPassing` ; `#aDiagramThatNamesNoModuleIsLeftAloneWhenAnotherOneDoes`, `#aLabelThatNamesTwoModulesOrAnUndeclaredOneIsRefused`, `#anOmittedEdgeThatAnotherPathCarriesIsAccepted`, `#theNodesThatAreNotModulesKeepTheirEdgesWithoutBeingCompared` |
 
 ## Sources
 

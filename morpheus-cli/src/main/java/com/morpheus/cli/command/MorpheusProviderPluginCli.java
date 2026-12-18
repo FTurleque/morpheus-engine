@@ -2,11 +2,11 @@ package com.morpheus.cli.command;
 
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
-import com.morpheus.sdk.provider.ProviderPluginCandidate;
-import com.morpheus.sdk.provider.ProviderPluginDiscoveryResult;
-import com.morpheus.sdk.provider.ProviderPluginProbeOutcome;
-import com.morpheus.sdk.provider.ProviderPluginService;
-import com.morpheus.sdk.provider.ProviderPluginViews;
+import com.morpheus.sdk.provider.host.ProviderPluginCandidate;
+import com.morpheus.sdk.provider.host.ProviderPluginDiscoveryResult;
+import com.morpheus.sdk.provider.host.ProviderPluginProbeOutcome;
+import com.morpheus.sdk.provider.host.ProviderPluginService;
+import com.morpheus.sdk.provider.host.ProviderPluginViews;
 
 import java.io.PrintStream;
 import java.nio.file.Path;

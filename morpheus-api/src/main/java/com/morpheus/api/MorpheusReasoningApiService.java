@@ -2,6 +2,7 @@ package com.morpheus.api;
 
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.SuppressedFailureFamily;
+import com.morpheus.application.reasoning.ReasoningAdapterRegistry;
 import com.morpheus.application.reasoning.ReasoningContracts.Evidence;
 import com.morpheus.application.reasoning.ReasoningContracts.EvidenceKind;
 import com.morpheus.application.reasoning.ReasoningContracts.Request;
@@ -28,11 +29,11 @@ public final class MorpheusReasoningApiService {
         this.service = Objects.requireNonNull(service, "service");
     }
 
-    public Object adapters() {
+    public List<ReasoningAdapterRegistry.Descriptor> adapters() {
         return service.adapters();
     }
 
-    public Object analyze(ReasoningRequest request) {
+    public ReasoningContracts.Result analyze(ReasoningRequest request) {
         if (request == null) {
             throw new IllegalArgumentException("reasoning request is required");
         }

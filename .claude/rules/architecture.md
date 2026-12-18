@@ -225,6 +225,28 @@ est son POM. Les familles que `AdapterSiblingArchitectureTest` juge sont déclar
 règles.
 > `AdapterSiblingArchitectureTest#theProviderSdkDependsOnNoAdapter`, `#noProviderSdkSourceNamesAnAdapterPackage`, `#everyDeclaredSubjectIsTheSubjectOfARuleAndNoOther`
 
+### Le SDK publie un SPI de trois types, l'hôte de plugins est un paquet à part
+`com.morpheus.sdk.provider` ne déclare que `MorpheusProviderPlugin`, `ProviderPluginMetadata` et `ProviderSdk`
+(`ProviderPluginSpiArchitectureTest.SPI_TYPES`, table de faits exacte). Découverte, activation, probe, worker, service et
+vues sont dans `com.morpheus.sdk.provider.host` (ADR-0173) : le SPI n'en dépend pas, et ni `morpheus-provider-reference` ni
+`morpheus-provider-testkit` n'en dépendent ni ne le nomment. Le contrôle de code mort juge l'hôte et dispense le seul SPI.
+> `theSpiDeclaresExactlyTheTypesAPluginImplementsOrReads`, `noPluginDependsOnTheHost`, `noPluginSourceNamesThePluginHost`, `ofTheSdkModuleOnlyThePluginHostIsJudged`
+
+### Les modules qui compilent contre le SDK sont une liste exacte
+Le launcher (`morpheus-cli`) porte le SDK : il exécute la découverte, le probe et le worker (ADR-0173, qui remplace
+ADR-0129 §1). Les POM qui le déclarent en compilation sont exactement `MODULES_COMPILING_AGAINST_THE_SDK` de
+`ProviderPluginPlatformContractTest` ; `domain`, `application` et les providers intégrés n'y sont jamais, et aucun module
+n'embarque `morpheus-provider-reference`.
+> `ProviderPluginPlatformContractTest#theModulesThatCompileAgainstTheProviderSdkAreExactlyTheNamedOnes`
+
+### `com.morpheus.mcp..` n'atteint ni une intégration ni le SDK ; `api` n'atteint le SDK que par des classes nommées
+Le serveur MCP ne dépend d'aucune classe de `com.morpheus.integration..` (un outil qui sollicite MINOS ou NEXUS passe par
+un port de l'application) ni de `com.morpheus.sdk..` : aucun outil model-facing n'atteint l'hôte de plugins qui lance des
+processus (ADR-0129). Chaque règle a son jumeau textuel, ces deux familles déclarant des constantes que `javac` inline.
+L'adaptateur HTTP n'atteint le SDK que par les classes de `AdapterSiblingArchitectureTest.API_CLASSES_REACHING_THE_SDK`,
+table de faits exacte dans les deux sens, avec la raison de chaque entrée.
+> `AdapterSiblingArchitectureTest#mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk`, `#noMcpSourceNamesAnIntegrationOrSdkPackage`, `#aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk`, `#everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk`, `#noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses`
+
 ### `api` / `mcp` → stores et providers concrets : seulement par les racines nommées (ADR-0162)
 Les serveurs HTTP et MCP construisent le runtime de chaque requête à partir de `store-sqlite` (et le provider OpenSpec
 pour la synchronisation HTTP). Seules les classes de `AdapterCompositionRootArchitectureTest.COMPOSITION_ROOTS` y ont
@@ -290,13 +312,13 @@ Une commande CLI va dans une classe de `com.morpheus.cli.command`, un outil MCP 
 `com.morpheus.mcp` qui déclare la lambda de son gestionnaire ; la classe sert une famille de
 `contracts/public-surfaces.tsv`. `MorpheusMain`, `MorpheusCli`, `CliCommandPaths` (`com.morpheus.cli`) et
 `MorpheusMcpServer` (`com.morpheus.mcp.server`) distribuent et ne nomment de l'application, d'un provider ou d'un
-store que la liste autorisée exacte de leur adaptateur ; `MorpheusCli` ne sert que l'aide (et `version` appelé directement).
+store que la liste autorisée exacte de leur adaptateur ; `MorpheusCli` ne sert que l'aide (et `version` appelé directement), et l'écrit **tout entière** : `MorpheusMain` n'écrit rien sur la sortie standard.
 Le parseur des options, auquel chaque sous-commande déclare ce qu'elle accepte (`CommandOptions`), le cadre d'exécution
 (`CliCommandRun`), la ligne d'erreur et le texte d'un échec (`CliErrorLine`), la lecture du jeton de commande
 (`GlobalArgs`), les projections propres au MCP (`McpContentPayloads`) et le cadre des outils du catalogue
 (`McpCatalogTool`) existent une fois. Les paquets de chaque adaptateur sont sans cycle ; les autres modules n'utilisent de
 `morpheus-mcp` que `MorpheusMcpServer`.
-> `DispatchersHoldNoUseCaseArchitectureTest`, `CliCommandDispatchIsExhaustiveTest`, `ServedToolsAreClaimedOnceTest`, `CliAndMcpPackageCyclesArchitectureTest`, `McpEntryTypesArchitectureTest`, `CliArgumentBaseArchitectureTest`, `CliOptionParsingRefusesUnknownOptionsTest`
+> `DispatchersHoldNoUseCaseArchitectureTest` (dont `theLauncherWritesNothingOnTheStandardOutput`), `CliCommandDispatchIsExhaustiveTest`, `ServedToolsAreClaimedOnceTest`, `CliAndMcpPackageCyclesArchitectureTest`, `McpEntryTypesArchitectureTest`, `CliArgumentBaseArchitectureTest`, `CliOptionParsingRefusesUnknownOptionsTest`
 
 ### `com.morpheus.transport.mcp` ne dépend d'aucun autre paquet MORPHEUS
 Le transport STDIO borné, livré par le module `morpheus-mcp-transport`, est partagé par le serveur MCP et les clients

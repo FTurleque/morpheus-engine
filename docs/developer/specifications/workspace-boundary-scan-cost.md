@@ -63,7 +63,10 @@ Messages : `workspace root must not be a symbolic link`, `source path crosses a 
 - `[EXISTANT VÉRIFIÉ]` Un refus de la frontière sur une racine, un répertoire ou un fichier est rendu sous le code
   `WORKSPACE_BOUNDARY_ESCAPED`, épuise le budget (`budget.exhaust()`) et termine la marche : les entrées suivantes ne
   sont pas visitées. Le refus est levé uniquement sous le nom `WorkspaceBoundaryEscapeException`, jamais comme
-  `IOException` nue qui serait lue comme `SOURCE_UNREADABLE`.
+  `IOException` nue qui serait lue comme `SOURCE_UNREADABLE`. Les quatre endroits (racine, répertoire, fichier avant
+  lecture, fichier pendant l'empreinte) l'écrivent par une seule méthode, `boundaryEscaped` de la classe imbriquée
+  `SourceRootWalk` de `LocalSourceInventoryScanner` : code, chemin affiché, texte et épuisement du budget ne peuvent
+  pas diverger d'un site à l'autre.
 - `[EXISTANT VÉRIFIÉ]` Un lien rencontré dans l'arbre (répertoire : `SKIP_SUBTREE` ; fichier : ignoré) n'est ni entré
   ni lu, et n'entre pas dans l'inventaire.
 
@@ -142,8 +145,9 @@ sequenceDiagram
   `WorkspaceBoundaryRefusalArchitectureTest`.
 - `[EXISTANT VÉRIFIÉ]` Les scénarios « An ordinary tree is scanned completely » et « The refusal says nothing more than
   before » comparent à un état antérieur que le dépôt ne conserve pas ; le premier est tenu par comparaison à un
-  inventaire recalculé dans le test, le second par les messages figés cités plus haut. **Preuve manquante** pour une
-  comparaison du chemin affiché d'un refus à une référence.
+  inventaire recalculé dans le test, le second par les messages figés cités plus haut et, pour le chemin affiché, par
+  `LocalSourceInventoryScanBoundaryRefusalTest` (quatre sites, chemin relatif à l'espace de travail ; les trois sites
+  du parcours sont Linux seulement).
 - Validation OpenSpec : `openspec validate workspace-boundary-scan-cost --strict` réussit à la date du relevé ; aucune
   exigence de la spec ne dépasse 500 caractères (la plus longue en compte 436).
 
@@ -155,7 +159,7 @@ sequenceDiagram
 | R1 | A workspace root that is a link | organigramme | idem | **preuve manquante** au niveau du scan (voir Écarts) ; objet de frontière : [`ScanWorkspaceBoundaryTest`](../../../morpheus-application/src/test/java/com/morpheus/application/sync/ScanWorkspaceBoundaryTest.java)`#aWorkspaceRootReplacedByALinkDuringAScanIsRefusedBeforeTheNextEntryIsRead` |
 | R1 | A link inside the tree is not followed | organigramme | idem | `LocalSourceInventorySecurityTest#safeDefaultDoesNotTraverseExternalSymbolicLinkWhenPlatformSupportsLinks` (lien de répertoire) ; lien de fichier : **preuve manquante** pour un fichier lien à l'intérieur de l'arbre |
 | R1 | An ordinary tree is scanned completely | organigramme | idem | `ScanWorkspaceBoundaryTest#anOrdinaryTreeProducesTheInventoryOfItsFiles` |
-| R1 | The refusal says nothing more than before | — | idem | messages : `ScanWorkspaceBoundaryTest` (deux assertions de message) ; code et arrêt : [`WorkspaceBoundaryRefusalArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/WorkspaceBoundaryRefusalArchitectureTest.java)`#theScannerReportsAnEscapeAfterReadingAsAnEscapeAndStops`, `#theScanBoundaryRefusesOnlyThroughItsNamedException` ; chemin affiché : **preuve manquante** |
+| R1 | The refusal says nothing more than before | — | idem | messages : `ScanWorkspaceBoundaryTest` (deux assertions de message) ; code et arrêt : [`WorkspaceBoundaryRefusalArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/WorkspaceBoundaryRefusalArchitectureTest.java)`#theScannerReportsAnEscapeAfterReadingAsAnEscapeAndStops`, `#theScanBoundaryRefusesOnlyThroughItsNamedException` ; code, chemin affiché, texte et arrêt aux quatre sites : [`LocalSourceInventoryScanBoundaryRefusalTest`](../../../morpheus-application/src/test/java/com/morpheus/application/sync/LocalSourceInventoryScanBoundaryRefusalTest.java) |
 | R2 | Deepening a tree adds one link test per segment and no resolution per file | organigramme | idem | `ScanWorkspaceBoundaryTest#deepeningATreeAddsOneResolutionPerDirectoryAndOneLinkTestPerSegmentAboveEachEntry` |
 | R2 | A directory is resolved once per scan | organigramme | idem | `ScanWorkspaceBoundaryTest#aFileIsResolvedOnceAndOnlyLinkTestedAboveWhateverNumberOfFilesItsDirectoryHolds` |
 | R2 | The source root still takes the full walk | organigramme | idem | `ScanWorkspaceBoundaryTest#theSourceRootTakesTheFullWalkBeforeAnyEntryIsVisited` |

@@ -1,9 +1,9 @@
 package com.morpheus.api;
 
 import com.morpheus.application.operability.OperationalRecorder;
-import com.morpheus.sdk.provider.ProviderPluginProbeOutcome;
-import com.morpheus.sdk.provider.ProviderPluginService;
-import com.morpheus.sdk.provider.ProviderPluginViews;
+import com.morpheus.sdk.provider.host.ProviderPluginProbeOutcome;
+import com.morpheus.sdk.provider.host.ProviderPluginService;
+import com.morpheus.sdk.provider.host.ProviderPluginViews;
 
 import java.nio.file.Path;
 

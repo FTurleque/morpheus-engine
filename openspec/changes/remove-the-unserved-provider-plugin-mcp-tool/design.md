@@ -172,9 +172,9 @@ dépendance, sans perte de données.
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Le module MCP NE DOIT déclarer aucun outil de plugin provider | Le serveur MCP ne sert aucun outil de plugin | `PublicSurfaceManifestCoversEveryServedToolTest` (existant) + `ProviderPluginPlatformContractTest` (manifeste) | existant |
-| idem | Un outil de plugin déclaré mais non servi fait échouer le build | nouvelle méthode de contrôle textuel (D2), violation plantée puis retirée | à écrire |
-| idem | Le contrôle voit les sources du module | même méthode, assertion sur le nombre de sources lues | à écrire |
+| Le module MCP NE DOIT déclarer aucun outil de plugin provider | Le serveur MCP ne sert aucun outil de plugin | `PublicSurfaceManifestCoversEveryServedToolTest` (existant), `ProviderPluginPlatformContractTest` (manifeste), `MorpheusMcpServesNoProviderPluginToolTest` (module MCP) | écrit |
+| idem | Un outil de plugin déclaré mais non servi fait échouer le build | `McpDeclaresNoProviderPluginToolTest#noMainSourceOfTheMcpModuleDeclaresAProviderPluginTool` (rouge sur la classe retirée, nomme source et outil) et `#aToolDeclaredBehindAnUnwiredConstructorIsNamedWithItsSource` (violation plantée) | écrit |
+| idem | Le contrôle voit les sources du module | `McpDeclaresNoProviderPluginToolTest#theScanReadsTheMainSourcesOfTheMcpModule` | écrit |
 
 ## Documentation durable et diagrammes à mettre à jour
 

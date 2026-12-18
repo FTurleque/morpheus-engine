@@ -140,8 +140,10 @@ public final class PolicyPublicViews {
             String ruleId, String kind, String severity, String applicability, String originalDecision,
             String effectiveDecision, String reason, Optional<OverrideView> appliedOverride,
             Optional<Double> observedValue, List<String> evidence) {}
+    /** What an evaluation projects to: the report of one pack, or the governance report of every active pack. */
+    public sealed interface EvaluationView permits ReportView, GovernanceReportView {}
     public record ReportView(
             ScopeView scope, String packId, String versionId, long versionNumber,
-            boolean dryRun, String decision, List<RuleResultView> rules) {}
-    public record GovernanceReportView(ScopeView scope, String decision, List<ReportView> packs) {}
+            boolean dryRun, String decision, List<RuleResultView> rules) implements EvaluationView {}
+    public record GovernanceReportView(ScopeView scope, String decision, List<ReportView> packs) implements EvaluationView {}
 }

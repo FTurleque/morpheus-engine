@@ -107,7 +107,7 @@ if [[ "$SKIP_PORTABLE" != true ]]; then
   fi
   SHADED_JAR="$(ls -1t "$REPO"/morpheus-cli/target/morpheus-cli-*-all.jar | head -n 1)"
   "$JAR_TOOL" tf "$SHADED_JAR" > "$OUTPUT/shaded-entries.txt"
-  grep -Fxq 'com/morpheus/sdk/provider/ProviderPluginService.class' "$OUTPUT/shaded-entries.txt" || {
+  grep -Fxq 'com/morpheus/sdk/provider/host/ProviderPluginService.class' "$OUTPUT/shaded-entries.txt" || {
     echo 'M22 packaged runtime is missing ProviderPluginService' >&2
     exit 1
   }

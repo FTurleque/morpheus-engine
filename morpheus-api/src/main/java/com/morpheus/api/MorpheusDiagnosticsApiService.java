@@ -13,13 +13,17 @@ import com.morpheus.application.quality.QualityReportService;
 import com.morpheus.application.quality.RequirementQualityService;
 import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.quality.compact.CompactQualityReportService;
+import com.morpheus.application.quality.compact.CompactQualityReportView;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 
+import java.lang.Object;
+import java.lang.String;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /** Owns project quality diagnostics and change completeness API views. */
@@ -32,7 +36,7 @@ public final class MorpheusDiagnosticsApiService {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public Object changeStatus(String projectIdValue, String changeIdValue) {
+    public Map<String, Object> changeStatus(String projectIdValue, String changeIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
@@ -47,7 +51,7 @@ public final class MorpheusDiagnosticsApiService {
         }
     }
 
-    public Object blockingConditions(String projectIdValue, String changeIdValue) {
+    public Map<String, Object> blockingConditions(String projectIdValue, String changeIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
@@ -65,7 +69,7 @@ public final class MorpheusDiagnosticsApiService {
         }
     }
 
-    public Object diagnostics(String projectIdValue) {
+    public CompactQualityReportView diagnostics(String projectIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             activeSnapshot(runtime, projectId);

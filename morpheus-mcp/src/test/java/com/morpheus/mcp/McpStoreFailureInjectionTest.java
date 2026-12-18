@@ -136,7 +136,6 @@ class McpStoreFailureInjectionTest {
         classes.put("AcceptanceCriteria", new MorpheusAcceptanceCriteriaMcpTools(database, OperationalRecorder.noop()).specifications());
         classes.put("SyncStatus", new MorpheusSyncStatusMcpTools(database, OperationalRecorder.noop()).specifications());
         classes.put("Product", new MorpheusProductMcpTools().specifications());
-        classes.put("ProviderPlugin", new MorpheusProviderPluginMcpTools().specifications());
         classes.put("Portfolio", new MorpheusPortfolioMcpTools(database, OperationalRecorder.noop()).specifications());
         classes.put("Query", new MorpheusQueryMcpTools(database, OperationalRecorder.noop()).specifications());
         classes.put("Policy", new MorpheusPolicyMcpTools(database, OperationalRecorder.noop()).specifications());

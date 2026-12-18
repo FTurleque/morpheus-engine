@@ -1,5 +1,8 @@
 package com.morpheus.architecture;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -11,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
@@ -35,6 +39,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The SDK lives in {@code com.morpheus.sdk.provider}, not under {@code com.morpheus.provider}: a pattern spelled
  * {@code ..provider.sdk..} matches nothing. {@link #everyPackageTheseRulesNameResolvesToImportedClasses()} refuses
  * that kind of vacant pattern for every package these rules name.</p>
+ *
+ * <p>The MCP adapter reaches neither the integrations nor the provider SDK. Both families declare
+ * compile-time constants that {@code javac} inlines, so each rule has a textual twin that reads the sources. The HTTP adapter reaches the SDK only through the classes of
+ * {@link #API_CLASSES_REACHING_THE_SDK}. Planted violations, constated then removed (AUD-ARC-29): with
+ * {@code morpheus-integration-minos} and {@code morpheus-provider-sdk} declared in the POM of {@code morpheus-mcp}, a
+ * class of that module holding the class literals of {@code MinosCodeGateway} and {@code ProviderPluginDiscovery}
+ * passed the suite before this rule and failed it after, naming both classes; a class of {@code morpheus-api} holding
+ * the literal of {@code ProviderPluginDiscovery} failed the rule on the unnamed classes and the textual twin, and a
+ * name added to the list for a class that does not reach the SDK failed the exactness test.</p>
  */
 class AdapterSiblingArchitectureTest {
 
@@ -66,6 +79,18 @@ class AdapterSiblingArchitectureTest {
             DOMAIN, APPLICATION, SDK, PROVIDERS, OPENSPEC, MARKDOWN, SYNTHETIC, STORES, MINOS, NEXUS, MCP);
 
     private static final String SDK_SOURCES = "morpheus-provider-sdk/src/main/java";
+    private static final String MCP_SOURCES = "morpheus-mcp/src/main/java";
+    private static final String API_SOURCES = "morpheus-api/src/main/java";
+
+    /**
+     * The classes of {@code morpheus-api} that reach the provider SDK, each with the reason: the routes of
+     * {@code provider-plugins} are the only HTTP surface that discovers or probes a plugin. The list is exact in both
+     * directions, by top-level class: a class that reaches the SDK without being named fails, and so does a named class
+     * that no longer reaches it. It does not promise to shrink, so it is a table of facts.
+     */
+    private static final Map<String, String> API_CLASSES_REACHING_THE_SDK = Map.of(
+            "com.morpheus.api.MorpheusProviderPluginApiService",
+            "serves the provider-plugins routes: discovery and the pinned probe, projected for the remote caller");
 
     private static final SiblingRule CORE_IGNORES_THE_SDK = inward(List.of(DOMAIN, APPLICATION), List.of(SDK),
             "ADR-0129: domain and application never depend on the provider SDK");
@@ -97,13 +122,16 @@ class AdapterSiblingArchitectureTest {
     private static final SiblingRule NEXUS_DEPENDS_INWARD = inward(List.of(NEXUS),
             List.of(MINOS, PROVIDERS, SDK, STORES), "adapters are siblings and depend inward only");
 
-    private static final SiblingRule MCP_IGNORES_HTTP_AND_CLI = inward(List.of(MCP), List.of(API, CLI),
-            "ADR-0151: morpheus-mcp and morpheus-api are sibling adapters, neither calls the other");
+    private static final SiblingRule MCP_IGNORES_THE_OTHER_ADAPTERS_THE_INTEGRATIONS_AND_THE_SDK = inward(
+            List.of(MCP), List.of(API, CLI, INTEGRATIONS, SDK),
+            "ADR-0151: morpheus-mcp and morpheus-api are sibling adapters, neither calls the other; a tool that "
+                    + "needs a MINOS or NEXUS peer goes through a port of the application, and the model-facing "
+                    + "transport reaches neither the integrations nor the plugin host (ADR-0129)");
 
     private static final List<SiblingRule> RULES = List.of(
             CORE_IGNORES_THE_SDK, BUILT_IN_PROVIDERS_IGNORE_THE_SDK, SDK_DEPENDS_ON_NO_ADAPTER,
             PROVIDERS_DEPEND_INWARD, PROVIDERS_ARE_SIBLINGS, STORES_DEPEND_INWARD, STORES_ARE_SIBLINGS,
-            MINOS_DEPENDS_INWARD, NEXUS_DEPENDS_INWARD, MCP_IGNORES_HTTP_AND_CLI);
+            MINOS_DEPENDS_INWARD, NEXUS_DEPENDS_INWARD, MCP_IGNORES_THE_OTHER_ADAPTERS_THE_INTEGRATIONS_AND_THE_SDK);
 
     @Test
     void domainAndApplicationDoNotDependOnTheProviderSdk() {
@@ -176,8 +204,86 @@ class AdapterSiblingArchitectureTest {
     }
 
     @Test
-    void mcpAdapterDoesNotDependOnTheHttpAdapterOrTheCli() {
-        MCP_IGNORES_HTTP_AND_CLI.rule().check(PRODUCTION);
+    void mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk() {
+        MCP_IGNORES_THE_OTHER_ADAPTERS_THE_INTEGRATIONS_AND_THE_SDK.rule().check(PRODUCTION);
+    }
+
+    @Test
+    void noMcpSourceNamesAnIntegrationOrSdkPackage() throws IOException {
+        Path root = RepositoryRoot.locate();
+        List<String> banned = List.of(INTEGRATIONS, SDK).stream()
+                .map(pattern -> pattern.substring(0, pattern.length() - 1))
+                .toList();
+        List<String> offenders = new ArrayList<>();
+        int scanned = 0;
+        try (Stream<Path> tree = Files.walk(root.resolve(MCP_SOURCES))) {
+            for (Path source : tree.filter(path -> path.toString().endsWith(".java")).sorted().toList()) {
+                scanned++;
+                String text = Files.readString(source);
+                for (String prefix : banned) {
+                    if (text.contains(prefix)) {
+                        offenders.add(root.relativize(source).toString().replace('\\', '/') + " names " + prefix);
+                    }
+                }
+            }
+        }
+
+        assertTrue(scanned > 0, "no source scanned under " + MCP_SOURCES);
+        assertEquals(List.of(), offenders, "the MCP adapter names an integration or provider SDK package: a "
+                + "compile-time constant of either, read this way, leaves no dependency for "
+                + "mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk");
+    }
+
+    @Test
+    void aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk() {
+        noClasses()
+                .that().resideInAPackage(API)
+                .and(topLevelClassNotNamedAmong(API_CLASSES_REACHING_THE_SDK.keySet()))
+                .should().dependOnClassesThat().resideInAnyPackage(SDK)
+                .because("ADR-0129: the HTTP adapter reaches the plugin host only through the classes "
+                        + "API_CLASSES_REACHING_THE_SDK names, each with its reason")
+                .check(PRODUCTION);
+    }
+
+    @Test
+    void everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk() {
+        Set<String> reaching = new TreeSet<>();
+        for (JavaClass origin : PRODUCTION) {
+            for (Dependency dependency : origin.getDirectDependenciesFromSelf()) {
+                if (resides(origin, API) && resides(dependency.getTargetClass(), SDK)) {
+                    reaching.add(topLevelName(origin));
+                }
+            }
+        }
+        Set<String> staleNames = new TreeSet<>(API_CLASSES_REACHING_THE_SDK.keySet());
+        staleNames.removeAll(reaching);
+
+        assertTrue(!reaching.isEmpty(), "no class of the HTTP adapter reaches the provider SDK: the measure is vacant");
+        assertEquals(Set.of(), staleNames, "a class API_CLASSES_REACHING_THE_SDK names no longer depends on the "
+                + "provider SDK: remove it from the list");
+    }
+
+    @Test
+    void noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses() throws IOException {
+        Path root = RepositoryRoot.locate();
+        String prefix = SDK.substring(0, SDK.length() - 1);
+        Set<String> naming = new TreeSet<>();
+        int scanned = 0;
+        try (Stream<Path> tree = Files.walk(root.resolve(API_SOURCES))) {
+            for (Path source : tree.filter(path -> path.toString().endsWith(".java")).sorted().toList()) {
+                scanned++;
+                if (Files.readString(source).contains(prefix)) {
+                    String relative = root.resolve(API_SOURCES).relativize(source).toString().replace('\\', '/');
+                    naming.add(relative.substring(0, relative.length() - ".java".length()).replace('/', '.'));
+                }
+            }
+        }
+        naming.removeAll(API_CLASSES_REACHING_THE_SDK.keySet());
+
+        assertTrue(scanned > 0, "no source scanned under " + API_SOURCES);
+        assertEquals(Set.of(), naming, "a source of the HTTP adapter names the provider SDK without being listed in "
+                + "API_CLASSES_REACHING_THE_SDK: a compile-time constant of the SDK read this way leaves no "
+                + "dependency for aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk");
     }
 
     @Test
@@ -206,6 +312,26 @@ class AdapterSiblingArchitectureTest {
             }
         }
         assertEquals(Set.of(), vacant, "a rule naming a package that matches no imported class forbids nothing");
+    }
+
+    private static boolean resides(JavaClass type, String packagePattern) {
+        String prefix = packagePattern.substring(0, packagePattern.length() - 2);
+        return type.getPackageName().equals(prefix) || type.getPackageName().startsWith(prefix + ".");
+    }
+
+    private static String topLevelName(JavaClass type) {
+        String name = type.getName();
+        int nested = name.indexOf('$');
+        return nested < 0 ? name : name.substring(0, nested);
+    }
+
+    private static DescribedPredicate<JavaClass> topLevelClassNotNamedAmong(Set<String> names) {
+        return new DescribedPredicate<>("are not top-level classes named in API_CLASSES_REACHING_THE_SDK") {
+            @Override
+            public boolean test(JavaClass type) {
+                return !names.contains(topLevelName(type));
+            }
+        };
     }
 
     private static SiblingRule inward(List<String> subjects, List<String> forbidden, String because) {

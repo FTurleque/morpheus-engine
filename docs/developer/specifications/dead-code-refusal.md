@@ -13,7 +13,7 @@ teste : elle est sûre tant qu'une garde tient, et à une garde relâchée de ne
   scanneur d'inventaire de sources.
 - **Inclus** : `SourceScanPolicy`, `LocalSourceInventoryScanner`, `MinosMcpCodeGateway`, `NexusMcpContextGateway`, deux
   portes d'architecture (`UnreachableSecurityBranchArchitectureTest`, `UnreferencedPublicMethodArchitectureTest`).
-- **Exclus** : l'API publiée du SDK de plugins ; le refus de lire à travers un lien dans la lecture de contenu
+- **Exclus** : l'API publiée du SDK de plugins (son seul SPI, l'hôte de plugins étant jugé) ; le refus de lire à travers un lien dans la lecture de contenu
   (ADR `SEC-0157`).
 
 ## Exigences
@@ -51,7 +51,11 @@ passerelle. Un échec d'intégrité supprime la copie et lève `MinosIntegration
 lit les sources Java de tous les modules `morpheus-*` (tests compris), blanchit chaînes, commentaires et blocs de texte,
 puis compte les occurrences d'identifiant. Une méthode publique de `src/main/java` d'un module jugé est « nommée
 ailleurs » quand son nom apparaît plus souvent qu'il n'est déclaré ; un `@Override` et le `main` statique ne sont pas
-jugés. `PUBLIC_AND_NAMED_NOWHERE_ELSE` (table `fichier#méthode` vers raison) est vide. L'exécution compte plus de 300
+jugés. Les modules d'outillage et de plugins (`morpheus-provider-testkit`, `morpheus-provider-reference`, les deux
+modules de qualification) et le seul SPI de `morpheus-provider-sdk` (`com.morpheus.sdk.provider`) sont dispensés : une
+méthode du SPI que MORPHEUS n'appelle pas est une API offerte aux plugins. L'hôte de plugins
+(`com.morpheus.sdk.provider.host`) est jugé comme n'importe quel module du produit ; une méthode hôte plantée sans appelant
+est refusée en la nommant, et `ofTheSdkModuleOnlyThePluginHostIsJudged` tient la frontière. `PUBLIC_AND_NAMED_NOWHERE_ELSE` (table `fichier#méthode` vers raison) est vide. L'exécution compte plus de 300
 méthodes examinées, sinon elle échoue.
 
 ## Diagrammes
@@ -103,10 +107,10 @@ flowchart TD
   La porte compte les **noms** : une méthode morte qui partage son nom avec une méthode vivante (`status()`, `parse()`) n'est
   jamais vue, ce que la Javadoc du test déclare (« The known limit is what remains, and it is wide »). La forme bytecode,
   essayée d'abord, a été abandonnée parce que le module d'architecture ne voit pas les tests des autres modules.
-- **Modules exclus.** La spec exclut « the published plugin SDK ». La porte exclut cinq modules (`NOT_JUDGED` : le SDK, le
-  testkit, la référence de plugin, les tests d'architecture et le rapport de couverture). Les quatre autres sont de l'outillage,
-  non nommés par la spec. Aucun test ne démontre que le SDK n'est pas jugé (« The plugin SDK is not judged by MORPHEUS's own
-  calls ») : c'est une conséquence du jeu `NOT_JUDGED`.
+- **Modules exclus.** La spec exclut le SPI du SDK publié aux auteurs de plugins. La porte exclut quatre modules (`NOT_JUDGED` :
+  le testkit, la référence de plugin, les tests d'architecture et le rapport de couverture), de l'outillage non nommé par la
+  spec, et, du module du SDK, tout sauf le paquet de l'hôte de plugins (`isJudged`).
+  `ofTheSdkModuleOnlyThePluginHostIsJudged` prouve cette frontière.
 - **Preuve manquante : « An excuse without a reason, or for a method that is called, fails ».** Le code de la porte vérifie
   la raison non vide et la péremption de chaque entrée, mais la liste est vide : aucune exécution n'exerce ces branches, et aucun
   test ne construit une liste non vide pour les prouver.
@@ -130,7 +134,8 @@ flowchart TD
 | R2 | An unpinned JAR is still never executed | arbre de lancement | idem | [`MinosUnpinnedExecutionTest`](../../../morpheus-integration-minos/src/test/java/com/morpheus/integration/minos/MinosUnpinnedExecutionTest.java)`#existingUnpinnedJarIsNeverExecutable` ; homologue NEXUS : **preuve manquante** ; lancement d'une copie épinglée : [`MinosIntegrationSettingsTest`](../../../morpheus-integration-minos/src/test/java/com/morpheus/integration/minos/MinosIntegrationSettingsTest.java)`#aPinnedJarThatStillMatchesPassesTheIntegrityCheckAndIsLaunched` et [`NexusIntegrationSettingsTest`](../../../morpheus-integration-nexus/src/test/java/com/morpheus/integration/nexus/NexusIntegrationSettingsTest.java)`#aPinnedJarThatStillMatchesPassesTheIntegrityCheckAndIsLaunched` |
 | R3 | The sixteen methods are gone | porte par noms | idem | `UnreferencedPublicMethodArchitectureTest#everyPublicMethodOfAProductModuleIsNamedSomewhereElseOrSaysWhy` |
 | R3 | A new uncalled public method fails the build | porte par noms | idem | même test ; la forme du refus : `#aMethodNamedOnlyByItsOwnDeclarationIsReportedAndACallerClearsIt`, `#overloadsNothingCallsDoNotVouchForEachOther`, `#aMentionInACommentInDocumentationOrInAStringIsNotAReference` |
-| R3 | The plugin SDK is not judged by MORPHEUS's own calls | porte par noms | idem | **preuve manquante** dédiée (voir Écarts) |
+| R3 | The plugin SDK is not judged by MORPHEUS's own calls | porte par noms | `separate-the-provider-plugin-spi-from-the-plugin-host` (D5) | `UnreferencedPublicMethodArchitectureTest#ofTheSdkModuleOnlyThePluginHostIsJudged` |
+| R3 | An uncalled public method of the plugin host fails the build | porte par noms | idem | même test ; violation plantée (`plantedUncalledMethod` dans `ProviderPluginDiscoveryResult`) refusée en nommant la méthode, retirée |
 | R3 | An excuse without a reason, or for a method that is called, fails | porte par noms | idem | **preuve manquante** (liste vide) |
 | R3 | The misleading peer environment is gone | — | idem | **preuve manquante** dédiée |
 
