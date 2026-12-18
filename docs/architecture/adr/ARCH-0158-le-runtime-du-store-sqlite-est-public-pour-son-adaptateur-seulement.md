@@ -99,7 +99,10 @@ pour le serveur remote et la CLI.
   sens, vue en échec sur `SqliteSchemaManager` rendu public), `everyTopLevelClassOfTheAdapterPackageImplementsAnApplicationPortBesideTheTwoNamedCollaborators` et
   `noClassOfTheStoreResidesDirectlyInItsParentPackage` (décision 1).
 - `ProductionClassListsArchitectureTest` : les deux listes sont des compteurs de dette déclarés sous cet ADR ; il exige
-  que cet ADR les nomme et que leur taille égale leur clé de `config/debt-counter-ratchets.properties`.
+  que cet ADR les nomme et que leur taille égale leur clé de `config/debt-counter-ratchets.properties`. Une troisième
+  liste, `SqliteStorePackagesArchitectureTest.RUNTIME_TO_ADAPTER_EDGES` (les arêtes du runtime vers l'adaptateur), est
+  déclarée sous cet ADR, le seul accepté, tant que [ADR-0177](ARCH-0177-le-runtime-du-store-sqlite-ne-depend-de-son-adaptateur-que-par-des-aretes-listees.md),
+  qui le remplace et la porte, n'est pas accepté.
 - Revue : une hausse d'une clé de `config/debt-counter-ratchets.properties` est justifiée dans la description de la
   pull request.
 

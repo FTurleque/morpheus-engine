@@ -83,6 +83,5 @@ Mainteneur qui ajoute une classe au runtime du store SQLite. Aucune surface publ
 
 ## Questions ouvertes
 
-- Forme de la décision et de l'ADR (design.md, D1) : liste d'arêtes sous un ADR consolidé qui remplace ARCH-0158
-  (recommandé), réemploi de `RUNTIME_ENTRY_POINTS` comme exception de la règle, ou troisième paquet. À trancher par le
-  mainteneur avant l'application.
+- Forme de la décision et de l'ADR (design.md, D1) : tranchée, liste d'arêtes sous un ADR consolidé qui remplace
+  ARCH-0158 (ARCH-0177, `Proposée`). Reste son acceptation par le mainteneur.
