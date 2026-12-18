@@ -42,14 +42,27 @@ flowchart TB
   USER --> MCP
   USER --> API
 
+  CLI --> API
+  CLI --> MCP
+  CLI --> MINOS
+  CLI --> NEXUS
+  CLI --> POS
+  CLI --> PMD
+  CLI --> PSDk
+  CLI --> SQL
+  API -- "ARCH-0162" --> SQL
+  API -- "ARCH-0162" --> POS
+  API --> PSDk
+  MCP -- "ARCH-0162" --> SQL
+
   CLI --> APP
   MCP --> APP
   API --> APP
   APP --> DOMAIN
 
-  POS --> PSDk
-  PMD --> PSDk
-  PSYN --> PSDk
+  POS --> APP
+  PMD --> APP
+  PSYN --> APP
   PREF --> PSDk
   PSDk --> APP
 
@@ -74,6 +87,19 @@ Le diagramme exprime les dépendances logiques, pas un ordre de démarrage. Les
 providers **OpenSpec** et **Structured Markdown** lisent les formats qu'ils
 supportent ; OpenSpec ne doit pas être confondu avec OpenAPI.
 
+Chaque arête entre deux modules est une dépendance de compilation du POM de sa
+source, et chaque module atteint par ses arêtes ce que ses POM lui font
+atteindre : `BlockViewDependenciesCoherenceTest` le compare. Les providers
+intégrés ne dépendent pas du SDK (seuls le plugin de référence, le testkit,
+l'adaptateur HTTP et le launcher le compilent) ; la CLI câble le processus et
+compile donc chaque adaptateur, `morpheus-api` et `morpheus-mcp`. Les arêtes
+`ARCH-0162` sont les exceptions bornées des racines de composition
+([ADR-0162](../adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md)) :
+`api` et `mcp` construisent le runtime de chaque requête à partir de
+`morpheus-store-sqlite`, et `api` appelle le provider OpenSpec pour la
+synchronisation. Une arête vers `morpheus-domain` n'est dessinée que pour
+l'application : les autres modules l'atteignent par elle.
+
 ---
 
 ## 5.2 Reactor Maven
@@ -85,7 +111,7 @@ nombre se compte dans le POM, il ne s'écrit pas ici) :
 |---------|---------|----------------|
 | Domaine | `morpheus-domain` | Modèle métier, value objects, invariants et state machines |
 | Application | `morpheus-application` | Use cases, orchestration et ports possédés par MORPHEUS ; accès au disque local, à l'environnement et à l'horloge par des classes nommées, ni SQL, ni JSON, ni processus ([ADR-0150](../adr/ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md)) |
-| Provider SDK | `morpheus-provider-sdk`, `morpheus-provider-testkit`, `morpheus-provider-reference` | Contrats d'extension, qualification et plugin de référence |
+| Provider SDK | `morpheus-provider-sdk`, `morpheus-provider-testkit`, `morpheus-provider-reference` | Contrat d'extension (SPI, paquet `com.morpheus.sdk.provider`) et hôte de plugins (paquet `com.morpheus.sdk.provider.host`, du même module), qualification et plugin de référence |
 | Providers | `morpheus-provider-openspec`, `morpheus-provider-markdown`, `morpheus-provider-synthetic` | Adaptation des sources vers les contrats MORPHEUS |
 | Stores | `morpheus-store-memory`, `morpheus-store-sqlite` | Persistance derrière les ports applicatifs |
 | Transport partagé | `morpheus-mcp-transport` | Transport MCP STDIO borné (paquet `com.morpheus.transport.mcp`), utilisé par le serveur MCP et par les deux intégrations ; il ne dépend d'aucun autre paquet MORPHEUS |
@@ -144,22 +170,30 @@ exécutable.
 ```mermaid
 flowchart LR
   WS[Workspace]
-  O[OpenSpec provider]
-  M[Structured Markdown provider]
+  O[morpheus-provider-openspec\nOpenSpec provider]
+  M[morpheus-provider-markdown\nStructured Markdown provider]
   X[External provider plugin]
-  SDK[Provider SDK]
-  APP[Application ingestion]
+  R[morpheus-provider-reference\nplugin de référence]
+  SDK[morpheus-provider-sdk\nProvider SDK]
+  APP[morpheus-application\nApplication ingestion]
 
   WS --> O
   WS --> M
-  O --> SDK
-  M --> SDK
+  O --> APP
+  M --> APP
   X --> SDK
+  R --> SDK
   SDK --> APP
 ```
 
+Les providers intégrés ne passent pas par le SDK : ils implémentent directement les
+ports de l'application ([ADR-0028](../adr/BE-0028-unified-provider-read-contract.md)). Le SDK est la porte
+des plugins externes, et le plugin de référence en est le modèle vérifiable.
+
 Le Provider SDK permet l'ajout de plugins sans exposer des types provider dans
-le domaine. L'activation d'un JAR externe reste explicite et sa provenance / son
+le domaine. Il tient en deux paquets : le SPI qu'un plugin implémente, et l'hôte
+qui découvre, active et sonde les plugins, qu'aucun plugin n'atteint
+([ADR-0173](../adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md)). L'activation d'un JAR externe reste explicite et sa provenance / son
 intégrité sont contrôlées par la baseline de hardening.
 
 ---

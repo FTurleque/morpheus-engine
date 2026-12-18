@@ -13,7 +13,8 @@ seul côté fait échouer le build.
 - **Inclus** : colonne `http` du manifeste ↔ table des routes ↔ OpenAPI ; colonne `cli` ↔ chemins de commande
   déclarés ↔ aide embarquée.
 - **Exclus** : le contenu des réponses (capacité en cours `public-payload-convergence`) ; la colonne `mcp`, tenue par
-  `PublicSurfaceManifestCoversEveryServedToolTest` sans exigence dans cette spec.
+  `PublicSurfaceManifestCoversEveryServedToolTest` (outils servis) sans exigence dans la spec archivée, hors les outils
+  de plugin provider (R6).
 
 ## Exigences
 
@@ -24,6 +25,7 @@ seul côté fait échouer le build.
 | R3 | The CLI SHALL serve exactly the command paths it declares | une déclaration unique ; chemin non déclaré refusé ; chemin déclaré routé | `[EXIGENCE]` |
 | R4 | The `cli` column of the manifest and the served commands SHALL agree in both directions | chaque cellule nomme un chemin déclaré ; chaque chemin est nommé une fois ou exclu avec raison | `[EXIGENCE]` |
 | R5 | The embedded help SHALL document every declared command path | chaque chemin déclaré apparaît dans une ligne d'usage de l'aide | `[EXIGENCE]` |
+| R6 | Le module MCP NE DOIT déclarer aucun outil de plugin provider | aucune source de `morpheus-mcp` ne nomme `discover_provider_plugins` ni `probe_provider_plugin`, câblée ou non | `[EXIGENCE]` — change `remove-the-unserved-provider-plugin-mcp-tool`, pas encore archivé |
 
 ## Comportement détaillé
 
@@ -112,6 +114,9 @@ distante la refuse (404), le serveur local non.
 | R4 | An empty read is a failure | — | idem | même classe : `#anEmptyReadIsAFailureNotAPass`, `#theGuardReadSomethingOnBothSides` |
 | R5 | A served action missing from the help | organigramme | idem | `CliCommandPathsTest#everyDeclaredPathIsInAUsageLineOfTheEmbeddedHelp`, `#aPathTheHelpDoesNotDocumentIsFoundMissing` |
 | R5 | The help and the parser still agree the other way | organigramme | idem | [`MorpheusHelpInvocationsParseTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusHelpInvocationsParseTest.java)`#everyDocumentedInvocationIsAcceptedByItsParser` |
+| R6 | Le serveur MCP ne sert aucun outil de plugin | — | `remove-the-unserved-provider-plugin-mcp-tool` | [`MorpheusMcpServesNoProviderPluginToolTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusMcpServesNoProviderPluginToolTest.java) (câblage par défaut) ; [`PublicSurfaceManifestCoversEveryServedToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/PublicSurfaceManifestCoversEveryServedToolTest.java) |
+| R6 | Un outil de plugin déclaré mais non servi fait échouer le build | — | idem | [`McpDeclaresNoProviderPluginToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/McpDeclaresNoProviderPluginToolTest.java)`#noMainSourceOfTheMcpModuleDeclaresAProviderPluginTool`, `#aToolDeclaredBehindAnUnwiredConstructorIsNamedWithItsSource` ; violation plantée : la classe retirée l'a fait échouer (rouge avant le retrait) |
+| R6 | Le contrôle voit les sources du module | — | idem | `McpDeclaresNoProviderPluginToolTest#theScanReadsTheMainSourcesOfTheMcpModule` |
 
 ## Sources
 

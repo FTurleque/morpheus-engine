@@ -128,11 +128,11 @@ lecture.
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Le worker du probe DOIT être lancé avec le classpath de la JVM hôte seulement | Une propriété d'outillage de test posée au lanceur est ignorée | test unitaire de `command` dans `morpheus-provider-sdk` (fournisseur de production, propriété posée dans une classe isolée) | à écrire |
-| idem | Classpath de l'hôte indisponible | test unitaire avec un fournisseur qui rend une chaîne vide, `assertThrows` + message | à écrire |
-| idem | (non-régression) probe réel | `ProviderPluginProcessRoundTripTest` avec fournisseur de test | existant, à adapter |
-| Aucune source principale NE DOIT lire une propriété de l'outillage de test | Une lecture de propriété Surefire dans le code principal fait échouer le build | nouvelle méthode, violation plantée | à écrire |
-| idem | Les sources de test gardent leur lecture | même méthode | à écrire |
+| Le worker du probe DOIT être lancé avec le classpath de la JVM hôte seulement | Une propriété d'outillage de test posée au lanceur est ignorée | test unitaire de `command` dans `morpheus-provider-sdk` (fournisseur de production, propriété posée dans une classe isolée) | écrit |
+| idem | Classpath de l'hôte indisponible | test unitaire avec un fournisseur qui rend une chaîne vide, `assertThrows` + message | écrit |
+| idem | (non-régression) probe réel | `ProviderPluginProcessRoundTripTest` avec fournisseur de test | existant, adapté (`ProbeTestClasspath`) |
+| Aucune source principale NE DOIT lire une propriété de l'outillage de test | Une lecture de propriété Surefire dans le code principal fait échouer le build | nouvelle méthode, violation plantée | écrit |
+| idem | Les sources de test gardent leur lecture | même méthode | écrit |
 
 Un test qui pose une propriété système s'exécute isolé (`test-jvm-state-isolation`) : préférer un test qui n'en pose
 pas, en vérifiant la commande construite par le fournisseur de production.

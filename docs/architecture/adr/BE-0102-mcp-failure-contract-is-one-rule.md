@@ -23,7 +23,7 @@ dérivent sans que rien ne le voie :
 - **les arguments inconnus** : chaque schéma publie `additionalProperties: false`, sans que l'on sache qui fait
   respecter cette promesse.
 
-Fait mesuré qui fonde la décision 4 : `MorpheusMcpServer.build` construit le serveur avec `.validateToolInputs(true)`.
+Fait mesuré qui fonde la décision 3 : `MorpheusMcpServer.build` construit le serveur avec `.validateToolInputs(true)`.
 Le SDK appelle alors son validateur de schéma (`DefaultJsonSchemaValidator`, networknt, dialecte draft 2020-12)
 **avant** le handler, et rend son propre résultat d'erreur sans jamais atteindre celui-ci. Ce validateur applique
 `additionalProperties`, `required`, `enum`, `minLength`, `minimum` et `maximum`, y compris sur les sous-schémas
@@ -39,7 +39,7 @@ Options écartées :
   décidé, la conversion silencieuse qu'interdit ADR-0093.
 - **Ignorer un paramètre déclaré en corrigeant seulement la description** : un client qui borne obtiendrait tout.
 - **Convertir le type de l'échec d'ouverture du store** : aucun défaut observable ne le justifie, puisque le chemin
-  d'ouverture MCP le convertit déjà (décision 7).
+  d'ouverture MCP le convertit déjà (décision 6).
 
 Le format canonique distingue une omission d'une valeur malformée parce que la réparation n'est pas la même :
 
@@ -65,10 +65,6 @@ Les exceptions qu'un handler mappe, selon ce qu'il fait :
 
 `MorpheusReasoningMcpTools` n'ouvre aucun store : il ne mappe pas `KnowledgeStoreException`. `MorpheusProductMcpTools`
 ne lit aucun argument et n'ouvre rien.
-
-Le `catch (RuntimeException)` de `MorpheusProviderPluginMcpTools` n'est pas un filet trop large : les exceptions de
-système de fichiers rendent souvent leur pathname comme message et cette surface est model-facing ; élargir le
-`catch` garantit qu'aucun message arbitraire ne sorte.
 
 Épingler `.validateToolInputs(true)` par un test fait casser le build au lieu de désarmer silencieusement les schémas.
 Le message d'un argument inconnu est produit par le SDK, pas par MORPHEUS, et localisé par la bibliothèque networknt
@@ -101,16 +97,14 @@ sémantique des échecs métier : un conflit de composition reste explicite.
 2. **Mapping exact**, rien d'autre : lire des arguments, `IllegalArgumentException` ; ouvrir un
    `MorpheusMcpRuntime` ou un store, `KnowledgeStoreException` ; un service qui refuse un état,
    `IllegalStateException` ; composer des policies, `PolicyConflictException`.
-3. **Rédaction** : `MorpheusProviderPluginMcpTools` garde son `catch (RuntimeException)` motivé dans le code et
-   refuse par `McpToolFailure.refusal` avec `PROVIDER_PLUGIN_DISCOVERY_FAILED`, sans relayer le message.
-4. **Inconnus** refusés avant le handler par le validateur du SDK (`.validateToolInputs(true)` dans
+3. **Inconnus** refusés avant le handler par le validateur du SDK (`.validateToolInputs(true)` dans
    `MorpheusMcpServer`, épinglé par un test), sans copie par handler ; on n'asserte ni texte ni langue du SDK.
-5. **Refus comme valeur** : `isError` d'une mutation de cycle de vie = `ChangeLifecycleMutationResultState.successful()`
+4. **Refus comme valeur** : `isError` d'une mutation de cycle de vie = `ChangeLifecycleMutationResultState.successful()`
    (`APPLIED`, `ALREADY_APPLIED` ; `switch` sans `default`, partagé avec le CLI), corps inchangé. Seul
    `McpToolFailure` pose `isError(true)` ; tout autre résultat (verdict, décision `BLOCK` ou `UNKNOWN`, `FAILED` de
    raisonnement, observation d'ADR-0124) écrit `isError(false)`.
-6. **Schéma honoré** : un paramètre publié est honoré ou refusé, jamais ignoré (export : ADR-0092).
-7. **Store** : aucun handler n'ouvre de `SqliteConnectionScope` ; `SqliteStoreConnection.open` convertit toute
+5. **Schéma honoré** : un paramètre publié est honoré ou refusé, jamais ignoré (export : ADR-0092).
+6. **Store** : aucun handler n'ouvre de `SqliteConnectionScope` ; `SqliteStoreConnection.open` convertit toute
    `RuntimeException` en `KnowledgeStoreException`, refusée `isError` sans chaîne d'exception ni chemin absolu.
    `UNKNOWN` n'est pas `BLOCKED` (ADR-0093) ; un refus n'est jamais une dégradation silencieuse.
 
@@ -125,7 +119,6 @@ sémantique des échecs métier : un conflit de composition reste explicite.
 - Décider `isError` d'une mutation de cycle de vie par `ChangeLifecycleMutationResultState.successful()`, en gardant le
   corps inchangé.
 - Garder `.validateToolInputs(true)` dans `MorpheusMcpServer`.
-- Rendre par le code stable `PROVIDER_PLUGIN_DISCOVERY_FAILED` tout échec de `MorpheusProviderPluginMcpTools`.
 
 ### Don't
 
@@ -134,7 +127,6 @@ sémantique des échecs métier : un conflit de composition reste explicite.
 - Ne pas classer un état de résultat par `default` ou par ensemble implicite.
 - Ne pas recopier dans un handler le refus des arguments inconnus que le SDK applique.
 - Ne pas publier dans un schéma un paramètre que le handler ignore.
-- Ne pas relayer le message d'une exception depuis `MorpheusProviderPluginMcpTools`.
 - Ne pas asserter le texte ni la langue du message de validation du SDK.
 
 ## Consequences
@@ -176,8 +168,6 @@ sémantique des échecs métier : un conflit de composition reste explicite.
   `morpheus-cli/src/test/java/com/morpheus/cli/MorpheusM17McpStdioIntegrationTest.java` sur un vrai processus.
 - `morpheus-application/src/test/java/com/morpheus/application/lifecycle/mutation/ChangeLifecycleMutationContractTest.java` :
   `onlyAppliedAndAlreadyAppliedAreSuccessful`.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/AuditRemediationContractTest.java` :
-  `providerPluginMcpFallbackNeverRelaysArbitraryExceptionMessages`.
 - Paramètre déclaré honoré ou refusé : les tests de bout en bout de l'export complet, listés par ADR-0092.
 - `morpheus-mcp/src/test/java/com/morpheus/mcp/McpStoreFailureInjectionTest.java` : chaque outil servi, contre une base
   illisible puis réservée, répond par un refus du store ; `theInjectedClassesAreExactlyTheServedOnes`.

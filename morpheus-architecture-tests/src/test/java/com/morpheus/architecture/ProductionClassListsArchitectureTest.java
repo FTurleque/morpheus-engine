@@ -102,6 +102,7 @@ class ProductionClassListsArchitectureTest {
     /** Each remaining list, by {@code TestClass.FIELD}, with its kind. */
     private static final Map<String, Kind> KINDS = Map.ofEntries(
             Map.entry("AdapterCompositionRootArchitectureTest.COMPOSITION_ROOTS", Kind.debtCounterUnder("ARCH-0162")),
+            Map.entry("AdapterSiblingArchitectureTest.API_CLASSES_REACHING_THE_SDK", Kind.TABLE_OF_FACTS),
             Map.entry("ApiEntryTypesArchitectureTest.ENTRY_TYPES", Kind.tableOfFactsEnumeratedBy("ARCH-0155", SIMPLE_NAMES)),
             Map.entry("ApiTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES", Kind.tableOfFactsUnder("ARCH-0165")),
             Map.entry("AppendOnlyJournalReadsArchitectureTest.JOURNAL_PAGES", Kind.TABLE_OF_FACTS),
@@ -134,6 +135,7 @@ class ProductionClassListsArchitectureTest {
             Map.entry("McpPeerSettingsResolutionArchitectureTest.PEERS", Kind.TABLE_OF_FACTS),
             Map.entry("ModulePackageCorrespondenceTest.ROOTS", Kind.TABLE_OF_FACTS),
             Map.entry("PeerLauncherArchitectureTest.SETTINGS", Kind.TABLE_OF_FACTS),
+            Map.entry("ProviderPluginSpiArchitectureTest.SPI_TYPES", Kind.TABLE_OF_FACTS),
             Map.entry("ProviderProjectRootArchitectureTest.EXPECTED_ROOTS", Kind.TABLE_OF_FACTS),
             Map.entry("PublicHttpRouteConvergenceTest.REMOTE_ONLY", Kind.TABLE_OF_FACTS),
             Map.entry("PublicPayloadConvergenceTest.CLI_ABSENT_AS_NULL_KEYS", Kind.TABLE_OF_FACTS),

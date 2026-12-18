@@ -1,7 +1,10 @@
 # Frontière de dépendance du SDK de provider (`provider-sdk-dependency-boundary`)
 
 Spec de référence : [`openspec/specs/provider-sdk-dependency-boundary/spec.md`](../../../openspec/specs/provider-sdk-dependency-boundary/spec.md)
-· Relevé du 2026-11-04 sur `2913fc30`.
+· Relevé du 2026-11-04 sur `2913fc30` ; R4 à R6 ajoutées par le change
+`forbid-the-mcp-server-from-reaching-an-integration-or-the-plugin-host`, R7 par
+`state-that-the-launcher-carries-the-provider-sdk` et R8 et R9 par `separate-the-provider-plugin-spi-from-the-plugin-host`,
+pas encore archivés.
 
 ## Objet et périmètre
 
@@ -24,6 +27,12 @@ code.
 | R1 | The provider SDK SHALL depend on no adapter | aucune classe sous `com.morpheus.sdk..` ne dépend d'un store, provider, intégration, adaptateur MCP, HTTP ou CLI | `[EXIGENCE]` |
 | R2 | The sibling rules SHALL have every subject they declare | chaque famille de `SUBJECTS` est sujet d'une règle de `RULES`, et réciproquement | `[EXIGENCE]` |
 | R3 | The repository rules SHALL name the SDK's package as the code does | `.claude/` écrit `com.morpheus.sdk.provider`, jamais `provider.sdk`, et cite la règle par son nom de méthode | `[EXIGENCE]` |
+| R4 | Le serveur MCP NE DOIT dépendre d'aucune intégration MINOS ou NEXUS | aucune classe de `com.morpheus.mcp..` ne dépend de `com.morpheus.integration..`, même si le POM le permet | `[EXIGENCE]` |
+| R5 | Le serveur MCP NE DOIT dépendre d'aucune classe du SDK provider | aucune classe de `com.morpheus.mcp..` ne dépend de `com.morpheus.sdk..` | `[EXIGENCE]` |
+| R6 | L'adaptateur HTTP N'atteint le SDK provider que par des classes nommées | une liste exacte (table de faits) des classes de `com.morpheus.api..` qui atteignent le SDK, dans les deux sens | `[EXIGENCE]` |
+| R7 | Les modules qui compilent contre le SDK provider DOIVENT être exactement ceux que le build nomme | les POM qui déclarent `morpheus-provider-sdk` en compilation égalent une liste exacte, dont le launcher ; `domain`, `application` et les providers intégrés n'y sont jamais | `[EXIGENCE]` |
+| R8 | Le SPI publié aux auteurs de plugins NE DOIT contenir que les types destinés aux plugins | le paquet `com.morpheus.sdk.provider` déclare exactement `SPI_TYPES` (le contrat, les métadonnées, la version d'API) ; l'hôte vit dans `com.morpheus.sdk.provider.host` et le SPI n'en dépend pas | `[EXIGENCE]` |
+| R9 | Un plugin NE DOIT dépendre que du SPI, jamais de l'hôte de plugins | ni `morpheus-provider-reference` ni `morpheus-provider-testkit` ne dépendent ni ne nomment le paquet de l'hôte | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -55,11 +64,56 @@ aussi. Les familles `api` et `cli` n'y figurent que comme cibles interdites.
 et cite `AdapterSiblingArchitectureTest#theProviderSdkDependsOnNoAdapter` ; une recherche de `provider.sdk` dans les
 `.md` de `.claude/` ne trouve rien. Le Javadoc de la classe renvoie à `{@link #SUBJECTS}` sans énumérer les familles.
 
+### R4 et R5 : le serveur MCP n'atteint ni une intégration ni le SDK
+
+`[EXISTANT VÉRIFIÉ]` `MCP_IGNORES_THE_OTHER_ADAPTERS_THE_INTEGRATIONS_AND_THE_SDK` interdit à `com.morpheus.mcp..` les
+paquets `api`, `cli`, `integration` et `sdk`. Sa raison cite l'ADR-0151 (adaptateurs frères) et l'ADR-0129 (le
+transport model-facing n'atteint pas l'hôte de plugins). Deux moitiés : le bytecode
+(`mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk`) et le texte
+(`noMcpSourceNamesAnIntegrationOrSdkPackage`), car les classes d'intégration et du SDK déclarent des constantes de
+compilation que `javac` inline. Le retrait de l'outil MCP de plugins
+(`remove-the-unserved-provider-plugin-mcp-tool`) est la condition de R5.
+
+### R6 : l'adaptateur HTTP et le SDK
+
+`[EXISTANT VÉRIFIÉ]` `API_CLASSES_REACHING_THE_SDK` nomme, avec sa raison, la seule classe de `com.morpheus.api..` qui
+atteint le SDK (`MorpheusProviderPluginApiService`, mesurée par ArchUnit). C'est une table de faits déclarée dans
+`ProductionClassListsArchitectureTest`, pas une racine de composition d'ADR-0162 : elle ne promet pas de rétrécir.
+`aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk` refuse une classe absente de la table et nomme la classe
+du SDK atteinte ; `everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk` refuse une entrée qui n'atteint plus le
+SDK ; `noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses` tient le jumeau textuel.
+
+### R7 : les modules qui compilent contre le SDK
+
+`[EXISTANT VÉRIFIÉ]` `ProviderPluginPlatformContractTest#theModulesThatCompileAgainstTheProviderSdkAreExactlyTheNamedOnes`
+lit les `<module>` du POM racine, puis le POM de chaque module, et compare ceux qui déclarent `morpheus-provider-sdk`
+sans portée ou en portée `compile` à `MODULES_COMPILING_AGAINST_THE_SDK` : `morpheus-api`, `morpheus-cli` (le launcher,
+qui exécute la découverte, le probe et le worker), `morpheus-coverage-report`, `morpheus-provider-reference` et
+`morpheus-provider-testkit`. `morpheus-architecture-tests` ne le déclare qu'en portée de test. Un module en trop, un
+module nommé sans le SDK et un provider intégré nommé sont refusés en nommant le module ; le plugin de référence reste
+absent du POM de `morpheus-cli`. La décision écrite est ADR-0173 (proposée), qui remplace la formulation de l'ADR-0129
+selon laquelle le launcher ne dépend pas du SDK.
+
+### R8 et R9 : le SPI et l'hôte
+
+`[EXISTANT VÉRIFIÉ]` `morpheus-provider-sdk` porte deux paquets. `com.morpheus.sdk.provider` (le SPI) déclare
+`MorpheusProviderPlugin`, `ProviderPluginMetadata` et `ProviderSdk` : `ProviderPluginSpiArchitectureTest.SPI_TYPES`, table
+de faits exacte dans les deux sens (types compilés et fichiers sources), déclarée dans
+`ProductionClassListsArchitectureTest`. `com.morpheus.sdk.provider.host` porte la découverte, la compatibilité,
+l'activation, le probe, le worker, le service et les projections des transports ; les bornes de découverte
+(`MAX_PLUGIN_JARS` et ses trois voisines) y sont des constantes de `ProviderPluginDiscovery`, plus de `ProviderSdk`.
+Le SPI ne dépend d'aucun type de l'hôte, et ni le plugin de référence ni le testkit ne dépendent de l'hôte : une règle
+sur le bytecode (le plugin de référence est dans l'ensemble importé) et son jumeau textuel, le paquet de l'hôte
+déclarant des constantes de compilation que `javac` inline. Le testkit n'est pas dans l'ensemble importé : le texte le
+tient. `ProviderSdk.API_VERSION` est inchangée, le contrat du plugin ne changeant pas. Une dépendance d'un plugin
+vers l'hôte reste possible pour un auteur tiers ; la règle tient les plugins du dépôt.
+
 ### Comportement vérifié absent de la spec
 
 - `[EXISTANT VÉRIFIÉ]` La même classe porte les règles de domaine et d'application (qui ignorent le SDK), des
   providers intégrés (qui l'ignorent), des stores et des providers (frères), de MINOS, de NEXUS et de l'adaptateur MCP.
-  Seule la règle du SDK est exigée par cette spec.
+  La règle du SDK (R1), celle du MCP et la table de l'adaptateur HTTP (R4 à R6) sont exigées par cette spec ; les
+  autres ne le sont pas.
 
 ## Diagrammes
 
@@ -121,6 +175,21 @@ flowchart TD
 | R2 | A subject is declared and no rule has it | idem | idem | `AdapterSiblingArchitectureTest#everyDeclaredSubjectIsTheSubjectOfARuleAndNoOther` (comparaison des constantes `SUBJECTS` et `RULES` de la classe) |
 | R2 | The documentation of the class does not restate the list | — | idem | revue seule (Javadoc de `AdapterSiblingArchitectureTest`) ; preuve automatique manquante |
 | R3 | The misspelled package is gone | — | idem | revue seule : `.claude/rules/architecture.md` ; preuve automatique manquante |
+| R4 | Une dépendance du serveur MCP vers une intégration fait échouer le build | — | `forbid-the-mcp-server-from-reaching-an-integration-or-the-plugin-host` (D1) | `AdapterSiblingArchitectureTest#mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk` et `#noMcpSourceNamesAnIntegrationOrSdkPackage` ; violation plantée consignée dans le Javadoc de la classe |
+| R4 | La règle juge au moins une classe | — | idem | `AdapterSiblingArchitectureTest#everyPackageTheseRulesNameResolvesToImportedClasses`, `failOnEmptyShould` |
+| R5 | Le serveur MCP sans dépendance au SDK | — | idem (D2) | même règle, passe après `remove-the-unserved-provider-plugin-mcp-tool` |
+| R5 | Une classe MCP qui importe la découverte de plugins fait échouer le build | — | idem | même règle ; violation plantée consignée (classe de `morpheus-mcp` référençant `ProviderPluginDiscovery`) |
+| R6 | Une nouvelle classe HTTP qui atteint le SDK | — | idem (D3, option B) | `AdapterSiblingArchitectureTest#aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk`, `#noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses` |
+| R6 | Une classe nommée qui n'atteint plus le SDK | — | idem | `AdapterSiblingArchitectureTest#everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk` |
+| R7 | Le launcher porte le SDK et pas le plugin de référence | — | `state-that-the-launcher-carries-the-provider-sdk` (D2) | `ProviderPluginPlatformContractTest#theModulesThatCompileAgainstTheProviderSdkAreExactlyTheNamedOnes`, `#referenceProviderIsNotEmbeddedAndExecutableSurfacesAreFailClosed` |
+| R7 | Un module ajoute le SDK sans être nommé | — | idem | `#aModuleThatAddsTheProviderSdkWithoutBeingNamedIsRefusedByName` ; violation plantée sur `morpheus-store-sqlite/pom.xml` constatée puis retirée |
+| R7 | Un module nommé ne déclare plus le SDK | — | idem | `#aNamedModuleThatNoLongerDeclaresTheProviderSdkIsRefusedByName` |
+| R7 | Un provider intégré nommé est refusé | — | idem | `#aBuiltInProviderNamedAsAConsumerIsRefused` |
+| R8 | Le SPI ne porte que les types d'un plugin | — | `separate-the-provider-plugin-spi-from-the-plugin-host` (D1, D2) | `ProviderPluginSpiArchitectureTest#theSpiDeclaresExactlyTheTypesAPluginImplementsOrReads`, `#theSpiSourcesDeclareExactlyTheTypesTheSpiNames` |
+| R8 | Un type hôte ajouté au SPI fait échouer le build | — | idem | mêmes méthodes ; violation plantée `ProviderPluginServiceView` dans le paquet du SPI, retirée |
+| R8 | Le SPI ne dépend pas de l'hôte | — | idem | `#theSpiDependsOnNoTypeOfThePluginHost` |
+| R9 | Le plugin de référence compile contre le seul SPI | — | idem (D4) | `#noPluginDependsOnTheHost`, `#noPluginSourceNamesThePluginHost` |
+| R9 | Un plugin qui appelle le service du probe fait échouer le build | — | idem | mêmes méthodes ; violation plantée dans `ReferenceProviderPlugin`, retirée |
 
 ## Sources
 

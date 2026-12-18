@@ -167,7 +167,7 @@ if (-not $SkipPortable) {
     if ($null -eq $shadedJar) { throw 'Shaded MORPHEUS CLI JAR not found' }
     $entries = & $jarTool tf $shadedJar.FullName
     if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect shaded MORPHEUS JAR' }
-    if ($entries -notcontains 'com/morpheus/sdk/provider/ProviderPluginService.class') {
+    if ($entries -notcontains 'com/morpheus/sdk/provider/host/ProviderPluginService.class') {
         throw 'M22 packaged runtime is missing ProviderPluginService'
     }
     if ($entries -contains 'com/morpheus/provider/reference/ReferenceProviderPlugin.class') {
