@@ -60,7 +60,7 @@ une fabrique de record que seuls les tests appellent est refusée (les tests pas
 plugins, et leurs sources comptent comme appelants. L'hôte de plugins (`com.morpheus.sdk.provider.host`) est jugé comme
 n'importe quel module du produit ; une méthode hôte plantée sans appelant est refusée en la nommant, et
 `ofTheSdkModuleOnlyThePluginHostIsJudged` tient la frontière. `PUBLIC_AND_NAMED_NOWHERE_ELSE` (table de faits
-`fichier#méthode` vers raison, déclarée dans `ProductionClassListsArchitectureTest`) porte huit entrées : des méthodes
+`fichier#méthode` vers raison, déclarée dans `ProductionClassListsArchitectureTest`) porte neuf entrées : des méthodes
 qu'une porte ou un test d'observation lit, ou qu'un ADR accepté fixe sans qu'aucune surface les serve encore, chacune avec
 sa raison. La porte refuse une entrée sans raison, et une entrée dont la méthode a désormais un appelant de production ou
 n'existe plus. L'exécution compte plus de 300 méthodes examinées, sinon elle échoue.

@@ -78,6 +78,10 @@ class UnreferencedPublicMethodArchitectureTest {
             Map.entry("ChangeAnalysisService.java#analyzeSnapshot",
                     "ARCH-0138 point 2 analyses against an ACTIVE or RETIRED snapshot, and ARCH-0137 fixes the form "
                             + "by explicit snapshot; no surface serves a pinned baseline yet"),
+            Map.entry("ChangeLifecycleQualityService.java#assessDerivedActive",
+                    "ARCH-0124 point 3 gives every quality service a form by project, on its ACTIVE snapshot; the "
+                            + "transition evaluation reads the snapshot once and calls the form that takes the "
+                            + "completeness it already holds"),
             Map.entry("ChangeLifecycleQualityService.java#assessDerivedSnapshot",
                     "ARCH-0124 point 3 gives every quality service a form by explicit snapshot; no surface serves a "
                             + "pinned snapshot yet"),
