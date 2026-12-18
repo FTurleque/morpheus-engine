@@ -39,7 +39,6 @@ class LocalSourceInventoryScanBoundaryRefusalTest {
     private static final String CROSSES_A_LINK = "source path crosses a symbolic link inside the workspace";
     private static final Path NEXT_ROOT = Path.of("z-next-root");
     private static final Path DOCS = Path.of("area/docs");
-    private static final String HELD_OPEN = "a directory being walked is held open and cannot be moved";
 
     @TempDir
     Path temp;
@@ -60,7 +59,7 @@ class LocalSourceInventoryScanBoundaryRefusalTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = HELD_OPEN)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "a directory being walked is held open and cannot be moved")
     void aDirectoryCrossingALinkIsRefusedAndNoEntryIsReadAfterIt() throws Exception {
         Layout layout = layoutWithADirectoryListedAfterFiles("directory-site");
         Path workspace = layout.workspace();
@@ -81,7 +80,7 @@ class LocalSourceInventoryScanBoundaryRefusalTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = HELD_OPEN)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "a directory being walked is held open and cannot be moved")
     void aFileCrossingALinkBeforeItIsReadIsRefusedAndNoEntryIsReadAfterIt() throws Exception {
         Path workspace = layoutWithFiles("file-before-site", List.of("a.md", "b.md", "c.md"));
         List<Path> read = new ArrayList<>();
@@ -103,7 +102,7 @@ class LocalSourceInventoryScanBoundaryRefusalTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = HELD_OPEN)
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "a directory being walked is held open and cannot be moved")
     void aFileCrossingALinkWhileItIsFingerprintedIsRefusedAndNoEntryIsReadAfterIt() throws Exception {
         Path workspace = layoutWithFiles("file-during-site", List.of("a.md", "b.md"));
         List<Path> read = new ArrayList<>();
