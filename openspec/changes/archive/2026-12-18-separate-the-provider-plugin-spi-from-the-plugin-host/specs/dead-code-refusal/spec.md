@@ -2,10 +2,10 @@
 
 ### Requirement: A public method of a product module SHALL be referenced or excused by name
 
-Every public method declared in a product module MUST be called by a class of the repository, override a supertype
-method, or be listed with the reason it is public without a caller; only the plugin-facing SPI of the published
-provider SDK is outside this rule, and the plugin host is judged like any product module; and the build MUST fail
-otherwise.
+Every public method declared in a product module MUST be called by a production class of the repository, override a
+supertype method, or be listed with the reason it is public without a production caller; a call written in a test
+MUST NOT count as a reference; only the plugin-facing SPI of the published provider SDK is outside this rule, and the
+plugin host is judged like any product module; and the build MUST fail otherwise.
 
 #### Scenario: The sixteen methods are gone
 
@@ -16,6 +16,19 @@ otherwise.
 
 - **WHEN** a public method is added to an application service and nothing calls it
 - **THEN** the gate fails and names the class and the method
+
+#### Scenario: A public method called only by tests fails the build
+
+- **GIVEN** a public method of an application service that a test calls and no production class calls
+- **WHEN** the gate runs
+- **THEN** the gate fails and names the class and the method
+- **AND** the exception list is not modified by the run
+
+#### Scenario: A static factory of a record called only by tests fails the build
+
+- **GIVEN** a public static factory of a record of the domain that only tests call
+- **WHEN** the gate runs
+- **THEN** the gate fails and names the record and the factory, so that the tests use the canonical constructor
 
 #### Scenario: The plugin SDK is not judged by MORPHEUS's own calls
 

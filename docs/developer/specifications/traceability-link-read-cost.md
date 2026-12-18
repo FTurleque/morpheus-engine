@@ -1,8 +1,6 @@
 # Coût de la lecture des liens de traçabilité (`traceability-link-read-cost`)
 
-Spec de référence : delta du changement `read-traceability-links-in-a-fixed-number-of-statements`
-(`openspec/changes/read-traceability-links-in-a-fixed-number-of-statements/specs/traceability-link-read-cost/spec.md`),
-spec principale à l'archivage · Relevé du 2026-12-17 sur `94cbe9ad`.
+Spec de référence : [`spec.md`](../../../openspec/specs/traceability-link-read-cost/spec.md) · Relevé du 2026-12-17 sur `94cbe9ad`.
 
 ## Objet et périmètre
 

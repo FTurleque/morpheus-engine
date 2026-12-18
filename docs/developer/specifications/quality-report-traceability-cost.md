@@ -1,8 +1,6 @@
 # Coût de la lecture de traçabilité d'un rapport qualité (`quality-report-traceability-cost`)
 
-Spec de référence : delta du changement `find-linked-quality-subjects-in-one-traceability-read`
-(`openspec/changes/find-linked-quality-subjects-in-one-traceability-read/specs/quality-report-traceability-cost/spec.md`),
-spec principale à l'archivage · Relevé du 2026-12-17 sur `8d6e0997`.
+Spec de référence : [`spec.md`](../../../openspec/specs/quality-report-traceability-cost/spec.md) · Relevé du 2026-12-17 sur `8d6e0997`.
 
 ## Objet et périmètre
 

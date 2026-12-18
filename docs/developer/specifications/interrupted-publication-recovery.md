@@ -1,8 +1,6 @@
 # Reprise des publications interrompues (`interrupted-publication-recovery`)
 
-Spec de référence : changement `read-only-unfinished-snapshots-to-recover-publications` (spec principale à l'archivage ;
-[`openspec/changes/read-only-unfinished-snapshots-to-recover-publications/specs/interrupted-publication-recovery/spec.md`](../../../openspec/changes/read-only-unfinished-snapshots-to-recover-publications/specs/interrupted-publication-recovery/spec.md))
-· Relevé du 2026-12-18 sur `d9ea81f1`.
+Spec de référence : [`spec.md`](../../../openspec/specs/interrupted-publication-recovery/spec.md) · Relevé du 2026-12-18 sur `d9ea81f1`.
 
 ## Objet et périmètre
 

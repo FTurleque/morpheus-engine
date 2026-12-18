@@ -1,8 +1,6 @@
 # Lecture des références d'un portfolio (`portfolio-reference-reads`)
 
-Spec de référence : changement `page-portfolio-references-in-the-store` (spec principale à l'archivage ;
-[`openspec/changes/page-portfolio-references-in-the-store/specs/portfolio-reference-reads/spec.md`](../../../openspec/changes/page-portfolio-references-in-the-store/specs/portfolio-reference-reads/spec.md))
-· Relevé du 2026-12-18 sur `24421f0e`.
+Spec de référence : [`spec.md`](../../../openspec/specs/portfolio-reference-reads/spec.md) · Relevé du 2026-12-18 sur `24421f0e`.
 
 ## Objet et périmètre
 

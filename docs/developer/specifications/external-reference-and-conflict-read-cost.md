@@ -1,8 +1,6 @@
 # Coût de la lecture des références externes et de l'état de composition (`external-reference-and-conflict-read-cost`)
 
-Spec de référence : delta du changement `read-external-references-and-conflicts-in-a-fixed-number-of-statements`
-(`openspec/changes/read-external-references-and-conflicts-in-a-fixed-number-of-statements/specs/external-reference-and-conflict-read-cost/spec.md`),
-spec principale à l'archivage · Relevé du 2026-12-17 sur `39885c8a`.
+Spec de référence : [`spec.md`](../../../openspec/specs/external-reference-and-conflict-read-cost/spec.md) · Relevé du 2026-12-17 sur `39885c8a`.
 
 ## Objet et périmètre
 
