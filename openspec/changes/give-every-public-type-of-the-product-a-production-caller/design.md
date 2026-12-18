@@ -160,6 +160,16 @@ suppression est un `git revert` ; il remet aussi les entrées de liste et la cl�
   | `TemporalProjection` | supprimer, après avoir nommé dans ARCH-0136 le filtrage `CURRENT` réel | idem pour le point 5 d'ARCH-0136 |
   | `ExternalTraceabilityLinkFactory` | à instruire avant de choisir | DATA-0142 point 4 fixe une règle (« ne génère ni ne hashe d'identifiant ») ; vérifier quelle classe livrée la tient |
 
+- **Décision du mainteneur** : toutes les classes de la table sont supprimées avec leurs tests, sauf
+  `ExternalTraceabilityLinkFactory`.
+- **Instruction de `ExternalTraceabilityLinkFactory`** : aucune classe de production ne crée un lien vers une
+  `TraceabilityEntityKind.EXTERNAL_REFERENCE` en dehors d'elle ; `ExternalTraceabilityQueryService`,
+  `ChangeContextQueryService`, `DecisionReferenceQualityService` et `ExternalTraceabilityView` ne font que lire de tels
+  liens, et aucune `ExternalReference` n'est créée par du code livré (stores, résolveurs, listes et résolution de la
+  CLI, de l'API et du MCP seulement). Le point 4 de DATA-0142 n'est donc tenu par aucune classe livrée autre que la
+  fabrique, que quatre classes de contrat exercent. Elle est **gardée** et listée dans la porte avec cette raison :
+  la supprimer retirerait le seul garde d'une règle acceptée. Suite possible : la supprimer avec un ADR consolidé qui
+  remplace DATA-0142.
 - **Alternatives écartées** : (c) pour toutes les classes, qui laisserait 1 212 lignes testées hors de tout processus
   livré et la documentation fausse.
 - **Compromis** : une suppression retire des tests de contrat d'architecture (`PublishedHistoryContractTest`,

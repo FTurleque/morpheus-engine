@@ -10,6 +10,7 @@ import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.reference.ExternalReference;
 import com.morpheus.domain.reference.ExternalReferenceId;
+import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
 import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.reference.ResolvedExternalTarget;
@@ -113,15 +114,13 @@ class MorpheusExternalReferenceApiContractTest {
     }
 
     private ExternalReference reference(DomainIdentity ownerId) {
-        return ExternalReference.unvalidated(
-                ExternalReferenceId.generate(),
-                ownerId,
-                new ExternalReferenceTarget(
+        return new ExternalReference(ExternalReferenceId.generate(), ownerId, new ExternalReferenceTarget(
                         "MINOS",
                         Optional.of("morpheus-engine"),
                         "SYMBOL",
                         "symbol:RequirementService",
                         Optional.of("snapshot-42")),
-                Optional.empty());
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
     }
 }

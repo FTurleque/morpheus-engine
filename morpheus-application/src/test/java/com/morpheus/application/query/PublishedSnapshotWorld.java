@@ -16,6 +16,7 @@ import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
+import com.morpheus.domain.constraint.ConstraintBlockingMode;
 import com.morpheus.domain.constraint.ConstraintBlockingPolicy;
 import com.morpheus.domain.constraint.ConstraintId;
 import com.morpheus.domain.constraint.ConstraintSatisfaction;
@@ -31,6 +32,8 @@ import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.reference.ExternalReference;
 import com.morpheus.domain.reference.ExternalReferenceId;
+import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
+import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementId;
@@ -189,7 +192,7 @@ public final class PublishedSnapshotWorld {
     public Constraint constraint(ChangeId changeId) {
         Constraint created = new Constraint(new ConstraintId(next()), changeId, "Constraint statement",
                 ConstraintApplicability.APPLICABLE, ConstraintSeverity.INFO, ConstraintSatisfaction.UNKNOWN,
-                ConstraintBlockingPolicy.nonBlocking(), List.of(), provenance());
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.NON_BLOCKING, List.of()), List.of(), provenance());
         constraints.add(created);
         return created;
     }
@@ -235,10 +238,10 @@ public final class PublishedSnapshotWorld {
     }
 
     public ExternalReference reference(DomainIdentity ownerId) {
-        ExternalReference created = ExternalReference.unvalidated(new ExternalReferenceId(next()), ownerId,
-                new ExternalReferenceTarget("MINOS", Optional.of("morpheus"), "SYMBOL", "symbol:Owner",
+        ExternalReference created = new ExternalReference(new ExternalReferenceId(next()), ownerId, new ExternalReferenceTarget("MINOS", Optional.of("morpheus"), "SYMBOL", "symbol:Owner",
                         Optional.of("r1")),
-                Optional.of(provenance()));
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.of(provenance()), List.of());
         references.add(created);
         return created;
     }

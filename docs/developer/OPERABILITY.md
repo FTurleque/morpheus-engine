@@ -312,16 +312,10 @@ Une source root manquante produit un scan `incomplete` sans inventaire publiable
 
 ## Liens externes
 
-`ExternalLinkPolicy.safeDefaults()` ne suit pas implicitement les liens réseau :
-
-```text
-http/https -> denied
-ftp/ftps   -> denied
-relative   -> local policy may allow
-file       -> local policy may allow
-```
-
-Une URL peut rester un fait ou une référence de spécification sans devenir une instruction de navigation réseau.
+Aucune lecture de source ne suit un lien réseau : les providers lisent des fichiers locaux de l'espace de travail, et
+aucune classe de lecture ne consulte une politique de liens. Une URL reste un fait ou une référence de spécification
+sans devenir une instruction de navigation réseau : l'application n'atteint pas le réseau sortant
+(`ApplicationTechnologyBoundaryArchitectureTest`).
 
 ## Permissions d'écriture
 

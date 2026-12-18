@@ -187,7 +187,7 @@ class ExternalTraceabilityContractTest {
         createProjectAndSnapshots(snapshots, projectId, snapshotId, KnowledgeSnapshotId.generate());
 
         DomainIdentity owner = DomainIdentity.generate();
-        ExternalReference reference = ExternalReference.unvalidated(
+        ExternalReference reference = unvalidatedReference(
                 ExternalReferenceId.generate(),
                 owner,
                 target(),
@@ -222,7 +222,7 @@ class ExternalTraceabilityContractTest {
         createProjectAndSnapshots(snapshots, projectId, first, second);
 
         DomainIdentity owner = DomainIdentity.generate();
-        ExternalReference original = ExternalReference.unvalidated(
+        ExternalReference original = unvalidatedReference(
                 ExternalReferenceId.generate(), owner, target(), Optional.empty());
         ExternalReference changed = original.transition(
                 ExternalReferenceResolutionState.UNRESOLVED,
@@ -239,7 +239,7 @@ class ExternalTraceabilityContractTest {
     }
 
     private ExternalReference unresolvedReference(DomainIdentity owner) {
-        ExternalReference unvalidated = ExternalReference.unvalidated(
+        ExternalReference unvalidated = unvalidatedReference(
                 ExternalReferenceId.generate(),
                 owner,
                 target(),
@@ -252,7 +252,7 @@ class ExternalTraceabilityContractTest {
     }
 
     private ExternalReference resolvedReference(DomainIdentity owner) {
-        ExternalReference unresolved = ExternalReference.unvalidated(
+        ExternalReference unresolved = unvalidatedReference(
                         ExternalReferenceId.generate(),
                         owner,
                         target(),
@@ -311,5 +311,15 @@ class ExternalTraceabilityContractTest {
                 KnowledgeSnapshotState.READY,
                 Optional.of(revision),
                 T0);
+    }
+
+    private static ExternalReference unvalidatedReference(
+            ExternalReferenceId id,
+            DomainIdentity ownerId,
+            ExternalReferenceTarget target,
+            Optional<Provenance> provenance) {
+        return new ExternalReference(id, ownerId, target,
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), provenance, List.of());
     }
 }

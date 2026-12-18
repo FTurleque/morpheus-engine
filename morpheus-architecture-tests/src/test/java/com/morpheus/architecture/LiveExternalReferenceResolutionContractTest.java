@@ -115,16 +115,14 @@ class LiveExternalReferenceResolutionContractTest {
     }
 
     private ExternalReference reference(DomainIdentity ownerId) {
-        return ExternalReference.unvalidated(
-                ExternalReferenceId.generate(),
-                ownerId,
-                new ExternalReferenceTarget(
+        return new ExternalReference(ExternalReferenceId.generate(), ownerId, new ExternalReferenceTarget(
                         "MINOS",
                         Optional.of("morpheus-engine"),
                         "SYMBOL",
                         "symbol:RequirementService",
                         Optional.of("minos-snapshot-42")),
-                Optional.empty());
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
     }
 
     private void activate(

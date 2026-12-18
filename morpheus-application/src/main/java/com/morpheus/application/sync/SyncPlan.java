@@ -105,14 +105,6 @@ public record SyncPlan(
             return new Trigger(TriggerKind.MANUAL, List.of(), false, false);
         }
 
-        public static Trigger startup() {
-            return new Trigger(TriggerKind.STARTUP, List.of(), false, false);
-        }
-
-        public static Trigger watcher(List<SourceWatchSignal> signals) {
-            return new Trigger(TriggerKind.WATCHER, signals, false, false);
-        }
-
         public Trigger forced() {
             return new Trigger(kind, watchSignals, true, incrementalExecutorUnavailable);
         }

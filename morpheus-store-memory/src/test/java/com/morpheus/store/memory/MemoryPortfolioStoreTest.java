@@ -60,7 +60,7 @@ class MemoryPortfolioStoreTest {
         PortfolioId portfolioId = PortfolioId.generate();
         store.putPortfolio(portfolio(portfolioId, "platform"));
 
-        store.putPortfolio(portfolio(portfolioId, "platform").rename("platform-core", OBSERVED));
+        store.putPortfolio(new PortfolioDefinition(portfolioId, "platform-core", CREATED, OBSERVED));
 
         assertEquals(1, store.listPortfolios().size());
         assertEquals("platform-core", store.findPortfolio(portfolioId).orElseThrow().name());

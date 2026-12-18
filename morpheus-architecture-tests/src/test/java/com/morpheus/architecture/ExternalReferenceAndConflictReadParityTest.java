@@ -17,6 +17,7 @@ import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.reference.ExternalReference;
 import com.morpheus.domain.reference.ExternalReferenceId;
 import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
+import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.reference.ResolvedExternalTarget;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -180,7 +181,9 @@ class ExternalReferenceAndConflictReadParityTest {
     }
 
     private static ExternalReference reference(DomainIdentity owner, String externalId) {
-        return ExternalReference.unvalidated(ExternalReferenceId.generate(), owner, target(externalId), Optional.empty());
+        return new ExternalReference(ExternalReferenceId.generate(), owner, target(externalId),
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
     }
 
     private static ExternalReferenceTarget target(String externalId) {

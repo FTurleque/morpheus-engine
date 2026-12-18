@@ -16,7 +16,7 @@ Motivation : voir proposal.md, section Why. État vérifié sur `1a539c22` :
   `projects` (`V001__foundation.sql`) porte `id`, `root_scheme`, `root_value`, avec l'index unique `uq_projects_root`
   (`V002__project_root_uniqueness.sql`).
 - [EXISTANT VÉRIFIÉ] L'inscription est écrite deux fois — `MorpheusProjectCli` (`add`) et
-  `MorpheusProjectRegistryApiService` — et `LocalProjectRegistry` (`com.morpheus.application.project`) l'écrit une
+  `MorpheusProjectRegistryApiService` — et `LocalProjectRegistry` (`com.morpheus.application.project` (ancien nom)) l'écrit une
   troisième fois sans qu'aucune classe de production ne l'appelle.
 - [EXISTANT VÉRIFIÉ] `ProjectSnapshotImportService.publishFull` appelle `putProject` avec une entrée construite depuis
   le contenu lu ; `putProject` refuse une entrée différente de celle stockée (`project identity collision`).

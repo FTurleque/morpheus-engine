@@ -49,7 +49,7 @@ Requirement normalisé   != occurrence persistée
 ### 2. `Requirement` : persistance versionnée par occurrence
 
 **Ports applicatifs** (`morpheus-application`) : `VersionedRequirementStore`, `SnapshotSpecificationVersionBinding`,
-`RequirementVersionRecord`, `CurrentRequirementQueryService`. `RequirementVersionRecord` associe un
+`RequirementVersionRecord`. `RequirementVersionRecord` associe un
 `KnowledgeSnapshotId` à une `EntityVersion<Requirement>` et impose que l'identité de l'occurrence soit celle de
 l'exigence (`entityVersion.entityIdentity == requirement.id.value`). Le store exige en plus que la
 `SpecificationVersion` liée au snapshot soit celle de l'occurrence.
@@ -67,9 +67,9 @@ l'exigence (`entityVersion.entityIdentity == requirement.id.value`). Le store ex
 (`(snapshot_id, entity_identity_id)` unique quand `temporal_state = 'CURRENT'`). Plusieurs occurrences `PROPOSED` de
 la même identité restent permises.
 
-**Vue `CURRENT`.** `CurrentRequirementQueryService` ne lit jamais toutes les occurrences d'un projet pour en choisir
-une arbitrairement : il résout le snapshot actif du projet, puis l'occurrence `CURRENT` de l'identité dans ce
-snapshot. Un `PROPOSED` stocké dans le snapshot actif reste invisible dans la vue `CURRENT`, y compris après
+**Vue `CURRENT`.** Un lecteur ne lit jamais toutes les occurrences d'un projet pour en choisir une arbitrairement :
+il résout le snapshot actif du projet (`SpecificationKnowledgeStore.activeSnapshot`), puis l'occurrence `CURRENT` de l'identité dans
+ce snapshot par `VersionedRequirementStore.currentRequirement`. Un `PROPOSED` stocké dans le snapshot actif reste invisible dans la vue `CURRENT`, y compris après
 réouverture de la base SQLite.
 
 **Idempotence et collisions.** `putSpecificationVersion`, `bindSnapshotVersion` et `putRequirementVersion` sont
@@ -128,7 +128,7 @@ projection après fermeture et réouverture.
 2. **`Requirement` versionné** : persisté par occurrence dans `VersionedRequirementStore`. L'identité de l'occurrence
    est celle de l'exigence (`RequirementVersionRecord`), et la version liée au snapshot celle de l'occurrence.
 3. **Unicité `CURRENT`** : au plus une occurrence `CURRENT` par identité et snapshot ; `PROPOSED` multiples permis.
-   `CurrentRequirementQueryService` résout le snapshot actif puis l'occurrence `CURRENT`, jamais un choix arbitraire.
+   Un lecteur résout le snapshot actif puis l'occurrence `CURRENT` par `currentRequirement`, jamais un choix arbitraire.
 4. **Idempotence** : `putSpecificationVersion`, `bindSnapshotVersion`, `putRequirementVersion` et
    `putSnapshotContent` sont idempotents à définition égale, sinon lèvent `KnowledgeStoreException` ; un binding
    incompatible est rejeté.

@@ -536,11 +536,9 @@ class CompactQueryViewContractTest {
             reference = Optional.empty();
             linkResolution = TraceabilityResolutionState.UNRESOLVED;
         } else {
-            ExternalReference value = ExternalReference.unvalidated(
-                    referenceId,
-                    owner.identity(),
-                    target,
-                    Optional.of(provenance(evidenceId, "external-" + ordinal)));
+            ExternalReference value = new ExternalReference(referenceId, owner.identity(), target,
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.of(provenance(evidenceId, "external-" + ordinal)), List.of());
             value = switch (availability) {
                 case REFERENCE_UNVALIDATED -> value;
                 case REFERENCE_UNRESOLVED -> value.transition(

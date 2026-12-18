@@ -208,7 +208,7 @@ class ConstraintBlockingDecisionTest {
         assertFalse(constraint(ConstraintApplicability.UNKNOWN, NON_BLOCKING, SATISFIED)
                 .hasKnownApplicabilityAndSeverity());
         Constraint unknownSeverity = new Constraint(ConstraintId.generate(), ChangeId.generate(), "Review must pass",
-                APPLICABLE, ConstraintSeverity.UNKNOWN, SATISFIED, ConstraintBlockingPolicy.nonBlocking(),
+                APPLICABLE, ConstraintSeverity.UNKNOWN, SATISFIED, new ConstraintBlockingPolicy(ConstraintBlockingMode.NON_BLOCKING, List.of()),
                 List.of(EvidenceId.generate()), provenance());
         assertFalse(unknownSeverity.hasKnownApplicabilityAndSeverity());
     }
@@ -231,8 +231,8 @@ class ConstraintBlockingDecisionTest {
             ConstraintApplicability applicability, ConstraintBlockingMode mode, ConstraintSatisfaction satisfaction) {
         ConstraintBlockingPolicy policy = switch (mode) {
             case UNKNOWN -> ConstraintBlockingPolicy.unknown();
-            case NON_BLOCKING -> ConstraintBlockingPolicy.nonBlocking();
-            case BLOCK_WHEN_VIOLATED -> ConstraintBlockingPolicy.blockWhenViolated(List.of(VERIFYING));
+            case NON_BLOCKING -> new ConstraintBlockingPolicy(ConstraintBlockingMode.NON_BLOCKING, List.of());
+            case BLOCK_WHEN_VIOLATED -> new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(VERIFYING));
         };
         List<EvidenceId> evidence = satisfaction == ConstraintSatisfaction.UNKNOWN
                 ? List.of()

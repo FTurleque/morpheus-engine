@@ -27,7 +27,7 @@ class ConstraintEvaluateForTest {
         Constraint constraint = explicit(
                 ConstraintSeverity.WARNING,
                 ConstraintSatisfaction.VIOLATED,
-                ConstraintBlockingPolicy.nonBlocking());
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.NON_BLOCKING, List.of()));
 
         var evaluation = constraint.evaluateFor(ChangeLifecycleState.VERIFYING);
 
@@ -39,7 +39,7 @@ class ConstraintEvaluateForTest {
         Constraint constraint = explicit(
                 ConstraintSeverity.CRITICAL,
                 ConstraintSatisfaction.VIOLATED,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.COMPLETED)));
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.COMPLETED)));
 
         var evaluation = constraint.evaluateFor(ChangeLifecycleState.VERIFYING);
 
@@ -51,7 +51,7 @@ class ConstraintEvaluateForTest {
         Constraint constraint = explicit(
                 ConstraintSeverity.CRITICAL,
                 ConstraintSatisfaction.SATISFIED,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.VERIFYING)));
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.VERIFYING)));
 
         var evaluation = constraint.evaluateFor(ChangeLifecycleState.VERIFYING);
 
@@ -67,7 +67,7 @@ class ConstraintEvaluateForTest {
                 ConstraintApplicability.APPLICABLE,
                 ConstraintSeverity.CRITICAL,
                 ConstraintSatisfaction.UNKNOWN,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.VERIFYING)),
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.VERIFYING)),
                 List.of(),
                 provenance());
 
@@ -81,7 +81,7 @@ class ConstraintEvaluateForTest {
         Constraint constraint = explicit(
                 ConstraintSeverity.ERROR,
                 ConstraintSatisfaction.VIOLATED,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.VERIFYING)));
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.VERIFYING)));
 
         var evaluation = constraint.evaluateFor(ChangeLifecycleState.VERIFYING);
 

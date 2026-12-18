@@ -117,10 +117,8 @@ class MinosBoundedSearchResolutionTest {
     }
 
     private static ExternalReference reference() {
-        return ExternalReference.unvalidated(
-                ExternalReferenceId.generate(),
-                DomainIdentity.generate(),
-                new ExternalReferenceTarget("MINOS", Optional.of("morpheus-engine"), "SYMBOL", KEY, Optional.empty()),
-                Optional.empty());
+        return new ExternalReference(ExternalReferenceId.generate(), DomainIdentity.generate(), new ExternalReferenceTarget("MINOS", Optional.of("morpheus-engine"), "SYMBOL", KEY, Optional.empty()),
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
     }
 }

@@ -119,8 +119,8 @@ class McpToolTranscriptTest {
         specifications = MorpheusMcpServer.toolSpecifications(
                 database,
                 new ExternalReferenceResolverRegistry(List.of()),
-                MorpheusMcpServer.unconfiguredTechnicalContext(),
-                MorpheusMcpServer.deniedWriteCapability(),
+                McpServerTestDefaults.unconfiguredTechnicalContext(),
+                McpServerTestDefaults.deniedWriteCapability(),
                 OperationalRecorder.noop());
     }
 

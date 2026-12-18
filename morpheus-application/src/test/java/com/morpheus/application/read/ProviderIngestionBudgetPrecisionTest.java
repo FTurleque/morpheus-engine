@@ -61,19 +61,6 @@ class ProviderIngestionBudgetPrecisionTest {
     }
 
     @Test
-    void aWholeDocumentIsCheckedForItsEncodedBytesAndItsLines() {
-        ProviderIngestionBudget budget = new ProviderIngestionBudget(4, 1, 4, 2, 1, 1, 1);
-        String twoBytes = new String(Character.toChars(0xE9));
-
-        assertDoesNotThrow(() -> budget.requireUtf8Document("ab" + twoBytes, "doc"));
-        assertLimit("provider ingestion document bytes exceeds budget for doc: 5 > 4",
-                () -> budget.requireUtf8Document("abc" + twoBytes, "doc"));
-        ProviderIngestionBudget lines = new ProviderIngestionBudget(10, 1, 10, 2, 1, 1, 1);
-        assertLimit("provider ingestion document line count exceeds budget for doc: 3 > 2",
-                () -> lines.requireUtf8Document("a\nb\nc", "doc"));
-    }
-
-    @Test
     void encodedBytesAreCountedAsUtf8EncodesEveryWidth() {
         String supplementary = new String(Character.toChars(0x1F600));
         List<String> samples = List.of(

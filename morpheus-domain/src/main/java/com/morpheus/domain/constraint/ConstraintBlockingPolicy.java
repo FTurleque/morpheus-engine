@@ -39,14 +39,6 @@ public record ConstraintBlockingPolicy(
         return new ConstraintBlockingPolicy(ConstraintBlockingMode.UNKNOWN, List.of());
     }
 
-    public static ConstraintBlockingPolicy nonBlocking() {
-        return new ConstraintBlockingPolicy(ConstraintBlockingMode.NON_BLOCKING, List.of());
-    }
-
-    public static ConstraintBlockingPolicy blockWhenViolated(List<ChangeLifecycleState> targetStates) {
-        return new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, targetStates);
-    }
-
     public boolean targets(ChangeLifecycleState state) {
         return targetStates.contains(Objects.requireNonNull(state, "state"));
     }

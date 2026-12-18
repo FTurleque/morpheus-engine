@@ -19,8 +19,7 @@ classes à accès fichier :
   du serveur remote. Avant de lire, il refuse tout segment symbolique du chemin (`rejectSymbolicComponents`), lit en
   `NOFOLLOW_LINKS`, puis revalide identité et contenu après lecture. Il ne garde aucune réponse en cache ; seule la
   racine physique (`realRoot`) est résolue une fois, à la construction.
-- `sync.ScanWorkspaceBoundary` sert le scan d'inventaire (`LocalSourceInventoryScanner`) et le watcher
-  (`WorkspacePathBoundary`). Pour que le coût d'un scan croisse avec les entrées et non avec leur profondeur, il
+- `sync.ScanWorkspaceBoundary` sert le scan d'inventaire (`LocalSourceInventoryScanner`). Pour que le coût d'un scan croisse avec les entrées et non avec leur profondeur, il
   mémorise les répertoires déjà validés et la racine physique `physicalWorkspace`.
 
 Un chemin rapide qui ne questionnerait que le segment de l'entrée laisserait passer un ancêtre déjà validé

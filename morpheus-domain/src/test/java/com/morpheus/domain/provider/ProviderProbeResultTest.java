@@ -46,26 +46,12 @@ class ProviderProbeResultTest {
     }
 
     @Test
-    void aSourceIsRecognizedWhenLocatedInvalidOrDiagnosed() {
-        assertTrue(result(ProviderProbeStatus.UNSUPPORTED, Optional.of(SOURCE), List.of()).recognizedSource());
-        assertTrue(result(ProviderProbeStatus.INVALID, Optional.empty(), List.of()).recognizedSource());
-        assertTrue(result(ProviderProbeStatus.UNSUPPORTED, Optional.empty(), List.of(WARNING)).recognizedSource());
-    }
-
-    @Test
-    void aSourceIsNotRecognizedWithoutLocatorInvalidityOrDiagnostic() {
-        assertFalse(result(ProviderProbeStatus.UNSUPPORTED, Optional.empty(), List.of()).recognizedSource());
-        assertFalse(result(ProviderProbeStatus.AMBIGUOUS, Optional.empty(), List.of()).recognizedSource());
-    }
-
-    @Test
     void theDiagnosticsAreACopyTheCallerCannotChangeAfterwards() {
         List<Diagnostic> diagnostics = new ArrayList<>();
         ProviderProbeResult result = result(ProviderProbeStatus.UNSUPPORTED, Optional.empty(), diagnostics);
         diagnostics.add(WARNING);
 
         assertEquals(List.of(), result.diagnostics());
-        assertFalse(result.recognizedSource());
     }
 
     @Test

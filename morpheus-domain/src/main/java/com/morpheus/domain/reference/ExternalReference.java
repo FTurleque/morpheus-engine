@@ -38,22 +38,6 @@ public record ExternalReference(
         }
     }
 
-    public static ExternalReference unvalidated(
-            ExternalReferenceId id,
-            DomainIdentity ownerId,
-            ExternalReferenceTarget target,
-            Optional<Provenance> provenance) {
-        return new ExternalReference(
-                id,
-                ownerId,
-                target,
-                ExternalReferenceResolutionState.UNVALIDATED,
-                ExternalReferenceResolutionReason.NOT_ATTEMPTED,
-                Optional.empty(),
-                provenance,
-                List.of());
-    }
-
     public boolean isResolved() {
         return resolutionState == ExternalReferenceResolutionState.RESOLVED;
     }

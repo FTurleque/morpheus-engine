@@ -31,8 +31,8 @@ class MorpheusMcpServesNoProviderPluginToolTest {
         List<McpServerFeatures.SyncToolSpecification> served = MorpheusMcpServer.toolSpecifications(
                 temporaryDirectory.resolve("plugins.db").toAbsolutePath().normalize(),
                 new ExternalReferenceResolverRegistry(List.of()),
-                MorpheusMcpServer.unconfiguredTechnicalContext(),
-                MorpheusMcpServer.deniedWriteCapability(),
+                McpServerTestDefaults.unconfiguredTechnicalContext(),
+                McpServerTestDefaults.deniedWriteCapability(),
                 OperationalRecorder.noop());
         Set<String> names = new TreeSet<>();
         served.forEach(specification -> names.add(specification.tool().name()));

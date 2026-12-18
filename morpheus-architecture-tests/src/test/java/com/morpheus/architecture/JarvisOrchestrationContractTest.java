@@ -19,6 +19,7 @@ import com.morpheus.domain.change.lifecycle.ChangeLifecycle;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
+import com.morpheus.domain.constraint.ConstraintBlockingMode;
 import com.morpheus.domain.constraint.ConstraintBlockingPolicy;
 import com.morpheus.domain.constraint.ConstraintEvaluationState;
 import com.morpheus.domain.constraint.ConstraintId;
@@ -31,6 +32,8 @@ import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.reference.ExternalReference;
 import com.morpheus.domain.reference.ExternalReferenceId;
+import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
+import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementId;
@@ -316,16 +319,14 @@ class JarvisOrchestrationContractTest {
                 Optional.empty(),
                 Set.of(evidence.id()),
                 T0));
-        externalReferences.putReference(snapshotId, ExternalReference.unvalidated(
-                externalReferenceId,
-                change.id().value(),
-                new ExternalReferenceTarget(
+        externalReferences.putReference(snapshotId, new ExternalReference(externalReferenceId, change.id().value(), new ExternalReferenceTarget(
                         "MINOS",
                         Optional.of("morpheus-engine"),
                         "SYMBOL",
                         "com.morpheus.Missing",
                         Optional.empty()),
-                Optional.of(provenance)));
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.of(provenance), List.of()));
         core.activateSnapshot(snapshotId, Optional.empty());
 
         return new Fixture(
@@ -351,7 +352,7 @@ class JarvisOrchestrationContractTest {
                     ConstraintApplicability.APPLICABLE,
                     ConstraintSeverity.WARNING,
                     ConstraintSatisfaction.VIOLATED,
-                    ConstraintBlockingPolicy.nonBlocking(),
+                    new ConstraintBlockingPolicy(ConstraintBlockingMode.NON_BLOCKING, List.of()),
                     List.of(supportingEvidenceId),
                     provenance);
             case BLOCKING_VERIFYING -> new Constraint(
@@ -361,7 +362,7 @@ class JarvisOrchestrationContractTest {
                     ConstraintApplicability.APPLICABLE,
                     ConstraintSeverity.CRITICAL,
                     ConstraintSatisfaction.VIOLATED,
-                    ConstraintBlockingPolicy.blockWhenViolated(List.of(ChangeLifecycleState.VERIFYING)),
+                    new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.VERIFYING)),
                     List.of(supportingEvidenceId),
                     provenance);
         };

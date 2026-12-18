@@ -1,7 +1,6 @@
 package com.morpheus.provider.openspec;
 
 import com.morpheus.application.foundation.StableKey;
-import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.identity.EntityIdentityResolver;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.read.ProviderIngestionBudget;
@@ -14,11 +13,8 @@ import com.morpheus.domain.constraint.ConstraintId;
 import com.morpheus.domain.decision.DesignDecision;
 import com.morpheus.domain.decision.DesignDecisionId;
 import com.morpheus.domain.evidence.Evidence;
-import com.morpheus.domain.evidence.EvidenceId;
-import com.morpheus.domain.evidence.SourceRange;
 import com.morpheus.domain.project.ProjectSpecification;
 import com.morpheus.domain.project.ProjectSpecificationId;
-import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderCapability;
 import com.morpheus.domain.provider.ProviderProbeResult;
 import com.morpheus.domain.provider.ProviderProbeStatus;
@@ -219,7 +215,7 @@ public final class OpenSpecChangeMetadataReader {
         List<String> outOfScope = bulletSection(proposalLines, "## Out of scope");
         List<String> risks = bulletSection(proposalLines, "## Risks");
 
-        Evidence changeEvidence = evidence(
+        Evidence changeEvidence = OpenSpecEvidence.evidence(
                 identities, changeExternalId, proposalSource, proposalLines, 1, proposalLines.size(), budget);
         evidence.add(changeEvidence);
         ChangeId changeId = new ChangeId(identities.resolve(
@@ -233,7 +229,7 @@ public final class OpenSpecChangeMetadataReader {
                 scope,
                 outOfScope,
                 risks,
-                provenance(changeExternalId, proposalSource, changeEvidence.id())));
+                OpenSpecEvidence.provenance(changeExternalId, proposalSource, changeEvidence.id())));
 
         normalizeConstraints(changeKey, changeId, proposalLines, proposalSource, identities, constraints, evidence, budget);
         OpenSpecSourceAttribution.attribute(workspaceRoot, changeRoot.resolve("design.md"), () -> normalizeDecisions(
@@ -255,14 +251,14 @@ public final class OpenSpecChangeMetadataReader {
         for (int index = 0; index < items.size(); index++) {
             LineItem item = items.get(index);
             String externalId = "constraint:" + changeKey + ":" + (index + 1);
-            Evidence itemEvidence = evidence(
+            Evidence itemEvidence = OpenSpecEvidence.evidence(
                     identities, externalId, source, lines, item.lineNumber(), item.lineNumber(), budget);
             evidence.add(itemEvidence);
             constraints.add(Constraint.withUnknownSemantics(
                     new ConstraintId(identities.resolve(OpenSpecSpecificationProvider.ID, "constraint", externalId)),
                     changeId,
                     item.text(),
-                    provenance(externalId, source, itemEvidence.id())));
+                    OpenSpecEvidence.provenance(externalId, source, itemEvidence.id())));
         }
     }
 
@@ -281,10 +277,13 @@ public final class OpenSpecChangeMetadataReader {
         }
         List<String> lines = OpenSpecSourceText.readAllLines(workspaceRoot, designFile, budget);
         SourceLocator source = locator(workspaceRoot, designFile);
-        List<Integer> headings = headingIndexes(lines, DECISION_HEADING);
+        OpenSpecCodeFences fences = OpenSpecCodeFences.of(lines);
+        List<Integer> headings = headingIndexes(lines, fences, DECISION_HEADING);
         for (int index = 0; index < headings.size(); index++) {
             int start = headings.get(index);
-            int end = index + 1 < headings.size() ? headings.get(index + 1) : nextLevelTwoHeading(lines, start + 1);
+            int end = index + 1 < headings.size()
+                    ? headings.get(index + 1)
+                    : nextLevelTwoHeadingOutsideFences(lines, fences, start + 1);
             Matcher matcher = DECISION_HEADING.matcher(lines.get(start));
             if (!matcher.matches()) {
                 throw new IllegalStateException("design decision heading mismatch");
@@ -295,14 +294,14 @@ public final class OpenSpecChangeMetadataReader {
                 throw new IllegalArgumentException("OpenSpec design decision has no body: " + title);
             }
             String externalId = "design-decision:" + changeKey + ":" + StableKey.fromTitle(title);
-            Evidence itemEvidence = evidence(identities, externalId, source, lines, start + 1, end, budget);
+            Evidence itemEvidence = OpenSpecEvidence.evidence(identities, externalId, source, lines, start + 1, end, budget);
             evidence.add(itemEvidence);
             decisions.add(new DesignDecision(
                     new DesignDecisionId(identities.resolve(OpenSpecSpecificationProvider.ID, "design-decision", externalId)),
                     changeId,
                     title,
                     decision,
-                    provenance(externalId, source, itemEvidence.id())));
+                    OpenSpecEvidence.provenance(externalId, source, itemEvidence.id())));
         }
     }
 
@@ -329,7 +328,7 @@ public final class OpenSpecChangeMetadataReader {
             }
             ordinal++;
             String externalId = "task:" + changeKey + ":" + ordinal;
-            Evidence itemEvidence = evidence(identities, externalId, source, lines, index + 1, index + 1, budget);
+            Evidence itemEvidence = OpenSpecEvidence.evidence(identities, externalId, source, lines, index + 1, index + 1, budget);
             evidence.add(itemEvidence);
             tasks.add(new ImplementationTask(
                     new TaskId(identities.resolve(OpenSpecSpecificationProvider.ID, "task", externalId)),
@@ -337,7 +336,7 @@ public final class OpenSpecChangeMetadataReader {
                     Optional.of(changeKey + "/task-" + ordinal),
                     matcher.group(2).trim(),
                     !matcher.group(1).isBlank(),
-                    provenance(externalId, source, itemEvidence.id())));
+                    OpenSpecEvidence.provenance(externalId, source, itemEvidence.id())));
         }
     }
 
@@ -397,10 +396,20 @@ public final class OpenSpecChangeMetadataReader {
         return lines.size();
     }
 
-    private List<Integer> headingIndexes(List<String> lines, Pattern pattern) {
+    private int nextLevelTwoHeadingOutsideFences(List<String> lines, OpenSpecCodeFences fences, int from) {
+        for (int index = from; index < lines.size(); index++) {
+            if (!fences.isFenced(index) && lines.get(index).startsWith("## ")) {
+                return index;
+            }
+        }
+        return lines.size();
+    }
+
+    /** The headings that match outside a fenced code block, as the current specification and delta readers read them. */
+    private List<Integer> headingIndexes(List<String> lines, OpenSpecCodeFences fences, Pattern pattern) {
         List<Integer> indexes = new ArrayList<>();
         for (int index = 0; index < lines.size(); index++) {
-            if (pattern.matcher(lines.get(index)).matches()) {
+            if (!fences.isFenced(index) && pattern.matcher(lines.get(index)).matches()) {
                 indexes.add(index);
             }
         }
@@ -409,36 +418,6 @@ public final class OpenSpecChangeMetadataReader {
 
     private SourceLocator locator(Path workspaceRoot, Path source) {
         return SourceLocator.file(workspaceRoot.relativize(source).toString());
-    }
-
-    private Provenance provenance(String externalId, SourceLocator source, EvidenceId evidenceId) {
-        return new Provenance(
-                OpenSpecSpecificationProvider.ID,
-                Optional.of(OpenSpecSpecificationProvider.PROVIDER_VERSION),
-                source,
-                Optional.of(externalId),
-                Optional.empty(),
-                evidenceId);
-    }
-
-    private Evidence evidence(
-            EntityIdentityResolver identities,
-            String externalId,
-            SourceLocator source,
-            List<String> lines,
-            int startLine,
-            int endLine,
-            ProviderIngestionBudget.Session budget) {
-        int normalizedEnd = Math.max(startLine, endLine);
-        String excerpt = String.join("\n", lines.subList(startLine - 1, normalizedEnd));
-        budget.addEvidenceLines(lines, startLine, normalizedEnd);
-        EvidenceId evidenceId = new EvidenceId(identities.resolve(
-                OpenSpecSpecificationProvider.ID, "evidence", "evidence:" + externalId));
-        return new Evidence(
-                evidenceId,
-                source,
-                Optional.of(new SourceRange(startLine, normalizedEnd)),
-                Optional.of(TextDigest.sha256(excerpt)));
     }
 
     private record LineItem(int lineNumber, String text) {

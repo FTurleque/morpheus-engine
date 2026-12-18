@@ -1,36 +1,23 @@
 package com.morpheus.architecture;
 
-import com.morpheus.application.delta.RequirementDeltaApplicationPlan;
-import com.morpheus.application.delta.RequirementDeltaApplicationResult;
-import com.morpheus.application.delta.RequirementDeltaApplicationService;
-import com.morpheus.application.delta.RequirementDeltaPromotionService;
-import com.morpheus.application.delta.RequirementPromotionEvidence;
 import com.morpheus.application.history.HistoricalRequirementQueryService;
 import com.morpheus.application.history.PublishedHistoryException;
 import com.morpheus.application.history.PublishedSnapshotHistoryService;
-import com.morpheus.application.history.RequirementLogicalRollbackPlan;
-import com.morpheus.application.history.RequirementLogicalRollbackRequest;
-import com.morpheus.application.history.RequirementLogicalRollbackService;
 import com.morpheus.application.history.RequirementSnapshotChangeKind;
 import com.morpheus.application.history.RequirementSnapshotComparison;
 import com.morpheus.application.history.RequirementSnapshotComparisonService;
 import com.morpheus.application.history.RequirementSnapshotDifference;
-import com.morpheus.application.snapshot.SnapshotLifecycleService;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.VersionedRequirementStore;
-import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
-import com.morpheus.domain.requirement.RequirementDelta;
-import com.morpheus.domain.requirement.RequirementDeltaId;
-import com.morpheus.domain.requirement.RequirementDeltaKind;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -56,7 +43,6 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -68,52 +54,28 @@ class PublishedHistoryContractTest {
     Path tempDir;
 
     @Test
-    void memoryPublishesQueriesComparesAndRollsBackWithoutReactivatingHistory() {
+    void memoryPublishesQueriesAndComparesPublishedHistory() {
         var store = new MemorySpecificationKnowledgeStore();
         Fixture fixture = fixture();
         seedTwoPublishedSnapshots(store, store, fixture);
 
-        verifyPublishedHistoryBeforeRollback(store, store, fixture);
-        RollbackResult rollback = executeRollback(store, store, fixture);
-        verifyRollbackResult(store, store, fixture, rollback);
+        verifyPublishedHistory(store, store, fixture);
     }
 
     @Test
     void sqliteKeepsPublishedHistoryQueryableAndComparableAfterReopen() {
         Path database = tempDir.resolve("published-history.db");
         Fixture fixture = fixture();
-        RollbackResult rollback;
 
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var requirements = new SqliteVersionedRequirementStore(database)) {
             seedTwoPublishedSnapshots(snapshots, requirements, fixture);
-            verifyPublishedHistoryBeforeRollback(snapshots, requirements, fixture);
-            rollback = executeRollback(snapshots, requirements, fixture);
-            verifyRollbackResult(snapshots, requirements, fixture, rollback);
+            verifyPublishedHistory(snapshots, requirements, fixture);
         }
 
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var requirements = new SqliteVersionedRequirementStore(database)) {
-            assertEquals(rollback.snapshotId(), snapshots.activeSnapshot(fixture.projectId()).orElseThrow().id());
-            assertEquals(KnowledgeSnapshotState.RETIRED,
-                    snapshots.findSnapshot(fixture.snapshot1Id()).orElseThrow().state());
-            assertEquals(KnowledgeSnapshotState.RETIRED,
-                    snapshots.findSnapshot(fixture.snapshot2Id()).orElseThrow().state());
-
-            List<KnowledgeSnapshotMetadata> lineage = new PublishedSnapshotHistoryService(snapshots)
-                    .lineage(fixture.projectId());
-            assertEquals(List.of(fixture.snapshot1Id(), fixture.snapshot2Id(), rollback.snapshotId()),
-                    lineage.stream().map(KnowledgeSnapshotMetadata::id).toList());
-
-            HistoricalRequirementQueryService historical = new HistoricalRequirementQueryService(snapshots, requirements);
-            assertEquals("retain sessions for 30 minutes",
-                    historical.requirement(fixture.snapshot1Id(), fixture.modifiedId().value())
-                            .orElseThrow().entityVersion().content().statement());
-
-            RequirementSnapshotComparison comparison = new RequirementSnapshotComparisonService(snapshots, requirements)
-                    .compare(fixture.snapshot1Id(), rollback.snapshotId());
-            assertTrue(comparison.differences().stream()
-                    .allMatch(difference -> difference.kind() == RequirementSnapshotChangeKind.UNCHANGED));
+            verifyPublishedHistory(snapshots, requirements, fixture);
         }
     }
 
@@ -140,57 +102,7 @@ class PublishedHistoryContractTest {
         assertEquals(2, new PublishedSnapshotHistoryService(store).lineage(fixture.projectId()).size());
     }
 
-    @Test
-    void logicalRollbackRequiresExactlyOneExplicitDeltaIdPerChangedIdentity() {
-        var store = new MemorySpecificationKnowledgeStore();
-        Fixture fixture = fixture();
-        seedTwoPublishedSnapshots(store, store, fixture);
-
-        RequirementLogicalRollbackRequest incomplete = new RequirementLogicalRollbackRequest(
-                fixture.projectId(),
-                fixture.snapshot1Id(),
-                ChangeId.generate(),
-                Map.of(fixture.modifiedId().value(), RequirementDeltaId.generate()),
-                Map.of(fixture.specificationId(), "auth-session"));
-
-        assertThrows(PublishedHistoryException.class,
-                () -> new RequirementLogicalRollbackService(store, store).plan(incomplete));
-    }
-
-    @Test
-    void logicalRollbackRejectsCrossSpecificationMoveUntilMovedPolicyExists() {
-        var store = new MemorySpecificationKnowledgeStore();
-        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
-        SpecificationId specification1 = SpecificationId.generate();
-        SpecificationId specification2 = SpecificationId.generate();
-        RequirementId requirementId = RequirementId.generate();
-        KnowledgeSnapshotId snapshot1 = KnowledgeSnapshotId.generate();
-        KnowledgeSnapshotId snapshot2 = KnowledgeSnapshotId.generate();
-        SpecificationVersion version1 = version(projectId, 1L, Optional.empty(), T0);
-        SpecificationVersion version2 = version(projectId, 2L, Optional.of(version1.id()), T0.plusSeconds(10));
-
-        store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-cross-spec")));
-        putPublishedCandidate(store, store, snapshot1, projectId, Optional.empty(), version1,
-                List.of(requirement(requirementId, specification1, "REQ", "Requirement", "version one", "v1")));
-        store.activateSnapshot(snapshot1, Optional.empty());
-        putPublishedCandidate(store, store, snapshot2, projectId, Optional.of(snapshot1), version2,
-                List.of(requirement(requirementId, specification2, "REQ", "Requirement", "version two", "v2")));
-        store.activateSnapshot(snapshot2, Optional.of(snapshot1));
-
-        RequirementLogicalRollbackRequest request = new RequirementLogicalRollbackRequest(
-                projectId,
-                snapshot1,
-                ChangeId.generate(),
-                Map.of(requirementId.value(), RequirementDeltaId.generate()),
-                Map.of(specification1, "spec-one", specification2, "spec-two"));
-
-        PublishedHistoryException failure = assertThrows(
-                PublishedHistoryException.class,
-                () -> new RequirementLogicalRollbackService(store, store).plan(request));
-        assertTrue(failure.getMessage().contains("MOVED"));
-    }
-
-    private void verifyPublishedHistoryBeforeRollback(
+    private void verifyPublishedHistory(
             SpecificationKnowledgeStore snapshots,
             VersionedRequirementStore requirements,
             Fixture fixture) {
@@ -229,117 +141,6 @@ class PublishedHistoryContractTest {
         assertEquals(
                 unchanged.source().orElseThrow().entityVersion().content(),
                 unchanged.target().orElseThrow().entityVersion().content());
-    }
-
-    private RollbackResult executeRollback(
-            SpecificationKnowledgeStore snapshots,
-            VersionedRequirementStore requirements,
-            Fixture fixture) {
-        ChangeId rollbackChangeId = ChangeId.generate();
-        Map<DomainIdentity, RequirementDeltaId> deltaIds = Map.of(
-                fixture.modifiedId().value(), RequirementDeltaId.generate(),
-                fixture.removedId().value(), RequirementDeltaId.generate(),
-                fixture.addedId().value(), RequirementDeltaId.generate());
-        RequirementLogicalRollbackPlan rollbackPlan = new RequirementLogicalRollbackService(snapshots, requirements)
-                .plan(new RequirementLogicalRollbackRequest(
-                        fixture.projectId(),
-                        fixture.snapshot1Id(),
-                        rollbackChangeId,
-                        deltaIds,
-                        Map.of(fixture.specificationId(), "auth-session")));
-
-        assertFalse(rollbackPlan.isNoOp());
-        assertEquals(fixture.snapshot2Id(), rollbackPlan.currentSnapshot().id());
-        assertEquals(fixture.snapshot1Id(), rollbackPlan.targetHistoricalSnapshot().id());
-        assertEquals(rollbackChangeId, rollbackPlan.changeId());
-        Map<DomainIdentity, RequirementDeltaKind> deltaKinds = deltaKindsByIdentity(rollbackPlan.deltas());
-        assertEquals(RequirementDeltaKind.MODIFIED, deltaKinds.get(fixture.modifiedId().value()));
-        assertEquals(RequirementDeltaKind.ADDED, deltaKinds.get(fixture.removedId().value()));
-        assertEquals(RequirementDeltaKind.REMOVED, deltaKinds.get(fixture.addedId().value()));
-        assertFalse(deltaKinds.containsKey(fixture.unchangedId().value()));
-
-        RequirementDelta modifiedBack = rollbackPlan.deltas().stream()
-                .filter(delta -> delta.requirementId().equals(fixture.modifiedId()))
-                .findFirst()
-                .orElseThrow();
-        assertEquals("retain sessions for 30 minutes", modifiedBack.statement().orElseThrow());
-        assertEquals(fixture.version1Modified().provenance(), modifiedBack.provenance());
-
-        SpecificationVersion rollbackVersion = version(
-                fixture.projectId(),
-                3L,
-                Optional.of(fixture.version2().id()),
-                T0.plusSeconds(20));
-        KnowledgeSnapshotId rollbackSnapshotId = KnowledgeSnapshotId.generate();
-        KnowledgeSnapshotMetadata rollbackSnapshot = new KnowledgeSnapshotMetadata(
-                rollbackSnapshotId,
-                fixture.projectId(),
-                Optional.of(fixture.snapshot2Id()),
-                KnowledgeSnapshotState.BUILDING,
-                Optional.of("rollback-revision"),
-                T0.plusSeconds(20));
-        Map<DomainIdentity, EntityVersionId> newOccurrences = Map.of(
-                fixture.unchangedId().value(), EntityVersionId.generate(),
-                fixture.modifiedId().value(), EntityVersionId.generate(),
-                fixture.removedId().value(), EntityVersionId.generate());
-
-        RequirementDeltaApplicationResult applied = new RequirementDeltaApplicationService(snapshots, requirements)
-                .apply(new RequirementDeltaApplicationPlan(
-                        fixture.projectId(),
-                        rollbackVersion,
-                        rollbackSnapshot,
-                        rollbackPlan.deltas(),
-                        rollbackPlan.specificationIdsByKey(),
-                        newOccurrences,
-                        EvidenceId.generate()));
-        assertEquals(KnowledgeSnapshotState.BUILDING,
-                snapshots.findSnapshot(rollbackSnapshotId).orElseThrow().state());
-        assertEquals(fixture.snapshot2Id(), snapshots.activeSnapshot(fixture.projectId()).orElseThrow().id(),
-                "rollback planning/application must not reactivate historical state");
-
-        new RequirementDeltaPromotionService(snapshots, requirements).promote(
-                applied,
-                new RequirementPromotionEvidence(
-                        EvidenceId.generate(),
-                        "Explicit logical rollback candidate reviewed",
-                        T0.plusSeconds(25)));
-        assertEquals(KnowledgeSnapshotState.READY,
-                snapshots.findSnapshot(rollbackSnapshotId).orElseThrow().state());
-        assertEquals(fixture.snapshot2Id(), snapshots.activeSnapshot(fixture.projectId()).orElseThrow().id());
-
-        new SnapshotLifecycleService(snapshots).activate(rollbackSnapshotId);
-        return new RollbackResult(rollbackSnapshotId, rollbackVersion.id());
-    }
-
-    private void verifyRollbackResult(
-            SpecificationKnowledgeStore snapshots,
-            VersionedRequirementStore requirements,
-            Fixture fixture,
-            RollbackResult rollback) {
-        assertEquals(rollback.snapshotId(), snapshots.activeSnapshot(fixture.projectId()).orElseThrow().id());
-        assertEquals(KnowledgeSnapshotState.RETIRED,
-                snapshots.findSnapshot(fixture.snapshot1Id()).orElseThrow().state());
-        assertEquals(KnowledgeSnapshotState.RETIRED,
-                snapshots.findSnapshot(fixture.snapshot2Id()).orElseThrow().state());
-
-        RequirementSnapshotComparison reconstructed = new RequirementSnapshotComparisonService(snapshots, requirements)
-                .compare(fixture.snapshot1Id(), rollback.snapshotId());
-        assertEquals(3, reconstructed.differences().size());
-        assertTrue(reconstructed.differences().stream()
-                .allMatch(difference -> difference.kind() == RequirementSnapshotChangeKind.UNCHANGED));
-
-        HistoricalRequirementQueryService historical = new HistoricalRequirementQueryService(snapshots, requirements);
-        RequirementVersionRecord originalModified = historical
-                .requirement(fixture.snapshot1Id(), fixture.modifiedId().value()).orElseThrow();
-        RequirementVersionRecord reconstructedModified = historical
-                .requirement(rollback.snapshotId(), fixture.modifiedId().value()).orElseThrow();
-        assertEquals(originalModified.entityVersion().content(), reconstructedModified.entityVersion().content());
-        assertNotEquals(originalModified.entityVersion().id(), reconstructedModified.entityVersion().id(),
-                "logical rollback must reconstruct new occurrences rather than reuse historical EntityVersionId");
-        assertEquals("retain sessions for 30 minutes", originalModified.entityVersion().content().statement(),
-                "historical snapshot content must remain unchanged after rollback");
-        assertTrue(historical.requirement(rollback.snapshotId(), fixture.addedId().value()).isEmpty());
-        assertTrue(historical.requirement(rollback.snapshotId(), fixture.removedId().value()).isPresent());
     }
 
     private void seedTwoPublishedSnapshots(
@@ -527,12 +328,6 @@ class PublishedHistoryContractTest {
         return indexed;
     }
 
-    private static Map<DomainIdentity, RequirementDeltaKind> deltaKindsByIdentity(List<RequirementDelta> deltas) {
-        Map<DomainIdentity, RequirementDeltaKind> indexed = new HashMap<>();
-        deltas.forEach(delta -> indexed.put(delta.requirementId().value(), delta.kind()));
-        return indexed;
-    }
-
     private record Fixture(
             ProjectSpecificationId projectId,
             SpecificationId specificationId,
@@ -549,10 +344,5 @@ class PublishedHistoryContractTest {
             Requirement version1Removed,
             Requirement version2Modified,
             Requirement version2Added) {
-    }
-
-    private record RollbackResult(
-            KnowledgeSnapshotId snapshotId,
-            SpecificationVersionId specificationVersionId) {
     }
 }
