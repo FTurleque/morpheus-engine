@@ -10,7 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.morpheus.architecture.RepositoryRoot;
-import com.morpheus.sdk.provider.ProviderPluginService;
+import com.morpheus.mcp.ProviderPluginToolDeclarations;
+import com.morpheus.sdk.provider.host.ProviderPluginService;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
@@ -33,7 +34,7 @@ import org.junit.jupiter.api.Test;
  * guarantee nobody ever made.</p>
  */
 class ProviderPluginTrustBoundaryContractTest {
-    private static final String SDK = "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/";
+    private static final String SDK = "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/host/";
 
     /**
      * Phrasings that assert containment MORPHEUS does not provide, in either documentation language.
@@ -89,8 +90,8 @@ class ProviderPluginTrustBoundaryContractTest {
     @Test
     void theOnlyPublicEntryToPluginCodeIsThePinnedProbe() {
         var sdk = new ClassFileImporter().importPackages("com.morpheus.sdk.provider");
-        JavaClass activator = sdk.get("com.morpheus.sdk.provider.ProviderPluginActivator");
-        JavaClass activation = sdk.get("com.morpheus.sdk.provider.ProviderPluginActivation");
+        JavaClass activator = sdk.get("com.morpheus.sdk.provider.host.ProviderPluginActivator");
+        JavaClass activation = sdk.get("com.morpheus.sdk.provider.host.ProviderPluginActivation");
         JavaClass service = sdk.get(ProviderPluginService.class);
 
         for (JavaClass hidden : List.of(activator, activation)) {
@@ -99,15 +100,15 @@ class ProviderPluginTrustBoundaryContractTest {
                             + "caller's process, outside the probe worker");
         }
         assertEquals(
-                List.of("com.morpheus.sdk.provider.ProviderPluginActivator.activate("
-                        + "com.morpheus.sdk.provider.ProviderPluginCandidate, java.lang.String)"),
+                List.of("com.morpheus.sdk.provider.host.ProviderPluginActivator.activate("
+                        + "com.morpheus.sdk.provider.host.ProviderPluginCandidate, java.lang.String)"),
                 activator.getMethods().stream()
                         .filter(method -> method.getName().equals("activate"))
                         .map(JavaMethod::getFullName)
                         .toList(),
                 "activation must have exactly one entry, and it must take the trusted SHA-256 pin");
         assertEquals(
-                List.of("com.morpheus.sdk.provider.ProviderPluginService.probe("
+                List.of("com.morpheus.sdk.provider.host.ProviderPluginService.probe("
                         + "java.nio.file.Path, java.lang.String, java.nio.file.Path, java.lang.String)"),
                 publicMethodsNamed(service, "probe"),
                 "the probe must have exactly one public entry, and it must take the trusted SHA-256 pin");
@@ -199,14 +200,12 @@ class ProviderPluginTrustBoundaryContractTest {
     @Test
     void executingThirdPartyCodeIsNeverModelFacingAndTheDirectoryIsServerChosen() throws IOException {
         String manifest = read("contracts/public-surfaces.tsv");
-        String mcpTools = ProductionSources.readMain("morpheus-mcp", "MorpheusProviderPluginMcpTools");
         String httpRoutes = ProductionSources.readMain("morpheus-api", "MorpheusProviderPluginHttpRoutes");
 
         assertTrue(manifest.contains(
                         "provider.plugins.probe\tWRITE\tprovider-plugins probe\tEXPLICITLY_NOT_EXPOSED\t"),
                 "executable third-party code must stay absent from the model-facing transport");
-        assertTrue(mcpTools.contains("this.pluginDirectory = Optional.empty()"),
-                "a model must not choose which directory is searched for executable code");
+        ProviderPluginToolDeclarations.assertNoneDeclared();
         assertTrue(httpRoutes.contains("provider-plugin probe is remote-only"),
                 "the probe must stay refused on the local facade");
     }

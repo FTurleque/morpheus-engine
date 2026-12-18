@@ -80,12 +80,14 @@ Sans objet : modèle de domaine, états, persistance, transactions, sécurité (
 
 ## Stratégie de vérification
 
-| Exigence | Scénario | Preuve | État |
-|---|---|---|---|
-| The embedded help … help branch alone | L'aide complète est imprimée par une seule classe | `CliCommandTranscriptTest` (`help.txt` inchangé) ; `MorpheusCliTest` étendu à `--json help` et à l'appel sans commande | existant / à écrire |
-| idem | Une option globale devant la commande | `MorpheusMainTest` (`--data-dir data help`, assertions étendues aux sections du bloc déplacé) | à écrire |
-| idem | Le lanceur écrit une ligne d'aide | assertion de D3, avec sa violation plantée | à écrire |
-| idem | Une demande d'aide refusée | `CliOptionRefusalTableTest` | existant |
+Matrice de traçabilité : exigence → scénario → décision → tâche → preuve.
+
+| Exigence | Scénario | Décision | Tâches | Preuve | État |
+|---|---|---|---|---|---|
+| The embedded help … help branch alone | L'aide complète est imprimée par une seule classe | D1 | 1.1, 2.1 | `MorpheusCliTest#theHelpBranchWritesTheWholeHelpForEveryFormOfTheHelpRequest` (`MorpheusCli` appelé directement, `help`, `--help`, `-h`, `--json help`, appel sans commande) ; `CliCommandTranscriptTest` (`help.txt` inchangé) | écrit, vert |
+| idem | Une option globale devant la commande | D1 | 1.2, 2.1 | `MorpheusMainTest#helpIsDetectedAfterSkippingAValueConsumingGlobalFlag` (assertions étendues aux sections du bloc déplacé) | écrit, vert |
+| idem | Le lanceur écrit une ligne d'aide | D3 | 2.2, 2.3 | `DispatchersHoldNoUseCaseArchitectureTest#theLauncherWritesNothingOnTheStandardOutput` (violation plantée : `out.println("MCP:");` dans `MorpheusMain.run`, échec nommant `out.println(`, puis retrait) et `#theStandardOutputRuleSeesAWriteAndNotAnErrorLine` | écrit, vert |
+| idem | Une demande d'aide refusée | D1 | 2.1 | `CliOptionRefusalTableTest` | existant, vert |
 
 ## Documentation durable et diagrammes à mettre à jour
 

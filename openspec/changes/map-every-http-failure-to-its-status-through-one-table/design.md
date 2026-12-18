@@ -41,9 +41,9 @@
 | `MorpheusHttpServer` | appelle la table puis écrit par sa `send` | inchangé dans son rôle |
 | quatre routeurs `owncontext` | déclarent leurs correspondances propres, appellent la table, écrivent par `MorpheusHttpResponseWriter` | la règle de groupe exige toujours le writer |
 
-La table **décide** et n'écrit pas : elle ne dépend pas de `HttpExchange` pour écrire, seulement pour lire le chemin
-brut d'un 405 par `MorpheusHttpAllowedMethods`. Elle reste ainsi utilisable par le serveur local, qui n'écrit pas par
-le writer partagé.
+La table **décide** et n'écrit pas : elle ne dépend pas de `HttpExchange`, elle reçoit le chemin brut de la requête
+pour calculer l'`Allow` d'un 405 par `MorpheusHttpAllowedMethods`. Elle reste ainsi utilisable par le serveur local, qui
+n'écrit pas par le writer partagé.
 
 ## Traitements et interactions
 
@@ -57,7 +57,7 @@ sequenceDiagram
     participant W as MorpheusHttpResponseWriter
     C->>R: requête
     R->>R: service lève un RuntimeException
-    R->>T: answer(failure, correspondances propres, exchange)
+    R->>T: answer(failure, chemin brut)
     alt correspondance propre (REVISION_CONFLICT, QUERY_VALIDATION, ...)
         T-->>R: statut et code du routeur
     else ApiFailure
@@ -125,12 +125,13 @@ Aucune réponse d'une requête servie aujourd'hui ne change, à deux exceptions 
 - **ADR** : non concerné.
 
 ### D3 : le texte du 500 du routeur de raisonnement
-- **Nature** : [QUESTION]
+- **Nature** : [DÉCISION]
 - **Exigences servies** : `http-failure-status-mapping` › Every handler of the local HTTP adapter SHALL answer a failure of the common family with the same status and code
 - **Options** : (A) un seul texte, « internal MORPHEUS API error », pour tous les gestionnaires ; (B) la table accepte
   un texte de 500 propre au routeur et le raisonnement garde le sien.
-- **[PROPOSITION]** : A. Le texte d'un 500 n'est pas dans l'OpenAPI, la branche n'est atteinte par aucune requête
-  (Javadoc d'`ExtensionRoutesResponseWritingParityTest`), et B garderait une divergence que rien ne justifie.
+- **Choix** : A, retenue par défaut (option recommandée, réversible, sans effet sur une requête servie). Le texte
+  d'un 500 n'est pas dans l'OpenAPI, la branche n'est atteinte par aucune requête (Javadoc
+  d'`ExtensionRoutesResponseWritingParityTest`), et B garderait une divergence que rien ne justifie.
 - **ADR** : non concerné.
 
 ### D4 : la règle qui garde la table seule
@@ -175,4 +176,5 @@ citée parmi les règles de l'adaptateur HTTP.
 
 ## Questions ouvertes
 
-D3 attend le mainteneur ; elle ne change ni l'approche ni les autres tâches.
+Aucune : D3 a été retenue par défaut (option A) ; le mainteneur peut la rouvrir sans changer l'approche ni les autres
+tâches.

@@ -35,16 +35,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * is a name this test knows on the day it is added, and no list of tools is written here.</p>
  *
  * <p><b>What "served" means.</b> The tools of the default wiring: the constructors with no argument, no plugin
- * directory, {@code deniedWrites()} for the write capability and NEXUS disabled. {@code discover_provider_plugins}
- * is declared by a class that wiring does not instantiate with a directory, so it is not served and is not judged;
- * its row says {@code EXPLICITLY_NOT_EXPOSED}. A tool that only appears under another wiring is out of scope, and the
- * guard says nothing about it.</p>
+ * directory, {@code deniedWrites()} for the write capability and NEXUS disabled. A tool that only appears under
+ * another wiring is out of scope, and the guard says nothing about it; for the provider-plugin tools, whose rows say
+ * {@code EXPLICITLY_NOT_EXPOSED}, {@link McpDeclaresNoProviderPluginToolTest} refuses any declaration in the module
+ * wired or not.</p>
  *
  * <p><b>Where it lives and why.</b> {@code toolSpecifications} is package-private, so this class sits in the
  * {@code com.morpheus.mcp} package of this module's tests, next to the manifest guards and reading the manifest
  * through {@link PublicSurfaceManifest}, the one reader of the file. A guard inside {@code morpheus-mcp} would have
- * needed a second manifest reader that nothing could hold equal to the first. The cost is a test-scoped declaration
- * of the SDK in this module's POM, because the guard reads the specifications' names.</p>
+ * needed a second manifest reader that nothing could hold equal to the first.</p>
  *
  * <p><b>What it does not cover.</b> Only the <em>presence</em> of a row. It does not check that the {@code cli} and
  * {@code http} columns are true, that an intent is right, or that a note says what the code does. It does not tell a

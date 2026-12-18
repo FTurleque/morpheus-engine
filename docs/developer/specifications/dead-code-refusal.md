@@ -14,7 +14,7 @@ teste : elle est sûre tant qu'une garde tient, et à une garde relâchée de ne
 - **Inclus** : `SourceScanPolicy`, `LocalSourceInventoryScanner`, `MinosMcpCodeGateway`, `NexusMcpContextGateway`, trois
   portes d'architecture (`UnreachableSecurityBranchArchitectureTest`, `UnreferencedPublicMethodArchitectureTest`,
   `UnreferencedPublicTypeArchitectureTest`).
-- **Exclus** : l'API publiée du SDK de plugins ; le refus de lire à travers un lien dans la lecture de contenu
+- **Exclus** : l'API publiée du SDK de plugins (son seul SPI, l'hôte de plugins étant jugé) ; le refus de lire à travers un lien dans la lecture de contenu
   (ADR `SEC-0157`).
 
 ## Exigences
@@ -54,11 +54,16 @@ lit les seules sources `src/main/java` de tous les modules `morpheus-*`, blanchi
 puis compte les occurrences d'identifiant. Une méthode publique d'un module jugé est « nommée ailleurs » quand son nom
 apparaît dans une source de production plus souvent qu'il n'est déclaré : un appel écrit dans un test ne la sauve pas, et
 une fabrique de record que seuls les tests appellent est refusée (les tests passent par le constructeur canonique). Un
-`@Override` et le `main` statique ne sont pas jugés. `PUBLIC_AND_NAMED_NOWHERE_ELSE` (table de faits `fichier#méthode`
-vers raison, déclarée dans `ProductionClassListsArchitectureTest`) porte huit entrées : des méthodes qu'une porte ou un test
-d'observation lit, ou qu'un ADR accepté fixe sans qu'aucune surface les serve encore, chacune avec sa raison. La porte
-refuse une entrée sans raison, et une entrée dont la méthode a désormais un appelant de production ou n'existe plus.
-L'exécution compte plus de 300 méthodes examinées, sinon elle échoue.
+`@Override` et le `main` statique ne sont pas jugés. Les modules d'outillage et de plugins (`morpheus-provider-testkit`,
+`morpheus-provider-reference`, les deux modules de qualification) et le seul SPI de `morpheus-provider-sdk`
+(`com.morpheus.sdk.provider`) sont dispensés : une méthode du SPI que MORPHEUS n'appelle pas est une API offerte aux
+plugins, et leurs sources comptent comme appelants. L'hôte de plugins (`com.morpheus.sdk.provider.host`) est jugé comme
+n'importe quel module du produit ; une méthode hôte plantée sans appelant est refusée en la nommant, et
+`ofTheSdkModuleOnlyThePluginHostIsJudged` tient la frontière. `PUBLIC_AND_NAMED_NOWHERE_ELSE` (table de faits
+`fichier#méthode` vers raison, déclarée dans `ProductionClassListsArchitectureTest`) porte huit entrées : des méthodes
+qu'une porte ou un test d'observation lit, ou qu'un ADR accepté fixe sans qu'aucune surface les serve encore, chacune avec
+sa raison. La porte refuse une entrée sans raison, et une entrée dont la méthode a désormais un appelant de production ou
+n'existe plus. L'exécution compte plus de 300 méthodes examinées, sinon elle échoue.
 
 ### Aucun type public sans appelant de production (R4)
 
@@ -130,10 +135,11 @@ flowchart TD
   La porte compte les **noms** : une méthode morte qui partage son nom avec une méthode vivante (`status()`, `parse()`) n'est
   jamais vue, ce que la Javadoc du test déclare (« The known limit is what remains, and it is wide »). La forme bytecode,
   essayée d'abord, a été abandonnée parce que le module d'architecture ne voit pas les tests des autres modules.
-- **Modules exclus.** La spec exclut « the published plugin SDK ». La porte exclut cinq modules (`NOT_JUDGED` : le SDK, le
-  testkit, la référence de plugin, les tests d'architecture et le rapport de couverture). Les quatre autres sont de l'outillage,
-  non nommés par la spec. Aucun test ne démontre que le SDK n'est pas jugé (« The plugin SDK is not judged by MORPHEUS's own
-  calls ») : c'est une conséquence du jeu `NOT_JUDGED`.
+- **Modules exclus.** La spec exclut le SPI du SDK publié aux auteurs de plugins. La porte des méthodes exclut quatre modules
+  (`NOT_JUDGED` : le testkit, la référence de plugin, les tests d'architecture et le rapport de couverture), de l'outillage non
+  nommé par la spec, et, du module du SDK, tout sauf le paquet de l'hôte de plugins (`isJudged`).
+  `ofTheSdkModuleOnlyThePluginHostIsJudged` prouve cette frontière. La porte des types exclut les sept modules de son propre
+  `NOT_JUDGED`, module du SDK entier compris : les types de l'hôte de plugins n'y sont pas jugés.
 - **« The sixteen methods ».** Le nombre de la spec est celui de l'audit. Le changement archivé relève après revue **dix-sept**
   méthodes (la porte corrigée a trouvé `MinosIntegrationRuntime.disabled()`) ; la spec garde seize.
 - **Preuve manquante : « The misleading peer environment is gone ».** Aucun test ne fige l'absence de `processEnvironment` dans
@@ -162,8 +168,9 @@ flowchart TD
 | R3 | A public method called only by tests fails the build | porte par noms | idem | `UnreferencedPublicMethodArchitectureTest#aMethodCalledOnlyByATestIsReported` |
 | R3 | A static factory of a record called only by tests fails the build | porte par noms | idem | `UnreferencedPublicMethodArchitectureTest#aRecordFactoryCalledOnlyByATestIsReported` |
 | R3 | A new uncalled public method fails the build | porte par noms | idem | même test ; la forme du refus : `#aMethodNamedOnlyByItsOwnDeclarationIsReportedAndACallerClearsIt`, `#overloadsNothingCallsDoNotVouchForEachOther`, `#aMentionInACommentInDocumentationOrInAStringIsNotAReference` |
-| R3 | The plugin SDK is not judged by MORPHEUS's own calls | porte par noms | idem | `UnreferencedPublicMethodArchitectureTest#aCallFromANonJudgedProductionModuleStillCounts` (une méthode déclarée dans le SDK n'est pas jugée, un appel du SDK compte) ; le jeu `NOT_JUDGED` pour le reste (voir Écarts) |
-| R3 | An excuse without a reason, or for a method that is called, fails | porte par noms | idem | `UnreferencedPublicMethodArchitectureTest#anExcuseWithoutAReasonOrForACalledMethodFails` |
+| R3 | The plugin SDK is not judged by MORPHEUS's own calls | porte par noms | `separate-the-provider-plugin-spi-from-the-plugin-host` (D5) | `UnreferencedPublicMethodArchitectureTest#ofTheSdkModuleOnlyThePluginHostIsJudged` ; `#aCallFromANonJudgedProductionModuleStillCounts` (un appel du SDK compte) |
+| R3 | An uncalled public method of the plugin host fails the build | porte par noms | idem | même test ; violation plantée (`plantedUncalledMethod` dans `ProviderPluginDiscoveryResult`) refusée en nommant la méthode, retirée |
+| R3 | An excuse without a reason, or for a method that is called, fails | porte par noms | `count-only-production-sources-as-callers-of-a-public-method` | `UnreferencedPublicMethodArchitectureTest#anExcuseWithoutAReasonOrForACalledMethodFails` |
 | R3 | The misleading peer environment is gone | — | idem | **preuve manquante** dédiée |
 | R4 | A type named only by its tests fails the build | porte par noms (types) | `give-every-public-type-of-the-product-a-production-caller` | `UnreferencedPublicTypeArchitectureTest#aTypeNamedOnlyByItsTestsIsReportedAndAProductionCallerClearsIt`, `#aTypeNamedOnlyByItsOwnFileIsReported`, `#aMentionInACommentInDocumentationOrInAStringIsNotAReference` |
 | R4 | A type loaded through a service registration is not reported | porte par noms (types) | idem | `UnreferencedPublicTypeArchitectureTest#aTypeDeclaredByAServiceRegistrationIsNotReported`, `#aServiceRegistrationOfANonJudgedModuleDoesNotVouchForAJudgedType` |
@@ -173,8 +180,8 @@ flowchart TD
 
 ## Sources
 
-- Changement : `give-every-public-type-of-the-product-a-production-caller` (AUD-QUA-27, R4) ; ADR : `BE-0173`,
-  `DATA-0174` et `DATA-0175`, proposés pour remplacer les décisions que portaient les classes retirées.
+- Changement : `give-every-public-type-of-the-product-a-production-caller` (AUD-QUA-27, R4) ; ADR : `BE-0174`,
+  `DATA-0175` et `DATA-0176`, proposés pour remplacer les décisions que portaient les classes retirées.
 - Changement archivé : `2026-10-30-remove-unreachable-and-unreferenced-code` (tâches 1.2, 2.1, 2.2, 3.1 à 3.4 et revues du 2026-10-12 et 2026-10-13).
 - ADR : `SEC-0157` (lecture à travers un lien).
 - Règles du dépôt : [`.claude/rules/security.md`](../../../.claude/rules/security.md), section « Processus MCP externes » ; [`.claude/rules/code-style.md`](../../../.claude/rules/code-style.md), « Jamais de code mort ».

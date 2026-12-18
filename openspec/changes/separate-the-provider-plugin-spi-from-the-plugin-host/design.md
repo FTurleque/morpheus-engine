@@ -112,7 +112,7 @@ Retour arrière : recoller les paquets ; aucune donnée.
 - **Nature** : [QUESTION] décision du mainteneur ; [PROPOSITION] option A. ADR à proposer.
 - **Exigences servies** : `provider-sdk-dependency-boundary` › Le SPI publié aux auteurs de plugins NE DOIT contenir que les types destinés aux plugins ; › Un plugin NE DOIT dépendre que du SPI, jamais de l'hôte de plugins
 - **Options** :
-  - **A** — paquet hôte `com.morpheus.sdk.provider.host` (à créer) dans `morpheus-provider-sdk`. Coût faible (aucun
+  - **A** — paquet hôte `com.morpheus.sdk.provider.host` dans `morpheus-provider-sdk`. Coût faible (aucun
     module, aucune clé de couverture, aucune page de réacteur) ; l'artefact publié porte toujours l'hôte, mais un plugin
     qui l'importe est refusé par la règle pour les plugins du dépôt, et le guide nomme le seul paquet supporté.
   - **B** — module `morpheus-provider-host` (à créer), paquet `com.morpheus.provider.host` (à créer). L'artefact du SDK
@@ -177,12 +177,12 @@ Retour arrière : recoller les paquets ; aucune donnée.
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Le SPI publié aux auteurs de plugins NE DOIT contenir que les types destinés aux plugins | Le SPI ne porte que les types d'un plugin | règle d'énumération (D2) | à écrire |
-| idem | Un type hôte ajouté au SPI fait échouer le build | violation plantée | à écrire |
-| Un plugin NE DOIT dépendre que du SPI, jamais de l'hôte de plugins | Le plugin de référence compile contre le seul SPI | règle D4 | à écrire |
-| idem | Un plugin qui appelle le service du probe fait échouer le build | violation plantée | à écrire |
-| A public method of a product module SHALL be referenced or excused by name | An uncalled public method of the plugin host fails the build | `UnreferencedPublicMethodArchitectureTest` modifié, méthode plantée | à écrire |
-| idem | The plugin SDK is not judged by MORPHEUS's own calls | même test | existant, à adapter |
+| Le SPI publié aux auteurs de plugins NE DOIT contenir que les types destinés aux plugins | Le SPI ne porte que les types d'un plugin | règle d'énumération (D2) | écrit |
+| idem | Un type hôte ajouté au SPI fait échouer le build | violation plantée | écrit |
+| Un plugin NE DOIT dépendre que du SPI, jamais de l'hôte de plugins | Le plugin de référence compile contre le seul SPI | règle D4 | écrit |
+| idem | Un plugin qui appelle le service du probe fait échouer le build | violation plantée | écrit |
+| A public method of a product module SHALL be referenced or excused by name | An uncalled public method of the plugin host fails the build | `UnreferencedPublicMethodArchitectureTest` modifié, méthode plantée | écrit |
+| idem | The plugin SDK is not judged by MORPHEUS's own calls | même test | existant, adapté (`ofTheSdkModuleOnlyThePluginHostIsJudged`) |
 
 ## Documentation durable et diagrammes à mettre à jour
 

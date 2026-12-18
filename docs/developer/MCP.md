@@ -45,7 +45,6 @@ MorpheusChangeMcpTools                 changes, éléments attachés, contexte e
 MorpheusAcceptanceCriteriaMcpTools     critères d'acceptation d'un change
 MorpheusSyncStatusMcpTools             fraîcheur de synchronisation
 MorpheusProductMcpTools                version et informations produit
-MorpheusProviderPluginMcpTools         découverte et inspection plugins
 MorpheusPortfolioMcpTools              portfolios et références inter-projets
 MorpheusQueryMcpTools                  Query DSL / saved views / exports
 MorpheusPolicyMcpTools                 évaluations et dry-run policies

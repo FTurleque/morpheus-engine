@@ -9,6 +9,7 @@ import com.morpheus.application.query.BusinessContentQueryService;
 import com.morpheus.application.query.ChangeContextQueryService;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.SnapshotPage;
+import com.morpheus.application.query.compact.CompactChangeContextView;
 import com.morpheus.application.query.compact.CompactQueryViewService;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.change.ChangeId;
@@ -19,8 +20,11 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.task.ImplementationTask;
 
+import java.lang.Object;
+import java.lang.String;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -34,7 +38,7 @@ public final class MorpheusChangeQueryApiService {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public Object listChanges(String projectIdValue, PageRequest pageRequest) {
+    public Map<String, Object> listChanges(String projectIdValue, PageRequest pageRequest) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
@@ -45,7 +49,7 @@ public final class MorpheusChangeQueryApiService {
         }
     }
 
-    public Object change(String projectIdValue, String changeIdValue) {
+    public Map<String, Object> change(String projectIdValue, String changeIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
@@ -54,7 +58,7 @@ public final class MorpheusChangeQueryApiService {
         }
     }
 
-    public Object constraints(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
+    public Map<String, Object> constraints(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
@@ -66,11 +70,11 @@ public final class MorpheusChangeQueryApiService {
         }
     }
 
-    Object acceptanceCriteria(String projectIdValue, String changeIdValue) {
+    Map<String, Object> acceptanceCriteria(String projectIdValue, String changeIdValue) {
         return acceptanceCriteria(projectIdValue, changeIdValue, PageRequest.first(MorpheusApiService.MAX_LIMIT));
     }
 
-    public Object acceptanceCriteria(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
+    public Map<String, Object> acceptanceCriteria(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
@@ -83,7 +87,7 @@ public final class MorpheusChangeQueryApiService {
         }
     }
 
-    public Object designDecisions(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
+    public Map<String, Object> designDecisions(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
@@ -95,7 +99,7 @@ public final class MorpheusChangeQueryApiService {
         }
     }
 
-    public Object implementationTasks(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
+    public Map<String, Object> implementationTasks(String projectIdValue, String changeIdValue, PageRequest pageRequest) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
@@ -107,7 +111,7 @@ public final class MorpheusChangeQueryApiService {
         }
     }
 
-    public Object changeContext(String projectIdValue, String changeIdValue, int depth) {
+    public CompactChangeContextView changeContext(String projectIdValue, String changeIdValue, int depth) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         requireRange("depth", depth, 1, MorpheusApiService.MAX_DEPTH);
@@ -153,7 +157,7 @@ public final class MorpheusChangeQueryApiService {
         return result;
     }
 
-    private Object page(SnapshotPage<?> page, List<?> items) {
+    private Map<String, Object> page(SnapshotPage<?> page, List<?> items) {
         return PagedEnvelope.snapshotPage(page, items);
     }
 

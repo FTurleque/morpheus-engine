@@ -22,28 +22,22 @@ import com.morpheus.api.routes.shareddecoder.MorpheusPortfolioHttpRoutes;
 import com.morpheus.api.routes.shareddecoder.MorpheusProjectRootHttpRoutes;
 import com.morpheus.api.routes.shareddecoder.MorpheusProjectSyncHttpRoutes;
 import com.morpheus.api.routes.shareddecoder.MorpheusRequirementsHttpRoutes;
-import com.morpheus.api.transport.ApiError;
-import com.morpheus.api.transport.ApiErrorEnvelope;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.api.transport.ApiSuccess;
-import com.morpheus.api.transport.BoundaryFailureMessage;
 import com.morpheus.api.transport.MorpheusHttpAllowedMethods;
+import com.morpheus.api.transport.MorpheusHttpFailureResponses;
 import com.morpheus.api.transport.MorpheusHttpPathParser;
 import com.morpheus.api.transport.MorpheusHttpQuery;
 import com.morpheus.api.transport.MorpheusHttpRequestDecoder;
 import com.morpheus.api.transport.MorpheusHttpResponseWriter;
 import com.morpheus.api.transport.MorpheusHttpRouteResponse;
 import com.morpheus.api.transport.MorpheusHttpRouteTable;
-import com.morpheus.api.transport.UnforeseenFailureTrace;
 import com.morpheus.application.context.TechnicalContextProvider;
-import com.morpheus.application.history.PublishedHistoryException;
 import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityResolver;
 import com.morpheus.application.operability.ExhaustiveShutdown;
-import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.reference.ExternalIntegrationStatusProvider;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
-import com.morpheus.application.store.KnowledgeStoreException;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -53,7 +47,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 
@@ -78,7 +71,7 @@ public final class MorpheusHttpServer implements AutoCloseable {
     private final MorpheusCompositionApiService compositionService;
     private final MorpheusPortfolioApiService portfolioService;
     private final MorpheusHttpRequestDecoder requestDecoder;
-    private final OperationalRecorder recorder;
+    private final MorpheusHttpFailureResponses failureResponses;
     private final MorpheusRootHttpRoutes rootRoutes;
     private final MorpheusProjectRootHttpRoutes projectRootRoutes;
     private final MorpheusProjectSyncHttpRoutes projectSyncRoutes;
@@ -120,7 +113,7 @@ public final class MorpheusHttpServer implements AutoCloseable {
         this.requestDecoder = new MorpheusHttpRequestDecoder(
                 MAX_REQUEST_BODY_BYTES, REQUEST_BODY_READ_TIMEOUT, this.executor);
         Objects.requireNonNull(operabilityService, "operabilityService");
-        this.recorder = operabilityService.recorder();
+        this.failureResponses = new MorpheusHttpFailureResponses(operabilityService.recorder(), allowedMethods, List.of());
         this.rootRoutes = new MorpheusRootHttpRoutes(this.service, operabilityService);
         this.projectRootRoutes = new MorpheusProjectRootHttpRoutes(this.service, this.requestDecoder);
         this.projectSyncRoutes = new MorpheusProjectSyncHttpRoutes(this.service, this.requestDecoder);
@@ -282,18 +275,11 @@ public final class MorpheusHttpServer implements AutoCloseable {
         try {
             MorpheusHttpRouteResponse response = route(exchange);
             send(exchange, response.status(), success(response.data()));
-        } catch (ApiFailure failure) {
-            if (failure.status() == 405) {
-                exchange.getResponseHeaders().set("Allow", allowedMethods.forPath(exchange.getRequestURI().getRawPath()));
-            }
-            send(exchange, failure.status(), error(failure.code(), failure.getMessage(), failure.details()));
-        } catch (IllegalArgumentException failure) {
-            send(exchange, 400, error("BAD_REQUEST", BoundaryFailureMessage.safe(failure), Map.of()));
-        } catch (KnowledgeStoreException | PublishedHistoryException | IllegalStateException failure) {
-            send(exchange, 409, error("STATE_CONFLICT", BoundaryFailureMessage.safe(failure), Map.of()));
         } catch (RuntimeException failure) {
-            UnforeseenFailureTrace.record(recorder, failure);
-            send(exchange, 500, error("INTERNAL_ERROR", "internal MORPHEUS API error", Map.of()));
+            MorpheusHttpFailureResponses.Answer answer =
+                    failureResponses.answer(failure, exchange.getRequestURI().getRawPath());
+            answer.applyAllow(exchange.getResponseHeaders());
+            send(exchange, answer.status(), answer.body());
         } finally {
             exchange.close();
         }
@@ -348,10 +334,6 @@ public final class MorpheusHttpServer implements AutoCloseable {
 
     private ApiSuccess success(Object data) {
         return new ApiSuccess("v1", Objects.requireNonNull(data, "data"));
-    }
-
-    private ApiErrorEnvelope error(String code, String message, Map<String, Object> details) {
-        return new ApiErrorEnvelope("v1", new ApiError(code, message, details));
     }
 
     private List<String> pathSegments(String path) {

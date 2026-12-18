@@ -9,7 +9,7 @@
 - [x] 1.2 Trancher le traitement de chaque ADR qui nomme une classe supprimée (DATA-0125, BE-0020, BE-0035, ARCH-0150,
   ARCH-0136, DATA-0141, DATA-0142), design.md D4 — vérification : décision écrite dans la PR ; aucun ADR déclaré accepté
   sans le mainteneur
-  Fait : défaut D4 pris. ARCH-0136, DATA-0141, SEC-0157, BE-0035 (noms) et ARCH-0150 clarifiés sans changer leur sens ; BE-0173, DATA-0174 et DATA-0175 écrits « Proposée » pour remplacer BE-0020, DATA-0125, BE-0035 et DATA-0036, qui gardent leur statut. Aucune ADR déclarée acceptée.
+  Fait : défaut D4 pris. ARCH-0136, DATA-0141, SEC-0157, BE-0035 (noms) et ARCH-0150 clarifiés sans changer leur sens ; BE-0174, DATA-0175 et DATA-0176 écrits « Proposée » pour remplacer BE-0020, DATA-0125, BE-0035 et DATA-0036, qui gardent leur statut. Aucune ADR déclarée acceptée.
 - [x] 1.3 Instruire `ExternalTraceabilityLinkFactory` : quelle classe livrée tient le point 4 de DATA-0142 — vérification :
   classe nommée dans design.md, ou décision de câblage
   Fait : aucune classe livrée ne tient le point 4 de DATA-0142 en dehors de la fabrique ; elle est gardée et listée (design.md, D1).

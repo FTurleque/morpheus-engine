@@ -61,9 +61,9 @@ class FailureTextOwnershipArchitectureTest {
             "com.morpheus.api.transport.BoundaryFailureMessage.safe(java.lang.Throwable)",
             "the name http-failure-disclosure gives the HTTP adapter's text of a failure: one call to"
                     + " ServerLocationDisclosure.relayableText",
-            "com.morpheus.sdk.provider.ProviderPluginService.failureType(java.lang.Throwable)",
+            "com.morpheus.sdk.provider.host.ProviderPluginService.failureType(java.lang.Throwable)",
             "the type of a probe failure alone, the only part of it that crosses the remote boundary",
-            "com.morpheus.sdk.provider.ProviderPluginDiscovery.failureType(java.lang.Exception)",
+            "com.morpheus.sdk.provider.host.ProviderPluginDiscovery.failureType(java.lang.Exception)",
             "the type of a discovery failure alone, the only part of it that crosses the remote boundary",
             "com.morpheus.provider.openspec.OpenSpecSourceAttribution.failureType(java.lang.Throwable)",
             "the type of the original failure kept by an attributed one, without its message",

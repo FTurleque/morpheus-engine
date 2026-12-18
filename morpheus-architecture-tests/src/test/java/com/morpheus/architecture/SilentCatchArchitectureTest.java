@@ -135,7 +135,7 @@ class SilentCatchArchitectureTest {
                         .contains("providerPluginProbeEnabled, operabilityService.recorder());"),
                 "the HTTP probe must count where the same server serves its metrics");
 
-        String sdk = "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/";
+        String sdk = "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/host/";
         String service = Files.readString(root.resolve(sdk + "ProviderPluginService.java"));
         assertTrue(service.contains("public ProviderPluginService(OperationalRecorder recorder)"));
         assertFalse(service.contains("public ProviderPluginService()"),
@@ -143,9 +143,6 @@ class SilentCatchArchitectureTest {
         assertFalse(service.contains("OperationalRecorder.noop()"), "the SDK must not choose a recorder that counts nowhere");
         assertFalse(Files.readString(root.resolve(sdk + "ProviderPluginProbeProcess.java"))
                 .contains("OperationalRecorder.noop()"), "the probe process must not choose a recorder that counts nowhere");
-        assertFalse(Files.readString(ProductionSources.mainSource("morpheus-mcp", "MorpheusProviderPluginMcpTools"))
-                .contains("ProviderPluginService"),
-                "the MCP adapter only discovers: it holds no service that could probe, so it needs no recorder");
     }
 
     @Test
