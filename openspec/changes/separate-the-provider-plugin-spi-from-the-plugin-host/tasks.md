@@ -68,11 +68,10 @@
 - [x] 5.1 Lancer `openspec validate separate-the-provider-plugin-spi-from-the-plugin-host --strict` — vérification :
   aucun avertissement
 - [x] 5.2 Compléter la matrice exigence → scénario → D1-D5 → tâche → test — vérification : chaque scénario a sa preuve
-- [ ] 5.3 Lancer `./mvnw clean verify`, puis `scripts\validate.cmd m22 -Version <version de ProductMetadata>` (ou
+- [x] 5.3 Lancer `./mvnw clean verify`, puis `scripts\validate.cmd m22 -Version <version de ProductMetadata>` (ou
   `scripts/validate-m22.sh`) pour la découverte et le probe du launcher packagé — vérification : verts, statut
   `SUPPORTED` du probe
-  Non fait : la vérification d'ensemble du réacteur est l'étape suivante du workflow ; `scripts/validate-m22.*` et
-  `build-portable.*` suivent le nouveau chemin de `ProviderPluginService` mais n'ont pas été rejoués.
+  Preuve (`313be060`) : `scripts/validate-m21.ps1 -Version 1.2.2` (un `clean verify` de tout le réacteur, build portable et smokes compris) puis `scripts/validate-m22.ps1 -Version 1.2.2`, verts ; 3863 exécutions déclarées, 1882 générées, 1187 d'architecture ; couverture du diff 83,33 % en lignes et 75 % en branches. Le validateur M22 exige le statut `SUPPORTED` du probe du plugin de référence.
 
 ## Workflow follow-up
 

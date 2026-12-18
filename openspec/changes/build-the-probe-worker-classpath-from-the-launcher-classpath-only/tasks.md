@@ -42,10 +42,9 @@
 - [x] 4.1 Lancer `openspec validate build-the-probe-worker-classpath-from-the-launcher-classpath-only --strict` —
   vérification : aucun avertissement
 - [x] 4.2 Compléter la matrice exigence → scénario → D1/D2 → tâche → test — vérification : chaque scénario a sa preuve
-- [ ] 4.3 Lancer `./mvnw clean verify` puis `scripts\validate.cmd m22 -Version <version de ProductMetadata>` (probe du
+- [x] 4.3 Lancer `./mvnw clean verify` puis `scripts\validate.cmd m22 -Version <version de ProductMetadata>` (probe du
   launcher packagé) — vérification : verts, statut `SUPPORTED`
-  Non fait : la vérification d'ensemble du réacteur et le validateur M22 sont l'étape suivante du workflow ; seuls les tests
-  ciblés des modules touchés ont été lancés.
+  Preuve (`313be060`) : `scripts/validate-m21.ps1 -Version 1.2.2` (un `clean verify` de tout le réacteur, build portable et smokes compris) puis `scripts/validate-m22.ps1 -Version 1.2.2`, verts ; 3863 exécutions déclarées, 1882 générées, 1187 d'architecture ; couverture du diff 83,33 % en lignes et 75 % en branches. Le validateur M22 exige le statut `SUPPORTED` du probe du plugin de référence.
 
 ## Workflow follow-up
 

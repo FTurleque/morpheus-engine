@@ -16,26 +16,24 @@
   d'architecture ajouté)
   Fait : `McpDeclaresNoProviderPluginToolTest` rouge sur l'arbre courant (source `MorpheusProviderPluginMcpTools.java`
   nommée pour les deux noms d'outil), vert après le retrait.
-- [ ] 2.2 Retirer `MorpheusProviderPluginMcpTools`, son appel dans `MorpheusMcpServer`, la dépendance
+- [x] 2.2 Retirer `MorpheusProviderPluginMcpTools`, son appel dans `MorpheusMcpServer`, la dépendance
   `morpheus-provider-sdk` de `morpheus-mcp/pom.xml`, `MorpheusProviderPluginMcpToolsTest` et
   `MorpheusProviderPluginMcpExposureTest`, la ligne `ProviderPlugin` de `McpStoreFailureInjectionTest` et les
   mentions des Javadoc de `GrowingCollectionToolsArePageableTest` et `McpToolFailure` — vérification : le test de 2.1
   passe ; `./mvnw -pl morpheus-mcp -am verify` vert ; `./mvnw dependency:analyze` sans avertissement
-  Non coché : tests de `morpheus-mcp` (214, dont 4 nouveaux) et `dependency:analyze` verts ; le `verify` du module
-  avec ses amonts est laissé à la vérification d'ensemble.
-- [ ] 2.3 Remplacer dans `ProviderPluginPlatformContractTest` et `ProviderPluginTrustBoundaryContractTest` les
+  Preuve (`313be060`) : `scripts/validate-m21.ps1 -Version 1.2.2` (un `clean verify` de tout le réacteur, build portable et smokes compris) puis `scripts/validate-m22.ps1 -Version 1.2.2`, verts ; 3863 exécutions déclarées, 1882 générées, 1187 d'architecture ; couverture du diff 83,33 % en lignes et 75 % en branches.
+- [x] 2.3 Remplacer dans `ProviderPluginPlatformContractTest` et `ProviderPluginTrustBoundaryContractTest` les
   assertions qui lisaient la classe par l'appel au contrôle de 2.1 ; retirer de `AuditRemediationContractTest` et de
   `SilentCatchArchitectureTest` les volets dont la classe était le sujet ; réécrire la Javadoc de
   `PublicSurfaceManifestCoversEveryServedToolTest` — exigence : idem ; vérification :
   `./mvnw test -pl morpheus-architecture-tests` vert ; comptes de `testsMinimum` et `architectureTestsMinimum`
   (`config/m21-quality-ratchets.properties`) non baissés, une méthode retirée étant compensée ; justification de PR
   (tests d'architecture modifiés)
-  Non coché : suite d'architecture ciblée verte (241 exécutions), pas le module entier. Comptes : 4 méthodes retirées
-  de `morpheus-mcp` et 4 ajoutées, 1 retirée de la suite d'architecture et 4 ajoutées, aucune clé de ratchet baissée.
-- [ ] 2.4 Retirer `com/morpheus/mcp/MorpheusProviderPluginMcpTools.class` des entrées exigées de
+  Preuve (`313be060`) : `scripts/validate-m21.ps1 -Version 1.2.2` (un `clean verify` de tout le réacteur, build portable et smokes compris) puis `scripts/validate-m22.ps1 -Version 1.2.2`, verts ; 3863 exécutions déclarées, 1882 générées, 1187 d'architecture ; couverture du diff 83,33 % en lignes et 75 % en branches.
+- [x] 2.4 Retirer `com/morpheus/mcp/MorpheusProviderPluginMcpTools.class` des entrées exigées de
   `distribution/build-portable.ps1` et `distribution/build-portable.sh` — vérification : `GateReachabilityArchitectureTest`
   vert ; build portable rejoué sur une plateforme, liste des classes vérifiée
-  Non coché : `GateReachabilityArchitectureTest` vert ; le build portable n'a pas été rejoué.
+  Preuve (`313be060`) : `scripts/validate-m21.ps1 -Version 1.2.2` (un `clean verify` de tout le réacteur, build portable et smokes compris) puis `scripts/validate-m22.ps1 -Version 1.2.2`, verts ; 3863 exécutions déclarées, 1882 générées, 1187 d'architecture ; couverture du diff 83,33 % en lignes et 75 % en branches.
 
 ## 3. Manifeste et documentation durable
 
@@ -57,8 +55,9 @@
 - [x] 4.1 Lancer `openspec validate remove-the-unserved-provider-plugin-mcp-tool --strict` — vérification : aucun
   avertissement
 - [x] 4.2 Compléter la matrice exigence → scénario → D2 → tâche 2.1 → test — vérification : chaque scénario a sa preuve
-- [ ] 4.3 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests -Dtest=*M22*,PublicSurfaceManifestCoversEveryServedToolTest`
+- [x] 4.3 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests -Dtest=*M22*,PublicSurfaceManifestCoversEveryServedToolTest`
   — vérification : verts ; `morpheus-architecture-tests/target/enforcement-verdict.txt` sans violation
+  Preuve (`313be060`) : `scripts/validate-m21.ps1 -Version 1.2.2` (un `clean verify` de tout le réacteur, build portable et smokes compris) puis `scripts/validate-m22.ps1 -Version 1.2.2`, verts ; 3863 exécutions déclarées, 1882 générées, 1187 d'architecture ; couverture du diff 83,33 % en lignes et 75 % en branches.
 
 ## Workflow follow-up
 

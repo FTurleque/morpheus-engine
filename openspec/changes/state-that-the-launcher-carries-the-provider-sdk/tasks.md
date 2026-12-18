@@ -38,10 +38,9 @@
 - [x] 4.1 Lancer `openspec validate state-that-the-launcher-carries-the-provider-sdk --strict` — vérification : aucun
   avertissement
 - [x] 4.2 Compléter la matrice exigence → scénario → D2 → tâche 2.1 → test — vérification : chaque scénario a sa preuve
-- [ ] 4.3 Lancer `./mvnw test -pl morpheus-architecture-tests -Dtest=ProviderPluginPlatformContractTest,AdrIndexCoherenceTest,AdrBriefingBudgetTest`
+- [x] 4.3 Lancer `./mvnw test -pl morpheus-architecture-tests -Dtest=ProviderPluginPlatformContractTest,AdrIndexCoherenceTest,AdrBriefingBudgetTest`
   puis `./mvnw clean verify` — vérification : verts
-  Non coché : les trois tests ciblés sont verts (20 exécutions) ; le `clean verify` du réacteur est laissé à la
-  vérification d'ensemble.
+  Preuve (`313be060`) : `scripts/validate-m21.ps1 -Version 1.2.2` (un `clean verify` de tout le réacteur, build portable et smokes compris) puis `scripts/validate-m22.ps1 -Version 1.2.2`, verts ; 3863 exécutions déclarées, 1882 générées, 1187 d'architecture ; couverture du diff 83,33 % en lignes et 75 % en branches.
 
 ## Workflow follow-up
 
