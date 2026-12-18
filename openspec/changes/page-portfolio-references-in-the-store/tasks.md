@@ -92,10 +92,8 @@ le budget de la page de références d'un portfolio sur le code non corrigé ; l
 - [x] 6.2 Compléter la matrice de traçabilité de la page durable (exigence → scénario → D1 à D6 → tâche → test) —
   vérification : chaque scénario a sa preuve
   - Preuve (18/12/2026) : matrice de la page durable, une preuve par scénario.
-- [ ] 6.3 Lancer `./mvnw clean verify` puis `scripts\validate.cmd m19` (budget de la page de références déclaré par
-  `AUD-PRF-30`) — vérification : vert ; budget M19 tenu sur les deux plateformes ; comptes d'exécution non inférieurs aux
-  clés de `config/m21-quality-ratchets.properties`
-  - Non fait (18/12/2026) : `clean verify` d'ensemble et `scripts\validate.cmd m19` relèvent de la phase de vérification du lot ; seules les suites ciblées des modules touchés et des tests d'architecture ont été lancées (échecs attendus hors `verify` : rapports JaCoCo absents, JAR de référence non construit).
+- [x] 6.3 Lancer `./mvnw clean verify` puis `scripts\validate.cmd m19` (budget de la page de références déclaré par `AUD-PRF-30`) — vérification : vert ; budget M19 tenu sur les deux plateformes ; comptes d'exécution non inférieurs aux clés de `config/m21-quality-ratchets.properties`
+  Preuve : `scripts/validate-m21.ps1 -Version 1.2.2` à `c568de95`, soit un `clean verify` de tout le réacteur, vert (Windows) : 3988 exécutions déclarées pour 3801, 1882 générées pour 1872, 1240 d'architecture pour 1141, couverture agrégée 0,934785 en lignes et 0,820421 en branches ; couverture du diff 95,24 % en lignes et 86,36 % en branches. `scripts\validate.cmd m19` : 9 gates de performance sur 10 verts ; le dixième, `M19PortfolioPerformanceGate`, affirmait l'ancien ordre sémantique de la page et passe depuis qu'il affirme l'ordre d'identité décidé : page de 25 000 références à p95 2 ms pour un budget de 1 000 ms. Jambe Linux : celle de la CI.
 
 ## Workflow follow-up
 

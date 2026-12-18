@@ -45,11 +45,8 @@ fichiers de `morpheus-store-sqlite`.
   vérification : aucun avertissement
 - [x] 4.2 Compléter la matrice de traçabilité de la page durable (exigence → scénario → D1 à D3 → tâche → test) —
   vérification : chaque scénario a sa preuve
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : vert ; `CliCommandConnectionCountTest`,
-  `HttpRequestConnectionCountTest` et les tests de connexion MCP comptent toujours une vérification de schéma par
-  opération
-  _Non coché : `clean verify` du réacteur relève de la phase suivante ; les trois tests de comptage de connexion, les
-  tests d'architecture touchés et le module `morpheus-store-sqlite` ciblé sont verts._
+- [x] 4.3 Lancer `./mvnw clean verify` — vérification : vert ; `CliCommandConnectionCountTest`, `HttpRequestConnectionCountTest` et les tests de connexion MCP comptent toujours une vérification de schéma par opération
+  Preuve : `scripts/validate-m21.ps1 -Version 1.2.2` à `c568de95`, soit un `clean verify` de tout le réacteur, vert (Windows) : 3988 exécutions déclarées pour 3801, 1882 générées pour 1872, 1240 d'architecture pour 1141, couverture agrégée 0,934785 en lignes et 0,820421 en branches ; couverture du diff 95,24 % en lignes et 86,36 % en branches. `CliCommandConnectionCountTest`, `HttpRequestConnectionCountTest` et `McpToolCallConnectionCountTest` comptent toujours une vérification de schéma par opération.
 
 ## Workflow follow-up
 

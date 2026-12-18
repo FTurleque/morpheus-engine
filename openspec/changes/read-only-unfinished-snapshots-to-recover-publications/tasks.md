@@ -47,9 +47,8 @@ fichiers de `morpheus-store-sqlite`.
   aucun avertissement
 - [x] 4.2 Compléter la matrice de traçabilité de la page durable (exigence → scénario → D1 à D4 → tâche → test) —
   vérification : chaque scénario a sa preuve
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : vert ; `MorpheusApiRuntimeRecoveryContractTest`,
-  `CliCommandConnectionCountTest` et les contrats `m19` de reprise passent sans modification de ce qu'ils affirment
-  (non cochée : le `clean verify` du réacteur relève de la phase suivante ; ces trois tests ciblés sont verts)
+- [x] 4.3 Lancer `./mvnw clean verify` — vérification : vert ; `MorpheusApiRuntimeRecoveryContractTest`, `CliCommandConnectionCountTest` et les contrats `m19` de reprise passent sans modification de ce qu'ils affirment
+  Preuve : `scripts/validate-m21.ps1 -Version 1.2.2` à `c568de95`, soit un `clean verify` de tout le réacteur, vert (Windows) : 3988 exécutions déclarées pour 3801, 1882 générées pour 1872, 1240 d'architecture pour 1141, couverture agrégée 0,934785 en lignes et 0,820421 en branches ; couverture du diff 95,24 % en lignes et 86,36 % en branches. `MorpheusApiRuntimeRecoveryContractTest`, `CliCommandConnectionCountTest` et les contrats m19 de reprise passent.
 
 ## Workflow follow-up
 

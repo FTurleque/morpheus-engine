@@ -58,10 +58,8 @@ fichiers de `morpheus-store-sqlite`, dont `SqlitePolicyPackStore` (`AUD-PRF-22`)
 - [x] 4.2 Compléter la matrice de traçabilité de `docs/developer/specifications/sqlite-index-coverage.md` (exigence →
   scénario → D1/D2 → tâche → test) — vérification : chaque scénario a sa preuve
   - Preuve (18/12/2026) : quatre lignes R6 ajoutées à la matrice de `docs/developer/specifications/sqlite-index-coverage.md`, une par scénario, avec sa preuve.
-- [ ] 4.3 Lancer `./mvnw clean verify` (le module SQLite, `UpgradeGuideCoherenceTest` et les tests de cohérence
-  documentaire en font partie) — vérification : vert, comptes d'exécution non inférieurs aux clés de
-  `config/m21-quality-ratchets.properties`
-  - Non fait : la vérification de tout le réacteur est confiée à la phase suivante du lot ; seuls les tests ciblés (module SQLite, tests d'architecture qui lisent les fichiers touchés) ont été lancés.
+- [x] 4.3 Lancer `./mvnw clean verify` (le module SQLite, `UpgradeGuideCoherenceTest` et les tests de cohérence documentaire en font partie) — vérification : vert, comptes d'exécution non inférieurs aux clés de `config/m21-quality-ratchets.properties`
+  Preuve : `scripts/validate-m21.ps1 -Version 1.2.2` à `c568de95`, soit un `clean verify` de tout le réacteur, vert (Windows) : 3988 exécutions déclarées pour 3801, 1882 générées pour 1872, 1240 d'architecture pour 1141, couverture agrégée 0,934785 en lignes et 0,820421 en branches ; couverture du diff 95,24 % en lignes et 86,36 % en branches.
 
 ## Workflow follow-up
 
