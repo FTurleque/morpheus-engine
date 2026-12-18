@@ -266,7 +266,9 @@ policy_overrides
 policy_audit
 ```
 
-Migration 21 : `policy_audit.at_key` et `idx_policy_audit_pack_order`.
+Migration 21 : `policy_audit.at_key` et `idx_policy_audit_pack_order`. Migration 27 : retrait de `idx_policy_audit_pack
+(pack_id, at, id)`, que plus aucune lecture n'utilise ; `idx_policy_audit_pack_order` est le seul index du journal et sert
+la page, le compte et la clé étrangère vers `policy_packs`.
 
 Les payloads de versions sont encodés par `PolicyPackCodec`, codec binaire versionné + Base64. Il n’utilise ni Java serialization ni JSON arbitraire.
 

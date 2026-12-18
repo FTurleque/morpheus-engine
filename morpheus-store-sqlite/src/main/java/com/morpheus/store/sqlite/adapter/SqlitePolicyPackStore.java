@@ -50,6 +50,7 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
             ORDER BY at_key, id
             LIMIT ? OFFSET ?
             """;
+    static final String AUDIT_COUNT_SQL = "SELECT COUNT(*) FROM policy_audit WHERE pack_id = ?";
 
     private final Connection connection;
     private final PolicyPackCodec codec = new PolicyPackCodec();
@@ -577,8 +578,7 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
         ensureOpen();
         try {
             int total;
-            try (PreparedStatement count = connection.prepareStatement(
-                    "SELECT COUNT(*) FROM policy_audit WHERE pack_id = ?")) {
+            try (PreparedStatement count = connection.prepareStatement(AUDIT_COUNT_SQL)) {
                 count.setString(1, packId.toString());
                 try (ResultSet result = count.executeQuery()) {
                     result.next();

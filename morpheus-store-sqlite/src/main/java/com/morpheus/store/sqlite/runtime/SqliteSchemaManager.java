@@ -55,8 +55,10 @@ final class SqliteSchemaManager {
             new Migration(25, "composition-state-snapshot-key",
                     "/db/migration/V025__composition_state_snapshot_key.sql"),
             new Migration(26, "portfolio-reference-order-index",
-                    "/db/migration/V026__portfolio_reference_order_index.sql"));
-    static final int SUPPORTED_SCHEMA_VERSION = 26;
+                    "/db/migration/V026__portfolio_reference_order_index.sql"),
+            new Migration(27, "drop-unread-policy-audit-index",
+                    "/db/migration/V027__drop_unread_policy_audit_index.sql"));
+    static final int SUPPORTED_SCHEMA_VERSION = 27;
 
     /** The one read of the ledger, shared by the verification of an operation and that of a backup. */
     static final String LEDGER_READ = "SELECT version, name, checksum FROM schema_migrations ORDER BY version";

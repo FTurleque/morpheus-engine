@@ -8,10 +8,11 @@ Spec de référence : [`openspec/specs/sqlite-index-coverage/spec.md`](../../../
 La spec fixe quels index le schéma migré peut contenir, quelles lectures du store doivent être servies par un index
 dans l'ordre qu'elles rendent, et comment le build le prouve.
 
-- **Acteurs** : les migrations `V001` à `V026` de `morpheus-store-sqlite`, les stores `SqliteVersionedRequirementStore`
+- **Acteurs** : les migrations `V001` à `V027` de `morpheus-store-sqlite`, les stores `SqliteVersionedRequirementStore`
   et `SqliteSavedViewStore`, deux gardes de plan de requête.
 - **Inclus** : l'interdit d'un index qui répète les colonnes de tête d'un autre, la conservation du comportement après
-  retrait, les lectures des exigences CURRENT et des vues enregistrées d'une portée, la garde de plan.
+  retrait, les lectures des exigences CURRENT et des vues enregistrées d'une portée, la garde de plan, le retrait de
+  l'index du journal d'audit des policies que plus aucune lecture n'utilise.
 - **Exclus** : le choix d'un index pour les lectures non gardées, la pagination des exigences
   (`SqliteRequirementPageTest`, page d'une autre capacité).
 
@@ -24,6 +25,7 @@ dans l'ordre qu'elles rendent, et comment le build le prouve.
 | R3 | The CURRENT requirement reads SHALL be served in entity-version order by an index | lectures bornée et non bornée des versions CURRENT, sans tri temporaire | `[EXIGENCE]` |
 | R4 | The saved-view listing of a scope SHALL be served in its order by an index | nom sans casse ASCII puis identifiant, ordre fourni par l'index de portée | `[EXIGENCE]` |
 | R5 | A guarded read MUST fail the build when its plan gains a table scan or a temporary sort | `EXPLAIN QUERY PLAN` par le pilote du produit sur une base migrée, texte réellement exécuté, excuses motivées | `[EXIGENCE]` |
+| R6 | Le journal d'audit des policies n'est indexé que par sa clé d'ordre | `idx_policy_audit_pack` absent, page et compte servis par `idx_policy_audit_pack_order`, enregistrements, ordre et comptes inchangés (ajoutée par le changement `drop-the-policy-audit-index-no-statement-reads`, non archivé) | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -45,6 +47,15 @@ les instructions assemblées par un constructeur (`endpointSql`, `pageSql`) et l
 `Guarded` sans raison est refusée à la construction. Le plan est jugé sur sa forme (ligne `SCAN` d'une table connue,
 `USE TEMP B-TREE`), jamais comparé à un texte enregistré ; un terme de recherche peut être exigé sur une ligne
 `SEARCH`.
+
+`[EXISTANT VÉRIFIÉ]` **Journal d'audit des policies (R6, migration V027).** `V015` créait
+`idx_policy_audit_pack (pack_id, at, id)` ; `V021` a ajouté `idx_policy_audit_pack_order (pack_id, at_key, id)` sans
+retirer l'ancien. La page (`SqlitePolicyPackStore.AUDIT_PAGE_SQL`, `ORDER BY at_key, id`) et le compte
+(`AUDIT_COUNT_SQL`, `WHERE pack_id = ?`) sont les seules lectures de `policy_audit` ; aucune ne lit `at`. `V027` retire
+l'ancien index par un `DROP INDEX` sans `IF EXISTS`, sur le patron de `V023`. Les deux lectures entrent sous
+`SqliteQueryPlanGuardTest` (`policy-audit.page`, `policy-audit.count`), chacune avec le terme de recherche
+`idx_policy_audit_pack_order`. Aucune règle générale « index qu'aucune requête ne lit » n'est écrite : les instructions
+de plusieurs stores sont construites à l'exécution et un index peut ne servir qu'une clé étrangère.
 
 ## Diagrammes
 
@@ -129,9 +140,14 @@ flowchart LR
 | R5 | An excused sort carries its reason | idem | idem | `SqliteQueryPlanGuardTest#anExcuseWithoutAReasonIsRefused`, `#anExcusedSortCarriesItsReasonAndPasses` |
 | R5 | A stale excuse fails the build | idem | idem | `SqliteQueryPlanGuardTest#anExcuseForAStatementThatNoLongerSortsIsReportedAsStale` |
 | R5 | The guard does not compare plan texts | idem | idem | **Preuve manquante** : aucun test ne simule un libellé de plan reformulé ; propriété de construction de `problems` |
+| R6 | Une base neuve ne porte pas l'index retiré | D1 | `drop-the-policy-audit-index-no-statement-reads` (non archivé), tâche 1.2 | `SqliteSchemaMigrationTest#migrationsCreateVersionedNormalizedFoundationWithoutGenericJsonPayload` (`idx_policy_audit_pack` absent, `idx_policy_audit_pack_order` présent) ; `#migrationReplayIsIdempotentAndLedgerContainsOneEntryPerSupportedMigration` (une ligne de registre par version supportée) ; [`SqliteMigrationChecksumGoldenTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteMigrationChecksumGoldenTest.java)`#aNewDatabaseRecordsTheCanonicalChecksumOfEveryMigration` (empreinte de `V027`) |
+| R6 | Une base mise à niveau perd l'index et garde son journal | D1 | idem, tâches 1.3 et 2.1 | `SqlitePolicyAuditPageTest#anUpgradedDatabaseLosesTheUnreadIndexAndKeepsEveryPageAndCount` (base ramenée au niveau précédent, deux packs, pages et comptes comparés avant et après) ; `ReleasedSchemaUpgradeTest` (base publiée avec données) |
+| R6 | La page et le compte restent servis par l'index de la clé d'ordre | D2 | idem, tâche 1.1 | `SqliteQueryPlanGuardTest#everyGuardedStatementIsServedByAnIndexOnAMigratedDatabase` (`policy-audit.page`, `policy-audit.count`) ; violation plantée : index d'ordre renommé dans `V021`, échec nommant les deux entrées, puis retrait |
+| R6 | Un enregistrement sans pack reste refusé | D1 | idem, tâche 1.4 | `SqlitePolicyAuditPageTest#anAuditRecordOfAPackThatDoesNotExistIsStillRefused` |
 
 ## Sources
 
-- Migration : `morpheus-store-sqlite/src/main/resources/db/migration/V022__serve_ordered_reads_from_an_index.sql`.
+- Migrations : `morpheus-store-sqlite/src/main/resources/db/migration/V022__serve_ordered_reads_from_an_index.sql`, et
+  `V027__drop_unread_policy_audit_index.sql` pour R6.
 - Archive OpenSpec : `openspec/changes/archive/2026-10-21-serve-ordered-store-reads-from-an-index/`.
 - Pages liées : [`sqlite-read-shaping.md`](sqlite-read-shaping.md), [`released-schema-upgrade.md`](released-schema-upgrade.md).
