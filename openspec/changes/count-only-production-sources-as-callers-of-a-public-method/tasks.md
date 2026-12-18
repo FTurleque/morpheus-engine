@@ -45,11 +45,8 @@
   vérification : aucun avertissement
 - [x] 5.2 Compléter la matrice de traçabilité de la page durable (exigence → scénario → conception → tâche → preuve) —
   vérification : chaque scénario a une preuve
-- [ ] 5.3 Lancer `./mvnw clean verify` — vérification : vert ; comptes d'exécutions déclarées au-dessus de
-  `testsMinimum` et `architectureTestsMinimum` de `config/m21-quality-ratchets.properties`, sans baisse de clé
-  — non lancé par ce lot : le `clean verify` du réacteur est la phase suivante ; tests ciblés verts (domain,
-  application, stores, mcp-transport, mcp, api, intégrations, et les portes d'architecture que les fichiers touchés
-  lisent) ; décomptes : quatre tests retirés avec leur méthode, cinq ajoutés, aucune clé abaissée
+- [x] 5.3 Lancer `./mvnw clean verify` — vérification : vert ; comptes d'exécutions déclarées au-dessus de `testsMinimum` et `architectureTestsMinimum` de `config/m21-quality-ratchets.properties`, sans baisse de clé
+  Preuve (`b21e550f`) : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable`, soit un `clean verify` de tout le réacteur, vert ; 3849 exécutions déclarées (seuil 3801), 1882 générées (1872), 1160 d'architecture (1141) ; couverture du diff 99,10 % en lignes et 97,14 % en branches. Après la fusion de `main` : tests d'architecture et de cohérence verts, 0 dérive documentaire, 0 violation. Décomptes : quatre tests retirés avec leur méthode, cinq ajoutés, aucune clé abaissée.
 
 ## Workflow follow-up
 

@@ -50,7 +50,7 @@
   `scripts/validate-m19.sh` (en ASCII pur pour le `.ps1`), et corriger `docs/developer/OPERABILITY.md` — vérification :
   `GateReachabilityArchitectureTest` vert, `scripts\validate.cmd m19` relu sur un run réel
   Partiel : `ExternalLinkPolicyTest` retiré des deux validateurs m19 (le `.ps1` reste ASCII), OPERABILITY.md corrigé, `GateReachabilityArchitectureTest` vert ; `scripts\validate.cmd m19` non relu sur un run réel (run lourd, phase suivante), d'où case ouverte.
-- [ ] 3.5 Pour chaque classe à câbler : la surface qui la construit, son test d'intégration de bout en bout, et, si la
+- [x] 3.5 Pour chaque classe à câbler : la surface qui la construit, son test d'intégration de bout en bout, et, si la
   surface est publique, sa ligne de `contracts/public-surfaces.tsv` et son opération OpenAPI bornée — vérification :
   `PublicSurfaceManifestCoversEveryServedCliCommandTest`, `PublicHttpRouteConvergenceTest`,
   `PublicSurfaceManifestCoversEveryServedToolTest` verts ; justification de PR (manifeste, OpenAPI)
@@ -84,9 +84,8 @@
 - [ ] 5.3 À l'archivage, éditer le `## Purpose` de `openspec/specs/dead-code-refusal/spec.md` pour nommer les types —
   vérification : `openspec validate --specs --strict`
   Non fait : à l'archivage, qui n'est pas demandé.
-- [ ] 5.4 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests` — vérification : verts, et
-  `morpheus-architecture-tests/target/enforcement-verdict.txt` sans violation
-  Non fait ici : `clean verify` sur le réacteur est la phase suivante.
+- [x] 5.4 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests` — vérification : verts, et `morpheus-architecture-tests/target/enforcement-verdict.txt` sans violation
+  Preuve (`b21e550f`) : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable`, soit un `clean verify` de tout le réacteur, vert ; 3849 exécutions déclarées (seuil 3801), 1882 générées (1872), 1160 d'architecture (1141) ; couverture du diff 99,10 % en lignes et 97,14 % en branches. Après la fusion de `main` : tests d'architecture et de cohérence verts, 0 dérive documentaire, 0 violation.
 
 ## Workflow follow-up
 

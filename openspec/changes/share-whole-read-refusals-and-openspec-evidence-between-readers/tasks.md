@@ -40,9 +40,8 @@
   vérification : aucun avertissement
 - [x] 4.2 Compléter la matrice de traçabilité de `docs/developer/specifications/provider-ingestion-budget.md` —
   vérification : chaque scénario a une preuve
-- [ ] 4.3 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests` — vérification : verts, et
-  `PublicPayloadConvergenceTest` inchangé — non fait : la vérification du réacteur entier est celle de la phase suivante
-  du lot ; tests ciblés des quatre modules et tests d'architecture de documentation, de références et de refus verts
+- [x] 4.3 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests` — vérification : verts, et `PublicPayloadConvergenceTest` inchangé
+  Preuve (`b21e550f`) : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable`, soit un `clean verify` de tout le réacteur, vert ; 3849 exécutions déclarées (seuil 3801), 1882 générées (1872), 1160 d'architecture (1141) ; couverture du diff 99,10 % en lignes et 97,14 % en branches. Après la fusion de `main` : tests d'architecture et de cohérence verts, 0 dérive documentaire, 0 violation.
 
 ## Workflow follow-up
 
