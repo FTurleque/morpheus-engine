@@ -46,6 +46,21 @@ class SqliteRestoreLedgerVerificationTest {
     }
 
     @Test
+    void aBackupWhoseLedgerIsRefusedStaysRefusedAfterThisProcessOpenedOtherDatabases() throws Exception {
+        Path live = temp.resolve("live.db");
+        createDatabase(live);
+        createDatabase(temp.resolve("another.db"));
+        markLive(live);
+        Path backup = foreignBackup(Map.of(5, "0".repeat(64)));
+
+        IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
+                () -> new SqliteServerMaintenance().restoreOffline(backup, live, true));
+
+        assertEquals("backup migration history is not accepted by this runtime for version 5", refusal.getMessage());
+        assertTrue(hasLiveMarker(live), "the live database must be the one that was there before the refused restore");
+    }
+
+    @Test
     void aBackupWrittenByAnLfCheckoutIsRestoredAndOpens() throws Exception {
         assertRestoredAndOpens(SqliteMigrationLineEndingCompatibilityTest.ledger("\n"));
     }

@@ -35,7 +35,8 @@ class SqliteEveryReadStatementPlanGuardTest {
     /** The reason each statement that scans or sorts may. A fragment names exactly one statement. */
     private static final Map<String, String> EXCUSED = Map.ofEntries(
             Map.entry("FROM schema_migrations ORDER BY version",
-                    "the ledger holds one row per migration, a few dozen in all, read once to verify a backup"),
+                    "the ledger holds one row per migration, a few dozen in all, read once to verify the schema of "
+                            + "an operation and once to verify a backup"),
             Map.entry("FROM projects ORDER BY id",
                     "the registry listing walks the primary key in order, so nothing is sorted, but it reads every "
                             + "project and no count budget bounds the registry"),
