@@ -21,7 +21,7 @@ class MorpheusChangesHttpRoutesContractTest {
     @Test
     void preservesMethodQueryBodyDepthAndPathContracts() {
         Path database = tempDirectory.resolve("changes-routes.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response listMethod = http.post(server, "/projects/project-1/changes");
             assertEquals(405, listMethod.status(), listMethod.body());
             assertTrue(listMethod.body().contains("expected HTTP GET but received POST"), listMethod.body());
@@ -67,7 +67,7 @@ class MorpheusChangesHttpRoutesContractTest {
     void acceptanceCriteriaUsesTheSharedPaginationContract() {
         Path database = tempDirectory.resolve("acceptance-pagination.db");
         Path fixture = RepositoryRoot.fixture("openspec-basic");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String registration = "{\"workspace\":" + http.jsonString(fixture.toString()) + "}";
             ApiTestSupport.Response created = http.postJson(server, "/projects", registration);
             assertEquals(201, created.status(), created.body());
@@ -89,7 +89,7 @@ class MorpheusChangesHttpRoutesContractTest {
             assertTrue(page.body().contains("\"offset\":1"), page.body());
             assertTrue(page.body().contains("\"limit\":1"), page.body());
 
-            Map<?, ?> compatibility = (Map<?, ?>) new MorpheusApiService(database, OperationalRecorder.noop())
+            Map<?, ?> compatibility = (Map<?, ?>) new MorpheusApiService(database, OperationalRecorder.noop(), ApiTestProviders.catalog())
                     .acceptanceCriteria(projectId, changeId);
             assertEquals(MorpheusApiService.MAX_LIMIT, compatibility.get("limit"));
 

@@ -302,7 +302,7 @@ class RequirementPageReadsCharacterisationTest {
             TraceabilityStore traceability) {
 
         void seed() {
-            snapshots.putProject(new ProjectStoreEntry(PROJECT, SourceLocator.file("workspace-page")));
+            snapshots.putProject(new ProjectStoreEntry(PROJECT, SourceLocator.file("workspace-page"), new ProviderId("openspec")));
             requirements.putSpecificationVersion(new SpecificationVersion(ACTIVE_VERSION, PROJECT, Optional.of(1L),
                     Optional.of("provider-v1"), Optional.of("revision-1"), T0, Optional.empty()));
             snapshots.putSnapshot(new KnowledgeSnapshotMetadata(ACTIVE, PROJECT, Optional.empty(),

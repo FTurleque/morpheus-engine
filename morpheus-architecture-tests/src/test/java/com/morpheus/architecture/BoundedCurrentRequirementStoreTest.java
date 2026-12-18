@@ -93,7 +93,7 @@ class BoundedCurrentRequirementStoreTest {
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
         KnowledgeSnapshotId otherSnapshotId = KnowledgeSnapshotId.generate();
 
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         snapshots.putSnapshot(readySnapshot(snapshotId, projectId, "revision-1"));
         snapshots.putSnapshot(readySnapshot(otherSnapshotId, projectId, "revision-2"));
 

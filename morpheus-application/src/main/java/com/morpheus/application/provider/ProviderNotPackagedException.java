@@ -1,0 +1,10 @@
+package com.morpheus.application.provider;
+
+import com.morpheus.domain.provider.ProviderId;
+
+/** The provider a project was registered with is not one the running launcher packages: the project is not read. */
+public final class ProviderNotPackagedException extends IllegalStateException {
+    ProviderNotPackagedException(ProviderId providerId) {
+        super("the provider of this project is not packaged by this launcher: " + providerId);
+    }
+}

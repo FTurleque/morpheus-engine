@@ -170,7 +170,7 @@ class ConstraintSemanticsPersistenceContractTest {
             SpecificationKnowledgeStore snapshots,
             VersionedRequirementStore versions,
             Fixture fixture) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace"), new ProviderId("openspec")));
         snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                 fixture.snapshotId(),
                 fixture.projectId(),

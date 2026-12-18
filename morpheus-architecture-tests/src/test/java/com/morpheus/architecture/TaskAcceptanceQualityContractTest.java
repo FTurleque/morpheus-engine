@@ -276,7 +276,7 @@ class TaskAcceptanceQualityContractTest {
             TraceabilityStore traceability,
             Fixture fixture,
             SnapshotBusinessContent activeContent) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m6")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m6"), new ProviderId("openspec")));
 
         versions.putSpecificationVersion(specificationVersion(
                 fixture.retiredVersionId(), fixture.projectId(), 1L, Optional.empty()));

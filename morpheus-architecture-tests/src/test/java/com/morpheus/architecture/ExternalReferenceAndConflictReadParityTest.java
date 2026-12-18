@@ -156,7 +156,7 @@ class ExternalReferenceAndConflictReadParityTest {
     }
 
     private void seed(SpecificationKnowledgeStore snapshots) {
-        snapshots.putProject(new ProjectStoreEntry(project, SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(project, SourceLocator.file("workspace"), new ProviderId("openspec")));
         snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                 first, project, Optional.empty(), KnowledgeSnapshotState.BUILDING, Optional.of("revision"), OBSERVED));
         snapshots.putSnapshot(new KnowledgeSnapshotMetadata(

@@ -101,7 +101,7 @@ class BusinessContentQueryBackendParityTest {
             KnowledgeSnapshotId snapshotId,
             SpecificationVersionId versionId,
             SnapshotBusinessContent projection) {
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                 snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.READY, Optional.of("revision-1"), T0));
         versions.putSpecificationVersion(new SpecificationVersion(

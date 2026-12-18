@@ -4,6 +4,7 @@ import com.morpheus.application.snapshot.SnapshotLifecycleService;
 import com.morpheus.application.snapshot.SnapshotValidationException;
 import com.morpheus.application.snapshot.SnapshotValidationResult;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SnapshotConflictException;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -150,7 +151,7 @@ class SnapshotLifecycleServiceTest {
         private final SnapshotLifecycleService service = new SnapshotLifecycleService(store);
 
         private Fixture() {
-            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         }
 
         private KnowledgeSnapshotMetadata building(

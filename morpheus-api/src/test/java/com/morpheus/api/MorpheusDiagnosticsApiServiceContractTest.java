@@ -27,11 +27,11 @@ class MorpheusDiagnosticsApiServiceContractTest {
     void preservesChangeCompletenessAndAggregateDiagnosticsContracts() {
         Path database = tempDirectory.resolve("diagnostics-service.db");
         Path fixture = RepositoryRoot.fixture("openspec-basic");
-        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty());
+        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
         String projectId = ((Map<?, ?>) registry.registerProject(fixture.toString()).project()).get("projectId").toString();
-        new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty()).sync(projectId, Optional.of("diagnostics-r1"));
+        new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog()).sync(projectId, Optional.of("diagnostics-r1"));
 
-        Map<?, ?> changes = (Map<?, ?>) new MorpheusApiService(database, OperationalRecorder.noop())
+        Map<?, ?> changes = (Map<?, ?>) new MorpheusApiService(database, OperationalRecorder.noop(), ApiTestProviders.catalog())
                 .listChanges(projectId, PageRequest.first(1));
         List<?> items = (List<?>) changes.get("items");
         String changeId = ((Map<?, ?>) items.getFirst()).get("id").toString();

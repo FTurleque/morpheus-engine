@@ -29,10 +29,10 @@ class MorpheusHistoryApiServiceContractTest {
     void preservesPublishedLineagePaginationComparisonAndProjectIsolation() throws Exception {
         Path database = tempDirectory.resolve("history-service.db");
         Path fixture = RepositoryRoot.fixture("openspec-basic");
-        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty());
+        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
         String projectId = ((Map<?, ?>) registry.registerProject(fixture.toString()).project()).get("projectId").toString();
 
-        MorpheusProjectSyncApiService sync = new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty());
+        MorpheusProjectSyncApiService sync = new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
         sync.sync(projectId, Optional.of("history-r1"));
         sync.sync(projectId, Optional.of("history-r2"));
 
@@ -61,7 +61,7 @@ class MorpheusHistoryApiServiceContractTest {
         assertVersionComparison(comparison, projectId, sourceSnapshotId, targetSnapshotId);
 
         String missingSnapshotId = "00000000-0000-7000-8000-000000000000";
-        Path secondWorkspace = Files.createDirectory(tempDirectory.resolve("second-workspace"));
+        Path secondWorkspace = ApiTestProviders.openSpecWorkspace(Files.createDirectory(tempDirectory.resolve("second-workspace")));
         String secondProjectId = ((Map<?, ?>) registry.registerProject(secondWorkspace.toString()).project())
                 .get("projectId").toString();
         assertMissingAndWrongProjectFailures(service, projectId, sourceSnapshotId, missingSnapshotId, secondProjectId);

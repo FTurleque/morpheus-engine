@@ -171,7 +171,7 @@ record QualityReportPopulation(
             VersionedRequirementStore versions,
             SnapshotBusinessContentStore content,
             TraceabilityStore traceability) {
-        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-cost")));
+        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-cost"), new ProviderId("openspec")));
         versions.putSpecificationVersion(new SpecificationVersion(
                 versionId, projectId, Optional.of(1L), Optional.of("provider-v1"), Optional.of("revision-1"), T0,
                 Optional.empty()));

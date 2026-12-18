@@ -7,6 +7,7 @@ import com.morpheus.application.reference.ExternalReferenceResolverResult;
 import com.morpheus.application.reference.LiveExternalReferenceResolutionService;
 import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -129,7 +130,7 @@ class LiveExternalReferenceResolutionContractTest {
             SpecificationKnowledgeStore snapshots,
             ProjectSpecificationId projectId,
             KnowledgeSnapshotId snapshotId) {
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
         snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                 snapshotId,
                 projectId,

@@ -103,7 +103,7 @@ class MemorySnapshotBusinessContentStoreTest {
 
     private static MemorySnapshotBusinessContentStore store() {
         MemorySpecificationKnowledgeStore knowledge = new MemorySpecificationKnowledgeStore();
-        knowledge.putProject(new ProjectStoreEntry(PROJECT, SourceLocator.file("workspace-business-content")));
+        knowledge.putProject(new ProjectStoreEntry(PROJECT, SourceLocator.file("workspace-business-content"), new ProviderId("openspec")));
         knowledge.putSpecificationVersion(new SpecificationVersion(VERSION, PROJECT, Optional.of(1L),
                 Optional.of("provider-v1"), Optional.of("revision-1"), T0, Optional.empty()));
         for (KnowledgeSnapshotId snapshotId : List.of(SNAPSHOT, UNBOUND_SNAPSHOT)) {

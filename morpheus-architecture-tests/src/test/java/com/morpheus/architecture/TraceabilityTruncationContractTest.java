@@ -200,7 +200,7 @@ class TraceabilityTruncationContractTest {
 
     private KnowledgeSnapshotId readySnapshot(ProjectSpecificationId projectId) {
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
-        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
         core.putSnapshot(new KnowledgeSnapshotMetadata(
                 snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.READY, Optional.of("rev-1"), T0));
         return snapshotId;

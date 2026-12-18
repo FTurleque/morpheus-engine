@@ -1,6 +1,7 @@
 package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ class SqliteSpecificationVersionSequenceConcurrencyTest {
         Path database = tempDir.resolve("concurrent-sequences.db");
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         try (var projects = new SqliteSpecificationKnowledgeStore(database)) {
-            projects.putProject(new ProjectStoreEntry(projectId, new SourceLocator("file", "workspace")));
+            projects.putProject(new ProjectStoreEntry(projectId, new SourceLocator("file", "workspace"), new ProviderId("openspec")));
         }
 
         try (var first = new SqliteVersionedRequirementStore(database);

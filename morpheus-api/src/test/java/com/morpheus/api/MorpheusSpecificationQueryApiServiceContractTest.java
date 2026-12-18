@@ -29,7 +29,7 @@ class MorpheusSpecificationQueryApiServiceContractTest {
     void preservesListDetailContextPaginationAndActiveSnapshotContracts() throws Exception {
         Path database = tempDirectory.resolve("specification-query-service.db");
         Path fixture = RepositoryRoot.fixture("openspec-basic");
-        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty());
+        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
         String projectId = ((Map<?, ?>) registry.registerProject(fixture.toString()).project()).get("projectId").toString();
         MorpheusSpecificationQueryApiService service = new MorpheusSpecificationQueryApiService(database, OperationalRecorder.noop());
 
@@ -43,7 +43,7 @@ class MorpheusSpecificationQueryApiServiceContractTest {
                 () -> service.listSpecifications(ProjectSpecificationId.generate().toString(), PageRequest.first(1)));
         assertEquals(404, missingProject.status());
 
-        new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty()).sync(projectId, Optional.of("specifications-r1"));
+        new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog()).sync(projectId, Optional.of("specifications-r1"));
 
         Map<?, ?> firstPage = (Map<?, ?>) service.listSpecifications(projectId, PageRequest.first(1));
         assertEquals(0, firstPage.get("offset"));
@@ -88,7 +88,7 @@ class MorpheusSpecificationQueryApiServiceContractTest {
                 () -> service.specificationContext(projectId, missingSpecificationId, PageRequest.first(1)));
         assertEquals(404, missingContext.status());
 
-        Path unsyncedWorkspace = Files.createDirectory(tempDirectory.resolve("unsynced-workspace"));
+        Path unsyncedWorkspace = ApiTestProviders.openSpecWorkspace(Files.createDirectory(tempDirectory.resolve("unsynced-workspace")));
         String unsyncedProjectId = ((Map<?, ?>) registry.registerProject(unsyncedWorkspace.toString()).project())
                 .get("projectId").toString();
         ApiFailure unsyncedDetail = assertThrows(

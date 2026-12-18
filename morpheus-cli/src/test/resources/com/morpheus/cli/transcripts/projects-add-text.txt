@@ -3,5 +3,7 @@ exit: 0
 stdout:
 projectId=<project>
 workspace=<temp>/workspace
+provider=openspec
+otherProviders=structured-markdown
 
 stderr:

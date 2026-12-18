@@ -172,7 +172,7 @@ class DuplicatedCompositionPolicyContractTest {
         Requirement requirement = new Requirement(
                 requirementId, specificationId, Optional.of("R-1"), "Requirement", "Statement", provenance);
 
-        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
         core.putSpecificationVersion(new SpecificationVersion(
                 versionId, projectId, Optional.of(1L), Optional.of("provider-v1"), Optional.of("rev-1"), T0,
                 Optional.empty()));

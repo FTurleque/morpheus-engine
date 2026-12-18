@@ -27,7 +27,7 @@ class MorpheusApiHistoryContractTest {
         Path database = tempDirectory.resolve("morpheus.db");
         Path fixture = RepositoryRoot.fixture("openspec-basic");
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String registration = "{\"workspace\":" + http.jsonString(fixture.toString()) + "}";
             ApiTestSupport.Response created = http.postJson(server, "/projects", registration);
             assertEquals(201, created.status(), created.body());

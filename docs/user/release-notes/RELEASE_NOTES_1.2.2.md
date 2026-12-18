@@ -152,6 +152,24 @@ source, type d'entité, entité, relation, cible). L'ordre est total : deux page
 une référence. Aucun champ ne change. Un script qui comptait sur l'ancien ordre doit trier lui-même ; la requête DSL
 (`query execute`) garde l'ordre qu'elle déclare.
 
+### Projets : un projet se publie par le provider avec lequel il a été enregistré
+
+Enregistrer un projet (`projects add`, `POST /api/v1/projects`) sonde le répertoire avec chaque provider embarqué et
+retient celui de plus haute priorité (OpenSpec avant Structured Markdown) ; le projet garde ce provider, et `sync`,
+`analyze-change` et la résolution de l'écriture passent par lui. La 1.2.1 lisait toujours OpenSpec : un répertoire
+Structured Markdown s'enregistrait, puis sa synchronisation lisait ce qu'OpenSpec ne trouvait pas.
+
+- Un répertoire qu'aucun provider embarqué ne supporte est refusé à l'enregistrement (`NO_PROVIDER_FOUND`, HTTP 400,
+  code de sortie 4 de la CLI), avec la raison du refus d'un provider qui a reconnu des sources ; il n'est plus enregistré
+  puis refusé à la synchronisation. Deux providers de même priorité la plus haute sont refusés
+  (`MULTIPLE_PROVIDER_MATCHES`). Rien n'est enregistré dans les deux cas.
+- La réponse de l'enregistrement nomme le provider retenu (`provider`) et les autres providers qui supportent le
+  répertoire (`otherProviders`) ; `projects list` et `GET /api/v1/projects` rendent aussi le provider de chaque projet.
+  Aucune option, aucun champ de requête n'est ajouté : le choix est celui de la priorité.
+- Les projets déjà enregistrés reçoivent `openspec` à la migration du schéma (V028) : leur publication ne change pas.
+- Le refus d'une écriture de cycle de vie nomme le provider du projet ; le refus « plusieurs providers exposent
+  WRITE_CHANGE » n'existe plus, un seul provider étant sondé.
+
 ## Corrections
 
 ### Installation Windows : l'intégration Claude Code est configurée

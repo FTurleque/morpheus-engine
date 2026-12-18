@@ -56,6 +56,7 @@ class MorpheusControlledLifecycleApiContractTest {
                 nexus,
                 projectId -> com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityObservation.allowed(
                         SyntheticSpecificationProvider.ID, "explicit test WRITE_CHANGE"),
+                ApiTestProviders.catalog(),
                 OperationalRuntime.of(OperationalLogMode.OFF))) {
             ApiTestSupport.Response applied = http.postJson(server, route, body);
             assertEquals(200, applied.status(), applied.body());
@@ -81,7 +82,7 @@ class MorpheusControlledLifecycleApiContractTest {
         Seed deniedSeed = seed(deniedDatabase);
         String deniedRoute = "/projects/" + deniedSeed.projectId() + "/changes/" + deniedSeed.changeId()
                 + "/lifecycle-transitions";
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(deniedDatabase, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(deniedDatabase, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response denied = http.postJson(server, deniedRoute, body.replace("m17-http-1", "m17-http-denied"));
             assertEquals(200, denied.status(), denied.body());
             assertTrue(denied.body().contains("\"state\":\"NOT_AUTHORIZED\""), denied.body());
@@ -104,7 +105,7 @@ class MorpheusControlledLifecycleApiContractTest {
         Seed seed = seed(database);
         String route = "/projects/" + seed.projectId() + "/changes/" + seed.changeId() + "/lifecycle-transitions";
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             for (String omitted : List.of("idempotencyKey", "targetState", "actor")) {
                 ApiTestSupport.Response response = http.postJson(server, route, bodyWithout(omitted));
 

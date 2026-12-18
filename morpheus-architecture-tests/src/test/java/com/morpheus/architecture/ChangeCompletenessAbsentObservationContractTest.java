@@ -211,7 +211,7 @@ class ChangeCompletenessAbsentObservationContractTest {
                     AcceptanceCriterionId.generate(), Optional.empty(), Optional.of(changeCriterionOnly.id()),
                     "Own", "Own condition", VerificationStatus.NOT_VERIFIED, List.of(), provenance));
 
-            core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-qlt")));
+            core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-qlt"), new ProviderId("openspec")));
             core.putSpecificationVersion(new SpecificationVersion(
                     versionId, projectId, Optional.of(1L), Optional.of("provider-v1"), Optional.of("revision-1"),
                     T0, Optional.empty()));

@@ -21,7 +21,7 @@ class MorpheusRootHttpRoutesContractTest {
     @Test
     void preservesRootProductAndOperabilityContracts() {
         Path database = tempDirectory.resolve("root-routes.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             assertEquals(200, http.get(server, "").status());
             assertEquals(200, http.get(server, "/health").status());
             assertEquals(200, http.get(server, "/readiness").status());
@@ -54,7 +54,7 @@ class MorpheusRootHttpRoutesContractTest {
     @Test
     void theServedMetricsCarryTheTransactionsOfTheStoresTheServerOpens() {
         Path database = tempDirectory.resolve("served-metrics.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             long before = servedCounter(server, "sqlite.transaction.committed");
 
             assertEquals(200, http.get(server, "/readiness").status());

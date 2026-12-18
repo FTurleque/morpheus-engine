@@ -2,6 +2,7 @@ package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.version.SpecificationVersion;
@@ -27,7 +28,7 @@ class SqliteSpecificationVersionSequenceTest {
         Path database = tempDir.resolve("sequence.db");
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         try (var projects = new SqliteSpecificationKnowledgeStore(database)) {
-            projects.putProject(new ProjectStoreEntry(projectId, new SourceLocator("file", "workspace")));
+            projects.putProject(new ProjectStoreEntry(projectId, new SourceLocator("file", "workspace"), new ProviderId("openspec")));
         }
 
         try (var versions = new SqliteVersionedRequirementStore(database)) {

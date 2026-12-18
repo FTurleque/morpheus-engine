@@ -81,10 +81,25 @@ paths:
         Lists every registered project. A project is reported by projectId and by its workspace name; the absolute
         workspace pathname is deliberately not exposed, because the list includes projects registered locally by the
         operator and a caller would otherwise learn locations it never supplied. The local CLI reports the full
-        pathname, which is what an operator passes back to --workspace.
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+        pathname, which is what an operator passes back to --workspace. Each project carries the provider it was
+        registered with, by which it is published.
+      responses:
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
+        '200':
+          description: The registered projects.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectListSuccessEnvelope'}
     post:
       operationId: registerProject
+      description: >-
+        Registers a workspace with the provider that supports it, and answers with the project. When several packaged
+        providers support the workspace, the one of the highest declared priority is retained and the others are
+        named in otherProviders. Registration is refused with 400 when no packaged provider supports the workspace
+        (message prefixed NO_PROVIDER_FOUND, which says why a provider that recognized sources refused them) and when
+        the providers of the highest priority are several (MULTIPLE_PROVIDER_MATCHES); nothing is persisted then. A
+        workspace that is already registered answers 200 with its project, and keeps the provider it was registered
+        with.
       requestBody:
         required: true
         content:
@@ -92,8 +107,16 @@ paths:
             schema: {$ref: '#/components/schemas/ProjectRegistrationRequest'}
       responses:
         '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
-        '200': {$ref: '#/components/responses/Success'}
-        '201': {$ref: '#/components/responses/Success'}
+        '200':
+          description: The workspace was already registered.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectRegistrationSuccessEnvelope'}
+        '201':
+          description: The workspace is registered.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectRegistrationSuccessEnvelope'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '415': {$ref: '#/components/responses/UnsupportedMediaType'}
 
@@ -103,7 +126,11 @@ paths:
       operationId: getProject
       responses:
         '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
-        '200': {$ref: '#/components/responses/Success'}
+        '200':
+          description: The project.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectSuccessEnvelope'}
         '404': {$ref: '#/components/responses/NotFound'}
 
   /projects/{projectId}/sync:
@@ -783,6 +810,60 @@ components:
       required: [workspace]
       properties:
         workspace: {type: string, minLength: 1}
+
+    ProviderIdentifier: {type: string, minLength: 1, maxLength: 128}
+
+    ProjectView:
+      type: object
+      additionalProperties: false
+      required: [projectId, workspaceName, provider, activeSnapshotId]
+      properties:
+        projectId: {$ref: '#/components/schemas/Uuid'}
+        workspaceName: {type: string, minLength: 1, maxLength: 256}
+        provider: {$ref: '#/components/schemas/ProviderIdentifier'}
+        activeSnapshotId: {type: string, minLength: 1, maxLength: 64, description: 'A snapshot identity, or none.'}
+
+    ProjectRegistrationResult:
+      type: object
+      additionalProperties: false
+      required: [projectId, workspaceName, provider, activeSnapshotId, otherProviders]
+      properties:
+        projectId: {$ref: '#/components/schemas/Uuid'}
+        workspaceName: {type: string, minLength: 1, maxLength: 256}
+        provider: {$ref: '#/components/schemas/ProviderIdentifier'}
+        activeSnapshotId: {type: string, minLength: 1, maxLength: 64, description: 'A snapshot identity, or none.'}
+        otherProviders:
+          type: array
+          maxItems: 64
+          description: The other packaged providers that support the workspace, in the order of their identifiers.
+          items: {$ref: '#/components/schemas/ProviderIdentifier'}
+
+    ProjectSuccessEnvelope:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, data]
+      properties:
+        apiVersion: {const: v1}
+        data: {$ref: '#/components/schemas/ProjectView'}
+
+    ProjectListSuccessEnvelope:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, data]
+      properties:
+        apiVersion: {const: v1}
+        data:
+          type: array
+          maxItems: 10000
+          items: {$ref: '#/components/schemas/ProjectView'}
+
+    ProjectRegistrationSuccessEnvelope:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, data]
+      properties:
+        apiVersion: {const: v1}
+        data: {$ref: '#/components/schemas/ProjectRegistrationResult'}
 
     SyncRequest:
       type: object

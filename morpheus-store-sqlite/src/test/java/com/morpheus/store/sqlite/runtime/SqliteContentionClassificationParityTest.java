@@ -3,6 +3,7 @@ package com.morpheus.store.sqlite.runtime;
 import com.morpheus.application.operability.OperationalEventCode;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
@@ -69,7 +70,7 @@ class SqliteContentionClassificationParityTest {
         Path database = tempDir.resolve("sequence-without-its-table.db");
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         try (var projects = new SqliteSpecificationKnowledgeStore(database)) {
-            projects.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("contention/parity")));
+            projects.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("contention/parity"), new ProviderId("openspec")));
         }
 
         assertEquals(

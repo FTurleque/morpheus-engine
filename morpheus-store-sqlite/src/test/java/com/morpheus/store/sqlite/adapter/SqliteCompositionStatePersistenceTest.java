@@ -233,7 +233,7 @@ class SqliteCompositionStatePersistenceTest {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
         try (SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
-            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
             store.putSnapshot(new KnowledgeSnapshotMetadata(
                     snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.BUILDING,
                     Optional.of("revision"), OBSERVED));

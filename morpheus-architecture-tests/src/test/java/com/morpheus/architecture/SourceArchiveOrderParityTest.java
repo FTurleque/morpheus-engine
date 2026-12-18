@@ -2,6 +2,7 @@ package com.morpheus.architecture;
 
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.sync.SyncStateStore;
 import com.morpheus.application.sync.ProjectSyncState;
 import com.morpheus.application.sync.SourceArchivePage;
@@ -47,7 +48,7 @@ class SourceArchiveOrderParityTest {
     void memoryStoreReturnsTheArchivesByInstantThenPathThenReason() {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         var core = new MemorySpecificationKnowledgeStore();
-        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
 
         verifyOrder(new MemorySyncStateStore(core), projectId);
     }
@@ -58,7 +59,7 @@ class SourceArchiveOrderParityTest {
         Path database = tempDir.resolve("archive-order.db");
         try (var core = new SqliteSpecificationKnowledgeStore(database);
              var store = new SqliteSyncStateStore(database)) {
-            core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+            core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
 
             verifyOrder(store, projectId);
         }
@@ -68,14 +69,14 @@ class SourceArchiveOrderParityTest {
     void bothStoresCutTheSamePagesAcrossInstantsWhoseTextSortsAgainstTime() {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         var core = new MemorySpecificationKnowledgeStore();
-        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         List<List<SourceArchiveRecord>> memoryPages = pagesOfTwo(new MemorySyncStateStore(core), projectId);
 
         Path database = tempDir.resolve("archive-pages.db");
         List<List<SourceArchiveRecord>> sqlitePages;
         try (var sqliteCore = new SqliteSpecificationKnowledgeStore(database);
              var store = new SqliteSyncStateStore(database)) {
-            sqliteCore.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+            sqliteCore.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
             sqlitePages = pagesOfTwo(store, projectId);
         }
 

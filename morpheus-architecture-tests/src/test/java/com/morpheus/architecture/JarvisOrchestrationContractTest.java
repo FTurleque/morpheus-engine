@@ -258,7 +258,7 @@ class JarvisOrchestrationContractTest {
         MemoryTraceabilityStore traceability = new MemoryTraceabilityStore(core);
         MemoryExternalReferenceStore externalReferences = new MemoryExternalReferenceStore(core);
 
-        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-m16")));
+        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-m16"), new ProviderId("openspec")));
         core.putSpecificationVersion(new SpecificationVersion(
                 versionId,
                 projectId,

@@ -103,7 +103,7 @@ class VersionedRequirementPersistenceTest {
 
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var requirements = new SqliteVersionedRequirementStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
             snapshots.putSnapshot(readySnapshot(snapshotId, projectId, Optional.empty(), "revision-1"));
             requirements.putSpecificationVersion(version);
             requirements.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
@@ -138,7 +138,7 @@ class VersionedRequirementPersistenceTest {
         RequirementVersionRecord record = requirementVersion(
                 snapshotId, versionId, logicalId, specificationId, TemporalState.CURRENT, "retain for 30 days");
 
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         snapshots.putSnapshot(readySnapshot(snapshotId, projectId, Optional.empty(), "revision-1"));
         requirements.putSpecificationVersion(version);
         requirements.putSpecificationVersion(version);
@@ -166,7 +166,7 @@ class VersionedRequirementPersistenceTest {
         RequirementId logicalId = RequirementId.generate();
         SpecificationId specificationId = SpecificationId.generate();
 
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         snapshots.putSnapshot(readySnapshot(snapshotId, projectId, Optional.empty(), "revision-1"));
         requirements.putSpecificationVersion(specificationVersion(versionOneId, projectId, 1L, Optional.empty()));
         requirements.putSpecificationVersion(specificationVersion(
@@ -208,7 +208,7 @@ class VersionedRequirementPersistenceTest {
         KnowledgeSnapshotId activeId = KnowledgeSnapshotId.generate();
         KnowledgeSnapshotId candidateId = KnowledgeSnapshotId.generate();
 
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         snapshots.putSnapshot(readySnapshot(activeId, projectId, Optional.empty(), "revision-1"));
         snapshots.activateSnapshot(activeId, Optional.empty());
         snapshots.putSnapshot(readySnapshot(candidateId, projectId, Optional.of(activeId), "revision-2"));

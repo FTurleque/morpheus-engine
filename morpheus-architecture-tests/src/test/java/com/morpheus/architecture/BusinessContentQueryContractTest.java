@@ -150,7 +150,7 @@ class BusinessContentQueryContractTest {
         MemorySpecificationKnowledgeStore core = new MemorySpecificationKnowledgeStore();
         MemorySnapshotBusinessContentStore content = new MemorySnapshotBusinessContentStore(core, core);
 
-        core.putProject(new ProjectStoreEntry(history.projectId(), SourceLocator.file("workspace")));
+        core.putProject(new ProjectStoreEntry(history.projectId(), SourceLocator.file("workspace"), new ProviderId("openspec")));
         putVersionAndSnapshot(core, core, history.retiredSnapshot(), history.retiredVersion(), Optional.empty());
         content.putSnapshotContent(history.retiredContent());
         core.activateSnapshot(history.retiredSnapshot().id(), Optional.empty());
@@ -191,7 +191,7 @@ class BusinessContentQueryContractTest {
         MemorySpecificationKnowledgeStore core = new MemorySpecificationKnowledgeStore();
         MemorySnapshotBusinessContentStore content = new MemorySnapshotBusinessContentStore(core, core);
 
-        core.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace")));
+        core.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace"), new ProviderId("openspec")));
         core.putSnapshot(readySnapshot(fixture.snapshotId(), fixture.projectId(), Optional.empty(), "revision-1"));
         core.putSpecificationVersion(specificationVersion(fixture.versionId(), fixture.projectId(), 1L, Optional.empty()));
         core.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(fixture.snapshotId(), fixture.versionId()));
@@ -283,7 +283,7 @@ class BusinessContentQueryContractTest {
             VersionedRequirementStore versions,
             SnapshotBusinessContentStore contentStore,
             Fixture fixture) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace"), new ProviderId("openspec")));
         snapshots.putSnapshot(readySnapshot(fixture.snapshotId(), fixture.projectId(), Optional.empty(), "revision-1"));
         versions.putSpecificationVersion(specificationVersion(fixture.versionId(), fixture.projectId(), 1L, Optional.empty()));
         versions.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(fixture.snapshotId(), fixture.versionId()));

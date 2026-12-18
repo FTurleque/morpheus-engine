@@ -24,6 +24,7 @@ public final class StructuredMarkdownSpecificationProvider implements Specificat
     public static final String PROVIDER_VERSION = "m18-v1";
     public static final String SCHEMA = "morpheus-markdown-v1";
     public static final String SOURCE_FILE = "morpheus/specification.md";
+    public static final List<Path> SOURCE_DIRECTORIES = List.of(Path.of("morpheus"));
 
     @Override
     public ProviderId id() {

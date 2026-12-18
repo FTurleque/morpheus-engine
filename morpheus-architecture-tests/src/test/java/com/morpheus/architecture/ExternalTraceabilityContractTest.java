@@ -295,7 +295,7 @@ class ExternalTraceabilityContractTest {
             ProjectSpecificationId projectId,
             KnowledgeSnapshotId first,
             KnowledgeSnapshotId second) {
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
         snapshots.putSnapshot(snapshot(first, projectId, "revision-1"));
         snapshots.putSnapshot(snapshot(second, projectId, "revision-2"));
     }

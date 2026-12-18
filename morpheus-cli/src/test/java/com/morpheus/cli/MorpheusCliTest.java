@@ -652,11 +652,12 @@ class MorpheusCliTest {
         Path data = tempDir.resolve("undeclared-parent-data");
         Path workspace = Files.createDirectories(tempDir.resolve("undeclared-parent"));
         Files.createDirectories(workspace.resolve("openspec/schemas/detailed-uml"));
-        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: detailed-uml\n");
-        Files.writeString(workspace.resolve("openspec/schemas/detailed-uml/schema.yaml"), "name: detailed-uml\n");
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: spec-driven\n");
         Invocation add = invokeWithData(data, "projects", "add", "--workspace", workspace.toString());
         assertEquals(0, add.exitCode(), add.stderr());
         String projectId = value(add.stdout(), "projectId");
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: detailed-uml\n");
+        Files.writeString(workspace.resolve("openspec/schemas/detailed-uml/schema.yaml"), "name: detailed-uml\n");
         String sentence = "OpenSpec schema 'detailed-uml' is not supported: openspec/schemas/detailed-uml/schema.yaml "
                 + "must declare 'derives: spec-driven'.";
 
@@ -682,6 +683,70 @@ class MorpheusCliTest {
         assertTrue(json.stderr().contains("\"schema\":\"detailed-uml\""), json.stderr());
         assertTrue(json.stderr().contains("\"supportedSchema\":\"spec-driven\""), json.stderr());
         assertTrue(json.stderr().contains("must declare 'derives: spec-driven'."), json.stderr());
+    }
+
+    /**
+     * A directory that no packaged provider supports is not registered: the refusal carries its code, says why the
+     * provider that recognized the sources refused them, and persists nothing.
+     */
+    @Test
+    void aRegistrationRefusedForAnUnsupportedWorkspaceNamesTheCodeAndWhyAndPersistsNothing() throws Exception {
+        Path data = tempDir.resolve("refused-registration-data");
+        Path workspace = Files.createDirectories(tempDir.resolve("refused-registration"));
+        Invocation empty = invokeWithData(data, "projects", "add", "--workspace", workspace.toString());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), empty.exitCode(), empty.stderr());
+        assertTrue(empty.stderr().contains("NO_PROVIDER_FOUND: no packaged provider supports this workspace"),
+                empty.stderr());
+
+        Files.createDirectories(workspace.resolve("openspec/schemas/detailed-uml"));
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: detailed-uml\n");
+        Files.writeString(workspace.resolve("openspec/schemas/detailed-uml/schema.yaml"), "name: detailed-uml\n");
+        Invocation unsupported = invokeWithData(data, "projects", "add", "--workspace", workspace.toString());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), unsupported.exitCode(), unsupported.stderr());
+        assertTrue(unsupported.stderr().contains("OpenSpec schema 'detailed-uml' is not supported: "
+                + "openspec/schemas/detailed-uml/schema.yaml must declare 'derives: spec-driven'."),
+                unsupported.stderr());
+        assertTrue(invokeWithData(data, "projects", "list").stdout().contains("No projects registered."));
+    }
+
+    /**
+     * A Structured Markdown workspace is registered with that provider, and its sync publishes through it: the
+     * requirements of the Markdown source are read, where the OpenSpec reader would find none.
+     */
+    @Test
+    void aStructuredMarkdownWorkspaceIsRegisteredAndSyncedThroughItsOwnProvider() throws Exception {
+        Path data = tempDir.resolve("markdown-data");
+        Path workspace = Files.createDirectories(tempDir.resolve("markdown-workspace/morpheus")).getParent();
+        Files.copy(RepositoryRoot.fixture("openspec-basic").resolve("morpheus/specification.md"),
+                workspace.resolve("morpheus/specification.md"));
+
+        Invocation add = invokeWithData(data, "projects", "add", "--workspace", workspace.toString());
+
+        assertEquals(0, add.exitCode(), add.stderr());
+        assertEquals("structured-markdown", value(add.stdout(), "provider"));
+        assertEquals("", value(add.stdout(), "otherProviders"));
+        String projectId = value(add.stdout(), "projectId");
+
+        Invocation sync = invokeWithData(data, "sync", "--project", projectId);
+
+        assertEquals(0, sync.exitCode(), sync.stderr());
+        assertEquals("true", value(sync.stdout(), "published"));
+        assertTrue(Integer.parseInt(value(sync.stdout(), "requirements")) > 0, sync.stdout());
+        assertTrue(invokeWithData(data, "projects", "list").stdout().contains("structured-markdown"));
+
+        Invocation unchanged = invokeWithData(data, "sync", "--project", projectId);
+        assertEquals(0, unchanged.exitCode(), unchanged.stderr());
+        assertEquals("false", value(unchanged.stdout(), "published"));
+
+        Path source = workspace.resolve("morpheus/specification.md");
+        Files.writeString(source, Files.readString(source) + "\nA sentence added after the first sync.\n");
+        Invocation changed = invokeWithData(data, "sync", "--project", projectId);
+
+        assertEquals(0, changed.exitCode(), changed.stderr());
+        assertEquals("true", value(changed.stdout(), "published"),
+                "the source of a Structured Markdown project is scanned under the directory its provider states");
     }
 
     private Invocation invokeWithData(Path data, String... command) {

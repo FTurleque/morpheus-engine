@@ -5,6 +5,7 @@ import com.morpheus.application.operability.OperationalMetrics;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
@@ -50,7 +51,7 @@ class SqliteContentionObservabilityTest {
         try (SqliteConnectionScope observed = SqliteConnectionScope.open(database, recorder);
              SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
             store.putProject(new ProjectStoreEntry(
-                    ProjectSpecificationId.generate(), SourceLocator.file("contention/committed")));
+                    ProjectSpecificationId.generate(), SourceLocator.file("contention/committed"), new ProviderId("openspec")));
         }
 
         long started = counter(SqliteContentionMetrics.TRANSACTIONS_STARTED);
@@ -84,7 +85,7 @@ class SqliteContentionObservabilityTest {
         try (SqliteConnectionScope mine = SqliteConnectionScope.open(database, recorder);
              SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
             store.putProject(new ProjectStoreEntry(
-                    ProjectSpecificationId.generate(), SourceLocator.file("contention/mine")));
+                    ProjectSpecificationId.generate(), SourceLocator.file("contention/mine"), new ProviderId("openspec")));
         }
 
         assertTrue(counter(SqliteContentionMetrics.TRANSACTIONS_COMMITTED) > 0L,

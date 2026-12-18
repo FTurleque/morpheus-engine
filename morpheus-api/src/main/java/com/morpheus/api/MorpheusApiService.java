@@ -3,6 +3,7 @@ package com.morpheus.api;
 import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.product.ProductMetadata;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.quality.compact.CompactQualityReportView;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.compact.CompactChangeContextView;
@@ -37,22 +38,31 @@ public final class MorpheusApiService {
     private final MorpheusSpecificationQueryApiService specificationQueryService;
     private final MorpheusChangeQueryApiService changeQueryService;
 
-    public MorpheusApiService(Path databasePath, OperationalRecorder recorder) {
-        this(databasePath, recorder, Optional.empty());
+    public MorpheusApiService(Path databasePath, OperationalRecorder recorder, PublishableProviderCatalog providers) {
+        this(databasePath, recorder, Optional.empty(), providers);
     }
 
-    public MorpheusApiService(Path databasePath, OperationalRecorder recorder, AllowedWorkspaceRoots allowedWorkspaceRoots) {
+    public MorpheusApiService(
+            Path databasePath,
+            OperationalRecorder recorder,
+            AllowedWorkspaceRoots allowedWorkspaceRoots,
+            PublishableProviderCatalog providers) {
         this(databasePath, recorder,
-                Optional.of(Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots")));
+                Optional.of(Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots")), providers);
     }
 
     private MorpheusApiService(
-            Path databasePath, OperationalRecorder recorder, Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots) {
+            Path databasePath,
+            OperationalRecorder recorder,
+            Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots,
+            PublishableProviderCatalog providers) {
         this.databasePath = Objects.requireNonNull(databasePath, "databasePath").toAbsolutePath().normalize();
         Objects.requireNonNull(recorder, "recorder");
         Optional<AllowedWorkspaceRoots> workspaceRoots = Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots");
-        this.projectRegistryService = new MorpheusProjectRegistryApiService(this.databasePath, recorder, workspaceRoots);
-        this.projectSyncService = new MorpheusProjectSyncApiService(this.databasePath, recorder, workspaceRoots);
+        this.projectRegistryService = new MorpheusProjectRegistryApiService(
+                this.databasePath, recorder, workspaceRoots, providers);
+        this.projectSyncService = new MorpheusProjectSyncApiService(
+                this.databasePath, recorder, workspaceRoots, providers);
         this.diagnosticsService = new MorpheusDiagnosticsApiService(this.databasePath, recorder);
         this.historyService = new MorpheusHistoryApiService(this.databasePath, recorder);
         this.requirementQueryService = new MorpheusRequirementQueryApiService(this.databasePath, recorder);

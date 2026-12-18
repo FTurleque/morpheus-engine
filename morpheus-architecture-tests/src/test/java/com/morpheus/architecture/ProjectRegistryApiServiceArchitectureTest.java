@@ -32,14 +32,18 @@ class ProjectRegistryApiServiceArchitectureTest {
         assertTrue(facade.contains("return projectRegistryService.project(projectIdValue);"));
         assertFalse(facade.contains("runtime.snapshots().listProjects()"));
         assertFalse(facade.contains("findProjectByRoot(root)"));
-        assertFalse(facade.contains("new ProjectStoreEntry(ProjectSpecificationId.generate(), root)"));
+        assertFalse(facade.contains("new ProjectStoreEntry("));
         assertFalse(facade.contains("private Path existingDirectory(String workspace)"));
         assertFalse(facade.contains("private Object project(ApiRuntime runtime, ProjectStoreEntry entry)"));
 
         assertTrue(registry.contains("final class MorpheusProjectRegistryApiService"));
         assertTrue(registry.contains("runtime.snapshots().listProjects()"));
-        assertTrue(registry.contains("findProjectByRoot(root)"));
-        assertTrue(registry.contains("new ProjectStoreEntry(ProjectSpecificationId.generate(), root)"));
+        assertTrue(registry.contains("new ProjectRegistration(runtime.snapshots(), providers).register(path)"),
+                "the registry service registers through the one registration of the application");
+        assertFalse(registry.contains("new ProjectStoreEntry("),
+                "a project entry is built by the one registration, never by a transport");
+        assertFalse(registry.contains("findProjectByRoot("),
+                "the lookup of a project by its root belongs to the one registration");
         assertTrue(registry.contains("AllowedWorkspaceRoots"));
         assertTrue(registry.contains("policy.requireAllowedDirectory(workspace)"));
         assertTrue(registry.contains("workspace is not a directory: "));

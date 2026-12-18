@@ -51,7 +51,6 @@ flowchart TB
   CLI --> PSDk
   CLI --> SQL
   API -- "ARCH-0162" --> SQL
-  API -- "ARCH-0162" --> POS
   API --> PSDk
   MCP -- "ARCH-0162" --> SQL
 
@@ -96,8 +95,9 @@ compile donc chaque adaptateur, `morpheus-api` et `morpheus-mcp`. Les arêtes
 `ARCH-0162` sont les exceptions bornées des racines de composition
 ([ADR-0162](../adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md)) :
 `api` et `mcp` construisent le runtime de chaque requête à partir de
-`morpheus-store-sqlite`, et `api` appelle le provider OpenSpec pour la
-synchronisation. Une arête vers `morpheus-domain` n'est dessinée que pour
+`morpheus-store-sqlite`. `api` et `mcp` ne compilent aucun provider : un projet
+se publie par le provider avec lequel il a été enregistré, que le launcher leur
+remet dans le catalogue des providers embarqués. Une arête vers `morpheus-domain` n'est dessinée que pour
 l'application : les autres modules l'atteignent par elle.
 
 ---

@@ -1,5 +1,6 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.AllowedWorkspaceRoots;
 import com.morpheus.api.BoundedWait;
 import com.morpheus.application.context.DisabledTechnicalContextProvider;
@@ -297,6 +298,6 @@ class MorpheusRemoteMutationAvailabilityTest {
                 new ExternalReferenceResolverRegistry(List.of()),
                 minos,
                 new DisabledTechnicalContextProvider("NEXUS", "test"),
-                project -> ChangeWriteCapabilityObservation.denied("test"), OperationalRuntime.of(OperationalLogMode.OFF));
+                project -> ChangeWriteCapabilityObservation.denied("test"), ApiTestProviders.catalog(), OperationalRuntime.of(OperationalLogMode.OFF));
     }
 }

@@ -21,6 +21,7 @@ import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.operability.StartupOwnership;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.reference.ExternalIntegrationStatus;
 import com.morpheus.application.reference.ExternalIntegrationStatusProvider;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
@@ -48,7 +49,21 @@ final class MorpheusLocalHttpServerBootstrap {
         return start(databasePath, host, port, ownRuntime());
     }
 
+    static MorpheusHttpServer start(
+            Path databasePath, String host, int port, PublishableProviderCatalog providers) {
+        return start(databasePath, host, port, ownRuntime(), providers);
+    }
+
     static MorpheusHttpServer start(Path databasePath, String host, int port, OperationalRuntime runtime) {
+        return start(databasePath, host, port, runtime, PublishableProviderCatalog.none());
+    }
+
+    static MorpheusHttpServer start(
+            Path databasePath,
+            String host,
+            int port,
+            OperationalRuntime runtime,
+            PublishableProviderCatalog providers) {
         ExternalReferenceResolverRegistry resolvers = new ExternalReferenceResolverRegistry(List.of());
         ExternalIntegrationStatusProvider disabledMinos = () -> new ExternalIntegrationStatus(
                 "MINOS", "DISABLED", false, "MINOS integration is not configured", Map.of());
@@ -56,7 +71,7 @@ final class MorpheusLocalHttpServerBootstrap {
                 databasePath,
                 host,
                 port,
-                new HttpServerIntegrations(resolvers, disabledMinos, disabledNexus(), deniedWrites()),
+                new HttpServerIntegrations(resolvers, disabledMinos, disabledNexus(), deniedWrites(), providers),
                 AccessControls.open(),
                 runtime);
     }
@@ -71,7 +86,8 @@ final class MorpheusLocalHttpServerBootstrap {
                 databasePath,
                 host,
                 port,
-                new HttpServerIntegrations(resolverRegistry, minosStatus, disabledNexus(), deniedWrites()),
+                new HttpServerIntegrations(resolverRegistry, minosStatus, disabledNexus(), deniedWrites(),
+                        PublishableProviderCatalog.none()),
                 AccessControls.open(),
                 ownRuntime());
     }
@@ -87,7 +103,26 @@ final class MorpheusLocalHttpServerBootstrap {
                 databasePath,
                 host,
                 port,
-                new HttpServerIntegrations(resolverRegistry, minosStatus, technicalContextProvider, deniedWrites()),
+                resolverRegistry,
+                minosStatus,
+                technicalContextProvider,
+                PublishableProviderCatalog.none());
+    }
+
+    static MorpheusHttpServer start(
+            Path databasePath,
+            String host,
+            int port,
+            ExternalReferenceResolverRegistry resolverRegistry,
+            ExternalIntegrationStatusProvider minosStatus,
+            TechnicalContextProvider technicalContextProvider,
+            PublishableProviderCatalog providers) {
+        return start(
+                databasePath,
+                host,
+                port,
+                new HttpServerIntegrations(resolverRegistry, minosStatus, technicalContextProvider, deniedWrites(),
+                        providers),
                 AccessControls.open(),
                 ownRuntime());
     }
@@ -100,12 +135,14 @@ final class MorpheusLocalHttpServerBootstrap {
             ExternalIntegrationStatusProvider minosStatus,
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
+            PublishableProviderCatalog providers,
             OperationalRuntime runtime) {
         return start(
                 databasePath,
                 host,
                 port,
-                new HttpServerIntegrations(resolverRegistry, minosStatus, technicalContextProvider, writeCapabilityResolver),
+                new HttpServerIntegrations(
+                        resolverRegistry, minosStatus, technicalContextProvider, writeCapabilityResolver, providers),
                 AccessControls.open(),
                 runtime);
     }
@@ -118,6 +155,7 @@ final class MorpheusLocalHttpServerBootstrap {
             ExternalIntegrationStatusProvider minosStatus,
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
+            PublishableProviderCatalog providers,
             AllowedWorkspaceRoots allowedWorkspaceRoots,
             MorpheusInternalCapability internalCapability,
             OperationalRuntime runtime) {
@@ -125,7 +163,8 @@ final class MorpheusLocalHttpServerBootstrap {
                 databasePath,
                 host,
                 port,
-                new HttpServerIntegrations(resolverRegistry, minosStatus, technicalContextProvider, writeCapabilityResolver),
+                new HttpServerIntegrations(
+                        resolverRegistry, minosStatus, technicalContextProvider, writeCapabilityResolver, providers),
                 AccessControls.remote(
                         Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots"),
                         Objects.requireNonNull(internalCapability, "internalCapability")),
@@ -144,13 +183,15 @@ final class MorpheusLocalHttpServerBootstrap {
             ExternalIntegrationStatusProvider minosStatus,
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
+            PublishableProviderCatalog providers,
             Path capabilityFile,
             OperationalRuntime runtime) {
         return start(
                 databasePath,
                 host,
                 port,
-                new HttpServerIntegrations(resolverRegistry, minosStatus, technicalContextProvider, writeCapabilityResolver),
+                new HttpServerIntegrations(
+                        resolverRegistry, minosStatus, technicalContextProvider, writeCapabilityResolver, providers),
                 AccessControls.forLocalClients(Objects.requireNonNull(capabilityFile, "capabilityFile")),
                 runtime);
     }
@@ -168,7 +209,8 @@ final class MorpheusLocalHttpServerBootstrap {
             ExternalReferenceResolverRegistry resolverRegistry,
             ExternalIntegrationStatusProvider minosStatus,
             TechnicalContextProvider technicalContextProvider,
-            ChangeWriteCapabilityResolver writeCapabilityResolver) {
+            ChangeWriteCapabilityResolver writeCapabilityResolver,
+            PublishableProviderCatalog providers) {
     }
 
     /**
@@ -208,6 +250,7 @@ final class MorpheusLocalHttpServerBootstrap {
         ExternalIntegrationStatusProvider minosStatus = integrations.minosStatus();
         TechnicalContextProvider technicalContextProvider = integrations.technicalContextProvider();
         ChangeWriteCapabilityResolver writeCapabilityResolver = integrations.writeCapabilityResolver();
+        PublishableProviderCatalog providers = integrations.providers();
         Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots = accessControls.allowedWorkspaceRoots();
         Optional<MorpheusInternalCapability> internalCapability = accessControls.internalCapability();
         Optional<Path> localCapabilityFile = accessControls.localCapabilityFile();
@@ -215,6 +258,7 @@ final class MorpheusLocalHttpServerBootstrap {
         Objects.requireNonNull(minosStatus, "minosStatus");
         Objects.requireNonNull(technicalContextProvider, "technicalContextProvider");
         Objects.requireNonNull(writeCapabilityResolver, "writeCapabilityResolver");
+        Objects.requireNonNull(providers, "providers");
         Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots");
         Objects.requireNonNull(internalCapability, "internalCapability");
         Objects.requireNonNull(localCapabilityFile, "localCapabilityFile");
@@ -249,8 +293,8 @@ final class MorpheusLocalHttpServerBootstrap {
                     databaseWork,
                     executor,
                     allowedWorkspaceRoots
-                            .map(policy -> new MorpheusApiService(databasePath, recorder, policy))
-                            .orElseGet(() -> new MorpheusApiService(databasePath, recorder)),
+                            .map(policy -> new MorpheusApiService(databasePath, recorder, policy, providers))
+                            .orElseGet(() -> new MorpheusApiService(databasePath, recorder, providers)),
                     new MorpheusExternalReferenceApiService(databasePath, recorder, resolverRegistry, minosStatus),
                     new MorpheusAugmentedContextApiService(databasePath, recorder, technicalContextProvider),
                     new MorpheusJarvisOrchestrationApiService(databasePath, recorder),

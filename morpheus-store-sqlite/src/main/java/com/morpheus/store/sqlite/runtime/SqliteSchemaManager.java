@@ -57,8 +57,9 @@ final class SqliteSchemaManager {
             new Migration(26, "portfolio-reference-order-index",
                     "/db/migration/V026__portfolio_reference_order_index.sql"),
             new Migration(27, "drop-unread-policy-audit-index",
-                    "/db/migration/V027__drop_unread_policy_audit_index.sql"));
-    static final int SUPPORTED_SCHEMA_VERSION = 27;
+                    "/db/migration/V027__drop_unread_policy_audit_index.sql"),
+            new Migration(28, "project-provider", "/db/migration/V028__project_provider.sql"));
+    static final int SUPPORTED_SCHEMA_VERSION = 28;
 
     /** The one read of the ledger, shared by the verification of an operation and that of a backup. */
     static final String LEDGER_READ = "SELECT version, name, checksum FROM schema_migrations ORDER BY version";

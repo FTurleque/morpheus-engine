@@ -4,6 +4,7 @@ import com.morpheus.application.operability.LocalOperabilityService;
 import com.morpheus.application.operability.OperationalEventSink;
 import com.morpheus.application.operability.OperationalMetrics;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
@@ -29,7 +30,7 @@ class LocalOperabilityContractTest {
         SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database);
         store.putProject(new ProjectStoreEntry(
                 ProjectSpecificationId.generate(),
-                SourceLocator.file("m19/operability")));
+                SourceLocator.file("m19/operability"), new ProviderId("openspec")));
         LocalOperabilityService service = new LocalOperabilityService(
                 store,
                 metrics,

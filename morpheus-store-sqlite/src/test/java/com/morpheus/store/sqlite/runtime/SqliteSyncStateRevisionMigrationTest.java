@@ -3,6 +3,7 @@ package com.morpheus.store.sqlite.runtime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
@@ -28,7 +29,7 @@ class SqliteSyncStateRevisionMigrationTest {
         ProjectSpecificationId project = ProjectSpecificationId.generate();
         try (var core = new SqliteSpecificationKnowledgeStore(database);
              var ignored = new SqliteSyncStateStore(database)) {
-            core.putProject(new ProjectStoreEntry(project, SourceLocator.file("workspace")));
+            core.putProject(new ProjectStoreEntry(project, SourceLocator.file("workspace"), new ProviderId("openspec")));
         }
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath());
              var statement = connection.createStatement()) {

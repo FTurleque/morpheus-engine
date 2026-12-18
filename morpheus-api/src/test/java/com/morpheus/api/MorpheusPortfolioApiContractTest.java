@@ -20,7 +20,7 @@ class MorpheusPortfolioApiContractTest {
     @Test
     void portfolioRegistryPersistsProjectScopeAndMissingIsNonDestructive() {
         Path database = temporaryDirectory.resolve("morpheus.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response created = http.postJson(server, "/portfolios", "{\"name\":\"Platform\"}");
             assertEquals(201, created.status(), created.body());
             String portfolioId = firstUuid(created.body());
@@ -48,7 +48,7 @@ class MorpheusPortfolioApiContractTest {
     @Test
     void extractedPortfolioReadRoutesPreservePaginationAndEmptyViews() {
         Path database = temporaryDirectory.resolve("reads.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response created = http.postJson(server, "/portfolios", "{\"name\":\"Platform\"}");
             String portfolioId = firstUuid(created.body());
             ProjectSpecificationId projectId = ProjectSpecificationId.generate();
@@ -77,7 +77,7 @@ class MorpheusPortfolioApiContractTest {
     @Test
     void extractedPortfolioMutationAndTraversalRoutesPreserveContracts() {
         Path database = temporaryDirectory.resolve("mutations.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String portfolioId = firstUuid(http.postJson(
                     server, "/portfolios", "{\"name\":\"Platform\"}").body());
             ProjectSpecificationId sourceProject = ProjectSpecificationId.generate();
@@ -120,7 +120,7 @@ class MorpheusPortfolioApiContractTest {
     @Test
     void extractedPortfolioRouteErrorsRemainStable() {
         Path database = temporaryDirectory.resolve("errors.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String portfolioId = firstUuid(http.postJson(
                     server, "/portfolios", "{\"name\":\"Platform\"}").body());
 
@@ -151,7 +151,7 @@ class MorpheusPortfolioApiContractTest {
     @Test
     void aProviderIdentifierCarryingALineBreakIsARequestErrorAndPersistsNothing() {
         Path database = temporaryDirectory.resolve("control-characters.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String portfolioId = firstUuid(http.postJson(
                     server, "/portfolios", "{\"name\":\"Platform\"}").body());
             ProjectSpecificationId projectId = ProjectSpecificationId.generate();
@@ -192,7 +192,7 @@ class MorpheusPortfolioApiContractTest {
     @Test
     void traversalBudgetsAreValidatedByTheSharedApplicationService() {
         Path database = temporaryDirectory.resolve("morpheus.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response created = http.postJson(server, "/portfolios", "{\"name\":\"Platform\"}");
             String portfolioId = firstUuid(created.body());
             ApiTestSupport.Response response = http.postJson(

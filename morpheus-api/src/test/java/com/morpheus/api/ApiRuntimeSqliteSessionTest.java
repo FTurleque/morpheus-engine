@@ -62,7 +62,7 @@ class ApiRuntimeSqliteSessionTest {
     @Test
     void concurrentLocalApiOperationsOpenOnePhysicalConnectionEachAndLeakNone() throws Exception {
         Path database = temp.resolve("concurrent.db");
-        MorpheusApiService api = new MorpheusApiService(database, recorder);
+        MorpheusApiService api = new MorpheusApiService(database, recorder, ApiTestProviders.catalog());
         int operations = 24;
         try (var executor = Executors.newFixedThreadPool(8)) {
             var calls = new ArrayList<Callable<Object>>();

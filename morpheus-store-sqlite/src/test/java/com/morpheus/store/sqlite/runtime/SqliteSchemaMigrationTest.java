@@ -2,6 +2,7 @@ package com.morpheus.store.sqlite.runtime;
 
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -278,7 +279,7 @@ class SqliteSchemaMigrationTest {
         Path database = tempDir.resolve("persistence.db");
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
-        ProjectStoreEntry project = new ProjectStoreEntry(projectId, new SourceLocator("file", "workspace"));
+        ProjectStoreEntry project = new ProjectStoreEntry(projectId, new SourceLocator("file", "workspace"), new ProviderId("openspec"));
         KnowledgeSnapshotMetadata snapshot = new KnowledgeSnapshotMetadata(
                 snapshotId,
                 projectId,

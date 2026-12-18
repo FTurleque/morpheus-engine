@@ -7,14 +7,14 @@ import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.ingestion.ProjectSnapshotImportResult;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.application.operability.OperationalRecorder;
-import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.application.provider.ProjectRegistration;
+import com.morpheus.application.provider.PublishableProvider;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.sync.IncrementalSyncService;
 import com.morpheus.application.sync.LocalSourceInventoryScanner;
 import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.domain.project.ProjectSpecificationId;
-import com.morpheus.domain.source.SourceLocator;
-import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
-import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
+import com.morpheus.domain.provider.ProviderId;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -37,10 +37,15 @@ public final class MorpheusProjectCli {
     private static final Set<String> COMMANDS = Set.of("projects", "sync");
 
     private final OperationalRecorder recorder;
+    private final PublishableProviderCatalog providers;
 
-    /** Every command counts what it puts on the database on {@code recorder}, the one the launcher handed. */
-    public MorpheusProjectCli(OperationalRecorder recorder) {
+    /**
+     * Every command counts what it puts on the database on {@code recorder}, the one the launcher handed, and reads a
+     * workspace through the providers of {@code providers}, which the launcher packages.
+     */
+    public MorpheusProjectCli(OperationalRecorder recorder, PublishableProviderCatalog providers) {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
+        this.providers = Objects.requireNonNull(providers, "providers");
     }
 
     public static boolean handles(String[] args) {
@@ -73,29 +78,33 @@ public final class MorpheusProjectCli {
             return switch (subcommand) {
                 case "list" -> {
                     List<ProjectView> projects = runtime.snapshots().listProjects().stream()
-                            .map(item -> new ProjectView(item.id().toString(), item.rootLocator().value()))
+                            .map(item -> new ProjectView(
+                                    item.id().toString(), item.rootLocator().value(), item.providerId().value()))
                             .toList();
                     if (run.json()) {
                         run.printJson(projects);
                     } else if (projects.isEmpty()) {
                         run.printLine("No projects registered.");
                     } else {
-                        projects.forEach(item -> run.printLine(item.projectId() + "\t" + item.workspace()));
+                        projects.forEach(item -> run.printLine(
+                                item.projectId() + "\t" + item.workspace() + "\t" + item.provider()));
                     }
                     yield CliExitCode.SUCCESS.code();
                 }
                 case "add" -> {
                     Path workspace = ProjectWorkspace.existingDirectory(options.requiredPath("workspace"));
-                    SourceLocator root = SourceLocator.file(workspace.toString());
-                    Optional<ProjectStoreEntry> existing = runtime.snapshots().findProjectByRoot(root);
-                    ProjectStoreEntry project = existing.orElseGet(() -> {
-                        ProjectStoreEntry created = new ProjectStoreEntry(ProjectSpecificationId.generate(), root);
-                        runtime.snapshots().putProject(created);
-                        return created;
-                    });
-                    ProjectView view = new ProjectView(project.id().toString(), project.rootLocator().value());
+                    ProjectRegistration.Registered registered =
+                            new ProjectRegistration(runtime.snapshots(), providers).register(workspace);
+                    RegisteredView view = new RegisteredView(
+                            registered.project().id().toString(),
+                            registered.project().rootLocator().value(),
+                            registered.project().providerId().value(),
+                            registered.otherProviders().stream().map(ProviderId::value).toList());
                     run.print(view,
-                            "projectId=" + view.projectId() + System.lineSeparator() + "workspace=" + view.workspace());
+                            "projectId=" + view.projectId() + System.lineSeparator()
+                                    + "workspace=" + view.workspace() + System.lineSeparator()
+                                    + "provider=" + view.provider() + System.lineSeparator()
+                                    + "otherProviders=" + String.join(",", view.otherProviders()));
                     yield CliExitCode.SUCCESS.code();
                 }
                 default -> throw CliFailure.usage("unknown projects subcommand: " + subcommand);
@@ -111,6 +120,7 @@ public final class MorpheusProjectCli {
         boolean force = options.flag(OPT_FORCE);
 
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            PublishableProvider provider = ProjectWorkspace.providerOf(runtime, providers, projectId);
             Path workspace = ProjectWorkspace.of(runtime, projectId);
             Instant attemptedAt = Instant.now();
             var scan = new LocalSourceInventoryScanner(recorder).scan(
@@ -118,7 +128,7 @@ public final class MorpheusProjectCli {
                     projectId,
                     revision,
                     attemptedAt,
-                    OpenSpecSpecificationProvider.SOURCE_DIRECTORIES);
+                    provider.sourceDirectories());
             IncrementalSyncService syncService = new IncrementalSyncService(runtime.syncState(), recorder);
             SyncPlan.Trigger trigger = SyncPlan.Trigger.manual().withoutIncrementalExecutor();
             if (force || runtime.snapshots().activeSnapshot(projectId).isEmpty()) {
@@ -150,7 +160,7 @@ public final class MorpheusProjectCli {
             }
 
             try {
-                var normalized = new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
+                var normalized = new ProjectContentIngestion(provider.reader()).read(
                         workspace, projectId, new PersistentEntityIdentityResolver(runtime.identities()));
                 ProjectSnapshotImportResult imported = new ObservedProjectSnapshotPublisher(
                         new ProjectSnapshotImportService(
@@ -196,7 +206,9 @@ public final class MorpheusProjectCli {
         run.print(view, String.join(System.lineSeparator(), lines));
     }
 
-    private record ProjectView(String projectId, String workspace) {}
+    private record ProjectView(String projectId, String workspace, String provider) {}
+    private record RegisteredView(
+            String projectId, String workspace, String provider, List<String> otherProviders) {}
     private record SyncView(
             String projectId,
             String snapshotId,

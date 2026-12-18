@@ -2,6 +2,7 @@ package com.morpheus.store.memory;
 
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.version.SpecificationVersion;
@@ -21,7 +22,7 @@ class MemorySpecificationVersionSequenceTest {
     void durableSequencesAdvanceAcrossStoredAttemptsAndRejectDuplicates() {
         MemorySpecificationKnowledgeStore store = new MemorySpecificationKnowledgeStore();
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
-        store.putProject(new ProjectStoreEntry(projectId, new SourceLocator("file", "workspace")));
+        store.putProject(new ProjectStoreEntry(projectId, new SourceLocator("file", "workspace"), new ProviderId("openspec")));
 
         assertEquals(1L, store.nextSpecificationVersionSequence(projectId));
 

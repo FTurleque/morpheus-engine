@@ -96,7 +96,7 @@ class M19TraceabilityPerformanceGate {
 
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var traceability = new SqliteTraceabilityStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/trace-large")));
+            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/trace-large"), new ProviderId("openspec")));
             snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                     snapshotId,
                     projectId,
@@ -233,7 +233,7 @@ class M19TraceabilityPerformanceGate {
              var requirementStore = new SqliteVersionedRequirementStore(database);
              var content = new SqliteSnapshotBusinessContentStore(database);
              var traceability = new SqliteTraceabilityStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/change-analysis")));
+            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/change-analysis"), new ProviderId("openspec")));
             snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                     snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.READY,
                     Optional.of("revision-analysis"), T0));

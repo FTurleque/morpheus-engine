@@ -111,6 +111,8 @@ final class PublishedDatabaseUpgrade {
         try (var core = new SqliteSpecificationKnowledgeStore(database)) {
             assertEquals(history.project, core.findProject(history.project).orElseThrow().id(),
                     "SqliteSpecificationKnowledgeStore.findProject lost the project identity");
+            assertEquals(new ProviderId("openspec"), core.findProject(history.project).orElseThrow().providerId(),
+                    "a project registered before its provider was recorded must read back with the OpenSpec provider");
             assertEquals(history.snapshotsInOrder.size(), core.listSnapshots(history.project).size(),
                     "SqliteSpecificationKnowledgeStore.listSnapshots lost a snapshot");
             var active = core.activeSnapshot(history.project).orElseThrow();

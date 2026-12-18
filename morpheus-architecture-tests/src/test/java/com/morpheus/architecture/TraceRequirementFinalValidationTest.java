@@ -222,7 +222,7 @@ class TraceRequirementFinalValidationTest {
             TraceabilityStore traceability,
             ExternalReferenceStore references,
             Fixture fixture) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-final-m4")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-final-m4"), new ProviderId("openspec")));
 
         snapshots.putSnapshot(readySnapshot(
                 fixture.retiredSnapshotId(), fixture.projectId(), Optional.empty(), "revision-1", T0));

@@ -184,7 +184,7 @@ class ChangeOrchestrationStateCostTest {
                 new ProviderId("prf-21-test"), Optional.of("1"), SourceLocator.file("specs/core.md"),
                 Optional.of("PRF-21"), Optional.of("revision-1"), evidenceId);
 
-        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-prf-21")));
+        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-prf-21"), new ProviderId("openspec")));
         core.putSpecificationVersion(new SpecificationVersion(
                 versionId, projectId, Optional.of(1L), Optional.of("provider-v1"), Optional.of("revision-1"), T0,
                 Optional.empty()));

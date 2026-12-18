@@ -18,7 +18,7 @@ for the same registration.
 - **GIVEN** a workspace that only the Structured Markdown provider supports
 - **WHEN** it is registered through `projects add` or `POST /api/v1/projects`
 - **THEN** the registration succeeds and returns the project identifier
-- **AND** the project read back from the store carries the provider `markdown`
+- **AND** the project read back from the store carries the provider `structured-markdown`
 
 #### Scenario: The two stores agree
 - **GIVEN** the same registration applied to the memory store and to the SQLite store
@@ -53,7 +53,7 @@ response, and MUST NOT choose by the order of provider identifiers.
 - **GIVEN** a workspace that both the OpenSpec and the Structured Markdown providers support, OpenSpec being declared
   with the higher priority
 - **WHEN** it is registered
-- **THEN** the response reports the provider `openspec` as retained and `markdown` as another supporting provider
+- **THEN** the response reports the provider `openspec` as retained and `structured-markdown` as another supporting provider
 - **AND** the project is persisted with the provider `openspec`
 
 #### Scenario: Two supporting providers with the same declared priority

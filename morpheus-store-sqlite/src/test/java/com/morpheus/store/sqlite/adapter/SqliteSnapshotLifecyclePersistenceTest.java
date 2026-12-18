@@ -1,6 +1,7 @@
 package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -27,7 +28,7 @@ class SqliteSnapshotLifecyclePersistenceTest {
         KnowledgeSnapshotId secondId = KnowledgeSnapshotId.generate();
 
         try (var store = new SqliteSpecificationKnowledgeStore(database)) {
-            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
 
             KnowledgeSnapshotMetadata first = new KnowledgeSnapshotMetadata(
                     firstId,

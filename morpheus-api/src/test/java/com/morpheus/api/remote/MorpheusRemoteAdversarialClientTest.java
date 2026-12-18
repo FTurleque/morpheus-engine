@@ -1,5 +1,6 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.AllowedWorkspaceRoots;
 import com.morpheus.api.ApiRuntime;
 import com.morpheus.api.BoundedWait;
@@ -13,6 +14,7 @@ import com.morpheus.application.reference.ExternalIntegrationStatus;
 import com.morpheus.application.reference.ExternalIntegrationStatusProvider;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 import org.junit.jupiter.api.AfterAll;
@@ -118,7 +120,7 @@ class MorpheusRemoteAdversarialClientTest {
                 new ExternalReferenceResolverRegistry(List.of()),
                 minos,
                 new DisabledTechnicalContextProvider("NEXUS", "adversarial"),
-                project -> ChangeWriteCapabilityObservation.denied("adversarial"), OperationalRuntime.of(OperationalLogMode.OFF));
+                project -> ChangeWriteCapabilityObservation.denied("adversarial"), ApiTestProviders.catalog(), OperationalRuntime.of(OperationalLogMode.OFF));
         base = URI.create("https://127.0.0.1:" + server.port() + "/api/v1");
     }
 
@@ -252,7 +254,7 @@ class MorpheusRemoteAdversarialClientTest {
             for (int index = 0; index < SEEDED_PROJECTS; index++) {
                 runtime.snapshots().putProject(new ProjectStoreEntry(
                         ProjectSpecificationId.generate(),
-                        SourceLocator.file("seeded/" + index + "-" + longWorkspaceName)));
+                        SourceLocator.file("seeded/" + index + "-" + longWorkspaceName), new ProviderId("openspec")));
             }
         }
     }

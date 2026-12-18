@@ -202,6 +202,8 @@ class ReleasedSchemaUpgradeTest {
         try (var core = new SqliteSpecificationKnowledgeStore(database)) {
             assertEquals(fixture.project, core.findProject(fixture.project).orElseThrow().id(),
                     "SqliteSpecificationKnowledgeStore.findProject lost the project identity");
+            assertEquals(new ProviderId("openspec"), core.findProject(fixture.project).orElseThrow().providerId(),
+                    "a project registered before its provider was recorded must read back with the OpenSpec provider");
             assertEquals(2, core.listSnapshots(fixture.project).size(),
                     "SqliteSpecificationKnowledgeStore.listSnapshots lost a snapshot");
             var active = core.activeSnapshot(fixture.project).orElseThrow();

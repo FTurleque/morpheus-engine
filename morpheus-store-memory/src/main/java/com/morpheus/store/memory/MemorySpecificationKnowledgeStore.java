@@ -46,7 +46,7 @@ public final class MemorySpecificationKnowledgeStore
     public synchronized void putProject(ProjectStoreEntry project) {
         ProjectStoreEntry existing = projects.get(project.id());
         if (existing != null) {
-            if (!existing.equals(project)) {
+            if (!existing.rootLocator().equals(project.rootLocator())) {
                 throw new KnowledgeStoreException("project identity collision: " + project.id());
             }
             return;

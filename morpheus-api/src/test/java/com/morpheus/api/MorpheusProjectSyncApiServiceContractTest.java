@@ -27,11 +27,11 @@ class MorpheusProjectSyncApiServiceContractTest {
     void preservesSyncStatusValidationAndWorkspaceConfinement() throws Exception {
         Path database = tempDirectory.resolve("sync-service.db");
         Path fixture = RepositoryRoot.fixture("openspec-basic");
-        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty());
+        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
         MorpheusProjectRegistryApiService.RegistrationResult registration = registry.registerProject(fixture.toString());
         String projectId = ((Map<?, ?>) registration.project()).get("projectId").toString();
 
-        MorpheusProjectSyncApiService service = new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty());
+        MorpheusProjectSyncApiService service = new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
         Map<?, ?> sync = (Map<?, ?>) service.sync(projectId, Optional.of("  sync-service-r1  "));
         assertEquals(projectId, sync.get("projectId"));
         assertEquals("FULL_REBUILD", sync.get("mode"));
@@ -62,7 +62,7 @@ class MorpheusProjectSyncApiServiceContractTest {
         MorpheusProjectSyncApiService confined = new MorpheusProjectSyncApiService(
                 database,
                 OperationalRecorder.noop(),
-                Optional.of(AllowedWorkspaceRoots.of(List.of(allowed))));
+                Optional.of(AllowedWorkspaceRoots.of(List.of(allowed))), ApiTestProviders.catalog());
         IllegalArgumentException denied = assertThrows(
                 IllegalArgumentException.class,
                 () -> confined.sync(projectId, Optional.empty()));
@@ -77,13 +77,15 @@ class MorpheusProjectSyncApiServiceContractTest {
     @Test
     void aVanishedWorkspaceIsReportedByProjectIdRatherThanByPathname() throws Exception {
         Path database = tempDirectory.resolve("vanished.db");
-        Path workspace = Files.createDirectory(tempDirectory.resolve("vanishing-workspace"));
-        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty());
+        Path workspace = ApiTestProviders.openSpecWorkspace(Files.createDirectory(tempDirectory.resolve("vanishing-workspace")));
+        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
         String projectId = ((Map<?, ?>) registry.registerProject(workspace.toString()).project())
                 .get("projectId").toString();
+        Files.delete(workspace.resolve("openspec/config.yaml"));
+        Files.delete(workspace.resolve("openspec"));
         Files.delete(workspace);
 
-        MorpheusProjectSyncApiService service = new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty());
+        MorpheusProjectSyncApiService service = new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
         ApiFailure conflict = assertThrows(ApiFailure.class, () -> service.sync(projectId, Optional.empty()));
 
         assertEquals(409, conflict.status());

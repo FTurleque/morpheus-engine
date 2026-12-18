@@ -1,10 +1,15 @@
 package com.morpheus.api;
 
 import com.morpheus.api.transport.ApiFailure;
+import com.morpheus.api.transport.BoundaryFailureMessage;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.provider.ProjectRegistration;
+import com.morpheus.application.provider.ProviderRegistrationRefusedException;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.security.ServerLocationDisclosure;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.source.SourceLocator;
 
 import java.lang.Object;
@@ -26,11 +31,17 @@ public final class MorpheusProjectRegistryApiService {
     private final Path databasePath;
     private final OperationalRecorder recorder;
     private final Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots;
+    private final PublishableProviderCatalog providers;
 
-    MorpheusProjectRegistryApiService(Path databasePath, OperationalRecorder recorder, Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots) {
+    MorpheusProjectRegistryApiService(
+            Path databasePath,
+            OperationalRecorder recorder,
+            Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots,
+            PublishableProviderCatalog providers) {
         this.databasePath = Objects.requireNonNull(databasePath, "databasePath").toAbsolutePath().normalize();
         this.recorder = Objects.requireNonNull(recorder, "recorder");
         this.allowedWorkspaceRoots = Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots");
+        this.providers = Objects.requireNonNull(providers, "providers");
     }
 
     public List<Map<String, Object>> listProjects() {
@@ -45,15 +56,16 @@ public final class MorpheusProjectRegistryApiService {
         Path path = allowedWorkspaceRoots
                 .map(policy -> policy.requireAllowedDirectory(workspace))
                 .orElseGet(() -> existingDirectory(workspace));
-        SourceLocator root = SourceLocator.file(path.toString());
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            Optional<ProjectStoreEntry> existing = runtime.snapshots().findProjectByRoot(root);
-            ProjectStoreEntry entry = existing.orElseGet(() -> {
-                ProjectStoreEntry created = new ProjectStoreEntry(ProjectSpecificationId.generate(), root);
-                runtime.snapshots().putProject(created);
-                return created;
-            });
-            return new RegistrationResult(project(runtime, entry), existing.isEmpty());
+            ProjectRegistration.Registered registered;
+            try {
+                registered = new ProjectRegistration(runtime.snapshots(), providers).register(path);
+            } catch (ProviderRegistrationRefusedException refused) {
+                throw ApiFailure.badRequest(BoundaryFailureMessage.safe(refused));
+            }
+            Map<String, Object> view = new LinkedHashMap<>(project(runtime, registered.project()));
+            view.put("otherProviders", registered.otherProviders().stream().map(ProviderId::value).toList());
+            return new RegistrationResult(Collections.unmodifiableMap(view), registered.created());
         }
     }
 
@@ -79,6 +91,7 @@ public final class MorpheusProjectRegistryApiService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("projectId", entry.id().toString());
         result.put("workspaceName", workspaceName(entry.rootLocator()));
+        result.put("provider", entry.providerId().value());
         result.put(
                 "activeSnapshotId",
                 runtime.snapshots().activeSnapshot(entry.id()).map(snapshot -> snapshot.id().toString()).orElse("none"));

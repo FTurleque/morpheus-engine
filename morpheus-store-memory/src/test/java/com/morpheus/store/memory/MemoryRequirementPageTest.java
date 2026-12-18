@@ -43,7 +43,7 @@ class MemoryRequirementPageTest {
     @Test
     void theStorePagesTheCurrentVersionsThatMatchInTheDeclaredOrder() {
         MemorySpecificationKnowledgeStore store = new MemorySpecificationKnowledgeStore();
-        store.putProject(new ProjectStoreEntry(PROJECT, SourceLocator.file("workspace-page")));
+        store.putProject(new ProjectStoreEntry(PROJECT, SourceLocator.file("workspace-page"), new ProviderId("openspec")));
         store.putSpecificationVersion(new SpecificationVersion(VERSION, PROJECT, Optional.of(1L),
                 Optional.of("provider-v1"), Optional.of("revision-1"), T0, Optional.empty()));
         store.putSnapshot(new KnowledgeSnapshotMetadata(SNAPSHOT, PROJECT, Optional.empty(),

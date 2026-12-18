@@ -65,7 +65,7 @@ class ControlledLifecycleMutationRejectionContractTest {
         MemorySpecificationKnowledgeStore core = new MemorySpecificationKnowledgeStore();
         MemorySnapshotBusinessContentStore content = new MemorySnapshotBusinessContentStore(core, core);
         MemoryTraceabilityStore traceability = new MemoryTraceabilityStore(core);
-        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-m17-rejected")));
+        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-m17-rejected"), new ProviderId("openspec")));
         core.putSpecificationVersion(new SpecificationVersion(
                 versionId, projectId, Optional.of(1L), Optional.of("fixture"), Optional.empty(), T0, Optional.empty()));
         core.putSnapshot(new KnowledgeSnapshotMetadata(

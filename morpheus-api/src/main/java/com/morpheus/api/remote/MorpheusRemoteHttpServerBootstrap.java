@@ -9,6 +9,7 @@ import com.morpheus.application.files.SafeWorkspaceFileResolver;
 import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityResolver;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.operability.StartupOwnership;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.reference.ExternalIntegrationStatusProvider;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.application.files.LocalWritePermissionHardener;
@@ -56,6 +57,7 @@ final class MorpheusRemoteHttpServerBootstrap {
             ExternalIntegrationStatusProvider minosStatus,
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
+            PublishableProviderCatalog providers,
             OperationalRuntime operational) {
         Objects.requireNonNull(databasePath, "databasePath");
         Objects.requireNonNull(operational, "operational");
@@ -66,6 +68,7 @@ final class MorpheusRemoteHttpServerBootstrap {
         Objects.requireNonNull(minosStatus, "minosStatus");
         Objects.requireNonNull(technicalContextProvider, "technicalContextProvider");
         Objects.requireNonNull(writeCapabilityResolver, "writeCapabilityResolver");
+        Objects.requireNonNull(providers, "providers");
         String normalizedHost = requireHost(host);
         requireServingLimits(port, maxConcurrentRequests, keyStorePassword);
 
@@ -88,6 +91,7 @@ final class MorpheusRemoteHttpServerBootstrap {
                     minosStatus,
                     technicalContextProvider,
                     writeCapabilityResolver,
+                    providers,
                     allowedWorkspaceRoots,
                     internalCapability,
                     operational), MorpheusHttpServer::close);

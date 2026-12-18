@@ -2,6 +2,7 @@ package com.morpheus.architecture.m19;
 
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.sync.IncrementalSyncService;
 import com.morpheus.application.sync.LocalSourceInventoryScanner;
 import com.morpheus.application.sync.SyncPlan;
@@ -49,7 +50,7 @@ class M19PerformanceGate {
         ProjectSpecificationId projectId = new ProjectSpecificationId(
                 M19LargeFixtureSupport.deterministicIdentity(19, 1));
         var projectStore = new MemorySpecificationKnowledgeStore();
-        projectStore.putProject(new ProjectStoreEntry(projectId, SourceLocator.file(workspace.toString())));
+        projectStore.putProject(new ProjectStoreEntry(projectId, SourceLocator.file(workspace.toString()), new ProviderId("openspec")));
         var syncStore = new MemorySyncStateStore(projectStore);
         var syncService = new IncrementalSyncService(syncStore, OperationalRecorder.noop());
         var scanner = new LocalSourceInventoryScanner(OperationalRecorder.noop());

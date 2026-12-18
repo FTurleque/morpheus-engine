@@ -1,5 +1,6 @@
 package com.morpheus.api.routes.owncontext;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.local.MorpheusHttpServer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -87,7 +88,7 @@ class ExtensionRoutesFailureDisclosureTest {
     @Test
     void aStorageFailureUnderEachFamilyNamesNoLocation() throws Exception {
         Path database = temporaryDirectory.resolve("unreadable.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0);
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newHttpClient()) {
             Files.write(database, "this is not a SQLite database, and every store opened on it fails".repeat(64)
                     .getBytes(StandardCharsets.UTF_8));
@@ -125,7 +126,7 @@ class ExtensionRoutesFailureDisclosureTest {
 
     private HttpResponse<String> post(String route, String body) throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("disclosure.db"), "127.0.0.1", 0);
+                temporaryDirectory.resolve("disclosure.db"), "127.0.0.1", 0, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newHttpClient()) {
             return client.send(HttpRequest.newBuilder(URI.create(server.baseUri() + route))
                             .header("Content-Type", JSON)

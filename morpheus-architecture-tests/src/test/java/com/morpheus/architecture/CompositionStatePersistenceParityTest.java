@@ -100,7 +100,7 @@ class CompositionStatePersistenceParityTest {
     }
 
     private void seed(SpecificationKnowledgeStore snapshots) {
-        snapshots.putProject(new ProjectStoreEntry(project, SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(project, SourceLocator.file("workspace"), new ProviderId("openspec")));
         snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                 stored, project, Optional.empty(), KnowledgeSnapshotState.BUILDING, Optional.of("revision"),
                 Instant.parse("2026-12-16T09:00:00Z")));

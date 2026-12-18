@@ -46,7 +46,7 @@ class SchedulerAvailabilityUnderSqliteWaitTest {
         int processors = Runtime.getRuntime().availableProcessors();
         int waitingReads = 4 * processors;
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0);
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             assertEquals(200, get(client, server, "/api/v1/projects").statusCode(), "the database is ready");
             assertEquals(200, get(client, server, "/api/v1/health").statusCode());

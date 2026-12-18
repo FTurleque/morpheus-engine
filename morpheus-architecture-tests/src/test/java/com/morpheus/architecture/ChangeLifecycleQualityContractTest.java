@@ -357,7 +357,7 @@ class ChangeLifecycleQualityContractTest {
             SnapshotBusinessContentStore content,
             TraceabilityStore traceability,
             Fixture fixture) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m6-s3")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m6-s3"), new ProviderId("openspec")));
 
         versions.putSpecificationVersion(specificationVersion(
                 fixture.retiredVersionId(), fixture.projectId(), 1L, Optional.empty()));

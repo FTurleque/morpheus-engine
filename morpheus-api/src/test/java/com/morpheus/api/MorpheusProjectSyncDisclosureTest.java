@@ -44,7 +44,7 @@ class MorpheusProjectSyncDisclosureTest {
         Files.setPosixFilePermissions(unreadable, PosixFilePermissions.fromString("---------"));
 
         Path database = tempDirectory.resolve("morpheus.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response created = http.postJson(
                     server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
             assertEquals(201, created.status(), created.body());

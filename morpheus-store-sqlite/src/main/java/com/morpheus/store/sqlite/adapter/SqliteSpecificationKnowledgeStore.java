@@ -5,6 +5,7 @@ import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.SnapshotConflictException;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -55,7 +56,7 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
         try {
             Optional<ProjectStoreEntry> existing = findProjectInternal(project.id());
             if (existing.isPresent()) {
-                if (!existing.orElseThrow().equals(project)) {
+                if (!existing.orElseThrow().rootLocator().equals(project.rootLocator())) {
                     throw new KnowledgeStoreException("project identity collision: " + project.id());
                 }
                 return;
@@ -68,10 +69,11 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
             }
 
             try (PreparedStatement statement = connection.prepareStatement(
-                    "INSERT INTO projects(id, root_scheme, root_value) VALUES (?, ?, ?)")) {
+                    "INSERT INTO projects(id, root_scheme, root_value, provider_id) VALUES (?, ?, ?, ?)")) {
                 statement.setString(1, project.id().toString());
                 statement.setString(2, project.rootLocator().scheme());
                 statement.setString(3, project.rootLocator().value());
+                statement.setString(4, project.providerId().value());
                 statement.executeUpdate();
             }
         } catch (SQLException exception) {
@@ -104,7 +106,7 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
     public List<ProjectStoreEntry> listProjects() {
         ensureOpen();
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT id, root_scheme, root_value FROM projects ORDER BY id");
+                "SELECT id, root_scheme, root_value, provider_id FROM projects ORDER BY id");
              ResultSet result = statement.executeQuery()) {
             List<ProjectStoreEntry> projects = new ArrayList<>();
             while (result.next()) {
@@ -314,7 +316,7 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
 
     private Optional<ProjectStoreEntry> findProjectInternal(ProjectSpecificationId projectId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT id, root_scheme, root_value FROM projects WHERE id = ?")) {
+                "SELECT id, root_scheme, root_value, provider_id FROM projects WHERE id = ?")) {
             statement.setString(1, projectId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 return result.next() ? Optional.of(mapProject(result)) : Optional.empty();
@@ -324,7 +326,7 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
 
     private Optional<ProjectStoreEntry> findProjectByRootInternal(SourceLocator rootLocator) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT id, root_scheme, root_value FROM projects WHERE root_scheme = ? AND root_value = ?")) {
+                "SELECT id, root_scheme, root_value, provider_id FROM projects WHERE root_scheme = ? AND root_value = ?")) {
             statement.setString(1, rootLocator.scheme());
             statement.setString(2, rootLocator.value());
             try (ResultSet result = statement.executeQuery()) {
@@ -336,7 +338,8 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
     private ProjectStoreEntry mapProject(ResultSet result) throws SQLException {
         return new ProjectStoreEntry(
                 ProjectSpecificationId.parse(result.getString("id")),
-                new SourceLocator(result.getString("root_scheme"), result.getString("root_value")));
+                new SourceLocator(result.getString("root_scheme"), result.getString("root_value")),
+                new ProviderId(result.getString("provider_id")));
     }
 
     private Optional<KnowledgeSnapshotMetadata> findSnapshotInternal(KnowledgeSnapshotId snapshotId) throws SQLException {

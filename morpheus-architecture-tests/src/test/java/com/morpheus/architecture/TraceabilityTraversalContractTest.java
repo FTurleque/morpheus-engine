@@ -1,6 +1,7 @@
 package com.morpheus.architecture;
 
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.traceability.TraceabilityPath;
@@ -295,7 +296,7 @@ class TraceabilityTraversalContractTest {
             SpecificationKnowledgeStore snapshots,
             ProjectSpecificationId projectId,
             KnowledgeSnapshotId snapshotId) {
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
         snapshots.putSnapshot(snapshot(snapshotId, projectId, "revision-1"));
     }
 
@@ -304,7 +305,7 @@ class TraceabilityTraversalContractTest {
             ProjectSpecificationId projectId,
             KnowledgeSnapshotId first,
             KnowledgeSnapshotId second) {
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
         snapshots.putSnapshot(snapshot(first, projectId, "revision-1"));
         snapshots.putSnapshot(snapshot(second, projectId, "revision-2"));
     }

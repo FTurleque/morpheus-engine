@@ -3,6 +3,7 @@ package com.morpheus.store.memory;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.sync.ProjectSyncState;
 import com.morpheus.application.sync.SourceArchivePage;
 import com.morpheus.application.sync.SourceArchiveRecord;
@@ -47,7 +48,7 @@ class MemorySyncStateStoreTest {
         projects = new MemorySpecificationKnowledgeStore();
         store = new MemorySyncStateStore(projects);
         projectId = ProjectSpecificationId.generate();
-        projects.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        projects.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.sync.SourceArchivePage;
 import com.morpheus.application.sync.SourceArchiveRecord;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -49,7 +50,7 @@ class SqliteSourceArchiveOrderKeyMigrationTest {
         Path database = tempDir.resolve("v22-upgrade.db");
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         try (var core = new SqliteSpecificationKnowledgeStore(database)) {
-            core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+            core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         }
         String url = "jdbc:sqlite:" + database.toAbsolutePath();
         try (Connection connection = DriverManager.getConnection(url);

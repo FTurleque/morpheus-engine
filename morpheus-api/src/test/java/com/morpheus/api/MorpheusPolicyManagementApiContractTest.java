@@ -30,7 +30,7 @@ class MorpheusPolicyManagementApiContractTest {
     @Test
     void activationRevisionIsDiscoverableAndOverrideCanBeRemovedWithAudit() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("management.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("management.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             URI packs = URI.create(server.baseUri() + "/policy-packs");
             HttpResponse<String> created = postJson(packs, """
                     {"name":"Governance","rules":[

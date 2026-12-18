@@ -143,7 +143,7 @@ class SqliteRequirementVersionRefusalTest {
     private ProjectSpecificationId project(Path database) {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         try (SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
-            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
         }
         return projectId;
     }

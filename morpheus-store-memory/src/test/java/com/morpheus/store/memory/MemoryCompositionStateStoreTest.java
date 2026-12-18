@@ -84,7 +84,7 @@ class MemoryCompositionStateStoreTest {
     private static MemoryCompositionStateStore storeHolding(KnowledgeSnapshotId... snapshotIds) {
         MemorySpecificationKnowledgeStore snapshots = new MemorySpecificationKnowledgeStore();
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         for (KnowledgeSnapshotId snapshotId : snapshotIds) {
             snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                     snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.BUILDING,

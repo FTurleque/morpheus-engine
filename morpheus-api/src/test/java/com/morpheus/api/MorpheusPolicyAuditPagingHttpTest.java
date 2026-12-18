@@ -35,7 +35,7 @@ class MorpheusPolicyAuditPagingHttpTest {
     @Test
     void theAuditIsAPageThatSaysHowManyRecordsFollow() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("audit-page.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("audit-page.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             URI packs = URI.create(server.baseUri() + "/policy-packs");
             String packId = uuids(send("POST", packs, createBody("Governance")).body()).getFirst();
             for (int revision = 1; revision <= 4; revision++) {
@@ -67,7 +67,7 @@ class MorpheusPolicyAuditPagingHttpTest {
     @Test
     void aPageOutsideTheBoundsAnUnknownParameterAndAnUnknownPackAreRefused() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("audit-refusals.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("audit-refusals.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             URI packs = URI.create(server.baseUri() + "/policy-packs");
             String packId = uuids(send("POST", packs, createBody("Governance")).body()).getFirst();
             URI audit = URI.create(packs + "/" + packId + "/audit");

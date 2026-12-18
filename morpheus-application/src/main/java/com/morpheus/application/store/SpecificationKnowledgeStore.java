@@ -11,6 +11,10 @@ import java.util.Optional;
 
 /** Technology-neutral storage port for projects and knowledge snapshot lifecycle metadata. */
 public interface SpecificationKnowledgeStore {
+    /**
+     * Stores a project. A project already stored under the same identity and root is left as it is, with the provider
+     * it was registered with; another root for the same identity, or another identity for the same root, is refused.
+     */
     void putProject(ProjectStoreEntry project);
 
     Optional<ProjectStoreEntry> findProject(ProjectSpecificationId projectId);

@@ -2,6 +2,7 @@ package com.morpheus.architecture;
 
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.domain.evidence.EvidenceId;
@@ -132,7 +133,7 @@ class TraceabilityLinkReadParityTest {
     }
 
     private void seed(SpecificationKnowledgeStore snapshots) {
-        snapshots.putProject(new ProjectStoreEntry(project, SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(project, SourceLocator.file("workspace"), new ProviderId("openspec")));
         snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                 first, project, Optional.empty(), KnowledgeSnapshotState.BUILDING, Optional.of("revision"), OBSERVED));
         snapshots.putSnapshot(new KnowledgeSnapshotMetadata(

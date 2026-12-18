@@ -6,6 +6,7 @@ import com.morpheus.application.snapshot.SnapshotLifecycleService;
 import com.morpheus.application.snapshot.SnapshotRecoveryPolicy;
 import com.morpheus.application.snapshot.SnapshotRecoveryService;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -30,8 +31,8 @@ class RuntimeSnapshotRecoveryContractTest {
                 M19LargeFixtureSupport.deterministicIdentity(1960, 1));
         ProjectSpecificationId projectB = new ProjectSpecificationId(
                 M19LargeFixtureSupport.deterministicIdentity(1960, 2));
-        store.putProject(new ProjectStoreEntry(projectB, SourceLocator.file("m19/recovery-b")));
-        store.putProject(new ProjectStoreEntry(projectA, SourceLocator.file("m19/recovery-a")));
+        store.putProject(new ProjectStoreEntry(projectB, SourceLocator.file("m19/recovery-b"), new ProviderId("openspec")));
+        store.putProject(new ProjectStoreEntry(projectA, SourceLocator.file("m19/recovery-a"), new ProviderId("openspec")));
 
         Instant now = Instant.parse("2026-07-26T21:00:00Z");
         KnowledgeSnapshotMetadata staleA = building(projectA, now.minus(Duration.ofMinutes(30)));
@@ -62,7 +63,7 @@ class RuntimeSnapshotRecoveryContractTest {
         MemorySpecificationKnowledgeStore store = new MemorySpecificationKnowledgeStore();
         ProjectSpecificationId project = new ProjectSpecificationId(
                 M19LargeFixtureSupport.deterministicIdentity(1960, 3));
-        store.putProject(new ProjectStoreEntry(project, SourceLocator.file("m19/recovery-published")));
+        store.putProject(new ProjectStoreEntry(project, SourceLocator.file("m19/recovery-published"), new ProviderId("openspec")));
         Instant now = Instant.parse("2026-07-26T21:00:00Z");
         SnapshotLifecycleService lifecycle = new SnapshotLifecycleService(store);
         KnowledgeSnapshotMetadata retired = published(lifecycle, store, project, Optional.empty(), now.minus(Duration.ofHours(3)));

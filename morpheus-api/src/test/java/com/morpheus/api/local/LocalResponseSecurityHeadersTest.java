@@ -1,5 +1,6 @@
 package com.morpheus.api.local;
 
+import com.morpheus.api.ApiTestProviders;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -39,7 +40,7 @@ class LocalResponseSecurityHeadersTest {
     @Test
     void aSuccessAnErrorAndARefusedOriginCarryTheSameSecurityHeaders() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("headers.db"), "127.0.0.1", 0);
+                temporaryDirectory.resolve("headers.db"), "127.0.0.1", 0, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newHttpClient()) {
             String base = server.baseUri().toString();
             Map<String, HttpResponse<String>> responses = new LinkedHashMap<>();

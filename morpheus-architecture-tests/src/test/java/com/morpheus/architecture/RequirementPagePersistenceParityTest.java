@@ -157,7 +157,7 @@ class RequirementPagePersistenceParityTest {
     }
 
     private static void seed(SpecificationKnowledgeStore snapshots, VersionedRequirementStore requirements) {
-        snapshots.putProject(new ProjectStoreEntry(PROJECT, SourceLocator.file("workspace-parity")));
+        snapshots.putProject(new ProjectStoreEntry(PROJECT, SourceLocator.file("workspace-parity"), new ProviderId("openspec")));
         requirements.putSpecificationVersion(new SpecificationVersion(VERSION, PROJECT, Optional.of(1L),
                 Optional.of("provider-v1"), Optional.of("revision-1"), T0, Optional.empty()));
         snapshots.putSnapshot(new KnowledgeSnapshotMetadata(SNAPSHOT, PROJECT, Optional.empty(),

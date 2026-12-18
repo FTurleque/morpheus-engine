@@ -28,7 +28,7 @@ class MorpheusConstraintSemanticsApiContractTest {
         Path database = tempDirectory.resolve("m16-constraint-api.db");
         Seed seed = seed(database);
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response state = http.get(
                     server,
                     "/projects/" + seed.projectId() + "/changes/" + seed.changeId()

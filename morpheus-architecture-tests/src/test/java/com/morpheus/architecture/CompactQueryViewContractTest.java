@@ -399,7 +399,7 @@ class CompactQueryViewContractTest {
             KnowledgeSnapshotId snapshotId,
             SpecificationVersionId versionId,
             SnapshotBusinessContent content) {
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-compact")));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-compact"), new ProviderId("openspec")));
         KnowledgeSnapshotMetadata ready = new KnowledgeSnapshotMetadata(
                 snapshotId,
                 projectId,

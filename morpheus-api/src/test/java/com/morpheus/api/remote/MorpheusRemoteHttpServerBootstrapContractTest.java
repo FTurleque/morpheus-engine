@@ -1,5 +1,6 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.AllowedWorkspaceRoots;
 import com.morpheus.application.context.DisabledTechnicalContextProvider;
 import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityObservation;
@@ -67,7 +68,7 @@ class MorpheusRemoteHttpServerBootstrapContractTest {
                 new ExternalReferenceResolverRegistry(List.of()),
                 () -> new ExternalIntegrationStatus("MINOS", "DISABLED", false, "test", Map.of()),
                 new DisabledTechnicalContextProvider("NEXUS", "test"),
-                project -> ChangeWriteCapabilityObservation.denied("test"), OperationalRuntime.of(OperationalLogMode.OFF));
+                project -> ChangeWriteCapabilityObservation.denied("test"), ApiTestProviders.catalog(), OperationalRuntime.of(OperationalLogMode.OFF));
     }
 
     private void assertMessage(String expected, org.junit.jupiter.api.function.Executable executable) {

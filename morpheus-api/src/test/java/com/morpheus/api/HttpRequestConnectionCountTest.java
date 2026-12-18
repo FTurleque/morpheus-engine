@@ -49,7 +49,7 @@ class HttpRequestConnectionCountTest {
     private void assertOneConnection(String route) throws Exception {
         OperationalRuntime observed = OperationalRuntime.of(OperationalLogMode.OFF);
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("morpheus.db"), "127.0.0.1", 0, observed);
+                temporaryDirectory.resolve("morpheus.db"), "127.0.0.1", 0, observed, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newHttpClient()) {
             URI uri = URI.create(server.baseUri() + route);
             assertEquals(200, get(client, uri));

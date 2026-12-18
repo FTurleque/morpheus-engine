@@ -1,5 +1,6 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.AllowedWorkspaceRoots;
 import com.morpheus.application.context.DisabledTechnicalContextProvider;
 import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityObservation;
@@ -145,6 +146,7 @@ class RemoteSchedulerAvailabilityUnderSqliteWaitTest {
                 minos,
                 new DisabledTechnicalContextProvider("NEXUS", "availability"),
                 project -> ChangeWriteCapabilityObservation.denied("availability"),
+                ApiTestProviders.catalog(),
                 OperationalRuntime.of(OperationalLogMode.OFF));
     }
 }

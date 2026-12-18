@@ -19,7 +19,7 @@ class MorpheusProjectRootHttpRoutesContractTest {
     @Test
     void preservesProjectCollectionAndDetailMethodQueryBodyAndStatusContracts() {
         Path database = tempDirectory.resolve("project-root-routes.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response collectionQueryBeforeMethod = http.request(
                     server, "/projects?unexpected=true", "PUT");
             assertEquals(400, collectionQueryBeforeMethod.status(), collectionQueryBeforeMethod.body());
