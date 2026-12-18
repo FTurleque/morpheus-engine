@@ -43,6 +43,16 @@ public final class QualityReportService {
         return snapshotStore.activeSnapshot(projectId).map(this::assessPublished);
     }
 
+    /**
+     * Assesses a published snapshot the caller already holds, so that a caller which needs the report of the ACTIVE
+     * snapshot beside other reads of it names that snapshot once.
+     */
+    public QualityReport assess(KnowledgeSnapshotMetadata snapshot) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        requirePublished(snapshot);
+        return assessPublished(snapshot);
+    }
+
     public QualityReport assessSnapshot(KnowledgeSnapshotId snapshotId) {
         Objects.requireNonNull(snapshotId, "snapshotId");
         KnowledgeSnapshotMetadata snapshot = snapshotStore.findSnapshot(snapshotId)

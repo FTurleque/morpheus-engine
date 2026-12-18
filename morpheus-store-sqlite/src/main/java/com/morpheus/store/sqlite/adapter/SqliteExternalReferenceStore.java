@@ -26,6 +26,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,23 @@ import java.util.Optional;
 
 /** SQLite adapter for immutable external-reference observations scoped to a knowledge snapshot. */
 public final class SqliteExternalReferenceStore implements ExternalReferenceStore, AutoCloseable {
+    static final String READ_ATTRIBUTES_OF_OWNER_SQL = """
+            SELECT reference_id, attribute_key, attribute_value
+            FROM snapshot_external_reference_attributes
+            WHERE snapshot_id = ? AND reference_id IN (
+                SELECT reference_id FROM snapshot_external_references
+                WHERE snapshot_id = ? AND owner_identity_id = ?)
+            ORDER BY reference_id, attribute_key
+            """;
+    static final String READ_HISTORY_OF_OWNER_SQL = """
+            SELECT reference_id, previous_state, new_state, reason, occurred_at
+            FROM snapshot_external_reference_history
+            WHERE snapshot_id = ? AND reference_id IN (
+                SELECT reference_id FROM snapshot_external_references
+                WHERE snapshot_id = ? AND owner_identity_id = ?)
+            ORDER BY reference_id, event_index
+            """;
+
     private final Connection connection;
     private boolean closed;
 
@@ -41,6 +59,11 @@ public final class SqliteExternalReferenceStore implements ExternalReferenceStor
         Objects.requireNonNull(databasePath, "databasePath");
         this.connection = SqliteStoreConnection.openAndMigrate(
                 databasePath, "Cannot initialize SQLite external reference store", SqliteExternalReferenceStore::configure);
+    }
+
+    /** Over a connection the caller opened on a migrated database, so that a test can count what the store prepares. */
+    SqliteExternalReferenceStore(Connection connection) {
+        this.connection = Objects.requireNonNull(connection, "connection");
     }
 
     @Override
@@ -102,9 +125,16 @@ public final class SqliteExternalReferenceStore implements ExternalReferenceStor
                 statement.setString(1, snapshotId.toString());
                 statement.setString(2, ownerId.toString());
                 try (ResultSet result = statement.executeQuery()) {
+                    Map<ExternalReferenceId, Map<String, String>> attributes =
+                            readAttributesOfOwner(snapshotId, ownerId);
+                    Map<ExternalReferenceId, List<ExternalReferenceResolutionEvent>> history =
+                            readHistoryOfOwner(snapshotId, ownerId);
                     List<ExternalReference> references = new ArrayList<>();
                     while (result.next()) {
-                        references.add(mapReference(result));
+                        ExternalReferenceId referenceId = ExternalReferenceId.parse(result.getString("reference_id"));
+                        references.add(mapReference(result,
+                                attributes.getOrDefault(referenceId, Map.of()),
+                                history.getOrDefault(referenceId, List.of())));
                     }
                     return List.copyOf(references);
                 }
@@ -137,7 +167,14 @@ public final class SqliteExternalReferenceStore implements ExternalReferenceStor
             statement.setString(1, snapshotId.toString());
             statement.setString(2, referenceId.toString());
             try (ResultSet result = statement.executeQuery()) {
-                return result.next() ? Optional.of(mapReference(result)) : Optional.empty();
+                if (!result.next()) {
+                    return Optional.empty();
+                }
+                ExternalReferenceId id = ExternalReferenceId.parse(result.getString("reference_id"));
+                KnowledgeSnapshotId snapshot = KnowledgeSnapshotId.parse(result.getString("snapshot_id"));
+                return Optional.of(mapReference(result,
+                        result.getString("resolved_system") == null ? Map.of() : resolvedAttributes(snapshot, id),
+                        history(snapshot, id)));
             }
         }
     }
@@ -242,8 +279,10 @@ public final class SqliteExternalReferenceStore implements ExternalReferenceStor
         }
     }
 
-    private ExternalReference mapReference(ResultSet result) throws SQLException {
-        KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.parse(result.getString("snapshot_id"));
+    private static ExternalReference mapReference(
+            ResultSet result,
+            Map<String, String> attributes,
+            List<ExternalReferenceResolutionEvent> history) throws SQLException {
         ExternalReferenceId referenceId = ExternalReferenceId.parse(result.getString("reference_id"));
         ExternalReferenceTarget target = new ExternalReferenceTarget(
                 result.getString("system"),
@@ -261,9 +300,7 @@ public final class SqliteExternalReferenceStore implements ExternalReferenceStor
                     result.getString("resolved_resource_type"),
                     result.getString("resolved_external_id"),
                     Optional.ofNullable(result.getString("resolved_revision")));
-            resolvedTarget = Optional.of(new ResolvedExternalTarget(
-                    resolvedCoordinates,
-                    resolvedAttributes(snapshotId, referenceId)));
+            resolvedTarget = Optional.of(new ResolvedExternalTarget(resolvedCoordinates, Map.copyOf(attributes)));
         }
 
         Optional<Provenance> provenance = Optional.empty();
@@ -288,7 +325,51 @@ public final class SqliteExternalReferenceStore implements ExternalReferenceStor
                 ExternalReferenceResolutionReason.valueOf(result.getString("resolution_reason")),
                 resolvedTarget,
                 provenance,
-                history(snapshotId, referenceId));
+                List.copyOf(history));
+    }
+
+    private Map<ExternalReferenceId, Map<String, String>> readAttributesOfOwner(
+            KnowledgeSnapshotId snapshotId,
+            DomainIdentity ownerId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(READ_ATTRIBUTES_OF_OWNER_SQL)) {
+            statement.setString(1, snapshotId.toString());
+            statement.setString(2, snapshotId.toString());
+            statement.setString(3, ownerId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                Map<ExternalReferenceId, Map<String, String>> attributes = new HashMap<>();
+                while (result.next()) {
+                    attributes.computeIfAbsent(
+                                    ExternalReferenceId.parse(result.getString("reference_id")),
+                                    ignored -> new LinkedHashMap<>())
+                            .put(result.getString("attribute_key"), result.getString("attribute_value"));
+                }
+                return attributes;
+            }
+        }
+    }
+
+    private Map<ExternalReferenceId, List<ExternalReferenceResolutionEvent>> readHistoryOfOwner(
+            KnowledgeSnapshotId snapshotId,
+            DomainIdentity ownerId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(READ_HISTORY_OF_OWNER_SQL)) {
+            statement.setString(1, snapshotId.toString());
+            statement.setString(2, snapshotId.toString());
+            statement.setString(3, ownerId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                Map<ExternalReferenceId, List<ExternalReferenceResolutionEvent>> history = new HashMap<>();
+                while (result.next()) {
+                    history.computeIfAbsent(
+                                    ExternalReferenceId.parse(result.getString("reference_id")),
+                                    ignored -> new ArrayList<>())
+                            .add(new ExternalReferenceResolutionEvent(
+                                    ExternalReferenceResolutionState.valueOf(result.getString("previous_state")),
+                                    ExternalReferenceResolutionState.valueOf(result.getString("new_state")),
+                                    ExternalReferenceResolutionReason.valueOf(result.getString("reason")),
+                                    Instant.parse(result.getString("occurred_at"))));
+                }
+                return history;
+            }
+        }
     }
 
     private Map<String, String> resolvedAttributes(

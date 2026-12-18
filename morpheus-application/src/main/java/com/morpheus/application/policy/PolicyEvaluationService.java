@@ -5,8 +5,10 @@ import com.morpheus.application.store.EntityStateException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 
 /** Deterministic read-only M25 governance evaluator. Evaluation and dry-run never perform mutation. */
 public final class PolicyEvaluationService {
@@ -31,8 +33,10 @@ public final class PolicyEvaluationService {
             throw new IllegalArgumentException(
                     "policy evaluation exceeds rule budget: " + PolicyBudgets.MAX_DRY_RUN_EVALUATIONS);
         }
+        Evaluation evaluation = new Evaluation(scope);
         List<PolicyEvaluation.Report> reports = activations.stream()
-                .map(activation -> evaluateVersion(scope, requireVersion(activation.packId(), activation.versionId()), false))
+                .map(activation -> evaluateVersion(
+                        evaluation, requireVersion(activation.packId(), activation.versionId()), false))
                 .sorted()
                 .toList();
         return new PolicyEvaluation.GovernanceReport(scope, reports, aggregateReports(reports));
@@ -41,7 +45,7 @@ public final class PolicyEvaluationService {
     public PolicyEvaluation.Report evaluatePack(PolicyScope scope, PolicyIds.PackId packId) {
         PolicyConfiguration.Activation activation = store.findActivation(scope, packId)
                 .orElseThrow(() -> new EntityStateException("policy pack is not active in scope: " + packId));
-        return evaluateVersion(scope, requireVersion(packId, activation.versionId()), false);
+        return evaluateVersion(new Evaluation(scope), requireVersion(packId, activation.versionId()), false);
     }
 
     public PolicyEvaluation.Report dryRun(
@@ -53,18 +57,18 @@ public final class PolicyEvaluationService {
             throw new IllegalArgumentException(
                     "dry-run exceeds rule budget: " + PolicyBudgets.MAX_DRY_RUN_EVALUATIONS);
         }
-        return evaluateVersion(scope, version, true);
+        return evaluateVersion(new Evaluation(scope), version, true);
     }
 
     private PolicyEvaluation.Report evaluateVersion(
-            PolicyScope scope,
+            Evaluation evaluation,
             PolicyPack.Version version,
             boolean dryRun) {
         List<PolicyEvaluation.RuleResult> results = new ArrayList<>(version.rules().size());
         for (PolicyRule rule : version.rules()) {
-            PolicyEvaluation.Fact fact = facts.resolve(scope, rule);
+            PolicyEvaluation.Fact fact = evaluation.facts.resolve(evaluation.scope, rule);
             PolicyEvaluation.Decision original = sourceDecision(rule, fact);
-            Optional<PolicyConfiguration.Override> override = store.findOverride(scope, version.packId(), rule.id());
+            Optional<PolicyConfiguration.Override> override = evaluation.override(version.packId(), rule.id());
             PolicyEvaluation.Decision effective = applyOverride(original, override);
             String reason = fact.reason();
             if (override.isPresent()) {
@@ -86,13 +90,37 @@ public final class PolicyEvaluationService {
         }
         List<PolicyEvaluation.RuleResult> ordered = results.stream().sorted().toList();
         return new PolicyEvaluation.Report(
-                scope,
+                evaluation.scope,
                 version.packId(),
                 version.versionId(),
                 version.versionNumber(),
                 dryRun,
                 aggregateRules(ordered),
                 ordered);
+    }
+
+    /**
+     * What one public call reads once and shares between its rules: the fact resolver's session and the overrides of
+     * its scope, listed when the first rule asks for one. It ends with the call.
+     */
+    private final class Evaluation {
+        private final PolicyScope scope;
+        private final PolicyFactResolver facts = PolicyEvaluationService.this.facts.forOneEvaluation();
+        private Map<PolicyIds.PackId, Map<PolicyIds.RuleId, PolicyConfiguration.Override>> overrides;
+
+        private Evaluation(PolicyScope scope) {
+            this.scope = Objects.requireNonNull(scope, "scope");
+        }
+
+        private Optional<PolicyConfiguration.Override> override(PolicyIds.PackId packId, PolicyIds.RuleId ruleId) {
+            if (overrides == null) {
+                overrides = new TreeMap<>();
+                for (PolicyConfiguration.Override stored : store.listOverrides(scope)) {
+                    overrides.computeIfAbsent(stored.packId(), pack -> new TreeMap<>()).put(stored.ruleId(), stored);
+                }
+            }
+            return Optional.ofNullable(overrides.getOrDefault(packId, Map.of()).get(ruleId));
+        }
     }
 
     private PolicyPack.Version requireVersion(PolicyIds.PackId packId, PolicyIds.VersionId versionId) {

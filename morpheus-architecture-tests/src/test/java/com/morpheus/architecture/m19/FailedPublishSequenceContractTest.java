@@ -7,8 +7,10 @@ import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
+import com.morpheus.domain.traceability.TraceabilityEntityKind;
 import com.morpheus.domain.traceability.TraceabilityEntityRef;
 import com.morpheus.domain.traceability.TraceabilityLink;
 import com.morpheus.domain.traceability.TraceabilityLinkId;
@@ -23,6 +25,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -64,6 +67,20 @@ class FailedPublishSequenceContractTest {
     }
 
     private record FailingTraceabilityStore(TraceabilityStore delegate) implements TraceabilityStore {
+        @Override
+        public SortedSet<DomainIdentity> identitiesWithAnyLink(com.morpheus.domain.snapshot.KnowledgeSnapshotId snapshotId, TraceabilityEntityKind kind) {
+            return delegate.identitiesWithAnyLink(snapshotId, kind);
+        }
+
+        @Override
+        public List<TraceabilityLink> linksBetweenKinds(
+                com.morpheus.domain.snapshot.KnowledgeSnapshotId snapshotId,
+                Set<TraceabilityEntityKind> sourceKinds,
+                Set<TraceabilityRelationType> relationTypes,
+                Set<TraceabilityEntityKind> targetKinds) {
+            return delegate.linksBetweenKinds(snapshotId, sourceKinds, relationTypes, targetKinds);
+        }
+
         @Override
         public void putLink(com.morpheus.domain.snapshot.KnowledgeSnapshotId snapshotId, TraceabilityLink link) {
             delegate.putLink(snapshotId, link);

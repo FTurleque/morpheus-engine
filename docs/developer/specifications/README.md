@@ -66,6 +66,9 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `requirement-page-reads` | [lecture paginée des exigences d'un snapshot](requirement-page-reads.md) | [spec](../../../openspec/specs/requirement-page-reads/spec.md) |
 | `append-only-journal-reads` | [lecture des journaux en ajout seul](append-only-journal-reads.md) | [spec](../../../openspec/specs/append-only-journal-reads/spec.md) |
 | `traceability-link-batch-write` | [écriture d'un lot de liens de traçabilité](traceability-link-batch-write.md) | [spec](../../../openspec/specs/traceability-link-batch-write/spec.md) |
+| `traceability-link-read-cost` | [coût de la lecture des liens de traçabilité](traceability-link-read-cost.md) | changement `read-traceability-links-in-a-fixed-number-of-statements` (spec principale à l'archivage) |
+| `quality-report-traceability-cost` | [coût de la lecture de traçabilité d'un rapport qualité](quality-report-traceability-cost.md) | changement `find-linked-quality-subjects-in-one-traceability-read` (spec principale à l'archivage) |
+| `external-reference-and-conflict-read-cost` | [coût de la lecture des références externes et de l'état de composition](external-reference-and-conflict-read-cost.md) | changement `read-external-references-and-conflicts-in-a-fixed-number-of-statements` (spec principale à l'archivage) |
 | `policy-store-refusals` | [refus d'écriture du store de policies](policy-store-refusals.md) | [spec](../../../openspec/specs/policy-store-refusals/spec.md) |
 | `policy-audit-order` | [ordre de l'audit des policies](policy-audit-order.md) | [spec](../../../openspec/specs/policy-audit-order/spec.md) |
 
@@ -138,6 +141,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `change-analysis-traversal-cost` | [coût de l'explication des dépendances d'un changement](change-analysis-traversal-cost.md) | [spec](../../../openspec/specs/change-analysis-traversal-cost/spec.md) |
 | `workspace-boundary-scan-cost` | [frontière physique de l'espace de travail et coût d'un scan](workspace-boundary-scan-cost.md) | [spec](../../../openspec/specs/workspace-boundary-scan-cost/spec.md) |
 | `change-orchestration-state` | [état d'orchestration d'un changement](change-orchestration-state.md) | [spec](../../../openspec/specs/change-orchestration-state/spec.md) |
+| `policy-evaluation-cost` | [coût d'une évaluation de gouvernance](policy-evaluation-cost.md) | changement `resolve-each-governance-report-once-per-evaluation` (spec principale à l'archivage) |
 | `release-component-disclosure` | [divulgation des composants d'une release](release-component-disclosure.md) | [spec](../../../openspec/specs/release-component-disclosure/spec.md) |
 
 ## Conventions

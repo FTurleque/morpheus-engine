@@ -26,6 +26,7 @@ snapshot publié : un fait inconnu reste distinct d'une absence réelle, et rien
 | R6 | The blocking status SHALL say how much of the blocking semantics is known | `AVAILABLE`, `PARTIALLY_AVAILABLE` ou `UNKNOWN`, avec un compte observé | `[EXIGENCE]` |
 | R7 | Unresolved links are listed without a live resolution | liens et références externes non `RESOLVED`, triés par type puis identité, sans résolveur | `[EXIGENCE]` |
 | R8 | Transitions are evaluated from the supplied lifecycle state | état fourni par l'appelant, jamais inféré ; seules les évaluations `ALLOWED` sont retenues | `[EXIGENCE]` |
+| R9 | Building the orchestration state SHALL read the snapshot content once and assess the requested change only | un contenu lu, une liste de requirements CURRENT, une évaluation de complétude du seul changement, quels que soient le nombre de changements du snapshot et d'états cibles | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -52,12 +53,54 @@ snapshot publié : un fait inconnu reste distinct d'une absence réelle, et rien
   externes dont `findByOwner` n'est pas résolu (`kind=EXTERNAL_REFERENCE`) ; tri par type puis identité.
 - **R8** : sans état fourni (`ChangeLifecycleObservation.unavailable()`), `transitionEvaluations` et
   `nextAllowedTransitions` sont vides. Sinon chaque autre état est évalué sous `ChangeLifecyclePolicy.forwardOnly()` par
-  `ChangeTransitionEvaluationService.evaluateActive` et seuls les `ALLOWED` sont retenus.
+  `ChangeTransitionEvaluationService.evaluate`, qui reçoit le snapshot, son contenu et la complétude du changement
+  déjà lus, et seuls les `ALLOWED` sont retenus.
+- **R9** : `active` lit le contenu du snapshot actif une fois, puis fait évaluer le seul changement demandé par
+  `ChangeCompletenessService.assessChange` (une liste des requirements CURRENT, une lecture de traçabilité `AFFECTS`
+  du changement) ; l'évaluation égale celle que le rapport du snapshot entier donne pour ce changement. Un changement
+  absent du contenu est refusé avant toute lecture de requirements et avant toute évaluation de transition. Le
+  contrôle d'une seule transition (`evaluateActive`) lit de même le snapshot et son contenu une fois puis délègue à
+  `evaluate`. Les lectures qui restent par appel d'état sont celles de `unresolvedLinks` : les liens sortants du
+  changement et ses références externes (coût hors de ce relevé, `AUD-PRF-24` et `AUD-PRF-26`).
 - **Hors spec, vérifié** : un snapshot publié sans projection de contenu métier est un échec de store ; une
   observation `ABANDONED` exige une raison ; les adaptateurs transforment l'absence de snapshot actif en
   `project has no ACTIVE snapshot: <projet>` (API, CLI, MCP).
 
 ## Diagrammes
+
+### Combien de fois l'état lit-il chaque store ?
+
+Cible de `assess-the-orchestration-state-of-a-change-once` (AUD-PRF-21). Exigence : R9.
+
+```mermaid
+sequenceDiagram
+    participant O as ChangeOrchestrationStateService
+    participant T as ChangeTransitionEvaluationService
+    participant Q as ChangeLifecycleQualityService
+    participant C as ChangeCompletenessService
+    participant S as Stores (snapshot, contenu, requirements, traçabilité)
+    Note over O,S: Avant : par état cible (9 fois)
+    O->>T: evaluateActive(projectId, source, cible)
+    T->>Q: assessDerivedActive
+    Q->>S: activeSnapshot
+    Q->>C: assessSnapshot (tous les changements)
+    C->>S: findSnapshot, contenu, requirements CURRENT, C lectures outgoing
+    T->>S: contenu (contraintes)
+    Note over O,S: Après : une fois par appel
+    O->>S: activeSnapshot, contenu
+    O->>C: assessChange(snapshot, contenu, changeId)
+    C->>S: requirements CURRENT, 1 lecture outgoing(AFFECTS)
+    loop 9 états cibles
+        O->>T: evaluate(snapshot, contenu, complétude, source, cible)
+        T->>Q: assessDerived(snapshot, complétude, ...)
+    end
+    alt changement absent du contenu
+        C-->>O: vide, refus "change not found in ACTIVE snapshot"
+    end
+```
+
+Les neuf évaluations sont du calcul sur des valeurs déjà lues ; seules subsistent la lecture de traçabilité du changement
+demandé et celles de `unresolvedLinks`.
 
 ### Comment le service classe-t-il un fait ?
 
@@ -160,6 +203,12 @@ classDiagram
 | R7 | An unresolved external reference | classes | idem | `JarvisOrchestrationContractTest#stateExposesConstraintPolicySeverityAndEvidence` (types et ordre) ; `ChangeOrchestrationStateServiceTest#anUnresolvedLinkOfTheChangeIsListedAndAResolvedOneIsNot` (liens de traçabilité) ; absence d'appel de résolveur : preuve manquante |
 | R8 | No lifecycle state supplied | classes | idem | `JarvisOrchestrationContractTest#stateNeverInfersLifecycleAndKeepsUnknownConstraintSemanticsExplicit` ; [`MorpheusJarvisOrchestrationApiContractTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusJarvisOrchestrationApiContractTest.java)`#orchestrationStateKeepsLifecycleAndLegacyConstraintPolicyUnavailableUnlessCallerSuppliesLifecycle` ; [`MorpheusJarvisOrchestrationCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/MorpheusJarvisOrchestrationCliTest.java)`#stateCommandKeepsLifecycleAndLegacyConstraintPolicyUnavailableUnlessExplicitlySupplied` |
 | R8 | An unknown evaluation is not an allowed transition | classes | idem | `JarvisOrchestrationContractTest#unknownConstraintNeverBecomesBlockedOrSilentlyAllowed` (service d'évaluation) ; filtrage de l'état : preuve manquante |
+
+| R9 | More changes in the snapshot cost no more reads | séquence | `assess-the-orchestration-state-of-a-change-once` | [`ChangeOrchestrationStateCostTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ChangeOrchestrationStateCostTest.java)`#moreChangesInTheSnapshotCostNoMoreReads` |
+| R9 | Evaluating every transition reads the content once | séquence | idem | `ChangeOrchestrationStateCostTest#everyTransitionIsEvaluatedOnOneContentRead` |
+| R9 | The state of a change does not depend on its neighbours | séquence | idem | `ChangeOrchestrationStateCostTest#theStateOfAChangeDoesNotDependOnItsNeighbours` |
+| R9 | The count is checked on every build | séquence | idem | les trois tests ci-dessus, rouges quand le rapport du snapshot entier revient dans la boucle des transitions (violation plantée, Javadoc du test) |
+| R9 | A change absent from the snapshot is still refused | séquence | idem | `ChangeOrchestrationStateCostTest#aChangeAbsentFromTheSnapshotIsRefusedBeforeAnyTransitionIsEvaluated` ; `ChangeOrchestrationStateServiceTest#withoutAnActiveSnapshotThereIsNoStateAndAnUnknownChangeIsRefusedByName` |
 
 Surface publique : lignes `orchestration.state` et `orchestration.transition` de
 [`contracts/public-surfaces.tsv`](../../../contracts/public-surfaces.tsv).

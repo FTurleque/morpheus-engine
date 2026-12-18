@@ -2,6 +2,7 @@ package com.morpheus.application.composition;
 
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -21,7 +22,12 @@ public final class CompositionQueryService {
     public Optional<CompositionStateView> findActive(ProjectSpecificationId projectId) {
         Objects.requireNonNull(projectId, "projectId");
         return snapshots.activeSnapshot(projectId)
-                .flatMap(snapshot -> compositions.find(snapshot.id()))
-                .map(CompositionStateView::from);
+                .flatMap(snapshot -> findFor(snapshot.id()));
+    }
+
+    /** The composition state of a snapshot the caller already holds. */
+    public Optional<CompositionStateView> findFor(KnowledgeSnapshotId snapshotId) {
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        return compositions.find(snapshotId).map(CompositionStateView::from);
     }
 }

@@ -7,6 +7,7 @@ import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.store.VersionedRequirementStore;
+import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
@@ -28,6 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /** Deterministic snapshot-derived completeness analysis for normalized change proposals. */
@@ -64,40 +66,104 @@ public final class ChangeCompletenessService {
         return assessPublished(snapshot);
     }
 
+    /**
+     * Assesses one change of a published snapshot whose business content the caller has already read, so that a caller
+     * which evaluates the same change many times reads that content once. The assessment equals the one
+     * {@link #assessSnapshot} gives for the change; the traceability read is that of the requested change alone. A
+     * change the content does not hold is answered empty, before any requirement is listed.
+     */
+    public Optional<ChangeCompletenessAssessment> assessChange(
+            KnowledgeSnapshotMetadata snapshot,
+            SnapshotBusinessContent content,
+            ChangeId changeId) {
+        return assessChange(snapshot, content, changeId, () -> currentRequirementIdentities(snapshot));
+    }
+
+    /**
+     * As {@link #assessChange(KnowledgeSnapshotMetadata, SnapshotBusinessContent, ChangeId)}, the current requirements
+     * coming from the caller's supplier, asked for only once the change is found, so that a caller which assesses
+     * several changes of one snapshot lists them once.
+     */
+    public Optional<ChangeCompletenessAssessment> assessChange(
+            KnowledgeSnapshotMetadata snapshot,
+            SnapshotBusinessContent content,
+            ChangeId changeId,
+            Supplier<Set<DomainIdentity>> currentRequirementIdentities) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(content, "content");
+        Objects.requireNonNull(changeId, "changeId");
+        Objects.requireNonNull(currentRequirementIdentities, "currentRequirementIdentities");
+        requirePublished(snapshot);
+        if (!content.snapshotId().equals(snapshot.id())) {
+            throw new IllegalArgumentException(
+                    "business content of snapshot " + content.snapshotId() + " cannot assess snapshot " + snapshot.id());
+        }
+        return content.changes().stream()
+                .filter(change -> change.id().equals(changeId))
+                .findFirst()
+                .map(change -> {
+                    Set<DomainIdentity> current = currentRequirementIdentities.get();
+                    return assessChange(snapshot, content, change, affectedBy(snapshot, change, current));
+                });
+    }
+
     private ChangeCompletenessReport assessPublished(KnowledgeSnapshotMetadata snapshot) {
         SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
 
-        Set<DomainIdentity> currentRequirementIdentities = requirementStore.listCurrentRequirementVersions(snapshot.id()).stream()
-                .map(RequirementVersionRecord::entityVersion)
-                .map(version -> version.content().id().value())
-                .collect(Collectors.toUnmodifiableSet());
+        Set<DomainIdentity> currentRequirementIdentities = currentRequirementIdentities(snapshot);
+        Map<DomainIdentity, Set<DomainIdentity>> affectedByChange =
+                ChangeAffectedRequirements.byChange(traceabilityStore, snapshot.id());
 
         List<ChangeCompletenessAssessment> assessments = content.changes().stream()
                 .sorted(CHANGE_ORDER)
-                .map(change -> assessChange(snapshot, content, change, currentRequirementIdentities))
+                .map(change -> assessChange(
+                        snapshot,
+                        content,
+                        change,
+                        affectedByChange.getOrDefault(change.id().value(), Set.of()).stream()
+                                .filter(currentRequirementIdentities::contains)
+                                .collect(Collectors.toUnmodifiableSet())))
                 .toList();
         return new ChangeCompletenessReport(snapshot, assessments);
     }
 
-    private ChangeCompletenessAssessment assessChange(
+    public Set<DomainIdentity> currentRequirementIdentities(KnowledgeSnapshotMetadata snapshot) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        return requirementStore.listCurrentRequirementVersions(snapshot.id()).stream()
+                .map(RequirementVersionRecord::entityVersion)
+                .map(version -> version.content().id().value())
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** The current requirements one change affects, from the links of that change alone. */
+    private Set<DomainIdentity> affectedBy(
             KnowledgeSnapshotMetadata snapshot,
-            SnapshotBusinessContent content,
             ChangeProposal change,
             Set<DomainIdentity> currentRequirementIdentities) {
-        TraceabilityEntityRef changeRef = new TraceabilityEntityRef(
-                TraceabilityEntityKind.CHANGE,
-                change.id().value());
-
-        Set<DomainIdentity> affectedRequirements = traceabilityStore
-                .outgoing(snapshot.id(), changeRef, Set.of(TraceabilityRelationType.AFFECTS))
+        return traceabilityStore
+                .outgoing(
+                        snapshot.id(),
+                        new TraceabilityEntityRef(TraceabilityEntityKind.CHANGE, change.id().value()),
+                        Set.of(TraceabilityRelationType.AFFECTS))
                 .stream()
                 .map(link -> link.target())
                 .filter(target -> target.kind() == TraceabilityEntityKind.REQUIREMENT)
                 .map(TraceabilityEntityRef::identity)
                 .filter(currentRequirementIdentities::contains)
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private ChangeCompletenessAssessment assessChange(
+            KnowledgeSnapshotMetadata snapshot,
+            SnapshotBusinessContent content,
+            ChangeProposal change,
+            Set<DomainIdentity> affectedRequirements) {
+        TraceabilityEntityRef changeRef = new TraceabilityEntityRef(
+                TraceabilityEntityKind.CHANGE,
+                change.id().value());
+
         int currentRequirementCount = affectedRequirements.size();
 
         List<Constraint> changeConstraints = content.constraints().stream()
