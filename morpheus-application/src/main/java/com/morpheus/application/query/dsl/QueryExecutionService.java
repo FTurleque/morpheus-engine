@@ -132,7 +132,8 @@ public final class QueryExecutionService {
                     .toList(), "$.source.portfolioMemberships");
         }
         if (query.entityType() == QueryEntityType.PORTFOLIO_REFERENCE) {
-            List<CrossProjectReference> references = portfolioStore.listReferences(portfolio.portfolioId());
+            List<CrossProjectReference> references = portfolioStore.referencePage(
+                    portfolio.portfolioId(), 0, QueryBudgets.MAX_SOURCE_ROWS + 1);
             requireSourceRowBudget(references.size(), "$.source.portfolioReferences");
             return references.stream()
                     .sorted()

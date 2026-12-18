@@ -283,6 +283,11 @@ class QueryExportMaterializationTest {
         @Override public void putReference(CrossProjectReference reference) { throw new UnsupportedOperationException(); }
         @Override public Optional<CrossProjectReference> findReference(CrossProjectReferenceId referenceId) { return Optional.empty(); }
         @Override public List<CrossProjectReference> listReferences(PortfolioId id) { return List.of(); }
+        @Override public List<CrossProjectReference> referencePage(PortfolioId id, int offset, int limit) { return List.of(); }
+        @Override public List<CrossProjectReference> projectReferencePage(PortfolioId id, ProjectSpecificationId projectId, int offset, int limit) { return List.of(); }
+        @Override public int countReferences(PortfolioId id) { return 0; }
+        @Override public List<CrossProjectReference> conflictingReferences(PortfolioId id) { return List.of(); }
+        @Override public Optional<CrossProjectReference> findObservation(CrossProjectReference candidate) { return Optional.empty(); }
         @Override public List<CrossProjectReference> outgoing(PortfolioId id, PortfolioEntityRef source) { return List.of(); }
         @Override public List<CrossProjectReference> incoming(PortfolioId id, PortfolioEntityRef target) { return List.of(); }
         @Override public void putFreshness(PortfolioFreshness freshness) { throw new UnsupportedOperationException(); }

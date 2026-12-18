@@ -36,6 +36,73 @@ import java.util.stream.Collectors;
 
 /** SQLite adapter for M23 portfolio intelligence. */
 public final class SqlitePortfolioStore implements PortfolioStore, AutoCloseable {
+    private static final String REFERENCE_COLUMNS = """
+            SELECT id, portfolio_id,
+                   source_project_id, source_entity_type, source_entity_id,
+                   target_project_id, target_entity_type, target_entity_id,
+                   relation, provider_id,
+                   source_locator_scheme, source_locator_value, evidence_id, observed_at
+            FROM portfolio_cross_project_references
+            """;
+
+    /** A page of the portfolio in identity order: the index of migration 26 delivers the order, no sort. */
+    static final String REFERENCE_PAGE_SQL = REFERENCE_COLUMNS + """
+            WHERE portfolio_id = ?
+            ORDER BY id
+            LIMIT ? OFFSET ?
+            """;
+
+    /**
+     * The identities of a project are found through the index of each end, then paged in identity order. The indexes
+     * are named because the index of migration 26 also opens with the portfolio and would walk all of it.
+     */
+    static final String PROJECT_REFERENCE_PAGE_SQL = REFERENCE_COLUMNS + """
+            WHERE id IN (
+                SELECT id FROM portfolio_cross_project_references INDEXED BY idx_portfolio_reference_source
+                WHERE portfolio_id = ? AND source_project_id = ?
+                UNION
+                SELECT id FROM portfolio_cross_project_references INDEXED BY idx_portfolio_reference_target
+                WHERE portfolio_id = ? AND target_project_id = ?)
+            ORDER BY id
+            LIMIT ? OFFSET ?
+            """;
+
+    static final String COUNT_REFERENCES_SQL =
+            "SELECT COUNT(*) FROM portfolio_cross_project_references WHERE portfolio_id = ?";
+
+    /**
+     * The references of the groups (source, relation) that have more than one distinct target. A group has several
+     * targets exactly when one of the three columns of the target holds two values.
+     */
+    static final String CONFLICTING_REFERENCES_SQL = REFERENCE_COLUMNS + """
+            INDEXED BY idx_portfolio_reference_source
+            WHERE portfolio_id = ?
+              AND (source_project_id, source_entity_type, source_entity_id, relation) IN (
+                SELECT source_project_id, source_entity_type, source_entity_id, relation
+                FROM portfolio_cross_project_references INDEXED BY idx_portfolio_reference_source
+                WHERE portfolio_id = ?
+                GROUP BY source_project_id, source_entity_type, source_entity_id, relation
+                HAVING MIN(target_project_id) <> MAX(target_project_id)
+                    OR MIN(target_entity_type) <> MAX(target_entity_type)
+                    OR MIN(target_entity_id) <> MAX(target_entity_id))
+            ORDER BY id
+            """;
+
+    /**
+     * An observation is found through the index of its source, named because the index of migration 26 would walk the
+     * whole portfolio to avoid a sort; the optional columns compare with {@code IS}.
+     */
+    static final String FIND_OBSERVATION_SQL = REFERENCE_COLUMNS + """
+            INDEXED BY idx_portfolio_reference_source
+            WHERE portfolio_id = ?
+              AND source_project_id = ? AND source_entity_type = ? AND source_entity_id = ?
+              AND target_project_id = ? AND target_entity_type = ? AND target_entity_id = ?
+              AND relation = ? AND provider_id = ?
+              AND source_locator_scheme IS ? AND source_locator_value IS ? AND evidence_id IS ?
+            ORDER BY id
+            LIMIT 1
+            """;
+
     private final Connection connection;
     private boolean closed;
 
@@ -214,7 +281,7 @@ public final class SqlitePortfolioStore implements PortfolioStore, AutoCloseable
     @Override
     public Optional<CrossProjectReference> findReference(CrossProjectReferenceId referenceId) {
         ensureOpen();
-        try (PreparedStatement statement = connection.prepareStatement(referenceSelect() + " WHERE id = ?")) {
+        try (PreparedStatement statement = connection.prepareStatement(REFERENCE_COLUMNS + " WHERE id = ?")) {
             statement.setString(1, referenceId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 return result.next() ? Optional.of(readReference(result)) : Optional.empty();
@@ -228,9 +295,77 @@ public final class SqlitePortfolioStore implements PortfolioStore, AutoCloseable
     public List<CrossProjectReference> listReferences(PortfolioId portfolioId) {
         ensureOpen();
         requirePortfolio(portfolioId);
-        return queryReferences(referenceSelect() + " WHERE portfolio_id = ? ORDER BY id", statement -> {
+        return queryReferences(REFERENCE_COLUMNS + " WHERE portfolio_id = ? ORDER BY id", statement -> {
             statement.setString(1, portfolioId.toString());
         });
+    }
+
+    @Override
+    public List<CrossProjectReference> referencePage(PortfolioId portfolioId, int offset, int limit) {
+        ensureOpen();
+        return readReferences(REFERENCE_PAGE_SQL, statement -> {
+            statement.setString(1, portfolioId.toString());
+            statement.setInt(2, limit);
+            statement.setInt(3, offset);
+        });
+    }
+
+    @Override
+    public List<CrossProjectReference> projectReferencePage(
+            PortfolioId portfolioId,
+            ProjectSpecificationId projectId,
+            int offset,
+            int limit) {
+        ensureOpen();
+        return readReferences(PROJECT_REFERENCE_PAGE_SQL, statement -> {
+            statement.setString(1, portfolioId.toString());
+            statement.setString(2, projectId.toString());
+            statement.setString(3, portfolioId.toString());
+            statement.setString(4, projectId.toString());
+            statement.setInt(5, limit);
+            statement.setInt(6, offset);
+        });
+    }
+
+    @Override
+    public int countReferences(PortfolioId portfolioId) {
+        ensureOpen();
+        try (PreparedStatement statement = connection.prepareStatement(COUNT_REFERENCES_SQL)) {
+            statement.setString(1, portfolioId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+                return result.getInt(1);
+            }
+        } catch (SQLException failure) {
+            throw new KnowledgeStoreException("Cannot count cross-project references", failure);
+        }
+    }
+
+    @Override
+    public List<CrossProjectReference> conflictingReferences(PortfolioId portfolioId) {
+        ensureOpen();
+        return readReferences(CONFLICTING_REFERENCES_SQL, statement -> {
+            statement.setString(1, portfolioId.toString());
+            statement.setString(2, portfolioId.toString());
+        });
+    }
+
+    @Override
+    public Optional<CrossProjectReference> findObservation(CrossProjectReference candidate) {
+        ensureOpen();
+        return readReferences(FIND_OBSERVATION_SQL, statement -> {
+            statement.setString(1, candidate.portfolioId().toString());
+            statement.setString(2, candidate.source().projectId().toString());
+            statement.setString(3, candidate.source().entityType());
+            statement.setString(4, candidate.source().entityId().toString());
+            statement.setString(5, candidate.target().projectId().toString());
+            statement.setString(6, candidate.target().entityType());
+            statement.setString(7, candidate.target().entityId().toString());
+            statement.setString(8, candidate.relation());
+            statement.setString(9, candidate.providerId().value());
+            locator(statement, 10, 11, candidate.sourceLocator());
+            nullable(statement, 12, candidate.evidenceId().map(EvidenceId::toString));
+        }).stream().findFirst();
     }
 
     @Override
@@ -238,7 +373,7 @@ public final class SqlitePortfolioStore implements PortfolioStore, AutoCloseable
             PortfolioId portfolioId,
             PortfolioEntityRef source) {
         ensureOpen();
-        return queryReferences(referenceSelect() + """
+        return queryReferences(REFERENCE_COLUMNS + """
                  WHERE portfolio_id = ?
                    AND source_project_id = ?
                    AND source_entity_type = ?
@@ -252,7 +387,7 @@ public final class SqlitePortfolioStore implements PortfolioStore, AutoCloseable
             PortfolioId portfolioId,
             PortfolioEntityRef target) {
         ensureOpen();
-        return queryReferences(referenceSelect() + """
+        return queryReferences(REFERENCE_COLUMNS + """
                  WHERE portfolio_id = ?
                    AND target_project_id = ?
                    AND target_entity_type = ?
@@ -396,18 +531,12 @@ public final class SqlitePortfolioStore implements PortfolioStore, AutoCloseable
                 optional(result.getString("explanation")));
     }
 
-    private String referenceSelect() {
-        return """
-                SELECT id, portfolio_id,
-                       source_project_id, source_entity_type, source_entity_id,
-                       target_project_id, target_entity_type, target_entity_id,
-                       relation, provider_id,
-                       source_locator_scheme, source_locator_value, evidence_id, observed_at
-                FROM portfolio_cross_project_references
-                """;
+    private List<CrossProjectReference> queryReferences(String sql, StatementBinder binder) {
+        return readReferences(sql, binder).stream().sorted().toList();
     }
 
-    private List<CrossProjectReference> queryReferences(String sql, StatementBinder binder) {
+    /** The references in the order the statement returns them. */
+    private List<CrossProjectReference> readReferences(String sql, StatementBinder binder) {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             binder.bind(statement);
             try (ResultSet result = statement.executeQuery()) {
@@ -415,7 +544,7 @@ public final class SqlitePortfolioStore implements PortfolioStore, AutoCloseable
                 while (result.next()) {
                     values.add(readReference(result));
                 }
-                return values.stream().sorted().toList();
+                return List.copyOf(values);
             }
         } catch (SQLException failure) {
             throw new KnowledgeStoreException("Cannot query cross-project references", failure);

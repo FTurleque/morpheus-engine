@@ -115,7 +115,23 @@ class SqliteQueryPlanGuardTest {
             Guarded.searching("external-references.history-of-an-owner",
                     SqliteExternalReferenceStore.READ_HISTORY_OF_OWNER_SQL, "reference_id=?"),
             Guarded.searching("composition-state.candidates-of-a-snapshot",
-                    SqliteCompositionStateStore.READ_CANDIDATES_SQL, "snapshot_id=?"));
+                    SqliteCompositionStateStore.READ_CANDIDATES_SQL, "snapshot_id=?"),
+            Guarded.searching("portfolio-references.page", SqlitePortfolioStore.REFERENCE_PAGE_SQL,
+                    "idx_portfolio_reference_order"),
+            Guarded.searching("portfolio-references.count", SqlitePortfolioStore.COUNT_REFERENCES_SQL,
+                    "idx_portfolio_reference_order"),
+            new Guarded("portfolio-references.page-of-a-project", SqlitePortfolioStore.PROJECT_REFERENCE_PAGE_SQL,
+                    "each end's index returns the references of one project, sorted by identity so that the union "
+                            + "merges them: the sort holds the references of the project, not those of the portfolio",
+                    "idx_portfolio_reference_source"),
+            new Guarded("portfolio-references.conflicting", SqlitePortfolioStore.CONFLICTING_REFERENCES_SQL,
+                    "the relation is not a column of the source index, so the groups are formed in a temporary tree "
+                            + "sized by the groups of one portfolio, and only the conflicting references are sorted",
+                    "idx_portfolio_reference_source"),
+            new Guarded("portfolio-references.find-observation", SqlitePortfolioStore.FIND_OBSERVATION_SQL,
+                    "the source index returns the references of one source entity, and the sort holds the "
+                            + "observations of that entity that match",
+                    "idx_portfolio_reference_source"));
 
     @TempDir
     Path tempDir;

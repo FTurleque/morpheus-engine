@@ -29,9 +29,10 @@ du 09/10/2026, corrigé pour les requirements (`requirement-page-reads`) mais pa
 - **Schéma SQLite** : une migration ajoute l'index qui sert la page dans son ordre ; la version de schéma supportée
   avance d'un cran.
 - **Ordre visible** (décision du mainteneur, design.md D1) : une page de références suit un ordre déclaré et total,
-  identique dans les deux stores. Aujourd'hui le store SQLite rend l'ordre d'identité en portée portfolio, le store
+  identique dans les deux stores. Le design tenait que le store SQLite rend l'ordre d'identité en portée portfolio, le store
   mémoire l'ordre sémantique, et la portée projet l'ordre sémantique dans les deux. La recommandation est l'ordre
-  d'identité partout, ce qui change l'ordre de la portée projet sur les trois transports.
+  d'identité partout, ce qui change l'ordre de la portée projet sur les trois transports (et celui de la portée
+  portfolio, que le store SQLite retriait en ordre sémantique : constaté à l'application, voir design.md, Écarts).
 - Aucune route, aucun outil, aucune commande, aucun paramètre ni aucune borne ne change ; l'OpenAPI ne décrit pas
   l'ordre aujourd'hui, et une phrase de description l'énonce.
 

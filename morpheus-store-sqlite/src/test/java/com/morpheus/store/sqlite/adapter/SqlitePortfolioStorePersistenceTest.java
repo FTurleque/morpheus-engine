@@ -2,6 +2,7 @@ package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.store.EntityStateException;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.PortfolioStore;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.portfolio.CrossProjectReference;
@@ -27,6 +28,8 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -302,6 +305,140 @@ class SqlitePortfolioStorePersistenceTest {
     }
 
     @Test
+    void thePagesOfAPortfolioAreInIdentityOrderAndEveryReferenceIsInExactlyOne() {
+        try (SqlitePortfolioStore store = new SqlitePortfolioStore(tempDir.resolve("reads-" + System.nanoTime() + ".db"))) {
+            Fixture fixture = fixture(store);
+
+            List<CrossProjectReference> inIdentityOrder = fixture.references().stream()
+                    .sorted(Comparator.comparing(CrossProjectReference::id)).toList();
+            assertEquals(inIdentityOrder.subList(0, 3), store.referencePage(fixture.portfolioId(), 0, 3));
+            assertEquals(inIdentityOrder.subList(3, 6), store.referencePage(fixture.portfolioId(), 3, 3));
+            assertEquals(inIdentityOrder.subList(6, 7), store.referencePage(fixture.portfolioId(), 6, 3));
+            assertEquals(List.of(), store.referencePage(fixture.portfolioId(), 7, 3));
+            assertEquals(List.of(), store.referencePage(fixture.portfolioId(), 70, 3));
+            assertEquals(7, store.countReferences(fixture.portfolioId()));
+            assertEquals(0, store.countReferences(PortfolioId.generate()));
+            assertEquals(List.of(), store.referencePage(PortfolioId.generate(), 0, 3));
+        }
+    }
+
+    @Test
+    void theReferencesOfAProjectAreItsOwnOnesOnceEachInIdentityOrder() {
+        try (SqlitePortfolioStore store = new SqlitePortfolioStore(tempDir.resolve("reads-" + System.nanoTime() + ".db"))) {
+            Fixture fixture = fixture(store);
+
+            List<CrossProjectReference> expected = fixture.references().stream()
+                    .filter(item -> item.source().projectId().equals(fixture.audit())
+                            || item.target().projectId().equals(fixture.audit()))
+                    .sorted(Comparator.comparing(CrossProjectReference::id)).toList();
+            assertEquals(6, expected.size());
+            assertEquals(expected.subList(0, 2), store.projectReferencePage(fixture.portfolioId(), fixture.audit(), 0, 2));
+            assertEquals(expected.subList(2, 4), store.projectReferencePage(fixture.portfolioId(), fixture.audit(), 2, 2));
+            assertEquals(expected.subList(4, 6), store.projectReferencePage(fixture.portfolioId(), fixture.audit(), 4, 2));
+            assertEquals(List.of(), store.projectReferencePage(fixture.portfolioId(), fixture.audit(), 6, 2));
+            assertEquals(List.of(), store.projectReferencePage(
+                    fixture.portfolioId(), ProjectSpecificationId.generate(), 0, 2));
+        }
+    }
+
+    @Test
+    void theConflictingReferencesAreThoseOfASourceObservedPointingAtTwoTargetsInOneRelation() {
+        try (SqlitePortfolioStore store = new SqlitePortfolioStore(tempDir.resolve("reads-" + System.nanoTime() + ".db"))) {
+            Fixture fixture = fixture(store);
+
+            assertEquals(List.of(fixture.toLedger(), fixture.toAudit()).stream()
+                            .sorted(Comparator.comparing(CrossProjectReference::id)).toList(),
+                    store.conflictingReferences(fixture.portfolioId()));
+            assertEquals(List.of(), store.conflictingReferences(PortfolioId.generate()));
+        }
+    }
+
+    @Test
+    void anObservationIsFoundOnlyWhenEveryPartOfItMatches() {
+        try (SqlitePortfolioStore store = new SqlitePortfolioStore(tempDir.resolve("reads-" + System.nanoTime() + ".db"))) {
+            Fixture fixture = fixture(store);
+            CrossProjectReference proved = fixture.proved();
+
+            assertEquals(Optional.of(fixture.toLedger()), store.findObservation(reobserved(
+                    fixture.toLedger(), fixture.toLedger().providerId(), Optional.empty(), Optional.empty())));
+            assertEquals(Optional.of(proved), store.findObservation(reobserved(
+                    proved, proved.providerId(), proved.sourceLocator(), proved.evidenceId())));
+            assertEquals(Optional.empty(), store.findObservation(reobserved(
+                    proved, proved.providerId(), proved.sourceLocator(), Optional.of(EvidenceId.generate()))));
+            assertEquals(Optional.empty(), store.findObservation(reobserved(
+                    proved, proved.providerId(), Optional.of(SourceLocator.file("specs/other.md")), proved.evidenceId())));
+            assertEquals(Optional.empty(), store.findObservation(reobserved(
+                    proved, proved.providerId(), Optional.empty(), proved.evidenceId())));
+            assertEquals(Optional.empty(), store.findObservation(reobserved(
+                    proved, new ProviderId("markdown"), proved.sourceLocator(), proved.evidenceId())));
+            assertEquals(Optional.empty(), store.findObservation(reobserved(
+                    fixture.toLedger(), fixture.toLedger().providerId(), Optional.of(SourceLocator.file("a.md")),
+                    Optional.empty())));
+        }
+    }
+
+    private static CrossProjectReference reobserved(
+            CrossProjectReference reference,
+            ProviderId provider,
+            Optional<SourceLocator> locator,
+            Optional<EvidenceId> evidence) {
+        return new CrossProjectReference(CrossProjectReferenceId.generate(), reference.portfolioId(),
+                reference.source(), reference.target(), reference.relation(), provider, locator, evidence, OBSERVED);
+    }
+
+    /** Seven references among three projects: two of one source and relation disagree, one carries its proof. */
+    private static Fixture fixture(PortfolioStore store) {
+        PortfolioId portfolioId = PortfolioId.generate();
+        ProjectSpecificationId billing = ProjectSpecificationId.generate();
+        ProjectSpecificationId ledger = ProjectSpecificationId.generate();
+        ProjectSpecificationId audit = ProjectSpecificationId.generate();
+        store.putPortfolio(portfolio(portfolioId, "platform"));
+        for (ProjectSpecificationId project : List.of(billing, ledger, audit)) {
+            store.putMembership(membership(portfolioId, project, "project"));
+        }
+        PortfolioEntityRef source = new PortfolioEntityRef(billing, "req", DomainIdentity.generate());
+        List<CrossProjectReference> references = new ArrayList<>();
+        CrossProjectReference toLedger = link(portfolioId, source,
+                new PortfolioEntityRef(ledger, "req", DomainIdentity.generate()), "depends-on", Optional.empty(),
+                Optional.empty());
+        CrossProjectReference toAudit = link(portfolioId, source,
+                new PortfolioEntityRef(audit, "req", DomainIdentity.generate()), "depends-on", Optional.empty(),
+                Optional.empty());
+        CrossProjectReference proved = link(portfolioId,
+                new PortfolioEntityRef(billing, "requirement", DomainIdentity.generate()),
+                new PortfolioEntityRef(audit, "requirement", DomainIdentity.generate()), "depends", 
+                Optional.of(SourceLocator.file("specs/a.md")), Optional.of(EvidenceId.generate()));
+        references.addAll(List.of(toLedger, toAudit, proved));
+        for (int index = 0; index < 4; index++) {
+            references.add(link(portfolioId, new PortfolioEntityRef(ledger, "scenario", DomainIdentity.generate()),
+                    new PortfolioEntityRef(audit, "scenario", DomainIdentity.generate()), "covers", Optional.empty(),
+                    Optional.empty()));
+        }
+        references.forEach(store::putReference);
+        return new Fixture(portfolioId, audit, references, toLedger, toAudit, proved);
+    }
+
+    private static CrossProjectReference link(
+            PortfolioId portfolioId,
+            PortfolioEntityRef source,
+            PortfolioEntityRef target,
+            String relation,
+            Optional<SourceLocator> locator,
+            Optional<EvidenceId> evidence) {
+        return new CrossProjectReference(CrossProjectReferenceId.generate(), portfolioId, source, target, relation,
+                new ProviderId("openspec"), locator, evidence, OBSERVED);
+    }
+
+    private record Fixture(
+            PortfolioId portfolioId,
+            ProjectSpecificationId audit,
+            List<CrossProjectReference> references,
+            CrossProjectReference toLedger,
+            CrossProjectReference toAudit,
+            CrossProjectReference proved) {
+    }
+
+    @Test
     void aClosedStoreRefusesEveryOperationInsteadOfFailingLater() {
         Path database = tempDir.resolve("closed.db");
         PortfolioId portfolioId = PortfolioId.generate();
@@ -325,6 +462,13 @@ class SqlitePortfolioStorePersistenceTest {
                         new ProviderId("openspec"), Optional.empty(), Optional.empty(), OBSERVED)),
                 () -> store.findReference(CrossProjectReferenceId.generate()),
                 () -> store.listReferences(portfolioId),
+                () -> store.referencePage(portfolioId, 0, 1),
+                () -> store.projectReferencePage(portfolioId, projectId, 0, 1),
+                () -> store.countReferences(portfolioId),
+                () -> store.conflictingReferences(portfolioId),
+                () -> store.findObservation(new CrossProjectReference(
+                        CrossProjectReferenceId.generate(), portfolioId, entity, other, "depends-on",
+                        new ProviderId("openspec"), Optional.empty(), Optional.empty(), OBSERVED)),
                 () -> store.outgoing(portfolioId, entity),
                 () -> store.incoming(portfolioId, entity),
                 () -> store.putFreshness(new PortfolioFreshness(

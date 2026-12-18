@@ -143,6 +143,15 @@ LOCAL_CAPABILITY_REQUIRED` toute requête qui ne la porte pas dans l'en-tête `X
 `curl` qui appelait l'API locale doit lire ce fichier avant chaque appel ; le serveur ne démarre pas s'il ne peut pas
 l'écrire. Voir le guide de `morpheus api` et `SECURITY.md`.
 
+### Portfolio : les références se lisent dans l'ordre de leur identité
+
+Une page de références d'un portfolio (`portfolio references`, `GET /api/v1/portfolios/{id}/references`, l'outil MCP
+`list_portfolio_references`) suit désormais l'ordre de l'identité des références, qui est l'ordre dans lequel elles ont
+été observées, en portée portfolio comme avec un projet. Il suivait auparavant l'ordre de la clé de la référence (projet
+source, type d'entité, entité, relation, cible). L'ordre est total : deux pages successives ne répètent ni n'omettent
+une référence. Aucun champ ne change. Un script qui comptait sur l'ancien ordre doit trier lui-même ; la requête DSL
+(`query execute`) garde l'ordre qu'elle déclare.
+
 ## Corrections
 
 ### Installation Windows : l'intégration Claude Code est configurée

@@ -15,7 +15,7 @@ sauvegarde prise **avant** cette première ouverture.
 1.2.1 program files  -> remplacés par 1.2.2
 persistent data      -> conservées, base migrée à la première ouverture
 configuration        -> conservée
-SQLite schema        -> V020 (1.2.1) vers V025
+SQLite schema        -> V020 (1.2.1) vers V026
 retour à 1.2.1       -> uniquement par restauration d'une sauvegarde prise avant la mise à niveau
 ```
 
@@ -27,6 +27,7 @@ V022  serve ordered reads from an index
 V023  source archive order key
 V024  requirement page order keys
 V025  composition state snapshot key
+V026  portfolio reference order index
 ```
 
 V021 ajoute à chaque enregistrement du journal d'audit des policies une clé d'ordre, calculée à partir de son instant,
@@ -50,6 +51,10 @@ reconstruites et recopiées. L'état d'un instantané qui existe est conservé �
 n'existe pas est retiré**, avec ses fournisseurs et ses conflits : aucune commande ne pouvait le lire. La copie que
 MORPHEUS écrit avant de migrer, et la sauvegarde que vous prenez, gardent ces lignes.
 
+V026 ajoute un index sur les références inter-projets de chaque portfolio, dans l'ordre de leur identité : une page de
+références et le nombre de références d'un portfolio se lisent alors sans parcourir ni trier tout le portfolio. Aucune
+référence n'est modifiée.
+
 Elles sont appliquées automatiquement, vérifiées par checksum, et ne s'appliquent qu'une fois. Si l'une échoue, aucune
 n'est conservée : la base reste à son schéma de départ.
 
@@ -57,6 +62,12 @@ n'est conservée : la base reste à son schéma de départ.
 /api/v1/policy-packs/{id}/audit`) rend désormais une **page** — `offset`, `limit`, `totalMatches`, `hasMore`, `items` —
 au lieu d'un tableau. Un script qui lisait le tableau doit lire `items` et suivre `hasMore`. Voir
 [`POLICY_PACKS.md`](POLICY_PACKS.md).
+
+**Changement d'ordre à connaître.** Les références d'un portfolio (`portfolio references`, `GET
+/api/v1/portfolios/{id}/references`, et l'outil MCP équivalent) se lisent désormais par page, dans l'ordre de leur
+identité, c'est-à-dire l'ordre dans lequel elles ont été observées, en portée portfolio comme en portée projet.
+Auparavant une page suivait l'ordre de la clé de la référence (projet source, type, entité, relation, cible). Aucun champ
+ne change ; un script qui comptait sur l'ancien ordre doit trier lui-même. Voir [`PORTFOLIOS.md`](PORTFOLIOS.md).
 
 **Changement de contrat de l'API locale.** `morpheus api` exige désormais la capacité qu'il écrit dans le fichier
 `local-api-capability` du répertoire de données, dans l'en-tête `X-Morpheus-Local-Capability`, sur toute route sauf
@@ -90,7 +101,7 @@ La sauvegarde n'est pas une précaution : c'est la seule façon de revenir à 1.
    une seconde copie hors du répertoire d'installation, sur un autre support si possible.
 
 **Pourquoi il ne faut pas attendre.** `server backup create` ouvre la base avant de la copier, et l'ouvrir la migre :
-une sauvegarde est toujours amenée au schéma du programme qui l'exécute. Créée avec 1.2.2, elle est déjà en V025, et
+une sauvegarde est toujours amenée au schéma du programme qui l'exécute. Créée avec 1.2.2, elle est déjà en V026, et
 `server restore` de 1.2.1 la refuse. Une sauvegarde prise après le premier démarrage de 1.2.2 protège les données ;
 elle ne permet pas de revenir en arrière.
 
@@ -122,7 +133,7 @@ morpheus --version
 morpheus --json product-info
 ```
 
-Une sauvegarde créée à partir de ce moment, puis vérifiée par `server backup verify`, annonce le schéma V025 dans son
+Une sauvegarde créée à partir de ce moment, puis vérifiée par `server backup verify`, annonce le schéma V026 dans son
 champ `schemaVersion`. C'est le signe que la migration a eu lieu.
 
 ## Retour à 1.2.1
@@ -130,13 +141,13 @@ champ `schemaVersion`. C'est le signe que la migration a eu lieu.
 Réinstaller les fichiers 1.2.1 ne suffit pas : le programme 1.2.1 refuse d'ouvrir une base plus récente que lui, avec
 
 ```text
-SQLite schema version 25 is newer than supported 20
+SQLite schema version 26 is newer than supported 20
 ```
 
 Il n'existe pas de migration descendante. Le retour se fait ainsi :
 
 1. arrêter tous les processus MORPHEUS 1.2.2 ;
-2. mettre de côté une copie de la base V025, pour diagnostic ;
+2. mettre de côté une copie de la base V026, pour diagnostic ;
 3. remettre le programme 1.2.1 ;
 4. restaurer, avec 1.2.1, la sauvegarde prise avant la mise à niveau :
 

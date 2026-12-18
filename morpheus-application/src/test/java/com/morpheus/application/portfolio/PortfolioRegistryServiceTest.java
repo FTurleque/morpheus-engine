@@ -133,6 +133,57 @@ class PortfolioRegistryServiceTest {
     }
 
     @Test
+    void anObservationAlreadyRecordedIsFoundByASearchAndNeverByReadingThePortfolio() {
+        PortfolioId portfolio = registry.create("Platform").id();
+        registry.registerProject(portfolio, first, "Billing", Optional.empty(), Optional.empty(), Set.of(OPENSPEC));
+        registry.registerProject(portfolio, second, "Ledger", Optional.empty(), Optional.empty(), Set.of(OPENSPEC));
+        PortfolioEntityRef source = new PortfolioEntityRef(first, "requirement", DomainIdentity.generate());
+        PortfolioEntityRef target = new PortfolioEntityRef(second, "requirement", DomainIdentity.generate());
+        CrossProjectReference recorded = registry.addReference(portfolio, source, target, "depends-on", OPENSPEC,
+                Optional.empty(), Optional.empty());
+        for (int index = 0; index < 25; index++) {
+            registry.addReference(portfolio,
+                    new PortfolioEntityRef(first, "requirement", DomainIdentity.generate()), target, "depends-on",
+                    OPENSPEC, Optional.empty(), Optional.empty());
+        }
+        store.refuseFullReferenceRead();
+
+        CrossProjectReference again = registry.addReference(portfolio, source, target, "depends-on", OPENSPEC,
+                Optional.empty(), Optional.empty());
+
+        assertEquals(recorded, again);
+        assertEquals(26, store.countReferences(portfolio));
+        assertEquals(1, store.referencesHanded());
+    }
+
+    @Test
+    void anObservationOfAnotherProofIsRecordedBesideTheFirstWithoutReadingThePortfolio() {
+        PortfolioId portfolio = registry.create("Platform").id();
+        registry.registerProject(portfolio, first, "Billing", Optional.empty(), Optional.empty(), Set.of(OPENSPEC));
+        registry.registerProject(portfolio, second, "Ledger", Optional.empty(), Optional.empty(), Set.of(OPENSPEC));
+        PortfolioEntityRef source = new PortfolioEntityRef(first, "requirement", DomainIdentity.generate());
+        PortfolioEntityRef target = new PortfolioEntityRef(second, "requirement", DomainIdentity.generate());
+        EvidenceId evidence = EvidenceId.generate();
+        CrossProjectReference recorded = registry.addReference(portfolio, source, target, "depends-on", OPENSPEC,
+                Optional.of(SourceLocator.file("specs/billing.md")), Optional.of(evidence));
+        store.refuseFullReferenceRead();
+
+        CrossProjectReference otherLocator = registry.addReference(portfolio, source, target, "depends-on",
+                OPENSPEC, Optional.of(SourceLocator.file("specs/other.md")), Optional.of(evidence));
+        CrossProjectReference noEvidence = registry.addReference(portfolio, source, target, "depends-on",
+                OPENSPEC, Optional.of(SourceLocator.file("specs/billing.md")), Optional.empty());
+        CrossProjectReference otherProvider = registry.addReference(portfolio, source, target, "depends-on",
+                new ProviderId("markdown"), Optional.of(SourceLocator.file("specs/billing.md")),
+                Optional.of(evidence));
+
+        assertEquals(4, store.countReferences(portfolio));
+        assertNotEquals(recorded.id(), otherLocator.id());
+        assertNotEquals(recorded.id(), noEvidence.id());
+        assertNotEquals(recorded.id(), otherProvider.id());
+        assertEquals(Optional.of(recorded), store.findReference(recorded.id()));
+    }
+
+    @Test
     void aReferenceToAProjectOutsideThePortfolioIsRefused() {
         PortfolioId portfolio = registry.create("Platform").id();
         registry.registerProject(portfolio, first, "Billing", Optional.empty(), Optional.empty(), Set.of(OPENSPEC));

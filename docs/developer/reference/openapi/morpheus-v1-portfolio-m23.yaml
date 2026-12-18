@@ -104,6 +104,11 @@ paths:
       - {$ref: '#/components/parameters/PortfolioId'}
     get:
       operationId: listPortfolioReferences
+      description: >-
+        Returns one page of cross-project references, in portfolio scope or, with projectId, only the references that
+        project is the source or the target of. A page follows the order of the reference identities, which is the
+        order the references were observed in: it is total, so successive pages never repeat or omit a reference, and
+        it is the same in both scopes.
       parameters:
         - name: projectId
           in: query

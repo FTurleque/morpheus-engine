@@ -117,12 +117,7 @@ public final class PortfolioRegistryService {
                 sourceLocator,
                 evidenceId,
                 now);
-        Optional<CrossProjectReference> existing = store.listReferences(portfolioId).stream()
-                .filter(item -> item.semanticKey().equals(candidate.semanticKey()))
-                .filter(item -> item.providerId().equals(providerId))
-                .filter(item -> item.sourceLocator().equals(sourceLocator))
-                .filter(item -> item.evidenceId().equals(evidenceId))
-                .findFirst();
+        Optional<CrossProjectReference> existing = store.findObservation(candidate);
         if (existing.isPresent()) {
             return existing.orElseThrow();
         }

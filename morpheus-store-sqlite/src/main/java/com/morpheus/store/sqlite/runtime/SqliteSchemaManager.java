@@ -46,8 +46,10 @@ final class SqliteSchemaManager {
             new Migration(23, "source-archive-order-key", "/db/migration/V023__source_archive_order_key.sql"),
             new Migration(24, "requirement-page-order-keys", "/db/migration/V024__requirement_page_order_keys.sql"),
             new Migration(25, "composition-state-snapshot-key",
-                    "/db/migration/V025__composition_state_snapshot_key.sql"));
-    static final int SUPPORTED_SCHEMA_VERSION = 25;
+                    "/db/migration/V025__composition_state_snapshot_key.sql"),
+            new Migration(26, "portfolio-reference-order-index",
+                    "/db/migration/V026__portfolio_reference_order_index.sql"));
+    static final int SUPPORTED_SCHEMA_VERSION = 26;
 
     void migrate(Connection connection) {
         if (SqliteConnectionScope.schemaReadyIfActive()) return;

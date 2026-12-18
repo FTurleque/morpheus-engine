@@ -12,10 +12,14 @@ import com.morpheus.domain.portfolio.PortfolioId;
 import com.morpheus.domain.portfolio.PortfolioMembership;
 import com.morpheus.domain.project.ProjectSpecificationId;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 /** Thread-safe deterministic memory adapter for M23 portfolio state. */
 public final class MemoryPortfolioStore implements PortfolioStore {
@@ -84,6 +88,48 @@ public final class MemoryPortfolioStore implements PortfolioStore {
     }
 
     @Override
+    public synchronized List<CrossProjectReference> referencePage(PortfolioId portfolioId, int offset, int limit) {
+        return page(referencesOf(portfolioId), offset, limit);
+    }
+
+    @Override
+    public synchronized List<CrossProjectReference> projectReferencePage(
+            PortfolioId portfolioId,
+            ProjectSpecificationId projectId,
+            int offset,
+            int limit) {
+        return page(referencesOf(portfolioId).filter(item -> item.source().projectId().equals(projectId)
+                || item.target().projectId().equals(projectId)), offset, limit);
+    }
+
+    @Override
+    public synchronized int countReferences(PortfolioId portfolioId) {
+        return Math.toIntExact(referencesOf(portfolioId).count());
+    }
+
+    @Override
+    public synchronized List<CrossProjectReference> conflictingReferences(PortfolioId portfolioId) {
+        List<CrossProjectReference> all = referencesOf(portfolioId).toList();
+        Map<ConflictGroup, Set<PortfolioEntityRef>> targets = new HashMap<>();
+        for (CrossProjectReference reference : all) {
+            targets.computeIfAbsent(ConflictGroup.of(reference), ignored -> new HashSet<>()).add(reference.target());
+        }
+        return all.stream().filter(item -> targets.get(ConflictGroup.of(item)).size() > 1).toList();
+    }
+
+    @Override
+    public synchronized Optional<CrossProjectReference> findObservation(CrossProjectReference candidate) {
+        return referencesOf(candidate.portfolioId())
+                .filter(item -> item.source().equals(candidate.source()))
+                .filter(item -> item.target().equals(candidate.target()))
+                .filter(item -> item.relation().equals(candidate.relation()))
+                .filter(item -> item.providerId().equals(candidate.providerId()))
+                .filter(item -> item.sourceLocator().equals(candidate.sourceLocator()))
+                .filter(item -> item.evidenceId().equals(candidate.evidenceId()))
+                .findFirst();
+    }
+
+    @Override
     public synchronized List<CrossProjectReference> outgoing(PortfolioId portfolioId, PortfolioEntityRef source) {
         return listReferences(portfolioId).stream().filter(item -> item.source().equals(source)).toList();
     }
@@ -118,6 +164,21 @@ public final class MemoryPortfolioStore implements PortfolioStore {
                 .filter(item -> item.portfolioId().equals(portfolioId))
                 .sorted()
                 .toList();
+    }
+
+    /** The references of the portfolio in the order of their identities, which the map of references keeps. */
+    private Stream<CrossProjectReference> referencesOf(PortfolioId portfolioId) {
+        return references.values().stream().filter(item -> item.portfolioId().equals(portfolioId));
+    }
+
+    private static List<CrossProjectReference> page(Stream<CrossProjectReference> ordered, int offset, int limit) {
+        return ordered.skip(offset).limit(limit).toList();
+    }
+
+    private record ConflictGroup(PortfolioEntityRef source, String relation) {
+        static ConflictGroup of(CrossProjectReference reference) {
+            return new ConflictGroup(reference.source(), reference.relation());
+        }
     }
 
     private void requirePortfolio(PortfolioId portfolioId) {

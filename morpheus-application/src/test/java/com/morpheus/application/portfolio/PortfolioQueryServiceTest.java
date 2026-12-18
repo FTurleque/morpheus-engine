@@ -17,9 +17,11 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -70,10 +72,10 @@ class PortfolioQueryServiceTest {
     @Test
     void aProjectSeesTheReferencesItIsAnEndOfAndOnlyThose() {
         List<CrossProjectReference> forBilling = query.projectReferences(portfolio, billing, 0, 10);
-        assertEquals(List.of(toLedger, toAudit).stream().sorted().toList(), forBilling);
+        assertEquals(inIdentityOrder(toLedger, toAudit), forBilling);
 
         List<CrossProjectReference> forAudit = query.projectReferences(portfolio, audit, 0, 10);
-        assertEquals(List.of(toAudit, agreeing).stream().sorted().toList(), forAudit);
+        assertEquals(inIdentityOrder(toAudit, agreeing), forAudit);
 
         ProjectSpecificationId stranger = ProjectSpecificationId.generate();
         EntityStateException failure = assertThrows(EntityStateException.class,
@@ -133,6 +135,76 @@ class PortfolioQueryServiceTest {
                 Optional.empty(), T0);
         assertEquals("a conflict requires at least two distinct targets", assertThrows(IllegalArgumentException.class,
                 () -> new PortfolioReferenceConflict(source, "depends-on", List.of(toLedger, duplicate))).getMessage());
+    }
+
+    @Test
+    void aPageOfAPortfolioIsCutByTheStoreAndNeverLoadsEveryReference() {
+        for (int index = 0; index < 20; index++) {
+            link(ref(ledger), ref(audit), "implements");
+        }
+        store.refuseFullReferenceRead();
+
+        List<CrossProjectReference> page = query.references(portfolio, 5, 7);
+
+        assertEquals(7, page.size());
+        assertEquals(7, store.referencesHanded());
+        assertEquals(page.stream().sorted(Comparator.comparing(CrossProjectReference::id)).toList(), page);
+        assertEquals(List.of(), query.references(portfolio, 23, 7));
+    }
+
+    @Test
+    void aPageOfAProjectIsCutByTheStoreAndNeverLoadsEveryReference() {
+        for (int index = 0; index < 20; index++) {
+            link(ref(ledger), ref(audit), "implements");
+        }
+        store.refuseFullReferenceRead();
+
+        List<CrossProjectReference> page = query.projectReferences(portfolio, billing, 1, 1);
+
+        assertEquals(List.of(toAudit.id().compareTo(toLedger.id()) > 0 ? toAudit : toLedger), page);
+        assertEquals(1, store.referencesHanded());
+        assertEquals(List.of(), query.projectReferences(portfolio, billing, 2, 5));
+    }
+
+    @Test
+    void theOverviewOfAPortfolioWithoutConflictCountsItsReferencesWithoutLoadingThem() {
+        PortfolioId calm = registry.create("Calm").id();
+        ProjectSpecificationId left = registry.registerProject(
+                calm, ProjectSpecificationId.generate(), "Left", Optional.empty(), Optional.empty(),
+                Set.of(OPENSPEC)).projectId();
+        ProjectSpecificationId right = registry.registerProject(
+                calm, ProjectSpecificationId.generate(), "Right", Optional.empty(), Optional.empty(),
+                Set.of(OPENSPEC)).projectId();
+        for (int index = 0; index < 30; index++) {
+            registry.addReference(calm, ref(left), ref(right), "depends-on", OPENSPEC, Optional.empty(),
+                    Optional.empty());
+        }
+        store.refuseFullReferenceRead();
+
+        PortfolioOverview overview = query.overview(calm);
+
+        assertEquals(30, overview.referenceCount());
+        assertEquals(List.of(), overview.conflicts());
+        assertEquals(0, store.referencesHanded());
+    }
+
+    @Test
+    void theConflictsAreBuiltFromTheReferencesOfTheConflictingGroupsOnly() {
+        for (int index = 0; index < 20; index++) {
+            link(ref(ledger), ref(audit), "implements");
+        }
+        store.refuseFullReferenceRead();
+
+        List<PortfolioReferenceConflict> conflicts = query.conflicts(portfolio);
+
+        assertEquals(1, conflicts.size());
+        assertEquals(inIdentityOrder(toLedger, toAudit).stream().sorted().toList(),
+                conflicts.getFirst().observations());
+        assertEquals(2, store.referencesHanded());
+    }
+
+    private static List<CrossProjectReference> inIdentityOrder(CrossProjectReference... references) {
+        return Stream.of(references).sorted(Comparator.comparing(CrossProjectReference::id)).toList();
     }
 
     private ProjectSpecificationId register(String name) {
