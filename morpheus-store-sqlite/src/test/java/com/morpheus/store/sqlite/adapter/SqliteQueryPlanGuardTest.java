@@ -73,6 +73,10 @@ class SqliteQueryPlanGuardTest {
             Guarded.served("saved-view-versions.list", SqliteSavedViewStore.LIST_VERSIONS_SQL),
             Guarded.served("policy-pack-activations.list", SqlitePolicyPackStore.LIST_ACTIVATIONS_SQL),
             Guarded.served("policy-overrides.list", SqlitePolicyPackStore.LIST_OVERRIDES_SQL),
+            Guarded.searching("policy-audit.page", SqlitePolicyPackStore.AUDIT_PAGE_SQL,
+                    "idx_policy_audit_pack_order"),
+            Guarded.searching("policy-audit.count", SqlitePolicyPackStore.AUDIT_COUNT_SQL,
+                    "idx_policy_audit_pack_order"),
             Guarded.served("sync-inventory-entries.read", SqliteSyncStateStore.READ_INVENTORY_ENTRIES_SQL),
             Guarded.searching("sync-source-archives.list", SqliteSyncStateStore.LIST_ARCHIVES_SQL,
                     "idx_sync_source_archives_project_order"),
@@ -115,7 +119,26 @@ class SqliteQueryPlanGuardTest {
             Guarded.searching("external-references.history-of-an-owner",
                     SqliteExternalReferenceStore.READ_HISTORY_OF_OWNER_SQL, "reference_id=?"),
             Guarded.searching("composition-state.candidates-of-a-snapshot",
-                    SqliteCompositionStateStore.READ_CANDIDATES_SQL, "snapshot_id=?"));
+                    SqliteCompositionStateStore.READ_CANDIDATES_SQL, "snapshot_id=?"),
+            Guarded.searching("portfolio-references.page", SqlitePortfolioStore.REFERENCE_PAGE_SQL,
+                    "idx_portfolio_reference_order"),
+            Guarded.searching("portfolio-references.count", SqlitePortfolioStore.COUNT_REFERENCES_SQL,
+                    "idx_portfolio_reference_order"),
+            new Guarded("portfolio-references.page-of-a-project", SqlitePortfolioStore.PROJECT_REFERENCE_PAGE_SQL,
+                    "each end's index returns the references of one project, sorted by identity so that the union "
+                            + "merges them: the sort holds the references of the project, not those of the portfolio",
+                    "idx_portfolio_reference_source"),
+            new Guarded("portfolio-references.conflicting", SqlitePortfolioStore.CONFLICTING_REFERENCES_SQL,
+                    "the relation is not a column of the source index, so the groups are formed in a temporary tree "
+                            + "sized by the groups of one portfolio, and only the conflicting references are sorted",
+                    "idx_portfolio_reference_source"),
+            new Guarded("portfolio-references.find-observation", SqlitePortfolioStore.FIND_OBSERVATION_SQL,
+                    "the source index returns the references of one source entity, and the sort holds the "
+                            + "observations of that entity that match",
+                    "idx_portfolio_reference_source"),
+            Guarded.searching("knowledge-snapshots.unfinished-of-a-project",
+                    SqliteSpecificationKnowledgeStore.LIST_UNFINISHED_SQL,
+                    "idx_knowledge_snapshots_project_state"));
 
     @TempDir
     Path tempDir;

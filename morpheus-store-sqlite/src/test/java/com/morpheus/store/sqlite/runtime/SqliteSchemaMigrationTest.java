@@ -124,7 +124,8 @@ class SqliteSchemaMigrationTest {
             assertFalse(indexExists(connection, "idx_policy_pack_versions_pack"));
             assertFalse(indexExists(connection, "idx_policy_pack_activations_scope"));
             assertFalse(indexExists(connection, "idx_policy_overrides_scope"));
-            assertTrue(indexExists(connection, "idx_policy_audit_pack"));
+            assertFalse(indexExists(connection, "idx_policy_audit_pack"));
+            assertTrue(indexExists(connection, "idx_policy_audit_pack_order"));
             assertTrue(triggerExists(connection, "trg_policy_packs_revision_step"));
             assertTrue(triggerExists(connection, "trg_policy_pack_versions_latest"));
             assertEquals(

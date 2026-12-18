@@ -11,7 +11,14 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /** Minimal explicit SQL migration runner for the embedded SQLite adapter. */
 final class SqliteSchemaManager {
@@ -46,17 +53,41 @@ final class SqliteSchemaManager {
             new Migration(23, "source-archive-order-key", "/db/migration/V023__source_archive_order_key.sql"),
             new Migration(24, "requirement-page-order-keys", "/db/migration/V024__requirement_page_order_keys.sql"),
             new Migration(25, "composition-state-snapshot-key",
-                    "/db/migration/V025__composition_state_snapshot_key.sql"));
-    static final int SUPPORTED_SCHEMA_VERSION = 25;
+                    "/db/migration/V025__composition_state_snapshot_key.sql"),
+            new Migration(26, "portfolio-reference-order-index",
+                    "/db/migration/V026__portfolio_reference_order_index.sql"),
+            new Migration(27, "drop-unread-policy-audit-index",
+                    "/db/migration/V027__drop_unread_policy_audit_index.sql"));
+    static final int SUPPORTED_SCHEMA_VERSION = 27;
+
+    /** The one read of the ledger, shared by the verification of an operation and that of a backup. */
+    static final String LEDGER_READ = "SELECT version, name, checksum FROM schema_migrations ORDER BY version";
+
+    private final Supplier<Catalog> catalog;
+
+    SqliteSchemaManager() {
+        this(Catalog::ofProcess);
+    }
+
+    SqliteSchemaManager(Catalog catalog) {
+        Objects.requireNonNull(catalog, "catalog");
+        this.catalog = () -> catalog;
+    }
+
+    private SqliteSchemaManager(Supplier<Catalog> catalog) {
+        this.catalog = catalog;
+    }
 
     void migrate(Connection connection) {
         if (SqliteConnectionScope.schemaReadyIfActive()) return;
         SqliteTransactionRunner.runVoid(connection, "SQLite schema migration failed", current -> {
             createMigrationLedger(current);
-            rejectFutureSchema(current);
+            Catalog known = catalog.get();
+            Map<Integer, AppliedMigration> recorded = readLedger(current);
+            rejectFutureSchema(recorded);
 
-            for (Migration migration : MIGRATIONS) {
-                applyMigration(current, migration);
+            for (Catalog.Known migration : known.migrations()) {
+                applyMigration(current, migration, recorded.get(migration.version()));
             }
         });
         SqliteConnectionScope.markSchemaReadyIfActive();
@@ -84,50 +115,44 @@ final class SqliteSchemaManager {
         }
     }
 
-    private void rejectFutureSchema(Connection connection) throws SQLException {
+    private Map<Integer, AppliedMigration> readLedger(Connection connection) throws SQLException {
+        Map<Integer, AppliedMigration> recorded = new LinkedHashMap<>();
         try (Statement statement = connection.createStatement();
-             ResultSet result = statement.executeQuery("SELECT COALESCE(MAX(version), 0) FROM schema_migrations")) {
-            int version = result.next() ? result.getInt(1) : 0;
-            if (version > SUPPORTED_SCHEMA_VERSION) {
-                throw new KnowledgeStoreException(
-                        "SQLite schema version " + version + " is newer than supported " + SUPPORTED_SCHEMA_VERSION);
+             ResultSet result = statement.executeQuery(LEDGER_READ)) {
+            while (result.next()) {
+                recorded.put(result.getInt("version"),
+                        new AppliedMigration(result.getString("name"), result.getString("checksum")));
             }
+        }
+        return recorded;
+    }
+
+    private static void rejectFutureSchema(Map<Integer, AppliedMigration> recorded) {
+        int version = recorded.keySet().stream().mapToInt(Integer::intValue).max().orElse(0);
+        if (version > SUPPORTED_SCHEMA_VERSION) {
+            throw new KnowledgeStoreException(
+                    "SQLite schema version " + version + " is newer than supported " + SUPPORTED_SCHEMA_VERSION);
         }
     }
 
-    private void applyMigration(Connection connection, Migration migration) throws SQLException {
-        String script = canonicalScript(migration);
-        AppliedMigration applied = findAppliedMigration(connection, migration.version());
-
+    private void applyMigration(Connection connection, Catalog.Known migration, AppliedMigration applied)
+            throws SQLException {
         if (applied != null) {
-            if (!accepts(migration.version(), applied.name(), applied.checksum())) {
+            if (!migration.accepts(applied.name(), applied.checksum())) {
                 throw new KnowledgeStoreException(
                         "SQLite migration history mismatch for version " + migration.version());
             }
             return;
         }
 
-        executeScript(connection, script);
+        executeScript(connection, migration.script());
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO schema_migrations(version, name, checksum, applied_at) VALUES (?, ?, ?, ?)")) {
             statement.setInt(1, migration.version());
             statement.setString(2, migration.name());
-            statement.setString(3, TextDigest.sha256(script));
+            statement.setString(3, migration.canonicalChecksum());
             statement.setString(4, Instant.now().toString());
             statement.executeUpdate();
-        }
-    }
-
-    private AppliedMigration findAppliedMigration(Connection connection, int version) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT name, checksum FROM schema_migrations WHERE version = ?")) {
-            statement.setInt(1, version);
-            try (ResultSet result = statement.executeQuery()) {
-                if (!result.next()) {
-                    return null;
-                }
-                return new AppliedMigration(result.getString("name"), result.getString("checksum"));
-            }
         }
     }
 
@@ -139,27 +164,10 @@ final class SqliteSchemaManager {
         }
     }
 
-    /**
-     * Whether a recorded migration is one this runtime knows. The checksum identifies the text of the migration, not
-     * the bytes a checkout produced: builds of the same commit made from an LF and a CRLF checkout must accept each
-     * other's databases, and databases written before the checksum was normalised hold the digest of whichever
-     * convention their build used. Exactly those two digests are accepted, so a change to the content is still
-     * refused. The recorded value is never rewritten (ADR-0021).
-     */
+    /** Whether a recorded migration is one this runtime knows, by the rule of {@link Catalog.Known#accepts}. */
     static boolean accepts(int version, String name, String checksum) {
-        for (Migration migration : MIGRATIONS) {
-            if (migration.version() == version) {
-                String script = canonicalScript(migration);
-                return migration.name().equals(name)
-                        && (TextDigest.sha256(script).equals(checksum)
-                                || TextDigest.sha256(script.replace("\n", "\r\n")).equals(checksum));
-            }
-        }
-        return false;
-    }
-
-    private static String canonicalScript(Migration migration) {
-        return loadScript(migration.resourcePath()).replace("\r\n", "\n");
+        Catalog.Known migration = Catalog.ofProcess().find(version);
+        return migration != null && migration.accepts(name, checksum);
     }
 
     private static String loadScript(String resourcePath) {
@@ -177,5 +185,74 @@ final class SqliteSchemaManager {
     }
 
     private record AppliedMigration(String name, String checksum) {
+    }
+
+    /**
+     * The migrations this runtime knows, each with its canonical text and the two checksums it admits. Immutable once
+     * built, read at most once per process: only the ledger of the database changes between two operations, so the
+     * comparison to it is redone each time and the migrations are not read again.
+     */
+    static final class Catalog {
+        /** Reads the text of one migration resource; a test hands one that counts its reads. */
+        @FunctionalInterface
+        interface ScriptLoader {
+            String load(String resourcePath);
+        }
+
+        private static final AtomicReference<Catalog> PROCESS = new AtomicReference<>();
+
+        private final List<Known> migrations;
+        private final Map<Integer, Known> byVersion;
+
+        Catalog(ScriptLoader loader) {
+            Objects.requireNonNull(loader, "loader");
+            List<Known> loaded = new ArrayList<>(MIGRATIONS.size());
+            Map<Integer, Known> indexed = new LinkedHashMap<>();
+            for (Migration migration : MIGRATIONS) {
+                Known known = Known.of(migration, loader.load(migration.resourcePath()));
+                loaded.add(known);
+                indexed.put(known.version(), known);
+            }
+            this.migrations = Collections.unmodifiableList(loaded);
+            this.byVersion = Collections.unmodifiableMap(indexed);
+        }
+
+        /** The catalog of the process, read on first use. A failed read is not kept: the next call reads again. */
+        static Catalog ofProcess() {
+            Catalog current = PROCESS.get();
+            if (current != null) {
+                return current;
+            }
+            PROCESS.compareAndSet(null, new Catalog(SqliteSchemaManager::loadScript));
+            return PROCESS.get();
+        }
+
+        List<Known> migrations() {
+            return migrations;
+        }
+
+        Known find(int version) {
+            return byVersion.get(version);
+        }
+
+        record Known(int version, String name, String script, String canonicalChecksum, String crlfChecksum) {
+            private static Known of(Migration migration, String text) {
+                String script = text.replace("\r\n", "\n");
+                return new Known(migration.version(), migration.name(), script, TextDigest.sha256(script),
+                        TextDigest.sha256(script.replace("\n", "\r\n")));
+            }
+
+            /**
+             * Whether a recorded migration is this one. The checksum identifies the text of the migration, not the
+             * bytes a checkout produced: builds of the same commit made from an LF and a CRLF checkout must accept
+             * each other's databases, and databases written before the checksum was normalised hold the digest of
+             * whichever convention their build used. Exactly those two digests are accepted, so a change to the
+             * content is still refused. The recorded value is never rewritten (ADR-0021).
+             */
+            boolean accepts(String recordedName, String recordedChecksum) {
+                return name.equals(recordedName)
+                        && (canonicalChecksum.equals(recordedChecksum) || crlfChecksum.equals(recordedChecksum));
+            }
+        }
     }
 }

@@ -131,6 +131,9 @@ morpheus portfolio references \
   --project <projectId>
 ```
 
+Une page de références suit l'ordre de l'identité des références, qui est l'ordre dans lequel elles ont été observées,
+avec ou sans `--project` : deux pages successives ne répètent ni n'omettent une référence.
+
 Conflits explicites :
 
 ```bash

@@ -53,8 +53,8 @@ Sans objet : aucune ligne de `contracts/public-surfaces.tsv` ni d'OpenAPI.
 
 ## Persistance et intégrité
 
-- Migration ajoutée, au numéro qui suit la dernière migration présente lors de l'application (le nom de fichier suit
-  le motif `V0NN__drop_unread_policy_audit_index.sql`, à confirmer à l'application). Contenu : un commentaire sur le
+- Migration ajoutée, au numéro qui suit la dernière migration présente lors de l'application (appliquée sous le nom
+  `V027__drop_unread_policy_audit_index.sql`, la dernière migration présente étant V026). Contenu : un commentaire sur le
   patron de `V023`, puis `DROP INDEX idx_policy_audit_pack;` sans `IF EXISTS`, comme `V022` et `V023` le font : une base
   qui atteint ce script a rejoué celui qui crée l'index.
 - `SqliteSchemaManager.MIGRATIONS` gagne l'entrée, et `SUPPORTED_SCHEMA_VERSION` avance d'un cran. Aucune valeur n'est
@@ -115,7 +115,7 @@ servis par l'index de la clé d'ordre »).
 - **Nature** : [DÉCISION]
 - **Exigences servies** : même exigence, scénario « La page et le compte restent servis par l'index de la clé
   d'ordre »
-- **Choix** : extraire le compte en constante de `SqlitePolicyPackStore` (`AUDIT_COUNT_SQL`, nom à confirmer, sur le
+- **Choix** : extraire le compte en constante de `SqlitePolicyPackStore` (`AUDIT_COUNT_SQL`, sur le
   patron de `SqliteChangeLifecycleMutationStore.AUDIT_COUNT_SQL`), puis ajouter deux entrées à
   `SqliteQueryPlanGuardTest.GUARDED` : la page, cherchant `idx_policy_audit_pack_order`, et le compte.
 - **Alternatives écartées** : se fier à `SqlitePolicyAuditPageTest` seul — il ne voit pas le compte ; garder le compte

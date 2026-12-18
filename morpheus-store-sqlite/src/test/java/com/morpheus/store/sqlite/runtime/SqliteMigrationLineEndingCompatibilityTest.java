@@ -43,6 +43,33 @@ class SqliteMigrationLineEndingCompatibilityTest {
     }
 
     @Test
+    void aLedgerAlteredBetweenTwoOperationsOfTheSameProcessIsRefusedByTheSecond() throws Exception {
+        Path database = tempDir.resolve("altered.db");
+        rewriteLedger(database, ledger("\n"));
+        try (var ignored = new SqliteSpecificationKnowledgeStore(database)) {
+            // A first operation of this process accepts the database.
+        }
+        Map<Integer, String> altered = recordedLedger(database);
+        altered.put(3, "0".repeat(64));
+        rewriteLedger(database, altered);
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath());
+             var delete = connection.createStatement()) {
+            delete.executeUpdate("DELETE FROM schema_migrations WHERE version = "
+                    + SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION);
+        }
+        altered.remove(SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION);
+
+        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class, () -> {
+            try (var ignored = new SqliteSpecificationKnowledgeStore(database)) {
+                // The refusal comes before the store is usable.
+            }
+        });
+
+        assertEquals("SQLite migration history mismatch for version 3", refusal.getMessage());
+        assertEquals(altered, recordedLedger(database), "the refused operation records nothing and rewrites nothing");
+    }
+
+    @Test
     void aMigrationWhoseContentChangedIsStillRefused() throws Exception {
         Path database = tempDir.resolve("changed.db");
         Map<Integer, String> ledger = ledger("\n");
@@ -60,8 +87,10 @@ class SqliteMigrationLineEndingCompatibilityTest {
     private void assertLedgerOpensUnchanged(Path database, Map<Integer, String> ledger) throws Exception {
         rewriteLedger(database, ledger);
 
-        try (var ignored = new SqliteSpecificationKnowledgeStore(database)) {
-            // Reopening validates the recorded history against the runtime's migrations.
+        for (int operation = 1; operation <= 2; operation++) {
+            try (var ignored = new SqliteSpecificationKnowledgeStore(database)) {
+                // Each reopening validates the recorded history against the runtime's migrations.
+            }
         }
 
         assertEquals(ledger, recordedLedger(database));

@@ -1,18 +1,21 @@
 # Paquets du store SQLite (`sqlite-store-packages`)
 
 Spec de référence : [`openspec/specs/sqlite-store-packages/spec.md`](../../../openspec/specs/sqlite-store-packages/spec.md)
-· Relevé du 2026-11-04 sur `2913fc30`.
+· Relevé du 2026-11-04 sur `2913fc30` ; R7 et R8 ajoutées le 2026-12-18 par le changement
+[`bound-the-runtime-to-adapter-edges-of-the-sqlite-store`](../../../openspec/changes/bound-the-runtime-to-adapter-edges-of-the-sqlite-store/proposal.md)
+(AUD-ARC-28), pas encore synchronisées dans la spec.
 
 ## Objet et périmètre
 
 `morpheus-store-sqlite` se range en deux paquets, `com.morpheus.store.sqlite.adapter` (les implémentations des ports
 de l'application) et `com.morpheus.store.sqlite.runtime` (connexion, portée, bail, schéma, transactions, maintenance
 hors ligne). La spec fixe qui peut atteindre le runtime, ce que l'adaptateur peut contenir, les modules dont le store
-ne dépend pas, et l'absence de changement de comportement du déplacement.
+ne dépend pas, l'absence de changement de comportement du déplacement, et les seules arêtes du runtime vers son
+adaptateur.
 
 - **Acteurs** : les classes de production des autres modules (api, cli, mcp), les tests d'architecture.
 - **Inclus** : la répartition en deux paquets, les deux points d'entrée nommés du runtime, ses types publics, les
-  frontières avec les autres stores et les providers.
+  arêtes du runtime vers l'adaptateur, les frontières avec les autres stores et les providers.
 - **Exclus** : la politique de connexion ([`sqlite-connection-policy.md`](sqlite-connection-policy.md)), le contenu des
   migrations.
 
@@ -26,6 +29,8 @@ ne dépend pas, et l'absence de changement de comportement du déplacement.
 | R4 | The public types of the runtime package SHALL only shrink | `RUNTIME_PUBLIC_TYPES` : exactement les types publics du runtime, imbriqués compris | `[EXIGENCE]` |
 | R5 | The SQLite store SHALL NOT depend on another persistence module or on a provider | aucun autre `store..`, aucun `provider..` | `[EXIGENCE]` |
 | R6 | The relocation SHALL NOT change the behaviour of the store | requêtes, version de schéma, migrations, messages et résultats inchangés ; visibilité élargie seulement où l'autre paquet l'emploie | `[EXIGENCE]` |
+| R7 | Le runtime du store SQLite ne dépend de son adaptateur que par des arêtes nommées | une classe du runtime ne dépend d'une classe de l'adaptateur que si l'arête, par type de premier rang, est listée ; bytecode et texte des sources du runtime hors commentaires | `[EXIGENCE]` |
+| R8 | Les arêtes du runtime vers l'adaptateur forment une liste exacte qui ne fait que rétrécir | `RUNTIME_TO_ADAPTER_EDGES` : chaque arête listée est encore mesurée, taille égale à sa clé de ratchet | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -36,27 +41,40 @@ ne dépend pas, et l'absence de changement de comportement du déplacement.
   `SqliteFailureClassifier`, `SqliteOperationRuntime`, `SqliteServerMaintenance` (et `$BackupVerification`,
   `$ServerLease`), `SqliteStoreConnection` (et `$Preparation`), `SqliteTransactionRunner` (et `$SqlVoidWork`,
   `$SqlWork`) ;
+- `RUNTIME_TO_ADAPTER_EDGES` : treize arêtes, `SqliteOperationRuntime` vers les douze stores qu'il construit
+  (`SqliteChangeLifecycleMutationStore`, `SqliteCompositionStateStore`, `SqliteEntityIdentityStore`,
+  `SqliteExternalReferenceStore`, `SqlitePolicyPackStore`, `SqlitePortfolioStore`, `SqliteSavedViewStore`,
+  `SqliteSnapshotBusinessContentStore`, `SqliteSpecificationKnowledgeStore`, `SqliteSyncStateStore`,
+  `SqliteTraceabilityStore`, `SqliteVersionedRequirementStore`) et `SqliteServerMaintenance` vers
+  `SqliteSpecificationKnowledgeStore` ;
 - `ADAPTER_COLLABORATORS` : `SqliteSnapshotBusinessContentReader`, `SqliteSnapshotBusinessContentWriter` (table de
   faits, non compteur de dette).
 
-`[EXISTANT VÉRIFIÉ]` Les tailles des deux compteurs sont comparées aux clés
-`SqliteStorePackagesArchitectureTest.RUNTIME_ENTRY_POINTS` et `SqliteStorePackagesArchitectureTest.RUNTIME_PUBLIC_TYPES`
-de [`config/debt-counter-ratchets.properties`](../../../config/debt-counter-ratchets.properties) ; une clé ne fait que
+`[EXISTANT VÉRIFIÉ]` Les tailles des trois compteurs sont comparées aux clés
+`SqliteStorePackagesArchitectureTest.RUNTIME_ENTRY_POINTS`, `SqliteStorePackagesArchitectureTest.RUNTIME_PUBLIC_TYPES`
+et `SqliteStorePackagesArchitectureTest.RUNTIME_TO_ADAPTER_EDGES` de [`config/debt-counter-ratchets.properties`](../../../config/debt-counter-ratchets.properties) ; une clé ne fait que
 baisser (`ProductionClassListsArchitectureTest`).
 
 `[EXISTANT VÉRIFIÉ]` La frontière du runtime est tenue deux fois : par une règle sur le bytecode (aucune classe hors
 de `com.morpheus.store.sqlite..` ne dépend d'une classe du runtime hors des deux points d'entrée) et par un scan du
 texte des sources principales hors du store, qui voit aussi une constante de compilation inlinée par `javac`.
 
+`[EXISTANT VÉRIFIÉ]` L'autre direction est tenue deux fois aussi : par une règle sur le bytecode (aucune classe du
+runtime ne dépend d'une classe de l'adaptateur hors des arêtes listées) et par un scan du texte des sources du runtime,
+hors commentaires, qui voit une constante inlinée ; la liste est comparée à l'union des deux mesures, dans les deux
+sens. Les deux paquets restent un cycle : il est borné, pas résorbé.
+
 `[DÉCISION]` Les types du runtime sont publics pour l'adaptateur, non pour les autres modules : la frontière n'est
-plus tenue par le compilateur mais par ces règles (ARCH-0158).
+plus tenue par le compilateur mais par ces règles (ARCH-0158). L'ARCH-0177, proposé, remplace ARCH-0158 et porte les
+arêtes du runtime vers l'adaptateur ; tant qu'il n'est pas accepté, `RUNTIME_TO_ADAPTER_EDGES` est déclarée sous
+ARCH-0158.
 
 ## Diagrammes
 
 ### Qui peut dépendre de quel paquet du store ?
 
 Existant vérifié par les règles de `SqliteStorePackagesArchitectureTest` et de `AdapterSiblingArchitectureTest`.
-Exigences R1, R2 et R5.
+Exigences R1, R2, R5, R7 et R8.
 
 ```mermaid
 flowchart LR
@@ -69,12 +87,13 @@ flowchart LR
     OTHER["autres stores, providers"]
     TR -->|"seulement SqliteOperationRuntime, SqliteServerMaintenance"| RT
     AD -->|"public pour l'adaptateur"| RT
+    RT -->|"treize arêtes listées (SqliteOperationRuntime, SqliteServerMaintenance)"| AD
     AD -->|"implémente"| AP
     store -. "interdit" .-> OTHER
 ```
 
-Une flèche pointillée est un interdit. L'adaptateur voit le runtime ; les autres modules n'en voient que deux
-classes ; ni l'un ni l'autre ne dépend d'un autre store ou d'un provider.
+Une flèche pointillée est un interdit. L'adaptateur voit le runtime ; le runtime ne voit l'adaptateur que par les arêtes
+listées ; les autres modules n'en voient que deux classes ; ni l'un ni l'autre ne dépend d'un autre store ou d'un provider.
 
 ## Écarts et questions ouvertes
 
@@ -109,10 +128,18 @@ classes ; ni l'un ni l'autre ne dépend d'un autre store ou d'un provider.
 | R5 | A store borrows from the memory store | idem | idem | [`AdapterSiblingArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AdapterSiblingArchitectureTest.java)`#storesDoNotDependOnEachOther` |
 | R5 | The runtime borrows from a provider | idem | idem | `AdapterSiblingArchitectureTest#storesDoNotDependOnProvidersTransportsOrIntegrations` |
 | R6 | The suites after the move | — | idem | **Preuve manquante** comme test : constat de `./mvnw clean verify` à la livraison |
+| R7 | Une classe du runtime emploie un store | organigramme ci-dessus ; D2, D3 du changement | `bound-the-runtime-to-adapter-edges-of-the-sqlite-store` | `SqliteStorePackagesArchitectureTest#theRuntimeDependsOnItsAdapterOnlyThroughTheListedEdges` ; `#theRuleRefusesAnEdgeOfTheRuntimeToTheAdapterThatTheListDoesNotName` |
+| R7 | Une classe nommée emploie un store de plus | idem | idem | même méthode, violation plantée dans `SqliteServerMaintenance` (Javadoc) |
+| R7 | Une arête qui ne laisse qu'une mention dans le texte | idem | idem | `#noSourceOfTheRuntimeNamesAClassOfTheAdapterBesideTheListedEdges` ; `#theTextScanOfTheRuntimeReadsNamesOutsideCommentsAndRefusesAWholePackage` |
+| R7 | Le code en vigueur passe | idem | idem | `./mvnw test -pl morpheus-architecture-tests -Dtest=SqliteStorePackagesArchitectureTest` |
+| R8 | Une arête disparue reste listée | idem | idem | `#theListedEdgesOfTheRuntimeToTheAdapterAreExactlyTheMeasuredOnes` |
+| R8 | Une arête ajoutée sans relever la clé | idem | idem | `ProductionClassListsArchitectureTest#everyDebtCounterHoldsExactlyTheSizeItsRatchetAllows` |
+| R8 | La liste sans ADR qui la nomme | idem | idem | `ProductionClassListsArchitectureTest#everyListIsNamedByTheAcceptedDecisionRecordItDeclares` |
 
 ## Sources
 
 - ADR : [ARCH-0158](../../architecture/adr/ARCH-0158-le-runtime-du-store-sqlite-est-public-pour-son-adaptateur-seulement.md),
+  [ARCH-0177](../../architecture/adr/ARCH-0177-le-runtime-du-store-sqlite-ne-depend-de-son-adaptateur-que-par-des-aretes-listees.md) (proposé, remplacera ARCH-0158),
   [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md).
 - Archive OpenSpec : `openspec/changes/archive/2026-10-24-restructure-sqlite-store/`.
 - Règles du dépôt : `.claude/rules/architecture.md`, section « store-sqlite : adapter et runtime ».

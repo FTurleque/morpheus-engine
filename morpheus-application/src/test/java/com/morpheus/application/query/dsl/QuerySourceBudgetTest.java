@@ -53,6 +53,7 @@ import org.junit.jupiter.api.function.Executable;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -163,6 +164,22 @@ class QuerySourceBudgetTest {
 
         assertBudgetExceededAt("$.source.portfolioReferences", () -> service.execute(QueryDefinition.all(
                 new PortfolioQueryScope(portfolioId), QueryEntityType.PORTFOLIO_REFERENCE, QueryPage.first(10))));
+    }
+
+    /** The references of a portfolio are read for the budget plus one row: enough to refuse, never the whole table. */
+    @Test
+    void portfolioReferencesAreReadForNoMoreThanTheBudgetPlusOneRow() {
+        PortfolioId portfolioId = PortfolioId.generate();
+        CrossProjectReference reference = reference(portfolioId);
+        StubPortfolioStore portfolios = new StubPortfolioStore(
+                portfolioId, List.of(), Collections.nCopies(QueryBudgets.MAX_SOURCE_ROWS * 2, reference));
+        QueryExecutionService service = service(portfolios);
+
+        assertBudgetExceededAt("$.source.portfolioReferences", () -> service.execute(QueryDefinition.all(
+                new PortfolioQueryScope(portfolioId), QueryEntityType.PORTFOLIO_REFERENCE, QueryPage.first(10))));
+
+        assertEquals(QueryBudgets.MAX_SOURCE_ROWS + 1, portfolios.largestLimitRequested);
+        assertEquals(QueryBudgets.MAX_SOURCE_ROWS + 1, portfolios.referencesHanded);
     }
 
     @Test
@@ -403,6 +420,8 @@ class QuerySourceBudgetTest {
         private final PortfolioId portfolioId;
         private final List<PortfolioMembership> memberships;
         private final List<CrossProjectReference> references;
+        private int referencesHanded;
+        private int largestLimitRequested;
 
         private StubPortfolioStore(PortfolioId portfolioId, List<PortfolioMembership> memberships) {
             this(portfolioId, memberships, List.of());
@@ -429,7 +448,21 @@ class QuerySourceBudgetTest {
         @Override public List<PortfolioMembership> listMemberships(PortfolioId id) { return memberships; }
         @Override public void putReference(CrossProjectReference reference) { throw new UnsupportedOperationException(); }
         @Override public Optional<CrossProjectReference> findReference(CrossProjectReferenceId referenceId) { return Optional.empty(); }
-        @Override public List<CrossProjectReference> listReferences(PortfolioId id) { return references; }
+        @Override public List<CrossProjectReference> listReferences(PortfolioId id) {
+            referencesHanded += references.size();
+            return references;
+        }
+        @Override public List<CrossProjectReference> referencePage(PortfolioId id, int offset, int limit) {
+            largestLimitRequested = Math.max(largestLimitRequested, limit);
+            List<CrossProjectReference> page = references.stream()
+                    .sorted(Comparator.comparing(CrossProjectReference::id)).skip(offset).limit(limit).toList();
+            referencesHanded += page.size();
+            return page;
+        }
+        @Override public List<CrossProjectReference> projectReferencePage(PortfolioId id, ProjectSpecificationId projectId, int offset, int limit) { return List.of(); }
+        @Override public int countReferences(PortfolioId id) { return references.size(); }
+        @Override public List<CrossProjectReference> conflictingReferences(PortfolioId id) { return List.of(); }
+        @Override public Optional<CrossProjectReference> findObservation(CrossProjectReference candidate) { return Optional.empty(); }
         @Override public List<CrossProjectReference> outgoing(PortfolioId id, PortfolioEntityRef source) { return List.of(); }
         @Override public List<CrossProjectReference> incoming(PortfolioId id, PortfolioEntityRef target) { return List.of(); }
         @Override public void putFreshness(PortfolioFreshness freshness) { throw new UnsupportedOperationException(); }

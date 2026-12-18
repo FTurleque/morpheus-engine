@@ -106,7 +106,7 @@ Aucun code de production ne change ; retour arrière par revert de la règle, de
 ## Décisions
 
 ### D1 : quelle décision porte la liste
-- **Nature** : [QUESTION] — décision du mainteneur
+- **Nature** : [DÉCISION] — tranchée par le mainteneur : option B (ADR consolidé ARCH-0177, proposé, numéro attribué le 18/12/2026 ; jamais déclaré accepté par ce changement)
 - **Exigences servies** : `sqlite-store-packages` › Les arêtes du runtime vers l'adaptateur forment une liste exacte qui
   ne fait que rétrécir
 - **Options** :
@@ -121,7 +121,7 @@ Aucun code de production ne change ; retour arrière par revert de la règle, de
     stores et la maintenance, sans cycle entre paquets. Exige aussi un ADR consolidé qui remplace ARCH-0158, déplace les
     deux points d'entrée que `morpheus-api`, `morpheus-cli` et `morpheus-mcp` importent, et revoit
     `RUNTIME_ENTRY_POINTS`, `RUNTIME_PUBLIC_TYPES` et `SqliteConnectionScopeUseArchitectureTest`.
-- **[PROPOSITION]** Option B : elle borne le cycle sans déplacer de code, rend chaque arête nouvelle visible sous son
+- **Décision** : option B : elle borne le cycle sans déplacer de code, rend chaque arête nouvelle visible sous son
   nom, et laisse C possible plus tard sans changer de règle.
 - **Compromis** : un ADR consolidé pour un constat de sévérité faible ; c'est le prix qu'exige la règle des compteurs
   de dette.
@@ -183,4 +183,4 @@ Aucun code de production ne change ; retour arrière par revert de la règle, de
 
 ## Questions ouvertes
 
-Aucune autre que D1, qui se tranche avant l'application.
+Aucune : D1 est tranchée. Reste l'acceptation d'ARCH-0177 par le mainteneur ; tant qu'il est `Proposée`, la liste est déclarée sous ARCH-0158 (le seul accepté, qui la nomme dans sa section de conformité), faute de quoi `everyListIsNamedByTheAcceptedDecisionRecordItDeclares` échoue.

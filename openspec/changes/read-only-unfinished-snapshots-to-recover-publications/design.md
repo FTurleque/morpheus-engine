@@ -192,14 +192,14 @@ méthode par défaut (D1) : aucun n'a à changer. Retour arrière par revert.
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| La reprise ne lit que les snapshots inachevés de chaque projet | Un long historique publié ne s'ajoute pas au coût de la reprise | test à écrire dans `SnapshotRecoveryServiceTest` : double de store qui refuse `listSnapshots` et compte les snapshots rendus | à écrire |
-| idem | Le plan de la lecture SQLite cherche l'index de l'état | `SqliteQueryPlanGuardTest`, entrée ajoutée | à écrire |
-| idem | Un projet sans snapshot inachevé | `RuntimeSnapshotRecoveryContractTest`, cas ajouté | à écrire |
+| La reprise ne lit que les snapshots inachevés de chaque projet | Un long historique publié ne s'ajoute pas au coût de la reprise | test à écrire dans `SnapshotRecoveryServiceTest` : double de store qui refuse `listSnapshots` et compte les snapshots rendus | écrit |
+| idem | Le plan de la lecture SQLite cherche l'index de l'état | `SqliteQueryPlanGuardTest`, entrée ajoutée | écrit |
+| idem | Un projet sans snapshot inachevé | `RuntimeSnapshotRecoveryContractTest`, cas ajouté | écrit |
 | La reprise fait échouer les seuls snapshots inachevés créés au plus tard au seuil | Un candidat ancien et un candidat récent | `SnapshotRecoveryServiceTest#onlyTechnicalCandidatesAtOrBeforeTheCutoffAreFailed` | existant |
 | idem | Un candidat publié pendant la reprise | `SnapshotRecoveryServiceTest#aCandidateThatMovedUnderTheRecoveryIsReportedAsARaceAndLeftAsItIs` | existant |
 | idem | L'ordre des projets et des candidats est inchangé | `RuntimeSnapshotRecoveryContractTest#recoversStaleTechnicalCandidatesAcrossProjectsInDeterministicProjectOrder` | existant |
-| Chaque store livré fournit lui-même la lecture des snapshots inachevés | Parité des deux stores | test de parité à écrire (`morpheus-architecture-tests`, paquet `m19`, à côté des contrats de reprise), instants à fractions de longueurs différentes | à écrire |
-| idem | Un store livré qui hérite de la lecture par défaut | même test : la méthode est déclarée par la classe du store (lecture réflexive dans le test) | à écrire |
+| Chaque store livré fournit lui-même la lecture des snapshots inachevés | Parité des deux stores | test de parité à écrire (`morpheus-architecture-tests`, paquet `m19`, à côté des contrats de reprise), instants à fractions de longueurs différentes | écrit |
+| idem | Un store livré qui hérite de la lecture par défaut | même test : la méthode est déclarée par la classe du store (lecture réflexive dans le test) | écrit |
 
 ## Documentation durable et diagrammes à mettre à jour
 

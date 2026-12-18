@@ -24,11 +24,24 @@ public interface SpecificationKnowledgeStore {
     Optional<KnowledgeSnapshotMetadata> findSnapshot(KnowledgeSnapshotId snapshotId);
 
     /**
-     * Lists all technical and published snapshots for one project. Adapters used for recovery must override this
-     * method and return a deterministic order.
+     * Lists all technical and published snapshots for one project, in a deterministic order. The default throws:
+     * a store that serves the whole history overrides it.
      */
     default List<KnowledgeSnapshotMetadata> listSnapshots(ProjectSpecificationId projectId) {
         throw new UnsupportedOperationException("snapshot listing is not supported by this store adapter");
+    }
+
+    /**
+     * Lists the snapshots of one project that are still {@code BUILDING} or {@code VALIDATING}, ordered by creation
+     * instant then identity: the candidates the recovery of interrupted publications reads, without the published,
+     * retired or failed history. The default filters {@link #listSnapshots}; a store that ships with the product
+     * overrides it so that the read does not grow with the history.
+     */
+    default List<KnowledgeSnapshotMetadata> listUnfinishedSnapshots(ProjectSpecificationId projectId) {
+        return listSnapshots(projectId).stream()
+                .filter(snapshot -> snapshot.state() == KnowledgeSnapshotState.BUILDING
+                        || snapshot.state() == KnowledgeSnapshotState.VALIDATING)
+                .toList();
     }
 
     Optional<KnowledgeSnapshotMetadata> activeSnapshot(ProjectSpecificationId projectId);

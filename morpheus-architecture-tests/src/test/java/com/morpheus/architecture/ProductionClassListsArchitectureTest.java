@@ -157,6 +157,7 @@ class ProductionClassListsArchitectureTest {
             Map.entry("SqliteStorePackagesArchitectureTest.RUNTIME_ENTRY_POINTS",
                     Kind.debtCounterEnumeratedBy("ARCH-0158", SIMPLE_NAMES)),
             Map.entry("SqliteStorePackagesArchitectureTest.RUNTIME_PUBLIC_TYPES", Kind.debtCounterUnder("ARCH-0158")),
+            Map.entry("SqliteStorePackagesArchitectureTest.RUNTIME_TO_ADAPTER_EDGES", Kind.debtCounterUnder("ARCH-0158")),
             Map.entry("StaticOperationalRuntimeUsersArchitectureTest.MAIN_USERS", Kind.tableOfFactsUnder("ARCH-0115")),
             Map.entry("StaticOperationalRuntimeUsersArchitectureTest.PROCESS_RUNTIME_TAKERS", Kind.TABLE_OF_FACTS),
             Map.entry("TextDigestOwnershipArchitectureTest.DIGEST_SITES", Kind.TABLE_OF_FACTS),

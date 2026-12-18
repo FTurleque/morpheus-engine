@@ -12,7 +12,8 @@ il accepte à l'ouverture et à la restauration, ce qu'il refuse, et la copie qu
   `SqlitePreMigrationCopy` (copie), `SqliteServerMaintenance` (sauvegarde et restauration hors ligne).
 - **Inclus** : le checksum indépendant de la plateforme, l'immuabilité du registre enregistré, l'épinglage des
   checksums, la vérification du registre à la restauration, un registre à une ligne par version, la dérivation de la
-  version attendue dans les tests de store, la copie avant migration.
+  version attendue dans les tests de store, la copie avant migration, le coût de la vérification d'une opération
+  (une lecture du registre, aucune relecture des migrations) et son refus à chaque opération.
 - **Exclus** : la preuve de mise à niveau depuis chaque niveau publié ([`released-schema-upgrade.md`](released-schema-upgrade.md)),
   le guide de mise à niveau utilisateur (`docs/user/UPGRADE_1_2_2.md`).
 
@@ -29,6 +30,8 @@ il accepte à l'ouverture et à la restauration, ce qu'il refuse, et la copie qu
 | R7 | The store SHALL keep a verified copy of an existing database before advancing its schema | copie contrôlée, nommée d'après la version d'origine, avant toute migration | `[EXIGENCE]` |
 | R8 | The store SHALL refuse to advance the schema when the copy cannot be kept | `PRE_MIGRATION_BACKUP_FAILED`, deux versions nommées, aucun chemin, registre inchangé | `[EXIGENCE]` |
 | R9 | A pre-migration copy MUST NOT replace a file nor be mistaken for another database's copy | un nom neuf par tentative, aucun fichier remplacé, copie écartée si elle ne porte pas la version d'origine | `[EXIGENCE]` |
+| R10 | La vérification de schéma d'une opération lit le registre en une requête sans relire les migrations | une lecture du registre ; le texte canonique et les deux empreintes admises de chaque migration sont lus une fois par processus | `[EXIGENCE]` |
+| R11 | La vérification de schéma refuse à chaque opération un registre que le programme ne reconnaît pas | le registre est relu et comparé à chaque opération : version future, nom inconnu ou empreinte inconnue sont refusés même après une opération qui avait accepté la base | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -38,8 +41,19 @@ canonique (fins de ligne ramenées à `\n`) ou celui du même texte en `\r\n`, e
 écart est refusé par `SQLite migration history mismatch for version <n>`. La valeur enregistrée n'est jamais
 réécrite (DATA-0021).
 
-`[EXISTANT VÉRIFIÉ]` **Refus d'une base plus récente.** `rejectFutureSchema` lève
-`SQLite schema version <n> is newer than supported <SUPPORTED_SCHEMA_VERSION>` avant d'appliquer une migration connue.
+`[EXISTANT VÉRIFIÉ]` **Refus d'une base plus récente.** `SqliteSchemaManager.migrate` lève
+`SQLite schema version <n> is newer than supported <SUPPORTED_SCHEMA_VERSION>` avant d'appliquer une migration connue,
+d'après la version la plus haute du registre qu'il vient de lire.
+
+`[EXISTANT VÉRIFIÉ]` **Une lecture du registre, un catalogue par processus (R10, R11).** `migrate` crée le registre s'il
+manque, le lit en une requête (`SqliteSchemaManager.LEDGER_READ`, la même que celle de la restauration), puis compare
+chaque version du catalogue à ce qu'il a lu : une ligne présente est acceptée ou refusée par
+`SQLite migration history mismatch for version <n>`, une ligne absente est appliquée et inscrite. Le catalogue
+(`SqliteSchemaManager.Catalog`, type imbriqué non public) tient, pour chaque migration, son texte canonique et ses
+deux empreintes admises ; il est calculé au premier besoin du processus et ne change plus. Aucun verdict n'est mémorisé :
+seul le registre d'une base peut changer entre deux opérations (restauration hors ligne, autre programme), donc la
+comparaison se refait à chaque opération. Un échec de lecture d'une ressource n'est pas mémorisé non plus : l'appel
+suivant la relit. `accepts`, que la restauration appelle, lit le même catalogue.
 
 `[EXISTANT VÉRIFIÉ]` **Restauration (R4).** `SqliteServerMaintenance.restoreOffline` exige la confirmation, vérifie la
 sauvegarde, puis `rejectUnacceptedLedger` applique `accepts` à chaque ligne du registre de la sauvegarde ; un refus lève
@@ -82,6 +96,31 @@ flowchart TD
 
 La copie est prise avant le contrôle d'historique : une base à l'historique divergent est copiée puis refusée comme
 divergente, non comme échec de copie.
+
+### Que lit la vérification de schéma d'une opération, et que ne relit-elle plus ?
+
+Existant vérifié dans `SqliteSchemaManager.migrate` et `SqliteSchemaManager.Catalog`. Exigences R10 et R11.
+
+```mermaid
+sequenceDiagram
+    participant Op as "Opération (portée)"
+    participant SM as "SqliteSchemaManager"
+    participant Cat as "Catalogue (une fois par processus)"
+    participant DB as "SQLite"
+    Op->>SM: "migrate(connexion)"
+    SM->>DB: "CREATE TABLE IF NOT EXISTS schema_migrations"
+    SM->>Cat: "migrations connues (texte canonique, empreintes LF et CRLF)"
+    Note over Cat: "calculé au premier appel, immuable ensuite"
+    SM->>DB: "SELECT version, name, checksum FROM schema_migrations ORDER BY version"
+    alt "version supérieure à SUPPORTED_SCHEMA_VERSION"
+        SM-->>Op: "refus : is newer than supported"
+    else "nom ou empreinte inconnus pour une version"
+        SM-->>Op: "refus : migration history mismatch for version N"
+    else "versions manquantes"
+        SM->>DB: "script canonique, INSERT au registre"
+    end
+    SM-->>Op: "schéma prêt (marqué sur la portée)"
+```
 
 ### Dans quel ordre une restauration hors ligne vérifie-t-elle le registre ?
 
@@ -173,11 +212,19 @@ sequenceDiagram
 | R9 | A copy from an earlier upgrade is never presented as this one | idem | idem | `SqlitePreMigrationCopyTest#aDatabaseReplacedByAnotherOfTheSameOldVersionIsCopiedAsItIs` |
 | R9 | A copy taken after someone else migrated is discarded | idem | idem | `SqlitePreMigrationCopyTest#aCopyTakenAfterSomeoneElseMigratedIsDiscarded` (composant), `#twoConcurrentOpeningsLeaveOnlyTrueCopies` |
 | R9 | Two processes opening at once leave only true copies | idem | idem | `SqlitePreMigrationCopyTest#twoProcessesOpeningOneOutdatedDatabaseLeaveOnlyTrueCopies`, `#twoConcurrentOpeningsLeaveOnlyTrueCopies` |
+| R10 | Deux opérations successives sur une base à jour | séquence de vérification, D1, D2 | `verify-the-sqlite-schema-without-rereading-its-migrations`, tâches 1.1 et 2.1 | [`SqliteSchemaVerificationCostTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteSchemaVerificationCostTest.java)`#aCurrentDatabaseIsVerifiedByOneReadOfTheLedger`, `#theMigrationsAreReadOncePerCatalogWhateverTheNumberOfOperations` |
+| R10 | Une base neuve reçoit toutes ses migrations | idem | idem | `SqliteSchemaMigrationTest#migrationReplayIsIdempotentAndLedgerContainsOneEntryPerSupportedMigration` |
+| R10 | Une base en retard reçoit seulement ses migrations manquantes | idem | idem | [`ReleasedSchemaUpgradeTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/ReleasedSchemaUpgradeTest.java) |
+| R11 | Un registre altéré entre deux opérations d'un même processus | séquence de vérification, D1 | idem, tâches 1.2 et 2.2 | `SqliteMigrationLineEndingCompatibilityTest#aLedgerAlteredBetweenTwoOperationsOfTheSameProcessIsRefusedByTheSecond` |
+| R11 | Une version future apparue entre deux opérations | idem | idem | `SqliteFutureSchemaCompatibilityTest#refusesAFutureVersionThatAppearsBetweenTwoOperationsOfTheSameProcess` |
+| R11 | Un registre écrit par un checkout CRLF reste accepté | idem | idem, tâche 1.3 | `SqliteMigrationLineEndingCompatibilityTest#aLedgerWrittenByACrlfCheckoutOpensAndIsLeftAsRecorded` (deux ouvertures successives) |
+| R11 | La restauration hors ligne garde sa règle d'acceptation | séquence de restauration, D3 | idem, tâches 1.3 et 2.3 | `SqliteRestoreLedgerVerificationTest#aBackupWhoseLedgerIsRefusedStaysRefusedAfterThisProcessOpenedOtherDatabases` |
 
 ## Sources
 
 - ADR : [DATA-0021](../../architecture/adr/DATA-0021-sqlite-schema-migrations-foundation.md),
   [DATA-0110](../../architecture/adr/DATA-0110-a-copy-is-kept-before-the-schema-advances.md).
+- Changement OpenSpec : `openspec/changes/verify-the-sqlite-schema-without-rereading-its-migrations/` (R10, R11).
 - Archives OpenSpec : `openspec/changes/archive/2026-10-09-fix-sqlite-migration-checksum-portability/`,
   `openspec/changes/archive/2026-10-10-derive-schema-replay-expectations-from-the-constant/`,
   `openspec/changes/archive/2026-10-16-back-up-before-a-schema-migration/`.

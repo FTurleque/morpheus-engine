@@ -20,6 +20,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -28,6 +29,12 @@ import java.util.Optional;
 public final class SqliteSpecificationKnowledgeStore implements SpecificationKnowledgeStore, AutoCloseable {
     static final int DEFAULT_BUSY_TIMEOUT_MILLIS = 5_000;
     public static final String INITIALIZATION_FAILURE = "Cannot initialize SQLite knowledge store";
+
+    static final String LIST_UNFINISHED_SQL = """
+            SELECT id, predecessor_id, state, source_revision, created_at
+            FROM knowledge_snapshots
+            WHERE project_id = ? AND state IN ('BUILDING', 'VALIDATING')
+            """;
 
     private final Connection connection;
     private boolean closed;
@@ -176,6 +183,27 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
             }
         } catch (SQLException exception) {
             throw new KnowledgeStoreException("Cannot list snapshots for project " + projectId, exception);
+        }
+    }
+
+    @Override
+    public List<KnowledgeSnapshotMetadata> listUnfinishedSnapshots(ProjectSpecificationId projectId) {
+        ensureOpen();
+        Objects.requireNonNull(projectId, "projectId");
+        try (PreparedStatement statement = connection.prepareStatement(LIST_UNFINISHED_SQL)) {
+            statement.setString(1, projectId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                List<KnowledgeSnapshotMetadata> snapshots = new ArrayList<>();
+                while (result.next()) {
+                    KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.parse(result.getString("id"));
+                    snapshots.add(mapSnapshot(snapshotId, projectId, result));
+                }
+                snapshots.sort(Comparator.comparing(KnowledgeSnapshotMetadata::createdAt)
+                        .thenComparing(KnowledgeSnapshotMetadata::id));
+                return List.copyOf(snapshots);
+            }
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException("Cannot list unfinished snapshots for project " + projectId, exception);
         }
     }
 

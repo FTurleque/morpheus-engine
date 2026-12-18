@@ -170,9 +170,9 @@ Sans objet.
 
 ## Compatibilité, migration et retour arrière
 
-- **Ordre visible** : avec l'option recommandée (D1), la portée projet passe de l'ordre sémantique à l'ordre
-  d'identité sur HTTP, MCP et CLI ; la portée portfolio garde l'ordre que le store SQLite rend déjà. Aucun champ ne
-  change. À annoncer dans les notes de la version qui porte le changement.
+- **Ordre visible** : avec l'option recommandée (D1), les deux portées passent de l'ordre sémantique à l'ordre
+  d'identité sur HTTP, MCP et CLI (voir Écarts constatés : le store SQLite retriait en ordre sémantique la page qu'il
+  lisait `ORDER BY id`). Aucun champ ne change. À annoncer dans les notes de la version qui porte le changement.
 - Données : aucune ligne modifiée ; la migration ajoute un index.
 - Retour arrière : pas de migration descendante ; la copie de pré-migration reste le chemin documenté.
 
@@ -180,6 +180,7 @@ Sans objet.
 
 ### D1 : l'ordre d'une page de références
 - **Nature** : [QUESTION] — décision du mainteneur
+- **Décision (18/12/2026)** : ordre d'identité partout, servi par un index `(portfolio_id, id)`.
 - **Exigences servies** : `portfolio-reference-reads` › Une page de références suit un ordre déclaré et total ;
   `portfolio-reference-reads` › Chaque store livré répond identiquement aux lectures de références
 - **Options** :
@@ -258,6 +259,7 @@ Sans objet.
 | L'audit propose une contrainte `UNIQUE` sur la clé sémantique | `docs/project/audits/2026-11-17/findings.md`, `AUD-PRF-25` | doublons possibles dans une base existante | D4 : recherche sans contrainte |
 | L'audit ne cite pas les conflits dans son action, mais les cite dans sa preuve (vue d'ensemble, conflits) | audit, action | audit, preuve | D5 les inclut, sans quoi la vue d'ensemble relit toute la table |
 | Aucun ordre n'est écrit dans l'OpenAPI de la route | `morpheus-v1-portfolio-m23.yaml` | comportement des stores | description ajoutée |
+| Le contexte tient que le store SQLite rend l'ordre d'identité en portée portfolio | design, Contexte et Compatibilité | `SqlitePortfolioStore.queryReferences` retrie par `sorted()` (ordre naturel) ce que `ORDER BY id` lit | constaté à l'application : l'ordre change pour les deux portées ; OpenAPI, notes de version et guide de mise à niveau le disent |
 
 ## Stratégie de vérification
 

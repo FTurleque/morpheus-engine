@@ -31,13 +31,12 @@ public final class PortfolioQueryService {
 
     public PortfolioOverview overview(PortfolioId portfolioId) {
         PortfolioDefinition portfolio = requirePortfolio(portfolioId);
-        List<CrossProjectReference> references = store.listReferences(portfolioId);
         return new PortfolioOverview(
                 portfolio,
                 store.listMemberships(portfolioId),
                 store.listFreshness(portfolioId),
-                conflicts(references),
-                references.size());
+                conflicts(store.conflictingReferences(portfolioId)),
+                store.countReferences(portfolioId));
     }
 
     public List<PortfolioMembership> memberships(PortfolioId portfolioId, int offset, int limit) {
@@ -47,7 +46,8 @@ public final class PortfolioQueryService {
 
     public List<CrossProjectReference> references(PortfolioId portfolioId, int offset, int limit) {
         requirePortfolio(portfolioId);
-        return page(store.listReferences(portfolioId), offset, limit);
+        PageBounds bounds = pageBounds(offset, limit);
+        return store.referencePage(portfolioId, bounds.offset(), bounds.limit());
     }
 
     public List<CrossProjectReference> projectReferences(
@@ -59,17 +59,13 @@ public final class PortfolioQueryService {
         if (store.findMembership(portfolioId, projectId).isEmpty()) {
             throw new EntityStateException("project is not a portfolio member: " + projectId);
         }
-        List<CrossProjectReference> scoped = store.listReferences(portfolioId).stream()
-                .filter(item -> item.source().projectId().equals(projectId)
-                        || item.target().projectId().equals(projectId))
-                .sorted()
-                .toList();
-        return page(scoped, offset, limit);
+        PageBounds bounds = pageBounds(offset, limit);
+        return store.projectReferencePage(portfolioId, projectId, bounds.offset(), bounds.limit());
     }
 
     public List<PortfolioReferenceConflict> conflicts(PortfolioId portfolioId) {
         requirePortfolio(portfolioId);
-        return conflicts(store.listReferences(portfolioId));
+        return conflicts(store.conflictingReferences(portfolioId));
     }
 
     private List<PortfolioReferenceConflict> conflicts(List<CrossProjectReference> references) {
@@ -97,13 +93,21 @@ public final class PortfolioQueryService {
                 .orElseThrow(() -> new EntityNotFoundException("unknown portfolio: " + portfolioId));
     }
 
-    private <T> List<T> page(List<T> source, int offset, int limit) {
+    private record PageBounds(int offset, int limit) {
+    }
+
+    private PageBounds pageBounds(int offset, int limit) {
         if (offset < 0) {
             throw new IllegalArgumentException("offset must be non-negative");
         }
         if (limit <= 0 || limit > MAX_PAGE_SIZE) {
             throw new IllegalArgumentException("limit must be between 1 and " + MAX_PAGE_SIZE);
         }
+        return new PageBounds(offset, limit);
+    }
+
+    private <T> List<T> page(List<T> source, int offset, int limit) {
+        pageBounds(offset, limit);
         if (offset >= source.size()) {
             return List.of();
         }

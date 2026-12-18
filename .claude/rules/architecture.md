@@ -269,9 +269,13 @@ sauf `SqliteOperationRuntime` et `SqliteServerMaintenance` (`RUNTIME_ENTRY_POINT
 autre classe du runtime est refusée par le texte, qui voit aussi une constante inlinée. Les classes publiques du
 runtime le sont pour les stores : ce n'est pas une autorisation pour les autres modules. Les types publics du
 runtime sont exactement `RUNTIME_PUBLIC_TYPES`, et un type de plus rendu public
-est refusé. Les deux listes sont des compteurs de dette : elles ne font que rétrécir, et aucun `module-info.java` ne
-remplace la règle.
-> `SqliteStorePackagesArchitectureTest`, `theRuntimeDeclaresExactlyTheNamedPublicTypes`
+est refusé. Dans l'autre sens, le runtime ne dépend de l'adaptateur que par les arêtes de `RUNTIME_TO_ADAPTER_EDGES`
+(`SqliteOperationRuntime` vers les stores qu'il construit, `SqliteServerMaintenance` vers le store des snapshots) : une
+classe du runtime qui emploie un store de plus est refusée, bytecode et texte des sources du runtime, et la liste est
+exacte. Les trois listes sont des compteurs de dette : elles ne font que rétrécir, et aucun `module-info.java` ne
+remplace la règle. ADR-0177, proposé, remplacera ADR-0158 et portera la troisième liste ; elle est déclarée sous ADR-0158
+tant qu'il n'est pas accepté.
+> `SqliteStorePackagesArchitectureTest`, `theRuntimeDeclaresExactlyTheNamedPublicTypes`, `theRuntimeDependsOnItsAdapterOnlyThroughTheListedEdges`, `theListedEdgesOfTheRuntimeToTheAdapterAreExactlyTheMeasuredOnes`
 
 Une classe de `com.morpheus.store.sqlite.adapter` ne prend **aucun** moniteur, ni méthode `synchronized` ni bloc : un
 store est confiné au fil de son opération (la `SqliteConnectionScope` refuse sa connexion à tout autre fil), donc son

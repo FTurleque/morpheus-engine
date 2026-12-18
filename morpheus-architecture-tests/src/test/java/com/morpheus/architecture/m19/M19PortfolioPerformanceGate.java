@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -84,7 +85,8 @@ class M19PortfolioPerformanceGate {
             PortfolioQueryService service = new PortfolioQueryService(store);
             List<CrossProjectReference> expected = service.references(portfolioId, MIDDLE_OFFSET, PAGE);
             assertEquals(PAGE, expected.size());
-            assertEquals(expected.stream().sorted().toList(), expected, "the page is in reference order");
+            assertEquals(expected.stream().sorted(Comparator.comparing(CrossProjectReference::id)).toList(), expected,
+                    "the page is in identity order");
 
             M19LargeFixtureSupport.Measurement measurement = M19LargeFixtureSupport.measure(
                     () -> assertEquals(expected, service.references(portfolioId, MIDDLE_OFFSET, PAGE)),

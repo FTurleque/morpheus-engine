@@ -202,8 +202,7 @@ public final class SqliteServerMaintenance {
      * to be refused here, while the live database is still there.
      */
     private static void rejectUnacceptedLedger(Statement statement) throws SQLException {
-        try (ResultSet ledger = statement.executeQuery(
-                "SELECT version, name, checksum FROM schema_migrations ORDER BY version")) {
+        try (ResultSet ledger = statement.executeQuery(SqliteSchemaManager.LEDGER_READ)) {
             while (ledger.next()) {
                 int recorded = ledger.getInt("version");
                 if (!SqliteSchemaManager.accepts(recorded, ledger.getString("name"), ledger.getString("checksum"))) {
