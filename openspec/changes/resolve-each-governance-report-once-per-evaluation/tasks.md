@@ -25,7 +25,7 @@
 
 - [x] 5.1 Lancer `openspec validate resolve-each-governance-report-once-per-evaluation --strict` — vérification : aucun avertissement
 - [x] 5.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a sa preuve ou est marqué « preuve manquante »
-- [ ] 5.3 Lancer `./mvnw test -pl morpheus-architecture-tests -Dtest=PolicyEvaluationCostTest,PolicyPackContractTest,PolicyPersistenceParityTest` puis `./mvnw clean verify` — vérification : vert ; aucun ratchet baissé — Non terminé : `PolicyEvaluationCostTest`, `PolicyPackContractTest` et `PolicyPersistenceParityTest` sont verts, mais `./mvnw clean verify` du réacteur entier reste à lancer (phase suivante du lot).
+- [x] 5.3 Lancer `./mvnw test -pl morpheus-architecture-tests -Dtest=PolicyEvaluationCostTest,PolicyPackContractTest,PolicyPersistenceParityTest` puis `./mvnw clean verify` — vérification : vert ; aucun ratchet baissé — Preuve (`b162d38e`) : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable`, soit un `clean verify` de tout le réacteur, vert ; 3879 exécutions déclarées, 1882 générées, 1181 d'architecture ; couverture du diff 94,23 % en lignes et 91,75 % en branches.
 
 ## Workflow follow-up
 
