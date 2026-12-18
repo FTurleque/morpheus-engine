@@ -33,10 +33,9 @@
   vérification : aucun avertissement
 - [x] 4.2 Relancer le scan des méthodes de plus de 60 lignes — vérification : `scanRoot`, `normalize` et `assessChange`
   n'y figurent plus ; le résultat est consigné dans la PR comme mesure datée
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : vert, `PublicPayloadConvergenceTest` et gate de couverture des
+- [x] 4.3 Lancer `./mvnw clean verify` — vérification : vert, `PublicPayloadConvergenceTest` et gate de couverture des
   lignes modifiées compris
-  Non coché : la vérification du réacteur entier est confiée à la phase suivante ; ici, seuls les tests ciblés des
-  modules touchés et les tests d'architecture qui lisent les fichiers touchés ont été lancés (verts).
+  Preuve (`26cebd18`) : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable`, soit un `clean verify` de tout le réacteur, vert au second passage (3863 exécutions déclarées, 1882 générées, 1166 d'architecture, `dependency:analyze` sans avertissement) ; couverture du diff 94,12 % en lignes et 86,25 % en branches.
 
 ## Workflow follow-up
 

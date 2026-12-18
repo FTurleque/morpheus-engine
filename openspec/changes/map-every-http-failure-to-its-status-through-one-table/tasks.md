@@ -55,12 +55,12 @@
   aucun avertissement
 - [x] 6.2 Compléter la matrice de traçabilité de la page durable (exigence → scénario → D1 à D4 → tâche → test) —
   vérification : chaque exigence a une preuve existante
-- [ ] 6.3 Lancer `./mvnw test -pl morpheus-api` puis `./mvnw test -pl morpheus-architecture-tests` et lire
+- [x] 6.3 Lancer `./mvnw test -pl morpheus-api` puis `./mvnw test -pl morpheus-architecture-tests` et lire
   `morpheus-architecture-tests/target/enforcement-verdict.txt` — vérification : verts ; `architectureTestsMinimum` de
   `config/m21-quality-ratchets.properties` n'est pas baissé
-  Non fait en entier : `morpheus-api` (470 tests) et les tests d'architecture qui lisent les fichiers touchés sont verts, le module d'architecture complet n'a pas été lancé ; c'est le travail de la phase de vérification d'ensemble.
-- [ ] 6.4 Lancer `./mvnw clean verify` — vérification : vert, gate de couverture des lignes modifiées compris
-  Non fait : le `clean verify` du réacteur est la tâche de la phase suivante.
+  Preuve (`26cebd18`) : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable`, soit un `clean verify` de tout le réacteur, vert au second passage (3863 exécutions déclarées, 1882 générées, 1166 d'architecture, `dependency:analyze` sans avertissement) ; couverture du diff 94,12 % en lignes et 86,25 % en branches.
+- [x] 6.4 Lancer `./mvnw clean verify` — vérification : vert, gate de couverture des lignes modifiées compris
+  Preuve (`26cebd18`) : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable`, soit un `clean verify` de tout le réacteur, vert au second passage (3863 exécutions déclarées, 1882 générées, 1166 d'architecture, `dependency:analyze` sans avertissement) ; couverture du diff 94,12 % en lignes et 86,25 % en branches.
 
 ## Workflow follow-up
 

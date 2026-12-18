@@ -34,10 +34,9 @@
   scénario a une preuve
 - [x] 4.3 Lancer `grep -n "public Object " morpheus-api/src/main/java/com/morpheus/api/*ApiService.java` — vérification
   : aucune ligne (option A)
-- [ ] 4.4 Lancer `./mvnw test -pl morpheus-architecture-tests` puis `./mvnw clean verify` — vérification : verts ;
+- [x] 4.4 Lancer `./mvnw test -pl morpheus-architecture-tests` puis `./mvnw clean verify` — vérification : verts ;
   `architectureTestsMinimum` de `config/m21-quality-ratchets.properties` n'est pas baissé
-  (non fait : la vérification d'ensemble du réacteur est lancée par la phase suivante ; les tests ciblés des modules
-  touchés et les règles d'architecture concernées sont verts)
+  Preuve (`26cebd18`) : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable`, soit un `clean verify` de tout le réacteur, vert au second passage (3863 exécutions déclarées, 1882 générées, 1166 d'architecture, `dependency:analyze` sans avertissement) ; couverture du diff 94,12 % en lignes et 86,25 % en branches.
 
 ## Workflow follow-up
 
