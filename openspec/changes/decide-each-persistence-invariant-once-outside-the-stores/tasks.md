@@ -94,10 +94,10 @@ liste de dette du gate. Aucun message de refus, aucun type d'exception ni aucun 
   aucun avertissement
 - [x] 8.2 Compléter la matrice de traçabilité de `docs/developer/specifications/persistence-invariant-ownership.md`
   (exigence → scénario → conception ou diagramme → tâche → preuve) — vérification : chaque exigence a une preuve
-- [ ] 8.3 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests` — vérification : verts, aucun
+- [x] 8.3 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests` — vérification : verts, aucun
   seuil de module ni crédit emprunté en défaut (`config/m21-per-module-coverage-floors.properties`,
   `BorrowedCoverageGateTest`), `morpheus-architecture-tests/target/enforcement-verdict.txt` sans violation
-  Note : Non lancée ici : `./mvnw clean verify` du réacteur entier est le travail de la phase suivante ; ont été lancés les tests ciblés des modules touchés et les tests d'architecture qui lisent les fichiers touchés, verts.
+  Preuve : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable` (son `clean verify` du réacteur entier) passe à `bee8e89d` : 5 962 exécutions, 0 échec ; 4 080 écrites, 1 882 générées, 1 262 d'architecture ; couverture agrégée 0,936872 en lignes et 0,827772 en branches ; seuils par module et crédit emprunté sans défaut ; couverture du diff 392/398 lignes.
 - [x] 8.4 Relancer la mesure `comm -12` de la preuve de l'audit — vérification : seuls les messages de `STORAGE_OWNED`
   restent communs
   Note : La mesure est celle du gate : messages communs et `STORAGE_OWNED` sont égaux dans les deux sens.

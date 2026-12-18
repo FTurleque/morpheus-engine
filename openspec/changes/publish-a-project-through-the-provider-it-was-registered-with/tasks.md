@@ -115,10 +115,8 @@ sprint 8, ne ressuscite pas : l'inscription unique est `ProjectRegistration` (de
   vérification : aucun avertissement
 - [x] 7.2 Compléter la matrice de traçabilité des deux pages durables (exigence → scénario → conception ou diagramme →
   tâche → preuve) — vérification : chaque exigence a une preuve existante ou est marquée « preuve manquante »
-- [ ] 7.3 Lancer `./mvnw clean verify`, puis `./mvnw test -pl morpheus-architecture-tests` et `./mvnw dependency:analyze`
-  — vérification : verts, `morpheus-architecture-tests/target/enforcement-verdict.txt` sans violation. Reste ouverte :
-  la vérification du réacteur entier est celle de la phase suivante ; `dependency:analyze` (réacteur entier) et les
-  tests ciblés de chaque module touché, des tests d'architecture et des quatre gates de convergence sont verts
+- [x] 7.3 Lancer `./mvnw clean verify`, puis `./mvnw test -pl morpheus-architecture-tests` et `./mvnw dependency:analyze`
+  — vérification : verts, `morpheus-architecture-tests/target/enforcement-verdict.txt` sans violation. Preuve : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable` (son `clean verify` du réacteur entier) passe à `bee8e89d` : 5 962 exécutions, 0 échec ; 4 080 écrites, 1 882 générées, 1 262 d'architecture ; couverture agrégée 0,936872 en lignes et 0,827772 en branches ; seuils par module et crédit emprunté sans défaut ; couverture du diff 392/398 lignes ; `dependency:analyze` du réacteur entier sans avertissement ; les quatre gates de convergence sont verts
 - [ ] 7.4 Rejouer à la main avec la CLI construite : `projects add` puis `sync` sur une copie d'`openspec-basic` et sur
   une copie réduite à `morpheus/`, et `projects add` sur un répertoire vide — vérification : deux publications (providers
   `openspec` et `markdown`), un refus `NO_PROVIDER_FOUND`. Reste ouverte :
