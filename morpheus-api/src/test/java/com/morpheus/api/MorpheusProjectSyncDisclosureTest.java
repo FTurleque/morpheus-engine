@@ -40,8 +40,8 @@ class MorpheusProjectSyncDisclosureTest {
     void anUnreadableSourceNeverPutsTheServerPathnameInTheHttpAnswer() throws Exception {
         Path workspace = Files.createDirectories(tempDirectory.resolve("classified").resolve("workspace"));
         Path sources = Files.createDirectory(workspace.resolve("openspec"));
+        Files.writeString(sources.resolve("config.yaml"), "schema: spec-driven" + System.lineSeparator(), StandardCharsets.UTF_8);
         Path unreadable = Files.writeString(sources.resolve("spec.md"), "# spec", StandardCharsets.UTF_8);
-        Files.setPosixFilePermissions(unreadable, PosixFilePermissions.fromString("---------"));
 
         Path database = tempDirectory.resolve("morpheus.db");
         try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
@@ -49,6 +49,7 @@ class MorpheusProjectSyncDisclosureTest {
                     server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
             assertEquals(201, created.status(), created.body());
             String projectId = http.field(created.body(), "projectId");
+            Files.setPosixFilePermissions(unreadable, PosixFilePermissions.fromString("---------"));
 
             ApiTestSupport.Response sync = http.post(server, "/projects/" + projectId + "/sync");
             assertEquals(409, sync.status(), sync.body());
