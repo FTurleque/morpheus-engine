@@ -148,12 +148,8 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
         }
 
         private Optional<ActiveSnapshot> activeSnapshot(ProjectSpecificationId projectId) {
-            Optional<ActiveSnapshot> known = activeSnapshots.get(projectId);
-            if (known == null) {
-                known = lifecycle.activeSnapshot(projectId).map(ActiveSnapshot::new);
-                activeSnapshots.put(projectId, known);
-            }
-            return known;
+            return activeSnapshots.computeIfAbsent(
+                    projectId, id -> lifecycle.activeSnapshot(id).map(ActiveSnapshot::new));
         }
 
         private PolicyEvaluation.Fact lifecycleFact(PolicyScope scope, PolicyRule.LifecycleGuard config) {
@@ -197,7 +193,8 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
     private final class ActiveSnapshot {
         private final KnowledgeSnapshotMetadata snapshot;
         private QualityReport report;
-        private Optional<CompositionStateView> composition;
+        private Optional<CompositionStateView> composition = Optional.empty();
+        private boolean compositionRead;
         private SnapshotTransitionEvaluations transitions;
 
         private ActiveSnapshot(KnowledgeSnapshotMetadata snapshot) {
@@ -212,8 +209,9 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
         }
 
         Optional<CompositionStateView> composition() {
-            if (composition == null) {
+            if (!compositionRead) {
                 composition = compositions.findFor(snapshot.id());
+                compositionRead = true;
             }
             return composition;
         }
