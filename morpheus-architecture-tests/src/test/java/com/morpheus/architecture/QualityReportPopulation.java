@@ -206,4 +206,3 @@ record QualityReportPopulation(
                 TraceabilityResolutionState.RESOLVED, Optional.empty(), Set.of(evidence.id()), T0);
     }
 }
-
