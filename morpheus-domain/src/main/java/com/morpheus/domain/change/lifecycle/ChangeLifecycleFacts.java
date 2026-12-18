@@ -11,8 +11,4 @@ public record ChangeLifecycleFacts(
         boolean knownBlocker,
         boolean blockingAcceptanceCriterionFailed,
         boolean blockingAcceptanceCriterionUnverified) {
-
-    public static ChangeLifecycleFacts permissive() {
-        return new ChangeLifecycleFacts(true, true, true, true, true, true, false, false, false);
-    }
 }

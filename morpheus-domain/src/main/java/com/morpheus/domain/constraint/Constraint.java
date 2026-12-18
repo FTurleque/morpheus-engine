@@ -65,13 +65,6 @@ public record Constraint(
                 provenance);
     }
 
-    public boolean hasExplicitSemantics() {
-        return applicability != ConstraintApplicability.UNKNOWN
-                || severity != ConstraintSeverity.UNKNOWN
-                || satisfaction != ConstraintSatisfaction.UNKNOWN
-                || blockingPolicy.mode() != ConstraintBlockingMode.UNKNOWN;
-    }
-
     /** Whether the source states both the applicability and the severity of this constraint. */
     public boolean hasKnownApplicabilityAndSeverity() {
         return applicability != ConstraintApplicability.UNKNOWN && severity != ConstraintSeverity.UNKNOWN;

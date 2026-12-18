@@ -159,8 +159,12 @@ class SyntheticSpecificationContentReaderTest {
         assertEquals(DiagnosticCode.INVALID_SOURCE, refusal.code());
         assertEquals("Synthetic source read failed: current must be an object", refusal.message());
         assertFalse(refusal.details().containsKey("group"), refusal.toString());
-        result.categoryReports().forEach(report ->
-                assertEquals(ReadCategoryStatus.FAILED, report.status(), report.toString()));
+        assertEquals(Map.of("provider", SyntheticSpecificationProvider.ID.value(),
+                "source", SyntheticSpecificationProvider.SOURCE_FILE), refusal.details());
+        result.categoryReports().forEach(report -> {
+            assertEquals(ReadCategoryStatus.FAILED, report.status(), report.toString());
+            assertEquals(Optional.of("provider source could not be read"), report.detail(), report.toString());
+        });
     }
 
     @Test

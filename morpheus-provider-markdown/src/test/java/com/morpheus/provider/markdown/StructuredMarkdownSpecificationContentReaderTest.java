@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -309,6 +310,50 @@ class StructuredMarkdownSpecificationContentReaderTest {
             assertEquals(ReadCategoryStatus.FAILED, report.status(), report.toString());
             assertEquals(List.of(DiagnosticCode.INVALID_SOURCE), report.diagnosticCodes(), report.toString());
             assertEquals(Optional.of("provider ingestion budget exceeded"), report.detail(), report.toString());
+        });
+    }
+
+    /** The same refusal as the synthetic provider's: its keys and its reason, the cause only in the message. */
+    @Test
+    void aMalformedSourceFailsEveryCategoryAsAnInvalidSourceWithTheReasonTheSyntheticProviderGives() throws Exception {
+        Path source = workspace.resolve(StructuredMarkdownSpecificationProvider.SOURCE_FILE);
+        Files.createDirectories(source.getParent());
+        Files.writeString(source, """
+                ```morpheus specification
+                key=core
+                title=Core
+                ```
+                ```morpheus change
+                key=CHG-1
+                title=Change
+                intent=Change something
+                ```
+                ```morpheus task
+                key=TASK-1
+                change=CHG-1
+                title=Implement
+                completed=tru
+                ```
+                """);
+
+        EntityIdentityResolver identities = (providerId, entityType, externalId) -> DomainIdentity.generate();
+        var result = new StructuredMarkdownSpecificationContentReader()
+                .read(ProviderReadRequest.all(workspace, ProjectSpecificationId.generate()), identities);
+
+        assertTrue(result.content().isEmpty());
+        assertEquals(1, result.diagnostics().size());
+        Diagnostic refusal = result.diagnostics().getFirst();
+        assertEquals(DiagnosticCode.INVALID_SOURCE, refusal.code());
+        assertTrue(refusal.message().contains("unsupported boolean"), refusal.message());
+        assertEquals(Map.of("provider", StructuredMarkdownSpecificationProvider.ID.value(),
+                "source", StructuredMarkdownSpecificationProvider.SOURCE_FILE), refusal.details());
+        assertEquals(EnumSet.allOf(ReadCategory.class), EnumSet.copyOf(result.categoryReports().stream()
+                .map(ReadCategoryReport::category)
+                .toList()));
+        result.categoryReports().forEach(report -> {
+            assertEquals(ReadCategoryStatus.FAILED, report.status(), report.toString());
+            assertEquals(List.of(DiagnosticCode.INVALID_SOURCE), report.diagnosticCodes(), report.toString());
+            assertEquals(Optional.of("provider source could not be read"), report.detail(), report.toString());
         });
     }
 

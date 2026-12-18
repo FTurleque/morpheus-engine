@@ -43,11 +43,6 @@ public final class StartupOwnership implements AutoCloseable {
         return resource;
     }
 
-    /** Registers a release action for something whose handle the caller keeps itself. */
-    public void keepAction(Runnable release) {
-        pending.push(Objects.requireNonNull(release, "release"));
-    }
-
     /** Assembly succeeded: the assembled runtime owns everything registered here from now on. */
     public void transferred() {
         transferred = true;

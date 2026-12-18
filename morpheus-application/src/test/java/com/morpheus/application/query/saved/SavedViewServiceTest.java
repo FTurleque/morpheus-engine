@@ -131,14 +131,14 @@ class SavedViewServiceTest {
     }
 
     @Test
-    void aListingHidesArchivedViewsUnlessAskedToIncludeThem() {
+    void aListingHidesArchivedViewsWhichTheStoreKeeps() {
         SavedViewDefinition kept = service.create("kept", changes(scope));
         SavedViewDefinition retired = service.create("retired", changes(scope));
         service.archive(retired.id(), 1L);
 
         assertEquals(List.of(kept.id()), service.list(scope).stream().map(SavedViewEntry::id).toList());
         assertEquals(List.of(kept.id(), retired.id()),
-                service.listIncludingArchived(scope).stream().map(SavedViewEntry::id).toList());
+                store.list(scope).stream().map(SavedViewEntry::id).toList());
     }
 
     @Test

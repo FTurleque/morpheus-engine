@@ -9,6 +9,7 @@ import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.reference.ExternalReference;
 import com.morpheus.domain.reference.ExternalReferenceId;
+import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
 import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -17,6 +18,7 @@ import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.store.sqlite.adapter.SqliteExternalReferenceStore;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -159,13 +161,11 @@ class MorpheusMinosCliTest {
     }
 
     private ExternalReference reference(DomainIdentity ownerId) {
-        return ExternalReference.unvalidated(
-                ExternalReferenceId.generate(),
-                ownerId,
-                new ExternalReferenceTarget(
+        return new ExternalReference(ExternalReferenceId.generate(), ownerId, new ExternalReferenceTarget(
                         "MINOS", Optional.of("morpheus-engine"), "SYMBOL",
                         "symbol:RequirementService", Optional.empty()),
-                Optional.empty());
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
     }
 
     private record Invocation(int exitCode, String stdout, String stderr) {

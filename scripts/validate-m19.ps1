@@ -329,7 +329,7 @@ try {
     Invoke-LoggedStage -Name 'M19 robustness contracts' -FilePath (Join-Path $repoRoot 'mvnw.cmd') `
         -Arguments @(
             '-Dsurefire.failIfNoSpecifiedTests=false',
-            '-Dtest=LocalSourceInventorySecurityTest,PartialSourceInventoryContractTest,OperationalObservabilityContractTest,OperationalExecutionTest,SensitiveValueRedactorCrossPlatformTest,LocalWritePermissionHardenerTest,ExternalLinkPolicyTest,SqliteLocalSecurityContractTest,SqliteConcurrencyHardeningTest,SqliteConcurrentReaderContractTest,SqliteMigrationCompatibilityM19Test,SnapshotRecoveryContractTest,RuntimeSnapshotRecoveryContractTest,FailedPublishRecoveryContractTest,LocalOperabilityContractTest,MorpheusApiRuntimeRecoveryContractTest',
+            '-Dtest=LocalSourceInventorySecurityTest,PartialSourceInventoryContractTest,OperationalObservabilityContractTest,OperationalExecutionTest,SensitiveValueRedactorCrossPlatformTest,LocalWritePermissionHardenerTest,SqliteLocalSecurityContractTest,SqliteConcurrencyHardeningTest,SqliteConcurrentReaderContractTest,SqliteMigrationCompatibilityM19Test,SnapshotRecoveryContractTest,RuntimeSnapshotRecoveryContractTest,FailedPublishRecoveryContractTest,LocalOperabilityContractTest,MorpheusApiRuntimeRecoveryContractTest',
             'test'
         ) -LogName '03-robustness.log'
 

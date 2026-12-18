@@ -217,14 +217,6 @@ public final class MorpheusMcpServer {
         return tools;
     }
 
-    public static TechnicalContextProvider unconfiguredTechnicalContext() {
-        return disabledNexus();
-    }
-
-    public static ChangeWriteCapabilityResolver deniedWriteCapability() {
-        return deniedWrites();
-    }
-
     public static int run(Path databasePath) {
         return run(databasePath, new ExternalReferenceResolverRegistry(List.of()), disabledNexus(), deniedWrites());
     }

@@ -8,12 +8,4 @@ public record ChangeLifecyclePolicy(
     public static ChangeLifecyclePolicy forwardOnly() {
         return new ChangeLifecyclePolicy(false, false);
     }
-
-    public static ChangeLifecyclePolicy revisionsAllowed() {
-        return new ChangeLifecyclePolicy(true, false);
-    }
-
-    public static ChangeLifecyclePolicy revisionsAndCompletedReopenAllowed() {
-        return new ChangeLifecyclePolicy(true, true);
-    }
 }

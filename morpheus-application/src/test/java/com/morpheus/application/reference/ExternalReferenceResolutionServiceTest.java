@@ -142,11 +142,9 @@ class ExternalReferenceResolutionServiceTest {
     }
 
     private ExternalReference reference() {
-        return ExternalReference.unvalidated(
-                ExternalReferenceId.generate(),
-                DomainIdentity.generate(),
-                target(),
-                Optional.empty());
+        return new ExternalReference(ExternalReferenceId.generate(), DomainIdentity.generate(), target(),
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
     }
 
     private ExternalReferenceTarget target() {

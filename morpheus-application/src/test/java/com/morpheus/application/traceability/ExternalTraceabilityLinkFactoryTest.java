@@ -174,8 +174,9 @@ class ExternalTraceabilityLinkFactoryTest {
                 "com.morpheus.Sample",
                 Optional.of("rev-1"));
         return switch (state) {
-            case UNVALIDATED -> ExternalReference.unvalidated(
-                    ExternalReferenceId.generate(), owner, target, Optional.empty());
+            case UNVALIDATED -> new ExternalReference(ExternalReferenceId.generate(), owner, target,
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
             case UNRESOLVED -> new ExternalReference(
                     ExternalReferenceId.generate(),
                     owner,

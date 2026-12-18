@@ -51,8 +51,7 @@ class SqliteExternalReferenceStorePersistenceTest {
         Path database = tempDir.resolve("resolved.db");
         KnowledgeSnapshotId snapshotId = snapshot(database);
         DomainIdentity owner = DomainIdentity.generate();
-        ExternalReference reference = ExternalReference
-                .unvalidated(ExternalReferenceId.generate(), owner, fullTarget(), Optional.of(provenance()))
+        ExternalReference reference = unvalidatedReference(ExternalReferenceId.generate(), owner, fullTarget(), Optional.of(provenance()))
                 .resolvedAs(new ResolvedExternalTarget(
                         new ExternalReferenceTarget("jira", Optional.of("MORPH"), "issue", "MORPH-42", Optional.of("7")),
                         Map.of("title", "Close the audit", "status", "Done")), RESOLVED_AT);
@@ -78,7 +77,7 @@ class SqliteExternalReferenceStorePersistenceTest {
     void aReferenceThatWasNeverResolvedKeepsNoResolvedTargetNoAttributesAndNoProvenance() {
         Path database = tempDir.resolve("unvalidated.db");
         KnowledgeSnapshotId snapshotId = snapshot(database);
-        ExternalReference reference = ExternalReference.unvalidated(
+        ExternalReference reference = unvalidatedReference(
                 ExternalReferenceId.generate(), DomainIdentity.generate(),
                 new ExternalReferenceTarget("github", Optional.empty(), "pull-request", "12", Optional.empty()),
                 Optional.empty());
@@ -102,8 +101,7 @@ class SqliteExternalReferenceStorePersistenceTest {
     void aReferenceThatWasResolvedAndThenLostIsStaleAndKeepsBothEventsInOrder() {
         Path database = tempDir.resolve("stale.db");
         KnowledgeSnapshotId snapshotId = snapshot(database);
-        ExternalReference stale = ExternalReference
-                .unvalidated(ExternalReferenceId.generate(), DomainIdentity.generate(), fullTarget(), Optional.empty())
+        ExternalReference stale = unvalidatedReference(ExternalReferenceId.generate(), DomainIdentity.generate(), fullTarget(), Optional.empty())
                 .resolvedAs(new ResolvedExternalTarget(fullTarget(), Map.of()), RESOLVED_AT)
                 .notFound(ExternalReferenceResolutionReason.TARGET_NOT_FOUND,
                         ExternalReferenceResolutionReason.TARGET_REMOVED, LOST_AT);
@@ -157,8 +155,7 @@ class SqliteExternalReferenceStorePersistenceTest {
     void storingTheSameReferenceAgainChangesNothing() {
         Path database = tempDir.resolve("idempotent.db");
         KnowledgeSnapshotId snapshotId = snapshot(database);
-        ExternalReference reference = ExternalReference
-                .unvalidated(ExternalReferenceId.generate(), DomainIdentity.generate(), fullTarget(), Optional.empty())
+        ExternalReference reference = unvalidatedReference(ExternalReferenceId.generate(), DomainIdentity.generate(), fullTarget(), Optional.empty())
                 .withoutResolver(RESOLVED_AT);
 
         try (SqliteExternalReferenceStore store = new SqliteExternalReferenceStore(database)) {
@@ -178,7 +175,7 @@ class SqliteExternalReferenceStorePersistenceTest {
         KnowledgeSnapshotId snapshotId = snapshot(database);
         ExternalReferenceId id = ExternalReferenceId.generate();
         DomainIdentity owner = DomainIdentity.generate();
-        ExternalReference original = ExternalReference.unvalidated(id, owner, fullTarget(), Optional.empty());
+        ExternalReference original = unvalidatedReference(id, owner, fullTarget(), Optional.empty());
         ExternalReference different = original.withoutResolver(RESOLVED_AT);
 
         try (SqliteExternalReferenceStore store = new SqliteExternalReferenceStore(database)) {
@@ -197,7 +194,7 @@ class SqliteExternalReferenceStorePersistenceTest {
         Path database = tempDir.resolve("unknown-snapshot.db");
         KnowledgeSnapshotId known = snapshot(database);
         KnowledgeSnapshotId unknown = KnowledgeSnapshotId.generate();
-        ExternalReference reference = ExternalReference.unvalidated(
+        ExternalReference reference = unvalidatedReference(
                 ExternalReferenceId.generate(), DomainIdentity.generate(), fullTarget(), Optional.empty());
         String refusal = "snapshot not found for external reference: " + unknown;
 
@@ -239,7 +236,7 @@ class SqliteExternalReferenceStorePersistenceTest {
     }
 
     private static ExternalReference unvalidated(DomainIdentity owner, String externalId) {
-        return ExternalReference.unvalidated(
+        return unvalidatedReference(
                 ExternalReferenceId.generate(), owner,
                 new ExternalReferenceTarget("jira", Optional.empty(), "issue", externalId, Optional.empty()),
                 Optional.empty());
@@ -269,5 +266,15 @@ class SqliteExternalReferenceStorePersistenceTest {
                     Optional.of("revision"), OBSERVED));
         }
         return snapshotId;
+    }
+
+    private static ExternalReference unvalidatedReference(
+            ExternalReferenceId id,
+            DomainIdentity ownerId,
+            ExternalReferenceTarget target,
+            Optional<Provenance> provenance) {
+        return new ExternalReference(id, ownerId, target,
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), provenance, List.of());
     }
 }

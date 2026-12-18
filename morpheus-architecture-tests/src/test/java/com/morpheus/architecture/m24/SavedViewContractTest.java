@@ -100,7 +100,7 @@ class SavedViewContractTest {
         assertEquals(SavedViewStatus.ARCHIVED, archived.status());
         assertEquals(2L, archived.revision());
         assertTrue(fixture.views().list(new ProjectQueryScope(PROJECT)).isEmpty());
-        assertEquals(1, fixture.views().listIncludingArchived(new ProjectQueryScope(PROJECT)).size());
+        assertEquals(1, fixture.store().list(new ProjectQueryScope(PROJECT)).size());
         assertEquals(2, fixture.views().versions(view.id()).size());
     }
 
@@ -167,12 +167,13 @@ class SavedViewContractTest {
         MemorySpecificationKnowledgeStore core = new MemorySpecificationKnowledgeStore();
         MemorySnapshotBusinessContentStore content = new MemorySnapshotBusinessContentStore(core, core);
         QueryExecutionService execution = new QueryExecutionService(core, core, content, new MemoryPortfolioStore());
+        MemorySavedViewStore store = new MemorySavedViewStore();
         SavedViewService views = new SavedViewService(
-                new MemorySavedViewStore(), execution, new com.morpheus.application.query.dsl.QueryValidator(), clock);
-        return new Fixture(views);
+                store, execution, new com.morpheus.application.query.dsl.QueryValidator(), clock);
+        return new Fixture(views, store);
     }
 
-    private record Fixture(SavedViewService views) {
+    private record Fixture(SavedViewService views, MemorySavedViewStore store) {
     }
 
     private static final class SteppableClock extends Clock {

@@ -92,12 +92,13 @@ flowchart TD
 
 ## Écarts et questions ouvertes
 
-- `[EXISTANT VÉRIFIÉ]` **Preuve manquante pour « No entry exists for tests alone » (R2).** Aucun test ne refuse une
-  fabrique ou un constructeur qu'aucune classe de production n'appelle. La règle est écrite dans
-  `.claude/rules/code-style.md` et tenue par la revue. La porte voisine
+- `[EXISTANT VÉRIFIÉ]` **« No entry exists for tests alone » (R2) : une fabrique est tenue, un constructeur ne l'est pas.**
+  La porte
   [`UnreferencedPublicMethodArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/UnreferencedPublicMethodArchitectureTest.java)
-  ne la remplace pas : elle ne lit que des méthodes (un constructeur n'a pas de type de retour dans son motif) et
-  compte une mention dans un test comme une référence, donc une fabrique appelée par un test seul y passe.
+  ne compte que les sources de production : une fabrique statique de record que seuls des tests appellent est refusée
+  (`#aRecordFactoryCalledOnlyByATestIsReported`). Elle ne lit que des méthodes (un constructeur n'a pas de type de retour
+  dans son motif) : un second constructeur public que seuls les tests appellent reste refusé par
+  `RecordSingleConstructorArchitectureTest`, pas par elle.
 - `[EXISTANT VÉRIFIÉ]` **Preuve manquante pour « No source claims compatibility… » (R3).** Aucun test ne parcourt les
   Javadoc de `src/main/java`. Une recherche manuelle (2026-11-04) relève : la Javadoc de classe de `MorpheusApiService`
   (« compatibility delegation only »), qui décrit une façade et ne justifie aucun élément (la même observation figure
@@ -123,7 +124,7 @@ flowchart TD
 | R1 | Removing a comment changes nothing | idem (mesure sur le bytecode) | idem | même test : le verdict ne lit aucun commentaire ; aucun test ne retire un commentaire pour le montrer |
 | R1 | A listed record is cleaned up | idem | idem | `RecordSingleConstructorArchitectureTest#everyListedRecordStillDeclaresASecondPublicConstructor` (liste vide : preuve par construction, cassée une fois à la main selon la tâche 3.3 archivée) |
 | R2 | A constraint whose semantics are not known | organigramme des appelants | idem | [`ConstraintSemanticsTest`](../../../morpheus-domain/src/test/java/com/morpheus/domain/constraint/ConstraintSemanticsTest.java)`#aConstraintWithUnknownSemanticsIsUnknownOnEveryAxisAndCarriesWhatItWasGiven` ; [`NormalizedProjectContentTest`](../../../morpheus-application/src/test/java/com/morpheus/application/read/NormalizedProjectContentTest.java)`#contentOfCurrentSpecificationsOnlyCarriesNoChangeArtefactAndNoAcceptanceCriterion` et `#contentWithoutAcceptanceCriteriaKeepsEveryOtherListItWasGiven` |
-| R2 | No entry exists for tests alone | — | idem | **Preuve manquante** (voir Écarts) |
+| R2 | No entry exists for tests alone | — | `count-only-production-sources-as-callers-of-a-public-method` | `UnreferencedPublicMethodArchitectureTest#aRecordFactoryCalledOnlyByATestIsReported` (fabriques ; un constructeur n'est pas lu, voir Écarts) |
 | R3 | No source claims compatibility for an element the rule allows | — | idem | **Preuve manquante** (voir Écarts) ; texte de la règle : [`.claude/rules/code-style.md`](../../../.claude/rules/code-style.md) |
 
 ## Sources

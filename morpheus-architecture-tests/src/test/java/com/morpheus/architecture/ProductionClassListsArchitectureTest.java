@@ -116,7 +116,6 @@ class ProductionClassListsArchitectureTest {
             Map.entry("CliArgumentBaseArchitectureTest.OTHER_PURPOSES", Kind.TABLE_OF_FACTS),
             Map.entry("CliOptionValueHasOneBlankDefinitionTest.OTHER_QUESTIONS", Kind.TABLE_OF_FACTS),
             Map.entry("CliTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES", Kind.tableOfFactsUnder("ARCH-0165")),
-            Map.entry("CurrentRequirementReaderArchitectureTest.FULL_HISTORY_READERS", Kind.TABLE_OF_FACTS),
             Map.entry("CurrentRequirementReaderArchitectureTest.WHOLE_CURRENT_READERS", Kind.TABLE_OF_FACTS),
             Map.entry("DispatchersHoldNoUseCaseArchitectureTest.CLI_ALLOWANCE", Kind.TABLE_OF_FACTS),
             Map.entry("DispatchersHoldNoUseCaseArchitectureTest.MCP_ALLOWANCE", Kind.TABLE_OF_FACTS),
@@ -161,7 +160,9 @@ class ProductionClassListsArchitectureTest {
             Map.entry("StaticOperationalRuntimeUsersArchitectureTest.MAIN_USERS", Kind.tableOfFactsUnder("ARCH-0115")),
             Map.entry("StaticOperationalRuntimeUsersArchitectureTest.PROCESS_RUNTIME_TAKERS", Kind.TABLE_OF_FACTS),
             Map.entry("TextDigestOwnershipArchitectureTest.DIGEST_SITES", Kind.TABLE_OF_FACTS),
-            Map.entry("TextDigestOwnershipArchitectureTest.HELPER_OWNERS", Kind.TABLE_OF_FACTS));
+            Map.entry("TextDigestOwnershipArchitectureTest.HELPER_OWNERS", Kind.TABLE_OF_FACTS),
+            Map.entry("UnreferencedPublicMethodArchitectureTest.PUBLIC_AND_NAMED_NOWHERE_ELSE", Kind.TABLE_OF_FACTS),
+            Map.entry("UnreferencedPublicTypeArchitectureTest.PUBLIC_AND_NAMED_NOWHERE_ELSE", Kind.TABLE_OF_FACTS));
 
     private static final Pattern LIST_DECLARATION = Pattern.compile(
             "static final (?:java\\.util\\.)?(?:Set|List|Map)<[^=;]*?>\\s+([A-Z][A-Z0-9_]*)\\s*=\\s*"

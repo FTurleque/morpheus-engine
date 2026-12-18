@@ -36,9 +36,10 @@ class MorpheusQueryRuntimeOwnershipTest {
         MorpheusQueryApiService service = new MorpheusQueryApiService(database, OperationalRecorder.noop());
 
         assertThrows(KnowledgeStoreException.class,
-                () -> service.executeProject(
+                () -> service.execute(new MorpheusQueryApiService.ScopedQueryRequest(
+                        "PROJECT",
                         "01890f7a-36d4-7c1e-8000-000000000071",
-                        new MorpheusQueryApiService.QueryRequest("change", null, null, null, null, null)));
+                        new MorpheusQueryApiService.QueryRequest("change", null, null, null, null, null))));
 
         assertDoesNotThrow(
                 () -> new SqliteServerMaintenance().acquireServerLease(database).close(),

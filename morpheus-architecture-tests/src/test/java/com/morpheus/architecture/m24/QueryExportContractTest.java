@@ -8,6 +8,7 @@ import com.morpheus.application.query.export.QueryExportView;
 import com.morpheus.application.query.export.QueryReportFormatter;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -83,15 +84,37 @@ class QueryExportContractTest {
     }
 
     @Test
-    void exportBudgetsFailExplicitlyInsteadOfTruncating() {
+    void anExportRowCountBeyondTheBudgetFailsExplicitlyInsteadOfTruncating() {
         QueryExportBudgetPolicy policy = new QueryExportBudgetPolicy();
 
         policy.requireRows(QueryBudgets.MAX_EXPORT_ROWS);
-        policy.requireBytes(QueryBudgets.MAX_EXPORT_BYTES);
         assertThrows(QueryExportBudgetException.class,
                 () -> policy.requireRows(QueryBudgets.MAX_EXPORT_ROWS + 1));
-        assertThrows(QueryExportBudgetException.class,
-                () -> policy.requireBytes(QueryBudgets.MAX_EXPORT_BYTES + 1));
+    }
+
+    @Test
+    void theFormatterRendersAnExportAtTheByteBudgetAndRefusesOneByteBeyondItInEveryFormat() {
+        for (QueryExportFormat format : List.of(QueryExportFormat.CSV, QueryExportFormat.MARKDOWN)) {
+            int framing = formatter.render(oneCellView("a"), format).content().length() - 1;
+            String atTheBudget = "a".repeat(QueryBudgets.MAX_EXPORT_BYTES - framing);
+
+            String rendered = formatter.render(oneCellView(atTheBudget), format).content();
+            assertEquals(QueryBudgets.MAX_EXPORT_BYTES, rendered.getBytes(StandardCharsets.UTF_8).length, format::name);
+
+            QueryExportBudgetException refused = assertThrows(QueryExportBudgetException.class,
+                    () -> formatter.render(oneCellView(atTheBudget + "a"), format));
+            assertEquals("export bytes exceed " + QueryBudgets.MAX_EXPORT_BYTES + " while rendering " + format.name(),
+                    refused.getMessage());
+        }
+        QueryExportBudgetException json = assertThrows(QueryExportBudgetException.class, () -> formatter.render(
+                oneCellView("a".repeat(QueryBudgets.MAX_EXPORT_BYTES)), QueryExportFormat.JSON));
+        assertEquals("export bytes exceed " + QueryBudgets.MAX_EXPORT_BYTES + " while rendering JSON",
+                json.getMessage());
+    }
+
+    private QueryExportView oneCellView(String value) {
+        return new QueryExportView(1, "PROJECT", "project-a", "CHANGE", List.of("title"), 1,
+                List.of(new QueryExportView.RowView("project-a", "entity-a", List.of(cell("title", value)))));
     }
 
     private QueryExportView view() {

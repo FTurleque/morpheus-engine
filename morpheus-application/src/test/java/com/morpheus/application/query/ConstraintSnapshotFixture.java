@@ -8,6 +8,7 @@ import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
+import com.morpheus.domain.constraint.ConstraintBlockingMode;
 import com.morpheus.domain.constraint.ConstraintBlockingPolicy;
 import com.morpheus.domain.constraint.ConstraintId;
 import com.morpheus.domain.constraint.ConstraintSatisfaction;
@@ -116,7 +117,7 @@ public final class ConstraintSnapshotFixture {
                 ConstraintApplicability.APPLICABLE,
                 ConstraintSeverity.INFO,
                 ConstraintSatisfaction.UNKNOWN,
-                ConstraintBlockingPolicy.nonBlocking(),
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.NON_BLOCKING, List.of()),
                 List.of(),
                 provenance());
     }
@@ -129,7 +130,7 @@ public final class ConstraintSnapshotFixture {
                 ConstraintApplicability.APPLICABLE,
                 ConstraintSeverity.CRITICAL,
                 ConstraintSatisfaction.VIOLATED,
-                ConstraintBlockingPolicy.blockWhenViolated(List.of(TARGET)),
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(TARGET)),
                 List.of(support.id()),
                 provenance());
     }

@@ -29,9 +29,7 @@ class ProviderSelectionPolicyTest {
                 ProviderCapability.READ_CHANGES,
                 ProviderCapability.READ_DESIGN_DECISIONS);
 
-        var request = ProviderSelectionRequest.localOnly(
-                Set.of(ProviderCapability.READ_CHANGES),
-                Set.of(ProviderCapability.READ_DESIGN_DECISIONS));
+        var request = new ProviderSelectionRequest(Set.of(ProviderCapability.READ_CHANGES), Set.of(ProviderCapability.READ_DESIGN_DECISIONS), Optional.empty(), false);
 
         var result = policy.select(List.of(basic, richer), request);
 
@@ -63,9 +61,7 @@ class ProviderSelectionPolicyTest {
     @Test
     void remoteProviderRequiresExplicitOptIn() {
         var remote = supported("remote", true, ProviderCapability.READ_CHANGES);
-        var request = ProviderSelectionRequest.localOnly(
-                Set.of(ProviderCapability.READ_CHANGES),
-                Set.of());
+        var request = new ProviderSelectionRequest(Set.of(ProviderCapability.READ_CHANGES), Set.of(), Optional.empty(), false);
 
         var result = policy.select(List.of(remote), request);
 
@@ -77,9 +73,7 @@ class ProviderSelectionPolicyTest {
     @Test
     void missingRequiredCapabilityFailsExplicitly() {
         var provider = supported("local", false, ProviderCapability.DISCOVER_PROJECT);
-        var request = ProviderSelectionRequest.localOnly(
-                Set.of(ProviderCapability.READ_CHANGES),
-                Set.of());
+        var request = new ProviderSelectionRequest(Set.of(ProviderCapability.READ_CHANGES), Set.of(), Optional.empty(), false);
 
         var result = policy.select(List.of(provider), request);
 
@@ -108,9 +102,7 @@ class ProviderSelectionPolicyTest {
     void equivalentProvidersAreReportedAndResolvedDeterministically() {
         var providerB = supported("b", false, ProviderCapability.READ_CHANGES);
         var providerA = supported("a", false, ProviderCapability.READ_CHANGES);
-        var request = ProviderSelectionRequest.localOnly(
-                Set.of(ProviderCapability.READ_CHANGES),
-                Set.of());
+        var request = new ProviderSelectionRequest(Set.of(ProviderCapability.READ_CHANGES), Set.of(), Optional.empty(), false);
 
         var result = policy.select(List.of(providerB, providerA), request);
 

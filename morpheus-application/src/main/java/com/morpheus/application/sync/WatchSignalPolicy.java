@@ -10,14 +10,4 @@ public final class WatchSignalPolicy {
         Objects.requireNonNull(signals, "signals");
         return signals.stream().anyMatch(signal -> signal.kind() == SourceWatchSignal.Kind.OVERFLOW);
     }
-
-    public List<SourcePath> affectedPaths(List<SourceWatchSignal> signals) {
-        Objects.requireNonNull(signals, "signals");
-        return signals.stream()
-                .map(SourceWatchSignal::path)
-                .flatMap(java.util.Optional::stream)
-                .distinct()
-                .sorted()
-                .toList();
-    }
 }

@@ -382,11 +382,9 @@ class ChangeContextQueryContractTest {
 
         ExternalReference unresolved = unresolvedReference(
                 fixture.unresolvedReferenceId(), fixture.changeId(), fixture.evidenceId());
-        ExternalReference broken = ExternalReference.unvalidated(
-                fixture.brokenReferenceId(),
-                fixture.changeId().value(),
-                externalTarget("com.morpheus.BrokenChangeTarget"),
-                Optional.empty());
+        ExternalReference broken = new ExternalReference(fixture.brokenReferenceId(), fixture.changeId().value(), externalTarget("com.morpheus.BrokenChangeTarget"),
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
         references.putReference(fixture.snapshotId(), unresolved);
         traceability.putLink(fixture.snapshotId(), externalLinkFactory.create(
                 fixture.unresolvedLinkId(),
@@ -555,11 +553,9 @@ class ChangeContextQueryContractTest {
             ExternalReferenceId id,
             ChangeId owner,
             EvidenceId evidenceId) {
-        return ExternalReference.unvalidated(
-                        id,
-                        owner.value(),
-                        externalTarget("com.morpheus.ChangeService"),
-                        Optional.of(provenance(evidenceId)))
+        return new ExternalReference(id, owner.value(), externalTarget("com.morpheus.ChangeService"),
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.of(provenance(evidenceId)), List.of())
                 .transition(
                         ExternalReferenceResolutionState.UNRESOLVED,
                         ExternalReferenceResolutionReason.TARGET_UNAVAILABLE,

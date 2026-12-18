@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -224,30 +223,6 @@ class ScanWorkspaceBoundaryTest {
         assertTrue(second.failures().stream().anyMatch(failure ->
                 failure.code() == SourceInventoryScanResult.Failure.Code.WORKSPACE_BOUNDARY_ESCAPED),
                 () -> "unexpected failures: " + second.failures());
-    }
-
-    @Test
-    void theWatcherChecksADirectoryItAlreadyCheckedAgainWhenAnEventArrives() throws Exception {
-        Path workspace = Files.createDirectories(temp.resolve("watched"));
-        Path watched = Files.createDirectories(workspace.resolve("area"));
-        Path outside = Files.createDirectories(temp.resolve("watched-outside"));
-
-        try (LocalSourceWatcher watcher = new LocalSourceWatcher(
-                workspace, List.of(), SourceScanPolicy.safeDefaults(), OperationalRecorder.noop())) {
-            Path moved = temp.resolve("watched-moved-area");
-            Files.move(watched, moved);
-            assumeTrue(createSymlink(watched, outside), "symbolic links cannot be created in this environment");
-            Files.writeString(moved.resolve("event.md"), "event");
-
-            List<SourceWatchSignal> signals = new ArrayList<>();
-            for (int attempt = 0; attempt < 20 && signals.isEmpty(); attempt++) {
-                signals.addAll(watcher.poll(Duration.ofMillis(250)));
-            }
-
-            assertFalse(signals.isEmpty(), "the event must be reported");
-            assertTrue(signals.stream().allMatch(signal -> signal.kind() == SourceWatchSignal.Kind.OVERFLOW),
-                    () -> "a path below a directory replaced by a link must not be reported as a path: " + signals);
-        }
     }
 
     private void verifyAnAncestorReplacedWhileAFileIsRead(String name, boolean linkInsideTheWorkspace) throws Exception {

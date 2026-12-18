@@ -2,6 +2,7 @@ package com.morpheus.mcp.server;
 
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
+import com.morpheus.mcp.McpServerTestDefaults;
 import com.morpheus.mcp.MorpheusMcpToolCatalog;
 import com.morpheus.mcp.MorpheusRequirementMcpTools;
 import io.modelcontextprotocol.server.McpSyncServer;
@@ -31,8 +32,8 @@ class MorpheusMcpServerContractTest {
         var specifications = MorpheusMcpServer.toolSpecifications(
                         tempDirectory.resolve("morpheus.db"),
                         new ExternalReferenceResolverRegistry(List.of()),
-                        MorpheusMcpServer.unconfiguredTechnicalContext(),
-                        MorpheusMcpServer.deniedWriteCapability(),
+                        McpServerTestDefaults.unconfiguredTechnicalContext(),
+                        McpServerTestDefaults.deniedWriteCapability(),
                         OperationalRecorder.noop())
                 .stream()
                 .filter(specification -> catalogued.contains(specification.tool().name()))

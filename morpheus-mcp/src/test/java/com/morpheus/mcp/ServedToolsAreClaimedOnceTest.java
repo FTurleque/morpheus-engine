@@ -40,8 +40,8 @@ class ServedToolsAreClaimedOnceTest {
         List<McpServerFeatures.SyncToolSpecification> served = MorpheusMcpServer.toolSpecifications(
                 temporaryDirectory.resolve("claims.db").toAbsolutePath().normalize(),
                 new ExternalReferenceResolverRegistry(List.of()),
-                MorpheusMcpServer.unconfiguredTechnicalContext(),
-                MorpheusMcpServer.deniedWriteCapability(),
+                McpServerTestDefaults.unconfiguredTechnicalContext(),
+                McpServerTestDefaults.deniedWriteCapability(),
                 OperationalRecorder.noop());
         int catalogued = new MorpheusMcpToolCatalog().tools().size();
         assertTrue(served.size() > catalogued, "the server publishes no tool beside the " + catalogued

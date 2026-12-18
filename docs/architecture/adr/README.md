@@ -143,6 +143,9 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0171](SEC-0171-l-api-locale-ne-sert-que-le-compte-qui-la-lance.md) | L'API locale ne sert que le compte qui la lance : une capacité par processus, publiée dans un fichier privé | **Acceptée** |
 | [ADR-0172](SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md) | Le journal d'accès distant garde les écritures dans une rétention que les lectures ne font pas tourner | **Acceptée** |
 | [ADR-0173](SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) | Un plugin provider est du code de confiance, sondé hors du processus MORPHEUS ; le launcher porte le SDK | **Proposée** |
+| [ADR-0174](BE-0174-la-racine-d-un-workspace-est-le-chemin-fourni-par-l-appelant.md) | La racine d'un workspace est le chemin fourni par l'appelant, sans découverte | **Proposée** |
+| [ADR-0175](DATA-0175-detection-de-changement-des-sources-sans-watcher.md) | Détecter les changements de source par inventaire SHA-256, reconstruire en entier en cas de doute | **Proposée** |
+| [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) | Historique publié : lecture et comparaison, la baseline ne change que par publication complète et activation | **Proposée** |
 
 Les preuves de qualification de chaque jalon sont dans [`../../project/validation/`](../../project/validation/README.md).
 

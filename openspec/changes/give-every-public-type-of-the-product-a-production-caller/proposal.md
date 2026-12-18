@@ -77,9 +77,9 @@ supprimées.
 
 ## Impact
 
-- Modules : `morpheus-application` (paquets `com.morpheus.application.sync`, `com.morpheus.application.delta`,
-  `com.morpheus.application.discovery`, `com.morpheus.application.history`, `com.morpheus.application.project`,
-  `com.morpheus.application.security`, `com.morpheus.application.temporal`, `com.morpheus.application.traceability`),
+- Modules : `morpheus-application` (paquets `com.morpheus.application.sync`, `com.morpheus.application.delta` (ancien nom),
+  `com.morpheus.application.discovery` (ancien nom), `com.morpheus.application.history`, `com.morpheus.application.project` (ancien nom),
+  `com.morpheus.application.security`, `com.morpheus.application.temporal` (ancien nom), `com.morpheus.application.traceability`),
   `morpheus-domain` (`com.morpheus.domain.source`), `morpheus-architecture-tests`.
 - Fichiers de gouvernance : un test d'architecture nouveau, `ApplicationTechnologyBoundaryArchitectureTest`,
   `SilentCatchArchitectureTest`, `config/debt-counter-ratchets.properties` ; justification de PR obligatoire.

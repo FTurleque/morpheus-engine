@@ -33,9 +33,4 @@ public record ProviderProbeResult(
     public boolean supported() {
         return status == ProviderProbeStatus.SUPPORTED;
     }
-
-    /** True when the provider recognized a concrete source, even if it cannot use it. */
-    public boolean recognizedSource() {
-        return sourceLocator.isPresent() || status == ProviderProbeStatus.INVALID || !diagnostics.isEmpty();
-    }
 }

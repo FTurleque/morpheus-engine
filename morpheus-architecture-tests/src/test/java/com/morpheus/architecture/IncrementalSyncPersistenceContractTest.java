@@ -98,11 +98,11 @@ class IncrementalSyncPersistenceContractTest {
              var store = new SqliteSyncStateStore(database)) {
             core.putProject(project(projectId));
             IncrementalSyncService service = new IncrementalSyncService(store, OperationalRecorder.noop());
-            SyncPlan initial = service.prepare(SourceInventoryScanResult.complete(baseline), SyncPlan.Trigger.startup(), T0.plusSeconds(1));
+            SyncPlan initial = service.prepare(SourceInventoryScanResult.complete(baseline), new SyncPlan.Trigger(SyncPlan.TriggerKind.STARTUP, List.of(), false, false), T0.plusSeconds(1));
             service.complete(initial, T0.plusSeconds(2));
             SyncPlan overflow = service.prepare(
                     SourceInventoryScanResult.complete(inventory(projectId, "r2", T0.plusSeconds(3), entry("a.md", "a"))),
-                    SyncPlan.Trigger.watcher(List.of(SourceWatchSignal.overflow())),
+                    new SyncPlan.Trigger(SyncPlan.TriggerKind.WATCHER, List.of(SourceWatchSignal.overflow()), false, false),
                     T0.plusSeconds(4));
             assertEquals(SyncPlan.FullRebuildReason.WATCH_OVERFLOW, overflow.fullRebuildReason().orElseThrow());
         }
@@ -126,7 +126,7 @@ class IncrementalSyncPersistenceContractTest {
         var store = new MemorySyncStateStore(core);
         IncrementalSyncService service = new IncrementalSyncService(store, OperationalRecorder.noop());
         SourceInventory baseline = inventory(projectId, "r1", T0, entry("a.md", "a"));
-        SyncPlan initial = service.prepare(SourceInventoryScanResult.complete(baseline), SyncPlan.Trigger.startup(), T0.plusSeconds(1));
+        SyncPlan initial = service.prepare(SourceInventoryScanResult.complete(baseline), new SyncPlan.Trigger(SyncPlan.TriggerKind.STARTUP, List.of(), false, false), T0.plusSeconds(1));
         service.complete(initial, T0.plusSeconds(2));
 
         SourceInventory current = inventory(projectId, "r2", T0.plusSeconds(3), entry("a.md", "b"));
@@ -163,7 +163,7 @@ class IncrementalSyncPersistenceContractTest {
             SourceInventory baseline,
             SourceInventory next) {
         SyncPlan initial = service.prepare(
-                SourceInventoryScanResult.complete(baseline), SyncPlan.Trigger.startup(), T0.plusSeconds(1));
+                SourceInventoryScanResult.complete(baseline), new SyncPlan.Trigger(SyncPlan.TriggerKind.STARTUP, List.of(), false, false), T0.plusSeconds(1));
         service.complete(initial, T0.plusSeconds(2));
         SyncPlan second = service.prepare(
                 SourceInventoryScanResult.complete(next), SyncPlan.Trigger.manual(), T0.plusSeconds(11));

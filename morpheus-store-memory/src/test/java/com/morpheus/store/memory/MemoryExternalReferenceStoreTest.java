@@ -119,12 +119,10 @@ class MemoryExternalReferenceStoreTest {
     }
 
     private static ExternalReference reference(int number, DomainIdentity owner, String externalId) {
-        return ExternalReference.unvalidated(
-                new ExternalReferenceId(identity(number)),
-                owner,
-                new ExternalReferenceTarget("minos", Optional.of("morpheus-engine"), "symbol", externalId,
+        return new ExternalReference(new ExternalReferenceId(identity(number)), owner, new ExternalReferenceTarget("minos", Optional.of("morpheus-engine"), "symbol", externalId,
                         Optional.empty()),
-                Optional.empty());
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
     }
 
     private static DomainIdentity identity(int number) {

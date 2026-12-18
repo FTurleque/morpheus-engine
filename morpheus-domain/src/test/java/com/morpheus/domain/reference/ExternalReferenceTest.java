@@ -27,7 +27,7 @@ class ExternalReferenceTest {
     @Test
     void anUnvalidatedReferenceHasNotBeenAttemptedAndHasNoHistory() {
         Optional<Provenance> provenance = Optional.of(DomainFixtures.provenance());
-        ExternalReference reference = ExternalReference.unvalidated(id, ownerId, target, provenance);
+        ExternalReference reference = unvalidatedReference(id, ownerId, target, provenance);
 
         assertEquals(id, reference.id());
         assertEquals(ownerId, reference.ownerId());
@@ -41,7 +41,7 @@ class ExternalReferenceTest {
 
     @Test
     void eachTransitionAppendsAnEventFromThePreviousStateAndKeepsTheIdentity() {
-        ExternalReference unvalidated = ExternalReference.unvalidated(id, ownerId, target, Optional.empty());
+        ExternalReference unvalidated = unvalidatedReference(id, ownerId, target, Optional.empty());
 
         ExternalReference resolvedReference = unvalidated.transition(ExternalReferenceResolutionState.RESOLVED,
                 ExternalReferenceResolutionReason.RESOLVED, Optional.of(resolved), FIRST_ATTEMPT);
@@ -68,7 +68,7 @@ class ExternalReferenceTest {
 
     @Test
     void aResolvedReferenceMustCarryItsResolvedTarget() {
-        ExternalReference unvalidated = ExternalReference.unvalidated(id, ownerId, target, Optional.empty());
+        ExternalReference unvalidated = unvalidatedReference(id, ownerId, target, Optional.empty());
 
         assertEquals("RESOLVED reference must contain a resolved target", assertThrows(
                 IllegalArgumentException.class,
@@ -78,7 +78,7 @@ class ExternalReferenceTest {
 
     @Test
     void onlyAResolvedReferenceMayCarryAResolvedTarget() {
-        ExternalReference unvalidated = ExternalReference.unvalidated(id, ownerId, target, Optional.empty());
+        ExternalReference unvalidated = unvalidatedReference(id, ownerId, target, Optional.empty());
 
         assertEquals("only RESOLVED reference may contain a resolved target", assertThrows(
                 IllegalArgumentException.class,
@@ -89,7 +89,7 @@ class ExternalReferenceTest {
 
     @Test
     void aTransitionRefusesAnAbsentArgumentByName() {
-        ExternalReference reference = ExternalReference.unvalidated(id, ownerId, target, Optional.empty());
+        ExternalReference reference = unvalidatedReference(id, ownerId, target, Optional.empty());
 
         assertEquals("newState", assertThrows(NullPointerException.class, () -> reference.transition(null,
                 ExternalReferenceResolutionReason.NO_RESOLVER, Optional.empty(), FIRST_ATTEMPT)).getMessage());
@@ -106,13 +106,13 @@ class ExternalReferenceTest {
     @Test
     void aReferenceRefusesAnAbsentComponentByName() {
         assertEquals("id", assertThrows(NullPointerException.class,
-                () -> ExternalReference.unvalidated(null, ownerId, target, Optional.empty())).getMessage());
+                () -> unvalidatedReference(null, ownerId, target, Optional.empty())).getMessage());
         assertEquals("ownerId", assertThrows(NullPointerException.class,
-                () -> ExternalReference.unvalidated(id, null, target, Optional.empty())).getMessage());
+                () -> unvalidatedReference(id, null, target, Optional.empty())).getMessage());
         assertEquals("target", assertThrows(NullPointerException.class,
-                () -> ExternalReference.unvalidated(id, ownerId, null, Optional.empty())).getMessage());
+                () -> unvalidatedReference(id, ownerId, null, Optional.empty())).getMessage());
         assertEquals("provenance", assertThrows(NullPointerException.class,
-                () -> ExternalReference.unvalidated(id, ownerId, target, null)).getMessage());
+                () -> unvalidatedReference(id, ownerId, target, null)).getMessage());
         assertEquals("resolutionState", assertThrows(NullPointerException.class,
                 () -> new ExternalReference(id, ownerId, target, null, ExternalReferenceResolutionReason.NO_RESOLVER,
                         Optional.empty(), Optional.empty(), List.of())).getMessage());
@@ -202,5 +202,15 @@ class ExternalReferenceTest {
                 () -> new ResolvedExternalTarget(null, Map.of())).getMessage());
         assertEquals("attributes", assertThrows(NullPointerException.class,
                 () -> new ResolvedExternalTarget(target, null)).getMessage());
+    }
+
+    private static ExternalReference unvalidatedReference(
+            ExternalReferenceId id,
+            DomainIdentity ownerId,
+            ExternalReferenceTarget target,
+            Optional<Provenance> provenance) {
+        return new ExternalReference(id, ownerId, target,
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), provenance, List.of());
     }
 }

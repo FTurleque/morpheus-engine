@@ -165,7 +165,7 @@ public final class BoundedStdioClientTransport implements McpClientTransport {
                 Executors.newSingleThreadExecutor(runnable -> new Thread(runnable, role)), role);
     }
 
-    public void setStdErrorHandler(Consumer<String> handler) {
+    void setStdErrorHandler(Consumer<String> handler) {
         Consumer<String> downstream = Objects.requireNonNull(handler, "handler");
         this.stdErrorHandler = error -> downstream.accept(McpDiagnosticRedactor.redact(error));
     }

@@ -7,6 +7,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.reference.ExternalReference;
 import com.morpheus.domain.reference.ExternalReferenceId;
 import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
+import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.reference.ResolvedExternalTarget;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -172,7 +173,9 @@ class SqliteExternalReferenceReadCostTest {
     }
 
     private static ExternalReference unvalidated(DomainIdentity owner, String externalId) {
-        return ExternalReference.unvalidated(ExternalReferenceId.generate(), owner, target(externalId), Optional.empty());
+        return new ExternalReference(ExternalReferenceId.generate(), owner, target(externalId),
+                ExternalReferenceResolutionState.UNVALIDATED, ExternalReferenceResolutionReason.NOT_ATTEMPTED,
+                Optional.empty(), Optional.empty(), List.of());
     }
 
     private static ExternalReferenceTarget target(String externalId) {

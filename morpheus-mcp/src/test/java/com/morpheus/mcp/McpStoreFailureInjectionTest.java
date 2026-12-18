@@ -84,8 +84,8 @@ class McpStoreFailureInjectionTest {
         List<String> served = MorpheusMcpServer.toolSpecifications(
                         database,
                         new ExternalReferenceResolverRegistry(List.of()),
-                        MorpheusMcpServer.unconfiguredTechnicalContext(),
-                        MorpheusMcpServer.deniedWriteCapability(), OperationalRecorder.noop())
+                        McpServerTestDefaults.unconfiguredTechnicalContext(),
+                        McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop())
                 .stream()
                 .map(specification -> specification.tool().name())
                 .sorted()
@@ -144,11 +144,11 @@ class McpStoreFailureInjectionTest {
         classes.put("ExternalReference", new MorpheusExternalReferenceMcpTools(
                 database, OperationalRecorder.noop(), new ExternalReferenceResolverRegistry(List.of())).specifications());
         classes.put("AugmentedContext", new MorpheusAugmentedContextMcpTools(
-                database, OperationalRecorder.noop(), MorpheusMcpServer.unconfiguredTechnicalContext()).specifications());
+                database, OperationalRecorder.noop(), McpServerTestDefaults.unconfiguredTechnicalContext()).specifications());
         classes.put("Jarvis", new MorpheusJarvisOrchestrationMcpTools(database, OperationalRecorder.noop()).specifications());
         classes.put("Composition", new MorpheusCompositionMcpTools(database, OperationalRecorder.noop()).specifications());
         classes.put("ControlledLifecycle", new MorpheusControlledLifecycleMcpTools(
-                database, OperationalRecorder.noop(), MorpheusMcpServer.deniedWriteCapability()).specifications());
+                database, OperationalRecorder.noop(), McpServerTestDefaults.deniedWriteCapability()).specifications());
         return classes;
     }
 
