@@ -73,6 +73,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `interrupted-publication-recovery` | [reprise des publications interrompues](interrupted-publication-recovery.md) | changement `read-only-unfinished-snapshots-to-recover-publications` (spec principale à l'archivage) |
 | `policy-store-refusals` | [refus d'écriture du store de policies](policy-store-refusals.md) | [spec](../../../openspec/specs/policy-store-refusals/spec.md) |
 | `policy-audit-order` | [ordre de l'audit des policies](policy-audit-order.md) | [spec](../../../openspec/specs/policy-audit-order/spec.md) |
+| `persistence-invariant-ownership` | [propriété des invariants de persistance](persistence-invariant-ownership.md) | changement `decide-each-persistence-invariant-once-outside-the-stores` (spec principale à l'archivage) |
 
 ### Frontières de modules et domaine
 

@@ -14,4 +14,11 @@ public record SnapshotSpecificationVersionBinding(
         Objects.requireNonNull(snapshotId, "snapshotId");
         Objects.requireNonNull(specificationVersionId, "specificationVersionId");
     }
+
+    /** This binding is the one stored for the snapshot of a requirement version about to be stored. */
+    public void requireRequirementVersionOfBoundVersion(SpecificationVersionId requirementSpecificationVersionId) {
+        if (!specificationVersionId.equals(requirementSpecificationVersionId)) {
+            throw new KnowledgeStoreException("requirement version does not match snapshot specification version");
+        }
+    }
 }

@@ -401,9 +401,7 @@ public final class SqlitePortfolioStore implements PortfolioStore, AutoCloseable
         ensureOpen();
         requireMembership(freshness.portfolioId(), freshness.projectId());
         Optional<PortfolioFreshness> previous = findFreshness(freshness.portfolioId(), freshness.projectId());
-        if (previous.isPresent() && freshness.observedAt().isBefore(previous.orElseThrow().observedAt())) {
-            throw new IllegalArgumentException("freshness observation must not move backwards");
-        }
+        freshness.requireNotBefore(previous);
         try (PreparedStatement statement = connection.prepareStatement("""
                 INSERT INTO portfolio_freshness(portfolio_id, project_id, state, observed_at, revision, explanation)
                 VALUES (?, ?, ?, ?, ?, ?)

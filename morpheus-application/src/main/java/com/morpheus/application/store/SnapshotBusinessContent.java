@@ -7,6 +7,7 @@ import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.decision.DesignDecision;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
+import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.specification.Specification;
@@ -68,6 +69,27 @@ public record SnapshotBusinessContent(
         tasks.forEach(item -> requireKnownChange(item.changeId(), changeIds, "task", item.id()));
         acceptanceCriteria.forEach(item -> item.changeId().ifPresent(changeId ->
                 requireKnownChange(changeId, changeIds, "acceptance criterion", item.id())));
+    }
+
+    /** The version the snapshot of this content is bound to, read by the store. */
+    public void requireBoundTo(SpecificationVersionId boundVersion) {
+        if (!boundVersion.equals(specificationVersionId)) {
+            throw new KnowledgeStoreException("business content does not match snapshot specification version");
+        }
+    }
+
+    /** Every specification and change of the content belongs to the project of its snapshot, read by the store. */
+    public void requireOwnedBy(ProjectSpecificationId projectId) {
+        specifications.forEach(specification -> {
+            if (!specification.projectId().equals(projectId)) {
+                throw new KnowledgeStoreException("specification belongs to another project: " + specification.id());
+            }
+        });
+        changes.forEach(change -> {
+            if (!change.projectId().equals(projectId)) {
+                throw new KnowledgeStoreException("change belongs to another project: " + change.id());
+            }
+        });
     }
 
     private static <T> List<T> canonical(

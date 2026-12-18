@@ -81,6 +81,21 @@ class PortfolioObservationRefusalTest {
     }
 
     @Test
+    void anObservationOlderThanThePreviousOneIsRefusedAndAnEqualOrNewerOneIsAccepted() {
+        PortfolioFreshness previous = freshness(Optional.empty(), Optional.empty());
+        PortfolioFreshness older = new PortfolioFreshness(previous.portfolioId(), previous.projectId(),
+                PortfolioFreshnessState.FRESH, T0.minusSeconds(1), Optional.empty(), Optional.empty());
+
+        previous.requireNotBefore(Optional.empty());
+        previous.requireNotBefore(Optional.of(previous));
+        previous.requireNotBefore(Optional.of(older));
+        IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
+                () -> older.requireNotBefore(Optional.of(previous)));
+
+        assertEquals("freshness observation must not move backwards", refusal.getMessage());
+    }
+
+    @Test
     void aFreshnessTrimsItsRevisionAndExplanationWhenPresent() {
         PortfolioFreshness value = freshness(Optional.of(" rev-1 "), Optional.of(" synced "));
 

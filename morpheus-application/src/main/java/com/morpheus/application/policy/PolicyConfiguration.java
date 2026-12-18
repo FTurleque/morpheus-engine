@@ -1,5 +1,6 @@
 package com.morpheus.application.policy;
 
+import com.morpheus.application.store.EntityStateException;
 import com.morpheus.domain.identity.DomainIdentity;
 
 import java.time.Instant;
@@ -33,6 +34,18 @@ public final class PolicyConfiguration {
             Objects.requireNonNull(updatedAt, "updatedAt");
         }
 
+        public void requireReplacementOf(PolicyScope expectedScope, PolicyIds.PackId expectedPackId, long expectedRevision) {
+            if (!scope.equals(expectedScope) || !packId.equals(expectedPackId) || revision != expectedRevision + 1) {
+                throw new IllegalArgumentException("policy activation replacement mismatch");
+            }
+        }
+
+        /** The activation an override is written against, read by the caller; absent, the pack is not active. */
+        public static Activation requireActiveForOverride(Optional<Activation> active, PolicyIds.PackId packId) {
+            return active.orElseThrow(() -> new EntityStateException(
+                    "policy pack must be active before adding an override: " + packId));
+        }
+
         @java.lang.Override
         public int compareTo(Activation other) {
             int scopeCompare = scopeKey(scope).compareTo(scopeKey(other.scope));
@@ -60,6 +73,17 @@ public final class PolicyConfiguration {
                 throw new IllegalArgumentException("override revision must be positive");
             }
             Objects.requireNonNull(updatedAt, "updatedAt");
+        }
+
+        public void requireReplacementOf(
+                PolicyScope expectedScope,
+                PolicyIds.PackId expectedPackId,
+                PolicyIds.RuleId expectedRuleId,
+                long expectedRevision) {
+            if (!scope.equals(expectedScope) || !packId.equals(expectedPackId)
+                    || !ruleId.equals(expectedRuleId) || revision != expectedRevision + 1) {
+                throw new IllegalArgumentException("policy override replacement mismatch");
+            }
         }
 
         @java.lang.Override
@@ -114,6 +138,27 @@ public final class PolicyConfiguration {
         public int compareTo(AuditRecord other) {
             int atCompare = at.compareTo(other.at);
             return atCompare != 0 ? atCompare : id.compareTo(other.id);
+        }
+    }
+
+    public static void requireAuditTarget(
+            AuditRecord audit,
+            AuditAction action,
+            PolicyIds.PackId packId,
+            Optional<PolicyIds.RuleId> ruleId,
+            Optional<PolicyScope> scope) {
+        Objects.requireNonNull(audit, "audit");
+        if (audit.action() != action
+                || !audit.packId().equals(packId)
+                || !audit.ruleId().equals(ruleId)
+                || !audit.scope().equals(scope)) {
+            throw new IllegalArgumentException("policy audit target mismatch for " + action);
+        }
+    }
+
+    public static void requireAuditVersion(AuditRecord audit, Optional<PolicyIds.VersionId> versionId) {
+        if (!audit.versionId().equals(versionId)) {
+            throw new IllegalArgumentException("policy audit version mismatch for " + audit.action());
         }
     }
 

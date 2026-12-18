@@ -98,10 +98,7 @@ public final class MemorySpecificationKnowledgeStore
 
     @Override
     public synchronized void putSnapshot(KnowledgeSnapshotMetadata snapshot) {
-        if (snapshot.state() == KnowledgeSnapshotState.ACTIVE
-                || snapshot.state() == KnowledgeSnapshotState.RETIRED) {
-            throw new KnowledgeStoreException("ACTIVE/RETIRED snapshots must be produced by activation lifecycle");
-        }
+        SpecificationKnowledgeStore.requireStorableSnapshot(snapshot);
 
         KnowledgeSnapshotMetadata existing = snapshots.get(snapshot.id());
         if (existing != null) {
@@ -153,7 +150,7 @@ public final class MemorySpecificationKnowledgeStore
             KnowledgeSnapshotId snapshotId,
             KnowledgeSnapshotState expectedState,
             KnowledgeSnapshotState targetState) {
-        rejectPublishedTargetState(targetState);
+        SpecificationKnowledgeStore.requireTransitionTarget(targetState);
         KnowledgeSnapshotMetadata snapshot = snapshots.get(snapshotId);
         if (snapshot == null) {
             throw new KnowledgeStoreException("snapshot not found: " + snapshotId);
@@ -184,9 +181,7 @@ public final class MemorySpecificationKnowledgeStore
             throw new SnapshotConflictException("active snapshot state is inconsistent for project " + target.projectId());
         }
 
-        if (target.state() != KnowledgeSnapshotState.READY) {
-            throw new SnapshotConflictException("only READY snapshots can be activated: " + snapshotId);
-        }
+        SpecificationKnowledgeStore.requireReadyToActivate(target);
 
         if (!target.predecessorId().equals(expectedActiveSnapshotId)) {
             throw new SnapshotConflictException("snapshot predecessor does not match expected active snapshot");
@@ -214,9 +209,7 @@ public final class MemorySpecificationKnowledgeStore
             if (predecessor == null) {
                 throw new KnowledgeStoreException("specification version predecessor not found: " + predecessorId);
             }
-            if (!predecessor.projectId().equals(version.projectId())) {
-                throw new KnowledgeStoreException("specification version predecessor belongs to another project");
-            }
+            VersionedRequirementStore.requirePredecessorInSameProject(version, predecessor);
         });
 
         SpecificationVersion existing = specificationVersions.get(version.id());
@@ -275,9 +268,7 @@ public final class MemorySpecificationKnowledgeStore
         if (version == null) {
             throw new KnowledgeStoreException("specification version not found: " + binding.specificationVersionId());
         }
-        if (!snapshot.projectId().equals(version.projectId())) {
-            throw new KnowledgeStoreException("snapshot and specification version belong to different projects");
-        }
+        VersionedRequirementStore.requireSnapshotAndVersionInSameProject(snapshot.projectId(), version);
 
         SnapshotSpecificationVersionBinding existing = snapshotVersionBindings.get(binding.snapshotId());
         if (existing != null) {
@@ -300,9 +291,7 @@ public final class MemorySpecificationKnowledgeStore
         if (binding == null) {
             throw new KnowledgeStoreException("snapshot has no specification version binding: " + record.snapshotId());
         }
-        if (!binding.specificationVersionId().equals(record.entityVersion().specificationVersionId())) {
-            throw new KnowledgeStoreException("requirement version does not match snapshot specification version");
-        }
+        binding.requireRequirementVersionOfBoundVersion(record.entityVersion().specificationVersionId());
 
         RequirementVersionRecord existing = requirementVersions.get(record.entityVersion().id());
         if (existing != null) {
@@ -416,15 +405,8 @@ public final class MemorySpecificationKnowledgeStore
             if (predecessor == null) {
                 throw new KnowledgeStoreException("snapshot predecessor not found: " + predecessorId);
             }
-            if (!predecessor.projectId().equals(snapshot.projectId())) {
-                throw new KnowledgeStoreException("snapshot predecessor belongs to another project");
-            }
+            SpecificationKnowledgeStore.requirePredecessorInSameProject(snapshot, predecessor);
         });
     }
 
-    private void rejectPublishedTargetState(KnowledgeSnapshotState targetState) {
-        if (targetState == KnowledgeSnapshotState.ACTIVE || targetState == KnowledgeSnapshotState.RETIRED) {
-            throw new SnapshotConflictException("ACTIVE/RETIRED states are owned by snapshot activation");
-        }
-    }
 }

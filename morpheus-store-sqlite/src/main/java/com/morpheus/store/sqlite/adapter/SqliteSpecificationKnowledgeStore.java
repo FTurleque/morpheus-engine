@@ -121,10 +121,7 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
     @Override
     public void putSnapshot(KnowledgeSnapshotMetadata snapshot) {
         ensureOpen();
-        if (snapshot.state() == KnowledgeSnapshotState.ACTIVE
-                || snapshot.state() == KnowledgeSnapshotState.RETIRED) {
-            throw new KnowledgeStoreException("ACTIVE/RETIRED snapshots must be produced by activation lifecycle");
-        }
+        SpecificationKnowledgeStore.requireStorableSnapshot(snapshot);
 
         try {
             Optional<KnowledgeSnapshotMetadata> existing = findSnapshotInternal(snapshot.id());
@@ -225,7 +222,7 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
             KnowledgeSnapshotState expectedState,
             KnowledgeSnapshotState targetState) {
         ensureOpen();
-        rejectPublishedTargetState(targetState);
+        SpecificationKnowledgeStore.requireTransitionTarget(targetState);
         try (PreparedStatement statement = connection.prepareStatement("""
                 UPDATE knowledge_snapshots
                 SET state = ?
@@ -265,9 +262,7 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
                         "active snapshot state is inconsistent for project " + target.projectId());
             }
 
-            if (target.state() != KnowledgeSnapshotState.READY) {
-                throw new SnapshotConflictException("only READY snapshots can be activated: " + snapshotId);
-            }
+            SpecificationKnowledgeStore.requireReadyToActivate(target);
             if (!target.predecessorId().equals(expectedActiveSnapshotId)) {
                 throw new SnapshotConflictException("snapshot predecessor does not match expected active snapshot");
             }
@@ -308,9 +303,7 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
             KnowledgeSnapshotMetadata predecessor = findSnapshotInternal(snapshot.predecessorId().orElseThrow())
                     .orElseThrow(() -> new KnowledgeStoreException(
                             "snapshot predecessor not found: " + snapshot.predecessorId().orElseThrow()));
-            if (!predecessor.projectId().equals(snapshot.projectId())) {
-                throw new KnowledgeStoreException("snapshot predecessor belongs to another project");
-            }
+            SpecificationKnowledgeStore.requirePredecessorInSameProject(snapshot, predecessor);
         }
     }
 
@@ -400,12 +393,6 @@ public final class SqliteSpecificationKnowledgeStore implements SpecificationKno
             if (statement.executeUpdate() != 1) {
                 throw new KnowledgeStoreException("snapshot not found during state update: " + snapshotId);
             }
-        }
-    }
-
-    private void rejectPublishedTargetState(KnowledgeSnapshotState targetState) {
-        if (targetState == KnowledgeSnapshotState.ACTIVE || targetState == KnowledgeSnapshotState.RETIRED) {
-            throw new SnapshotConflictException("ACTIVE/RETIRED states are owned by snapshot activation");
         }
     }
 

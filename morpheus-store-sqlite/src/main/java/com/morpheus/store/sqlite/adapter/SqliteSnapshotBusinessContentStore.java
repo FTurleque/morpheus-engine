@@ -44,10 +44,8 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
             SpecificationVersionId boundVersion = reader.snapshotVersion(content.snapshotId())
                     .orElseThrow(() -> new KnowledgeStoreException(
                             "snapshot has no specification version binding: " + content.snapshotId()));
-            if (!boundVersion.equals(content.specificationVersionId())) {
-                throw new KnowledgeStoreException("business content does not match snapshot specification version");
-            }
-            validateProjectOwnership(content, projectId);
+            content.requireBoundTo(boundVersion);
+            content.requireOwnedBy(projectId);
 
             Optional<SnapshotBusinessContent> existing = reader.find(content.snapshotId());
             if (existing.isPresent()) {
@@ -98,19 +96,6 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
                     "SQLite " + role + " identifier must match " + SQL_IDENTIFIER.pattern());
         }
         return identifier;
-    }
-
-    private void validateProjectOwnership(SnapshotBusinessContent content, ProjectSpecificationId projectId) {
-        content.specifications().forEach(specification -> {
-            if (!specification.projectId().equals(projectId)) {
-                throw new KnowledgeStoreException("specification belongs to another project: " + specification.id());
-            }
-        });
-        content.changes().forEach(change -> {
-            if (!change.projectId().equals(projectId)) {
-                throw new KnowledgeStoreException("change belongs to another project: " + change.id());
-            }
-        });
     }
 
     private static void configure(Connection connection) throws SQLException {

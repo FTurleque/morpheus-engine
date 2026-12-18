@@ -9,13 +9,11 @@ import com.morpheus.application.policy.PolicyPack;
 import com.morpheus.application.policy.PolicyScope;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.EntityNotFoundException;
-import com.morpheus.application.store.EntityStateException;
 import com.morpheus.application.policy.PolicyPackStore;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 
@@ -32,16 +30,14 @@ public final class MemoryPolicyPackStore implements PolicyPackStore {
             PolicyPack.Definition definition,
             PolicyPack.Version initialVersion,
             PolicyConfiguration.AuditRecord audit) {
-        if (!definition.id().equals(initialVersion.packId())) {
-            throw new IllegalArgumentException("policy create identity mismatch");
-        }
-        requireAuditTarget(
+        definition.requireCreatedWith(initialVersion);
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.CREATE,
                 definition.id(),
                 Optional.empty(),
                 Optional.empty());
-        requireAuditVersion(audit, Optional.of(initialVersion.versionId()));
+        PolicyConfiguration.requireAuditVersion(audit, Optional.of(initialVersion.versionId()));
         if (definitions.containsKey(definition.id())) {
             throw new PolicyConflictException("policy pack already exists: " + definition.id());
         }
@@ -81,25 +77,19 @@ public final class MemoryPolicyPackStore implements PolicyPackStore {
             PolicyPack.Definition replacement,
             PolicyPack.Version newVersion,
             PolicyConfiguration.AuditRecord audit) {
-        if (!replacement.id().equals(packId) || !newVersion.packId().equals(packId)) {
-            throw new IllegalArgumentException("policy update identity mismatch");
-        }
-        requireAuditTarget(
+        replacement.requireReplacementOf(packId, newVersion);
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.UPDATE,
                 packId,
                 Optional.empty(),
                 Optional.empty());
-        requireAuditVersion(audit, Optional.of(newVersion.versionId()));
+        PolicyConfiguration.requireAuditVersion(audit, Optional.of(newVersion.versionId()));
         PolicyPack.Definition current = requireDefinition(packId);
         if (current.revision() != expectedRevision) {
             throw conflict("policy pack", expectedRevision, current.revision());
         }
-        if (replacement.revision() != expectedRevision + 1
-                || replacement.latestVersionNumber() != current.latestVersionNumber() + 1
-                || newVersion.versionNumber() != replacement.latestVersionNumber()) {
-            throw new IllegalArgumentException("policy update must advance revision and version by exactly one");
-        }
+        current.requireNextStep(replacement, newVersion);
         definitions.put(packId, replacement);
         versions.computeIfAbsent(packId, ignored -> new ArrayList<>()).add(newVersion);
         appendAudit(audit);
@@ -130,17 +120,14 @@ public final class MemoryPolicyPackStore implements PolicyPackStore {
             long expectedRevision,
             PolicyConfiguration.Activation replacement,
             PolicyConfiguration.AuditRecord audit) {
-        if (!replacement.scope().equals(scope) || !replacement.packId().equals(packId)
-                || replacement.revision() != expectedRevision + 1) {
-            throw new IllegalArgumentException("policy activation replacement mismatch");
-        }
-        requireAuditTarget(
+        replacement.requireReplacementOf(scope, packId, expectedRevision);
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.ACTIVATE,
                 packId,
                 Optional.empty(),
                 Optional.of(scope));
-        requireAuditVersion(audit, Optional.of(replacement.versionId()));
+        PolicyConfiguration.requireAuditVersion(audit, Optional.of(replacement.versionId()));
         requireVersion(packId, replacement.versionId());
         String key = activationKey(scope, packId);
         long actual = Optional.ofNullable(activations.get(key))
@@ -149,9 +136,8 @@ public final class MemoryPolicyPackStore implements PolicyPackStore {
         if (actual != expectedRevision) {
             throw conflict("policy activation", expectedRevision, actual);
         }
-        if (expectedRevision == 0 && countActivations(scope) >= PolicyBudgets.MAX_ACTIVE_PACKS_PER_SCOPE) {
-            throw new IllegalArgumentException(
-                    "policy scope exceeds active pack budget: " + PolicyBudgets.MAX_ACTIVE_PACKS_PER_SCOPE);
+        if (expectedRevision == 0) {
+            PolicyBudgets.requireRoomForActivation(countActivations(scope));
         }
         activations.put(key, replacement);
         appendAudit(audit);
@@ -164,7 +150,7 @@ public final class MemoryPolicyPackStore implements PolicyPackStore {
             PolicyIds.PackId packId,
             long expectedRevision,
             PolicyConfiguration.AuditRecord audit) {
-        requireAuditTarget(
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.DEACTIVATE,
                 packId,
@@ -178,7 +164,7 @@ public final class MemoryPolicyPackStore implements PolicyPackStore {
         if (current.revision() != expectedRevision) {
             throw conflict("policy activation", expectedRevision, current.revision());
         }
-        requireAuditVersion(audit, Optional.of(current.versionId()));
+        PolicyConfiguration.requireAuditVersion(audit, Optional.of(current.versionId()));
         activations.remove(key);
         appendAudit(audit);
     }
@@ -209,21 +195,16 @@ public final class MemoryPolicyPackStore implements PolicyPackStore {
             long expectedRevision,
             PolicyConfiguration.Override replacement,
             PolicyConfiguration.AuditRecord audit) {
-        if (!replacement.scope().equals(scope) || !replacement.packId().equals(packId)
-                || !replacement.ruleId().equals(ruleId) || replacement.revision() != expectedRevision + 1) {
-            throw new IllegalArgumentException("policy override replacement mismatch");
-        }
-        requireAuditTarget(
+        replacement.requireReplacementOf(scope, packId, ruleId, expectedRevision);
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.PUT_OVERRIDE,
                 packId,
                 Optional.of(ruleId),
                 Optional.of(scope));
-        PolicyConfiguration.Activation active = activations.get(activationKey(scope, packId));
-        if (active == null) {
-            throw new EntityStateException("policy pack must be active before adding an override: " + packId);
-        }
-        requireAuditVersion(audit, Optional.of(active.versionId()));
+        PolicyConfiguration.Activation active = PolicyConfiguration.Activation.requireActiveForOverride(
+                Optional.ofNullable(activations.get(activationKey(scope, packId))), packId);
+        PolicyConfiguration.requireAuditVersion(audit, Optional.of(active.versionId()));
         String key = overrideKey(scope, packId, ruleId);
         long actual = Optional.ofNullable(overrides.get(key))
                 .map(PolicyConfiguration.Override::revision)
@@ -231,9 +212,8 @@ public final class MemoryPolicyPackStore implements PolicyPackStore {
         if (actual != expectedRevision) {
             throw conflict("policy override", expectedRevision, actual);
         }
-        if (expectedRevision == 0 && countOverrides(scope) >= PolicyBudgets.MAX_OVERRIDES_PER_SCOPE) {
-            throw new IllegalArgumentException(
-                    "policy scope exceeds override budget: " + PolicyBudgets.MAX_OVERRIDES_PER_SCOPE);
+        if (expectedRevision == 0) {
+            PolicyBudgets.requireRoomForOverride(countOverrides(scope));
         }
         overrides.put(key, replacement);
         appendAudit(audit);
@@ -247,13 +227,13 @@ public final class MemoryPolicyPackStore implements PolicyPackStore {
             PolicyIds.RuleId ruleId,
             long expectedRevision,
             PolicyConfiguration.AuditRecord audit) {
-        requireAuditTarget(
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.REMOVE_OVERRIDE,
                 packId,
                 Optional.of(ruleId),
                 Optional.of(scope));
-        requireAuditVersion(audit, Optional.empty());
+        PolicyConfiguration.requireAuditVersion(audit, Optional.empty());
         String key = overrideKey(scope, packId, ruleId);
         PolicyConfiguration.Override current = overrides.get(key);
         if (current == null) {
@@ -287,27 +267,6 @@ public final class MemoryPolicyPackStore implements PolicyPackStore {
     private void appendAudit(PolicyConfiguration.AuditRecord audit) {
         requireDefinition(audit.packId());
         audits.computeIfAbsent(audit.packId(), ignored -> new ArrayList<>()).add(audit);
-    }
-
-    private void requireAuditTarget(
-            PolicyConfiguration.AuditRecord audit,
-            PolicyConfiguration.AuditAction action,
-            PolicyIds.PackId packId,
-            Optional<PolicyIds.RuleId> ruleId,
-            Optional<PolicyScope> scope) {
-        Objects.requireNonNull(audit, "audit");
-        if (audit.action() != action
-                || !audit.packId().equals(packId)
-                || !audit.ruleId().equals(ruleId)
-                || !audit.scope().equals(scope)) {
-            throw new IllegalArgumentException("policy audit target mismatch for " + action);
-        }
-    }
-
-    private void requireAuditVersion(PolicyConfiguration.AuditRecord audit, Optional<PolicyIds.VersionId> versionId) {
-        if (!audit.versionId().equals(versionId)) {
-            throw new IllegalArgumentException("policy audit version mismatch for " + audit.action());
-        }
     }
 
     private long countActivations(PolicyScope scope) {

@@ -25,16 +25,11 @@ public final class MemorySavedViewStore implements SavedViewStore {
 
     @Override
     public synchronized void create(SavedViewDefinition definition, SavedViewVersion version) {
-        if (!definition.id().equals(version.id()) || definition.revision() != version.revision()) {
-            throw new IllegalArgumentException("saved view definition/version identity or revision mismatch");
-        }
+        definition.requireRecordedBy(version);
         if (definitions.containsKey(definition.id())) {
             throw new SavedViewConflictException("saved view already exists: " + definition.id());
         }
-        if (count(definition.query().scope()) >= QueryBudgets.MAX_SAVED_VIEWS_PER_SCOPE) {
-            throw new IllegalStateException(
-                    "saved view budget exceeded for scope: " + QueryBudgets.MAX_SAVED_VIEWS_PER_SCOPE);
-        }
+        QueryBudgets.requireRoomForSavedView(count(definition.query().scope()));
         definitions.put(definition.id(), definition);
         history.put(definition.id(), new ArrayList<>(List.of(version)));
     }
@@ -100,16 +95,9 @@ public final class MemorySavedViewStore implements SavedViewStore {
             throw new SavedViewConflictException(
                     "stale saved view revision: expected " + expectedRevision + " but current is " + current.revision());
         }
-        if (!replacement.id().equals(id) || !version.id().equals(id)) {
-            throw new IllegalArgumentException("saved view replacement identity mismatch");
-        }
-        if (!current.query().scope().equals(replacement.query().scope())) {
-            throw new IllegalArgumentException("saved view scope is immutable");
-        }
-        long nextRevision = expectedRevision + 1;
-        if (replacement.revision() != nextRevision || version.revision() != nextRevision) {
-            throw new IllegalArgumentException("saved view replacement must advance revision by exactly one");
-        }
+        replacement.requireReplacementOf(id, version);
+        current.requireSameScopeAs(replacement);
+        replacement.requireNextRevision(expectedRevision, version);
         definitions.put(id, replacement);
         history.computeIfAbsent(id, ignored -> new ArrayList<>()).add(version);
         return replacement;

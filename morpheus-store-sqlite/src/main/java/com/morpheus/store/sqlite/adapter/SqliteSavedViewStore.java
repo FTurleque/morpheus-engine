@@ -69,9 +69,7 @@ public final class SqliteSavedViewStore implements SavedViewStore, AutoCloseable
         ensureOpen();
         Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(version, "version");
-        if (!definition.id().equals(version.id()) || definition.revision() != version.revision()) {
-            throw new IllegalArgumentException("saved view definition/version identity or revision mismatch");
-        }
+        definition.requireRecordedBy(version);
         if (find(definition.id()).isPresent()) {
             throw new SavedViewConflictException("saved view already exists: " + definition.id());
         }
@@ -85,8 +83,7 @@ public final class SqliteSavedViewStore implements SavedViewStore, AutoCloseable
                 inserted = statement.executeUpdate();
             }
             if (inserted != 1) {
-                throw new IllegalStateException(
-                        "saved view budget exceeded for scope: " + QueryBudgets.MAX_SAVED_VIEWS_PER_SCOPE);
+                throw QueryBudgets.savedViewBudgetExceeded();
             }
             insertVersion(version);
             return null;
@@ -256,18 +253,11 @@ public final class SqliteSavedViewStore implements SavedViewStore, AutoCloseable
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(replacement, "replacement");
         Objects.requireNonNull(version, "version");
-        if (!replacement.id().equals(id) || !version.id().equals(id)) {
-            throw new IllegalArgumentException("saved view replacement identity mismatch");
-        }
-        long nextRevision = expectedRevision + 1;
-        if (replacement.revision() != nextRevision || version.revision() != nextRevision) {
-            throw new IllegalArgumentException("saved view replacement must advance revision by exactly one");
-        }
+        replacement.requireReplacementOf(id, version);
+        replacement.requireNextRevision(expectedRevision, version);
         SavedViewDefinition before = find(id)
                 .orElseThrow(() -> new EntityNotFoundException("unknown saved view: " + id));
-        if (!before.query().scope().equals(replacement.query().scope())) {
-            throw new IllegalArgumentException("saved view scope is immutable");
-        }
+        before.requireSameScopeAs(replacement);
 
         Integer changed = transaction(() -> {
             try (PreparedStatement statement = connection.prepareStatement("""

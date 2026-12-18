@@ -92,9 +92,7 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
                 SpecificationVersion predecessor = findSpecificationVersionInternal(version.predecessor().orElseThrow())
                         .orElseThrow(() -> new KnowledgeStoreException(
                                 "specification version predecessor not found: " + version.predecessor().orElseThrow()));
-                if (!predecessor.projectId().equals(version.projectId())) {
-                    throw new KnowledgeStoreException("specification version predecessor belongs to another project");
-                }
+                VersionedRequirementStore.requirePredecessorInSameProject(version, predecessor);
             }
 
             Optional<SpecificationVersion> existing = findSpecificationVersionInternal(version.id());
@@ -170,9 +168,7 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
             SpecificationVersion version = findSpecificationVersionInternal(binding.specificationVersionId())
                     .orElseThrow(() -> new KnowledgeStoreException(
                             "specification version not found: " + binding.specificationVersionId()));
-            if (!snapshotProject.equals(version.projectId())) {
-                throw new KnowledgeStoreException("snapshot and specification version belong to different projects");
-            }
+            VersionedRequirementStore.requireSnapshotAndVersionInSameProject(snapshotProject, version);
 
             Optional<SnapshotSpecificationVersionBinding> existing = findSnapshotVersionInternal(binding.snapshotId());
             if (existing.isPresent()) {
@@ -211,9 +207,7 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
             SnapshotSpecificationVersionBinding binding = findSnapshotVersionInternal(record.snapshotId())
                     .orElseThrow(() -> new KnowledgeStoreException(
                             "snapshot has no specification version binding: " + record.snapshotId()));
-            if (!binding.specificationVersionId().equals(record.entityVersion().specificationVersionId())) {
-                throw new KnowledgeStoreException("requirement version does not match snapshot specification version");
-            }
+            binding.requireRequirementVersionOfBoundVersion(record.entityVersion().specificationVersionId());
 
             Optional<RequirementVersionRecord> existing = findRequirementVersionInternal(record.entityVersion().id());
             if (existing.isPresent()) {
