@@ -1,8 +1,6 @@
 # Coût d'une évaluation de gouvernance (`policy-evaluation-cost`)
 
-Spec de référence : delta du changement `resolve-each-governance-report-once-per-evaluation`
-(`openspec/changes/resolve-each-governance-report-once-per-evaluation/specs/policy-evaluation-cost/spec.md`), spec
-principale à l'archivage · Relevé du 2026-12-17 sur `7da873b2`.
+Spec de référence : [`spec.md`](../../../openspec/specs/policy-evaluation-cost/spec.md) · Relevé du 2026-12-17 sur `7da873b2`.
 
 ## Objet et périmètre
 

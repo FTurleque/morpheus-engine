@@ -224,7 +224,7 @@ sequenceDiagram
 
 - ADR : [DATA-0021](../../architecture/adr/DATA-0021-sqlite-schema-migrations-foundation.md),
   [DATA-0110](../../architecture/adr/DATA-0110-a-copy-is-kept-before-the-schema-advances.md).
-- Changement OpenSpec : `openspec/changes/verify-the-sqlite-schema-without-rereading-its-migrations/` (R10, R11).
+- Changement OpenSpec : `openspec/changes/archive/2026-12-18-verify-the-sqlite-schema-without-rereading-its-migrations/` (R10, R11).
 - Archives OpenSpec : `openspec/changes/archive/2026-10-09-fix-sqlite-migration-checksum-portability/`,
   `openspec/changes/archive/2026-10-10-derive-schema-replay-expectations-from-the-constant/`,
   `openspec/changes/archive/2026-10-16-back-up-before-a-schema-migration/`.
