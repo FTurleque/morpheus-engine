@@ -135,7 +135,10 @@ class SqliteQueryPlanGuardTest {
             new Guarded("portfolio-references.find-observation", SqlitePortfolioStore.FIND_OBSERVATION_SQL,
                     "the source index returns the references of one source entity, and the sort holds the "
                             + "observations of that entity that match",
-                    "idx_portfolio_reference_source"));
+                    "idx_portfolio_reference_source"),
+            Guarded.searching("knowledge-snapshots.unfinished-of-a-project",
+                    SqliteSpecificationKnowledgeStore.LIST_UNFINISHED_SQL,
+                    "idx_knowledge_snapshots_project_state"));
 
     @TempDir
     Path tempDir;

@@ -71,6 +71,26 @@ class SnapshotRecoveryServiceTest {
     }
 
     @Test
+    void aLongPublishedHistoryIsNeverReadByTheRecovery() {
+        Instant cutoff = NOW.minusSeconds(600);
+        for (int index = 0; index < 40; index++) {
+            snapshot(KnowledgeSnapshotState.RETIRED, cutoff.minusSeconds(7200 + index));
+            snapshot(KnowledgeSnapshotState.FAILED, cutoff.minusSeconds(3600 + index));
+        }
+        KnowledgeSnapshotMetadata active = snapshot(KnowledgeSnapshotState.ACTIVE, cutoff.minusSeconds(3000));
+        KnowledgeSnapshotMetadata building = snapshot(KnowledgeSnapshotState.BUILDING, cutoff.minusSeconds(1));
+        store.fullHistoryRefused = true;
+
+        SnapshotRecoveryService.RecoveryReport report = new SnapshotRecoveryService(store, recorder)
+                .recoverStaleCandidates(projectId, cutoff);
+
+        assertEquals(List.of(building.id()), report.recoveredCandidates());
+        assertEquals(1, store.unfinishedRead, "the store handed the recovery its candidates, and nothing else");
+        assertEquals(KnowledgeSnapshotState.FAILED, store.state(building.id()));
+        assertEquals(KnowledgeSnapshotState.ACTIVE, store.state(active.id()));
+    }
+
+    @Test
     void aCandidateThatMovedUnderTheRecoveryIsReportedAsARaceAndLeftAsItIs() {
         KnowledgeSnapshotMetadata raced = snapshot(KnowledgeSnapshotState.BUILDING, NOW.minusSeconds(3600));
         KnowledgeSnapshotMetadata recovered = snapshot(KnowledgeSnapshotState.VALIDATING, NOW.minusSeconds(3600));
@@ -179,6 +199,8 @@ class SnapshotRecoveryServiceTest {
         private final Map<KnowledgeSnapshotId, KnowledgeSnapshotMetadata> snapshots = new LinkedHashMap<>();
         private final Set<KnowledgeSnapshotId> racing = new HashSet<>();
         private RuntimeException listingFailure;
+        private boolean fullHistoryRefused;
+        private int unfinishedRead;
 
         KnowledgeSnapshotState state(KnowledgeSnapshotId id) {
             return snapshots.get(id).state();
@@ -189,10 +211,25 @@ class SnapshotRecoveryServiceTest {
         }
 
         @Override public List<KnowledgeSnapshotMetadata> listSnapshots(ProjectSpecificationId id) {
+            if (fullHistoryRefused) {
+                throw new AssertionError("the recovery must not read the whole history of a project");
+            }
             if (listingFailure != null) {
                 throw listingFailure;
             }
             return snapshots.values().stream().filter(snapshot -> snapshot.projectId().equals(id)).toList();
+        }
+
+        @Override public List<KnowledgeSnapshotMetadata> listUnfinishedSnapshots(ProjectSpecificationId id) {
+            if (listingFailure != null) {
+                throw listingFailure;
+            }
+            unfinishedRead += 1;
+            return snapshots.values().stream()
+                    .filter(snapshot -> snapshot.projectId().equals(id))
+                    .filter(snapshot -> snapshot.state() == KnowledgeSnapshotState.BUILDING
+                            || snapshot.state() == KnowledgeSnapshotState.VALIDATING)
+                    .toList();
         }
 
         @Override public KnowledgeSnapshotMetadata transitionSnapshotState(

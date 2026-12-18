@@ -38,7 +38,7 @@ public final class SnapshotRecoveryService {
         try {
             List<KnowledgeSnapshotId> recovered = new ArrayList<>();
             List<KnowledgeSnapshotId> raced = new ArrayList<>();
-            for (KnowledgeSnapshotMetadata snapshot : store.listSnapshots(projectId)) {
+            for (KnowledgeSnapshotMetadata snapshot : store.listUnfinishedSnapshots(projectId)) {
                 if (!isRecoverable(snapshot, staleAtOrBefore)) {
                     continue;
                 }
@@ -67,9 +67,7 @@ public final class SnapshotRecoveryService {
     }
 
     private boolean isRecoverable(KnowledgeSnapshotMetadata snapshot, Instant staleAtOrBefore) {
-        boolean technicalState = snapshot.state() == KnowledgeSnapshotState.BUILDING
-                || snapshot.state() == KnowledgeSnapshotState.VALIDATING;
-        return technicalState && !snapshot.createdAt().isAfter(staleAtOrBefore);
+        return !snapshot.createdAt().isAfter(staleAtOrBefore);
     }
 
     public record RecoveryReport(
