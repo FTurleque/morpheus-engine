@@ -20,7 +20,7 @@ class MorpheusJarvisOrchestrationApiContractTest {
         Path database = tempDirectory.resolve("m16-api-state.db");
         Path fixture = RepositoryRoot.fixture("openspec-basic");
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String registrationBody = "{\"workspace\":" + http.jsonString(fixture.toString()) + "}";
             String projectId = http.field(http.postJson(server, "/projects", registrationBody).body(), "projectId");
             ApiTestSupport.Response sync = http.post(server, "/projects/" + projectId + "/sync");
@@ -59,7 +59,7 @@ class MorpheusJarvisOrchestrationApiContractTest {
         Path database = tempDirectory.resolve("m16-api-transition.db");
         Path fixture = RepositoryRoot.fixture("openspec-basic");
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String registrationBody = "{\"workspace\":" + http.jsonString(fixture.toString()) + "}";
             String projectId = http.field(http.postJson(server, "/projects", registrationBody).body(), "projectId");
             ApiTestSupport.Response sync = http.post(server, "/projects/" + projectId + "/sync");

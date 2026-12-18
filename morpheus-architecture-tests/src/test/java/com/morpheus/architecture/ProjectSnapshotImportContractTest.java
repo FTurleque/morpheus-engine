@@ -10,7 +10,10 @@ import com.morpheus.application.security.ServerLocationDisclosure;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.domain.diagnostic.Diagnostic;
 import com.morpheus.domain.diagnostic.DiagnosticCode;
+import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
 import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
 import com.morpheus.store.memory.MemorySnapshotBusinessContentStore;
@@ -70,6 +73,56 @@ class ProjectSnapshotImportContractTest {
     }
 
     @Test
+    void aPublicationKeepsTheProviderAProjectWasRegisteredWithAndNamesTheOneOfAProjectItRegisters() {
+        var identities = new PersistentEntityIdentityResolver(new MemorySpecificationKnowledgeStore());
+        ProjectSpecificationId registeredId = ProjectSpecificationId.generate();
+        var snapshots = new MemorySpecificationKnowledgeStore();
+        Path workspace = RepositoryRoot.fixture("openspec-basic");
+        NormalizedProjectContent registeredContent = new ProjectContentIngestion(new OpenSpecSpecificationContentReader())
+                .read(workspace, registeredId, new PersistentEntityIdentityResolver(snapshots));
+        ProviderId registeredWith = new ProviderId("structured-markdown");
+        snapshots.putProject(new ProjectStoreEntry(registeredId, SourceLocator.file(workspace.toString()), registeredWith));
+        var service = new ProjectSnapshotImportService(
+                snapshots, snapshots, new MemorySnapshotBusinessContentStore(snapshots, snapshots),
+                new MemoryTraceabilityStore(snapshots));
+
+        service.publishFull(registeredContent, Optional.of("rev-1"), T0);
+
+        assertEquals(registeredWith, snapshots.findProject(registeredId).orElseThrow().providerId(),
+                "a publication never rewrites the provider a project was registered with");
+
+        ProjectSpecificationId directId = ProjectSpecificationId.generate();
+        NormalizedProjectContent directContent = new ProjectContentIngestion(new OpenSpecSpecificationContentReader())
+                .read(workspace, directId, identities);
+        var direct = new MemorySpecificationKnowledgeStore();
+        new ProjectSnapshotImportService(direct, direct, new MemorySnapshotBusinessContentStore(direct, direct),
+                new MemoryTraceabilityStore(direct)).publishFull(directContent, Optional.of("rev-1"), T0);
+
+        assertEquals(new ProviderId("openspec"), direct.findProject(directId).orElseThrow().providerId(),
+                "a project published without a registration is entered with the provider its content names");
+    }
+
+    @Test
+    void aPublicationOfAnUnregisteredProjectWhoseContentNamesNoProviderIsRefused() {
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        var snapshots = new MemorySpecificationKnowledgeStore();
+        NormalizedProjectContent valid = new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
+                RepositoryRoot.fixture("openspec-basic"), projectId, new PersistentEntityIdentityResolver(snapshots));
+        NormalizedProjectContent withoutSpecifications = NormalizedProjectContent.withoutAcceptanceCriteria(
+                valid.project(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of());
+        var service = new ProjectSnapshotImportService(
+                snapshots, snapshots, new MemorySnapshotBusinessContentStore(snapshots, snapshots),
+                new MemoryTraceabilityStore(snapshots));
+
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> service.publishFull(withoutSpecifications, Optional.of("rev-1"), T0));
+
+        assertTrue(refused.getMessage().contains("needs a specification to name its provider"), refused.getMessage());
+        assertTrue(snapshots.findProject(projectId).isEmpty(), "nothing is registered by a refused publication");
+    }
+
+    @Test
     void blockingDiagnosticsFailCandidateWithoutReplacingPublishedBaseline() {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         var snapshots = new MemorySpecificationKnowledgeStore();
@@ -107,6 +160,8 @@ class ProjectSnapshotImportContractTest {
                 """);
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         var snapshots = new MemorySpecificationKnowledgeStore();
+        snapshots.putProject(new ProjectStoreEntry(
+                projectId, SourceLocator.file(workspace.toString()), new ProviderId("openspec")));
         var service = new ProjectSnapshotImportService(
                 snapshots,
                 snapshots,

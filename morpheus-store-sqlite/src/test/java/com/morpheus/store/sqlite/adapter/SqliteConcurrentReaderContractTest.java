@@ -2,6 +2,7 @@ package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.snapshot.SnapshotLifecycleService;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -39,7 +40,7 @@ class SqliteConcurrentReaderContractTest {
         KnowledgeSnapshotId nextId;
 
         try (SqliteSpecificationKnowledgeStore setup = new SqliteSpecificationKnowledgeStore(database)) {
-            setup.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/concurrent-readers")));
+            setup.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/concurrent-readers"), new ProviderId("openspec")));
             SnapshotLifecycleService lifecycle = new SnapshotLifecycleService(setup);
             KnowledgeSnapshotMetadata previous = readyCandidate(setup, projectId, Optional.empty(), "previous", 0);
             previousActiveId = lifecycle.activate(previous.id()).id();

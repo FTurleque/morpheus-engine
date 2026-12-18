@@ -1,5 +1,6 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.AllowedWorkspaceRoots;
 import com.morpheus.application.context.DisabledTechnicalContextProvider;
 import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityObservation;
@@ -8,6 +9,7 @@ import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.reference.ExternalIntegrationStatus;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
@@ -44,12 +46,14 @@ class MorpheusRemoteHttpServerTest {
         Path database = temp.resolve("morpheus.db");
         Path allowedWorkspaceRoot = Files.createDirectory(temp.resolve("allowed-workspaces"));
         Path allowedWorkspace = Files.createDirectories(allowedWorkspaceRoot.resolve("project"));
+        ApiTestProviders.openSpecWorkspace(allowedWorkspaceRoot);
+        ApiTestProviders.openSpecWorkspace(allowedWorkspace);
         Path outsideWorkspace = Files.createDirectory(temp.resolve("outside-workspace"));
         ProjectSpecificationId persistedOutsideProject = ProjectSpecificationId.generate();
         try (SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
             store.putProject(new ProjectStoreEntry(
                     persistedOutsideProject,
-                    SourceLocator.file(outsideWorkspace.toString())));
+                    SourceLocator.file(outsideWorkspace.toString()), new ProviderId("openspec")));
         }
         // Make backup requests long enough for a deterministic maxConcurrent=1 saturation proof.
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
@@ -86,7 +90,7 @@ class MorpheusRemoteHttpServerTest {
                 new ExternalReferenceResolverRegistry(List.of()),
                 minos,
                 nexus,
-                project -> ChangeWriteCapabilityObservation.denied("test"), OperationalRuntime.of(OperationalLogMode.OFF))) {
+                project -> ChangeWriteCapabilityObservation.denied("test"), ApiTestProviders.catalog(), OperationalRuntime.of(OperationalLogMode.OFF))) {
 
             URI base = URI.create("https://127.0.0.1:" + server.port() + "/api/v1");
 
@@ -262,7 +266,7 @@ class MorpheusRemoteHttpServerTest {
                 new ExternalReferenceResolverRegistry(List.of()),
                 () -> new ExternalIntegrationStatus("MINOS", "DISABLED", false, "test", Map.of()),
                 new DisabledTechnicalContextProvider("NEXUS", "test"),
-                project -> ChangeWriteCapabilityObservation.denied("test"), OperationalRuntime.of(OperationalLogMode.OFF)));
+                project -> ChangeWriteCapabilityObservation.denied("test"), ApiTestProviders.catalog(), OperationalRuntime.of(OperationalLogMode.OFF)));
         assertEquals("workspace file exceeds maximum input size of " + MorpheusRemoteHttpServer.MAX_KEYSTORE_BYTES
                 + " bytes: oversized.p12", failure.getMessage());
     }

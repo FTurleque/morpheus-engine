@@ -144,9 +144,7 @@ public final class MemoryPortfolioStore implements PortfolioStore {
         requireMembership(observation.portfolioId(), observation.projectId());
         MembershipKey key = new MembershipKey(observation.portfolioId(), observation.projectId());
         PortfolioFreshness previous = freshness.get(key);
-        if (previous != null && observation.observedAt().isBefore(previous.observedAt())) {
-            throw new IllegalArgumentException("freshness observation must not move backwards");
-        }
+        observation.requireNotBefore(Optional.ofNullable(previous));
         freshness.put(key, observation);
     }
 

@@ -2,6 +2,7 @@ package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -390,7 +391,7 @@ class SqliteTraceabilityStorePersistenceTest {
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
         try (SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
             if (predecessor.isEmpty()) {
-                store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+                store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
             }
             store.putSnapshot(new KnowledgeSnapshotMetadata(
                     snapshotId,

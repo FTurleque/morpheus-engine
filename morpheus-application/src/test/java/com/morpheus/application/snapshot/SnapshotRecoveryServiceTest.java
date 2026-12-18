@@ -5,6 +5,7 @@ import com.morpheus.application.operability.OperationalEventCode;
 import com.morpheus.application.operability.OperationalMetrics;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SnapshotConflictException;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -138,8 +139,8 @@ class SnapshotRecoveryServiceTest {
     @Test
     void theRuntimeRecoversEveryProjectInIdentityOrderWithTheSafeDefaultCutoff() {
         ProjectSpecificationId other = ProjectSpecificationId.generate();
-        store.projects.put(other, new ProjectStoreEntry(other, SourceLocator.file("other")));
-        store.projects.put(projectId, new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        store.projects.put(other, new ProjectStoreEntry(other, SourceLocator.file("other"), new ProviderId("openspec")));
+        store.projects.put(projectId, new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         KnowledgeSnapshotMetadata elevenMinutesOld = snapshot(KnowledgeSnapshotState.BUILDING, NOW.minusSeconds(660));
         KnowledgeSnapshotMetadata fiveMinutesOld = snapshot(KnowledgeSnapshotState.BUILDING, NOW.minusSeconds(300));
 
@@ -157,7 +158,7 @@ class SnapshotRecoveryServiceTest {
 
     @Test
     void theRuntimeAppliesTheCutoffOfTheGivenPolicy() {
-        store.projects.put(projectId, new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        store.projects.put(projectId, new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         KnowledgeSnapshotMetadata twoMinutesOld = snapshot(KnowledgeSnapshotState.BUILDING, NOW.minusSeconds(120));
         RuntimeSnapshotRecovery runtime = new RuntimeSnapshotRecovery(
                 store,

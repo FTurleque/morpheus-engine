@@ -1,5 +1,6 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.AllowedWorkspaceRoots;
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.api.local.MorpheusInternalCapability;
@@ -126,6 +127,7 @@ class MorpheusRemoteHttpServerShutdownOwnershipTest {
                 () -> new ExternalIntegrationStatus("MINOS", "DISABLED", false, "test", Map.of()),
                 new DisabledTechnicalContextProvider("NEXUS", "test"),
                 project -> ChangeWriteCapabilityObservation.denied("test"),
+                ApiTestProviders.catalog(),
                 AllowedWorkspaceRoots.of(List.of(Files.createDirectory(temp.resolve("in-flight-workspace")))),
                 capability, OperationalRuntime.of(OperationalLogMode.OFF));
         return new MorpheusRemoteHttpServer(
@@ -160,6 +162,7 @@ class MorpheusRemoteHttpServerShutdownOwnershipTest {
                 () -> new ExternalIntegrationStatus("MINOS", "DISABLED", false, "test", Map.of()),
                 new DisabledTechnicalContextProvider("NEXUS", "test"),
                 project -> ChangeWriteCapabilityObservation.denied("test"),
+                ApiTestProviders.catalog(),
                 AllowedWorkspaceRoots.of(List.of(Files.createDirectory(temp.resolve("workspace")))),
                 capability, OperationalRuntime.of(OperationalLogMode.OFF));
         URI localProbe = local.baseUri();

@@ -1,5 +1,6 @@
 package com.morpheus.api.transport;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import org.junit.jupiter.api.Test;
@@ -63,7 +64,7 @@ class UnforeseenFailureTraceTest {
     @Test
     void aRequestThatIsRefusedByNameDoesNotMoveTheCounter() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("foreseen.db"), "127.0.0.1", 0);
+                temporaryDirectory.resolve("foreseen.db"), "127.0.0.1", 0, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newHttpClient()) {
             assertEquals(404, get(client, server, "/nowhere").statusCode());
             assertEquals(405, client.send(HttpRequest.newBuilder(URI.create(server.baseUri() + "/version"))

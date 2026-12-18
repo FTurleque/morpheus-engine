@@ -242,7 +242,7 @@ class DecisionReferenceQualityContractTest {
             TraceabilityStore traceability,
             ExternalReferenceStore references,
             Fixture fixture) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m6-s4")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m6-s4"), new ProviderId("openspec")));
         putCandidate(snapshots, versions, content,
                 fixture.retiredSnapshotId(), fixture.retiredVersionId(), Optional.empty(), fixture.retiredContent(), "r1");
         snapshots.activateSnapshot(fixture.retiredSnapshotId(), Optional.empty());

@@ -38,6 +38,33 @@ public record SavedViewDefinition(
         }
     }
 
+    public void requireRecordedBy(SavedViewVersion version) {
+        if (!id.equals(version.id()) || revision != version.revision()) {
+            throw new IllegalArgumentException("saved view definition/version identity or revision mismatch");
+        }
+    }
+
+    public void requireReplacementOf(SavedViewId replacedId, SavedViewVersion version) {
+        if (!id.equals(replacedId) || !version.id().equals(replacedId)) {
+            throw new IllegalArgumentException("saved view replacement identity mismatch");
+        }
+    }
+
+    /** This definition is the one stored; {@code replacement} must keep its scope. */
+    public void requireSameScopeAs(SavedViewDefinition replacement) {
+        if (!query.hasSameScopeAs(replacement.query())) {
+            throw new IllegalArgumentException("saved view scope is immutable");
+        }
+    }
+
+    /** This definition is the replacement of the revision {@code expectedRevision}. */
+    public void requireNextRevision(long expectedRevision, SavedViewVersion version) {
+        long nextRevision = expectedRevision + 1;
+        if (revision != nextRevision || version.revision() != nextRevision) {
+            throw new IllegalArgumentException("saved view replacement must advance revision by exactly one");
+        }
+    }
+
     @Override
     public int compareTo(SavedViewDefinition other) {
         int byName = name.compareToIgnoreCase(other.name);

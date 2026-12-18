@@ -79,7 +79,7 @@ class RemoteServerArchitectureTest {
                 "the HTTP project view must name the workspace");
         assertFalse(projects.contains("result.put(\"workspace\", entry.rootLocator().value())"),
                 "the HTTP project view must not expose the absolute workspace pathname");
-        assertTrue(cli.contains("new ProjectView(item.id().toString(), item.rootLocator().value())"),
+        assertTrue(cli.contains("item.id().toString(), item.rootLocator().value(), item.providerId().value()"),
                 "the local CLI must keep the workspace pathname an operator passes back to --workspace");
 
         assertTrue(integrations.contains("IntegrationStatusDisclosure.project("),

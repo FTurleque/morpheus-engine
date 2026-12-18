@@ -131,6 +131,22 @@ public interface VersionedRequirementStore {
         }
     }
 
+    /** The predecessor a specification version names, read by the store, is a version of the same project. */
+    static void requirePredecessorInSameProject(SpecificationVersion version, SpecificationVersion predecessor) {
+        if (!predecessor.projectId().equals(version.projectId())) {
+            throw new KnowledgeStoreException("specification version predecessor belongs to another project");
+        }
+    }
+
+    /** A snapshot is bound to a specification version of its own project. */
+    static void requireSnapshotAndVersionInSameProject(
+            ProjectSpecificationId snapshotProject,
+            SpecificationVersion version) {
+        if (!snapshotProject.equals(version.projectId())) {
+            throw new KnowledgeStoreException("snapshot and specification version belong to different projects");
+        }
+    }
+
     Optional<RequirementVersionRecord> currentRequirement(
             KnowledgeSnapshotId snapshotId,
             DomainIdentity entityIdentity);

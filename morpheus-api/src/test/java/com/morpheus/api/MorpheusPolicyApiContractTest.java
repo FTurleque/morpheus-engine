@@ -29,7 +29,7 @@ class MorpheusPolicyApiContractTest {
     @Test
     void createsPolicyPackAndRejectsUnknownProperties() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("policy.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("policy.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             URI root = URI.create(server.baseUri() + "/policy-packs");
             String rule = """
                     {"description":"No findings","kind":"QUALITY_THRESHOLD","severity":"BLOCKER",
@@ -52,7 +52,7 @@ class MorpheusPolicyApiContractTest {
     @Test
     void updateUsesCasAndImmutableVersionsRemainReadable() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("cas.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("cas.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             URI root = URI.create(server.baseUri() + "/policy-packs");
             HttpResponse<String> created = postJson(root, createBody("Governance"));
             String id = uuids(created.body()).getFirst();
@@ -75,7 +75,7 @@ class MorpheusPolicyApiContractTest {
     @Test
     void dryRunDoesNotActivateAndOverridePreservesOriginalDecision() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("dry-run.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("dry-run.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             URI root = URI.create(server.baseUri() + "/policy-packs");
             HttpResponse<String> created = postJson(root, createBody("Governance"));
             String packId = uuids(created.body()).getFirst();

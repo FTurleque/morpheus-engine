@@ -329,7 +329,7 @@ class ChangeContextQueryContractTest {
             ExternalReferenceStore references,
             Fixture fixture,
             boolean activate) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m5-s4")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m5-s4"), new ProviderId("openspec")));
         snapshots.putSnapshot(readySnapshot(
                 fixture.snapshotId(), fixture.projectId(), Optional.empty(), "revision-1", T0));
         requirements.putSpecificationVersion(new SpecificationVersion(

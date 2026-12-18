@@ -148,7 +148,7 @@ class QueryExecutionContractTest {
                         item.id(), item.projectId(), item.key(), item.title(), item.intent(), item.scope(), item.outOfScope(), item.risks(), provenance))
                 .toList();
 
-        fixture.core().putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace/" + projectId)));
+        fixture.core().putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace/" + projectId), new ProviderId("openspec")));
         fixture.core().putSnapshot(new KnowledgeSnapshotMetadata(
                 snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.READY, Optional.of("rev-1"), NOW));
         fixture.core().putSpecificationVersion(new SpecificationVersion(

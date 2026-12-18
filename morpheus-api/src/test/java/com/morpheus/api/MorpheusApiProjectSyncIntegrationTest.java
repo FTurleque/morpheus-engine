@@ -33,7 +33,7 @@ class MorpheusApiProjectSyncIntegrationTest {
         String projectId;
         String requirementId;
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String registrationBody = "{\"workspace\":" + http.jsonString(fixture.toString()) + "}";
             ApiTestSupport.Response created = http.postJson(server, "/projects", registrationBody);
             assertEquals(201, created.status(), created.body());
@@ -124,7 +124,7 @@ class MorpheusApiProjectSyncIntegrationTest {
             assertTrue(diagnostics.body().contains("\"taskCoverageStatus\":"), diagnostics.body());
         }
 
-        try (MorpheusHttpServer reopened = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer reopened = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response projects = http.get(reopened, "/projects");
             assertEquals(200, projects.status(), projects.body());
             assertTrue(projects.body().contains(projectId), projects.body());
@@ -147,7 +147,7 @@ class MorpheusApiProjectSyncIntegrationTest {
                 "## Requirements\n\n### Requirement: Untitled\nThe system SHALL reject an untitled specification.\n",
                 StandardCharsets.UTF_8);
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response created = http.postJson(
                     server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
             assertEquals(201, created.status(), created.body());
@@ -166,7 +166,7 @@ class MorpheusApiProjectSyncIntegrationTest {
     }
 
     @Test
-    void aSyncRefusedForAnUnsupportedSchemaSaysWhatWouldMakeItReadable() throws IOException {
+    void aRegistrationRefusedForAnUnsupportedSchemaSaysWhatWouldMakeItReadable() throws IOException {
         Path database = tempDirectory.resolve("undeclared-parent.db");
         Path workspace = Files.createDirectories(tempDirectory.resolve("undeclared-parent"));
         Files.createDirectories(workspace.resolve("openspec/schemas/detailed-uml"));
@@ -174,11 +174,37 @@ class MorpheusApiProjectSyncIntegrationTest {
         Files.writeString(workspace.resolve("openspec/schemas/detailed-uml/schema.yaml"), "name: detailed-uml\n",
                 StandardCharsets.UTF_8);
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
+            ApiTestSupport.Response refused = http.postJson(
+                    server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
+
+            assertEquals(400, refused.status(), refused.body());
+            assertTrue(refused.body().contains("\"code\":\"BAD_REQUEST\""), refused.body());
+            assertTrue(refused.body().contains("NO_PROVIDER_FOUND: no packaged provider supports this workspace"),
+                    refused.body());
+            assertTrue(refused.body().contains("OpenSpec schema 'detailed-uml' is not supported: "
+                    + "openspec/schemas/detailed-uml/schema.yaml must declare 'derives: spec-driven'."), refused.body());
+            assertFalse(refused.body().contains(workspace.toString()), refused.body());
+            assertFalse(http.get(server, "/projects").body().contains("projectId"),
+                    "a refused registration persists nothing");
+        }
+    }
+
+    @Test
+    void aSyncRefusedForASchemaThatBecameUnsupportedSaysWhatWouldMakeItReadable() throws IOException {
+        Path database = tempDirectory.resolve("became-unsupported.db");
+        Path workspace = ApiTestProviders.openSpecWorkspace(
+                Files.createDirectories(tempDirectory.resolve("became-unsupported")));
+
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response created = http.postJson(
                     server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
             assertEquals(201, created.status(), created.body());
             String projectId = http.field(created.body(), "projectId");
+            Files.createDirectories(workspace.resolve("openspec/schemas/detailed-uml"));
+            Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: detailed-uml\n", StandardCharsets.UTF_8);
+            Files.writeString(workspace.resolve("openspec/schemas/detailed-uml/schema.yaml"), "name: detailed-uml\n",
+                    StandardCharsets.UTF_8);
 
             ApiTestSupport.Response refused = http.post(server, "/projects/" + projectId + "/sync");
 
@@ -197,7 +223,7 @@ class MorpheusApiProjectSyncIntegrationTest {
         Path database = tempDirectory.resolve("unreadable-changes.db");
         Path workspace = http.copyFixture("openspec-basic", tempDirectory.resolve("unreadable-changes"));
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response created = http.postJson(
                     server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
             String projectId = http.field(created.body(), "projectId");
@@ -228,7 +254,7 @@ class MorpheusApiProjectSyncIntegrationTest {
             }
         }
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response created = http.postJson(
                     server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
             String projectId = http.field(created.body(), "projectId");
@@ -246,7 +272,7 @@ class MorpheusApiProjectSyncIntegrationTest {
         Path database = tempDirectory.resolve("failure-preservation.db");
         Path workspace = http.copyFixture("openspec-basic", tempDirectory.resolve("mutable-openspec"));
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String registrationBody = "{\"workspace\":" + http.jsonString(workspace.toString()) + "}";
             ApiTestSupport.Response created = http.postJson(server, "/projects", registrationBody);
             assertEquals(201, created.status(), created.body());
@@ -329,7 +355,7 @@ class MorpheusApiProjectSyncIntegrationTest {
                 The system SHALL support both transports.
                 """, StandardCharsets.UTF_8);
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response created = http.postJson(
                     server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
             assertEquals(201, created.status(), created.body());

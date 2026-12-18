@@ -6,11 +6,13 @@ Spec de référence : [`openspec/specs/project-ingestion-port/spec.md`](../../..
 ## Objet et périmètre
 
 Le contenu d'un projet atteint un instantané publié par un seul chemin : le port `SpecificationContentReader`, enveloppé
-par `ProjectContentIngestion`. Ce chemin refuse par son nom une lecture incomplète, publie telle quelle une lecture
-complète, et laisse au module du fournisseur les répertoires qu'il lit.
+par `ProjectContentIngestion`, celui du fournisseur avec lequel le projet a été enregistré
+([`project-provider-binding.md`](project-provider-binding.md)). Ce chemin refuse par son nom une lecture incomplète,
+publie telle quelle une lecture complète, et laisse au module du fournisseur les répertoires qu'il lit.
 
 - **Acteurs** : la synchronisation HTTP (`MorpheusProjectSyncApiService`), les commandes CLI `sync` et `analyze change`
-  (`MorpheusProjectCli`, `MorpheusChangeCli`), les fournisseurs OpenSpec, Markdown structuré et synthétique.
+  (`MorpheusProjectCli`, `MorpheusChangeCli`), le catalogue `PublishableProviderCatalog` que le câblage du processus
+  construit, les fournisseurs OpenSpec, Markdown structuré et synthétique.
 - **Inclus** : `ProjectContentIngestion`, `IncompleteProjectReadException`, l'enregistrement de l'échec de synchronisation,
   les deux règles de la frontière des transports.
 - **Exclus** : la publication d'un instantané (`ProjectSnapshotImportService`) ; la lecture du contenu d'OpenSpec
@@ -25,6 +27,9 @@ complète, et laisse au module du fournisseur les répertoires qu'il lit.
 | R3 | A complete read SHALL be published as the port returned it | lecture complète publiée avec exactement le contenu rendu ; un re-synchronisation identique ne montre aucune différence | `[EXIGENCE]` |
 | R4 | The scanned directories SHALL be stated by the provider module | les répertoires scannés sont énoncés une fois, dans le module du fournisseur ; un transport ne les nomme pas | `[EXIGENCE]` |
 | R5 | A refused read SHALL carry the error diagnostics of the provider | le refus porte chaque diagnostic `ERROR` distinct du fournisseur, avec son code, ses détails et sa source ; son texte ne relaie que les messages | `[EXIGENCE]` |
+| R6 | A publication SHALL read a project through the reader of its registered provider | une synchronisation et l'analyse d'un changement lisent par le lecteur du provider du projet, de la CLI comme de HTTP ; un provider non embarqué est refusé par son nom avant toute lecture | `[EXIGENCE]` (changement en cours) |
+| R7 | A sync SHALL scan the directories its registered provider states | l'inventaire se scanne sous les répertoires du provider du projet, et sous aucun autre | `[EXIGENCE]` (changement en cours) |
+| R8 | No transport class SHALL construct a specification provider | aucune classe de `api`, `cli`, `mcp` ne construit un type de provider, hors le câblage nommé `PackagedProviders` | `[EXIGENCE]` (changement en cours) |
 
 ## Comportement détaillé
 
@@ -62,12 +67,18 @@ la réponse HTTP d'un refus ne porte que le texte.
 `try` ; toute `RuntimeException` appelle `syncService.fail(plan, …)` puis est relancée. La publication n'a pas eu lieu :
 l'instantané actif est celui d'avant. Côté HTTP, les diagnostics relayés passent par `BoundedDiagnostics.remote`.
 
-### Les répertoires et l'agrégateur (R1, R4)
+### Les répertoires et le fournisseur inscrit (R1, R4, R6, R7, R8)
 
-`[EXISTANT VÉRIFIÉ]` `OpenSpecSpecificationProvider.SOURCE_DIRECTORIES` (`openspec`) est la seule déclaration ; les
-transports la passent au scanneur. Les transports construisent `new OpenSpecSpecificationContentReader()` : un type de
-fournisseur qui implémente le port, donc permis par la règle de dépendance. `analyze change` lit aussi par l'ingestion
-mais n'enregistre aucune synchronisation.
+`[EXISTANT VÉRIFIÉ]` Chaque module de fournisseur déclare ses répertoires (`OpenSpecSpecificationProvider.SOURCE_DIRECTORIES`,
+`StructuredMarkdownSpecificationProvider.SOURCE_DIRECTORIES`) ; le catalogue les remet avec le lecteur, et les transports
+passent ceux du fournisseur du projet au scanneur. Un transport ne construit aucun fournisseur ni lecteur : le câblage
+du processus construit le catalogue une fois (`PackagedProviders`), et la règle sur le bytecode de R8 le tient.
+`analyze change` lit aussi par l'ingestion, par le lecteur du fournisseur du projet, mais n'enregistre aucune
+synchronisation.
+
+`[EXISTANT VÉRIFIÉ]` Un projet dont le fournisseur n'est pas dans le catalogue du launcher est refusé par son nom avant
+toute lecture : HTTP `409`, CLI `STATE_ERROR`. Le refus ne passe pas par `syncService.fail`, qui exige l'inventaire
+scanné sous les répertoires du fournisseur : l'état de synchronisation n'enregistre pas ce refus.
 
 ## Diagrammes
 
@@ -98,7 +109,7 @@ sequenceDiagram
     participant I as "ProjectContentIngestion"
     participant P as "SpecificationContentReader (fournisseur)"
     participant S as "ProjectSnapshotImportService"
-    T->>P: "construit le lecteur et passe SOURCE_DIRECTORIES du module au scanneur"
+    T->>P: "reçoit le lecteur et les répertoires du fournisseur inscrit, par le catalogue, et passe les répertoires au scanneur"
     T->>I: "read(workspace, projectId, résolveur d'identités)"
     I->>P: "read(requête des huit catégories)"
     P-->>I: "ProviderReadResult"
@@ -129,12 +140,10 @@ sequenceDiagram
   re-synchronisation sans changement de source ne republie rien
   (`MorpheusCliTest#firstSyncBootstrapsThenRepeatedSyncsStayIncrementalUntilForceIsRequested` : `published=false`,
   `requirements=0`) ; ce n'est pas la comparaison de deux publications complètes.
-- `[EXISTANT VÉRIFIÉ]` **Le port n'est pas choisi par fournisseur dans les transports.** Les trois constructions de
-  lecteur dans `api` et `cli` nomment le lecteur OpenSpec en dur. R1 l'autorise (le lecteur implémente le port) ; la
-  sélection de fournisseur à la synchronisation n'est pas un comportement de cette capacité.
-- `[EXISTANT VÉRIFIÉ]` Dans le code de production, seul le lecteur OpenSpec est construit (trois sites) ; les lecteurs
-  Markdown et synthétique ne passent par l'ingestion que dans `ProviderAntiLockInTest`, où le Markdown lit la fixture
-  `openspec-basic`.
+- `[EXISTANT VÉRIFIÉ]` Dans le code de production, les lecteurs OpenSpec et Markdown structuré sont construits par le seul
+  câblage du processus ; le lecteur synthétique ne passe par l'ingestion que dans les tests.
+- **Preuve manquante : « the sync state records the failure » pour un fournisseur non embarqué** (voir le comportement
+  détaillé) : le refus est nommé et ne publie rien, l'état de synchronisation n'est pas écrit.
 - La règle de dépendance (R1, scénario 2) vise `api`, `cli` et `mcp` ; `mcp` ne lit aucun projet aujourd'hui.
 
 ## Traçabilité
@@ -154,6 +163,14 @@ sequenceDiagram
 | R5 | A refusal whose provider reported an error with details | — | archive `2026-11-16-relay-provider-error-details-on-a-refused-read` | `ProjectContentIngestionTest#theRefusalCarriesTheErrorDiagnosticsOfTheProviderWithTheirDetailsAndNoWarning` |
 | R5 | More errors than the text relays | — | idem | `ProjectContentIngestionTest#theRefusalRelaysAtMostFiveDistinctErrorsAndCountsTheRest` |
 | R5 | A refusal without any provider error | — | idem | `ProjectContentIngestionTest#aRefusalWithoutAnyProviderErrorCarriesNoDiagnostic` |
+| R6 | A Structured Markdown project is synced | séquence | `publish-a-project-through-the-provider-it-was-registered-with` | `MorpheusCliTest#aStructuredMarkdownWorkspaceIsRegisteredAndSyncedThroughItsOwnProvider` ; `MorpheusProjectProviderBindingApiServiceContractTest#aStructuredMarkdownWorkspaceIsRegisteredAndPublishedThroughTheMarkdownProvider` |
+| R6 | An OpenSpec project is synced as before | séquence | idem | `MorpheusApiProjectSyncIntegrationTest#registersSyncsQueriesAndReopensEntireHeadlessSurface` |
+| R6 | A change of a Structured Markdown project is analysed | séquence | idem | **Preuve manquante** : `analyze-change` lit par le lecteur du provider inscrit, mais aucun test ne l'exerce sur un projet Markdown |
+| R6 | The recorded provider is not packaged | séquence | idem | `MorpheusProjectProviderBindingApiServiceContractTest#aProjectWhoseProviderTheServerDoesNotPackageIsRefusedByNameBeforeAnyRead` ; `PublishableProviderCatalogTest#aProjectWhoseProviderTheCatalogDoesNotHoldIsRefusedByNameAndNeverReadByAnotherProvider` ; « l'état de synchronisation enregistre l'échec » : **écart décidé**, voir le comportement détaillé |
+| R7 | An OpenSpec project keeps its scanned directory | séquence | idem | `MorpheusCliTest#firstSyncBootstrapsThenRepeatedSyncsStayIncrementalUntilForceIsRequested` |
+| R7 | A Structured Markdown project changes its source | séquence | idem `MorpheusCliTest#aStructuredMarkdownWorkspaceIsRegisteredAndSyncedThroughItsOwnProvider` (la source modifiée est rapportée et republiée) |
+| R8 | A command constructs a reader | séquence | idem | `TransportsReadAProjectThroughTheProviderPortTest#onlyTheNamedWiringConstructsAProviderTypeInATransport` (violation plantée vue rouge, puis retirée) |
+| R8 | The process wiring builds the catalogue | séquence | idem | `TransportsReadAProjectThroughTheProviderPortTest#theNamedWiringStillConstructsEveryPackagedProvider` |
 
 Tests unitaires complémentaires de R2 : `ProjectContentIngestionTest` couvre aussi
 `#aCategoryPartialBecauseASourceWasRejectedRefusesThePublicationAndRelaysTheProviderErrors`,

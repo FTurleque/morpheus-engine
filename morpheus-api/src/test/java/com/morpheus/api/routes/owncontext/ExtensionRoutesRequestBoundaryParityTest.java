@@ -1,5 +1,6 @@
 package com.morpheus.api.routes.owncontext;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.api.transport.HttpQueryBudget;
 import org.junit.jupiter.api.Test;
@@ -214,7 +215,7 @@ class ExtensionRoutesRequestBoundaryParityTest {
     private void assertBoundary(String database, List<Case> cases) throws Exception {
         List<Executable> assertions = new ArrayList<>();
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve(database), "127.0.0.1", 0);
+                temporaryDirectory.resolve(database), "127.0.0.1", 0, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newHttpClient()) {
             for (Case expected : cases) {
                 HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(server.baseUri() + expected.path()))

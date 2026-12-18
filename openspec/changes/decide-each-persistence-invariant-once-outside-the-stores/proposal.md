@@ -70,19 +70,18 @@ Aucune surface CLI, MCP ou HTTP ne change.
 | Répartition : connaissance de spécification 25, politiques 13, vues 7, cycle de vie 6, contenu métier 4 (+1 partagé), synchronisation 4, portfolio 2, références externes 2, traçabilité 2 | existant vérifié | store mémoire de chaque littéral commun, relevé le 17/11/2026 |
 | `PolicyPack` et `PolicyBudgets` vivent dans l'application, `PortfolioFreshness` dans le domaine | existant vérifié | `com.morpheus.application.policy`, `com.morpheus.domain.portfolio` |
 | La parité est tenue par quatre tests a posteriori | existant vérifié | `*PersistenceParityTest` du dépôt |
-| Contrôles portés par le type concerné, appelés par les deux stores | proposition à valider | Q1, design.md D1 |
-| Gate : table de faits des refus propres au stockage et liste de dette | proposition à valider | Q2, design.md D2 |
-| Pas d'ADR | proposition à valider | Q4, design.md D4 |
+| Contrôles portés par le type concerné, appelés par les deux stores | décision du mainteneur | Q1, design.md D1 |
+| Gate : table de faits des refus propres au stockage et liste de dette | décision du mainteneur | Q2, design.md D2 |
+| Pas d'ADR | décision du mainteneur | Q4, design.md D4 |
 
 ## Impact
 
 - Modules : `morpheus-domain`, `morpheus-application`, `morpheus-store-memory`, `morpheus-store-sqlite`,
   `morpheus-architecture-tests`.
-- Tests d'architecture : un test ajouté (justification de PR). Si le mainteneur range la liste de dette parmi les
-  compteurs de `config/debt-counter-ratchets.properties` (Q2), ce fichier de gouvernance change aussi.
-- Règles du dépôt : `.claude/rules/architecture.md` (une ligne sur la propriété des invariants de persistance) et
-  `.claude/rules/code-review.md` (zone SQLite) si Q2 est retenue telle quelle.
-- ADR : aucun proposé (Q4) ; la règle est tenue par le test.
+- Tests d'architecture : deux tests ajoutés (justification de PR), `PersistenceInvariantOwnershipTest` et
+  `SyncStatePersistenceParityTest`. `config/debt-counter-ratchets.properties` ne change pas (Q2, design.md D2).
+- Règles du dépôt : `.claude/rules/architecture.md` (une section sur la propriété des invariants de persistance).
+- ADR : aucun (Q4, décidée) ; la règle est tenue par le test.
 - Persistance : aucune migration ; la parité `store-memory` / `store-sqlite` est inchangée, et prouvée plus largement.
 - Couverture : chaque contrôle remonté doit être testé dans son module (`morpheus-application` ou `morpheus-domain`),
   pas seulement par les tests de parité — sinon le crédit emprunté de ce module monte
@@ -94,13 +93,13 @@ Aucune surface CLI, MCP ou HTTP ne change.
 
 ## Questions ouvertes
 
-- **Q1 (mainteneur)** : où vit un contrôle remonté — méthode du type concerné (proposé), classe de garde de
-  l'application par famille, ou contrôle dans le service applicatif avant l'appel au store ?
-- **Q2 (mainteneur)** : quelle forme pour le gate — table de faits des refus propres au stockage plus liste de dette qui
-  rétrécit (proposé), compteur seul, ou aucune règle exécutable (revue) ? La liste de dette entre-t-elle dans
-  `config/debt-counter-ratchets.properties` ?
-- **Q3 (mainteneur)** : la frontière entre « indépendant du stockage » et « propre au stockage » proposée dans design.md
-  (D3) est-elle la bonne, notamment pour « belongs to another project » et « must be active before adding an
-  override », qui demandent une lecture préalable ?
-- **Q4 (mainteneur)** : la règle relève-t-elle d'un ADR (proposé : non, retour arrière sans coût de données ni de
-  contrat) ?
+- **Q1 : décidée.** Un contrôle remonté est une méthode du type qui porte la donnée (domaine ou application), appelée par
+  les deux stores (design.md D1).
+- **Q2 : décidée.** Un test textuel `PersistenceInvariantOwnershipTest` compare les littéraux de message à une table de
+  faits `STORAGE_OWNED` et à une liste de dette `AWAITING_A_MOVE` (design.md D2). Le plafond voulu dans
+  `config/debt-counter-ratchets.properties` n'a pas pu y entrer sans affaiblir `ProductionClassListsArchitectureTest` :
+  il est une constante du test, à 0, et l'écart est signalé (design.md D2).
+- **Q3 : décidée.** La frontière proposée en D3 : « belongs to another project » et « policy pack must be active before
+  adding an override » se décident sur la valeur lue et sont remontés ; les deux textes de résultat de cycle de vie vont
+  dans le type de résultat.
+- **Q4 : décidée.** Aucun ADR : la règle est tenue par le test et une section de `.claude/rules/architecture.md`.

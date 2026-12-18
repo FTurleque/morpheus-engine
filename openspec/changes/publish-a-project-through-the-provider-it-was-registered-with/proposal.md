@@ -35,9 +35,9 @@ Preuve : constat `AUD-ARC-25` (Moyenne, sprint 10), `docs/project/audits/2026-11
   empaquetés. Un workspace qu'aucun ne supporte est refusé (`NO_PROVIDER_FOUND`) ; parmi plusieurs, la priorité déclarée
   par le lanceur l'emporte et la réponse nomme le provider retenu et les autres candidats ; à priorité égale, refus
   `MULTIPLE_PROVIDER_MATCHES`. **BREAKING** : un répertoire qu'aucun provider empaqueté ne reconnaît n'est plus
-  inscrit. La sélection explicite est une question ouverte (Q3) ; si elle est retenue, la ligne `project.register` de
-  `contracts/public-surfaces.tsv` et `ProjectRegistrationRequest` de `docs/developer/reference/openapi/morpheus-v1.yaml`
-  changent dans ce changement.
+  inscrit. Il n'y a pas de sélection explicite (Q3, décidée) : la ligne `project.register` de
+  `contracts/public-surfaces.tsv` et les réponses de `docs/developer/reference/openapi/morpheus-v1.yaml` changent
+  (provider retenu, autres candidats, refus), `ProjectRegistrationRequest` non.
 - **Publication et analyse** (`sync`, `POST /api/v1/projects/{projectId}/sync`, `analyze-change`) : le contenu est lu par
   le lecteur du provider inscrit, et les répertoires analysés sont ceux que ce provider déclare.
 - **Autorisation d'écriture** (`lifecycle apply`, CLI et HTTP) : `WRITE_CHANGE` est résolu par la sonde du seul
@@ -76,7 +76,7 @@ distant qui reçoit le catalogue, `RegisteredProjectWriteCapabilityResolver`, le
   catalogue sans changer ;
 - l'exposition de `WRITE_CHANGE` par un provider empaqueté : aucun ne la déclare (ADR-0169, `Capacités`), donc
   `lifecycle apply` reste refusé sur un projet réel, comme aujourd'hui ;
-- le choix « OpenSpec seul pour la publication » : c'est l'option B de Q1 ; retenue, elle remplace ce changement.
+- le choix « OpenSpec seul pour la publication » : c'est l'option B de Q1, écartée par le mainteneur.
 
 ## Acteurs et surfaces concernés
 
@@ -93,11 +93,11 @@ transitions de cycle de vie) ; le mainteneur qui ajoute un provider empaqueté.
 | La neutralité est promise | existant vérifié | ADR-0169 (Decision), ARCH-0135 (invariant 6) |
 | Aucun provider empaqueté ne déclare `WRITE_CHANGE` | existant vérifié | `grep WRITE_CHANGE morpheus-provider-*/src/main` : seul le provider synthétique, de portée test |
 | La version 1.2.2 est ouverte et non publiée | existant vérifié | `released-schema-levels.properties` (dernière ligne `1.2.1`), `ProductMetadata` |
-| Neutralité plutôt qu'OpenSpec seul | proposition à valider | Q1 |
-| Provider sur l'entrée persistée, pas sur le domaine | proposition à valider | Q2, design.md D2 |
+| Neutralité plutôt qu'OpenSpec seul | décision du mainteneur | Q1, design.md D1 |
+| Provider sur l'entrée persistée, pas sur le domaine | décision du mainteneur | Q2, design.md D2 |
 | La fixture `openspec-basic` est supportée par les deux providers | existant vérifié | `experiments/m0/fixtures/openspec-basic/morpheus/specification.md` |
-| Priorité déclarée plutôt que refus de l'ambiguïté | proposition à valider | Q3, design.md D6 |
-| Projets existants renseignés `openspec` | proposition à valider | Q4, design.md D3 |
+| Priorité déclarée plutôt que refus de l'ambiguïté | décision du mainteneur | Q3, design.md D6 |
+| Projets existants renseignés `openspec` | décision du mainteneur | Q4, design.md D3 |
 
 ## Impact
 
@@ -106,16 +106,17 @@ transitions de cycle de vie) ; le mainteneur qui ajoute un provider empaqueté.
   compilation si le catalogue lui est remis (vérifier par `./mvnw dependency:analyze`).
 - Schéma SQLite : une migration. Règle « Une version de schéma est une version de produit »
   (`.claude/rules/governance.md`) : 1.2.2 étant ouverte et non publiée, la migration y entre tant que 1.2.2 n'est pas
-  publiée ; sinon elle ouvre la version suivante (Q5). `docs/user/UPGRADE_1_2_2.md` (ou le guide de la version
-  ouverte) suit, ainsi que `ReleasedSchemaUpgradeTest`.
+  publiée, la migration y entre (Q5, décidée). `docs/user/UPGRADE_1_2_2.md` suit, ainsi que
+  `ReleasedSchemaUpgradeTest`.
 - Racines de composition (ADR-0162) : `MorpheusProjectSyncApiService` sort de
   `AdapterCompositionRootArchitectureTest.COMPOSITION_ROOTS` s'il ne construit plus de provider ; la liste rétrécit et
   la clé de `config/debt-counter-ratchets.properties` baisse dans le même changement (justification de PR).
 - Tests d'architecture : `TransportsReadAProjectThroughTheProviderPortTest` (nouvelle règle),
   `AdapterCompositionRootArchitectureTest`, `ProviderAntiLockInTest` (preuve au transport) — justification de PR.
 - Contrats : `contracts/public-surfaces.tsv` (notes de `project.register` et `project.sync`) et
-  `docs/developer/reference/openapi/morpheus-v1.yaml` si Q3 retient le champ explicite ou si un code de refus est ajouté.
-- ADR : ADR à proposer (design.md, D1) ; ADR-0169, ARCH-0135 et ADR-0162 sont les décisions concernées.
+  `docs/developer/reference/openapi/morpheus-v1.yaml` (réponses de l'inscription et codes de refus).
+- ADR : ADR-0178, `Proposée` (design.md, D8), qui remplace ARCH-0135 ; ADR-0169 et ADR-0162 sont les décisions
+  concernées.
 - Documentation durable : `docs/developer/specifications/project-ingestion-port.md`, la page à créer
   `docs/developer/specifications/project-provider-binding.md`, `docs/user/QUICKSTART.md` si l'inscription change.
 - Dépendances entre constats : aucune (`depends_on` et `bloque` vides) ; le change
@@ -124,15 +125,18 @@ transitions de cycle de vie) ; le mainteneur qui ajoute un provider empaqueté.
 
 ## Questions ouvertes
 
-- **Q1 (mainteneur)** : neutralité de la publication (option A, proposée) ou « OpenSpec seul pour la publication »
-  écrit dans un ADR qui remplace ADR-0169 avec sa règle (option B) ?
-- **Q2 (mainteneur)** : le provider vit sur l'entrée persistée `ProjectStoreEntry` (proposé) ou sur
-  `ProjectSpecification` du domaine ?
-- **Q3 (mainteneur)** : devant un workspace que plusieurs providers supportent, l'inscription retient-elle la priorité
-  déclarée et rapporte son choix (proposé), refuse-t-elle et exige-t-elle une sélection explicite, ou accepte-t-elle
-  une sélection explicite facultative en plus de la priorité (surface publique) ?
-- **Q4 (mainteneur)** : que deviennent les projets déjà inscrits — `openspec` (proposé), sonde à la migration, ou valeur
-  absente résolue au premier usage ?
-- **Q5 (mainteneur)** : la migration entre-t-elle dans 1.2.2, ou attend-elle la version suivante ?
-- **Q6 (mainteneur)** : la décision s'écrit-elle dans un ADR consolidé qui remplace ARCH-0135 (proposé), dans un ADR qui
-  remplace ADR-0169, ou dans un ADR nouveau ?
+Aucune. Le mainteneur a répondu aux six questions de ce changement, toutes par l'option recommandée :
+
+- **Q1 : décidée.** Neutralité de la publication (option A) : un projet porte son provider, et la publication le résout par
+  un catalogue unique câblé dans les deux serveurs, par les seules racines de composition qu'ADR-0162 nomme déjà
+  (design.md, D1).
+- **Q2 : décidée.** Le provider vit sur l'entrée persistée `ProjectStoreEntry.providerId`, pas sur `ProjectSpecification`
+  du domaine : l'API publiée aux auteurs de plugins ne change pas (D2).
+- **Q3 : décidée.** L'inscription retient la priorité la plus haute que déclare le catalogue (OpenSpec) et rapporte le
+  provider retenu et les autres candidats ; elle ne refuse qu'à priorité égale et pour un répertoire qu'aucun provider
+  embarqué ne supporte. Aucune sélection explicite, donc aucune surface publique au-delà du choix rapporté (D6).
+- **Q4 : décidée.** Les projets déjà inscrits reçoivent `openspec` à la migration (D3).
+- **Q5 : décidée.** La migration entre dans 1.2.2, dont le schéma est déjà au-dessus du dernier niveau publié et qui
+  n'est pas publiée : migration suivante, guide `docs/user/UPGRADE_1_2_2.md`, aucune version de produit ouverte (D3).
+- **Q6 : décidée.** Un ADR consolidé, au statut `Proposée`, qui remplace ARCH-0135 ; ADR-0169 reste le choix du provider
+  de référence (D8). Son acceptation reste au mainteneur.

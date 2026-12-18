@@ -92,7 +92,7 @@ class MultiProviderCompositionContractTest {
 
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
         CompositionSnapshotState expected = CompositionSnapshotState.from(snapshotId, result);
-        ProjectStoreEntry project = new ProjectStoreEntry(projectId, SourceLocator.file("workspace"));
+        ProjectStoreEntry project = new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec"));
         KnowledgeSnapshotMetadata snapshot = new KnowledgeSnapshotMetadata(
                 snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.BUILDING, Optional.of("revision"),
                 Instant.parse("2026-12-16T09:00:00Z"));

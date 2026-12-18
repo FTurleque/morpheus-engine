@@ -256,6 +256,27 @@ class ControlledChangeLifecycleMutationServiceTest {
     }
 
     @Test
+    void theTwoSuccessReasonsOfAPersistenceResultAreWrittenByItsType() {
+        store.outcome = ChangeLifecycleMutationPersistenceState.APPLIED;
+        ChangeLifecycleMutationResult applied = service().apply(
+                command("success-reasons", 0, ChangeLifecycleState.PROPOSED, Optional.empty(), true),
+                ChangeLifecycleMutationPolicy.strict());
+        ChangeLifecycleOperationalState state = applied.lifecycleState().orElseThrow();
+        ChangeLifecycleMutationAuditRecord audit = applied.audit().orElseThrow();
+
+        ChangeLifecycleMutationPersistenceResult first = ChangeLifecycleMutationPersistenceResult.applied(state, audit);
+        ChangeLifecycleMutationPersistenceResult replay =
+                ChangeLifecycleMutationPersistenceResult.alreadyApplied(state, audit);
+
+        assertEquals(ChangeLifecycleMutationPersistenceState.APPLIED, first.state());
+        assertEquals("Lifecycle mutation applied", first.reason());
+        assertEquals(ChangeLifecycleMutationPersistenceState.ALREADY_APPLIED, replay.state());
+        assertEquals("Idempotent lifecycle mutation was already applied", replay.reason());
+        assertEquals(Optional.of(state), replay.lifecycleState());
+        assertEquals(Optional.of(audit), replay.audit());
+    }
+
+    @Test
     void aWriteCapabilityObservationThatAllowsNamesItsProvider() {
         ChangeWriteCapabilityObservation denied = ChangeWriteCapabilityObservation.denied(" No provider ");
         assertEquals("No provider", denied.reason());

@@ -27,4 +27,24 @@ public record ChangeLifecycleMutationPersistenceResult(
             throw new IllegalArgumentException("CONFLICT must not fabricate an audit record");
         }
     }
+
+    public static ChangeLifecycleMutationPersistenceResult applied(
+            ChangeLifecycleOperationalState lifecycleState,
+            ChangeLifecycleMutationAuditRecord audit) {
+        return new ChangeLifecycleMutationPersistenceResult(
+                ChangeLifecycleMutationPersistenceState.APPLIED,
+                Optional.of(lifecycleState),
+                Optional.of(audit),
+                "Lifecycle mutation applied");
+    }
+
+    public static ChangeLifecycleMutationPersistenceResult alreadyApplied(
+            ChangeLifecycleOperationalState lifecycleState,
+            ChangeLifecycleMutationAuditRecord audit) {
+        return new ChangeLifecycleMutationPersistenceResult(
+                ChangeLifecycleMutationPersistenceState.ALREADY_APPLIED,
+                Optional.of(lifecycleState),
+                Optional.of(audit),
+                "Idempotent lifecycle mutation was already applied");
+    }
 }

@@ -1,5 +1,6 @@
 package com.morpheus.architecture;
 
+import com.morpheus.cli.launch.PackagedProviders;
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.read.NormalizedProjectContent;
@@ -110,7 +111,7 @@ class PublicPayloadConvergenceTest {
         assertTrue(sync.contains("published=true"), sync);
         Path database = dataDirectory.resolve("morpheus.db");
         projectIds = List.of(openSpecProject, publishSyntheticBasic(database));
-        server = MorpheusHttpServer.start(database, "127.0.0.1", 0);
+        server = MorpheusHttpServer.start(database, "127.0.0.1", 0, PackagedProviders.catalog());
         tools = MorpheusMcpServer.toolSpecifications(database, new ExternalReferenceResolverRegistry(List.of()),
                 McpServerTestDefaults.unconfiguredTechnicalContext(), McpServerTestDefaults.deniedWriteCapability(),
                 OperationalRecorder.noop());

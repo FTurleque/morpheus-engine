@@ -73,6 +73,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `interrupted-publication-recovery` | [reprise des publications interrompues](interrupted-publication-recovery.md) | changement `read-only-unfinished-snapshots-to-recover-publications` (spec principale à l'archivage) |
 | `policy-store-refusals` | [refus d'écriture du store de policies](policy-store-refusals.md) | [spec](../../../openspec/specs/policy-store-refusals/spec.md) |
 | `policy-audit-order` | [ordre de l'audit des policies](policy-audit-order.md) | [spec](../../../openspec/specs/policy-audit-order/spec.md) |
+| `persistence-invariant-ownership` | [propriété des invariants de persistance](persistence-invariant-ownership.md) | changement `decide-each-persistence-invariant-once-outside-the-stores` (spec principale à l'archivage) |
 
 ### Frontières de modules et domaine
 
@@ -92,7 +93,8 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `domain-identity-generation` | [ordre des identités de domaine générées](domain-identity-generation.md) | [spec](../../../openspec/specs/domain-identity-generation/spec.md) |
 | `constraint-blocking-decision` | [décision de blocage d'une contrainte](constraint-blocking-decision.md) | [spec](../../../openspec/specs/constraint-blocking-decision/spec.md) |
 | `operational-runtime-injection` | [injection du runtime opérationnel](operational-runtime-injection.md) | [spec](../../../openspec/specs/operational-runtime-injection/spec.md) |
-| `project-ingestion-port` | [ingestion d'un projet par le port de fournisseur](project-ingestion-port.md) | [spec](../../../openspec/specs/project-ingestion-port/spec.md) |
+| `project-ingestion-port` | [ingestion d'un projet par le port de fournisseur](project-ingestion-port.md) | [spec](../../../openspec/specs/project-ingestion-port/spec.md) (changement en cours) |
+| `project-provider-binding` | [provider d'un projet enregistré](project-provider-binding.md) | `publish-a-project-through-the-provider-it-was-registered-with` (changement non archivé) |
 | `text-digest-and-key-derivation` | [empreinte d'un texte et clé stable d'un titre](text-digest-and-key-derivation.md) | [spec](../../../openspec/specs/text-digest-and-key-derivation/spec.md) |
 | `dead-code-refusal` | [refus du code mort et des branches inatteignables](dead-code-refusal.md) | [spec](../../../openspec/specs/dead-code-refusal/spec.md) |
 

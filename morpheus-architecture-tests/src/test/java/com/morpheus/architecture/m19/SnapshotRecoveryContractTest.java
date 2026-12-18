@@ -4,6 +4,7 @@ import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.snapshot.SnapshotLifecycleService;
 import com.morpheus.application.snapshot.SnapshotRecoveryService;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -66,7 +67,7 @@ class SnapshotRecoveryContractTest {
         Instant cutoff = t0.plusSeconds(600);
         ProjectSpecificationId projectId = new ProjectSpecificationId(
                 M19LargeFixtureSupport.deterministicIdentity(1900, 1));
-        store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("/m19/recovery")));
+        store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("/m19/recovery"), new ProviderId("openspec")));
         SnapshotLifecycleService lifecycle = new SnapshotLifecycleService(store);
 
         KnowledgeSnapshotMetadata activeCandidate = building(projectId, Optional.empty(), t0, "active");

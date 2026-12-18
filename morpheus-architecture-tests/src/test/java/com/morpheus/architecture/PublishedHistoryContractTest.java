@@ -147,7 +147,7 @@ class PublishedHistoryContractTest {
             SpecificationKnowledgeStore snapshots,
             VersionedRequirementStore requirements,
             Fixture fixture) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-history")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-history"), new ProviderId("openspec")));
         putPublishedCandidate(
                 snapshots,
                 requirements,

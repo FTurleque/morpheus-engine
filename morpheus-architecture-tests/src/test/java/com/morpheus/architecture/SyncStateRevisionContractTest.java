@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.sync.SyncStateStore;
 import com.morpheus.application.sync.IncrementalSyncService;
 import com.morpheus.application.sync.ProjectSyncState;
@@ -183,7 +184,7 @@ class SyncStateRevisionContractTest {
     }
 
     private static void register(Adapter adapter, ProjectSpecificationId project) {
-        adapter.registerProject().accept(new ProjectStoreEntry(project, SourceLocator.file("workspace-" + project)));
+        adapter.registerProject().accept(new ProjectStoreEntry(project, SourceLocator.file("workspace-" + project), new ProviderId("openspec")));
     }
 
     private static SourceInventory inventory(ProjectSpecificationId project, String revision) {

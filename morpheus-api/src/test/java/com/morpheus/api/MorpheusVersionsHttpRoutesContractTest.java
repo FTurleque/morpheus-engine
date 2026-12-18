@@ -19,7 +19,7 @@ class MorpheusVersionsHttpRoutesContractTest {
     @Test
     void preservesMethodQueryPaginationAndPathContracts() {
         Path database = tempDirectory.resolve("versions-routes.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response method = http.post(server, "/projects/project-1/versions");
             assertEquals(405, method.status(), method.body());
             assertTrue(method.body().contains("expected HTTP GET but received POST"), method.body());

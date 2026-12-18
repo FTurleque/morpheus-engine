@@ -20,4 +20,15 @@ public final class QueryBudgets {
 
     private QueryBudgets() {
     }
+
+    public static void requireRoomForSavedView(long savedViewsInScope) {
+        if (savedViewsInScope >= MAX_SAVED_VIEWS_PER_SCOPE) {
+            throw savedViewBudgetExceeded();
+        }
+    }
+
+    /** For a storage that enforces the count atomically in its own write and learns of the refusal afterwards. */
+    public static IllegalStateException savedViewBudgetExceeded() {
+        return new IllegalStateException("saved view budget exceeded for scope: " + MAX_SAVED_VIEWS_PER_SCOPE);
+    }
 }

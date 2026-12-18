@@ -226,7 +226,7 @@ class RequirementQueryContractTest {
             SpecificationKnowledgeStore snapshots,
             VersionedRequirementStore requirements,
             Fixture fixture) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m5")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m5"), new ProviderId("openspec")));
 
         requirements.putSpecificationVersion(specificationVersion(
                 fixture.retiredVersionId(), fixture.projectId(), 1L, Optional.empty()));

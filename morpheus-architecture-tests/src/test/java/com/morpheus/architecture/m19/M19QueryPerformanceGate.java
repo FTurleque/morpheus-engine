@@ -74,7 +74,7 @@ class M19QueryPerformanceGate {
 
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var requirements = new SqliteVersionedRequirementStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/query-large")));
+            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/query-large"), new ProviderId("openspec")));
             requirements.putSpecificationVersion(new SpecificationVersion(
                     versionId,
                     projectId,

@@ -32,6 +32,7 @@ import com.morpheus.cli.command.MorpheusServerCli;
 import com.morpheus.cli.command.MorpheusSyncStatusCli;
 import com.morpheus.cli.launch.ApiLaunchOptions;
 import com.morpheus.cli.launch.CliProjectWriteCapabilityResolver;
+import com.morpheus.cli.launch.PackagedProviders;
 import com.morpheus.cli.launch.McpLaunchOptions;
 import com.morpheus.cli.launch.RemoteApiLaunchOptions;
 import com.morpheus.cli.launch.RemoteServerPreAuthenticationBounds;
@@ -178,10 +179,10 @@ public final class MorpheusMain {
                 new CliCapability(MorpheusPortfolioCli::handles,
                         () -> new MorpheusPortfolioCli(runtime.recorder()).run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusCompositionCli::handles,
-                        () -> new MorpheusCompositionCli(runtime.recorder())
+                        () -> new MorpheusCompositionCli(runtime.recorder(), PackagedProviders.catalog())
                                 .run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusControlledLifecycleCli::handles,
-                        () -> new MorpheusControlledLifecycleCli(runtime.recorder())
+                        () -> new MorpheusControlledLifecycleCli(runtime.recorder(), PackagedProviders.catalog())
                                 .run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusConstraintSemanticsCli::handles,
                         () -> new MorpheusConstraintSemanticsCli(runtime.recorder())
@@ -212,12 +213,12 @@ public final class MorpheusMain {
                         () -> new MorpheusSyncStatusCli(runtime.recorder())
                                 .run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusChangeCli::handles,
-                        () -> new MorpheusChangeCli(runtime.recorder()).run(args, out, err, environment, properties)),
+                        () -> new MorpheusChangeCli(runtime.recorder(), PackagedProviders.catalog()).run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusRequirementCli::handles,
                         () -> new MorpheusRequirementCli(runtime.recorder())
                                 .run(args, out, err, environment, properties)),
                 new CliCapability(MorpheusProjectCli::handles,
-                        () -> new MorpheusProjectCli(runtime.recorder()).run(args, out, err, environment, properties)));
+                        () -> new MorpheusProjectCli(runtime.recorder(), PackagedProviders.catalog()).run(args, out, err, environment, properties)));
         IntSupplier claimant = () -> new MorpheusCli(runtime).run(args, out, err, environment, properties);
         for (CliCapability capability : capabilities) {
             if (capability.claims().test(args)) {
@@ -242,7 +243,7 @@ public final class MorpheusMain {
                     options.layout().databasePath(),
                     minos.resolverRegistry(),
                     nexus,
-                    new CliProjectWriteCapabilityResolver(options.layout().databasePath()),
+                    new CliProjectWriteCapabilityResolver(options.layout().databasePath(), PackagedProviders.catalog()),
                     runtime.recorder());
         } catch (IllegalArgumentException failure) {
             return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
@@ -269,7 +270,8 @@ public final class MorpheusMain {
                     minos.resolverRegistry(),
                     minos,
                     nexus,
-                    new CliProjectWriteCapabilityResolver(options.layout().databasePath()),
+                    new CliProjectWriteCapabilityResolver(options.layout().databasePath(), PackagedProviders.catalog()),
+                    PackagedProviders.catalog(),
                     options.layout().dataDirectory().resolve(MorpheusHttpServer.LOCAL_CAPABILITY_FILE_NAME),
                     runtime)) {
                 err.println("MORPHEUS API listening on " + server.baseUri());
@@ -334,7 +336,8 @@ public final class MorpheusMain {
                     minos.resolverRegistry(),
                     minos,
                     nexus,
-                    new CliProjectWriteCapabilityResolver(options.layout().databasePath()),
+                    new CliProjectWriteCapabilityResolver(options.layout().databasePath(), PackagedProviders.catalog()),
+                    PackagedProviders.catalog(),
                     runtime);
         } finally {
             Arrays.fill(keyStorePassword, '\0');

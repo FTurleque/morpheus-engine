@@ -5,6 +5,7 @@ import com.morpheus.application.read.SpecificationContentReader;
 import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaCall;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -23,6 +24,7 @@ import java.util.stream.Stream;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A transport reads a project through the provider port, and leaves to the provider the directories it reads.
@@ -50,6 +52,44 @@ class TransportsReadAProjectThroughTheProviderPortTest {
                 .because("the content of a project reaches a transport through SpecificationContentReader, so that "
                         + "every provider is read the same way and a publication decides once what it stores")
                 .check(PRODUCTION);
+    }
+
+    /**
+     * The process wiring that builds the packaged providers and their readers, once, for the CLI and for the two
+     * servers it launches. A table of facts: every other class of a transport receives the catalogue it builds.
+     */
+    static final String PROVIDER_WIRING = "com.morpheus.cli.launch.PackagedProviders";
+
+    /**
+     * Violation planted on 18 December 2026 and withdrawn: {@code new OpenSpecSpecificationContentReader()} written in
+     * {@code MorpheusProjectCli} failed this rule, naming that class and the constructed type.
+     */
+    @Test
+    void onlyTheNamedWiringConstructsAProviderTypeInATransport() {
+        noClasses()
+                .that().resideInAnyPackage("com.morpheus.api..", "com.morpheus.cli..", "com.morpheus.mcp..")
+                .and().doNotHaveFullyQualifiedName(PROVIDER_WIRING)
+                .should().callConstructorWhere(DescribedPredicate.describe(
+                        "the constructor of a type of a provider module",
+                        (JavaCall<?> call) -> call.getTargetOwner().getPackageName().startsWith("com.morpheus.provider")))
+                .because("a project is published through the provider it was registered with, which the process "
+                        + "wiring hands to every transport in the catalogue; a transport that builds a provider "
+                        + "chooses it for the project")
+                .check(PRODUCTION);
+    }
+
+    @Test
+    void theNamedWiringStillConstructsEveryPackagedProvider() {
+        JavaClass wiring = PRODUCTION.get(PROVIDER_WIRING);
+        List<String> constructed = wiring.getConstructorCallsFromSelf().stream()
+                .map(call -> call.getTargetOwner().getName())
+                .filter(name -> name.startsWith("com.morpheus.provider"))
+                .sorted()
+                .toList();
+        assertFalse(constructed.isEmpty(), "the named wiring constructs no provider: remove it from the rule");
+        assertTrue(constructed.contains("com.morpheus.provider.openspec.OpenSpecSpecificationProvider"), constructed.toString());
+        assertTrue(constructed.contains("com.morpheus.provider.markdown.StructuredMarkdownSpecificationProvider"),
+                constructed.toString());
     }
 
     @Test

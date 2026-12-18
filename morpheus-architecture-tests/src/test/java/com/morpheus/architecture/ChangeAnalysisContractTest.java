@@ -356,7 +356,7 @@ class ChangeAnalysisContractTest {
             TraceabilityStore traceability,
             Fixture fixture,
             boolean activate) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m8")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m8"), new ProviderId("openspec")));
         snapshots.putSnapshot(readySnapshot(
                 fixture.snapshotId(), fixture.projectId(), Optional.empty(), "revision-1", T0));
         requirements.putSpecificationVersion(new SpecificationVersion(

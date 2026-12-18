@@ -43,6 +43,20 @@ public record ProjectSyncState(
         }
     }
 
+    public static void requireCompletionBounds(
+            Instant attemptedAt,
+            Instant completedAt,
+            Optional<Instant> lastObservedChangeAt) {
+        if (completedAt.isBefore(attemptedAt)) {
+            throw new IllegalArgumentException("completedAt must not be before attemptedAt");
+        }
+        lastObservedChangeAt.ifPresent(value -> {
+            if (value.isAfter(completedAt)) {
+                throw new IllegalArgumentException("lastObservedChangeAt must not be after completedAt");
+            }
+        });
+    }
+
     public static ProjectSyncState empty(ProjectSpecificationId projectId) {
         return new ProjectSyncState(
                 projectId,

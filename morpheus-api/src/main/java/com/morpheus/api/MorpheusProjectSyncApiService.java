@@ -10,6 +10,9 @@ import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.ingestion.ProjectSnapshotImportResult;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.provider.ProviderNotPackagedException;
+import com.morpheus.application.provider.PublishableProvider;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.sync.IncrementalSyncService;
 import com.morpheus.application.sync.LocalSourceInventoryScanner;
@@ -18,8 +21,6 @@ import com.morpheus.application.sync.SyncFreshnessService;
 import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.application.sync.SyncStateConflictException;
 import com.morpheus.domain.project.ProjectSpecificationId;
-import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
-import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 
 import java.lang.Object;
 import java.lang.String;
@@ -38,11 +39,17 @@ public final class MorpheusProjectSyncApiService {
     private final Path databasePath;
     private final OperationalRecorder recorder;
     private final Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots;
+    private final PublishableProviderCatalog providers;
 
-    MorpheusProjectSyncApiService(Path databasePath, OperationalRecorder recorder, Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots) {
+    MorpheusProjectSyncApiService(
+            Path databasePath,
+            OperationalRecorder recorder,
+            Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots,
+            PublishableProviderCatalog providers) {
         this.databasePath = Objects.requireNonNull(databasePath, "databasePath").toAbsolutePath().normalize();
         this.recorder = Objects.requireNonNull(recorder, "recorder");
         this.allowedWorkspaceRoots = Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots");
+        this.providers = Objects.requireNonNull(providers, "providers");
     }
 
     public Map<String, Object> sync(String projectIdValue, Optional<String> revision) {
@@ -51,14 +58,16 @@ public final class MorpheusProjectSyncApiService {
                 .map(String::trim)
                 .filter(value -> !value.isEmpty());
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            Path workspace = projectWorkspace(runtime, projectId);
+            ProjectStoreEntry project = requireProject(runtime, projectId);
+            PublishableProvider provider = registeredProvider(project);
+            Path workspace = projectWorkspace(project);
             Instant attemptedAt = Instant.now();
             var scan = new LocalSourceInventoryScanner(recorder).scan(
                     workspace,
                     projectId,
                     normalizedRevision,
                     attemptedAt,
-                    OpenSpecSpecificationProvider.SOURCE_DIRECTORIES);
+                    provider.sourceDirectories());
             IncrementalSyncService syncService = new IncrementalSyncService(runtime.syncState(), recorder);
             SyncPlan plan = syncService.prepare(scan, SyncPlan.Trigger.manual().forced(), attemptedAt);
             if (!scan.complete()) {
@@ -70,7 +79,7 @@ public final class MorpheusProjectSyncApiService {
             }
 
             try {
-                var normalized = new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
+                var normalized = new ProjectContentIngestion(provider.reader()).read(
                         workspace,
                         projectId,
                         new PersistentEntityIdentityResolver(runtime.identities()));
@@ -129,8 +138,17 @@ public final class MorpheusProjectSyncApiService {
                 .orElseThrow(() -> ApiFailure.notFound("project not found: " + projectId));
     }
 
-    private Path projectWorkspace(ApiRuntime runtime, ProjectSpecificationId projectId) {
-        ProjectStoreEntry project = requireProject(runtime, projectId);
+    /** The provider the project was registered with; one this launcher does not package is refused before any scan. */
+    private PublishableProvider registeredProvider(ProjectStoreEntry project) {
+        try {
+            return providers.providerOf(project);
+        } catch (ProviderNotPackagedException notPackaged) {
+            throw ApiFailure.conflict(BoundaryFailureMessage.safe(notPackaged));
+        }
+    }
+
+    private Path projectWorkspace(ProjectStoreEntry project) {
+        ProjectSpecificationId projectId = project.id();
         if (!project.rootLocator().scheme().equals("file")) {
             throw ApiFailure.conflict("local headless sync requires a file: project root");
         }

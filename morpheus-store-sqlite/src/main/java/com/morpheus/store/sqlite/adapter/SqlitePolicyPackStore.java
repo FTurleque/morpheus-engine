@@ -10,7 +10,6 @@ import com.morpheus.application.policy.PolicyPackCodec;
 import com.morpheus.application.policy.PolicyScope;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.EntityNotFoundException;
-import com.morpheus.application.store.EntityStateException;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.policy.PolicyPackStore;
 import com.morpheus.domain.identity.DomainIdentity;
@@ -69,16 +68,14 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
         ensureOpen();
         Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(initialVersion, "initialVersion");
-        if (!definition.id().equals(initialVersion.packId())) {
-            throw new IllegalArgumentException("policy create identity mismatch");
-        }
-        requireAuditTarget(
+        definition.requireCreatedWith(initialVersion);
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.CREATE,
                 definition.id(),
                 Optional.empty(),
                 Optional.empty());
-        requireAuditVersion(audit, Optional.of(initialVersion.versionId()));
+        PolicyConfiguration.requireAuditVersion(audit, Optional.of(initialVersion.versionId()));
         if (findDefinition(definition.id()).isPresent()) {
             throw new PolicyConflictException("policy pack already exists: " + definition.id());
         }
@@ -186,16 +183,14 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
             PolicyPack.Version newVersion,
             PolicyConfiguration.AuditRecord audit) {
         ensureOpen();
-        if (!replacement.id().equals(packId) || !newVersion.packId().equals(packId)) {
-            throw new IllegalArgumentException("policy update identity mismatch");
-        }
-        requireAuditTarget(
+        replacement.requireReplacementOf(packId, newVersion);
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.UPDATE,
                 packId,
                 Optional.empty(),
                 Optional.empty());
-        requireAuditVersion(audit, Optional.of(newVersion.versionId()));
+        PolicyConfiguration.requireAuditVersion(audit, Optional.of(newVersion.versionId()));
         requireNextDefinitionStep(packId, expectedRevision, replacement, newVersion);
         Integer changed = transaction(() -> {
             int updated;
@@ -271,17 +266,14 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
             PolicyConfiguration.Activation replacement,
             PolicyConfiguration.AuditRecord audit) {
         ensureOpen();
-        if (!replacement.scope().equals(scope) || !replacement.packId().equals(packId)
-                || replacement.revision() != expectedRevision + 1) {
-            throw new IllegalArgumentException("policy activation replacement mismatch");
-        }
-        requireAuditTarget(
+        replacement.requireReplacementOf(scope, packId, expectedRevision);
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.ACTIVATE,
                 packId,
                 Optional.empty(),
                 Optional.of(scope));
-        requireAuditVersion(audit, Optional.of(replacement.versionId()));
+        PolicyConfiguration.requireAuditVersion(audit, Optional.of(replacement.versionId()));
         findVersion(packId, replacement.versionId())
                 .orElseThrow(() -> new EntityNotFoundException("unknown policy version: " + replacement.versionId()));
 
@@ -332,8 +324,7 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
         if (changed != 1) {
             long actual = findActivation(scope, packId).map(PolicyConfiguration.Activation::revision).orElse(0L);
             if (expectedRevision == 0 && actual == 0) {
-                throw new IllegalArgumentException(
-                        "policy scope exceeds active pack budget: " + PolicyBudgets.MAX_ACTIVE_PACKS_PER_SCOPE);
+                throw PolicyBudgets.activePackBudgetExceeded();
             }
             throw stale("policy activation", expectedRevision, actual);
         }
@@ -347,7 +338,7 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
             long expectedRevision,
             PolicyConfiguration.AuditRecord audit) {
         ensureOpen();
-        requireAuditTarget(
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.DEACTIVATE,
                 packId,
@@ -358,7 +349,7 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
         if (before.revision() != expectedRevision) {
             throw stale("policy activation", expectedRevision, before.revision());
         }
-        requireAuditVersion(audit, Optional.of(before.versionId()));
+        PolicyConfiguration.requireAuditVersion(audit, Optional.of(before.versionId()));
 
         Integer changed = transaction(() -> {
             int deleted;
@@ -430,20 +421,16 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
             PolicyConfiguration.Override replacement,
             PolicyConfiguration.AuditRecord audit) {
         ensureOpen();
-        if (!replacement.scope().equals(scope) || !replacement.packId().equals(packId)
-                || !replacement.ruleId().equals(ruleId) || replacement.revision() != expectedRevision + 1) {
-            throw new IllegalArgumentException("policy override replacement mismatch");
-        }
-        requireAuditTarget(
+        replacement.requireReplacementOf(scope, packId, ruleId, expectedRevision);
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.PUT_OVERRIDE,
                 packId,
                 Optional.of(ruleId),
                 Optional.of(scope));
-        PolicyConfiguration.Activation active = findActivation(scope, packId)
-                .orElseThrow(() -> new EntityStateException(
-                        "policy pack must be active before adding an override: " + packId));
-        requireAuditVersion(audit, Optional.of(active.versionId()));
+        PolicyConfiguration.Activation active =
+                PolicyConfiguration.Activation.requireActiveForOverride(findActivation(scope, packId), packId);
+        PolicyConfiguration.requireAuditVersion(audit, Optional.of(active.versionId()));
         PolicyIds.VersionId activeVersionId = active.versionId();
 
         Integer changed = transaction(() -> {
@@ -515,8 +502,7 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
             }
             long actual = findOverride(scope, packId, ruleId).map(PolicyConfiguration.Override::revision).orElse(0L);
             if (expectedRevision == 0 && actual == 0) {
-                throw new IllegalArgumentException(
-                        "policy scope exceeds override budget: " + PolicyBudgets.MAX_OVERRIDES_PER_SCOPE);
+                throw PolicyBudgets.overrideBudgetExceeded();
             }
             throw stale("policy override", expectedRevision, actual);
         }
@@ -531,13 +517,13 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
             long expectedRevision,
             PolicyConfiguration.AuditRecord audit) {
         ensureOpen();
-        requireAuditTarget(
+        PolicyConfiguration.requireAuditTarget(
                 audit,
                 PolicyConfiguration.AuditAction.REMOVE_OVERRIDE,
                 packId,
                 Optional.of(ruleId),
                 Optional.of(scope));
-        requireAuditVersion(audit, Optional.empty());
+        PolicyConfiguration.requireAuditVersion(audit, Optional.empty());
         PolicyConfiguration.Override before = findOverride(scope, packId, ruleId)
                 .orElseThrow(() -> new EntityNotFoundException("policy override does not exist: " + ruleId));
         if (before.revision() != expectedRevision) {
@@ -723,21 +709,6 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
         }
     }
 
-    private void requireAuditTarget(
-            PolicyConfiguration.AuditRecord audit,
-            PolicyConfiguration.AuditAction action,
-            PolicyIds.PackId packId,
-            Optional<PolicyIds.RuleId> ruleId,
-            Optional<PolicyScope> scope) {
-        Objects.requireNonNull(audit, "audit");
-        if (audit.action() != action
-                || !audit.packId().equals(packId)
-                || !audit.ruleId().equals(ruleId)
-                || !audit.scope().equals(scope)) {
-            throw new IllegalArgumentException("policy audit target mismatch for " + action);
-        }
-    }
-
     private void requireNextDefinitionStep(
             PolicyIds.PackId packId,
             long expectedRevision,
@@ -748,19 +719,7 @@ public final class SqlitePolicyPackStore implements PolicyPackStore, AutoCloseab
         if (current.revision() != expectedRevision) {
             throw stale("policy pack", expectedRevision, current.revision());
         }
-        if (replacement.revision() != expectedRevision + 1
-                || replacement.latestVersionNumber() != current.latestVersionNumber() + 1
-                || newVersion.versionNumber() != replacement.latestVersionNumber()) {
-            throw new IllegalArgumentException("policy update must advance revision and version by exactly one");
-        }
-    }
-
-    private void requireAuditVersion(
-            PolicyConfiguration.AuditRecord audit,
-            Optional<PolicyIds.VersionId> versionId) {
-        if (!audit.versionId().equals(versionId)) {
-            throw new IllegalArgumentException("policy audit version mismatch for " + audit.action());
-        }
+        current.requireNextStep(replacement, newVersion);
     }
 
     private void bindScope(PreparedStatement statement, int start, PolicyScope scope) throws SQLException {

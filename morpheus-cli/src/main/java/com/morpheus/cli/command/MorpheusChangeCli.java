@@ -7,6 +7,7 @@ import com.morpheus.application.analysis.compact.CompactChangeAnalysisViewServic
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.query.BusinessContentQueryService;
 import com.morpheus.application.query.ChangeContextQueryService;
 import com.morpheus.application.query.SnapshotPage;
@@ -17,7 +18,6 @@ import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.decision.DesignDecision;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.task.ImplementationTask;
-import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -49,9 +49,15 @@ public final class MorpheusChangeCli {
 
     private final OperationalRecorder recorder;
 
-    /** Every command counts what it puts on the database on {@code recorder}, the one the launcher handed. */
-    public MorpheusChangeCli(OperationalRecorder recorder) {
+    private final PublishableProviderCatalog providers;
+
+    /**
+     * Every command counts what it puts on the database on {@code recorder}, the one the launcher handed, and reads a
+     * workspace through the provider its project was registered with, which {@code providers} packages.
+     */
+    public MorpheusChangeCli(OperationalRecorder recorder, PublishableProviderCatalog providers) {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
+        this.providers = Objects.requireNonNull(providers, "providers");
     }
 
     public static boolean handles(String[] args) {
@@ -205,8 +211,9 @@ public final class MorpheusChangeCli {
         ChangeId changeId = ChangeId.parse(options.required(OPT_CHANGE));
         int depth = options.intValue("depth", 2, 1, 20);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            var provider = ProjectWorkspace.providerOf(runtime, providers, projectId);
             Path workspace = ProjectWorkspace.of(runtime, projectId);
-            var normalized = new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
+            var normalized = new ProjectContentIngestion(provider.reader()).read(
                     workspace, projectId, new PersistentEntityIdentityResolver(runtime.identities()));
             ProposedChangeSet proposal = ProposedChangeSet.from(normalized, changeId);
             var result = new ChangeAnalysisService(

@@ -3,6 +3,7 @@ package com.morpheus.store.sqlite.adapter;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.sync.ProjectSyncState;
 import com.morpheus.application.sync.SourceArchiveRecord;
 import com.morpheus.application.sync.SourceFingerprint;
@@ -238,7 +239,7 @@ class SqliteSyncStateStorePersistenceTest {
     private ProjectSpecificationId project(Path database) {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         try (SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
-            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         }
         return projectId;
     }

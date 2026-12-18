@@ -247,9 +247,18 @@ L'adaptateur HTTP n'atteint le SDK que par les classes de `AdapterSiblingArchite
 table de faits exacte dans les deux sens, avec la raison de chaque entrée.
 > `AdapterSiblingArchitectureTest#mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk`, `#noMcpSourceNamesAnIntegrationOrSdkPackage`, `#aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk`, `#everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk`, `#noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses`
 
+### Les contrôles de persistance ont un propriétaire : le type, pas le store
+Une règle qu'on peut décider sans le stockage (pas de révision, budget, monotonie, bornes de temps, identité d'un
+remplacement, appartenance à un projet) est une méthode du type qui porte la donnée, appelée par `store-memory` **et**
+`store-sqlite` ; un store ne garde que la ligne absente, la révision périmée ou l'état concurrent, la collision d'identité
+ou d'unicité et la séquence épuisée. `PersistenceInvariantOwnershipTest` (textuel : un message n'a pas de prise sur le
+bytecode) refuse un message de 25 caractères ou plus écrit dans les deux stores qui n'est ni dans `STORAGE_OWNED` ni
+dans `AWAITING_A_MOVE` ; cette liste de dette ne fait que rétrécir et son plafond est une constante du test.
+> `PersistenceInvariantOwnershipTest`, `SyncStatePersistenceParityTest`
+
 ### `api` / `mcp` → stores et providers concrets : seulement par les racines nommées (ADR-0162)
-Les serveurs HTTP et MCP construisent le runtime de chaque requête à partir de `store-sqlite` (et le provider OpenSpec
-pour la synchronisation HTTP). Seules les classes de `AdapterCompositionRootArchitectureTest.COMPOSITION_ROOTS` y ont
+Les serveurs HTTP et MCP construisent le runtime de chaque requête à partir de `store-sqlite` ; aucune classe de `api`, `cli` ou `mcp`
+ne construit un provider hors de `PackagedProviders` (`TransportsReadAProjectThroughTheProviderPortTest`). Seules les classes de `AdapterCompositionRootArchitectureTest.COMPOSITION_ROOTS` y ont
 droit ; la liste est exactement l'ensemble mesuré et ne fait que rétrécir. En ajouter une exige de remplacer ADR-0162 par un ADR consolidé qui la nomme.
 > `onlyTheNamedCompositionRootsReachAConcreteStoreOrProvider`, `everyNamedCompositionRootStillReachesAConcreteStoreOrProvider`
 

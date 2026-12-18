@@ -16,6 +16,7 @@ import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.query.ConstraintEvaluationQueryService;
 import com.morpheus.application.query.dsl.QueryExecutionService;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -105,7 +106,7 @@ class EmptyPopulationQualityPolicyContractTest {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
         SpecificationVersionId versionId = SpecificationVersionId.generate();
-        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
         core.putSnapshot(new KnowledgeSnapshotMetadata(
                 snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.READY, Optional.of("rev-1"), T0));
         core.putSpecificationVersion(new SpecificationVersion(

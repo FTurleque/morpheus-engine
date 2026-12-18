@@ -36,6 +36,7 @@ import com.morpheus.application.context.TechnicalContextProvider;
 import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityResolver;
 import com.morpheus.application.operability.ExhaustiveShutdown;
 import com.morpheus.application.operability.OperationalRuntime;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.reference.ExternalIntegrationStatusProvider;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.sun.net.httpserver.HttpExchange;
@@ -141,9 +142,24 @@ public final class MorpheusHttpServer implements AutoCloseable {
         return MorpheusLocalHttpServerBootstrap.start(databasePath, host, port);
     }
 
+    /** A local server whose registrations and syncs go through the providers of {@code providers}. */
+    public static MorpheusHttpServer start(
+            Path databasePath, String host, int port, PublishableProviderCatalog providers) {
+        return MorpheusLocalHttpServerBootstrap.start(databasePath, host, port, providers);
+    }
+
     /** A local server whose operations are counted on {@code runtime}, which its {@code metrics} route serves. */
     public static MorpheusHttpServer start(Path databasePath, String host, int port, OperationalRuntime runtime) {
         return MorpheusLocalHttpServerBootstrap.start(databasePath, host, port, runtime);
+    }
+
+    public static MorpheusHttpServer start(
+            Path databasePath,
+            String host,
+            int port,
+            OperationalRuntime runtime,
+            PublishableProviderCatalog providers) {
+        return MorpheusLocalHttpServerBootstrap.start(databasePath, host, port, runtime, providers);
     }
 
     public static MorpheusHttpServer start(
@@ -173,7 +189,20 @@ public final class MorpheusHttpServer implements AutoCloseable {
             ExternalReferenceResolverRegistry resolverRegistry,
             ExternalIntegrationStatusProvider minosStatus,
             TechnicalContextProvider technicalContextProvider,
+            PublishableProviderCatalog providers) {
+        return MorpheusLocalHttpServerBootstrap.start(
+                databasePath, host, port, resolverRegistry, minosStatus, technicalContextProvider, providers);
+    }
+
+    public static MorpheusHttpServer start(
+            Path databasePath,
+            String host,
+            int port,
+            ExternalReferenceResolverRegistry resolverRegistry,
+            ExternalIntegrationStatusProvider minosStatus,
+            TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
+            PublishableProviderCatalog providers,
             OperationalRuntime runtime) {
         return MorpheusLocalHttpServerBootstrap.start(
                 databasePath,
@@ -183,6 +212,7 @@ public final class MorpheusHttpServer implements AutoCloseable {
                 minosStatus,
                 technicalContextProvider,
                 writeCapabilityResolver,
+                providers,
                 runtime);
     }
 
@@ -200,6 +230,7 @@ public final class MorpheusHttpServer implements AutoCloseable {
             ExternalIntegrationStatusProvider minosStatus,
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
+            PublishableProviderCatalog providers,
             Path capabilityFile,
             OperationalRuntime runtime) {
         return MorpheusLocalHttpServerBootstrap.startForLocalClients(
@@ -210,6 +241,7 @@ public final class MorpheusHttpServer implements AutoCloseable {
                 minosStatus,
                 technicalContextProvider,
                 writeCapabilityResolver,
+                providers,
                 capabilityFile,
                 runtime);
     }
@@ -222,6 +254,7 @@ public final class MorpheusHttpServer implements AutoCloseable {
             ExternalIntegrationStatusProvider minosStatus,
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
+            PublishableProviderCatalog providers,
             AllowedWorkspaceRoots allowedWorkspaceRoots,
             MorpheusInternalCapability internalCapability,
             OperationalRuntime runtime) {
@@ -233,6 +266,7 @@ public final class MorpheusHttpServer implements AutoCloseable {
                 minosStatus,
                 technicalContextProvider,
                 writeCapabilityResolver,
+                providers,
                 allowedWorkspaceRoots,
                 internalCapability,
                 runtime);

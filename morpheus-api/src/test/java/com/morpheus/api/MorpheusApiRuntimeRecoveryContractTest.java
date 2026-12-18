@@ -2,6 +2,7 @@ package com.morpheus.api;
 
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -33,8 +34,8 @@ class MorpheusApiRuntimeRecoveryContractTest {
         Instant stale = Instant.now().minus(Duration.ofHours(1));
 
         try (SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
-            store.putProject(new ProjectStoreEntry(buildingProject, SourceLocator.file("m19/runtime/building")));
-            store.putProject(new ProjectStoreEntry(validatingProject, SourceLocator.file("m19/runtime/validating")));
+            store.putProject(new ProjectStoreEntry(buildingProject, SourceLocator.file("m19/runtime/building"), new ProviderId("openspec")));
+            store.putProject(new ProjectStoreEntry(validatingProject, SourceLocator.file("m19/runtime/validating"), new ProviderId("openspec")));
             store.putSnapshot(new KnowledgeSnapshotMetadata(
                     building, buildingProject, Optional.empty(), KnowledgeSnapshotState.BUILDING,
                     Optional.of("stale-building"), stale));
@@ -43,7 +44,7 @@ class MorpheusApiRuntimeRecoveryContractTest {
                     Optional.of("stale-validating"), stale));
         }
 
-        try (MorpheusHttpServer ignored = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer ignored = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             // Starting the real composition root is the recovery trigger under test.
         }
 

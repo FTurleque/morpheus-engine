@@ -33,6 +33,12 @@ public record SourceArchiveRecord(
         }
     }
 
+    public void requireOwnedBy(ProjectSpecificationId owner) {
+        if (!projectId.equals(owner)) {
+            throw new IllegalArgumentException("archive belongs to another project");
+        }
+    }
+
     @Override
     public int compareTo(SourceArchiveRecord other) {
         int time = archivedAt.compareTo(other.archivedAt);

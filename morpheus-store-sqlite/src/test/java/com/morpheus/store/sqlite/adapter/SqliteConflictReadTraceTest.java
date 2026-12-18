@@ -96,7 +96,7 @@ class SqliteConflictReadTraceTest {
     private Path databaseWithProject(String name) {
         Path database = temporaryDirectory.resolve(name);
         try (SqliteSpecificationKnowledgeStore setup = new SqliteSpecificationKnowledgeStore(database)) {
-            setup.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("fixtures/conflict-read")));
+            setup.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("fixtures/conflict-read"), new ProviderId("openspec")));
         }
         return database;
     }

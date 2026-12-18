@@ -2,6 +2,7 @@ package com.morpheus.architecture;
 
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SnapshotConflictException;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -56,7 +57,7 @@ class SpecificationKnowledgeStoreContractTest {
     private void verifyProjectAndSnapshotContract(SpecificationKnowledgeStore store) {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         SourceLocator root = new SourceLocator("file", "workspace");
-        ProjectStoreEntry project = new ProjectStoreEntry(projectId, root);
+        ProjectStoreEntry project = new ProjectStoreEntry(projectId, root, new ProviderId("openspec"));
         store.putProject(project);
         store.putProject(project);
         assertEquals(project, store.findProject(projectId).orElseThrow());
@@ -144,20 +145,20 @@ class SpecificationKnowledgeStoreContractTest {
     private void verifyIdentityAndRootCollisions(SpecificationKnowledgeStore store) {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         SourceLocator root = new SourceLocator("file", "workspace-a");
-        ProjectStoreEntry originalProject = new ProjectStoreEntry(projectId, root);
+        ProjectStoreEntry originalProject = new ProjectStoreEntry(projectId, root, new ProviderId("openspec"));
         store.putProject(originalProject);
 
         assertThrows(
                 KnowledgeStoreException.class,
                 () -> store.putProject(new ProjectStoreEntry(
                         projectId,
-                        new SourceLocator("file", "workspace-b"))));
+                        new SourceLocator("file", "workspace-b"), new ProviderId("openspec"))));
 
         assertThrows(
                 KnowledgeStoreException.class,
                 () -> store.putProject(new ProjectStoreEntry(
                         ProjectSpecificationId.generate(),
-                        root)));
+                        root, new ProviderId("openspec"))));
 
         KnowledgeSnapshotMetadata originalSnapshot = readySnapshot(
                 projectId,

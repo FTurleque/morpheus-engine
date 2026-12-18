@@ -25,7 +25,7 @@ class MorpheusQueryApiContractTest {
     @Test
     void executesProviderNeutralQueryAndRejectsUnknownRequestProperties() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("morpheus.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("morpheus.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ProjectSpecificationId project = ProjectSpecificationId.generate();
             URI endpoint = URI.create(server.baseUri() + "/queries/execute");
 
@@ -62,7 +62,7 @@ class MorpheusQueryApiContractTest {
     @Test
     void savedViewUpdateUsesCasAndVersionsRemainReadable() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("saved.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("saved.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ProjectSpecificationId project = ProjectSpecificationId.generate();
             URI root = URI.create(server.baseUri() + "/saved-views");
             HttpResponse<String> created = postJson(root, """
@@ -105,7 +105,7 @@ class MorpheusQueryApiContractTest {
     @Test
     void csvExportUsesRawMediaTypeAndDoesNotMutateSavedView() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("export.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("export.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ProjectSpecificationId project = ProjectSpecificationId.generate();
             URI root = URI.create(server.baseUri() + "/saved-views");
             HttpResponse<String> created = postJson(root, """
@@ -138,7 +138,7 @@ class MorpheusQueryApiContractTest {
     @Test
     void anExportRequestCarriesNoPageAndOneThatDoesIsRefused() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("export-page.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("export-page.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ProjectSpecificationId project = ProjectSpecificationId.generate();
             URI endpoint = URI.create(server.baseUri() + "/exports");
             String template = """

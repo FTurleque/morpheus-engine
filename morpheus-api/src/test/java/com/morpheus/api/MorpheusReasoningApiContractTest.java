@@ -21,7 +21,7 @@ class MorpheusReasoningApiContractTest {
     @Test
     void listsAdaptersWithoutActivatingThem() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("adapters.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("adapters.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             HttpResponse<String> response = get(URI.create(server.baseUri() + "/reasoning/adapters"));
 
             assertEquals(200, response.statusCode(), response.body());
@@ -33,7 +33,7 @@ class MorpheusReasoningApiContractTest {
     @Test
     void factsOnlyRequestReturnsNoAssistedClaimsAndNoMutation() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("facts.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("facts.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             HttpResponse<String> response = postJson(
                     URI.create(server.baseUri() + "/reasoning/analyze"),
                     """
@@ -53,7 +53,7 @@ class MorpheusReasoningApiContractTest {
     @Test
     void explicitAdapterProducesEvidenceBackedSeparatedClaims() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("assisted.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("assisted.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             HttpResponse<String> response = postJson(
                     URI.create(server.baseUri() + "/reasoning/analyze"),
                     """
@@ -75,7 +75,7 @@ class MorpheusReasoningApiContractTest {
     @Test
     void rejectsUnknownPropertiesUnknownAdaptersAndNullValuesExplicitly() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("invalid.db"), "127.0.0.1", 0)) {
+                temporaryDirectory.resolve("invalid.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             URI uri = URI.create(server.baseUri() + "/reasoning/analyze");
             HttpResponse<String> unknownProperty = postJson(uri,
                     "{\"question\":\"Q\",\"script\":\"return true\"}");

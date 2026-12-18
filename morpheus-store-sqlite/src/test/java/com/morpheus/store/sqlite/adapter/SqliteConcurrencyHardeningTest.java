@@ -4,6 +4,7 @@ import com.morpheus.application.snapshot.SnapshotLifecycleService;
 import com.morpheus.application.operability.OperationalEventCode;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -53,7 +54,7 @@ class SqliteConcurrencyHardeningTest {
 
             ProjectStoreEntry project = new ProjectStoreEntry(
                     ProjectSpecificationId.generate(),
-                    SourceLocator.file("m19/locked-project"));
+                    SourceLocator.file("m19/locked-project"), new ProviderId("openspec"));
             long started = System.nanoTime();
             KnowledgeStoreException failure = assertThrows(KnowledgeStoreException.class, () -> contender.putProject(project));
             Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
@@ -83,7 +84,7 @@ class SqliteConcurrencyHardeningTest {
         KnowledgeSnapshotId secondCandidateId;
 
         try (SqliteSpecificationKnowledgeStore setup = new SqliteSpecificationKnowledgeStore(database)) {
-            setup.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/concurrent-project")));
+            setup.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/concurrent-project"), new ProviderId("openspec")));
             SnapshotLifecycleService lifecycle = new SnapshotLifecycleService(setup);
             KnowledgeSnapshotMetadata initial = readyCandidate(setup, projectId, Optional.empty(), "initial", 0);
             KnowledgeSnapshotMetadata active = lifecycle.activate(initial.id());

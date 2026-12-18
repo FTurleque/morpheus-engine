@@ -31,7 +31,7 @@ class MorpheusRequirementSearchBoundIntegrationTest {
 
     @Test
     void aSearchBeyondTheBoundIsRefusedWith400AndNamesTheBound() {
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(tempDirectory.resolve("morpheus.db"), "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(tempDirectory.resolve("morpheus.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String route = publishedRequirementsRoute(server);
 
             String atTheBound = terms(RequirementSearchQuery.MAX_TERMS);
@@ -52,7 +52,7 @@ class MorpheusRequirementSearchBoundIntegrationTest {
 
     @Test
     void aTermRepeatedManyTimesCountsOnceAndAnswersLikeTheTermAlone() {
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(tempDirectory.resolve("morpheus.db"), "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(tempDirectory.resolve("morpheus.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String route = publishedRequirementsRoute(server);
 
             ApiTestSupport.Response single = http.get(server, route + "session");

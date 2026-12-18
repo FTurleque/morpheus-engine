@@ -42,7 +42,7 @@ class RequirementQueryMetadataRetentionTest {
         EvidenceId evidenceId = EvidenceId.generate();
         MemorySpecificationKnowledgeStore store = new MemorySpecificationKnowledgeStore();
 
-        store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-query-metadata")));
+        store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-query-metadata"), new ProviderId("openspec")));
         store.putSpecificationVersion(new SpecificationVersion(
                 versionId,
                 projectId,

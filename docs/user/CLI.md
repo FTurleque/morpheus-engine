@@ -75,7 +75,10 @@ morpheus --json projects list
 morpheus projects add --workspace /path/to/project
 ```
 
-L’enregistrement ne publie pas encore de snapshot.
+L’enregistrement ne publie pas encore de snapshot. Il choisit le provider qui supporte le répertoire (priorité la plus
+haute) et le nomme dans sa sortie (`provider=`, avec `otherProviders=` pour les autres) ; un répertoire qu’aucun
+provider embarqué ne supporte est refusé (`NO_PROVIDER_FOUND`) et rien n’est enregistré. `projects list` rend le
+provider de chaque projet.
 
 ## 6. Synchronisation publiée
 

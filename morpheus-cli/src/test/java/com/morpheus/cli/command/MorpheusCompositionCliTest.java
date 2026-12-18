@@ -4,6 +4,7 @@ import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.cli.MorpheusMain;
 import com.morpheus.cli.RepositoryRoot;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -125,7 +126,7 @@ class MorpheusCompositionCliTest {
         try (CliRuntime runtime = CliRuntime.recovering(layout.databasePath(), OperationalRecorder.noop())) {
             runtime.snapshots().putProject(new ProjectStoreEntry(
                     projectId,
-                    SourceLocator.file(workspace.toAbsolutePath().normalize().toString())));
+                    SourceLocator.file(workspace.toAbsolutePath().normalize().toString()), new ProviderId("openspec")));
         }
     }
 

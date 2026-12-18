@@ -8,7 +8,7 @@ Spec de référence : [`openspec/specs/sqlite-index-coverage/spec.md`](../../../
 La spec fixe quels index le schéma migré peut contenir, quelles lectures du store doivent être servies par un index
 dans l'ordre qu'elles rendent, et comment le build le prouve.
 
-- **Acteurs** : les migrations `V001` à `V027` de `morpheus-store-sqlite`, les stores `SqliteVersionedRequirementStore`
+- **Acteurs** : les migrations `V001` à `V028` de `morpheus-store-sqlite`, les stores `SqliteVersionedRequirementStore`
   et `SqliteSavedViewStore`, deux gardes de plan de requête.
 - **Inclus** : l'interdit d'un index qui répète les colonnes de tête d'un autre, la conservation du comportement après
   retrait, les lectures des exigences CURRENT et des vues enregistrées d'une portée, la garde de plan, le retrait de

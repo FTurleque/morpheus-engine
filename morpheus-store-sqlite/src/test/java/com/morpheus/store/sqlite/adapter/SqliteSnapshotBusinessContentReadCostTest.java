@@ -203,7 +203,7 @@ class SqliteSnapshotBusinessContentReadCostTest {
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var versions = new SqliteVersionedRequirementStore(database);
              var store = new SqliteSnapshotBusinessContentStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
             snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                     content.snapshotId(), projectId, Optional.empty(), KnowledgeSnapshotState.READY,
                     Optional.of("revision-" + content.changes().size()), T0));

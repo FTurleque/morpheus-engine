@@ -29,7 +29,7 @@ class MorpheusChangeQueryApiServiceContractTest {
     void preservesChangeReadsSubresourcesContextValidationAndCompatibilityPagination() throws Exception {
         Path database = tempDirectory.resolve("change-query-service.db");
         Path fixture = RepositoryRoot.fixture("openspec-basic");
-        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty());
+        MorpheusProjectRegistryApiService registry = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
         String projectId = ((Map<?, ?>) registry.registerProject(fixture.toString()).project()).get("projectId").toString();
         MorpheusChangeQueryApiService service = new MorpheusChangeQueryApiService(database, OperationalRecorder.noop());
 
@@ -44,7 +44,7 @@ class MorpheusChangeQueryApiServiceContractTest {
                 () -> service.listChanges(missingProjectId, PageRequest.first(1)));
         assertEquals(404, missingProject.status());
 
-        new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty()).sync(projectId, Optional.of("changes-r1"));
+        new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog()).sync(projectId, Optional.of("changes-r1"));
 
         Map<?, ?> changes = (Map<?, ?>) service.listChanges(projectId, PageRequest.first(1));
         assertEquals(1, changes.get("totalMatches"));
@@ -102,7 +102,7 @@ class MorpheusChangeQueryApiServiceContractTest {
                 () -> service.changeContext(projectId, missingChangeId, 1));
         assertEquals(404, missingContext.status());
 
-        Path unsyncedWorkspace = Files.createDirectory(tempDirectory.resolve("unsynced-workspace"));
+        Path unsyncedWorkspace = ApiTestProviders.openSpecWorkspace(Files.createDirectory(tempDirectory.resolve("unsynced-workspace")));
         String unsyncedProjectId = ((Map<?, ?>) registry.registerProject(unsyncedWorkspace.toString()).project())
                 .get("projectId").toString();
         ApiFailure unsyncedDetail = assertThrows(

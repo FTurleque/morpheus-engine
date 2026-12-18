@@ -2,6 +2,7 @@ package com.morpheus.application.operability;
 
 import com.morpheus.application.store.InMemorySnapshotStores;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 import org.junit.jupiter.api.Test;
@@ -66,8 +67,8 @@ class LocalOperabilityServiceTest {
     @Test
     void aStoreBackedServiceCountsTheProjectsOfTheStore() {
         InMemorySnapshotStores store = new InMemorySnapshotStores();
-        store.putProject(new ProjectStoreEntry(ProjectSpecificationId.generate(), SourceLocator.file("one")));
-        store.putProject(new ProjectStoreEntry(ProjectSpecificationId.generate(), SourceLocator.file("two")));
+        store.putProject(new ProjectStoreEntry(ProjectSpecificationId.generate(), SourceLocator.file("one"), new ProviderId("openspec")));
+        store.putProject(new ProjectStoreEntry(ProjectSpecificationId.generate(), SourceLocator.file("two"), new ProviderId("openspec")));
         LocalOperabilityService service = new LocalOperabilityService(store, metrics, events::add);
 
         service.readiness();

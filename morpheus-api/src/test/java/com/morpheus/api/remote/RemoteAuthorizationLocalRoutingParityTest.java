@@ -1,5 +1,6 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.local.MorpheusHttpServer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -75,7 +76,7 @@ class RemoteAuthorizationLocalRoutingParityTest {
     void thePolicyAndTheLocalServerSelectTheSameRouteForEveryEncodingOfAPath() throws Exception {
         List<String> disagreements = new ArrayList<>();
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("parity.db"), "127.0.0.1", 0);
+                temporaryDirectory.resolve("parity.db"), "127.0.0.1", 0, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newHttpClient()) {
             URI base = URI.create(server.baseUri().toString());
             for (String path : PATHS) {

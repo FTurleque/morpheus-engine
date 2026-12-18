@@ -1,5 +1,6 @@
 package com.morpheus.api.local;
 
+import com.morpheus.api.ApiTestProviders;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -64,7 +65,7 @@ class LoopbackHostPolicyTest {
 
         IllegalArgumentException failure = assertThrows(
                 IllegalArgumentException.class,
-                () -> MorpheusHttpServer.start(database, "0.0.0.0", 0));
+                () -> MorpheusHttpServer.start(database, "0.0.0.0", 0, ApiTestProviders.catalog()));
         assertEquals("non-loopback API bind requires explicit remote mode with TLS and authentication",
                 failure.getMessage());
         assertFalse(Files.exists(database));

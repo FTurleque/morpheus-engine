@@ -179,11 +179,7 @@ public final class SqliteChangeLifecycleMutationStore implements ChangeLifecycle
 
                 ChangeLifecycleMutationAuditRecord audit = audit(attempt, current, next);
                 insertAudit(audit);
-                return new ChangeLifecycleMutationPersistenceResult(
-                        ChangeLifecycleMutationPersistenceState.APPLIED,
-                        Optional.of(next),
-                        Optional.of(audit),
-                        "Lifecycle mutation applied");
+                return ChangeLifecycleMutationPersistenceResult.applied(next, audit);
             });
         } catch (KnowledgeStoreException failure) {
             if (failure.getCause() instanceof SQLException exception && failure.getSuppressed().length == 0) {
@@ -407,11 +403,7 @@ public final class SqliteChangeLifecycleMutationStore implements ChangeLifecycle
         if (!existing.commandFingerprint().equals(attempt.commandFingerprint())) {
             return conflict(readCurrentQuietly(attempt), "Idempotency key already belongs to a different command");
         }
-        return new ChangeLifecycleMutationPersistenceResult(
-                ChangeLifecycleMutationPersistenceState.ALREADY_APPLIED,
-                Optional.of(stateFrom(existing)),
-                Optional.of(existing),
-                "Idempotent lifecycle mutation was already applied");
+        return ChangeLifecycleMutationPersistenceResult.alreadyApplied(stateFrom(existing), existing);
     }
 
     private ChangeLifecycleMutationPersistenceResult collisionResult(

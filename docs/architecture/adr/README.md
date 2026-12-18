@@ -147,6 +147,7 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0175](DATA-0175-detection-de-changement-des-sources-sans-watcher.md) | Détecter les changements de source par inventaire SHA-256, reconstruire en entier en cas de doute | **Proposée** |
 | [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) | Historique publié : lecture et comparaison, la baseline ne change que par publication complète et activation | **Proposée** |
 | [ADR-0177](ARCH-0177-le-runtime-du-store-sqlite-ne-depend-de-son-adaptateur-que-par-des-aretes-listees.md) | Le runtime du store SQLite est public pour son adaptateur seulement, sa surface ne fait que rétrécir, et il ne dépend de l'adaptateur que par des arêtes listées | **Proposée** |
+| [ADR-0178](ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) | Un projet porte le provider avec lequel il est enregistré, et seul le câblage du processus construit un provider | **Proposée** |
 
 Les preuves de qualification de chaque jalon sont dans [`../../project/validation/`](../../project/validation/README.md).
 

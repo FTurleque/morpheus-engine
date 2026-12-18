@@ -13,6 +13,7 @@ import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecification;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -150,7 +151,7 @@ class ProjectSnapshotImportServiceFailureOrderingTest {
 
         @Override
         public Optional<ProjectStoreEntry> findProject(ProjectSpecificationId projectId) {
-            return Optional.empty();
+            return Optional.of(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         }
 
         @Override
@@ -216,7 +217,7 @@ class ProjectSnapshotImportServiceFailureOrderingTest {
 
         @Override
         public Optional<ProjectStoreEntry> findProject(ProjectSpecificationId projectId) {
-            return Optional.empty();
+            return Optional.of(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         }
 
         @Override

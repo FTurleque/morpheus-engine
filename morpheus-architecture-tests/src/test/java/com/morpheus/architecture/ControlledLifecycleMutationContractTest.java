@@ -13,8 +13,8 @@ import com.morpheus.application.lifecycle.mutation.ControlledChangeLifecycleMuta
 import com.morpheus.application.lifecycle.mutation.RegisteredProjectWriteCapabilityResolver;
 import com.morpheus.application.orchestration.ChangeTransitionEvaluationService;
 import com.morpheus.application.orchestration.ChangeTransitionEvaluationState;
-import com.morpheus.application.provider.ProviderSelectionPolicy;
-import com.morpheus.application.provider.SpecificationProviderRegistry;
+import com.morpheus.application.provider.PublishableProvider;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.SnapshotBusinessContent;
@@ -37,7 +37,9 @@ import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.version.SpecificationVersion;
 import com.morpheus.domain.version.SpecificationVersionId;
+import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
 import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
+import com.morpheus.provider.synthetic.SyntheticSpecificationContentReader;
 import com.morpheus.provider.synthetic.SyntheticSpecificationProvider;
 import com.morpheus.store.memory.MemoryChangeLifecycleMutationStore;
 import com.morpheus.store.memory.MemorySnapshotBusinessContentStore;
@@ -159,7 +161,7 @@ class ControlledLifecycleMutationContractTest {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         ChangeId changeId = ChangeId.generate();
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, new SourceLocator("file", tempDir.toString())));
+            snapshots.putProject(new ProjectStoreEntry(projectId, new SourceLocator("file", tempDir.toString()), new ProviderId("openspec")));
         }
 
         ChangeLifecycleMutationAttempt first = attempt(
@@ -209,7 +211,7 @@ class ControlledLifecycleMutationContractTest {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         ChangeId changeId = ChangeId.generate();
         MemorySpecificationKnowledgeStore projects = new MemorySpecificationKnowledgeStore();
-        projects.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-m17")));
+        projects.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-m17"), new ProviderId("openspec")));
         List<List<ChangeLifecycleMutationAuditRecord>> memoryPages =
                 pagesOfThree(new MemoryChangeLifecycleMutationStore(projects), projectId, changeId);
 
@@ -217,7 +219,7 @@ class ControlledLifecycleMutationContractTest {
         List<List<ChangeLifecycleMutationAuditRecord>> sqlitePages;
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var mutations = new SqliteChangeLifecycleMutationStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-m17")));
+            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-m17"), new ProviderId("openspec")));
             sqlitePages = pagesOfThree(mutations, projectId, changeId);
         }
 
@@ -277,12 +279,15 @@ class ControlledLifecycleMutationContractTest {
         Path synthetic = RepositoryRoot.fixture("synthetic-basic");
         ProjectSpecificationId syntheticProject = ProjectSpecificationId.generate();
         projects.putProject(new ProjectStoreEntry(
-                syntheticProject, new SourceLocator("file", synthetic.toAbsolutePath().toString())));
+                syntheticProject, new SourceLocator("file", synthetic.toAbsolutePath().toString()),
+                SyntheticSpecificationProvider.ID));
         var syntheticResolver = new RegisteredProjectWriteCapabilityResolver(
                 projects,
-                new SpecificationProviderRegistry(
-                        List.of(new SyntheticSpecificationProvider()),
-                        new ProviderSelectionPolicy()));
+                new PublishableProviderCatalog(List.of(new PublishableProvider(
+                        new SyntheticSpecificationProvider(),
+                        new SyntheticSpecificationContentReader(),
+                        List.of(),
+                        100))));
         var allowed = syntheticResolver.resolve(syntheticProject);
         assertTrue(allowed.writeAllowed());
         assertEquals(SyntheticSpecificationProvider.ID, allowed.providerId().orElseThrow());
@@ -290,12 +295,14 @@ class ControlledLifecycleMutationContractTest {
         Path openspec = RepositoryRoot.fixture("openspec-basic");
         ProjectSpecificationId openspecProject = ProjectSpecificationId.generate();
         projects.putProject(new ProjectStoreEntry(
-                openspecProject, new SourceLocator("file", openspec.toAbsolutePath().toString())));
+                openspecProject, new SourceLocator("file", openspec.toAbsolutePath().toString()), new ProviderId("openspec")));
         var openspecResolver = new RegisteredProjectWriteCapabilityResolver(
                 projects,
-                new SpecificationProviderRegistry(
-                        List.of(new OpenSpecSpecificationProvider()),
-                        new ProviderSelectionPolicy()));
+                new PublishableProviderCatalog(List.of(new PublishableProvider(
+                        new OpenSpecSpecificationProvider(),
+                        new OpenSpecSpecificationContentReader(),
+                        OpenSpecSpecificationProvider.SOURCE_DIRECTORIES,
+                        100))));
         var denied = openspecResolver.resolve(openspecProject);
         assertFalse(denied.writeAllowed());
         assertTrue(denied.reason().contains("WRITE_CHANGE"));
@@ -329,7 +336,7 @@ class ControlledLifecycleMutationContractTest {
         MemorySpecificationKnowledgeStore core = new MemorySpecificationKnowledgeStore();
         MemorySnapshotBusinessContentStore content = new MemorySnapshotBusinessContentStore(core, core);
         MemoryTraceabilityStore traceability = new MemoryTraceabilityStore(core);
-        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-m17")));
+        core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-m17"), new ProviderId("openspec")));
         core.putSpecificationVersion(new SpecificationVersion(
                 versionId, projectId, Optional.of(1L), Optional.of("m17-provider"),
                 Optional.of("revision-m17"), T0, Optional.empty()));

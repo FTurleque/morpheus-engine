@@ -16,6 +16,7 @@ import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.application.traceability.DeterministicTraceabilityDerivationService;
 import com.morpheus.domain.diagnostic.Diagnostic;
 import com.morpheus.domain.diagnostic.DiagnosticSeverity;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -27,6 +28,7 @@ import com.morpheus.domain.version.SpecificationVersion;
 import com.morpheus.domain.version.SpecificationVersionId;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -69,7 +71,7 @@ public final class ProjectSnapshotImportService {
         sourceRevision = normalize(sourceRevision);
         Objects.requireNonNull(publishedAt, "publishedAt");
 
-        snapshotStore.putProject(new ProjectStoreEntry(content.project().id(), content.project().rootLocator()));
+        ensureRegistered(content);
 
         Optional<KnowledgeSnapshotMetadata> previousSnapshot = snapshotStore.activeSnapshot(content.project().id());
         Optional<SpecificationVersion> previousVersion = previousSnapshot.flatMap(snapshot ->
@@ -146,6 +148,28 @@ public final class ProjectSnapshotImportService {
             markCandidateFailed(candidate.id(), failure);
             throw failure;
         }
+    }
+
+    /**
+     * A project that is registered keeps its entry and its provider: only its identity and root are checked. A project
+     * that is not registered, which only a direct publication produces, is entered with the provider its content
+     * names, the first by identifier when several do, and a content that names none is refused.
+     */
+    private void ensureRegistered(NormalizedProjectContent content) {
+        var project = content.project();
+        Optional<ProjectStoreEntry> registered = snapshotStore.findProject(project.id());
+        if (registered.isPresent()) {
+            if (!registered.get().rootLocator().equals(project.rootLocator())) {
+                throw new KnowledgeStoreException("project identity collision: " + project.id());
+            }
+            return;
+        }
+        ProviderId provider = content.specifications().stream()
+                .map(specification -> specification.provenance().providerId())
+                .min(Comparator.naturalOrder())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "a project that is not registered needs a specification to name its provider: " + project.id()));
+        snapshotStore.putProject(new ProjectStoreEntry(project.id(), project.rootLocator(), provider));
     }
 
     private SnapshotValidationResult validation(List<Diagnostic> diagnostics) {

@@ -36,7 +36,7 @@ class MorpheusAugmentedContextApiContractTest {
         Path database = tempDirectory.resolve("m13-api.db");
         Path fixture = RepositoryRoot.fixture("openspec-basic");
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response nexusStatus = http.get(server, "/integrations/nexus/status");
             assertEquals(200, nexusStatus.status(), nexusStatus.body());
             assertTrue(nexusStatus.body().contains("\"system\":\"NEXUS\""), nexusStatus.body());
@@ -136,7 +136,8 @@ class MorpheusAugmentedContextApiContractTest {
                 0,
                 new ExternalReferenceResolverRegistry(List.of()),
                 minosDisabled,
-                provider)) {
+                provider,
+                ApiTestProviders.catalog())) {
             String registrationBody = "{\"workspace\":" + http.jsonString(fixture.toString()) + "}";
             String projectId = http.field(http.postJson(server, "/projects", registrationBody).body(), "projectId");
             http.post(server, "/projects/" + projectId + "/sync");
@@ -178,7 +179,7 @@ class MorpheusAugmentedContextApiContractTest {
             try (MorpheusHttpServer server = MorpheusHttpServer.start(
                     database, "127.0.0.1", 0, new ExternalReferenceResolverRegistry(List.of()),
                     () -> new ExternalIntegrationStatus("MINOS", "DISABLED", false, "MINOS disabled", Map.of()),
-                    launchedNexus(available))) {
+                    launchedNexus(available), ApiTestProviders.catalog())) {
                 String projectId = http.field(http.postJson(server, "/projects",
                         "{\"workspace\":" + http.jsonString(RepositoryRoot.fixture("openspec-basic").toString()) + "}").body(),
                         "projectId");

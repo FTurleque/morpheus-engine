@@ -1,5 +1,6 @@
 package com.morpheus.cli;
 
+import com.morpheus.cli.launch.PackagedProviders;
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRuntime;
@@ -55,7 +56,7 @@ class SyncReceiptSaysWhatRanOnEverySurfaceTest {
         assertTrue(cliChanged.contains("mode=FULL_REBUILD"), cliChanged);
 
         touchASpecification(workspace, "second edit");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, PackagedProviders.catalog())) {
             String httpChanged = post(server, "/api/v1/projects/" + projectId + "/sync");
             assertTrue(httpChanged.contains("\"published\":true"), httpChanged);
             assertTrue(httpChanged.contains("\"mode\":\"FULL_REBUILD\""), httpChanged);

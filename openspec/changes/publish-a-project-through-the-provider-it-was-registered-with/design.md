@@ -1,7 +1,8 @@
 # Conception : publier un projet par le provider avec lequel il est inscrit (AUD-ARC-25)
 
-Étiquettes : [EXISTANT VÉRIFIÉ], [DÉCISION], [PROPOSITION], [QUESTION]. Toutes les décisions structurantes de ce
-document attendent le mainteneur : aucune n'est tranchée ici, et aucun ADR n'est déclaré accepté.
+Étiquettes : [EXISTANT VÉRIFIÉ], [DÉCISION]. Le mainteneur a répondu aux six questions de proposal.md, toutes par
+l'option recommandée : elles sont les décisions D1, D2, D3, D6 et D8, et les décisions D4, D5 et D7 en découlent.
+L'ADR qui porte la décision est écrit au statut `Proposée` ; son acceptation reste au mainteneur.
 
 ## Contexte
 
@@ -16,8 +17,8 @@ Motivation : voir proposal.md, section Why. État vérifié sur `1a539c22` :
   `projects` (`V001__foundation.sql`) porte `id`, `root_scheme`, `root_value`, avec l'index unique `uq_projects_root`
   (`V002__project_root_uniqueness.sql`).
 - [EXISTANT VÉRIFIÉ] L'inscription est écrite deux fois — `MorpheusProjectCli` (`add`) et
-  `MorpheusProjectRegistryApiService` — et `LocalProjectRegistry` (`com.morpheus.application.project` (ancien nom)) l'écrit une
-  troisième fois sans qu'aucune classe de production ne l'appelle.
+  `MorpheusProjectRegistryApiService`. Une troisième copie, `LocalProjectRegistry`
+  (`com.morpheus.application.project` (ancien nom)), n'existe plus : le sprint 8 l'a supprimée comme code mort (AUD-QUA-27).
 - [EXISTANT VÉRIFIÉ] `ProjectSnapshotImportService.publishFull` appelle `putProject` avec une entrée construite depuis
   le contenu lu ; `putProject` refuse une entrée différente de celle stockée (`project identity collision`).
 - [EXISTANT VÉRIFIÉ] `SpecificationProviderRegistry` (`com.morpheus.application.provider`) existe et ne tient que des
@@ -157,7 +158,7 @@ sequenceDiagram
     T->>C: find(providerId)
     alt provider non empaqueté
         C-->>T: absent
-        T-->>T: refus nommé, état de synchronisation en échec, rien publié
+        T-->>T: refus nommé avant toute lecture, rien publié
     else provider empaqueté
         T->>T: inventaire sous sourceDirectories du provider
         T->>I: read(workspace) par le lecteur du provider
@@ -168,8 +169,11 @@ sequenceDiagram
 Exigences : `project-provider-binding` › Registration SHALL refuse a workspace that no packaged provider supports,
 › Registration SHALL report the provider it retains among several supporting ones ; `project-ingestion-port` › A publication SHALL
 read a project through the reader of its registered provider, › A sync SHALL scan the directories its registered
-provider states. Le refus d'un provider non empaqueté passe par le chemin d'échec existant de la synchronisation
-(`IncrementalSyncService.fail`), sans nouveau code de sortie.
+provider states. Le refus d'un provider non empaqueté est un échec d'état (HTTP `409`, CLI `STATE_ERROR`), sans nouveau
+code de sortie. Il tombe avant l'inventaire : le design le voulait enregistré par `IncrementalSyncService.fail`, qui
+exige un plan, donc l'inventaire scanné sous les répertoires du provider, que le catalogue ne donne pas pour un provider
+absent. Le refus est nommé et ne publie rien ; l'état de synchronisation ne l'enregistre pas (écart décidé, voir le
+tableau des écarts).
 
 ## États et transitions
 
@@ -232,7 +236,7 @@ gagnante, comme aujourd'hui ; aucune ne réécrit le provider de l'autre (D4).
 
 Refus nommés : `NO_PROVIDER_FOUND`, `MULTIPLE_PROVIDER_MATCHES` à priorité égale (codes existants de `DiagnosticCode`),
 et le refus d'un
-provider non empaqueté à la synchronisation. Aucun repli : un projet dont le provider manque n'est jamais lu par un
+provider non empaqueté à la synchronisation et à l'analyse d'un changement. Aucun repli : un projet dont le provider manque n'est jamais lu par un
 autre.
 
 ## Observabilité
@@ -258,59 +262,68 @@ qu'aujourd'hui côté écriture (un provider au lieu de tous). Aucun budget M19 
 ## Décisions
 
 ### D1 : neutralité de la publication, ou OpenSpec seul
-- **Nature** : [QUESTION] (Q1)
+- **Nature** : [DÉCISION] (Q1, répondue : option A)
 - **Exigences servies** : toutes celles de ce changement.
 - **Options** : A — un projet porte son provider et la publication le résout par un catalogue unique ; B — OpenSpec
   seul pour la publication, écrit dans un ADR qui remplace ADR-0169, avec une règle exécutable qui le tient ; C — statu
   quo, laissé contraire à ADR-0169 et à ARCH-0135.
-- **[PROPOSITION]** A : c'est la promesse écrite d'ADR-0169 et d'ARCH-0135, et le provider Structured Markdown est déjà
-  empaqueté par la CLI et lu par `composition sync`.
+- **Choix** : A. Un projet porte son provider et la publication le résout par un catalogue unique, câblé dans les deux
+  serveurs (HTTP et MCP) par les seules racines de composition qu'ADR-0162 nomme déjà : aucune classe de plus ne
+  construit un store ou un provider concret. C'est la promesse écrite d'ADR-0169 et d'ARCH-0135, et le provider
+  Structured Markdown est déjà empaqueté par la CLI et lu par `composition sync`.
 - **Compromis** : une migration, une rupture d'inscription, un catalogue à câbler dans deux serveurs.
 - **ADR** : ADR à proposer — voir D8.
 
 ### D2 : le provider sur l'entrée persistée du projet
-- **Nature** : [QUESTION] (Q2)
+- **Nature** : [DÉCISION] (Q2, répondue : `ProjectStoreEntry`)
 - **Exigences servies** : `project-provider-binding` › A registered project SHALL keep the provider it was registered
   with.
-- **[PROPOSITION]** `ProjectStoreEntry.providerId` : c'est l'entrée que l'inscription crée et que les transports lisent.
+- **Choix** : `ProjectStoreEntry.providerId` : c'est l'entrée que l'inscription crée et que les transports lisent.
 - **Alternatives écartées** : `ProjectSpecification` (domaine) — il est produit par chaque lecteur (cinq sites, dont le
   plugin de référence et le SDK), ce qui toucherait l'API publiée aux auteurs de plugins pour une donnée que seul le
   registre connaît.
 - **ADR** : couvert par D8.
 
 ### D3 : les projets existants reçoivent `openspec`
-- **Nature** : [QUESTION] (Q4)
+- **Nature** : [DÉCISION] (Q4, répondue : `openspec`, et Q5 : la migration entre dans 1.2.2)
 - **Exigences servies** : `project-provider-binding` › A project registered before its provider was recorded SHALL
   read back with the OpenSpec provider.
-- **[PROPOSITION]** Défaut `openspec` à la migration : toute synchronisation et toute analyse antérieures lisaient
-  OpenSpec, donc le comportement de chaque projet existant est préservé, échec compris.
+- **Choix** : défaut `openspec` à la migration (`V028__project_provider.sql`, `provider_id TEXT NOT NULL DEFAULT
+  'openspec'`) : toute synchronisation et toute analyse antérieures lisaient OpenSpec, donc le comportement de chaque
+  projet existant est préservé, échec compris. 1.2.2 étant ouverte et non publiée (le schéma est déjà au-dessus du
+  dernier niveau publié), la migration y entre : guide `docs/user/UPGRADE_1_2_2.md`, aucune version de produit ouverte,
+  `released-schema-levels.properties` inchangé.
 - **Alternatives écartées** : sonder à la migration (une migration SQL ne lit pas le workspace, et un workspace peut
   avoir disparu) ; valeur absente résolue au premier usage (un troisième état qu'aucun consommateur ne doit lire comme
   `openspec` en silence).
 - **ADR** : couvert par D8.
 
 ### D4 : le provider d'un projet ne change pas après l'inscription
-- **Nature** : [PROPOSITION]
+- **Nature** : [DÉCISION]
 - **Exigences servies** : `project-provider-binding` › A registered project SHALL keep the provider it was registered
   with.
 - **Choix** : `ProjectSnapshotImportService` ne reconstruit plus l'entrée depuis le contenu pour un projet inscrit ; il
-  vérifie l'identité et la racine, et n'insère une entrée (avec le provider du lecteur) que pour un projet absent, cas
-  des tests de publication directe. `putProject` compare l'identité et la racine, jamais le provider, pour une entrée
+  vérifie l'identité et la racine, et n'insère une entrée que pour un projet absent, cas des tests de publication
+  directe : son provider est le plus petit identifiant que nomme la provenance des spécifications du contenu, et un
+  contenu sans spécification est refusé (`IllegalArgumentException`). `putProject` compare l'identité et la racine, jamais le provider, pour une entrée
   existante.
 - **Alternatives écartées** : réécrire le provider à chaque publication (un `composition sync` le ferait varier).
 - **ADR** : non concerné.
 
 ### D5 : un catalogue des providers publiables, construit par le câblage du processus
-- **Nature** : [PROPOSITION]
+- **Nature** : [DÉCISION]
 - **Exigences servies** : `project-ingestion-port` › A publication SHALL read a project through the reader of its
   registered provider, › A sync SHALL scan the directories its registered provider states, › No transport class SHALL
   construct a specification provider.
-- **Choix** : `PublishableProviderCatalog` (à créer) associe à chaque `ProviderId` son `SpecificationProvider`, son
-  `SpecificationContentReader`, ses répertoires sources, déclarés par une constante du module du provider
-  (`StructuredMarkdownSpecificationProvider.SOURCE_DIRECTORIES` à créer, à côté de celle d'OpenSpec), et sa priorité,
-  celle que `MorpheusCompositionCli` écrit aujourd'hui (100 pour OpenSpec, 50 pour Markdown). `MorpheusMain` le
-  construit et le remet aux commandes et aux serveurs. `composition sync` en tire ses providers et leurs priorités,
-  inchangées.
+- **Choix** : `PublishableProviderCatalog` associe à chaque `ProviderId` un `PublishableProvider` : son
+  `SpecificationProvider`, son `SpecificationContentReader`, ses répertoires sources, déclarés par une constante du
+  module du provider (`StructuredMarkdownSpecificationProvider.SOURCE_DIRECTORIES`, créée à côté de celle d'OpenSpec),
+  et sa priorité, celle que `MorpheusCompositionCli` écrivait (100 pour OpenSpec, 50 pour Structured Markdown). Le
+  câblage du processus (`com.morpheus.cli.launch.PackagedProviders`, appelé depuis `MorpheusMain`) le construit et le
+  remet aux commandes et aux serveurs ; c'est la seule classe d'un transport qui construit un provider, et
+  `TransportsReadAProjectThroughTheProviderPortTest` le tient. `composition sync` en tire ses providers et leurs
+  priorités, inchangées. L'identifiant réel du provider Markdown est `structured-markdown` : les textes de ce changement
+  qui disaient `markdown` le désignent.
 - **Alternatives écartées** : étendre `SpecificationProvider` d'une méthode de répertoires (port publié aux auteurs de
   plugins pour un besoin de l'hôte) ; construire le catalogue dans `ApiRuntime` (l'adaptateur HTTP dépendrait de
   `morpheus-provider-markdown` et resterait une racine de plus).
@@ -318,26 +331,33 @@ qu'aujourd'hui côté écriture (un provider au lieu de tous). Aucun budget M19 
 - **ADR** : couvert par D8.
 
 ### D6 : une seule inscription, qui refuse l'absence et rapporte son choix
-- **Nature** : [QUESTION] (Q3)
+- **Nature** : [DÉCISION] (Q3, répondue : option A)
 - **Exigences servies** : `project-provider-binding` › Registration SHALL refuse a workspace that no packaged provider
   supports, › Registration SHALL report the provider it retains among several supporting ones.
-- **Constat qui oriente la question** : la fixture `experiments/m0/fixtures/openspec-basic` porte à la fois `openspec/`
+- **Constat qui oriente la décision** : la fixture `experiments/m0/fixtures/openspec-basic` porte à la fois `openspec/`
   et `morpheus/specification.md` ; les deux providers la supportent. Un refus de l'ambiguïté casserait toute inscription
   de cette fixture, et celle de tout dépôt réel qui ferait de même.
 - **Options** : A — retenir la priorité la plus haute déclarée par le catalogue (OpenSpec, provider de référence
   d'ADR-0169), rapporter le choix et les autres candidats, refuser seulement à priorité égale ; B — refuser toute
   ambiguïté et exiger une sélection explicite (`--provider`, champ `provider`) ; C — A, plus une sélection explicite
   facultative qui l'emporte sur la priorité.
-- **[PROPOSITION]** A dans ce changement : il garde à chaque workspace existant le provider qui le lit aujourd'hui, et
-  le choix n'est pas silencieux puisque la réponse le nomme. La sélection explicite (C) se décide à part : elle ajoute
-  une surface publique (manifeste, OpenAPI, exigence) qu'aucun cas constaté n'exige.
-- **Choix commun aux options** : `LocalProjectRegistry` devient la seule inscription, appelée par la CLI et par HTTP.
-  `ProviderSelectionPolicy` n'est pas réutilisée telle quelle : à égalité elle choisit `markdown` avant `openspec` par
-  l'ordre des identifiants, avec un simple avertissement.
+- **Choix** : A dans ce changement : il garde à chaque workspace existant le provider qui le lit aujourd'hui, et le
+  choix n'est pas silencieux puisque la réponse le nomme (`provider`, `otherProviders`). Aucune sélection explicite :
+  elle ajouterait une surface publique (manifeste, option, champ de requête) qu'aucun cas constaté n'exige.
+- **Une seule inscription** : le design écrivait « `LocalProjectRegistry` devient la seule inscription ». Cette classe a
+  été supprimée par le sprint 8 comme code mort, et ne ressuscite pas. L'inscription réelle vivait dans deux copies,
+  `MorpheusProjectRegistryApiService` et `MorpheusProjectCli` (`add`) : elle devient `ProjectRegistration`
+  (`com.morpheus.application.provider`), une seule classe de l'application que la CLI et HTTP appellent. Elle cherche la
+  racine déjà enregistrée (rendue telle quelle, jamais refusée), sonde le catalogue, retient la plus haute priorité,
+  refuse l'absence (`NO_PROVIDER_FOUND`, qui joint les raisons de refus des providers qui ont reconnu des sources) et
+  l'égalité (`MULTIPLE_PROVIDER_MATCHES`), et ne persiste rien en cas de refus. HTTP rend le refus en `400`, la CLI en
+  `STATE_ERROR`.
+- **`ProviderSelectionPolicy`** n'est pas réutilisée : à égalité elle choisit `markdown` avant `openspec` par l'ordre
+  des identifiants, avec un simple avertissement.
 - **ADR** : couvert par D8.
 
 ### D7 : `WRITE_CHANGE` résolu par le seul provider inscrit
-- **Nature** : [PROPOSITION]
+- **Nature** : [DÉCISION]
 - **Exigences servies** : `project-provider-binding` › The write capability of a project SHALL be resolved from its
   registered provider.
 - **Choix** : `RegisteredProjectWriteCapabilityResolver` lit le provider de l'entrée et ne sonde que lui ; le refus
@@ -348,8 +368,9 @@ qu'aujourd'hui côté écriture (un provider au lieu de tous). Aucun budget M19 
 - **ADR** : non concerné (BE-0083 garde la capacité distincte).
 
 ### D8 : la décision écrite
-- **Nature** : [QUESTION] (Q6)
-- **Choix proposé** : **ADR à proposer**, consolidé, qui remplace ARCH-0135 en y ajoutant : un projet inscrit porte son
+- **Nature** : [DÉCISION] (Q6, répondue : un ADR consolidé qui remplace ARCH-0135)
+- **Choix** : **ADR-0178**, au statut `Proposée` (`ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md`),
+  consolidé, qui remplace ARCH-0135 en y ajoutant : un projet inscrit porte son
   provider ; seul le câblage du processus construit un provider ; la règle exécutable de D5. ADR-0169 reste le choix du
   provider de référence.
 - **Alternatives** : remplacer ADR-0169 (il parle du format OpenSpec, pas de l'hôte) ; un ADR nouveau à côté d'ARCH-0135
@@ -363,7 +384,8 @@ qu'aujourd'hui côté écriture (un provider au lieu de tous). Aucun budget M19 
 |---|---|---|---|
 | L'audit compte cinq classes et six sites ; l'arbre en porte six et sept | `AUD-ARC-25` (preuve) | `MorpheusCompositionCli.java:86-103` | inclus (D5) |
 | Un sync nomme aussi les répertoires d'OpenSpec, que l'audit ne cite pas | `AUD-ARC-25` | `MorpheusProjectSyncApiService.java:58`, `MorpheusProjectCli.java:121` | inclus (D5) |
-| L'inscription est écrite trois fois, dont une jamais appelée | `MorpheusProjectCli` (`add`), `MorpheusProjectRegistryApiService` | `LocalProjectRegistry` | une seule inscription (D6) |
+| L'inscription est écrite deux fois ; la troisième copie, `LocalProjectRegistry`, a été supprimée par le sprint 8 | `MorpheusProjectCli` (`add`), `MorpheusProjectRegistryApiService` | `docs/project/audits/2026-11-17/sprints.md` (sprint 8, AUD-QUA-27) | une seule inscription, `ProjectRegistration`, sans ressusciter la classe supprimée (D6) |
+| Un provider non embarqué est refusé avant l'inventaire : l'état de synchronisation n'enregistre pas ce refus | tâche 4.2 et spec `project-ingestion-port` (« the sync state records the failure ») | `IncrementalSyncService.fail` exige un plan, donc l'inventaire | écart décidé : refus nommé, rien publié, état non écrit ; le scénario de la spec en est amendé |
 | `ProviderSelectionPolicy` choisit en silence à égalité (avertissement seulement) | `ProviderSelectionPolicy` | `.claude/rules/code-style.md` (pas de dégradation silencieuse) | non réutilisée à l'inscription (D6) ; la politique elle-même reste hors périmètre |
 | La neutralité promise n'est prouvée qu'au port | ADR-0169, ARCH-0135 | `ProviderAntiLockInTest` | preuve au transport à écrire (tâches 4.x) |
 | La fixture « OpenSpec » est aussi un workspace Structured Markdown | `experiments/m0/fixtures/openspec-basic/openspec/` | `experiments/m0/fixtures/openspec-basic/morpheus/specification.md` | oriente Q3 (D6) ; aucune fixture n'est modifiée |
@@ -372,14 +394,14 @@ qu'aujourd'hui côté écriture (un provider au lieu de tous). Aucun budget M19 
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| A registered project SHALL keep the provider it was registered with | A Structured Markdown workspace is registered ; The two stores agree ; The same root is registered again | `ProjectRegistrationPersistenceParityTest` (à écrire), cas de `MorpheusCliTest` et de `MorpheusProjectRegistryApiServiceContractTest` | à écrire |
-| Registration SHALL refuse a workspace that no packaged provider supports | A directory without any specification source | `LocalProjectRegistryTest` (refus et rien persisté, cas à écrire), cas CLI et `MorpheusProjectRegistryApiServiceContractTest` | à écrire |
-| Registration SHALL report the provider it retains among several supporting ones | A workspace with an OpenSpec tree and a Structured Markdown source ; Two supporting providers with the same declared priority | `LocalProjectRegistryTest` (cas à écrire), cas CLI sur `openspec-basic` | à écrire |
-| A project registered before its provider was recorded SHALL read back with the OpenSpec provider | A database written by the last released schema is upgraded | `ReleasedSchemaUpgradeTest` (cas étendu) | à écrire |
-| The write capability of a project SHALL be resolved from its registered provider | les deux scénarios | `RegisteredProjectWriteCapabilityResolverTest` | à écrire (cas ajoutés) |
-| A publication SHALL read a project through the reader of its registered provider | les quatre scénarios | `ProviderAntiLockInTest` (preuve au transport), `MorpheusApiProjectSyncIntegrationTest`, tests CLI | à écrire |
-| A sync SHALL scan the directories its registered provider states | les deux scénarios | tests CLI de `sync` sur la fixture Markdown | à écrire |
-| No transport class SHALL construct a specification provider | A command constructs a reader ; The process wiring builds the catalogue | `TransportsReadAProjectThroughTheProviderPortTest` (règle ajoutée, violation plantée) | à écrire |
+| A registered project SHALL keep the provider it was registered with | A Structured Markdown workspace is registered ; The two stores agree ; The same root is registered again | `ProjectRegistrationPersistenceParityTest`, `ProjectRegistrationTest`, `ProjectSnapshotImportContractTest`, cas de `MorpheusCliTest` et de `MorpheusProjectProviderBindingApiServiceContractTest` | écrite |
+| Registration SHALL refuse a workspace that no packaged provider supports | A directory without any specification source | `ProjectRegistrationTest` (refus et rien persisté), cas CLI et `MorpheusProjectProviderBindingApiServiceContractTest` | écrite |
+| Registration SHALL report the provider it retains among several supporting ones | A workspace with an OpenSpec tree and a Structured Markdown source ; Two supporting providers with the same declared priority | `ProjectRegistrationTest`, `MorpheusProjectProviderBindingApiServiceContractTest`, cas CLI sur `openspec-basic` | écrite |
+| A project registered before its provider was recorded SHALL read back with the OpenSpec provider | A database written by the last released schema is upgraded | `ReleasedSchemaUpgradeTest` (cas étendu) | écrite |
+| The write capability of a project SHALL be resolved from its registered provider | les deux scénarios | `RegisteredProjectWriteCapabilityResolverTest` | écrite |
+| A publication SHALL read a project through the reader of its registered provider | les quatre scénarios | `MorpheusProjectProviderBindingApiServiceContractTest` et `MorpheusCliTest` (preuve au transport : un projet Structured Markdown est enregistré puis synchronisé), `MorpheusApiProjectSyncIntegrationTest` ; `analyze-change` d'un projet Markdown : preuve manquante | écrite, une preuve manquante |
+| A sync SHALL scan the directories its registered provider states | les deux scénarios | `MorpheusCliTest#aStructuredMarkdownWorkspaceIsRegisteredAndSyncedThroughItsOwnProvider` (source modifiée rapportée) | écrite |
+| No transport class SHALL construct a specification provider | A command constructs a reader ; The process wiring builds the catalogue | `TransportsReadAProjectThroughTheProviderPortTest` (règle ajoutée, violation plantée) | écrite |
 
 ## Documentation durable et diagrammes à mettre à jour
 
@@ -387,10 +409,11 @@ qu'aujourd'hui côté écriture (un provider au lieu de tous). Aucun budget M19 
 - `docs/developer/specifications/project-provider-binding.md` (à créer, gabarit de
   `docs/developer/specifications/README.md`) et sa ligne d'index.
 - `docs/architecture/arc42/` : la vue des composants qui montre le câblage des providers (section 5 ou 8, à relire).
-- `docs/user/QUICKSTART.md` et le guide de mise à niveau de la version ouverte : inscription et migration.
-- L'ADR proposé (D8) et sa ligne d'index si le mainteneur l'accepte.
+- `docs/user/QUICKSTART.md`, `docs/user/CLI.md`, la note de version et `docs/user/UPGRADE_1_2_2.md` : inscription et
+  migration.
+- L'ADR-0178 proposé (D8) et sa ligne d'index ; ARCH-0135 reste en vigueur jusqu'à l'acceptation du mainteneur.
 
 ## Questions ouvertes
 
-Les questions Q1 à Q6 de proposal.md changent l'approche et sont portées par D1, D2, D3, D6 et D8 : elles se tranchent
-avant le groupe 2 des tâches. Aucune autre.
+Aucune. Les questions Q1 à Q6 de proposal.md sont répondues (D1, D2, D3, D6, D8 ; Q5 dans D3). Reste à la charge du
+mainteneur l'acceptation de l'ADR-0178, qui entraîne l'archivage d'ARCH-0135.

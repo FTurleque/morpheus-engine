@@ -21,7 +21,7 @@ class MorpheusProviderPluginApiContractTest {
     void discoveryIsExplicitMetadataOnlyAndMissingDirectoryIsNonFatal() {
         Path database = tempDirectory.resolve("morpheus.db");
         String missing = tempDirectory.resolve("missing-plugins").toString();
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response response = http.get(
                     server,
                     "/provider-plugins/discover?directory=" + encode(missing));
@@ -36,7 +36,7 @@ class MorpheusProviderPluginApiContractTest {
     void discoveryMethodAndQueryValidationRemainStableAfterExtraction() {
         Path database = tempDirectory.resolve("validation.db");
         String missing = tempDirectory.resolve("missing-plugins").toString();
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response wrongMethod = http.post(
                     server,
                     "/provider-plugins/discover?directory=" + encode(missing));
@@ -57,7 +57,7 @@ class MorpheusProviderPluginApiContractTest {
         String query = "/provider-plugins/probe?directory=" + encode(tempDirectory.toString())
                 + "&pluginId=example&workspace=" + encode(tempDirectory.toString())
                 + "&sha256=" + "0".repeat(64);
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response get = http.get(server, query);
             ApiTestSupport.Response post = http.post(server, query);
 
@@ -71,7 +71,7 @@ class MorpheusProviderPluginApiContractTest {
     @Test
     void unknownProviderPluginRouteAndExtraSegmentsKeepTheirDistinct404Contracts() {
         Path database = tempDirectory.resolve("routing.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response unknown = http.get(server, "/provider-plugins/unknown");
             ApiTestSupport.Response extra = http.get(server, "/provider-plugins/discover/extra");
 

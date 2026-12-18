@@ -1,5 +1,6 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.AllowedWorkspaceRoots;
 import com.morpheus.api.BoundedWait;
 import com.morpheus.api.local.MorpheusHttpServer;
@@ -376,6 +377,6 @@ class MorpheusRemoteLoadProfileTest {
                 new ExternalReferenceResolverRegistry(List.of()),
                 minos,
                 new DisabledTechnicalContextProvider("NEXUS", "load"),
-                project -> ChangeWriteCapabilityObservation.denied("load"), OperationalRuntime.of(OperationalLogMode.OFF));
+                project -> ChangeWriteCapabilityObservation.denied("load"), ApiTestProviders.catalog(), OperationalRuntime.of(OperationalLogMode.OFF));
     }
 }

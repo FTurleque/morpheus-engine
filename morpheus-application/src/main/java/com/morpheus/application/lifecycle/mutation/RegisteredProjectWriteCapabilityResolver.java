@@ -1,26 +1,25 @@
 package com.morpheus.application.lifecycle.mutation;
 
-import com.morpheus.application.provider.SpecificationProviderRegistry;
+import com.morpheus.application.provider.PublishableProvider;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderCapability;
 import com.morpheus.domain.provider.ProviderProbeResult;
 
 import java.nio.file.Path;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Objects;
 
-/** Resolves WRITE_CHANGE from real provider probes for the registered project root. */
+/** Resolves WRITE_CHANGE from a real probe of the provider the project was registered with, and of that one only. */
 public final class RegisteredProjectWriteCapabilityResolver implements ChangeWriteCapabilityResolver {
     private final SpecificationKnowledgeStore projects;
-    private final SpecificationProviderRegistry providers;
+    private final PublishableProviderCatalog catalog;
 
     public RegisteredProjectWriteCapabilityResolver(
             SpecificationKnowledgeStore projects,
-            SpecificationProviderRegistry providers) {
+            PublishableProviderCatalog catalog) {
         this.projects = Objects.requireNonNull(projects, "projects");
-        this.providers = Objects.requireNonNull(providers, "providers");
+        this.catalog = Objects.requireNonNull(catalog, "catalog");
     }
 
     @Override
@@ -35,23 +34,20 @@ public final class RegisteredProjectWriteCapabilityResolver implements ChangeWri
             return ChangeWriteCapabilityObservation.denied(
                     "WRITE_CHANGE capability cannot be probed for non-file project root: " + root.scheme());
         }
+        PublishableProvider registered = catalog.find(project.providerId()).orElse(null);
+        if (registered == null) {
+            return ChangeWriteCapabilityObservation.denied(
+                    "WRITE_CHANGE is unavailable: the provider of this project is not packaged by this launcher: "
+                            + project.providerId());
+        }
 
-        List<ProviderProbeResult> candidates = providers.probeAll(Path.of(root.value())).stream()
-                .filter(ProviderProbeResult::supported)
-                .filter(probe -> probe.capabilities().contains(ProviderCapability.WRITE_CHANGE))
-                .sorted(Comparator.comparing(ProviderProbeResult::providerId))
-                .toList();
-        if (candidates.isEmpty()) {
+        ProviderProbeResult probe = registered.provider().probe(Path.of(root.value()));
+        if (!probe.supported() || !probe.capabilities().contains(ProviderCapability.WRITE_CHANGE)) {
             return ChangeWriteCapabilityObservation.denied(
-                    "No supported provider explicitly exposes WRITE_CHANGE for this project");
+                    "The provider of this project does not explicitly expose WRITE_CHANGE: " + project.providerId());
         }
-        if (candidates.size() > 1) {
-            return ChangeWriteCapabilityObservation.denied(
-                    "Multiple providers expose WRITE_CHANGE; explicit provider selection is required");
-        }
-        ProviderProbeResult selected = candidates.getFirst();
         return ChangeWriteCapabilityObservation.allowed(
-                selected.providerId(),
-                "Provider explicitly exposes WRITE_CHANGE: " + selected.providerId());
+                probe.providerId(),
+                "Provider explicitly exposes WRITE_CHANGE: " + probe.providerId());
     }
 }

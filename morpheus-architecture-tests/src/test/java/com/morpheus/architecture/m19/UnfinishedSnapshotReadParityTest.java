@@ -2,6 +2,7 @@ package com.morpheus.architecture.m19;
 
 import com.morpheus.application.snapshot.SnapshotLifecycleService;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -116,7 +117,7 @@ class UnfinishedSnapshotReadParityTest {
 
     private void populate(SpecificationKnowledgeStore store) {
         for (ProjectSpecificationId id : List.of(project, otherProject, projectWithoutHistory)) {
-            store.putProject(new ProjectStoreEntry(id, SourceLocator.file("/m19/unfinished/" + id)));
+            store.putProject(new ProjectStoreEntry(id, SourceLocator.file("/m19/unfinished/" + id), new ProviderId("openspec")));
         }
         SnapshotLifecycleService lifecycle = new SnapshotLifecycleService(store);
 

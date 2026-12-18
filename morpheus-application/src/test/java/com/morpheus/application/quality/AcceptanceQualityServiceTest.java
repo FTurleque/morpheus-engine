@@ -81,7 +81,7 @@ class AcceptanceQualityServiceTest {
     }
 
     private void seed(TestStore store, Fixture fixture, List<AcceptanceCriterion> criteria) {
-        store.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace")));
+        store.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace"), new ProviderId("openspec")));
         store.putSnapshot(new KnowledgeSnapshotMetadata(
                 fixture.snapshotId(),
                 fixture.projectId(),

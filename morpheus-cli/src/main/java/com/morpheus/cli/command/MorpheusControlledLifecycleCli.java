@@ -8,8 +8,7 @@ import com.morpheus.application.lifecycle.mutation.ControlledChangeLifecycleMuta
 import com.morpheus.application.lifecycle.mutation.RegisteredProjectWriteCapabilityResolver;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.orchestration.ChangeTransitionEvaluationService;
-import com.morpheus.application.provider.ProviderSelectionPolicy;
-import com.morpheus.application.provider.SpecificationProviderRegistry;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.lifecycle.ChangeAbandonmentReason;
@@ -18,7 +17,6 @@ import com.morpheus.domain.change.lifecycle.ChangeLifecycleMutationId;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleRevision;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.project.ProjectSpecificationId;
-import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 
 import java.io.PrintStream;
 import java.time.Instant;
@@ -34,9 +32,15 @@ public final class MorpheusControlledLifecycleCli {
     private final CanonicalJsonSerializer json = new CanonicalJsonSerializer();
     private final OperationalRecorder recorder;
 
-    /** Every command counts what it puts on the database on {@code recorder}, the one the launcher handed. */
-    public MorpheusControlledLifecycleCli(OperationalRecorder recorder) {
+    private final PublishableProviderCatalog providers;
+
+    /**
+     * Every command counts what it puts on the database on {@code recorder}, the one the launcher handed, and asks the
+     * provider a project was registered with, which {@code providers} packages, whether it may write.
+     */
+    public MorpheusControlledLifecycleCli(OperationalRecorder recorder, PublishableProviderCatalog providers) {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
+        this.providers = Objects.requireNonNull(providers, "providers");
     }
 
     public static boolean handles(String[] args) {
@@ -70,9 +74,6 @@ public final class MorpheusControlledLifecycleCli {
                 if (runtime.snapshots().findProject(projectId).isEmpty()) {
                     throw new IllegalStateException("project not found: " + projectId);
                 }
-                var providers = new SpecificationProviderRegistry(
-                        List.of(new OpenSpecSpecificationProvider()),
-                        new ProviderSelectionPolicy());
                 var service = new ControlledChangeLifecycleMutationService(
                         new ChangeTransitionEvaluationService(
                                 runtime.snapshots(),

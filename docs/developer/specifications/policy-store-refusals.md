@@ -48,6 +48,11 @@ Ordre effectif des contrôles, identique dans les deux stores :
 `[EXISTANT VÉRIFIÉ]` Dans le store SQLite, la révision de l'override écrit est constatée dans la transaction (zéro ligne
 modifiée), après les contrôles ci-dessus ; l'ordre observable est le même.
 
+`[EXISTANT VÉRIFIÉ]` Les contrôles qui ne lisent pas le stockage (identité d'un remplacement, cible et version d'audit,
+avance d'exactement un, budgets, pack actif avant un override) sont écrits une fois, par `PolicyPack`, `PolicyBudgets` et
+`PolicyConfiguration`, et appelés par les deux stores à la place qu'indique ce tableau ; un test d'architecture refuse
+qu'un store les réécrive ([`persistence-invariant-ownership.md`](persistence-invariant-ownership.md)).
+
 ## Diagrammes
 
 ### Dans quel ordre le retrait d'une activation est-il refusé ?

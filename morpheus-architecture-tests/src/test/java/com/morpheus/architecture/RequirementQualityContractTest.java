@@ -162,7 +162,7 @@ class RequirementQualityContractTest {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
         SpecificationVersionId versionId = SpecificationVersionId.generate();
-        emptyStore.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("empty-workspace")));
+        emptyStore.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("empty-workspace"), new ProviderId("openspec")));
         emptyStore.putSpecificationVersion(specificationVersion(versionId, projectId, 1L, Optional.empty()));
         emptyStore.putSnapshot(readySnapshot(snapshotId, projectId, Optional.empty(), "empty", T0));
         emptyStore.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
@@ -266,7 +266,7 @@ class RequirementQualityContractTest {
             VersionedRequirementStore requirements,
             TraceabilityStore traceability,
             Fixture fixture) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m6")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m6"), new ProviderId("openspec")));
 
         requirements.putSpecificationVersion(specificationVersion(
                 fixture.retiredVersionId(), fixture.projectId(), 1L, Optional.empty()));

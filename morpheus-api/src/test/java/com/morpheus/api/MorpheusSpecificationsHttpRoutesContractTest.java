@@ -19,7 +19,7 @@ class MorpheusSpecificationsHttpRoutesContractTest {
     @Test
     void rejectsUnsupportedMethodsAndUnknownQueriesBeforeServiceAccess() {
         Path database = tempDirectory.resolve("specifications-routes.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response method = http.post(server, "/projects/project-1/specifications");
             assertEquals(405, method.status(), method.body());
             assertTrue(method.body().contains("expected HTTP GET but received POST"), method.body());
@@ -39,7 +39,7 @@ class MorpheusSpecificationsHttpRoutesContractTest {
     @Test
     void preservesPaginationValidationAndUnknownRouteErrors() {
         Path database = tempDirectory.resolve("specifications-pagination.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response invalidLimit = http.get(
                     server, "/projects/project-1/specifications/specification-1/context?limit=0");
             assertEquals(400, invalidLimit.status(), invalidLimit.body());

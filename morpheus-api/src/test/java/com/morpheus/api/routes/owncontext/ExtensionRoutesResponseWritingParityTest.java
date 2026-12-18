@@ -1,5 +1,6 @@
 package com.morpheus.api.routes.owncontext;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.local.MorpheusHttpServer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -238,7 +239,7 @@ class ExtensionRoutesResponseWritingParityTest {
     private void run(String database, Scenario scenario) throws Exception {
         List<Executable> assertions = new ArrayList<>();
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve(database), "127.0.0.1", 0);
+                temporaryDirectory.resolve(database), "127.0.0.1", 0, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newHttpClient()) {
             List<Recorded> recorded = scenario.play(client, server.baseUri().toString());
             for (Recorded response : recorded) {

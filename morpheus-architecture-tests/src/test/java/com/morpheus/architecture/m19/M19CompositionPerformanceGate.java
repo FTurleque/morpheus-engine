@@ -92,7 +92,7 @@ class M19CompositionPerformanceGate {
                 M19LargeFixtureSupport.deterministicIdentity(1930, 2));
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var compositionState = new SqliteCompositionStateStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/composition-large")));
+            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/composition-large"), new ProviderId("openspec")));
             snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                     snapshotId,
                     projectId,

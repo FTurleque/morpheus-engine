@@ -11,6 +11,10 @@ import java.util.Optional;
 
 /** Technology-neutral storage port for projects and knowledge snapshot lifecycle metadata. */
 public interface SpecificationKnowledgeStore {
+    /**
+     * Stores a project. A project already stored under the same identity and root is left as it is, with the provider
+     * it was registered with; another root for the same identity, or another identity for the same root, is refused.
+     */
     void putProject(ProjectStoreEntry project);
 
     Optional<ProjectStoreEntry> findProject(ProjectSpecificationId projectId);
@@ -54,4 +58,32 @@ public interface SpecificationKnowledgeStore {
     KnowledgeSnapshotMetadata activateSnapshot(
             KnowledgeSnapshotId snapshotId,
             Optional<KnowledgeSnapshotId> expectedActiveSnapshotId);
+
+    /** A snapshot is stored before its publication: only an activation makes one {@code ACTIVE} or {@code RETIRED}. */
+    static void requireStorableSnapshot(KnowledgeSnapshotMetadata snapshot) {
+        if (snapshot.state() == KnowledgeSnapshotState.ACTIVE
+                || snapshot.state() == KnowledgeSnapshotState.RETIRED) {
+            throw new KnowledgeStoreException("ACTIVE/RETIRED snapshots must be produced by activation lifecycle");
+        }
+    }
+
+    /** The predecessor a snapshot names, read by the store, is a snapshot of the same project. */
+    static void requirePredecessorInSameProject(KnowledgeSnapshotMetadata snapshot, KnowledgeSnapshotMetadata predecessor) {
+        if (!predecessor.projectId().equals(snapshot.projectId())) {
+            throw new KnowledgeStoreException("snapshot predecessor belongs to another project");
+        }
+    }
+
+    /** A state transition never reaches a state that only an activation produces. */
+    static void requireTransitionTarget(KnowledgeSnapshotState targetState) {
+        if (targetState == KnowledgeSnapshotState.ACTIVE || targetState == KnowledgeSnapshotState.RETIRED) {
+            throw new SnapshotConflictException("ACTIVE/RETIRED states are owned by snapshot activation");
+        }
+    }
+
+    static void requireReadyToActivate(KnowledgeSnapshotMetadata target) {
+        if (target.state() != KnowledgeSnapshotState.READY) {
+            throw new SnapshotConflictException("only READY snapshots can be activated: " + target.id());
+        }
+    }
 }

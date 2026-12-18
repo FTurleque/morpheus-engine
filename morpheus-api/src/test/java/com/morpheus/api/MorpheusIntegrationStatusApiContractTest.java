@@ -18,7 +18,7 @@ class MorpheusIntegrationStatusApiContractTest {
     @Test
     void minosAndNexusStatusRoutesRemainReadable() {
         Path database = tempDirectory.resolve("status.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response minos = http.get(server, "/integrations/minos/status");
             ApiTestSupport.Response nexus = http.get(server, "/integrations/nexus/status");
 
@@ -32,7 +32,7 @@ class MorpheusIntegrationStatusApiContractTest {
     @Test
     void integrationStatusMethodAndQueryValidationRemainStableAfterExtraction() {
         Path database = tempDirectory.resolve("validation.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response wrongMethod = http.post(server, "/integrations/minos/status");
             ApiTestSupport.Response unknownQuery = http.get(server, "/integrations/minos/status?unexpected=true");
 
@@ -46,7 +46,7 @@ class MorpheusIntegrationStatusApiContractTest {
     @Test
     void unknownIntegrationKeepsSpecificNotFoundContract() {
         Path database = tempDirectory.resolve("unknown.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response response = http.get(server, "/integrations/other/status");
 
             assertEquals(404, response.status(), response.body());
@@ -57,7 +57,7 @@ class MorpheusIntegrationStatusApiContractTest {
     @Test
     void extraIntegrationStatusSegmentsKeepGenericNotFoundContract() {
         Path database = tempDirectory.resolve("extra.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response response = http.get(server, "/integrations/minos/status/extra");
 
             assertEquals(404, response.status(), response.body());

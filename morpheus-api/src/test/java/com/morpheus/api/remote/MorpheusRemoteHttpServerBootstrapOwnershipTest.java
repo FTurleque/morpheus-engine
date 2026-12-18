@@ -1,5 +1,6 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.AllowedWorkspaceRoots;
 import com.morpheus.application.context.DisabledTechnicalContextProvider;
 import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityObservation;
@@ -76,7 +77,7 @@ class MorpheusRemoteHttpServerBootstrapOwnershipTest {
                     resolvers,
                     minos,
                     nexus,
-                    writes, OperationalRuntime.of(OperationalLogMode.OFF)));
+                    writes, ApiTestProviders.catalog(), OperationalRuntime.of(OperationalLogMode.OFF)));
 
             assertTrue(
                     failure.getMessage().contains("cannot start MORPHEUS remote HTTPS server"),

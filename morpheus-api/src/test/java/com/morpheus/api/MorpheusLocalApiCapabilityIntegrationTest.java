@@ -144,6 +144,7 @@ class MorpheusLocalApiCapabilityIntegrationTest {
                 new DisabledTechnicalContextProvider("NEXUS", "test"),
                 projectId -> com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityObservation.denied(
                         "writes are not under test"),
+                ApiTestProviders.catalog(),
                 capabilityFile,
                 OperationalRuntime.of(OperationalLogMode.OFF));
     }

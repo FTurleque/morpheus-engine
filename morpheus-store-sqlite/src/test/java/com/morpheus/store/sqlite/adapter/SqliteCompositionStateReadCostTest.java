@@ -183,7 +183,7 @@ class SqliteCompositionStateReadCostTest {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
             snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                     snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.READY,
                     Optional.of("revision"), T0));

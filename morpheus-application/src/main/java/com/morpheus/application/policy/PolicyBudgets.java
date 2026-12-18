@@ -19,4 +19,26 @@ public final class PolicyBudgets {
 
     private PolicyBudgets() {
     }
+
+    public static void requireRoomForActivation(long activationsInScope) {
+        if (activationsInScope >= MAX_ACTIVE_PACKS_PER_SCOPE) {
+            throw activePackBudgetExceeded();
+        }
+    }
+
+    public static void requireRoomForOverride(long overridesInScope) {
+        if (overridesInScope >= MAX_OVERRIDES_PER_SCOPE) {
+            throw overrideBudgetExceeded();
+        }
+    }
+
+    /** For a storage that enforces the count atomically in its own write and learns of the refusal afterwards. */
+    public static IllegalArgumentException activePackBudgetExceeded() {
+        return new IllegalArgumentException("policy scope exceeds active pack budget: " + MAX_ACTIVE_PACKS_PER_SCOPE);
+    }
+
+    /** For a storage that enforces the count atomically in its own write and learns of the refusal afterwards. */
+    public static IllegalArgumentException overrideBudgetExceeded() {
+        return new IllegalArgumentException("policy scope exceeds override budget: " + MAX_OVERRIDES_PER_SCOPE);
+    }
 }

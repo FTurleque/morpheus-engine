@@ -13,6 +13,7 @@ import com.morpheus.application.context.TechnicalContextProvider;
 import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityResolver;
 import com.morpheus.application.operability.ExhaustiveShutdown;
 import com.morpheus.application.operability.OperationalRuntime;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.reference.ExternalIntegrationStatusProvider;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.store.sqlite.runtime.SqliteServerMaintenance;
@@ -163,6 +164,7 @@ public final class MorpheusRemoteHttpServer implements AutoCloseable {
             ExternalIntegrationStatusProvider minosStatus,
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
+            PublishableProviderCatalog providers,
             OperationalRuntime operational) {
         return MorpheusRemoteHttpServerBootstrap.start(
                 databasePath,
@@ -179,6 +181,7 @@ public final class MorpheusRemoteHttpServer implements AutoCloseable {
                 minosStatus,
                 technicalContextProvider,
                 writeCapabilityResolver,
+                providers,
                 operational);
     }
 

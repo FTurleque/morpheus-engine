@@ -2,6 +2,7 @@ package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -179,7 +180,7 @@ class SqliteSpecificationVersionRefusalTest {
     private ProjectSpecificationId project(Path database) {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         try (SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
-            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+            store.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
         }
         return projectId;
     }

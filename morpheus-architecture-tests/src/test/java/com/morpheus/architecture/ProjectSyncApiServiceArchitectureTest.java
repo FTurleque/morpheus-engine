@@ -40,8 +40,10 @@ class ProjectSyncApiServiceArchitectureTest {
         assertTrue(sync.contains("final class MorpheusProjectSyncApiService"));
         assertTrue(sync.contains("new LocalSourceInventoryScanner(recorder).scan("));
         assertTrue(sync.contains("new IncrementalSyncService(runtime.syncState(), recorder)"));
-        assertTrue(sync.contains("new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read("));
-        assertTrue(sync.contains("OpenSpecSpecificationProvider.SOURCE_DIRECTORIES"));
+        assertTrue(sync.contains("new ProjectContentIngestion(provider.reader()).read("));
+        assertTrue(sync.contains("provider.sourceDirectories()"));
+        assertFalse(sync.contains("OpenSpec"),
+                "the sync service reads through the provider the project was registered with and names no provider");
         assertFalse(sync.contains("ProjectContentReader"),
                 "the sync service names no project content reader: reading the sources is the provider's, behind "
                         + "the sync use case");

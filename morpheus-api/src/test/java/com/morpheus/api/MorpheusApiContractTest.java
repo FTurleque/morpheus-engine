@@ -22,7 +22,7 @@ class MorpheusApiContractTest {
     @Test
     void exposesVersionedHealthProjectsAndStableErrorEnvelopes() {
         Path database = tempDirectory.resolve("morpheus.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response root = http.get(server, "/");
             assertEquals(200, root.status());
             assertTrue(root.contentType().startsWith("application/json"));
@@ -97,7 +97,7 @@ class MorpheusApiContractTest {
     @Test
     void reportsNotReadyWithServiceUnavailableWhenTheLocalDatabaseCannotBeOpened() throws Exception {
         Path database = tempDirectory.resolve("not-ready.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             Files.delete(database);
             Files.createDirectory(database);
 

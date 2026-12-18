@@ -1,6 +1,7 @@
 package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,7 @@ class SqliteMigrationCompatibilityM19Test {
         Path database = tempDir.resolve("migration-v011-to-v012.db");
         ProjectStoreEntry project = new ProjectStoreEntry(
                 ProjectSpecificationId.generate(),
-                SourceLocator.file("m19/migration-project"));
+                SourceLocator.file("m19/migration-project"), new ProviderId("openspec"));
 
         try (SqliteSpecificationKnowledgeStore current = new SqliteSpecificationKnowledgeStore(database)) {
             current.putProject(project);

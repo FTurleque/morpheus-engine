@@ -90,7 +90,7 @@ class ChangeAnalysisTraversalCostTest {
                 new ProviderId("prf-02-test"), Optional.of("1"), SourceLocator.file("specs/core.md"),
                 Optional.of("PRF-02"), Optional.of("revision-1"), evidenceId);
 
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-prf-02")));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-prf-02"), new ProviderId("openspec")));
         snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                 snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.READY, Optional.of("revision-1"), T0));
         snapshots.putSpecificationVersion(new SpecificationVersion(

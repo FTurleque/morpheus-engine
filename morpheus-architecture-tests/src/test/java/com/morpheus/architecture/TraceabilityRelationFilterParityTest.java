@@ -1,6 +1,7 @@
 package com.morpheus.architecture;
 
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.domain.evidence.EvidenceId;
@@ -66,7 +67,7 @@ class TraceabilityRelationFilterParityTest {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
         KnowledgeSnapshotId otherSnapshotId = KnowledgeSnapshotId.generate();
-        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         snapshots.putSnapshot(snapshot(snapshotId, projectId, "revision-1"));
         snapshots.putSnapshot(snapshot(otherSnapshotId, projectId, "revision-2"));
 

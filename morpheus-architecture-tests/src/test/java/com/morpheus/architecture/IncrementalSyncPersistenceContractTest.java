@@ -3,6 +3,7 @@ package com.morpheus.architecture;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.sync.IncrementalSyncService;
 import com.morpheus.application.sync.ProjectSyncState;
 import com.morpheus.application.sync.SourceArchiveRecord;
@@ -177,7 +178,7 @@ class IncrementalSyncPersistenceContractTest {
     }
 
     private ProjectStoreEntry project(ProjectSpecificationId id) {
-        return new ProjectStoreEntry(id, SourceLocator.file("workspace-" + id));
+        return new ProjectStoreEntry(id, SourceLocator.file("workspace-" + id), new ProviderId("openspec"));
     }
 
     private static SourceInventory inventory(

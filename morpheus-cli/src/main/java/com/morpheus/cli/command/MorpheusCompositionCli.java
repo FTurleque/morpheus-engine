@@ -11,14 +11,12 @@ import com.morpheus.application.ingestion.ObservedProjectSnapshotPublisher;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.application.operability.OperationalExecution;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.provider.PublishableProvider;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
 import com.morpheus.application.read.ProviderReadRequest;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderProbeStatus;
-import com.morpheus.provider.markdown.StructuredMarkdownSpecificationContentReader;
-import com.morpheus.provider.markdown.StructuredMarkdownSpecificationProvider;
-import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
-import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -33,9 +31,11 @@ import java.util.Properties;
 public final class MorpheusCompositionCli {
     private final CanonicalJsonSerializer json = new CanonicalJsonSerializer();
     private final OperationalRecorder recorder;
+    private final PublishableProviderCatalog providers;
 
-    public MorpheusCompositionCli(OperationalRecorder recorder) {
+    public MorpheusCompositionCli(OperationalRecorder recorder, PublishableProviderCatalog providers) {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
+        this.providers = Objects.requireNonNull(providers, "providers");
     }
 
     public static boolean handles(String[] args) {
@@ -83,14 +83,11 @@ public final class MorpheusCompositionCli {
             var project = runtime.snapshots().findProject(projectId)
                     .orElseThrow(() -> new IllegalStateException("project not found: " + projectId));
             Path workspace = Path.of(project.rootLocator().value()).toAbsolutePath().normalize();
-            var openspecProvider = new OpenSpecSpecificationProvider();
-            var markdownProvider = new StructuredMarkdownSpecificationProvider();
             List<ProviderCompositionSource> sources = new ArrayList<>();
-            if (openspecProvider.probe(workspace).status() == ProviderProbeStatus.SUPPORTED) {
-                sources.add(new ProviderCompositionSource(OpenSpecSpecificationProvider.ID, 100, true));
-            }
-            if (markdownProvider.probe(workspace).status() == ProviderProbeStatus.SUPPORTED) {
-                sources.add(new ProviderCompositionSource(StructuredMarkdownSpecificationProvider.ID, 50, true));
+            for (PublishableProvider candidate : providers.providers()) {
+                if (candidate.provider().probe(workspace).status() == ProviderProbeStatus.SUPPORTED) {
+                    sources.add(new ProviderCompositionSource(candidate.id(), candidate.priority(), true));
+                }
             }
             if (sources.isEmpty()) {
                 throw new IllegalStateException("no supported real provider detected in workspace: " + workspace);
@@ -98,9 +95,7 @@ public final class MorpheusCompositionCli {
 
             var identityResolver = new PersistentEntityIdentityResolver(runtime.identities());
             var result = new MultiProviderReadService(
-                    List.of(
-                            new OpenSpecSpecificationContentReader(),
-                            new StructuredMarkdownSpecificationContentReader()),
+                    providers.providers().stream().map(PublishableProvider::reader).toList(),
                     new MultiProviderCompositionService(),
                     new OperationalExecution(recorder))
                     .read(ProviderReadRequest.all(workspace, projectId), identityResolver, sources);

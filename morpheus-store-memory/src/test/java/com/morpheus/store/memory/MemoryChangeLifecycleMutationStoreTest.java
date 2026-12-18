@@ -41,7 +41,7 @@ class MemoryChangeLifecycleMutationStoreTest {
     void appliesMutationForRegisteredProject() {
         MemorySpecificationKnowledgeStore projects = new MemorySpecificationKnowledgeStore();
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
-        projects.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace")));
+        projects.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
         MemoryChangeLifecycleMutationStore mutations = new MemoryChangeLifecycleMutationStore(projects);
         ChangeId changeId = ChangeId.generate();
 

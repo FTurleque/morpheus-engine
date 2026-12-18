@@ -2,6 +2,7 @@ package com.morpheus.store.memory;
 
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.reference.ExternalReference;
@@ -110,7 +111,7 @@ class MemoryExternalReferenceStoreTest {
 
     private static MemorySpecificationKnowledgeStore snapshots() {
         MemorySpecificationKnowledgeStore store = new MemorySpecificationKnowledgeStore();
-        store.putProject(new ProjectStoreEntry(PROJECT, SourceLocator.file("workspace-references")));
+        store.putProject(new ProjectStoreEntry(PROJECT, SourceLocator.file("workspace-references"), new ProviderId("openspec")));
         for (KnowledgeSnapshotId snapshotId : List.of(SNAPSHOT, OTHER_SNAPSHOT)) {
             store.putSnapshot(new KnowledgeSnapshotMetadata(snapshotId, PROJECT, Optional.empty(),
                     KnowledgeSnapshotState.READY, Optional.of("revision-1"), T0));

@@ -130,7 +130,8 @@ morpheus projects add --workspace /path/to/project
 morpheus projects list
 ```
 
-Conserver le `projectId` retourné.
+Conserver le `projectId` retourné. La sortie nomme le provider retenu pour ce répertoire (`provider=`) : le projet se
+publie par lui. Un répertoire qu'aucun provider embarqué ne supporte est refusé (`NO_PROVIDER_FOUND`).
 
 ## 5. Synchroniser et publier
 

@@ -1,6 +1,7 @@
 package com.morpheus.cli;
 
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.reference.ExternalReference;
@@ -68,7 +69,7 @@ class MorpheusM12McpStdioIntegrationTest {
                 Optional.empty(), Optional.empty(), List.of());
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var references = new SqliteExternalReferenceStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
             snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                     snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.READY,
                     Optional.of("rev"), Instant.parse("2026-07-24T12:00:00Z")));

@@ -6,6 +6,7 @@ import com.morpheus.application.reference.ExternalReferenceResolver;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.application.reference.ExternalReferenceResolverResult;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.reference.ExternalReference;
@@ -100,7 +101,7 @@ class MorpheusExternalReferenceApiContractTest {
             ExternalReference reference) {
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var references = new SqliteExternalReferenceStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
             snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                     snapshotId,
                     projectId,

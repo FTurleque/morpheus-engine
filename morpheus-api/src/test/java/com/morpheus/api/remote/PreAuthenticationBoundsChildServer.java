@@ -1,5 +1,6 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.AllowedWorkspaceRoots;
 import com.morpheus.application.context.DisabledTechnicalContextProvider;
 import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityObservation;
@@ -49,6 +50,7 @@ public final class PreAuthenticationBoundsChildServer {
                 minos,
                 new DisabledTechnicalContextProvider("NEXUS", "child"),
                 project -> ChangeWriteCapabilityObservation.denied("child"),
+                ApiTestProviders.catalog(),
                 OperationalRuntime.of(OperationalLogMode.OFF))) {
             System.out.println("PORT " + server.port());
             System.out.flush();

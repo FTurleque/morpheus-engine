@@ -31,6 +31,27 @@ public final class PolicyPack {
             }
         }
 
+        public void requireCreatedWith(Version initialVersion) {
+            if (!id.equals(initialVersion.packId())) {
+                throw new IllegalArgumentException("policy create identity mismatch");
+            }
+        }
+
+        public void requireReplacementOf(PolicyIds.PackId packId, Version newVersion) {
+            if (!id.equals(packId) || !newVersion.packId().equals(packId)) {
+                throw new IllegalArgumentException("policy update identity mismatch");
+            }
+        }
+
+        /** This definition is the one stored; {@code replacement} and {@code newVersion} must be its very next step. */
+        public void requireNextStep(Definition replacement, Version newVersion) {
+            if (replacement.revision() != revision + 1
+                    || replacement.latestVersionNumber() != latestVersionNumber + 1
+                    || newVersion.versionNumber() != replacement.latestVersionNumber()) {
+                throw new IllegalArgumentException("policy update must advance revision and version by exactly one");
+            }
+        }
+
         @Override
         public int compareTo(Definition other) {
             return id.compareTo(other.id);

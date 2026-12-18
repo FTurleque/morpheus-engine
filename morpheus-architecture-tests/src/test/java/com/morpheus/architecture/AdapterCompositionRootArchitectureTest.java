@@ -33,8 +33,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * <p>On 15 October 2026 it went from 32 classes to 5. Most roots reached {@code store-sqlite} only because the
  * runtime they read through exposed SQLite types: since each transport has one runtime type whose accessors answer
  * application ports, a service that reads through it depends on no store. What remains: the two transport runtimes,
- * the synchronisation service that builds the OpenSpec content reader, and the remote server and its bootstrap, which
- * take the database file itself through {@code SqliteServerMaintenance} (backup, restore, exclusive lease).</p>
+ * and the remote server and its bootstrap, which take the database file itself through
+ * {@code SqliteServerMaintenance} (backup, restore, exclusive lease).</p>
+ *
+ * <p>The synchronisation service left the list when it stopped building the OpenSpec content reader: it reads through
+ * the provider the project was registered with, which the launcher hands it in the packaged-provider catalogue.</p>
  */
 class AdapterCompositionRootArchitectureTest {
     private static final String[] TRANSPORT_ADAPTERS = {"com.morpheus.api..", "com.morpheus.mcp.."};
@@ -43,7 +46,6 @@ class AdapterCompositionRootArchitectureTest {
     /** The classes allowed to build a runtime from concrete stores and providers (ADR-0162, decision 1). */
     static final Set<String> COMPOSITION_ROOTS = Set.of(
             "com.morpheus.api.ApiRuntime",
-            "com.morpheus.api.MorpheusProjectSyncApiService",
             "com.morpheus.api.remote.MorpheusRemoteHttpServer",
             "com.morpheus.api.remote.MorpheusRemoteHttpServerBootstrap",
             "com.morpheus.mcp.MorpheusMcpRuntime");

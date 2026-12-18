@@ -188,7 +188,7 @@ class AggregateQualityReportContractTest {
             SnapshotBusinessContentStore content,
             TraceabilityStore traceability,
             Fixture fixture) {
-        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m15-quality")));
+        snapshots.putProject(new ProjectStoreEntry(fixture.projectId(), SourceLocator.file("workspace-m15-quality"), new ProviderId("openspec")));
         versions.putSpecificationVersion(new SpecificationVersion(
                 fixture.activeVersionId(),
                 fixture.projectId(),

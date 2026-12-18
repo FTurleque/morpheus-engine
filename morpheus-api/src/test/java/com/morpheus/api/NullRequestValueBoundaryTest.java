@@ -40,7 +40,7 @@ class NullRequestValueBoundaryTest {
 
     @BeforeEach
     void startServer() {
-        server = MorpheusHttpServer.start(temporaryDirectory.resolve("nulls.db"), "127.0.0.1", 0);
+        server = MorpheusHttpServer.start(temporaryDirectory.resolve("nulls.db"), "127.0.0.1", 0, ApiTestProviders.catalog());
         client = HttpClient.newHttpClient();
     }
 

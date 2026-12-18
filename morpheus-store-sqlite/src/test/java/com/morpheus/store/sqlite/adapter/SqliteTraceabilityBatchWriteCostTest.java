@@ -1,6 +1,7 @@
 package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -111,7 +112,7 @@ class SqliteTraceabilityBatchWriteCostTest {
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var traceability = new SqliteTraceabilityStore(database)) {
-            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId)));
+            snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-" + projectId), new ProviderId("openspec")));
             snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
                     snapshotId, projectId, Optional.empty(), KnowledgeSnapshotState.READY,
                     Optional.of("revision"), T0));

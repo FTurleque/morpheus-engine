@@ -1,5 +1,6 @@
 package com.morpheus.api.local;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.transport.MorpheusHttpRouteTable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,15 +22,15 @@ class MorpheusLocalHttpServerBootstrapContractTest {
 
         IllegalArgumentException negative = assertThrows(
                 IllegalArgumentException.class,
-                () -> MorpheusHttpServer.start(database, "127.0.0.1", -1));
+                () -> MorpheusHttpServer.start(database, "127.0.0.1", -1, ApiTestProviders.catalog()));
         assertEquals("port must be between 0 and 65535", negative.getMessage());
 
         IllegalArgumentException tooHigh = assertThrows(
                 IllegalArgumentException.class,
-                () -> MorpheusHttpServer.start(database, "127.0.0.1", 65_536));
+                () -> MorpheusHttpServer.start(database, "127.0.0.1", 65_536, ApiTestProviders.catalog()));
         assertEquals("port must be between 0 and 65535", tooHigh.getMessage());
 
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             assertEquals("127.0.0.1", server.host());
             assertTrue(server.port() > 0);
             assertTrue(server.baseUri().toString().startsWith("http://127.0.0.1:"));

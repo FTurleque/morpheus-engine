@@ -19,7 +19,7 @@ class MorpheusProjectSyncHttpRoutesContractTest {
     @Test
     void preservesSyncAndSyncStatusMethodPathQueryBodyAndRangeContracts() {
         Path database = tempDirectory.resolve("project-sync-routes.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response syncExtraSegment = http.get(
                     server, "/projects/project-1/sync/extra?unexpected=true");
             assertEquals(404, syncExtraSegment.status(), syncExtraSegment.body());

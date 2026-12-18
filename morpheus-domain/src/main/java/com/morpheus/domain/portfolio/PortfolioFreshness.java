@@ -24,6 +24,13 @@ public record PortfolioFreshness(
         explanation = normalize(explanation, "explanation", 1024);
     }
 
+    /** The observation stored before this one, if any: an observation never moves a project's freshness backwards. */
+    public void requireNotBefore(Optional<PortfolioFreshness> previous) {
+        if (previous.isPresent() && observedAt.isBefore(previous.orElseThrow().observedAt())) {
+            throw new IllegalArgumentException("freshness observation must not move backwards");
+        }
+    }
+
     @Override
     public int compareTo(PortfolioFreshness other) {
         int portfolio = portfolioId.compareTo(other.portfolioId);

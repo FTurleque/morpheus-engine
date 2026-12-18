@@ -27,7 +27,7 @@ class HttpPathSegmentDecodingTest {
     @Test
     void aPathParameterIsDecodedOnceAndAPlusSignStaysAPlusSign() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("segments.db"), "127.0.0.1", 0);
+                temporaryDirectory.resolve("segments.db"), "127.0.0.1", 0, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newHttpClient()) {
             assertRefusedIdentifier(client, server, "/saved-views/a+b/execute", "a+b");
             assertRefusedIdentifier(client, server, "/saved-views/a%2Bb/execute", "a+b");
@@ -45,7 +45,7 @@ class HttpPathSegmentDecodingTest {
     @Test
     void anEncodedActionRunsTheActionItNamesAndNoOther() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("actions.db"), "127.0.0.1", 0);
+                temporaryDirectory.resolve("actions.db"), "127.0.0.1", 0, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newHttpClient()) {
             HttpResponse<String> archive = send(client, server, "POST", "/saved-views/view-1/%61rchive");
             HttpResponse<String> execute = client.send(HttpRequest.newBuilder(
@@ -68,7 +68,7 @@ class HttpPathSegmentDecodingTest {
     @Test
     void aContextIsNotEnteredByAPathThatOnlyStartsWithItsName() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
-                temporaryDirectory.resolve("contexts.db"), "127.0.0.1", 0);
+                temporaryDirectory.resolve("contexts.db"), "127.0.0.1", 0, ApiTestProviders.catalog());
              HttpClient client = HttpClient.newHttpClient()) {
             for (String path : new String[] {"/saved-viewsx", "/policy-packsx", "/policy-overridesx",
                     "/saved-views%2Fx", "/policy-packs%2Fx"}) {

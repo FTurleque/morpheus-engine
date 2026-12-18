@@ -74,11 +74,7 @@ public final class MemoryChangeLifecycleMutationStore implements ChangeLifecycle
             if (!existing.commandFingerprint().equals(attempt.commandFingerprint())) {
                 return conflict(current(attempt), "Idempotency key already belongs to a different command");
             }
-            return new ChangeLifecycleMutationPersistenceResult(
-                    ChangeLifecycleMutationPersistenceState.ALREADY_APPLIED,
-                    Optional.of(stateFrom(existing)),
-                    Optional.of(existing),
-                    "Idempotent lifecycle mutation was already applied");
+            return ChangeLifecycleMutationPersistenceResult.alreadyApplied(stateFrom(existing), existing);
         }
         ChangeLifecycleMutationAuditRecord sameMutationId = byMutationId.get(attempt.mutationId());
         if (sameMutationId != null) {
@@ -122,11 +118,7 @@ public final class MemoryChangeLifecycleMutationStore implements ChangeLifecycle
         states.put(new StateKey(attempt.projectId(), attempt.changeId()), next);
         byIdempotency.put(idempotencyKey, audit);
         byMutationId.put(attempt.mutationId(), audit);
-        return new ChangeLifecycleMutationPersistenceResult(
-                ChangeLifecycleMutationPersistenceState.APPLIED,
-                Optional.of(next),
-                Optional.of(audit),
-                "Lifecycle mutation applied");
+        return ChangeLifecycleMutationPersistenceResult.applied(next, audit);
     }
 
     private void requireProject(ProjectSpecificationId projectId) {

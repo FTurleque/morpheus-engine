@@ -27,8 +27,8 @@ class MorpheusProjectRegistryApiServiceContractTest {
     @Test
     void preservesRegistryViewsIdempotenceFailuresAndWorkspaceConfinement() throws Exception {
         Path database = tempDirectory.resolve("registry.db");
-        Path workspace = Files.createDirectory(tempDirectory.resolve("workspace"));
-        MorpheusProjectRegistryApiService service = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty());
+        Path workspace = ApiTestProviders.openSpecWorkspace(Files.createDirectory(tempDirectory.resolve("workspace")));
+        MorpheusProjectRegistryApiService service = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
 
         assertEquals(List.of(), service.listProjects());
 
@@ -43,12 +43,18 @@ class MorpheusProjectRegistryApiServiceContractTest {
         assertFalse(createdProject.toString().contains(tempDirectory.toString()),
                 () -> "the HTTP project view leaked a server location: " + createdProject);
         assertEquals("none", createdProject.get("activeSnapshotId"));
+        assertEquals("openspec", createdProject.get("provider"));
+        assertEquals(List.of(), createdProject.get("otherProviders"),
+                "the registration reports the other providers that support the workspace, none here");
+        Map<String, Object> readView = new java.util.LinkedHashMap<>();
+        createdProject.forEach((key, value) -> readView.put(key.toString(), value));
+        readView.remove("otherProviders");
 
         MorpheusProjectRegistryApiService.RegistrationResult existing = service.registerProject(workspace.toString());
         assertFalse(existing.created());
         assertEquals(created.project(), existing.project());
-        assertEquals(List.of(created.project()), service.listProjects());
-        assertEquals(created.project(), service.project(createdProject.get("projectId").toString()));
+        assertEquals(List.of(readView), service.listProjects());
+        assertEquals(readView, service.project(createdProject.get("projectId").toString()));
 
         ApiFailure missing = assertThrows(
                 ApiFailure.class,
@@ -78,7 +84,7 @@ class MorpheusProjectRegistryApiServiceContractTest {
         Path allowed = Files.createDirectory(tempDirectory.resolve("allowed"));
         Path outside = Files.createDirectory(tempDirectory.resolve("outside"));
         MorpheusProjectRegistryApiService confined = new MorpheusProjectRegistryApiService(
-                tempDirectory.resolve("confined.db"), OperationalRecorder.noop(), Optional.of(AllowedWorkspaceRoots.of(List.of(allowed))));
+                tempDirectory.resolve("confined.db"), OperationalRecorder.noop(), Optional.of(AllowedWorkspaceRoots.of(List.of(allowed))), ApiTestProviders.catalog());
         IllegalArgumentException denied = assertThrows(
                 IllegalArgumentException.class,
                 () -> confined.registerProject(outside.toString()));
@@ -95,7 +101,7 @@ class MorpheusProjectRegistryApiServiceContractTest {
     @Test
     void aWorkspaceAtAFilesystemRootIsNamedWithoutBeingLocated() throws Exception {
         Path database = tempDirectory.resolve("roots.db");
-        MorpheusProjectRegistryApiService service = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty());
+        MorpheusProjectRegistryApiService service = new MorpheusProjectRegistryApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
 
         Map<String, String> expected = new LinkedHashMap<>();
         expected.put("/", MorpheusProjectRegistryApiService.FILESYSTEM_ROOT_WORKSPACE_NAME);
@@ -134,7 +140,7 @@ class MorpheusProjectRegistryApiServiceContractTest {
     @Test
     void aRelativeWorkspaceRejectionDoesNotReportTheServersWorkingDirectory() {
         MorpheusProjectRegistryApiService service = new MorpheusProjectRegistryApiService(
-                tempDirectory.resolve("relative.db"), OperationalRecorder.noop(), Optional.empty());
+                tempDirectory.resolve("relative.db"), OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
 
         ApiFailure rejection = assertThrows(
                 ApiFailure.class,

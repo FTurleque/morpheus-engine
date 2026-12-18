@@ -1,5 +1,6 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.api.ApiTestProviders;
 import com.morpheus.api.AllowedWorkspaceRoots;
 import com.morpheus.api.BoundedWait;
 import com.morpheus.application.context.DisabledTechnicalContextProvider;
@@ -70,6 +71,7 @@ class RemoteSuppressedFailureCountersServedTest {
                 brokenMinosStatus,
                 new DisabledTechnicalContextProvider("NEXUS", "test"),
                 project -> ChangeWriteCapabilityObservation.denied("test"),
+                ApiTestProviders.catalog(),
                 OperationalRuntime.of(OperationalLogMode.OFF));
              HttpClient client = RemoteHttpTestSupport.trustedClient(keyStore)) {
             URI base = URI.create("https://127.0.0.1:" + server.port());

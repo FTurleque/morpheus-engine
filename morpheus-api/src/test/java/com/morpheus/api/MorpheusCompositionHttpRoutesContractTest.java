@@ -18,7 +18,7 @@ class MorpheusCompositionHttpRoutesContractTest {
     @Test
     void methodAndQueryValidationRemainStableAfterExtraction() {
         Path database = tempDirectory.resolve("validation.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response wrongMethod = http.post(server, "/projects/project-1/composition");
             ApiTestSupport.Response unknownQuery = http.get(
                     server,
@@ -34,7 +34,7 @@ class MorpheusCompositionHttpRoutesContractTest {
     @Test
     void unknownCompositionChildrenKeepSpecificNotFoundContract() {
         Path database = tempDirectory.resolve("routing.db");
-        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0)) {
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response unknown = http.get(server, "/projects/project-1/composition/other");
             ApiTestSupport.Response extra = http.get(server, "/projects/project-1/composition/conflicts/extra");
 

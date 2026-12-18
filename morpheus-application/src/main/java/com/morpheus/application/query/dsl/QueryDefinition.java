@@ -24,6 +24,10 @@ public record QueryDefinition(
         Objects.requireNonNull(page, "page");
     }
 
+    public boolean hasSameScopeAs(QueryDefinition other) {
+        return scope.equals(other.scope);
+    }
+
     public static QueryDefinition all(
             QueryScope scope,
             QueryEntityType entityType,

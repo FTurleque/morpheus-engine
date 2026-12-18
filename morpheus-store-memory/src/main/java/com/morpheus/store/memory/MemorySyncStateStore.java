@@ -91,19 +91,8 @@ public final class MemorySyncStateStore implements SyncStateStore {
         Objects.requireNonNull(completedAt, "completedAt");
         Objects.requireNonNull(lastObservedChangeAt, "lastObservedChangeAt");
         Objects.requireNonNull(newArchives, "newArchives");
-        if (completedAt.isBefore(attemptedAt)) {
-            throw new IllegalArgumentException("completedAt must not be before attemptedAt");
-        }
-        lastObservedChangeAt.ifPresent(value -> {
-            if (value.isAfter(completedAt)) {
-                throw new IllegalArgumentException("lastObservedChangeAt must not be after completedAt");
-            }
-        });
-        newArchives.forEach(record -> {
-            if (!record.projectId().equals(inventory.projectId())) {
-                throw new IllegalArgumentException("archive belongs to another project");
-            }
-        });
+        ProjectSyncState.requireCompletionBounds(attemptedAt, completedAt, lastObservedChangeAt);
+        newArchives.forEach(record -> record.requireOwnedBy(inventory.projectId()));
 
         long currentRevision = states.getOrDefault(
                 inventory.projectId(), ProjectSyncState.empty(inventory.projectId())).revision();
