@@ -46,9 +46,12 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -77,6 +80,13 @@ class ChangeOrchestrationStateServiceTest {
         KnowledgeStoreException unknown = assertThrows(KnowledgeStoreException.class,
                 () -> service.active(projectId, ChangeId.generate(), ChangeLifecycleObservation.unavailable()));
         assertTrue(unknown.getMessage().startsWith("change not found in ACTIVE snapshot"), unknown::getMessage);
+
+        KnowledgeStoreException refusedWithAnObservedState = assertThrows(KnowledgeStoreException.class,
+                () -> service.active(projectId, ChangeId.generate(),
+                        ChangeLifecycleObservation.callerSupplied(ChangeLifecycleState.PROPOSED, Optional.empty())));
+        assertTrue(refusedWithAnObservedState.getMessage().startsWith("change not found in ACTIVE snapshot"),
+                "an unknown change is refused by name before any transition is evaluated: "
+                        + refusedWithAnObservedState.getMessage());
     }
 
     @Test
@@ -238,6 +248,30 @@ class ChangeOrchestrationStateServiceTest {
                 Set<TraceabilityRelationType> relationTypes) {
             return links.stream().filter(link -> link.target().equals(target))
                     .filter(link -> relationTypes.isEmpty() || relationTypes.contains(link.relationType())).toList();
+        }
+
+        @Override public SortedSet<DomainIdentity> identitiesWithAnyLink(KnowledgeSnapshotId id, TraceabilityEntityKind kind) {
+            SortedSet<DomainIdentity> identities = new TreeSet<>();
+            links.stream().forEach(link -> {
+                if (link.source().kind() == kind) {
+                    identities.add(link.source().identity());
+                }
+                if (link.target().kind() == kind) {
+                    identities.add(link.target().identity());
+                }
+            });
+            return identities;
+        }
+
+        @Override public List<TraceabilityLink> linksBetweenKinds(KnowledgeSnapshotId id,
+                Set<TraceabilityEntityKind> sourceKinds, Set<TraceabilityRelationType> relationTypes,
+                Set<TraceabilityEntityKind> targetKinds) {
+            return links.stream()
+                    .filter(link -> sourceKinds.isEmpty() || sourceKinds.contains(link.source().kind()))
+                    .filter(link -> relationTypes.isEmpty() || relationTypes.contains(link.relationType()))
+                    .filter(link -> targetKinds.isEmpty() || targetKinds.contains(link.target().kind()))
+                    .sorted(Comparator.comparing(link -> link.id().toString()))
+                    .toList();
         }
 
         @Override public void putLink(KnowledgeSnapshotId id, TraceabilityLink link) { throw new UnsupportedOperationException(); }

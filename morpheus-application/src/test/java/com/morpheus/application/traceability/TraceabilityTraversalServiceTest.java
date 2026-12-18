@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -192,6 +193,16 @@ class TraceabilityTraversalServiceTest {
         public List<TraceabilityLink> incoming(
                 KnowledgeSnapshotId snapshotId, TraceabilityEntityRef target, Set<TraceabilityRelationType> relationTypes) {
             return byTarget.getOrDefault(target, List.of());
+        }
+
+        @Override public SortedSet<DomainIdentity> identitiesWithAnyLink(KnowledgeSnapshotId id, TraceabilityEntityKind kind) {
+            throw new UnsupportedOperationException("not read by this test");
+        }
+
+        @Override public List<TraceabilityLink> linksBetweenKinds(KnowledgeSnapshotId id,
+                Set<TraceabilityEntityKind> sourceKinds, Set<TraceabilityRelationType> relationTypes,
+                Set<TraceabilityEntityKind> targetKinds) {
+            throw new UnsupportedOperationException("not read by this test");
         }
 
         @Override

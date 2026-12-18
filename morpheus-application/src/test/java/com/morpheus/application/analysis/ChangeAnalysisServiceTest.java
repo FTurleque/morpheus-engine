@@ -54,11 +54,14 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -388,6 +391,30 @@ class ChangeAnalysisServiceTest {
                 Set<TraceabilityRelationType> relationTypes) {
             return links.stream().filter(link -> link.target().equals(target))
                     .filter(link -> relationTypes.contains(link.relationType())).toList();
+        }
+
+        @Override public SortedSet<DomainIdentity> identitiesWithAnyLink(KnowledgeSnapshotId id, TraceabilityEntityKind kind) {
+            SortedSet<DomainIdentity> identities = new TreeSet<>();
+            links.stream().forEach(link -> {
+                if (link.source().kind() == kind) {
+                    identities.add(link.source().identity());
+                }
+                if (link.target().kind() == kind) {
+                    identities.add(link.target().identity());
+                }
+            });
+            return identities;
+        }
+
+        @Override public List<TraceabilityLink> linksBetweenKinds(KnowledgeSnapshotId id,
+                Set<TraceabilityEntityKind> sourceKinds, Set<TraceabilityRelationType> relationTypes,
+                Set<TraceabilityEntityKind> targetKinds) {
+            return links.stream()
+                    .filter(link -> sourceKinds.isEmpty() || sourceKinds.contains(link.source().kind()))
+                    .filter(link -> relationTypes.isEmpty() || relationTypes.contains(link.relationType()))
+                    .filter(link -> targetKinds.isEmpty() || targetKinds.contains(link.target().kind()))
+                    .sorted(Comparator.comparing(link -> link.id().toString()))
+                    .toList();
         }
 
         @Override public void putLink(KnowledgeSnapshotId id, TraceabilityLink link) { throw new UnsupportedOperationException(); }

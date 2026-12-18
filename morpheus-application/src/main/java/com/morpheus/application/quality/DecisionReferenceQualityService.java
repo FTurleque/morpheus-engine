@@ -13,6 +13,7 @@ import com.morpheus.application.traceability.ExternalTraceabilityQueryService;
 import com.morpheus.application.traceability.ExternalTraceabilityView;
 import com.morpheus.domain.decision.DesignDecision;
 import com.morpheus.domain.diagnostic.DiagnosticSeverity;
+import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -24,8 +25,8 @@ import com.morpheus.domain.traceability.TraceabilityRelationType;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumSet;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,7 +36,6 @@ import java.util.Set;
 /** Deterministic snapshot-scoped quality analysis for design decisions and external references. */
 public final class DecisionReferenceQualityService {
     private static final Comparator<DesignDecision> DECISION_ORDER = Comparator.comparing(item -> item.id().toString());
-    private static final Set<TraceabilityRelationType> ALL_RELATIONS = Set.copyOf(EnumSet.allOf(TraceabilityRelationType.class));
 
     private final SpecificationKnowledgeStore snapshotStore;
     private final SnapshotBusinessContentStore contentStore;
@@ -76,9 +76,10 @@ public final class DecisionReferenceQualityService {
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
 
+        Map<DomainIdentity, Set<DomainIdentity>> decidedByChange = decidedByChange(snapshot);
         List<DesignDecisionQualityAssessment> decisions = content.designDecisions().stream()
                 .sorted(DECISION_ORDER)
-                .map(decision -> assessDecision(snapshot, decision))
+                .map(decision -> assessDecision(snapshot, decision, decidedByChange))
                 .toList();
 
         List<ExternalReferenceQualityAssessment> externalReferences = externalLinks(snapshot, content).stream()
@@ -93,17 +94,26 @@ public final class DecisionReferenceQualityService {
         return new DecisionReferenceQualityReport(snapshot, decisions, externalReferences, findings);
     }
 
+    /** The design decisions each change is decided by, by change identity, from one read of the snapshot. */
+    private Map<DomainIdentity, Set<DomainIdentity>> decidedByChange(KnowledgeSnapshotMetadata snapshot) {
+        Map<DomainIdentity, Set<DomainIdentity>> decided = new HashMap<>();
+        for (TraceabilityLink link : traceabilityStore.linksBetweenKinds(
+                snapshot.id(),
+                Set.of(TraceabilityEntityKind.CHANGE),
+                Set.of(TraceabilityRelationType.DECIDED_BY),
+                Set.of(TraceabilityEntityKind.DESIGN_DECISION))) {
+            decided.computeIfAbsent(link.source().identity(), ignored -> new HashSet<>())
+                    .add(link.target().identity());
+        }
+        return decided;
+    }
+
     private DesignDecisionQualityAssessment assessDecision(
             KnowledgeSnapshotMetadata snapshot,
-            DesignDecision decision) {
-        TraceabilityEntityRef changeRef = new TraceabilityEntityRef(
-                TraceabilityEntityKind.CHANGE,
-                decision.changeId().value());
-        boolean traced = traceabilityStore
-                .outgoing(snapshot.id(), changeRef, Set.of(TraceabilityRelationType.DECIDED_BY))
-                .stream()
-                .anyMatch(link -> link.target().kind() == TraceabilityEntityKind.DESIGN_DECISION
-                        && link.target().identity().equals(decision.id().value()));
+            DesignDecision decision,
+            Map<DomainIdentity, Set<DomainIdentity>> decidedByChange) {
+        boolean traced = decidedByChange.getOrDefault(decision.changeId().value(), Set.of())
+                .contains(decision.id().value());
 
         List<QualityFinding> findings = new ArrayList<>();
         if (!traced) {
@@ -194,16 +204,13 @@ public final class DecisionReferenceQualityService {
                 .forEach(id -> roots.add(new TraceabilityEntityRef(
                         TraceabilityEntityKind.REQUIREMENT, id.value())));
 
-        Map<String, TraceabilityLink> byId = new LinkedHashMap<>();
-        roots.stream()
-                .distinct()
-                .sorted()
-                .forEach(root -> traceabilityStore.outgoing(snapshot.id(), root, ALL_RELATIONS).stream()
-                        .filter(link -> link.target().kind() == TraceabilityEntityKind.EXTERNAL_REFERENCE)
-                        .sorted(Comparator.comparing(link -> link.id().toString()))
-                        .forEach(link -> byId.putIfAbsent(link.id().toString(), link)));
-
-        return byId.values().stream()
+        Set<TraceabilityEntityRef> rootSet = Set.copyOf(roots);
+        return traceabilityStore.linksBetweenKinds(
+                        snapshot.id(),
+                        Set.of(),
+                        Set.of(),
+                        Set.of(TraceabilityEntityKind.EXTERNAL_REFERENCE)).stream()
+                .filter(link -> rootSet.contains(link.source()))
                 .sorted(Comparator.comparing(link -> link.id().toString()))
                 .toList();
     }

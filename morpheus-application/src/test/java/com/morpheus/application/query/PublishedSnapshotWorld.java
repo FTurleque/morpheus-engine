@@ -62,11 +62,14 @@ import com.morpheus.domain.version.SpecificationVersionId;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 /**
  * One project with one ACTIVE snapshot, its business content, its versioned requirements, its links and its external
@@ -404,6 +407,30 @@ public final class PublishedSnapshotWorld {
             return links.stream()
                     .filter(link -> snapshots.containsKey(snapshotId) && link.target().equals(target))
                     .filter(link -> relationTypes.isEmpty() || relationTypes.contains(link.relationType()))
+                    .toList();
+        }
+
+        @Override public SortedSet<DomainIdentity> identitiesWithAnyLink(KnowledgeSnapshotId id, TraceabilityEntityKind kind) {
+            SortedSet<DomainIdentity> identities = new TreeSet<>();
+            links.stream().filter(link -> snapshots.containsKey(id)).forEach(link -> {
+                if (link.source().kind() == kind) {
+                    identities.add(link.source().identity());
+                }
+                if (link.target().kind() == kind) {
+                    identities.add(link.target().identity());
+                }
+            });
+            return identities;
+        }
+
+        @Override public List<TraceabilityLink> linksBetweenKinds(KnowledgeSnapshotId id,
+                Set<TraceabilityEntityKind> sourceKinds, Set<TraceabilityRelationType> relationTypes,
+                Set<TraceabilityEntityKind> targetKinds) {
+            return links.stream().filter(link -> snapshots.containsKey(id))
+                    .filter(link -> sourceKinds.isEmpty() || sourceKinds.contains(link.source().kind()))
+                    .filter(link -> relationTypes.isEmpty() || relationTypes.contains(link.relationType()))
+                    .filter(link -> targetKinds.isEmpty() || targetKinds.contains(link.target().kind()))
+                    .sorted(Comparator.comparing(link -> link.id().toString()))
                     .toList();
         }
 

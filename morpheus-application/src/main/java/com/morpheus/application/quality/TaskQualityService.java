@@ -16,7 +16,6 @@ import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
 import com.morpheus.domain.task.ImplementationTask;
 import com.morpheus.domain.traceability.TraceabilityEntityKind;
 import com.morpheus.domain.traceability.TraceabilityEntityRef;
-import com.morpheus.domain.traceability.TraceabilityRelationType;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -69,21 +68,15 @@ public final class TaskQualityService {
                 .map(version -> version.content().id().value())
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
 
+        Map<DomainIdentity, Set<DomainIdentity>> affectedByChange =
+                ChangeAffectedRequirements.byChange(traceabilityStore, snapshot.id());
         List<ImplementationTask> tasks = content.tasks().stream().sorted(TASK_ORDER).toList();
         List<QualityFinding> findings = new ArrayList<>();
         int covered = 0;
 
         for (ImplementationTask task : tasks) {
-            TraceabilityEntityRef change = new TraceabilityEntityRef(
-                    TraceabilityEntityKind.CHANGE,
-                    task.changeId().value());
-
-            boolean hasCurrentRequirement = traceabilityStore
-                    .outgoing(snapshot.id(), change, Set.of(TraceabilityRelationType.AFFECTS))
-                    .stream()
-                    .map(link -> link.target())
-                    .anyMatch(target -> target.kind() == TraceabilityEntityKind.REQUIREMENT
-                            && currentRequirementIdentities.contains(target.identity()));
+            boolean hasCurrentRequirement = affectedByChange.getOrDefault(task.changeId().value(), Set.of()).stream()
+                    .anyMatch(currentRequirementIdentities::contains);
 
             if (hasCurrentRequirement) {
                 covered++;

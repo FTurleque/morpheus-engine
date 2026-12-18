@@ -75,13 +75,11 @@ public final class ChangeOrchestrationStateService {
             return Optional.empty();
         }
         KnowledgeSnapshotMetadata active = snapshot.orElseThrow();
-        ChangeCompletenessAssessment assessment = completenessService.assessSnapshot(active.id()).changes().stream()
-                .filter(item -> item.change().id().equals(changeId))
-                .findFirst()
-                .orElseThrow(() -> new KnowledgeStoreException("change not found in ACTIVE snapshot: " + changeId));
         SnapshotBusinessContent content = contentStore.findSnapshotContent(active.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + active.id()));
+        ChangeCompletenessAssessment assessment = completenessService.assessChange(active, content, changeId)
+                .orElseThrow(() -> new KnowledgeStoreException("change not found in ACTIVE snapshot: " + changeId));
 
         List<Constraint> constraints = content.constraints().stream()
                 .filter(item -> item.changeId().equals(changeId))
@@ -92,7 +90,7 @@ public final class ChangeOrchestrationStateService {
                 .count();
         ChangeOrchestrationState.AvailabilityView blockingAvailability = blockingAvailability(constraints);
         List<ChangeOrchestrationState.UnresolvedLinkView> unresolvedLinks = unresolvedLinks(active, changeId);
-        List<ChangeTransitionEvaluation> evaluations = transitionEvaluations(projectId, changeId, lifecycle);
+        List<ChangeTransitionEvaluation> evaluations = transitionEvaluations(active, content, assessment, changeId, lifecycle);
         List<ChangeLifecycleState> allowed = evaluations.stream()
                 .filter(item -> item.state() == ChangeTransitionEvaluationState.ALLOWED)
                 .map(ChangeTransitionEvaluation::targetState)
@@ -146,7 +144,9 @@ public final class ChangeOrchestrationStateService {
     }
 
     private List<ChangeTransitionEvaluation> transitionEvaluations(
-            ProjectSpecificationId projectId,
+            KnowledgeSnapshotMetadata snapshot,
+            SnapshotBusinessContent content,
+            ChangeCompletenessAssessment completeness,
             ChangeId changeId,
             ChangeLifecycleObservation lifecycle) {
         if (lifecycle.state().isEmpty()) {
@@ -161,13 +161,14 @@ public final class ChangeOrchestrationStateService {
             if (target == source.state()) {
                 continue;
             }
-            transitionService.evaluateActive(
-                            projectId,
-                            source,
-                            target,
-                            ChangeLifecyclePolicy.forwardOnly(),
-                            Optional.empty())
-                    .ifPresent(evaluations::add);
+            evaluations.add(transitionService.evaluate(
+                    snapshot,
+                    content,
+                    completeness,
+                    source,
+                    target,
+                    ChangeLifecyclePolicy.forwardOnly(),
+                    Optional.empty()));
         }
         return List.copyOf(evaluations);
     }

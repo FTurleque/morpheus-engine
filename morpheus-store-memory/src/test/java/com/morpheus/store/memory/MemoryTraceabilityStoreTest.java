@@ -144,6 +144,67 @@ class MemoryTraceabilityStoreTest {
         refusals.forEach(refusal -> assertEquals(expected, refusal.getMessage()));
     }
 
+    @Test
+    void anIdentityIsListedOnceWhateverTheDirectionAndTheNumberOfItsLinksAndOnlyInTheSnapshotThatHoldsThem() {
+        MemoryTraceabilityStore store = new MemoryTraceabilityStore(snapshots());
+        TraceabilityEntityRef source = ref(TraceabilityEntityKind.REQUIREMENT, 13);
+        TraceabilityEntityRef bothWays = ref(TraceabilityEntityKind.REQUIREMENT, 14);
+        TraceabilityEntityRef target = ref(TraceabilityEntityKind.REQUIREMENT, 12);
+        store.putLinks(SNAPSHOT, List.of(
+                link(81, source, TraceabilityRelationType.REFINES, bothWays),
+                link(82, bothWays, TraceabilityRelationType.REFINES, target),
+                link(83, bothWays, TraceabilityRelationType.RELATED_TO, target),
+                link(84, TASK, TraceabilityRelationType.IMPLEMENTS, target)));
+        store.putLink(OTHER_SNAPSHOT, link(85, TASK, TraceabilityRelationType.IMPLEMENTS, REQUIREMENT));
+
+        assertEquals(List.of(target.identity(), source.identity(), bothWays.identity()),
+                List.copyOf(store.identitiesWithAnyLink(SNAPSHOT, TraceabilityEntityKind.REQUIREMENT)));
+        assertEquals(List.of(TASK.identity()),
+                List.copyOf(store.identitiesWithAnyLink(SNAPSHOT, TraceabilityEntityKind.IMPLEMENTATION_TASK)));
+        assertTrue(store.identitiesWithAnyLink(SNAPSHOT, TraceabilityEntityKind.CHANGE).isEmpty());
+        assertEquals(List.of(REQUIREMENT.identity()),
+                List.copyOf(store.identitiesWithAnyLink(OTHER_SNAPSHOT, TraceabilityEntityKind.REQUIREMENT)));
+    }
+
+    @Test
+    void linksBetweenKindsAreFilteredOnTheThreeCriteriaAndOrderedByIdentity() {
+        MemoryTraceabilityStore store = new MemoryTraceabilityStore(snapshots());
+        TraceabilityEntityRef change = ref(TraceabilityEntityKind.CHANGE, 15);
+        TraceabilityLink affectsLate = link(93, change, TraceabilityRelationType.AFFECTS, REQUIREMENT);
+        TraceabilityLink affectsEarly = link(91, change, TraceabilityRelationType.AFFECTS, CONSTRAINT);
+        TraceabilityLink decided = link(92, change, TraceabilityRelationType.DECIDED_BY,
+                ref(TraceabilityEntityKind.DESIGN_DECISION, 16));
+        TraceabilityLink implemented = link(94, TASK, TraceabilityRelationType.IMPLEMENTS, REQUIREMENT);
+        store.putLinks(SNAPSHOT, List.of(affectsLate, decided, implemented, affectsEarly));
+        store.putLink(OTHER_SNAPSHOT, link(95, change, TraceabilityRelationType.AFFECTS, REQUIREMENT));
+
+        assertEquals(List.of(affectsEarly, decided, affectsLate, implemented),
+                store.linksBetweenKinds(SNAPSHOT, Set.of(), Set.of(), Set.of()));
+        assertEquals(List.of(affectsEarly, decided, affectsLate),
+                store.linksBetweenKinds(SNAPSHOT, Set.of(TraceabilityEntityKind.CHANGE), Set.of(), Set.of()));
+        assertEquals(List.of(affectsLate), store.linksBetweenKinds(SNAPSHOT,
+                Set.of(TraceabilityEntityKind.CHANGE),
+                Set.of(TraceabilityRelationType.AFFECTS),
+                Set.of(TraceabilityEntityKind.REQUIREMENT)));
+        assertEquals(List.of(decided), store.linksBetweenKinds(SNAPSHOT,
+                Set.of(), Set.of(TraceabilityRelationType.DECIDED_BY), Set.of()));
+        assertEquals(List.of(affectsLate, implemented), store.linksBetweenKinds(SNAPSHOT,
+                Set.of(), Set.of(), Set.of(TraceabilityEntityKind.REQUIREMENT)));
+        assertTrue(store.linksBetweenKinds(SNAPSHOT,
+                Set.of(TraceabilityEntityKind.REQUIREMENT), Set.of(), Set.of()).isEmpty());
+    }
+
+    @Test
+    void theSetReadsOfAnUnknownSnapshotAreRefusedByName() {
+        MemoryTraceabilityStore store = new MemoryTraceabilityStore(snapshots());
+        String expected = "snapshot not found for traceability link: " + UNKNOWN_SNAPSHOT;
+
+        assertEquals(expected, assertThrows(KnowledgeStoreException.class,
+                () -> store.identitiesWithAnyLink(UNKNOWN_SNAPSHOT, TraceabilityEntityKind.REQUIREMENT)).getMessage());
+        assertEquals(expected, assertThrows(KnowledgeStoreException.class,
+                () -> store.linksBetweenKinds(UNKNOWN_SNAPSHOT, Set.of(), Set.of(), Set.of())).getMessage());
+    }
+
     private static MemorySpecificationKnowledgeStore snapshots() {
         MemorySpecificationKnowledgeStore store = new MemorySpecificationKnowledgeStore();
         store.putProject(new ProjectStoreEntry(PROJECT, SourceLocator.file("workspace-traceability")));
