@@ -152,180 +152,30 @@ public final class LocalSourceInventoryScanner {
             ScanWorkspaceBoundary boundary,
             Map<SourcePath, SourceInventory.Entry> entries,
             List<SourceInventoryScanResult.Failure> failures) {
+        SourceRootWalk walk = new SourceRootWalk(workspace, root, budget, boundary, entries, failures);
         boundary.enterSourceRoot();
         if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)) {
-            failures.add(new SourceInventoryScanResult.Failure(
-                    Optional.of(display(workspace, root)),
-                    SourceInventoryScanResult.Failure.Code.SOURCE_ROOT_MISSING,
-                    "source root does not exist"));
+            walk.report(root, SourceInventoryScanResult.Failure.Code.SOURCE_ROOT_MISSING, "source root does not exist");
             return;
         }
         if (Files.isSymbolicLink(root)) {
-            failures.add(new SourceInventoryScanResult.Failure(
-                    Optional.of(display(workspace, root)),
+            walk.report(
+                    root,
                     SourceInventoryScanResult.Failure.Code.SYMLINK_NOT_FOLLOWED,
-                    "symbolic-link source root is not followed"));
+                    "symbolic-link source root is not followed");
             return;
         }
         try {
             boundary.requireContainedBeforeReading(root);
             boundary.markEntered(root);
         } catch (IOException boundaryFailure) {
-            failures.add(new SourceInventoryScanResult.Failure(
-                    Optional.of(display(workspace, root)),
-                    SourceInventoryScanResult.Failure.Code.WORKSPACE_BOUNDARY_ESCAPED,
-                    FailureText.of(boundaryFailure)));
-            budget.exhaust();
+            walk.boundaryEscaped(root, boundaryFailure);
             return;
         }
         try {
-            Files.walkFileTree(root, EnumSet.noneOf(FileVisitOption.class), Integer.MAX_VALUE, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attrs) {
-                    if (policy.ignoresDirectory(directory)) {
-                        return FileVisitResult.SKIP_SUBTREE;
-                    }
-                    if (Files.isSymbolicLink(directory)) {
-                        return FileVisitResult.SKIP_SUBTREE;
-                    }
-                    try {
-                        boundary.requireContainedBeforeReading(directory);
-                        boundary.markEntered(directory);
-                    } catch (IOException boundaryFailure) {
-                        failures.add(new SourceInventoryScanResult.Failure(
-                                Optional.of(display(workspace, directory)),
-                                SourceInventoryScanResult.Failure.Code.WORKSPACE_BOUNDARY_ESCAPED,
-                                FailureText.of(boundaryFailure)));
-                        budget.exhaust();
-                        return FileVisitResult.TERMINATE;
-                    }
-                    int depth = relativeDepth(root, directory);
-                    if (depth > policy.maxDepth()) {
-                        failures.add(limitFailure(
-                                workspace,
-                                directory,
-                                "source scan depth exceeds limit " + policy.maxDepth()));
-                        budget.exhaust();
-                        return FileVisitResult.TERMINATE;
-                    }
-                    Optional<String> directoryRejection = budget.reserveDirectory();
-                    if (directoryRejection.isPresent()) {
-                        failures.add(limitFailure(workspace, directory, directoryRejection.orElseThrow()));
-                        return FileVisitResult.TERMINATE;
-                    }
-                    return FileVisitResult.CONTINUE;
-                }
-
-                @Override
-                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                    if ((attrs.isSymbolicLink() || Files.isSymbolicLink(file))) {
-                        return FileVisitResult.CONTINUE;
-                    }
-                    try {
-                        boundary.requireContainedBeforeReading(file);
-                    } catch (IOException boundaryFailure) {
-                        failures.add(new SourceInventoryScanResult.Failure(
-                                Optional.of(display(workspace, file)),
-                                SourceInventoryScanResult.Failure.Code.WORKSPACE_BOUNDARY_ESCAPED,
-                                FailureText.of(boundaryFailure)));
-                        budget.exhaust();
-                        return FileVisitResult.TERMINATE;
-                    }
-                    if (!attrs.isRegularFile()) {
-                        return FileVisitResult.CONTINUE;
-                    }
-                    int depth = relativeDepth(root, file);
-                    if (depth > policy.maxDepth()) {
-                        failures.add(limitFailure(
-                                workspace,
-                                file,
-                                "source scan depth exceeds limit " + policy.maxDepth()));
-                        budget.exhaust();
-                        return FileVisitResult.TERMINATE;
-                    }
-                    Optional<String> rejection = budget.reserveFile(attrs.size());
-                    if (rejection.isPresent()) {
-                        failures.add(limitFailure(workspace, file, rejection.orElseThrow()));
-                        return FileVisitResult.TERMINATE;
-                    }
-                    try {
-                        SourcePath sourcePath = new SourcePath(
-                                workspace.relativize(file.toAbsolutePath().normalize()).toString());
-
-                        SourceFingerprint.VerifiedFile verified = SourceFingerprint.verifiedFile(file, attrs.size());
-                        BasicFileAttributes authoritativeBefore = verified.attributes();
-                        if (!authoritativeBefore.isRegularFile() || authoritativeBefore.isSymbolicLink()
-                                || authoritativeBefore.size() > attrs.size()) {
-                            failures.add(new SourceInventoryScanResult.Failure(
-                                    Optional.of(sourcePath.toString()),
-                                    SourceInventoryScanResult.Failure.Code.SOURCE_CHANGED_DURING_SCAN,
-                                    "source changed identity or metadata while fingerprint was being computed"));
-                            return FileVisitResult.CONTINUE;
-                        }
-
-                        SourceFingerprint fingerprint = verified.fingerprint();
-                        if (verificationComputer.isPresent()) {
-                            SourceFingerprint verification = verificationComputer.orElseThrow()
-                                    .compute(file, authoritativeBefore.size());
-                            if (!fingerprint.equals(verification)) {
-                                failures.add(new SourceInventoryScanResult.Failure(
-                                        Optional.of(sourcePath.toString()),
-                                        SourceInventoryScanResult.Failure.Code.SOURCE_CHANGED_DURING_SCAN,
-                                        "source changed identity, metadata, or content while fingerprint was being computed"));
-                                return FileVisitResult.CONTINUE;
-                            }
-                        }
-
-                        boundary.requireStillContained(file);
-                        BasicFileAttributes after = SourceFingerprint.readAttributes(file);
-                        if (!SourceFingerprint.sameFileIdentity(authoritativeBefore, after)) {
-                            failures.add(new SourceInventoryScanResult.Failure(
-                                    Optional.of(sourcePath.toString()),
-                                    SourceInventoryScanResult.Failure.Code.SOURCE_CHANGED_DURING_SCAN,
-                                    "source changed identity or metadata while fingerprint was being computed"));
-                            return FileVisitResult.CONTINUE;
-                        }
-                        SourceInventory.Entry entry = new SourceInventory.Entry(
-                                sourcePath,
-                                fingerprint,
-                                after.size());
-                        SourceInventory.Entry existing = entries.putIfAbsent(sourcePath, entry);
-                        if (existing != null && !existing.equals(entry)) {
-                            failures.add(new SourceInventoryScanResult.Failure(
-                                    Optional.of(sourcePath.toString()),
-                                    SourceInventoryScanResult.Failure.Code.SOURCE_OBSERVED_TWICE,
-                                    "source observed twice with different content"));
-                        }
-                    } catch (WorkspaceBoundaryEscapeException boundaryFailure) {
-                        failures.add(new SourceInventoryScanResult.Failure(
-                                Optional.of(display(workspace, file)),
-                                SourceInventoryScanResult.Failure.Code.WORKSPACE_BOUNDARY_ESCAPED,
-                                FailureText.of(boundaryFailure)));
-                        budget.exhaust();
-                        return FileVisitResult.TERMINATE;
-                    } catch (IOException | RuntimeException exception) {
-                        failures.add(new SourceInventoryScanResult.Failure(
-                                Optional.of(display(workspace, file)),
-                                SourceInventoryScanResult.Failure.Code.SOURCE_UNREADABLE,
-                                FailureText.of(exception)));
-                    }
-                    return budget.exhausted() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
-                }
-
-                @Override
-                public FileVisitResult visitFileFailed(Path file, IOException exception) {
-                    failures.add(new SourceInventoryScanResult.Failure(
-                            Optional.of(display(workspace, file)),
-                            SourceInventoryScanResult.Failure.Code.SOURCE_UNREADABLE,
-                            FailureText.of(exception)));
-                    return FileVisitResult.CONTINUE;
-                }
-            });
+            Files.walkFileTree(root, EnumSet.noneOf(FileVisitOption.class), Integer.MAX_VALUE, walk);
         } catch (IOException | RuntimeException exception) {
-            failures.add(new SourceInventoryScanResult.Failure(
-                    Optional.of(display(workspace, root)),
-                    SourceInventoryScanResult.Failure.Code.SOURCE_UNREADABLE,
-                    FailureText.of(exception)));
+            walk.report(root, SourceInventoryScanResult.Failure.Code.SOURCE_UNREADABLE, FailureText.of(exception));
         }
     }
 
@@ -360,6 +210,158 @@ public final class LocalSourceInventoryScanner {
     @FunctionalInterface
     interface FingerprintComputer {
         SourceFingerprint compute(Path path, long maxBytes) throws IOException;
+    }
+
+    /** The walk of one source root: what it refuses, it refuses the same way wherever the refusal is met. */
+    private final class SourceRootWalk extends SimpleFileVisitor<Path> {
+        private final Path workspace;
+        private final Path root;
+        private final ScanBudget budget;
+        private final ScanWorkspaceBoundary boundary;
+        private final Map<SourcePath, SourceInventory.Entry> entries;
+        private final List<SourceInventoryScanResult.Failure> failures;
+
+        private SourceRootWalk(
+                Path workspace,
+                Path root,
+                ScanBudget budget,
+                ScanWorkspaceBoundary boundary,
+                Map<SourcePath, SourceInventory.Entry> entries,
+                List<SourceInventoryScanResult.Failure> failures) {
+            this.workspace = workspace;
+            this.root = root;
+            this.budget = budget;
+            this.boundary = boundary;
+            this.entries = entries;
+            this.failures = failures;
+        }
+
+        @Override
+        public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attrs) {
+            if (policy.ignoresDirectory(directory) || Files.isSymbolicLink(directory)) {
+                return FileVisitResult.SKIP_SUBTREE;
+            }
+            try {
+                boundary.requireContainedBeforeReading(directory);
+                boundary.markEntered(directory);
+            } catch (IOException boundaryFailure) {
+                boundaryEscaped(directory, boundaryFailure);
+                return FileVisitResult.TERMINATE;
+            }
+            if (relativeDepth(root, directory) > policy.maxDepth()) {
+                depthExceeded(directory);
+                return FileVisitResult.TERMINATE;
+            }
+            Optional<String> directoryRejection = budget.reserveDirectory();
+            if (directoryRejection.isPresent()) {
+                failures.add(limitFailure(workspace, directory, directoryRejection.orElseThrow()));
+                return FileVisitResult.TERMINATE;
+            }
+            return FileVisitResult.CONTINUE;
+        }
+
+        @Override
+        public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+            if (attrs.isSymbolicLink() || Files.isSymbolicLink(file)) {
+                return FileVisitResult.CONTINUE;
+            }
+            try {
+                boundary.requireContainedBeforeReading(file);
+            } catch (IOException boundaryFailure) {
+                boundaryEscaped(file, boundaryFailure);
+                return FileVisitResult.TERMINATE;
+            }
+            if (!attrs.isRegularFile()) {
+                return FileVisitResult.CONTINUE;
+            }
+            if (relativeDepth(root, file) > policy.maxDepth()) {
+                depthExceeded(file);
+                return FileVisitResult.TERMINATE;
+            }
+            Optional<String> rejection = budget.reserveFile(attrs.size());
+            if (rejection.isPresent()) {
+                failures.add(limitFailure(workspace, file, rejection.orElseThrow()));
+                return FileVisitResult.TERMINATE;
+            }
+            try {
+                inventory(file, attrs);
+            } catch (WorkspaceBoundaryEscapeException boundaryFailure) {
+                boundaryEscaped(file, boundaryFailure);
+                return FileVisitResult.TERMINATE;
+            } catch (IOException | RuntimeException exception) {
+                report(file, SourceInventoryScanResult.Failure.Code.SOURCE_UNREADABLE, FailureText.of(exception));
+            }
+            return budget.exhausted() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
+        }
+
+        @Override
+        public FileVisitResult visitFileFailed(Path file, IOException exception) {
+            report(file, SourceInventoryScanResult.Failure.Code.SOURCE_UNREADABLE, FailureText.of(exception));
+            return FileVisitResult.CONTINUE;
+        }
+
+        /** Fingerprints the file twice over a stable identity, then records it, or the reason it was not. */
+        private void inventory(Path file, BasicFileAttributes attrs) throws IOException {
+            SourcePath sourcePath = new SourcePath(
+                    workspace.relativize(file.toAbsolutePath().normalize()).toString());
+
+            SourceFingerprint.VerifiedFile verified = SourceFingerprint.verifiedFile(file, attrs.size());
+            BasicFileAttributes authoritativeBefore = verified.attributes();
+            if (!authoritativeBefore.isRegularFile() || authoritativeBefore.isSymbolicLink()
+                    || authoritativeBefore.size() > attrs.size()) {
+                sourceChanged(sourcePath, "source changed identity or metadata while fingerprint was being computed");
+                return;
+            }
+
+            SourceFingerprint fingerprint = verified.fingerprint();
+            if (verificationComputer.isPresent()) {
+                SourceFingerprint verification = verificationComputer.orElseThrow()
+                        .compute(file, authoritativeBefore.size());
+                if (!fingerprint.equals(verification)) {
+                    sourceChanged(
+                            sourcePath,
+                            "source changed identity, metadata, or content while fingerprint was being computed");
+                    return;
+                }
+            }
+
+            boundary.requireStillContained(file);
+            BasicFileAttributes after = SourceFingerprint.readAttributes(file);
+            if (!SourceFingerprint.sameFileIdentity(authoritativeBefore, after)) {
+                sourceChanged(sourcePath, "source changed identity or metadata while fingerprint was being computed");
+                return;
+            }
+            SourceInventory.Entry entry = new SourceInventory.Entry(sourcePath, fingerprint, after.size());
+            SourceInventory.Entry existing = entries.putIfAbsent(sourcePath, entry);
+            if (existing != null && !existing.equals(entry)) {
+                failures.add(new SourceInventoryScanResult.Failure(
+                        Optional.of(sourcePath.toString()),
+                        SourceInventoryScanResult.Failure.Code.SOURCE_OBSERVED_TWICE,
+                        "source observed twice with different content"));
+            }
+        }
+
+        /** The refusal of a path that leaves the workspace physically: it stops the scan, whichever path it is. */
+        private void boundaryEscaped(Path path, Exception refusal) {
+            report(path, SourceInventoryScanResult.Failure.Code.WORKSPACE_BOUNDARY_ESCAPED, FailureText.of(refusal));
+            budget.exhaust();
+        }
+
+        private void depthExceeded(Path path) {
+            failures.add(limitFailure(workspace, path, "source scan depth exceeds limit " + policy.maxDepth()));
+            budget.exhaust();
+        }
+
+        private void sourceChanged(SourcePath sourcePath, String message) {
+            failures.add(new SourceInventoryScanResult.Failure(
+                    Optional.of(sourcePath.toString()),
+                    SourceInventoryScanResult.Failure.Code.SOURCE_CHANGED_DURING_SCAN,
+                    message));
+        }
+
+        private void report(Path path, SourceInventoryScanResult.Failure.Code code, String message) {
+            failures.add(new SourceInventoryScanResult.Failure(Optional.of(display(workspace, path)), code, message));
+        }
     }
 
     private static final class ScanBudget {

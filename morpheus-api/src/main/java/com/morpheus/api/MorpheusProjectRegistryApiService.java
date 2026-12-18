@@ -7,10 +7,13 @@ import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 
+import java.lang.Object;
+import java.lang.String;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -30,7 +33,7 @@ public final class MorpheusProjectRegistryApiService {
         this.allowedWorkspaceRoots = Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots");
     }
 
-    public Object listProjects() {
+    public List<Map<String, Object>> listProjects() {
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             return runtime.snapshots().listProjects().stream()
                     .map(project -> project(runtime, project))
@@ -54,7 +57,7 @@ public final class MorpheusProjectRegistryApiService {
         }
     }
 
-    public Object project(String projectIdValue) {
+    public Map<String, Object> project(String projectIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             ProjectStoreEntry entry = runtime.snapshots().findProject(projectId)
@@ -72,7 +75,7 @@ public final class MorpheusProjectRegistryApiService {
      * other route is addressed by. The CLI renders its own view and keeps the full pathname, which is what an
      * operator passes back to {@code --workspace}.</p>
      */
-    private Object project(ApiRuntime runtime, ProjectStoreEntry entry) {
+    private Map<String, Object> project(ApiRuntime runtime, ProjectStoreEntry entry) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("projectId", entry.id().toString());
         result.put("workspaceName", workspaceName(entry.rootLocator()));

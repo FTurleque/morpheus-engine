@@ -12,6 +12,8 @@ import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.requirement.RequirementId;
 
+import java.lang.Object;
+import java.lang.String;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -33,11 +35,11 @@ public final class MorpheusAugmentedContextApiService {
         this.provider = Objects.requireNonNull(provider, "provider");
     }
 
-    public Object nexusStatus() {
+    public Map<String, Object> nexusStatus() {
         return IntegrationStatusViews.status(provider.status());
     }
 
-    public Object requirement(String projectIdValue, String requirementIdValue, AugmentedContextRequest request) {
+    public AugmentedContextResult requirement(String projectIdValue, String requirementIdValue, AugmentedContextRequest request) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         RequirementId requirementId = RequirementId.parse(requirementIdValue);
         TechnicalContextOptions options = options(request);
@@ -45,7 +47,7 @@ public final class MorpheusAugmentedContextApiService {
                 .map(IntegrationStatusDisclosure::project));
     }
 
-    public Object change(String projectIdValue, String changeIdValue, AugmentedContextRequest request) {
+    public AugmentedContextResult change(String projectIdValue, String changeIdValue, AugmentedContextRequest request) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         TechnicalContextOptions options = options(request);

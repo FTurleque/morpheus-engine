@@ -26,9 +26,13 @@ class LocalHttpAllowedMethodsArchitectureTest {
         String rootRoutes = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusRootHttpRoutes"));
         String projectRootRoutes = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusProjectRootHttpRoutes"));
         String allowed = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusHttpAllowedMethods"));
+        String failureResponses = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusHttpFailureResponses"));
 
         assertTrue(server.contains("private final MorpheusHttpAllowedMethods allowedMethods"));
-        assertTrue(server.contains("allowedMethods.forPath(exchange.getRequestURI().getRawPath())"));
+        assertTrue(server.contains("failureResponses.answer(failure, exchange.getRequestURI().getRawPath())"));
+        assertTrue(server.contains("answer.applyAllow(exchange.getResponseHeaders())"));
+        assertFalse(server.contains("getResponseHeaders().set(\"Allow\""), "the table decides the Allow header");
+        assertTrue(failureResponses.contains("allowedMethods.forPath(rawPath)"));
         assertFalse(server.contains("private void requireMethod(String actual, String expected)"));
         assertTrue(server.contains("projectRootRoutes.route(exchange, method, segments, query)"));
         assertFalse(server.contains("ApiFailure.methodNotAllowed"));
@@ -51,14 +55,17 @@ class LocalHttpAllowedMethodsArchitectureTest {
     /**
      * The four routers that register their own context set {@code Allow} on their own 405s; until 8 October 2026 each
      * computed it by hand and five routes answered a wrong one. They now read the server's
-     * {@code MorpheusHttpAllowedMethods}, received at {@code register(...)} like the decoder and the writer.
+     * {@code MorpheusHttpAllowedMethods}, received at {@code register(...)} like the decoder and the writer, and hand
+     * it to {@code MorpheusHttpFailureResponses}, which decides the header and which they only apply.
      */
     @Test
     void routersRegisteringTheirOwnContextReadTheAllowHeaderFromTheRouteTable() throws IOException {
         for (String router : List.of("MorpheusPolicyHttpRoutes", "MorpheusPolicyManagementHttpRoutes",
                 "MorpheusQueryHttpRoutes", "MorpheusReasoningHttpRoutes")) {
             String source = ProductionSources.readMain("morpheus-api", router);
-            assertTrue(source.contains("exchange.getResponseHeaders().set(\"Allow\", allowedMethods.forPath("), router);
+            assertTrue(source.contains("Objects.requireNonNull(allowedMethods, \"allowedMethods\")"), router);
+            assertTrue(source.contains("answer.applyAllow(exchange.getResponseHeaders())"), router);
+            assertFalse(source.contains("getResponseHeaders().set(\"Allow\""), router);
             assertFalse(source.contains("String allowed("), router);
         }
     }

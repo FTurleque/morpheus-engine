@@ -66,6 +66,26 @@ class MorpheusCliTest {
     }
 
     @Test
+    void theHelpBranchWritesTheWholeHelpForEveryFormOfTheHelpRequest() {
+        for (String[] args : new String[][] {{"help"}, {"--help"}, {"-h"}, {"--json", "help"}, {}}) {
+            Invocation direct = invokeTheHelpBranch(args);
+            Invocation launched = invoke(args);
+
+            String label = String.join(" ", args);
+            assertEquals(0, direct.exitCode(), label);
+            assertTrue(direct.stderr().isEmpty(), label);
+            for (String section : new String[] {
+                    "Usage:", "\nMCP:\n", "\nAPI local:\n", "\nTeam / remote server (M26, opt-in):\n",
+                    "\nPolicy packs / governance automation (M25):\n", "\nQuery DSL / saved views / reporting (M24):\n",
+                    "\nJARVIS / orchestration contract (read-only):\n"}) {
+                assertTrue(direct.stdout().contains(section), label + " lacks " + section.strip());
+            }
+            assertEquals(launched.stdout(), direct.stdout(), label);
+            assertEquals(0, launched.exitCode(), label);
+        }
+    }
+
+    @Test
     void explicitDataAndConfigDirectoriesAreBothConsumedBeforeCommandDispatch() {
         Invocation invocation = invoke(
                 "--data-dir", tempDir.resolve("data").toString(),
@@ -679,6 +699,24 @@ class MorpheusCliTest {
              PrintStream err = new PrintStream(errBytes, true, StandardCharsets.UTF_8)) {
             int exitCode = MorpheusMain.run(
                     OperationalRuntime.of(OperationalLogMode.OFF),
+                    args,
+                    out,
+                    err,
+                    Map.of(),
+                    properties(System.getProperty("os.name"), tempDir.resolve("home")));
+            return new Invocation(
+                    exitCode,
+                    outBytes.toString(StandardCharsets.UTF_8).replace("\r\n", "\n"),
+                    errBytes.toString(StandardCharsets.UTF_8).replace("\r\n", "\n"));
+        }
+    }
+
+    private Invocation invokeTheHelpBranch(String... args) {
+        ByteArrayOutputStream outBytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream errBytes = new ByteArrayOutputStream();
+        try (PrintStream out = new PrintStream(outBytes, true, StandardCharsets.UTF_8);
+             PrintStream err = new PrintStream(errBytes, true, StandardCharsets.UTF_8)) {
+            int exitCode = new MorpheusCli(OperationalRuntime.of(OperationalLogMode.OFF)).run(
                     args,
                     out,
                     err,

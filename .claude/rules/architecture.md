@@ -312,13 +312,13 @@ Une commande CLI va dans une classe de `com.morpheus.cli.command`, un outil MCP 
 `com.morpheus.mcp` qui déclare la lambda de son gestionnaire ; la classe sert une famille de
 `contracts/public-surfaces.tsv`. `MorpheusMain`, `MorpheusCli`, `CliCommandPaths` (`com.morpheus.cli`) et
 `MorpheusMcpServer` (`com.morpheus.mcp.server`) distribuent et ne nomment de l'application, d'un provider ou d'un
-store que la liste autorisée exacte de leur adaptateur ; `MorpheusCli` ne sert que l'aide (et `version` appelé directement).
+store que la liste autorisée exacte de leur adaptateur ; `MorpheusCli` ne sert que l'aide (et `version` appelé directement), et l'écrit **tout entière** : `MorpheusMain` n'écrit rien sur la sortie standard.
 Le parseur des options, auquel chaque sous-commande déclare ce qu'elle accepte (`CommandOptions`), le cadre d'exécution
 (`CliCommandRun`), la ligne d'erreur et le texte d'un échec (`CliErrorLine`), la lecture du jeton de commande
 (`GlobalArgs`), les projections propres au MCP (`McpContentPayloads`) et le cadre des outils du catalogue
 (`McpCatalogTool`) existent une fois. Les paquets de chaque adaptateur sont sans cycle ; les autres modules n'utilisent de
 `morpheus-mcp` que `MorpheusMcpServer`.
-> `DispatchersHoldNoUseCaseArchitectureTest`, `CliCommandDispatchIsExhaustiveTest`, `ServedToolsAreClaimedOnceTest`, `CliAndMcpPackageCyclesArchitectureTest`, `McpEntryTypesArchitectureTest`, `CliArgumentBaseArchitectureTest`, `CliOptionParsingRefusesUnknownOptionsTest`
+> `DispatchersHoldNoUseCaseArchitectureTest` (dont `theLauncherWritesNothingOnTheStandardOutput`), `CliCommandDispatchIsExhaustiveTest`, `ServedToolsAreClaimedOnceTest`, `CliAndMcpPackageCyclesArchitectureTest`, `McpEntryTypesArchitectureTest`, `CliArgumentBaseArchitectureTest`, `CliOptionParsingRefusesUnknownOptionsTest`
 
 ### `com.morpheus.transport.mcp` ne dépend d'aucun autre paquet MORPHEUS
 Le transport STDIO borné, livré par le module `morpheus-mcp-transport`, est partagé par le serveur MCP et les clients

@@ -116,46 +116,64 @@ public final class ChangeCompletenessService {
                         || item.requirementId().map(id -> affectedRequirements.contains(id.value())).orElse(false))
                 .count();
 
-        // allMatch is true of an empty stream: a change with no ingested constraint has observed none, which is not
-        // the same as having observed that all of them are known.
-        QualityFactValue criticalConstraintsKnown;
-        if (changeConstraints.isEmpty()) {
-            criticalConstraintsKnown = QualityFactValue.UNAVAILABLE;
-        } else if (changeConstraints.stream().allMatch(Constraint::hasKnownApplicabilityAndSeverity)) {
-            criticalConstraintsKnown = QualityFactValue.TRUE;
-        } else {
-            criticalConstraintsKnown = QualityFactValue.UNAVAILABLE;
-        }
-
-        // Criteria attach to a change or to a requirement. Without any requirement link resolved for the change,
-        // the requirement-attached ones cannot be enumerated, so an empty count is not an observation of absence.
-        QualityFactValue acceptanceCriteriaDefined = acceptanceCriterionCount > 0
-                ? QualityFactValue.TRUE
-                : currentRequirementCount > 0 ? QualityFactValue.FALSE : QualityFactValue.UNAVAILABLE;
-
-        var implementationEvaluations = changeConstraints.stream()
-                .map(item -> item.evaluateFor(ChangeLifecycleState.IMPLEMENTING))
-                .toList();
-        QualityFactValue knownBlocker;
-        if (implementationEvaluations.stream().anyMatch(item -> item.state() == ConstraintEvaluationState.BLOCKING)) {
-            knownBlocker = QualityFactValue.TRUE;
-        } else if (implementationEvaluations.stream().anyMatch(item -> item.state() == ConstraintEvaluationState.UNKNOWN)) {
-            knownBlocker = QualityFactValue.UNAVAILABLE;
-        } else {
-            knownBlocker = QualityFactValue.FALSE;
-        }
-
         ChangeLifecycleFactAssessment facts = new ChangeLifecycleFactAssessment(
                 QualityFactValue.of(currentRequirementCount > 0),
-                criticalConstraintsKnown,
-                acceptanceCriteriaDefined,
+                criticalConstraintsKnown(changeConstraints),
+                acceptanceCriteriaDefined(acceptanceCriterionCount, currentRequirementCount),
                 QualityFactValue.UNAVAILABLE,
                 QualityFactValue.of(designDecisionCount > 0),
                 implementationTaskCount > 0 ? QualityFactValue.TRUE : QualityFactValue.UNAVAILABLE,
-                knownBlocker,
+                knownBlocker(changeConstraints),
                 QualityFactValue.UNAVAILABLE,
                 QualityFactValue.UNAVAILABLE);
 
+        return new ChangeCompletenessAssessment(
+                change,
+                facts,
+                currentRequirementCount,
+                constraintCount,
+                designDecisionCount,
+                implementationTaskCount,
+                findings(snapshot, change, changeRef, currentRequirementCount, facts));
+    }
+
+    private static QualityFactValue criticalConstraintsKnown(List<Constraint> changeConstraints) {
+        // allMatch is true of an empty stream: a change with no ingested constraint has observed none, which is not
+        // the same as having observed that all of them are known.
+        if (changeConstraints.isEmpty()) {
+            return QualityFactValue.UNAVAILABLE;
+        }
+        return changeConstraints.stream().allMatch(Constraint::hasKnownApplicabilityAndSeverity)
+                ? QualityFactValue.TRUE
+                : QualityFactValue.UNAVAILABLE;
+    }
+
+    private static QualityFactValue acceptanceCriteriaDefined(int acceptanceCriterionCount, int currentRequirementCount) {
+        // Criteria attach to a change or to a requirement. Without any requirement link resolved for the change,
+        // the requirement-attached ones cannot be enumerated, so an empty count is not an observation of absence.
+        return acceptanceCriterionCount > 0
+                ? QualityFactValue.TRUE
+                : currentRequirementCount > 0 ? QualityFactValue.FALSE : QualityFactValue.UNAVAILABLE;
+    }
+
+    private static QualityFactValue knownBlocker(List<Constraint> changeConstraints) {
+        var implementationEvaluations = changeConstraints.stream()
+                .map(item -> item.evaluateFor(ChangeLifecycleState.IMPLEMENTING))
+                .toList();
+        if (implementationEvaluations.stream().anyMatch(item -> item.state() == ConstraintEvaluationState.BLOCKING)) {
+            return QualityFactValue.TRUE;
+        }
+        return implementationEvaluations.stream().anyMatch(item -> item.state() == ConstraintEvaluationState.UNKNOWN)
+                ? QualityFactValue.UNAVAILABLE
+                : QualityFactValue.FALSE;
+    }
+
+    private static List<QualityFinding> findings(
+            KnowledgeSnapshotMetadata snapshot,
+            ChangeProposal change,
+            TraceabilityEntityRef changeRef,
+            int currentRequirementCount,
+            ChangeLifecycleFactAssessment facts) {
         List<QualityFinding> findings = new ArrayList<>();
         if (currentRequirementCount == 0) {
             findings.add(new QualityFinding(
@@ -186,15 +204,7 @@ public final class ChangeCompletenessService {
                     Optional.empty(),
                     List.of(change.provenance().evidenceId())));
         }
-
-        return new ChangeCompletenessAssessment(
-                change,
-                facts,
-                currentRequirementCount,
-                constraintCount,
-                designDecisionCount,
-                implementationTaskCount,
-                findings);
+        return findings;
     }
 
     private void requirePublished(KnowledgeSnapshotMetadata snapshot) {

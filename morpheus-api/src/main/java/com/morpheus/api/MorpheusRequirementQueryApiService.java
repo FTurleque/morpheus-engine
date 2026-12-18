@@ -10,12 +10,16 @@ import com.morpheus.application.query.RequirementQueryService;
 import com.morpheus.application.query.RequirementSearchQuery;
 import com.morpheus.application.query.TraceRequirementQueryService;
 import com.morpheus.application.query.compact.CompactQueryViewService;
+import com.morpheus.application.query.compact.CompactTraceRequirementView;
 import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 
+import java.lang.Object;
+import java.lang.String;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -29,7 +33,7 @@ public final class MorpheusRequirementQueryApiService {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public Object requirements(String projectIdValue, String query, PageRequest pageRequest) {
+    public Map<String, Object> requirements(String projectIdValue, String query, PageRequest pageRequest) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         String queryText = query == null ? "" : query.trim();
         Objects.requireNonNull(pageRequest, "pageRequest");
@@ -45,7 +49,7 @@ public final class MorpheusRequirementQueryApiService {
         }
     }
 
-    public Object requirement(String projectIdValue, String requirementIdValue) {
+    public Map<String, Object> requirement(String projectIdValue, String requirementIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         RequirementId requirementId = RequirementId.parse(requirementIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
@@ -56,7 +60,7 @@ public final class MorpheusRequirementQueryApiService {
         }
     }
 
-    public Object traceRequirement(String projectIdValue, String requirementIdValue, int depth) {
+    public CompactTraceRequirementView traceRequirement(String projectIdValue, String requirementIdValue, int depth) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         RequirementId requirementId = RequirementId.parse(requirementIdValue);
         requireRange("depth", depth, 1, MorpheusApiService.MAX_DEPTH);

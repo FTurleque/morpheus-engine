@@ -16,8 +16,11 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 
+import java.lang.Object;
+import java.lang.String;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /** Owns published snapshot history queries and version-history API views. */
@@ -34,7 +37,7 @@ public final class MorpheusHistoryApiService {
      * One page of the published lineage, oldest first. The lineage never shrinks ({@code KEEP_ALL_PUBLISHED}), so it is
      * walked whole to know {@code totalMatches}, but only the retained page pays the two store reads of {@link #version}.
      */
-    public Object versions(String projectIdValue, PageRequest pageRequest) {
+    public Map<String, Object> versions(String projectIdValue, PageRequest pageRequest) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
@@ -48,7 +51,7 @@ public final class MorpheusHistoryApiService {
         }
     }
 
-    public Object historicalRequirements(
+    public Map<String, Object> historicalRequirements(
             String projectIdValue,
             String snapshotIdValue,
             PageRequest pageRequest) {
@@ -66,7 +69,7 @@ public final class MorpheusHistoryApiService {
         }
     }
 
-    public Object compareVersions(String projectIdValue, String sourceIdValue, String targetIdValue) {
+    public Map<String, Object> compareVersions(String projectIdValue, String sourceIdValue, String targetIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         KnowledgeSnapshotId sourceId = KnowledgeSnapshotId.parse(sourceIdValue);
         KnowledgeSnapshotId targetId = KnowledgeSnapshotId.parse(targetIdValue);

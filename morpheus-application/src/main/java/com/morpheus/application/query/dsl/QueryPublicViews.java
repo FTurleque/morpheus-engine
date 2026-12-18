@@ -35,7 +35,7 @@ public final class QueryPublicViews {
      * A readable view keeps its wire shape byte for byte: the degraded entry is a different record, not an extra
      * nullable field on every view.
      */
-    public static Object savedView(SavedViewEntry entry) {
+    public static SavedViewEntryView savedView(SavedViewEntry entry) {
         Objects.requireNonNull(entry, "entry");
         return switch (entry) {
             case SavedViewEntry.Readable readable -> savedView(readable.definition());
@@ -53,7 +53,7 @@ public final class QueryPublicViews {
                 version.status().name(), version.recordedAt().toString());
     }
 
-    public static List<Object> savedViews(List<SavedViewEntry> views) {
+    public static List<SavedViewEntryView> savedViews(List<SavedViewEntry> views) {
         return List.copyOf(views).stream().map(entry -> savedView(entry)).toList();
     }
 
@@ -145,6 +145,10 @@ public final class QueryPublicViews {
             boolean hasMore) {
     }
 
+    /** What a saved-view entry projects to: a readable view or the degraded view that says why it is unreadable. */
+    public sealed interface SavedViewEntryView permits SavedViewView, UnreadableSavedViewView {
+    }
+
     public record SavedViewView(
             String id,
             String name,
@@ -152,7 +156,7 @@ public final class QueryPublicViews {
             long revision,
             String status,
             String createdAt,
-            String updatedAt) {
+            String updatedAt) implements SavedViewEntryView {
     }
 
     public record UnreadableSavedViewView(
@@ -162,7 +166,7 @@ public final class QueryPublicViews {
             String status,
             String createdAt,
             String updatedAt,
-            String unreadableReason) {
+            String unreadableReason) implements SavedViewEntryView {
     }
 
     public record SavedViewVersionView(

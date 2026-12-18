@@ -26,7 +26,7 @@ class QueryPublicViewsUnreadableTest {
                         QueryEntityType.CHANGE, QueryPage.first(10)),
                 1L, SavedViewStatus.ACTIVE, NOW, NOW);
 
-        List<Object> views = QueryPublicViews.savedViews(List.of(
+        List<QueryPublicViews.SavedViewEntryView> views = QueryPublicViews.savedViews(List.of(
                 new SavedViewEntry.Readable(readable),
                 new SavedViewEntry.Unreadable(id, "broken", 3L, SavedViewStatus.ACTIVE, NOW, NOW, "predicate values count is outside supported bounds: 65")));
 

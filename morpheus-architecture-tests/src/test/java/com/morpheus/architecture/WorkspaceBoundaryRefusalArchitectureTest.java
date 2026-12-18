@@ -21,7 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * boundary refusal thrown as a bare {@code IOException} would therefore be reported as a read failure and let the walk
  * continue through the link it refused. The rule holds the throwing side on the bytecode: the boundary constructs no
  * bare {@code IOException}. The catching side is held on the text, the only place that says which code a catch block
- * reports.</p>
+ * reports: the catch hands the refusal to {@code boundaryEscaped} and ends the walk, and that method, which every site
+ * of the scan that refuses a path calls, writes the code and exhausts the budget.</p>
  */
 class WorkspaceBoundaryRefusalArchitectureTest {
     private static final String SYNC = "com.morpheus.application.sync";
@@ -31,9 +32,13 @@ class WorkspaceBoundaryRefusalArchitectureTest {
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages(SYNC);
 
-    private static final Pattern ESCAPE_REPORTED_UNDER_ITS_OWN_CODE = Pattern.compile(
+    private static final Pattern ESCAPE_CAUGHT_BY_ITS_NAME_AND_THE_WALK_TERMINATED = Pattern.compile(
             "catch\\s*\\(\\s*WorkspaceBoundaryEscapeException\\s+\\w+\\s*\\)\\s*\\{[^}]*"
-                    + "Code\\.WORKSPACE_BOUNDARY_ESCAPED[^}]*budget\\.exhaust\\(\\)[^}]*FileVisitResult\\.TERMINATE");
+                    + "boundaryEscaped\\([^}]*FileVisitResult\\.TERMINATE");
+
+    private static final Pattern ESCAPE_REPORTED_UNDER_ITS_OWN_CODE_WITH_THE_BUDGET_EXHAUSTED = Pattern.compile(
+            "void\\s+boundaryEscaped\\([^)]*\\)\\s*\\{[^}]*"
+                    + "Code\\.WORKSPACE_BOUNDARY_ESCAPED[^}]*budget\\.exhaust\\(\\)");
 
     @Test
     void theScanBoundaryRefusesOnlyThroughItsNamedException() {
@@ -50,8 +55,11 @@ class WorkspaceBoundaryRefusalArchitectureTest {
     void theScannerReportsAnEscapeAfterReadingAsAnEscapeAndStops() {
         String scanner = ProductionSources.readMain("morpheus-application", "LocalSourceInventoryScanner");
 
-        assertTrue(ESCAPE_REPORTED_UNDER_ITS_OWN_CODE.matcher(scanner).find(),
+        assertTrue(ESCAPE_CAUGHT_BY_ITS_NAME_AND_THE_WALK_TERMINATED.matcher(scanner).find(),
                 "LocalSourceInventoryScanner must catch WorkspaceBoundaryEscapeException before any IOException, "
-                        + "report it WORKSPACE_BOUNDARY_ESCAPED, exhaust the budget and terminate the walk (ADR-0157)");
+                        + "hand it to boundaryEscaped and terminate the walk (ADR-0157)");
+        assertTrue(ESCAPE_REPORTED_UNDER_ITS_OWN_CODE_WITH_THE_BUDGET_EXHAUSTED.matcher(scanner).find(),
+                "boundaryEscaped, the one place that writes the refusal of the boundary, must report it "
+                        + "WORKSPACE_BOUNDARY_ESCAPED and exhaust the budget (ADR-0157)");
     }
 }
