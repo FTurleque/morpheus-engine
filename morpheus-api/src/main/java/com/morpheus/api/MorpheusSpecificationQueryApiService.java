@@ -15,9 +15,12 @@ import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.specification.SpecificationId;
 
+import java.lang.Object;
+import java.lang.String;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /** Owns active specification list, detail and contextual API views. */
@@ -30,7 +33,7 @@ public final class MorpheusSpecificationQueryApiService {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public Object listSpecifications(String projectIdValue, PageRequest pageRequest) {
+    public Map<String, Object> listSpecifications(String projectIdValue, PageRequest pageRequest) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
@@ -46,7 +49,7 @@ public final class MorpheusSpecificationQueryApiService {
         }
     }
 
-    public Object specification(String projectIdValue, String specificationIdValue) {
+    public Map<String, Object> specification(String projectIdValue, String specificationIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         SpecificationId specificationId = SpecificationId.parse(specificationIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
@@ -59,7 +62,7 @@ public final class MorpheusSpecificationQueryApiService {
         }
     }
 
-    public Object specificationContext(
+    public Map<String, Object> specificationContext(
             String projectIdValue,
             String specificationIdValue,
             PageRequest pageRequest) {
@@ -103,7 +106,7 @@ public final class MorpheusSpecificationQueryApiService {
         return new BusinessContentQueryService(runtime.snapshots(), runtime.content());
     }
 
-    private Object page(SnapshotPage<?> page, List<?> items) {
+    private Map<String, Object> page(SnapshotPage<?> page, List<?> items) {
         return PagedEnvelope.snapshotPage(page, items);
     }
 

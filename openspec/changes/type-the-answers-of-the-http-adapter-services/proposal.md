@@ -70,5 +70,5 @@ Aucune dépendance avec les autres constats du sprint 9 ; le changement
 
 ## Questions ouvertes
 
-- Option A (tout typer dans ce changement, règle sans exception) ou option B (façade d'abord, plafond qui ne fait que
-  baisser, dans quel fichier de cliquets) ? À trancher par le mainteneur avant la tâche 2.1 (design.md, D1).
+- Aucune : l'option A (tout typer dans ce changement, règle sans exception) a été retenue par défaut ; le mainteneur peut
+  la rouvrir (design.md, D1).

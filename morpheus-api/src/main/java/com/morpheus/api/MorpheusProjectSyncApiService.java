@@ -21,10 +21,13 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
 import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 
+import java.lang.Object;
+import java.lang.String;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -42,7 +45,7 @@ public final class MorpheusProjectSyncApiService {
         this.allowedWorkspaceRoots = Objects.requireNonNull(allowedWorkspaceRoots, "allowedWorkspaceRoots");
     }
 
-    public Object sync(String projectIdValue, Optional<String> revision) {
+    public Map<String, Object> sync(String projectIdValue, Optional<String> revision) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         Optional<String> normalizedRevision = Objects.requireNonNull(revision, "revision")
                 .map(String::trim)
@@ -101,7 +104,7 @@ public final class MorpheusProjectSyncApiService {
         }
     }
 
-    public Object syncStatus(String projectIdValue, long maxAgeMinutes) {
+    public Map<String, Object> syncStatus(String projectIdValue, long maxAgeMinutes) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         requireRange("maxAgeMinutes", maxAgeMinutes, 1L, MorpheusApiService.MAX_MAX_AGE_MINUTES);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {

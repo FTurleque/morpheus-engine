@@ -166,138 +166,34 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
             ProviderReadRequest request,
             EntityIdentityResolver identities,
             ProviderIngestionBudget.Session budget) throws IOException {
-        SourceLocator source = SourceLocator.file(SyntheticSpecificationProvider.SOURCE_FILE);
-        int sourceLines = Math.max(1, sourceText.lines().toList().size());
-        List<Evidence> evidence = new ArrayList<>();
+        ReadScope scope = new ReadScope(
+                SourceLocator.file(SyntheticSpecificationProvider.SOURCE_FILE),
+                sourceText,
+                Math.max(1, sourceText.lines().toList().size()),
+                identities,
+                budget,
+                new ArrayList<>());
         List<AcceptanceCriterion> acceptanceCriteria = new ArrayList<>();
-        List<Constraint> constraints = new ArrayList<>();
 
         Map<String, Object> current = object(payload, "current");
-        Map<String, Object> specificationSource = object(current, "specification");
-        String specificationKey = string(specificationSource, "key");
-        String specificationTitle = string(specificationSource, "title");
-        String specificationExternalId = "specification:" + specificationKey;
-        Evidence specificationEvidence = evidence(identities, specificationExternalId, source, sourceText, sourceLines);
-        evidence.add(specificationEvidence);
-        SpecificationId specificationId = new SpecificationId(identities.resolve(
-                providerId(), "specification", specificationExternalId));
-        Specification specification = new Specification(
-                specificationId,
-                request.projectId(),
-                specificationKey,
-                specificationTitle,
-                Optional.empty(),
-                provenance(specificationExternalId, source, specificationEvidence.id()));
+        Specification specification = specification(object(current, "specification"), request, scope);
 
         List<Requirement> requirements = new ArrayList<>();
         List<Scenario> scenarios = new ArrayList<>();
         for (Object rawRequirement : array(current, "requirements")) {
-            Map<String, Object> requirementSource = object(rawRequirement, "requirement");
-            String requirementKey = string(requirementSource, "key");
-            String requirementExternalId = "requirement:" + requirementKey;
-            Evidence requirementEvidence = evidence(identities, requirementExternalId, source, sourceText, sourceLines);
-            evidence.add(requirementEvidence);
-            RequirementId requirementId = new RequirementId(identities.resolve(
-                    providerId(), "requirement", requirementExternalId));
-            requirements.add(new Requirement(
-                    requirementId,
-                    specificationId,
-                    Optional.of(requirementKey),
-                    string(requirementSource, "title"),
-                    string(requirementSource, "statement"),
-                    provenance(requirementExternalId, source, requirementEvidence.id())));
-
-            for (Object rawScenario : array(requirementSource, "scenarios")) {
-                Map<String, Object> scenarioSource = object(rawScenario, "scenario");
-                String scenarioTitle = string(scenarioSource, "title");
-                String scenarioExternalId = "scenario:" + requirementKey + "/" + persistedScenarioKey(scenarioTitle);
-                ScenarioSemantics semantics = semantics(strings(scenarioSource, "steps"));
-                Evidence scenarioEvidence = evidence(identities, scenarioExternalId, source, sourceText, sourceLines);
-                evidence.add(scenarioEvidence);
-                ScenarioId scenarioId = new ScenarioId(identities.resolve(providerId(), "scenario", scenarioExternalId));
-                scenarios.add(new Scenario(
-                        scenarioId,
-                        Optional.of(requirementId),
-                        scenarioTitle,
-                        semantics.preconditions(),
-                        semantics.action(),
-                        semantics.expectedOutcome(),
-                        provenance(scenarioExternalId, source, scenarioEvidence.id())));
-            }
-
-            for (Object rawCriterion : optionalArray(requirementSource, "acceptance_criteria")) {
-                acceptanceCriteria.add(acceptanceCriterion(
-                        object(rawCriterion, "acceptance criterion"),
-                        Optional.of(requirementId),
-                        Optional.empty(),
-                        requirementExternalId,
-                        source,
-                        sourceText,
-                        sourceLines,
-                        budget,
-                        identities,
-                        evidence));
-            }
+            requirement(rawRequirement, specification.id(), scope, requirements, scenarios, acceptanceCriteria);
         }
 
         List<ChangeProposal> changes = new ArrayList<>();
-        Map<String, Object> proposed = object(payload, "proposed");
-        for (Object rawChange : array(proposed, "changes")) {
-            Map<String, Object> changeSource = object(rawChange, "change");
-            String changeKey = string(changeSource, "key");
-            String changeExternalId = "change:" + changeKey;
-            Map<String, Object> proposal = object(changeSource, "proposal");
-            Evidence changeEvidence = evidence(identities, changeExternalId, source, sourceText, sourceLines);
-            evidence.add(changeEvidence);
-            ChangeId changeId = new ChangeId(identities.resolve(providerId(), "change", changeExternalId));
-            changes.add(new ChangeProposal(
-                    changeId,
-                    request.projectId(),
-                    Optional.of(changeKey),
-                    string(changeSource, "title"),
-                    string(proposal, "intent"),
-                    strings(proposal, "scope"),
-                    strings(proposal, "out_of_scope"),
-                    strings(proposal, "risks"),
-                    provenance(changeExternalId, source, changeEvidence.id())));
-
-            constraints.addAll(constraintReader.read(
-                    optionalArray(changeSource, "constraints"),
-                    changeId,
-                    changeExternalId,
-                    budget,
-                    source,
-                    sourceText,
-                    sourceLines,
-                    identities,
-                    evidence));
-
-            for (Object rawCriterion : optionalArray(changeSource, "acceptance_criteria")) {
-                acceptanceCriteria.add(acceptanceCriterion(
-                        object(rawCriterion, "acceptance criterion"),
-                        Optional.empty(),
-                        Optional.of(changeId),
-                        changeExternalId,
-                        source,
-                        sourceText,
-                        sourceLines,
-                        budget,
-                        identities,
-                        evidence));
-            }
+        List<Constraint> constraints = new ArrayList<>();
+        for (Object rawChange : array(object(payload, "proposed"), "changes")) {
+            change(rawChange, request, scope, changes, constraints, acceptanceCriteria);
         }
 
-        String displayName = request.workspaceRoot().getFileName() == null
-                ? request.workspaceRoot().toString()
-                : request.workspaceRoot().getFileName().toString();
-        ProjectSpecification project = new ProjectSpecification(
-                request.projectId(),
-                displayName,
-                ProviderProjectRoot.locator(request.workspaceRoot()));
-
+        ProjectSpecification project = project(request);
         budget.addEntities(
                 1L + requirements.size() + scenarios.size() + changes.size()
-                        + constraints.size() + acceptanceCriteria.size() + evidence.size(),
+                        + constraints.size() + acceptanceCriteria.size() + scope.evidence().size(),
                 SyntheticSpecificationProvider.SOURCE_FILE);
         return new Normalization(
                 project,
@@ -307,7 +203,136 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
                 changes,
                 constraints,
                 acceptanceCriteria,
-                evidence);
+                scope.evidence());
+    }
+
+    private Specification specification(
+            Map<String, Object> specificationSource, ProviderReadRequest request, ReadScope scope) {
+        String specificationKey = string(specificationSource, "key");
+        String specificationTitle = string(specificationSource, "title");
+        String specificationExternalId = "specification:" + specificationKey;
+        Evidence specificationEvidence = evidence(scope, specificationExternalId);
+        scope.evidence().add(specificationEvidence);
+        SpecificationId specificationId = new SpecificationId(scope.identities().resolve(
+                providerId(), "specification", specificationExternalId));
+        return new Specification(
+                specificationId,
+                request.projectId(),
+                specificationKey,
+                specificationTitle,
+                Optional.empty(),
+                provenance(specificationExternalId, scope.source(), specificationEvidence.id()));
+    }
+
+    /** Reads one requirement, then its scenarios, then its acceptance criteria, in the order the source lists them. */
+    private void requirement(
+            Object rawRequirement,
+            SpecificationId specificationId,
+            ReadScope scope,
+            List<Requirement> requirements,
+            List<Scenario> scenarios,
+            List<AcceptanceCriterion> acceptanceCriteria) throws IOException {
+        Map<String, Object> requirementSource = object(rawRequirement, "requirement");
+        String requirementKey = string(requirementSource, "key");
+        String requirementExternalId = "requirement:" + requirementKey;
+        Evidence requirementEvidence = evidence(scope, requirementExternalId);
+        scope.evidence().add(requirementEvidence);
+        RequirementId requirementId = new RequirementId(scope.identities().resolve(
+                providerId(), "requirement", requirementExternalId));
+        requirements.add(new Requirement(
+                requirementId,
+                specificationId,
+                Optional.of(requirementKey),
+                string(requirementSource, "title"),
+                string(requirementSource, "statement"),
+                provenance(requirementExternalId, scope.source(), requirementEvidence.id())));
+
+        for (Object rawScenario : array(requirementSource, "scenarios")) {
+            scenarios.add(scenario(object(rawScenario, "scenario"), requirementKey, requirementId, scope));
+        }
+        for (Object rawCriterion : optionalArray(requirementSource, "acceptance_criteria")) {
+            acceptanceCriteria.add(acceptanceCriterion(
+                    object(rawCriterion, "acceptance criterion"),
+                    Optional.of(requirementId),
+                    Optional.empty(),
+                    requirementExternalId,
+                    scope));
+        }
+    }
+
+    private Scenario scenario(
+            Map<String, Object> scenarioSource, String requirementKey, RequirementId requirementId, ReadScope scope) {
+        String scenarioTitle = string(scenarioSource, "title");
+        String scenarioExternalId = "scenario:" + requirementKey + "/" + persistedScenarioKey(scenarioTitle);
+        ScenarioSemantics semantics = semantics(strings(scenarioSource, "steps"));
+        Evidence scenarioEvidence = evidence(scope, scenarioExternalId);
+        scope.evidence().add(scenarioEvidence);
+        ScenarioId scenarioId = new ScenarioId(scope.identities().resolve(providerId(), "scenario", scenarioExternalId));
+        return new Scenario(
+                scenarioId,
+                Optional.of(requirementId),
+                scenarioTitle,
+                semantics.preconditions(),
+                semantics.action(),
+                semantics.expectedOutcome(),
+                provenance(scenarioExternalId, scope.source(), scenarioEvidence.id()));
+    }
+
+    /** Reads one change, then its constraints, then its acceptance criteria, in the order the source lists them. */
+    private void change(
+            Object rawChange,
+            ProviderReadRequest request,
+            ReadScope scope,
+            List<ChangeProposal> changes,
+            List<Constraint> constraints,
+            List<AcceptanceCriterion> acceptanceCriteria) throws IOException {
+        Map<String, Object> changeSource = object(rawChange, "change");
+        String changeKey = string(changeSource, "key");
+        String changeExternalId = "change:" + changeKey;
+        Map<String, Object> proposal = object(changeSource, "proposal");
+        Evidence changeEvidence = evidence(scope, changeExternalId);
+        scope.evidence().add(changeEvidence);
+        ChangeId changeId = new ChangeId(scope.identities().resolve(providerId(), "change", changeExternalId));
+        changes.add(new ChangeProposal(
+                changeId,
+                request.projectId(),
+                Optional.of(changeKey),
+                string(changeSource, "title"),
+                string(proposal, "intent"),
+                strings(proposal, "scope"),
+                strings(proposal, "out_of_scope"),
+                strings(proposal, "risks"),
+                provenance(changeExternalId, scope.source(), changeEvidence.id())));
+
+        constraints.addAll(constraintReader.read(
+                optionalArray(changeSource, "constraints"),
+                changeId,
+                changeExternalId,
+                scope.budget(),
+                scope.source(),
+                scope.sourceText(),
+                scope.sourceLines(),
+                scope.identities(),
+                scope.evidence()));
+
+        for (Object rawCriterion : optionalArray(changeSource, "acceptance_criteria")) {
+            acceptanceCriteria.add(acceptanceCriterion(
+                    object(rawCriterion, "acceptance criterion"),
+                    Optional.empty(),
+                    Optional.of(changeId),
+                    changeExternalId,
+                    scope));
+        }
+    }
+
+    private ProjectSpecification project(ProviderReadRequest request) {
+        String displayName = request.workspaceRoot().getFileName() == null
+                ? request.workspaceRoot().toString()
+                : request.workspaceRoot().getFileName().toString();
+        return new ProjectSpecification(
+                request.projectId(),
+                displayName,
+                ProviderProjectRoot.locator(request.workspaceRoot()));
     }
 
     private AcceptanceCriterion acceptanceCriterion(
@@ -315,32 +340,22 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
             Optional<RequirementId> requirementId,
             Optional<ChangeId> changeId,
             String ownerExternalId,
-            SourceLocator source,
-            String sourceText,
-            int sourceLines,
-            ProviderIngestionBudget.Session budget,
-            EntityIdentityResolver identities,
-            List<Evidence> evidence) throws IOException {
+            ReadScope scope) throws IOException {
         String key = string(criterionSource, "key");
         String criterionExternalId = "acceptance-criterion:" + ownerExternalId + "/" + key;
-        Evidence criterionEvidence = evidence(
-                identities,
-                criterionExternalId,
-                source,
-                sourceText,
-                sourceLines);
-        evidence.add(criterionEvidence);
+        Evidence criterionEvidence = evidence(scope, criterionExternalId);
+        scope.evidence().add(criterionEvidence);
 
         List<EvidenceId> verificationEvidenceIds = new ArrayList<>();
         for (Object rawVerificationEvidence : optionalArray(criterionSource, "verification_evidence")) {
             Map<String, Object> verificationEvidence = object(rawVerificationEvidence, "verification evidence");
             String relativePath = string(verificationEvidence, "source");
             Evidence item = fileEvidence(
-                    budget,
+                    scope.budget(),
                     relativePath,
-                    identities,
+                    scope.identities(),
                     criterionExternalId + "/verification/" + relativePath);
-            evidence.add(item);
+            scope.evidence().add(item);
             verificationEvidenceIds.add(item.id());
         }
 
@@ -353,7 +368,7 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
                     exception);
         }
 
-        AcceptanceCriterionId criterionId = new AcceptanceCriterionId(identities.resolve(
+        AcceptanceCriterionId criterionId = new AcceptanceCriterionId(scope.identities().resolve(
                 providerId(), "acceptance-criterion", criterionExternalId));
         return new AcceptanceCriterion(
                 criterionId,
@@ -363,7 +378,7 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
                 string(criterionSource, "condition"),
                 status,
                 verificationEvidenceIds,
-                provenance(criterionExternalId, source, criterionEvidence.id()));
+                provenance(criterionExternalId, scope.source(), criterionEvidence.id()));
     }
 
     private Evidence fileEvidence(
@@ -476,19 +491,14 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
                 evidenceId);
     }
 
-    private Evidence evidence(
-            EntityIdentityResolver identities,
-            String externalId,
-            SourceLocator source,
-            String sourceText,
-            int sourceLines) {
-        EvidenceId evidenceId = new EvidenceId(identities.resolve(
+    private Evidence evidence(ReadScope scope, String externalId) {
+        EvidenceId evidenceId = new EvidenceId(scope.identities().resolve(
                 providerId(), "evidence", "evidence:" + externalId));
         return new Evidence(
                 evidenceId,
-                source,
-                Optional.of(new SourceRange(1, sourceLines)),
-                Optional.of(TextDigest.sha256(sourceText)));
+                scope.source(),
+                Optional.of(new SourceRange(1, scope.sourceLines())),
+                Optional.of(TextDigest.sha256(scope.sourceText())));
     }
 
     /**
@@ -551,6 +561,16 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
             throw new IllegalArgumentException(key + " must be a non-blank string");
         }
         return text.trim();
+    }
+
+    /** What every category read shares; {@code evidence} collects, in reading order, the evidence each category adds. */
+    private record ReadScope(
+            SourceLocator source,
+            String sourceText,
+            int sourceLines,
+            EntityIdentityResolver identities,
+            ProviderIngestionBudget.Session budget,
+            List<Evidence> evidence) {
     }
 
     private record ScenarioSemantics(List<String> preconditions, String action, String expectedOutcome) {

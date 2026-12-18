@@ -85,5 +85,5 @@ rebaser l'un sur l'autre en gardant un seul point de décision. Aucune dépendan
 
 ## Questions ouvertes
 
-- Le 500 du routeur de raisonnement garde-t-il le texte `internal MORPHEUS reasoning error` ou prend-il celui des
-  autres gestionnaires (design.md, D3) ? À trancher par le mainteneur avant la tâche 2.3.
+- Aucune ouverte : le 500 du routeur de raisonnement prend le texte des autres gestionnaires, option A de design.md D3,
+  retenue par défaut.

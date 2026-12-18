@@ -76,6 +76,9 @@ class DispatchersHoldNoUseCaseArchitectureTest {
     private static final Pattern GUARDED_IMPORT_ON_DEMAND =
             Pattern.compile("(?m)^import\\s+(?:static\\s+)?com\\.morpheus\\.(?:application|provider|store)[\\w.]*\\.\\*\\s*;");
     private static final Pattern COMMENT = Pattern.compile("/\\*.*?\\*/|//[^\\n]*", Pattern.DOTALL);
+    private static final String LAUNCHER = "MorpheusMain";
+    private static final Pattern STANDARD_OUTPUT_WRITE = Pattern.compile(
+            "(?<![\\w.])(?:System\\s*\\.\\s*)?out\\s*\\.\\s*(?:print|println|printf|format|write|append)\\s*\\(");
 
     @Test
     void aDispatchClassDependsOnNoGuardedTypeBesideItsAllowance() {
@@ -113,6 +116,31 @@ class DispatchersHoldNoUseCaseArchitectureTest {
         }
         assertEquals(Map.of(), offenders, "a dispatch class names a type outside its allowance, or imports one of the "
                 + "guarded packages on demand: a constant read this way leaves no dependency for the bytecode rule");
+    }
+
+    /**
+     * The launcher writes nothing on the standard output: the text of the general help is written by the help branch,
+     * {@code MorpheusCli} (ADR-0149, decision 2), so that a command added to the help is written beside the help.
+     *
+     * <p>The sentence it holds is "this name does not appear here", so the check reads the source, without its
+     * comments: no bytecode rule tells a line of help from another use of the {@code PrintStream} the launcher
+     * receives and hands on to the servers, and the standard error stays free for its start-up messages. Planted
+     * violation: {@code out.println("MCP:");} added after {@code claimant.getAsInt()} in {@code MorpheusMain.run}
+     * made the test fail naming {@code out.println(}, the line removed made it pass.</p>
+     */
+    @Test
+    void theLauncherWritesNothingOnTheStandardOutput() {
+        String code = codeOf(CLI_DISPATCH + "." + LAUNCHER);
+        List<String> writes = standardOutputWrites(code);
+        assertEquals(List.of(), writes, LAUNCHER + " writes on the standard output: write the line in the help "
+                + "branch, MorpheusCli.printHelp, which owns the embedded help; the launcher only dispatches");
+    }
+
+    @Test
+    void theStandardOutputRuleSeesAWriteAndNotAnErrorLine() {
+        assertEquals(List.of("out.println("), standardOutputWrites("void run() { out.println(\"help\"); }"));
+        assertEquals(List.of("System.out.printf("), standardOutputWrites("System.out.printf(\"%s\", x);"));
+        assertEquals(List.of(), standardOutputWrites("err.println(\"listening\"); layout.out.toString(); println(x);"));
     }
 
     @Test
@@ -173,6 +201,15 @@ class DispatchersHoldNoUseCaseArchitectureTest {
     private static DescribedPredicate<JavaClass> guardedTypesOutsideOf(Set<String> permitted) {
         return DescribedPredicate.describe("are types of " + GUARDED + " outside " + new TreeSet<>(permitted),
                 target -> isGuarded(topLevelName(target)) && !permitted.contains(topLevelName(target)));
+    }
+
+    private static List<String> standardOutputWrites(String code) {
+        List<String> writes = new ArrayList<>();
+        Matcher matcher = STANDARD_OUTPUT_WRITE.matcher(code);
+        while (matcher.find()) {
+            writes.add(matcher.group().replaceAll("\\s+", ""));
+        }
+        return writes;
     }
 
     /** The top-level dispatch classes, by fully qualified name. */
