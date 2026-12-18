@@ -272,7 +272,7 @@ class MemoryPortfolioStoreTest {
                 Optional.empty());
         CrossProjectReference proved = link(portfolioId,
                 new PortfolioEntityRef(billing, "requirement", DomainIdentity.generate()),
-                new PortfolioEntityRef(audit, "requirement", DomainIdentity.generate()), "depends", 
+                new PortfolioEntityRef(audit, "requirement", DomainIdentity.generate()), "depends",
                 Optional.of(SourceLocator.file("specs/a.md")), Optional.of(EvidenceId.generate()));
         references.addAll(List.of(toLedger, toAudit, proved));
         for (int index = 0; index < 4; index++) {
