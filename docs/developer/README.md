@@ -16,7 +16,7 @@ branche d'intégration    main (seule branche longue)
 
 ```text
 Java   >= 21
-Maven  via Maven Wrapper 3.10.1 + SHA-256 vérifié
+Maven  via Maven Wrapper 3.10.3 + SHA-256 vérifié
 Git
 Windows PowerShell pour le gate Windows
 Linux/WSL pour le gate Linux
@@ -67,8 +67,8 @@ Le domaine et l’application ne dépendent ni des transports ni des clients MCP
 product                    1.2.2
 Java                       21
 Jackson                    3.3.0
-sqlite-jdbc                3.54.1.0
-MCP SDK                    2.1.0
+sqlite-jdbc                3.55.0.0
+MCP SDK                    2.2.1
 OWASP Dependency-Check     13.0.0
 JaCoCo aggregate line ratchet     >= 92.9%
 JaCoCo aggregate branch ratchet   >= 81.4%

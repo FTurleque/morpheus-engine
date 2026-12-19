@@ -38,8 +38,8 @@ résolue, donc la ligne tenue est un choix du dépôt, déclaré dans le test, e
   constante `MAINTAINED_REACTOR_LINE` du test : une ligne que la constante ne déclare pas fait échouer le build en
   nommant la ligne et `reactor-bom.version`. Changer de ligne change la propriété, le commentaire et la constante dans le
   même lot.
-- **Qualification de la ligne tenue** `[EXISTANT VÉRIFIÉ]` : `mcp-core` 2.1.0 déclare `reactor-core` 3.7.0 ; ses sources
-  (`mcp-core` et `mcp-json-jackson3`, 103 fichiers) ne nomment ni `bufferTimeout`, ni `windowTimeout`, ni
+- **Qualification de la ligne tenue** `[EXISTANT VÉRIFIÉ]` : `mcp-core` 2.2.1 déclare `reactor-core` 3.9.0 ; ses sources
+  (`mcp-core` et `mcp-json-jackson3`, 205 fichiers) ne nomment ni `bufferTimeout`, ni `windowTimeout`, ni
   `fairBackpressure` ; sur `reactor-bom` 2025.0.9 (`reactor-core` 3.8.9, hors des plages de CVE-2026-47863 et de
   CVE-2026-47857), les tests du transport STDIO borné, des clients MINOS et NEXUS, du serveur MCP et de l'intégration
   STDIO de la CLI passent sans modification.

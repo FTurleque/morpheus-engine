@@ -36,9 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The MCP SDK version is tied to that line by {@link #QUALIFIED_REACTOR_LINE_BY_MCP_SDK}: an SDK release is built on
  * a Reactor line of its own, the BOM import of the root POM overrides the line the SDK declares, and nothing else
  * reads {@code mcp-sdk.version}, so a bump of the SDK alone would run on a line nobody qualified. Two violations were
- * planted: the entry of {@code 2.1.0} renamed {@code 2.2.0}, which leaves the version of the POM without an entry,
- * failed naming {@code 2.1.0}, the declared entries and the line held; and the line of that entry set to
- * {@code 2024.0} failed naming {@code 2.1.0}, {@code 2024.0} and {@code 2025.0}. Both passed again once restored.</p>
+ * planted: the entry of {@code 2.2.1} renamed {@code 2.2.0}, which leaves the version of the POM without an entry,
+ * failed naming {@code 2.2.1}, the declared entries and the line held; and the line of that entry set to
+ * {@code 2024.0} failed naming {@code 2.2.1}, {@code 2024.0} and {@code 2025.0}. Both passed again once restored.</p>
  */
 @CoherenceCheck
 class DependencyLineCurrencyTest {
@@ -47,7 +47,7 @@ class DependencyLineCurrencyTest {
     private static final Pattern REACTOR_LINE_NAMED_BY_COMMENT = Pattern.compile(
             "<!--(?:(?!-->).)*?Reactor (\\d+\\.\\d+)\\.x(?:(?!-->).)*?" + Pattern.quote(REACTOR_LINE_COMMENT)
                     + "\\s*-->", Pattern.DOTALL);
-    private static final Map<String, String> QUALIFIED_REACTOR_LINE_BY_MCP_SDK = new TreeMap<>(Map.of("2.1.0", "2025.0"));
+    private static final Map<String, String> QUALIFIED_REACTOR_LINE_BY_MCP_SDK = new TreeMap<>(Map.of("2.2.1", "2025.0"));
     private static final Pattern MCP_SDK_VERSION = Pattern.compile("<mcp-sdk\\.version>([^<]+)</mcp-sdk\\.version>");
     private static final Pattern REACTOR_VERSION =
             Pattern.compile("<reactor-bom\\.version>(\\d+)\\.(\\d+)\\.(\\d+)</reactor-bom\\.version>");
