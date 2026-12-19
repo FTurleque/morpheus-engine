@@ -52,13 +52,13 @@ Preuve historique D2 : [`docs/project/validation/VALIDATION_D2.md`](docs/project
 
 ```text
 Java                   21
-Build                  Maven Wrapper 3.10.1
+Build                  Maven Wrapper 3.10.3
 Release stable         1.2.1
 Baseline développement 1.2.2
 Persistent store       SQLite
-SQLite JDBC            3.54.1.0
+SQLite JDBC            3.55.0.0
 Jackson                3.3.0
-MCP SDK                Java MCP SDK 2.1.0
+MCP SDK                Java MCP SDK 2.2.1
 HTTP local             JDK jdk.httpserver
 Remote HTTPS           JDK HttpsServer, opt-in
 Distribution           jpackage + Inno Setup Windows

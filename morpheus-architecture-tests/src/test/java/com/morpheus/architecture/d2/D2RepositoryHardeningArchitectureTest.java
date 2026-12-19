@@ -49,8 +49,8 @@ class D2RepositoryHardeningArchitectureTest {
     void dependencyAndQualityBaselineIsPinned() throws IOException {
         String pom = Files.readString(RepositoryRoot.locate().resolve("pom.xml"));
         assertTrue(pom.contains("<jackson.version>3.3.0</jackson.version>"));
-        assertTrue(pom.contains("<sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version>"));
-        assertTrue(pom.contains("<mcp-sdk.version>2.1.0</mcp-sdk.version>"));
+        assertTrue(pom.contains("<sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version>"));
+        assertTrue(pom.contains("<mcp-sdk.version>2.2.1</mcp-sdk.version>"));
         assertTrue(pom.contains("<dependency-check.maven.plugin.version>13.0.0</dependency-check.maven.plugin.version>"));
         assertTrue(pom.contains("<failOnWarning>true</failOnWarning>"));
         assertTrue(pom.contains("<id>d2-security</id>"));
@@ -138,7 +138,7 @@ class D2RepositoryHardeningArchitectureTest {
     @Test
     void activeMcpDocumentationMatchesPinnedSdkVersion() throws IOException {
         String mcp = Files.readString(RepositoryRoot.locate().resolve("docs/developer/MCP.md"));
-        assertTrue(mcp.contains("Java MCP SDK 2.1.0"));
+        assertTrue(mcp.contains("Java MCP SDK 2.2.1"));
         assertFalse(mcp.contains("Java MCP SDK 2.0.0"));
     }
 

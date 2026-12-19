@@ -6,7 +6,7 @@
 
 ```xml
 <jackson.version>3.3.0</jackson.version>
-<sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version>
+<sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version>
 <dependency-check.maven.plugin.version>13.0.0</dependency-check.maven.plugin.version>
 <failOnWarning>true</failOnWarning>
 <id>d2-security</id>
@@ -17,7 +17,7 @@ Bumper une de ces versions **casse le gate** tant que le test n'est pas mis à j
 
 ## TOUJOURS
 
-- Utiliser `./mvnw` (Maven Wrapper 3.10.1) — jamais `mvn` nu
+- Utiliser `./mvnw` (Maven Wrapper 3.10.3) — jamais `mvn` nu
 - Déclarer toute dépendance dans le `<dependencyManagement>` du POM racine (ou la laisser à un BOM importé), et tout plugin dans son `<pluginManagement>`, puis les référencer **sans version** dans le module
 - Vérifier l'hygiène après ajout : `./mvnw dependency:analyze` — `<failOnWarning>true</failOnWarning>` est actif, **0 warning** ou le build casse
 - Construire `morpheus-provider-reference` avant les tests d'architecture (M22 lit son JAR depuis `target/`)
@@ -77,7 +77,7 @@ reactor, pas une exception au principe « pas de version en dur » ; `junit-jupi
 n'a pas de `<version>` du tout, elle vient du `junit-bom` importé plus haut.
 
 Versions actuelles pilotées par propriété dans le POM racine : `junit.version=6.1.3`, `archunit.version=1.5.1`,
-`sqlite-jdbc.version=3.54.1.0`, `mcp-sdk.version=2.1.0`, `reactor-bom.version=2025.0.9`,
+`sqlite-jdbc.version=3.55.0.0`, `mcp-sdk.version=2.2.1`, `reactor-bom.version=2025.0.9`,
 `reactive-streams.version=1.0.4`, `slf4j.version=2.0.20`, `jackson.version=3.3.0`, `jacoco.version=0.8.16`,
 `dependency-check.maven.plugin.version=13.0.0`, `sonar.maven.plugin.version=5.5.0.6356`.
 Toute version écrite sous la forme d'une propriété du POM est comparée à `pom.xml` : un bump qui ne touche que le POM
