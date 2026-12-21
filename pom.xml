@@ -50,7 +50,7 @@
         <archunit.version>1.5.1</archunit.version>
         <sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version>
         <mcp-sdk.version>2.2.1</mcp-sdk.version>
-        <reactor-bom.version>2025.0.9</reactor-bom.version>
+        <reactor-bom.version>2025.0.10</reactor-bom.version>
         <reactive-streams.version>1.0.4</reactive-streams.version>
         <slf4j.version>2.0.20</slf4j.version>
         <jackson.version>3.3.0</jackson.version>
