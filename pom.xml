@@ -63,7 +63,7 @@
         <maven.dependency.plugin.version>3.11.0</maven.dependency.plugin.version>
         <jacoco.version>0.8.16</jacoco.version>
         <cyclonedx.maven.plugin.version>2.9.3</cyclonedx.maven.plugin.version>
-        <sonar.maven.plugin.version>5.5.0.6356</sonar.maven.plugin.version>
+        <sonar.maven.plugin.version>5.9.0.7382</sonar.maven.plugin.version>
         <dependency-check.maven.plugin.version>13.0.0</dependency-check.maven.plugin.version>
         <!--
             The H2 schema version Dependency-Check expects, read from `data.version` in the
