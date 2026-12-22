@@ -5,9 +5,9 @@
 `D2RepositoryHardeningArchitectureTest#dependencyAndQualityBaselineIsPinned` exige la présence littérale de :
 
 ```xml
-<jackson.version>3.3.0</jackson.version>
+<jackson.version>3.3.1</jackson.version>
 <sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version>
-<dependency-check.maven.plugin.version>13.0.0</dependency-check.maven.plugin.version>
+<dependency-check.maven.plugin.version>13.1.0</dependency-check.maven.plugin.version>
 <failOnWarning>true</failOnWarning>
 <id>d2-security</id>
 <failBuildOnCVSS>7.0</failBuildOnCVSS>
@@ -77,9 +77,9 @@ reactor, pas une exception au principe « pas de version en dur » ; `junit-jupi
 n'a pas de `<version>` du tout, elle vient du `junit-bom` importé plus haut.
 
 Versions actuelles pilotées par propriété dans le POM racine : `junit.version=6.1.3`, `archunit.version=1.5.1`,
-`sqlite-jdbc.version=3.55.0.0`, `mcp-sdk.version=2.2.1`, `reactor-bom.version=2025.0.9`,
-`reactive-streams.version=1.0.4`, `slf4j.version=2.0.20`, `jackson.version=3.3.0`, `jacoco.version=0.8.16`,
-`dependency-check.maven.plugin.version=13.0.0`, `sonar.maven.plugin.version=5.5.0.6356`.
+`sqlite-jdbc.version=3.55.0.0`, `mcp-sdk.version=2.2.1`, `reactor-bom.version=2025.0.10`,
+`reactive-streams.version=1.0.4`, `slf4j.version=2.0.20`, `jackson.version=3.3.1`, `jacoco.version=0.8.16`,
+`dependency-check.maven.plugin.version=13.1.0`, `sonar.maven.plugin.version=5.9.0.7382`.
 Toute version écrite sous la forme d'une propriété du POM est comparée à `pom.xml` : un bump qui ne touche que le POM
 fait échouer le build jusqu'à ce que la page suive. Quatre formes sont lues — élément XML, affectation `nom=valeur`,
 ligne de tableau dont une cellule est le span de code du nom et une cellule suivante le span de code de la valeur, et

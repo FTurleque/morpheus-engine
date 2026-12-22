@@ -35,12 +35,12 @@
 
 ### RT-13 — le gate CVE dépend du NVD pour rafraîchir sa base (constaté le 09/09/2026, ouvert)
 
-> **Ouvert, réduit.** La base Dependency-Check se rafraîchit par **deux sources** sur une branche épinglée à 13.0.0 :
+> **Ouvert, réduit.** La base Dependency-Check se rafraîchit par **deux sources** sur une branche épinglée à 13.1.0 :
 > l'API du NVD avec `NVD_API_KEY`, puis, chaque fois que celle-ci n'a pas rafraîchi la base (clé absente, refusée ou
 > panne de l'API), les flux de données CVE JSON 2.0 que le NVD publie
 > (`https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz`, variable `NVD_DATAFEED_URL` de `security.yml`).
 > Les flux ne demandent pas de clé et passent par le chemin *data feed* de Dependency-Check, qui n'atteint pas le
-> client API que casse l'amont [#8715](https://github.com/dependency-check/DependencyCheck/issues/8715). Une clé
+> client API que l'amont cassait en 13.0.0 ([#8715](https://github.com/dependency-check/DependencyCheck/issues/8715)). Une clé
 > perdue ne fait donc plus échouer le gate. Le risque qui reste est que les deux sources viennent du même service : une
 > panne du NVD plus longue que le budget de 72 h arrête chaque scan en `STALE_DATABASE`, ce qui est voulu.
 >

@@ -108,9 +108,9 @@ Write-Host 'D2 no-CI scope: PASS (.github/workflows delta NONE)'
 Assert-ReactorVersion $Version
 $pom = Get-Content -LiteralPath (Join-Path $repo 'pom.xml') -Raw
 foreach ($token in @(
-    '<jackson.version>3.3.0</jackson.version>',
+    '<jackson.version>3.3.1</jackson.version>',
     '<sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version>',
-    '<dependency-check.maven.plugin.version>13.0.0</dependency-check.maven.plugin.version>',
+    '<dependency-check.maven.plugin.version>13.1.0</dependency-check.maven.plugin.version>',
     '<failOnWarning>true</failOnWarning>',
     '<id>d2-security</id>',
     '<failBuildOnCVSS>7.0</failBuildOnCVSS>',
@@ -166,11 +166,11 @@ $securityScan = 'SKIPPED'
 if (-not $SkipSecurityScan) {
     # The refresh is apart from the scan, as in .github/workflows/security.yml: a failed refresh is never read as a
     # finding, and the scan never updates. The key is passed by the name of its variable, never by its value. Without a
-    # key the NVD API update is broken in Dependency-Check 13.0.0 (upstream #8715): the key-less data feeds are used.
+    # key the anonymous NVD API update is not attempted: the key-less data feeds are used.
     $nvdDatafeedUrl = 'https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz'
     $refreshed = $false
     if (-not [string]::IsNullOrEmpty($env:NVD_API_KEY)) {
-        & .\mvnw.cmd '-Pd2-security' '-DnvdApiKeyEnvironmentVariable=NVD_API_KEY' 'org.owasp:dependency-check-maven:13.0.0:update-only'
+        & .\mvnw.cmd '-Pd2-security' '-DnvdApiKeyEnvironmentVariable=NVD_API_KEY' 'org.owasp:dependency-check-maven:13.1.0:update-only'
         if ($LASTEXITCODE -eq 0) {
             $refreshed = $true
         } else {
@@ -180,10 +180,10 @@ if (-not $SkipSecurityScan) {
         Write-Host 'D2 SCA: NVD_API_KEY is not defined; refreshing from the NVD data feeds'
     }
     if (-not $refreshed) {
-        & .\mvnw.cmd '-Pd2-security' "-DnvdDatafeedUrl=$nvdDatafeedUrl" 'org.owasp:dependency-check-maven:13.0.0:update-only'
+        & .\mvnw.cmd '-Pd2-security' "-DnvdDatafeedUrl=$nvdDatafeedUrl" 'org.owasp:dependency-check-maven:13.1.0:update-only'
         if ($LASTEXITCODE -ne 0) { throw 'D2 dependency-check database refresh failed: no source renewed it, so nothing is scanned' }
     }
-    & .\mvnw.cmd '-Pd2-security' '-DautoUpdate=false' 'org.owasp:dependency-check-maven:13.0.0:aggregate'
+    & .\mvnw.cmd '-Pd2-security' '-DautoUpdate=false' 'org.owasp:dependency-check-maven:13.1.0:aggregate'
     Assert-NativeSuccess 'D2 OWASP Dependency-Check aggregate'
     $securityReport = Join-Path $repo 'target\d2-security\dependency-check-report.json'
     if (-not (Test-Path -LiteralPath $securityReport -PathType Leaf)) {

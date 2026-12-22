@@ -40,7 +40,7 @@ résolue, donc la ligne tenue est un choix du dépôt, déclaré dans le test, e
   même lot.
 - **Qualification de la ligne tenue** `[EXISTANT VÉRIFIÉ]` : `mcp-core` 2.2.1 déclare `reactor-core` 3.9.0 ; ses sources
   (`mcp-core` et `mcp-json-jackson3`, 205 fichiers) ne nomment ni `bufferTimeout`, ni `windowTimeout`, ni
-  `fairBackpressure` ; sur `reactor-bom` 2025.0.9 (`reactor-core` 3.8.9, hors des plages de CVE-2026-47863 et de
+  `fairBackpressure` ; sur `reactor-bom` 2025.0.10 (`reactor-core` 3.8.10, hors des plages de CVE-2026-47863 et de
   CVE-2026-47857), les tests du transport STDIO borné, des clients MINOS et NEXUS, du serveur MCP et de l'intégration
   STDIO de la CLI passent sans modification.
 - **R2** : le test lit `.github/dependabot.yml`. Si le POM tient la ligne (la phrase est présente), l'entrée

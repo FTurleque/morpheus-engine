@@ -62,15 +62,15 @@ class DependencyCheckWorkflowContractTest {
                 "the secret must be tested before Dependency-Check consumes it");
         assertTrue(trustedUpdate.contains("-DnvdApiKeyEnvironmentVariable=NVD_API_KEY"),
                 "a non-empty key must be passed by environment-variable name, never by value");
-        assertTrue(trustedUpdate.contains("org.owasp:dependency-check-maven:13.0.0:update-only"),
+        assertTrue(trustedUpdate.contains("org.owasp:dependency-check-maven:13.1.0:update-only"),
                 "trusted updates with a key must continue to refresh the NVD database");
         assertFalse(trustedUpdate.contains("-DnvdApiKey=${NVD_API_KEY}"),
                 "the NVD secret value must never appear on the Maven command line");
 
         assertTrue(trustedUpdate.contains("upstream bug #8715"),
-                "the temporary anonymous-update workaround must remain explicitly tied to the upstream defect");
+                "the refusal to refresh anonymously must name the upstream defect that motivated it");
         assertTrue(trustedUpdate.contains("upstream fix #8716"),
-                "the workflow must document the upstream fix that allows removal of this workaround");
+                "the workflow must name the upstream fix that makes the anonymous path worth qualifying");
         assertTrue(trustedUpdate.contains("No trusted Dependency-Check database is available"),
                 "missing cache must fail closed when the anonymous update cannot run");
         assertTrue(trustedUpdate.contains("Trusted Dependency-Check database is stale"),
@@ -236,7 +236,7 @@ class DependencyCheckWorkflowContractTest {
     /**
      * A provenance this branch cannot have produced is a deviation worth naming and never worth refusing.
      *
-     * <p>Pinned to Dependency-Check 13.0.0, a refresh performed here carries one of two labels: the API-key
+     * <p>Pinned to Dependency-Check 13.1.0, a refresh performed here carries one of two labels: the API-key
      * refresh or the data-feed refresh. Anything else was written somewhere else, and there are exactly two ways
      * that happens. One is legitimate: the branch still pinned to 12.2.2 refreshes anonymously and writes the same
      * H2 schema. The other is that the sentinel writer of this branch stopped running and nobody knows it yet.</p>
@@ -398,9 +398,8 @@ class DependencyCheckWorkflowContractTest {
      * The workflow must scan with the Dependency-Check the repository pins, not a version of its own.
      *
      * <p>The goal coordinates in {@code security.yml} carry the version explicitly, so a POM bump that forgets
-     * the workflow leaves CI scanning with a different analyzer than the one the build declares -- and the
-     * 13.0.0 workaround below is tied to one specific upstream defect, so running a different version silently
-     * would make that workaround either useless or wrong. Deriving the expectation from the POM is what keeps
+     * the workflow leaves CI scanning with a different analyzer than the one the build declares -- and what
+     * the workflow assumes of its refresh paths was established for the pinned version. Deriving the expectation from the POM is what keeps
      * the two from drifting apart the way the D2 validators already did.</p>
      */
     @Test
@@ -671,11 +670,11 @@ class DependencyCheckWorkflowContractTest {
     /**
      * The gate has two refresh sources, so no single secret can stop it.
      *
-     * <p>Pinned to Dependency-Check 13.0.0, the anonymous NVD API refresh is broken upstream (#8715), which left
+     * <p>The anonymous NVD API refresh is never attempted (broken in Dependency-Check 13.0.0, #8715), which leaves
      * {@code NVD_API_KEY} as the only possible writer of the trusted sentinel through the API: a refused, revoked or
-     * removed key would stop every scan 72 hours later (AUD-DEP-07, RT-13). The data-feed path of the same analyzer
+     * removed key would alone stop every scan 72 hours later (AUD-DEP-07, RT-13). The data-feed path of the same analyzer
      * reads the CVE JSON 2.0 feeds the NVD publishes, needs no key, and never reaches the API client the upstream
-     * defect breaks.</p>
+     * defect broke.</p>
      *
      * <p>What is pinned: the data-feed refresh runs whenever the key path did not refresh -- whatever the cause --
      * and before the cache fallback; it never reads the key; a success is a refresh like the other, with the
@@ -703,7 +702,7 @@ class DependencyCheckWorkflowContractTest {
                         + "fallback");
 
         String dataFeedBlock = trustedUpdate.substring(trustedUpdate.lastIndexOf(guard, dataFeed), fallback);
-        assertTrue(dataFeedBlock.contains("org.owasp:dependency-check-maven:13.0.0:update-only 2>&1 | tee "
+        assertTrue(dataFeedBlock.contains("org.owasp:dependency-check-maven:13.1.0:update-only 2>&1 | tee "
                         + "\"${datafeed_log}\"; then"),
                 "the data-feed refresh must be a condition on its own log, like the key path");
         assertFalse(dataFeedBlock.contains("nvdApiKey"),
@@ -819,7 +818,7 @@ class DependencyCheckWorkflowContractTest {
         while (steps.find()) {
             String name = steps.group(1);
             String step = steps.group(2);
-            if (step.contains("dependency-check-maven:13.0.0:aggregate")) {
+            if (step.contains("dependency-check-maven:13.1.0:aggregate")) {
                 scans++;
                 assertTrue(step.contains("-Pd2-security"),
                         () -> "the aggregate scan \"" + name + "\" must run a profile that loads the hints file");

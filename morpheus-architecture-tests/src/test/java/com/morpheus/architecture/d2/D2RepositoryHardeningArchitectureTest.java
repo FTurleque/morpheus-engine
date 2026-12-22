@@ -48,10 +48,10 @@ class D2RepositoryHardeningArchitectureTest {
     @Test
     void dependencyAndQualityBaselineIsPinned() throws IOException {
         String pom = Files.readString(RepositoryRoot.locate().resolve("pom.xml"));
-        assertTrue(pom.contains("<jackson.version>3.3.0</jackson.version>"));
+        assertTrue(pom.contains("<jackson.version>3.3.1</jackson.version>"));
         assertTrue(pom.contains("<sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version>"));
         assertTrue(pom.contains("<mcp-sdk.version>2.2.1</mcp-sdk.version>"));
-        assertTrue(pom.contains("<dependency-check.maven.plugin.version>13.0.0</dependency-check.maven.plugin.version>"));
+        assertTrue(pom.contains("<dependency-check.maven.plugin.version>13.1.0</dependency-check.maven.plugin.version>"));
         assertTrue(pom.contains("<failOnWarning>true</failOnWarning>"));
         assertTrue(pom.contains("<id>d2-security</id>"));
         assertTrue(pom.contains("<failBuildOnCVSS>7.0</failBuildOnCVSS>"));
@@ -428,8 +428,8 @@ class D2RepositoryHardeningArchitectureTest {
         assertTrue(security.contains("branches: [main]"),
                 "main is the only long-lived branch: the security scan filters it alone");
         assertTrue(security.contains("timeout-minutes: 90"));
-        assertTrue(security.contains("dependency-check-maven:13.0.0:update-only"));
-        assertTrue(security.contains("dependency-check-maven:13.0.0:aggregate"));
+        assertTrue(security.contains("dependency-check-maven:13.1.0:update-only"));
+        assertTrue(security.contains("dependency-check-maven:13.1.0:aggregate"));
         assertTrue(security.contains("-DautoUpdate=false"));
         assertTrue(security.contains("target/dependency-check-data"));
         // Same intention as the v13/v12 namespace assertions this replaces -- a trusted cache must never be
@@ -506,7 +506,7 @@ class D2RepositoryHardeningArchitectureTest {
      * trusted-event update step: pull requests consume the trusted cache and never refresh it.
      */
     private static void assertEveryUpdateOnlyIsInside(String security, int stepStart, int stepEnd) {
-        String goal = "dependency-check-maven:13.0.0:update-only";
+        String goal = "dependency-check-maven:13.1.0:update-only";
         int count = 0;
         for (int at = security.indexOf(goal); at >= 0; at = security.indexOf(goal, at + 1)) {
             count++;
@@ -677,7 +677,7 @@ class D2RepositoryHardeningArchitectureTest {
         }
 
         String security = Files.readString(root.resolve(".github/workflows/security.yml"));
-        assertTrue(security.contains("dependency-check-maven:13.0.0:aggregate"),
+        assertTrue(security.contains("dependency-check-maven:13.1.0:aggregate"),
                 "CI must invoke the pinned aggregate goal explicitly");
     }
 

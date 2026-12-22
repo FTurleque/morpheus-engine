@@ -5,7 +5,7 @@
         org.xerial:sqlite-jdbc embeds the native SQLite engine: a vulnerability published against
         cpe:2.3:a:sqlite:sqlite is a vulnerability of the driver MORPHEUS ships.
 
-        Whether Dependency-Check 13.0.0 makes that association on its own depends on the history of
+        Whether Dependency-Check makes that association on its own depends on the history of
         its database. The long-lived CI database identifies the driver JAR as sqlite:sqlite. A
         database built from scratch (by the NVD API or by the NVD data feeds) files
         cpe:/a:sqlite:sqlite under the native ecosystem, and the CPE analyzer drops a CPE whose

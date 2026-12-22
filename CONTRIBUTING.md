@@ -57,7 +57,7 @@ Release stable         1.2.1
 Baseline développement 1.2.2
 Persistent store       SQLite
 SQLite JDBC            3.55.0.0
-Jackson                3.3.0
+Jackson                3.3.1
 MCP SDK                Java MCP SDK 2.2.1
 HTTP local             JDK jdk.httpserver
 Remote HTTPS           JDK HttpsServer, opt-in
@@ -116,7 +116,7 @@ D2 reste une preuve historique distincte : sa qualification finale a été effec
 ## Sécurité et supply chain
 
 ```text
-OWASP Dependency-Check 13.0.0
+OWASP Dependency-Check 13.1.0
 SCA fail threshold      CVSS >= 7.0
 Dependency hygiene      failOnWarning=true
 SBOM                    CycloneDX JSON + XML
@@ -124,7 +124,7 @@ Code scanning           CodeQL security-extended
 Dependency updates      Dependabot Maven + GitHub Actions
 ```
 
-La qualification end-to-end du workflow de release attestée sera faite lors de la prochaine vraie release `v1.2.1` ou supérieure ; elle n’est pas simulée sur un tag artificiel. Tant que Dependency-Check 13.0.0 reste affecté par le problème NVD suivi dans #287, le workflow Security conserve son comportement fail-closed et le secret GitHub Actions `NVD_API_KEY` doit être configuré côté dépôt pour rafraîchir le cache trusted.
+La qualification end-to-end du workflow de release attestée sera faite lors de la prochaine vraie release `v1.2.1` ou supérieure ; elle n’est pas simulée sur un tag artificiel. Le workflow Security est fail-closed, et le secret GitHub Actions `NVD_API_KEY` doit être configuré côté dépôt pour rafraîchir le cache trusted.
 
 ## Aller plus loin
 
