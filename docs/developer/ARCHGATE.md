@@ -2,7 +2,7 @@
 
 [Archgate](https://cli.archgate.dev) lit des ADR et exécute des règles TypeScript (`*.rules.ts`) qui leur sont
 rattachées. Dans MORPHEUS, il lit **le registre lui-même**, `docs/architecture/adr/`
-([ADR-0132](../architecture/adr/GEN-0132-tenir-le-registre-d-adr-au-format-archgate.md)) : il n'existe pas de second
+([ADR-0190](../architecture/adr/GEN-0190-tenir-le-registre-d-adr-avec-trois-gabarits.md)) : il n'existe pas de second
 registre sous `.archgate/`. Ses règles tiennent des contraintes qu'aucun test de `morpheus-architecture-tests` ne tient ;
 elles complètent les tests, elles ne les dupliquent pas.
 
@@ -73,27 +73,27 @@ il ne voit aucune section et ne signale rien. La borne est tenue par `AdrBriefin
 
 | ADR | Règles |
 |---|---|
-| [ADR-0004](../architecture/adr/SEC-0004-local-first-no-llm-core.md) | `no-llm-client-dependency` |
-| [ADR-0018](../architecture/adr/DATA-0018-sqlite-initial-persistent-store.md) | `inner-layers-do-not-declare-sqlite` |
-| [ADR-0020](../architecture/adr/BE-0020-workspace-root-resolution.md) | `workspace-discovery-starts-no-process` |
-| [ADR-0021](../architecture/adr/DATA-0021-sqlite-schema-migrations-foundation.md) | `sql-migrations-keep-lf` |
-| [ADR-0039](../architecture/adr/BE-0039-deterministic-traceability-derivation.md) | `derivation-is-deterministic` |
+| [ADR-0189](../architecture/adr/SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) | `no-llm-client-dependency` |
+| [ADR-0182](../architecture/adr/DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) | `inner-layers-do-not-declare-sqlite` |
+| [ADR-0174](../architecture/adr/BE-0174-la-racine-d-un-workspace-est-le-chemin-fourni-par-l-appelant.md) | `workspace-discovery-starts-no-process` |
+| [ADR-0184](../architecture/adr/DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md) | `sql-migrations-keep-lf` |
+| [ADR-0183](../architecture/adr/ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) | `derivation-is-deterministic` |
 | [ADR-0065](../architecture/adr/ARCH-0065-jdk-httpserver-local-api.md) | `no-server-framework-dependency`, `portable-image-adds-jdk-httpserver` |
 | [ADR-0084](../architecture/adr/ARCH-0084-provider-neutral-multi-provider-composition.md) | `no-implicit-precedence-selection` |
-| [ADR-0088](../architecture/adr/GEN-0088-product-release-installation-and-persistent-data-separation.md) | `path-task-is-opt-in` |
-| [ADR-0172](../architecture/adr/SEC-0172-the-remote-access-journal-keeps-writes-in-a-retention-reads-cannot-rotate.md) | `operator-guide-names-the-journal-refusal`, `operator-guide-names-both-journal-files` |
+| [ADR-0185](../architecture/adr/GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) | `path-task-is-opt-in` |
+| [ADR-0188](../architecture/adr/SEC-0188-tracer-les-identites-et-les-acces-distants.md) | `operator-guide-names-the-journal-refusal`, `operator-guide-names-both-journal-files` |
 | [ADR-0123](../architecture/adr/ARCH-0123-vues-compactes-et-json-canonique.md) | `inner-layers-have-no-jackson` |
-| [ADR-0125](../architecture/adr/DATA-0125-detection-de-changement-des-sources.md) | `sync-freshness-reads-no-clock`, `sync-state-has-no-blind-upsert` |
-| [ADR-0127](../architecture/adr/GEN-0127-un-launcher-natif-unique.md) | `portable-image-checks-launcher-classes` |
-| [ADR-0128](../architecture/adr/ARCH-0128-pairs-minos-et-nexus-par-mcp-stdio.md) | `portable-image-refuses-peer-engines` |
-| [ADR-0129](../architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) | `embedded-runtime-keeps-native-commands` |
-| [ADR-0130](../architecture/adr/BE-0130-contrat-des-options-de-la-cli.md) | `user-guide-exit-codes-match-the-enum` |
-| [ADR-0132](../architecture/adr/GEN-0132-tenir-le-registre-d-adr-au-format-archgate.md) | `adr-id-matches-file-name`, `adr-heading-matches-title`, `adr-index-row-names-the-title`, `adr-has-archgate-sections`, `adr-has-no-amendment-section`, `archgate-adrs-holds-only-gitkeep` |
+| [ADR-0175](../architecture/adr/DATA-0175-detection-de-changement-des-sources-sans-watcher.md) | `sync-freshness-reads-no-clock`, `sync-state-has-no-blind-upsert` |
+| [ADR-0185](../architecture/adr/GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) | `portable-image-checks-launcher-classes` |
+| [ADR-0181](../architecture/adr/ARCH-0181-lancer-minos-et-nexus-a-la-demande-par-mcp-stdio.md) | `portable-image-refuses-peer-engines` |
+| [ADR-0173](../architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) | `embedded-runtime-keeps-native-commands` |
+| [ADR-0186](../architecture/adr/GEN-0186-tenir-un-contrat-cli-scriptable-valide-avant-tout-effet.md) | `user-guide-exit-codes-match-the-enum` |
+| [ADR-0190](../architecture/adr/GEN-0190-tenir-le-registre-d-adr-avec-trois-gabarits.md) | `adr-id-matches-file-name`, `adr-heading-matches-title`, `adr-index-row-names-the-title`, `adr-has-archgate-sections`, `adr-has-no-amendment-section`, `archgate-adrs-holds-only-gitkeep` |
 | [ADR-0133](../architecture/adr/GEN-0133-toolchain-java-21-et-maven-wrapper.md) | `compiler-release-is-21`, `workflows-install-java-21`, `no-preview-features`, `maven-version-is-enforced`, `wrapper-distribution-is-pinned`, `no-extra-maven-repository`, `workflows-run-the-wrapper` |
-| [ADR-0134](../architecture/adr/GEN-0134-distribution-native-autonome.md) | `no-container-image-definition`, `no-container-build-in-pipelines` |
-| [ADR-0135](../architecture/adr/ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) | `domain-names-no-provider`, `synthetic-provider-is-test-scoped` |
-| [ADR-0138](../architecture/adr/ARCH-0138-analyse-de-changement-derivee-et-bornee.md) | `change-analysis-reads-no-clock` |
-| [ADR-0139](../architecture/adr/ARCH-0139-frontiere-morpheus-jarvis-en-lecture-seule.md) | `no-jarvis-dependency` |
+| [ADR-0185](../architecture/adr/GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) | `no-container-image-definition`, `no-container-build-in-pipelines` |
+| [ADR-0178](../architecture/adr/ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) | `domain-names-no-provider`, `synthetic-provider-is-test-scoped` |
+| [`docs/developer/CHANGE_ANALYSIS.md`](CHANGE_ANALYSIS.md) | `change-analysis-reads-no-clock` |
+| [ADR-0180](../architecture/adr/ARCH-0180-garder-chaque-moteur-autonome-derriere-un-contrat-explicite.md) | `no-jarvis-dependency` |
 | [ADR-0142](../architecture/adr/DATA-0142-references-externes.md) | `live-resolution-writes-no-reference` |
 | [ADR-0146](../architecture/adr/BE-0146-journal-operationnel-slf4j-et-fichier-borne.md) | `no-other-slf4j-provider`, `no-logger-finder` |
 | [ADR-0169](../architecture/adr/ARCH-0169-openspec-provider-de-reference-et-schemas-qui-derivent-de-spec-driven.md) | `openspec-provider-declares-no-write-capability` |

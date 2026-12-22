@@ -13,7 +13,7 @@ rules: false
 
 ## Context
 
-La détection de changement (ADR-0125) sait scanner les sources, produire un diff et planifier `INCREMENTAL` ou
+La détection de changement (ADR-0175) sait scanner les sources, produire un diff et planifier `INCREMENTAL` ou
 `FULL_REBUILD`. Aucun exécuteur incrémental du graphe métier n'existe : la seule publication est complète
 (`ProjectSnapshotImportService.publishFull`). Il faut donc décider comment publier un snapshot complet sans exposer
 une baseline partielle, ce que devient une tentative qui échoue, et ce qu'un reçu de synchronisation annonce.
@@ -218,9 +218,9 @@ de créer une seconde identité.
 - [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) — cycle de vie des snapshots et activation
   atomique.
 - [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) — persistance versionnée des exigences.
-- [ADR-0035](BE-0035-explicit-requirement-delta-application-and-promotion.md) — application et promotion des deltas,
+- [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) — application et promotion des deltas,
   distinctes de la synchronisation.
-- [ADR-0039](BE-0039-deterministic-traceability-derivation.md) — dérivation déterministe de la traçabilité.
-- [ADR-0125](DATA-0125-detection-de-changement-des-sources.md) — inventaire, diff et état de synchronisation.
+- [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) — dérivation déterministe de la traçabilité.
+- [ADR-0175](DATA-0175-detection-de-changement-des-sources-sans-watcher.md) — inventaire, diff et état de synchronisation.
 - [ADR-0094](SEC-0094-optional-team-remote-server-mode.md) — mode serveur distant.
 - [VALIDATION_M9](../../project/validation/VALIDATION_M9.md), [VALIDATION_M11](../../project/validation/VALIDATION_M11.md).

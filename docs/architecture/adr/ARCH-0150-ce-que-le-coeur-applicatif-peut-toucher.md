@@ -34,7 +34,7 @@ d'horloge, injecté par constructeur.
 - **A — un cœur pur.** Toutes les familles en usage sortent de l'application : un port y est déclaré, un adaptateur
   l'implémente. Coût : toutes les classes d'accès fichier et tous les lecteurs d'environnement, dont des classes
   épinglées par des assertions de sécurité textuelles qui doivent les suivre ; un foyer à trouver (un nouveau module
-  change la population de couverture d'ADR-0167, le classpath importé et la livraison ; un store ou un provider est le
+  change la population de couverture d'docs/developer/QUALITY_BUDGETS.md, le classpath importé et la livraison ; un store ou un provider est le
   mauvais propriétaire d'une frontière d'espace de travail) ; et `Path` reste dans les ports, donc « pur » voudrait dire
   « sans accès », pas « sans `java.nio.file` ».
 - **B — une couche de service autorisée à faire de l'I/O locale.** Toutes les familles en usage restent, confinées aux
@@ -59,7 +59,7 @@ d'horloge, injecté par constructeur.
 
 `MinosIntegrationSettings` et `NexusIntegrationSettings` décident si MORPHEUS lance du code tiers : le JAR, son pin
 SHA-256, le lanceur Java, le répertoire de travail, la borne de temps. Le constat AUD-QUA-09 de l'audit du 09/10/2026
-les relève identiques à 90 %, et la copie porte du code de sécurité (le lanceur en chemin absolu, ADR-0128) écrit deux
+les relève identiques à 90 %, et la copie porte du code de sécurité (le lanceur en chemin absolu, ADR-0181) écrit deux
 fois et tenu égal par un test textuel. La résolution existe une fois, paramétrée par le pair, dans
 `security.PeerLaunchSettingsResolver`, à côté de `ExternalJarIntegrity` qui vérifie le pin : c'est la même question
 (quel fichier externe peut être lancé, et vérifié comment), et les deux intégrations dépendent déjà de ce paquet. Elle
@@ -204,9 +204,9 @@ Ce qu'un transport tient de `SqliteOperationRuntime` et `SqliteServerMaintenance
 - [ADR-0162](ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md) — racines de composition nommées des
   transports.
 - [ADR-0155](ARCH-0155-un-role-est-un-paquet-et-une-liste-de-classes-declare-sa-sorte.md) — rôles de l'adaptateur HTTP en paquets.
-- [ADR-0167](GEN-0167-deux-echelles-de-couverture-un-seuil-par-module-tenu-dans-une-bande-et-le-credit-emprunte.md) — population de couverture.
-- [ADR-0004](SEC-0004-local-first-no-llm-core.md) — cœur local-first.
-- [ADR-0128](ARCH-0128-pairs-minos-et-nexus-par-mcp-stdio.md) — pairs MINOS et NEXUS, lanceur en chemin absolu.
+- [`docs/developer/QUALITY_BUDGETS.md`](../../developer/QUALITY_BUDGETS.md) — population de couverture.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — cœur local-first.
+- [ADR-0181](ARCH-0181-lancer-minos-et-nexus-a-la-demande-par-mcp-stdio.md) — pairs MINOS et NEXUS, lanceur en chemin absolu.
 - Changements OpenSpec `decide-what-technology-the-application-core-may-touch` et
   `move-marked-technology-access-behind-application-ports`.
 - Changement OpenSpec `resolve-both-mcp-peers-through-one-settings-resolver`.

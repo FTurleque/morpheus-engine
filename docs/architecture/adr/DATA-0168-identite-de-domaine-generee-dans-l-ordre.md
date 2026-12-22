@@ -151,7 +151,7 @@ résolutions concurrentes peuvent générer deux candidats, seul le premier bind
 l'identité gagnante. `continueIdentity(providerId, entityType, previousExternalId, newExternalId)` crée un alias vers le
 même `DomainIdentity` ; plusieurs external IDs peuvent pointer vers la même identité. `IDENTITY_COLLISION` est un
 `DiagnosticCode` ; une collision d'alias vers une autre identité reste une erreur. La table SQLite
-`entity_identity_bindings` (`V003__entity_identity_bindings.sql`, migration selon ADR-0021) porte `provider_id`,
+`entity_identity_bindings` (`V003__entity_identity_bindings.sql`, migration selon ADR-0184) porte `provider_id`,
 `entity_type`, `external_id`, `domain_identity`, avec `PRIMARY KEY(provider_id, entity_type, external_id)` et un index
 non unique sur `domain_identity` qui admet plusieurs alias ; ce n'est pas une table d'entités métier. Hors périmètre du
 resolver : résolution par similarité, auto-détection de renommage ou de déplacement, fusion automatique de doublons.
@@ -302,11 +302,11 @@ la fusion d'identité reste une opération contrôlée et explicable.
 
 ## References
 
-- [ADR-0135](ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) — domaine indépendant des providers.
+- [ADR-0178](ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) — domaine indépendant des providers.
 - [ADR-0133](GEN-0133-toolchain-java-21-et-maven-wrapper.md) — toolchain Java 21 de production.
-- [ADR-0021](DATA-0021-sqlite-schema-migrations-foundation.md) — migrations SQLite.
+- [ADR-0184](DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md) — migrations SQLite.
 - [ADR-0121](ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md) — modèle normalisé provider-neutral.
-- [ADR-0140](archive/0140-identite-de-domaine.md) — décision précédente, archivée.
+- [ADR-0140](../../project/history/adr/0140-identite-de-domaine.md) — décision précédente, archivée.
 - RFC 9562, section 6.2 (*Monotonicity and Counters*).
 - [Étude du format d'identité](../../project/research/domain-identity-format.md)
 - [VALIDATION_M0](../../project/validation/VALIDATION_M0.md), [VALIDATION_M2](../../project/validation/VALIDATION_M2.md)

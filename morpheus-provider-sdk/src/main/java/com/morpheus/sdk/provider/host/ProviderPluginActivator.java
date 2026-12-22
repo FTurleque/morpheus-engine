@@ -20,7 +20,7 @@ import java.util.ServiceLoader;
 /**
  * Explicit activation of one compatible candidate in a dedicated classloader.
  *
- * <p>Not public: plugin code runs only in the probe worker, the child process of SEC-0129. A host reaches it through
+ * <p>Not public: plugin code runs only in the probe worker, the child process of SEC-0173. A host reaches it through
  * {@link ProviderPluginService#probe}, never by activating a plugin in its own process.</p>
  */
 final class ProviderPluginActivator {

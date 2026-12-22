@@ -178,9 +178,9 @@ Ce que la décision tient, et pourquoi :
 
 ## References
 
-- [ADR-0062](ARCH-0062-official-java-mcp-sdk-and-native-stdio.md) — SDK MCP officiel.
-- [ADR-0087](SEC-0087-local-first-operability-and-secure-diagnostic-defaults.md) — opérabilité local-first.
-- [ADR-0088](GEN-0088-product-release-installation-and-persistent-data-separation.md) — séparation programme /
+- [ADR-0179](ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md) — SDK MCP officiel.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — opérabilité local-first.
+- [ADR-0185](GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) — séparation programme /
   données persistantes.
 - [ADR-0105](SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md) — aucun secret réutilisable persisté.
 - [ADR-0115](ARCH-0115-the-operational-runtime-is-a-value-the-launcher-hands-on.md) — runtime opérationnel transmis

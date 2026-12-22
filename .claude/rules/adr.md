@@ -76,7 +76,7 @@ de 2 000 caractères au plus, mesurées quelles que soient les fins de ligne. `a
 (`briefingWarnings`) sans échouer, mais ne voit aucun titre de section sur un arbre extrait en CRLF : sous Windows, il
 n'est pas une preuve.
 
-Tenus par la règle Archgate d'ADR-0132 (`archgate check`, hors CI) : fichier `{PRÉFIXE}-{NNNN}-{slug}.md` avec un
+Tenus par la règle Archgate d'ADR-0190 (`archgate check`, hors CI) : fichier `{PRÉFIXE}-{NNNN}-{slug}.md` avec un
 en-tête YAML en ligne 1 et un `id` égal, préfixe conforme au domaine, titre `#` égal au `title` et à la ligne d'index,
 sections du gabarit présentes, aucune section d'amendement, `.archgate/adrs/` réduit à `.gitkeep`.
 

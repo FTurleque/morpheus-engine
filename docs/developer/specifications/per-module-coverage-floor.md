@@ -170,7 +170,7 @@ renommé est un retrait plus un ajout.
 4. **Le nom du fichier lu par le texte.** `[EXISTANT VÉRIFIÉ]` La séparation de R6 lit le texte des sources des gates ;
    un nom construit par concaténation y échapperait. La revue le tient.
 5. **Dispersion de référence proportionnelle.** `[DÉCISION]` La référence d'un module est celle de l'échelle rapportée
-   à sa part de la population ([ADR-0167](../../architecture/adr/GEN-0167-deux-echelles-de-couverture-un-seuil-par-module-tenu-dans-une-bande-et-le-credit-emprunte.md),
+   à sa part de la population ([`docs/developer/QUALITY_BUDGETS.md`](../QUALITY_BUDGETS.md),
    changement `scale-the-module-floor-margin-to-the-module-size`), et le seuil tient dans une bande de trois à neuf
    dispersions (changement `bound-the-slack-under-every-module-floor`, constat AUD-TST-26).
 
@@ -206,7 +206,7 @@ Changements : `thresh-every-module-coverage-on-its-own-floor`, `bound-the-slack-
 
 ## Sources
 
-- Décision : [ADR-0167](../../architecture/adr/GEN-0167-deux-echelles-de-couverture-un-seuil-par-module-tenu-dans-une-bande-et-le-credit-emprunte.md).
+- Décision : [`docs/developer/QUALITY_BUDGETS.md`](../QUALITY_BUDGETS.md).
 - Règles du dépôt : `.claude/rules/testing.md` (« Deux échelles de couverture, deux jeux de seuils »), skill
   `coverage-ratchet`.
 - Guide développeur : [`BUILD_AND_TEST.md`](../BUILD_AND_TEST.md) (section « Le seuil propre à chaque module »).

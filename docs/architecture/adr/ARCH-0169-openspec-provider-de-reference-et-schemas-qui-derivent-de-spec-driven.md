@@ -71,7 +71,7 @@ OpenSpec est le **premier provider de référence** : *OpenSpec-first, not OpenS
 frontière d'ingestion.
 
 1. **Aucun type OpenSpec dans le domaine ni dans l'application** ; un second provider prouve cette indépendance
-   (ADR-0135).
+   (ADR-0178).
 2. **Schéma supporté explicite.** Le provider lit `SUPPORTED_SCHEMA` (`spec-driven`) et un schéma de projet qui
    **déclare** en dériver : `derives: spec-driven` dans `openspec/schemas/<schema>/schema.yaml` du même workspace.
 3. **Dériver engage les catégories de `spec-driven`, et rien de plus** : mêmes capacités, schéma rapporté sous son nom
@@ -79,7 +79,7 @@ frontière d'ingestion.
 4. **Un seul niveau, un seul parent.** Tout autre schéma est refusé à la sonde : `UNSUPPORTED`,
    `UNSUPPORTED_PROVIDER_SCHEMA`, aucune capacité, motif nommé dans `reason`. Une définition illisible, symbolique ou
    non régulière est `INVALID`, `INVALID_SOURCE`, source relative au workspace.
-5. **Lecture d'abord** ; une mutation relève d'une capacité distincte (ADR-0083).
+5. **Lecture d'abord** ; une mutation relève d'une capacité distincte (ADR-0187).
 6. **Courant et proposé restent deux dimensions séparées** (ADR-0136).
 7. **Provenance** : tout élément ingéré renvoie à son fichier source.
 
@@ -147,11 +147,11 @@ schéma dérivé, et toute déclaration de dérivation hors de la définition du
 
 ## References
 
-- [ADR-0135](ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) — le domaine appartient à MORPHEUS ; preuve
+- [ADR-0178](ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) — le domaine appartient à MORPHEUS ; preuve
   anti-verrouillage par un second provider.
 - [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — état courant et état proposé.
 - [ADR-0028](BE-0028-unified-provider-read-contract.md) — contrat de lecture provider unifié.
-- [ADR-0083](BE-0083-controlled-lifecycle-write-operations.md) — écritures lifecycle contrôlées.
+- [ADR-0187](SEC-0187-separer-la-lecture-de-l-ecriture-controlee.md) — écritures lifecycle contrôlées.
 - Changement OpenSpec archivé `openspec/changes/archive/2026-11-16-accept-a-declared-derived-openspec-schema/` ; spécification
   [`openspec-provider-reading`](../../developer/specifications/openspec-provider-reading.md).
 - [VALIDATION_M0](../../project/validation/VALIDATION_M0.md) ;

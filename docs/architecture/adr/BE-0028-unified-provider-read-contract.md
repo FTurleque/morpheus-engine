@@ -114,7 +114,7 @@ Fonctionnement détaillé du contrat que la décision fixe, point par point :
    - La CLI (`sync`, texte et `--json`) emploie `BoundedDiagnostics.local` : chaque diagnostic tel que produit, une
      ligne `diagnostic=<SEVERITY> <CODE> <source> {détails} <message>` par élément puis `truncationReason=`, sur
      stdout. Ce sont des données du résultat de la commande, au même titre que `diagnostics=<n>`, pas des diagnostics
-     d'exécution au sens d'ADR-0059 ; le `--json` les porte dans le même objet.
+     d'exécution au sens d'ADR-0186 ; le `--json` les porte dans le même objet.
    - L'HTTP (`POST /api/v1/projects/{projectId}/sync`, joignable par un appelant remote) emploie
      `BoundedDiagnostics.remote` : seules les clés de détail de `BoundedDiagnostics.REMOTE_DETAIL_KEYS` et les valeurs
      que `ServerLocationDisclosure.isSafeToRelay` accepte ; un message refusé est remplacé par le code, une `source`
@@ -278,14 +278,14 @@ y trouverait le service chargé par le classpath, et la copie vérifiée par SHA
 
 ## References
 
-- [ADR-0135](ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) — domaine possédé par MORPHEUS.
+- [ADR-0178](ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) — domaine possédé par MORPHEUS.
 - [ADR-0169](ARCH-0169-openspec-provider-de-reference-et-schemas-qui-derivent-de-spec-driven.md) — OpenSpec, provider de référence.
 - [ADR-0011](BE-0011-provider-capability-negotiation.md) — négociation des capacités, que décrit la sonde.
 - [ADR-0121](ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md) — modèle normalisé neutre que les lecteurs
   produisent.
 - [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) — critères d'acceptance de première classe.
-- [ADR-0059](GEN-0059-stable-local-cli-contract.md) — contrat de la CLI locale (stdout et stderr).
-- [ADR-0129](SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) — plugins provider.
+- [ADR-0186](GEN-0186-tenir-un-contrat-cli-scriptable-valide-avant-tout-effet.md) — contrat de la CLI locale (stdout et stderr).
+- [ADR-0173](SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) — plugins provider.
 - [Provider OpenSpec — règles de lecture](../../developer/OPENSPEC_PROVIDER.md).
 - [SDK des providers](../../developer/PROVIDER_SDK.md).
 - OpenAPI : [`morpheus-v1.yaml`](../../developer/reference/openapi/morpheus-v1.yaml) (`SyncResult`).

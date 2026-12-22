@@ -13,7 +13,7 @@ rules: false
 
 ## Context
 
-ADR-0003 range parmi ses conséquences l'absence de dépendance des adaptateurs à la base choisie, et les règles du
+ADR-0182 range parmi ses conséquences l'absence de dépendance des adaptateurs à la base choisie, et les règles du
 dépôt disent que les adaptateurs sont frères et que le câblage est explicite. Or les serveurs HTTP et MCP construisent
 le runtime de chaque requête ou appel d'outil à partir du chemin de la base qu'on leur passe : `morpheus-api` dépend à
 la compilation de `morpheus-store-sqlite` et de `morpheus-provider-openspec`, `morpheus-mcp` de
@@ -178,11 +178,11 @@ famille fermée de deux variantes.
 
 ## References
 
-- [ADR-0003](DATA-0003-specification-knowledge-store.md) — port de stockage de connaissance.
+- [ADR-0182](DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) — port de stockage de connaissance.
 - [ADR-0082](DATA-0082-explicit-constraint-semantics-and-blocking-policy.md) — sémantique des contraintes.
 - [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) — cycle de vie et transition tri-état.
 - [ADR-0150](ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md) — ce que le cœur applicatif peut toucher.
-- [ADR-0156](archive/0156-racines-de-composition-nommees-paquets-sans-cycle-et-decisions-dans-le-domaine.md) — décision
+- [ADR-0156](../../project/history/adr/0156-racines-de-composition-nommees-paquets-sans-cycle-et-decisions-dans-le-domaine.md) — décision
   remplacée, archivée.
 - `openspec/specs/application-package-cycles/spec.md`, `openspec/specs/domain-value-decisions/spec.md`.
 - `.claude/rules/architecture.md`

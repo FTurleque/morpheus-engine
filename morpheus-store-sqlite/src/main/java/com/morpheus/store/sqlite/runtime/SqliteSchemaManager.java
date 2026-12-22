@@ -248,7 +248,7 @@ final class SqliteSchemaManager {
              * bytes a checkout produced: builds of the same commit made from an LF and a CRLF checkout must accept
              * each other's databases, and databases written before the checksum was normalised hold the digest of
              * whichever convention their build used. Exactly those two digests are accepted, so a change to the
-             * content is still refused. The recorded value is never rewritten (ADR-0021).
+             * content is still refused. The recorded value is never rewritten (ADR-0184).
              */
             boolean accepts(String recordedName, String recordedChecksum) {
                 return name.equals(recordedName)

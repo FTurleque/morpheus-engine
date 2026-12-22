@@ -66,7 +66,7 @@ page mixte.
 - Ajouter un audit sous `docs/project/audits/`, soit `AUDIT_<objet>_<AAAA-MM-JJ>.md`, soit un dossier
   `<AAAA-MM-JJ>/` quand il porte plusieurs fichiers, et l'indexer dans `audits/README.md`
 - Partir de `docs/architecture/adr/gabarit/template.md` pour une ADR, la nommer `{PRÉFIXE}-{NNNN}-{slug}.md`
-  (préfixe du domaine, numéro qui suit le plus haut attribué dans le registre et l'archive, ADR-0132), et ajouter sa
+  (préfixe du domaine, numéro qui suit le plus haut attribué dans le registre et l'archive, ADR-0190), et ajouter sa
   ligne à `docs/architecture/adr/README.md` (`AdrIndexCoherenceTest`) puis à `docs/architecture/arc42/09-decisions.md`
 - Livrer plan et preuve d'un jalon dans `docs/project/roadmap/` et `docs/project/validation/`
   (cf. `rules/testing.md`, quadruplet)

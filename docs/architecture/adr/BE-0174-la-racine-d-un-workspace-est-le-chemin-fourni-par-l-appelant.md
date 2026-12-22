@@ -9,17 +9,17 @@ rules: false
 
 - Statut : **Proposée**
 - Date : 2026-12-17
-- Remplace : ADR-0020
+- Remplace : ADR-0174
 
 ## Context
 
-ADR-0020 décrivait une résolution « chemin explicite d'abord, racine Git ancêtre en repli », portée par
+ADR-0174 décrivait une résolution « chemin explicite d'abord, racine Git ancêtre en repli », portée par
 `WorkspaceRootResolver` et `ProjectDiscoveryService`. Ces deux classes n'étaient construites par aucun processus livré
 (constat AUD-QUA-27, `git grep -lw` sur les sources principales) : la CLI, le serveur HTTP et le serveur MCP reçoivent
 le chemin d'un workspace, ou lisent la racine `file:` d'un projet enregistré (`ProjectWorkspace.of`), et le passent tel
 quel aux providers. Elles ont été retirées avec leurs types.
 
-Ce qui reste vrai de ADR-0020 est ce qu'il refusait : une dépendance au binaire Git, un processus externe pendant la
+Ce qui reste vrai de ADR-0174 est ce qu'il refusait : une dépendance au binaire Git, un processus externe pendant la
 lecture d'un workspace, et une remontée silencieuse vers un ancêtre qui change la racine que l'appelant a désignée.
 Une racine Git ancêtre reste une option réelle si une surface livrée en a besoin ; elle exigerait alors un ADR qui
 remplace celui-ci et une classe appelée par cette surface.
@@ -78,5 +78,5 @@ remplace celui-ci et une classe appelée par cette surface.
 ## References
 
 - [ADR-0150](ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md) — ce que le cœur applicatif peut toucher.
-- [ADR-0135](ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) — domaine propre à MORPHEUS.
-- [ADR-0020](BE-0020-workspace-root-resolution.md) — décision remplacée.
+- [ADR-0178](ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) — domaine propre à MORPHEUS.
+- [ADR-0174](BE-0174-la-racine-d-un-workspace-est-le-chemin-fourni-par-l-appelant.md) — décision remplacée.

@@ -24,7 +24,7 @@ import java.util.ServiceLoader;
 import org.junit.jupiter.api.Test;
 
 /**
- * The external-code trust boundary, stated as what it guarantees and as what it deliberately does not (ADR-0129).
+ * The external-code trust boundary, stated as what it guarantees and as what it deliberately does not (ADR-0173).
  *
  * <p>MORPHEUS runs two kinds of code it did not write: a provider plugin an operator activated, and an MCP peer
  * whose launch command an operator configured. Both cross a real process and environment boundary. None of it is
@@ -85,7 +85,7 @@ class ProviderPluginTrustBoundaryContractTest {
      * <p>The property is one of the declared API, read on the compiled classes: an overload without a pin -- even
      * one that only throws today -- is a second entry whose body can change without any gate reading it again. The
      * activator and its handle are not public, so no host activates plugin code in its own process: plugin code runs
-     * in the probe worker, the child process of ADR-0129.</p>
+     * in the probe worker, the child process of ADR-0173.</p>
      */
     @Test
     void theOnlyPublicEntryToPluginCodeIsThePinnedProbe() {
@@ -234,7 +234,7 @@ class ProviderPluginTrustBoundaryContractTest {
         assertFalse(sdkGuide.contains("différée au-delà de M22"),
                 "the process boundary exists since M22; only the sandbox does not");
 
-        String adr = read("docs/architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md");
+        String adr = read("docs/architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md");
         assertTrue(adr.contains("PAS une sandbox du système d'exploitation"));
         assertTrue(adr.contains("= code de confiance"));
 
@@ -244,7 +244,7 @@ class ProviderPluginTrustBoundaryContractTest {
         for (String page : List.of(
                 "SECURITY.md",
                 "docs/developer/PROVIDER_SDK.md",
-                "docs/architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md",
+                "docs/architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md",
                 "docs/developer/MCP.md",
                 SDK + "ProviderPluginProbeProcess.java",
                 SDK + "ProviderPluginActivator.java")) {

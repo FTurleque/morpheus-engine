@@ -78,7 +78,7 @@ affirmé ? ». Leur séparation évite de prendre le texte qui définit le crit�
    vient que des `verificationEvidenceIds`.
 7. La couverture d'acceptance d'un snapshot publié est évaluée par `AcceptanceQualityService` (ADR-0124) ; zéro
    critère donne `NO_CRITERIA`, jamais « modèle indisponible ». L'analyse d'un changement proposé n'évalue pas cette
-   couverture et rend le statut que fixe ADR-0138.
+   couverture et rend le statut que fixe docs/developer/CHANGE_ANALYSIS.md.
 8. Un provider sans structure d'acceptance explicite ne déclare pas `READ_ACCEPTANCE_CRITERIA` et ne produit aucun critère.
 
 ## Do's and Don'ts
@@ -140,11 +140,11 @@ affirmé ? ». Leur séparation évite de prendre le texte qui définit le crit�
 
 ## References
 
-- [ADR-0135](ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) — domaine propre à MORPHEUS.
+- [ADR-0178](ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) — domaine propre à MORPHEUS.
 - [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité de domaine stable.
 - [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — projection temporelle et versions.
 - [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) — projection du contenu métier d'un snapshot.
-- [ADR-0138](ARCH-0138-analyse-de-changement-derivee-et-bornee.md) — analyse de changement.
+- [`docs/developer/CHANGE_ANALYSIS.md`](../../developer/CHANGE_ANALYSIS.md) — analyse de changement.
 - [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) — état d'orchestration d'un changement.
 - [ADR-0118](ARCH-0118-tracabilite-typee-et-taxonomie-controlee.md) — traçabilité typée.
 - [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md) — qualité, `Scenario != AcceptanceCriterion`.

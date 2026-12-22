@@ -26,7 +26,7 @@ snapshot actif » et « entité absente » ferait conclure à tort qu'une exigen
 lecture qui rendrait vide un snapshot publié dont la projection métier manque confondrait un store incomplet avec une
 absence métier.
 
-Une recherche lexicale déterministe suffit au produit ; la recherche sémantique n'est pas requise (ADR-0004).
+Une recherche lexicale déterministe suffit au produit ; la recherche sémantique n'est pas requise (ADR-0189).
 `find_requirements` doit être produit sans index ni table de recherche, et sans confondre filtrage lexical et
 classement de pertinence, qui est le rôle de NEXUS. Un index de recherche plein texte (FTS) couvrirait tous les
 snapshots de la base, alors que la seule dimension sélective d'une recherche est son snapshot, et le total d'une page
@@ -38,7 +38,7 @@ Options écartées :
 - réactiver un snapshot `RETIRED` pour le lire : modifie l'état publié pour une simple lecture ;
 - rendre une page ou un résultat vide quand la projection manque : masque une corruption ;
 - reconstituer les exigences affectées par un changement à partir de son texte, de titres ou de clés : inférence non
-  déterministe, contraire à ADR-0004 ;
+  déterministe, contraire à ADR-0189 ;
 - pour la recherche : recherche sémantique, classement pondéré, FTS SQLite, index Lucene, stemming, fuzzy matching.
 
 Fonctionnement détaillé des lectures que la décision fixe, point par point :
@@ -81,7 +81,7 @@ critère d'acceptation : les critères sont ceux du modèle (ADR-0081).
 `TraceRequirementService` porte la trace, exposée par `TraceRequirementQueryService` qui lui délègue sans rien
 ajouter. La racine est toujours `REQUIREMENT` + `RequirementId`, et la trace n'a lieu que si une occurrence `CURRENT`
 de cette identité existe dans le snapshot adressé ; sinon le résultat est vide. La profondeur est validée strictement
-positive avant toute recherche de snapshot. La traversée est `BIDIRECTIONAL` et bornée (ADR-0040) : elle montre les
+positive avant toute recherche de snapshot. La traversée est `BIDIRECTIONAL` et bornée (ADR-0183) : elle montre les
 liens entrants et sortants sans persister d'arête inverse. Le résultat porte le snapshot, l'occurrence `CURRENT`, le
 sous-graphe et une vue externe (`ExternalTraceabilityView`) par lien du sous-graphe qui cible une
 `EXTERNAL_REFERENCE`, triée par `TraceabilityLinkId`. Aucun lien n'est modifié.
@@ -148,20 +148,20 @@ Toute collection rendue est triée explicitement par identité (`RequirementId`,
 `TraceabilityStore` et `ExternalReferenceStore` : le store mémoire et le store SQLite rendent le même résultat, y
 compris après fermeture et réouverture de la base.
 
-La même politique de snapshot gouverne l'analyse de changement (ADR-0138) et les analyses de qualité (ADR-0124).
+La même politique de snapshot gouverne l'analyse de changement (docs/developer/CHANGE_ANALYSIS.md) et les analyses de qualité (ADR-0124).
 
 ## Decision
 
 1. Forme par projet : le seul snapshot `ACTIVE`. Forme par snapshot explicite : `ACTIVE` ou `RETIRED` (sans
    réactivation) ; `BUILDING`, `VALIDATING`, `READY`, `FAILED` ou inconnu lèvent une `KnowledgeStoreException` qui
-   nomme snapshot et état. Idem pour ADR-0138 et ADR-0124.
+   nomme snapshot et état. Idem pour docs/developer/CHANGE_ANALYSIS.md et ADR-0124.
 2. Pas d'`ACTIVE` : `Optional.empty()`. Entité absente : résultat avec `KnowledgeSnapshotMetadata`, rien de fabriqué
    (`trace` : vide sans occurrence `CURRENT`).
 3. Snapshot publié sans `SnapshotBusinessContent` : `KnowledgeStoreException`, pas de résultat vide.
 4. `BusinessContentQueryService` : spécification par `SpecificationId`, listes filtrées, triées, paginées ; un
    `Scenario` n'est pas un critère d'acceptation (ADR-0081).
 5. `TraceRequirementService` : racine `REQUIREMENT` + `RequirementId` `CURRENT`, profondeur > 0 validée d'abord,
-   traversée `BIDIRECTIONAL` bornée (ADR-0040) sans arête inverse persistée, une `ExternalTraceabilityView` par lien
+   traversée `BIDIRECTIONAL` bornée (ADR-0183) sans arête inverse persistée, une `ExternalTraceabilityView` par lien
    externe.
 6. `ChangeContextQueryService` : exigences affectées par les seuls `AFFECTS` directs sortants résolus en `CURRENT`,
    quel que soit le filtre ; jamais par texte, titre ou clé ; liens bruts gardés ; nulle arête synthétique.
@@ -254,12 +254,12 @@ La même politique de snapshot gouverne l'analyse de changement (ADR-0138) et le
 
 ## References
 
-- [ADR-0004](SEC-0004-local-first-no-llm-core.md) — local-first, pas de LLM dans le cœur.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — local-first, pas de LLM dans le cœur.
 - [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — distinction courant / proposé.
 - [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) — persistance versionnée des exigences.
-- [ADR-0036](DATA-0036-published-history-comparison-and-logical-rollback.md) — historique publié et rollback logique.
-- [ADR-0038](DATA-0038-snapshot-scoped-traceability-persistence.md) — traçabilité par snapshot.
-- [ADR-0040](BE-0040-bounded-deterministic-traceability-traversal.md) — traversée bornée et déterministe.
+- [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) — historique publié et rollback logique.
+- [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) — traçabilité par snapshot.
+- [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) — traversée bornée et déterministe.
 - [ADR-0142](DATA-0142-references-externes.md) — références externes par snapshot.
 - [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) — projection du contenu métier.
 - [ADR-0142](DATA-0142-references-externes.md) — résolution externe sans mutation.
@@ -269,7 +269,7 @@ La même politique de snapshot gouverne l'analyse de changement (ADR-0138) et le
 - [ADR-0123](ARCH-0123-vues-compactes-et-json-canonique.md) — vues compactes et JSON canonique.
 - [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md) — qualité, findings et faits tri-état.
 - [ADR-0151](BE-0151-pagination-des-collections-et-journaux.md) — pagination des collections et journaux.
-- [ADR-0138](ARCH-0138-analyse-de-changement-derivee-et-bornee.md) — analyse de changement.
+- [`docs/developer/CHANGE_ANALYSIS.md`](../../developer/CHANGE_ANALYSIS.md) — analyse de changement.
 - `contracts/public-surfaces.tsv` (ligne `requirement.find`) — surfaces CLI, MCP et HTTP de la recherche.
 - Preuves : [VALIDATION_M4](../../project/validation/VALIDATION_M4.md),
   [VALIDATION_M5](../../project/validation/VALIDATION_M5.md).

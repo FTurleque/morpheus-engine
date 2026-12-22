@@ -93,14 +93,14 @@ class AdapterSiblingArchitectureTest {
             "serves the provider-plugins routes: discovery and the pinned probe, projected for the remote caller");
 
     private static final SiblingRule CORE_IGNORES_THE_SDK = inward(List.of(DOMAIN, APPLICATION), List.of(SDK),
-            "ADR-0129: domain and application never depend on the provider SDK");
+            "ADR-0173: domain and application never depend on the provider SDK");
 
     private static final SiblingRule BUILT_IN_PROVIDERS_IGNORE_THE_SDK = inward(List.of(OPENSPEC, MARKDOWN, SYNTHETIC),
             List.of(SDK), "ADR-0028: the built-in providers do not depend on the SDK");
 
     private static final SiblingRule SDK_DEPENDS_ON_NO_ADAPTER = inward(List.of(SDK),
             List.of(STORES, PROVIDERS, INTEGRATIONS, TRANSPORT, MCP, API, CLI),
-            "ADR-0129: the provider SDK is compiled against by plugin authors and depends inward only, on the "
+            "ADR-0173: the provider SDK is compiled against by plugin authors and depends inward only, on the "
                     + "provider-neutral contracts of MORPHEUS; an adapter it reached would be published with it");
 
     private static final SiblingRule PROVIDERS_DEPEND_INWARD = inward(List.of(PROVIDERS),
@@ -126,7 +126,7 @@ class AdapterSiblingArchitectureTest {
             List.of(MCP), List.of(API, CLI, INTEGRATIONS, SDK),
             "ADR-0151: morpheus-mcp and morpheus-api are sibling adapters, neither calls the other; a tool that "
                     + "needs a MINOS or NEXUS peer goes through a port of the application, and the model-facing "
-                    + "transport reaches neither the integrations nor the plugin host (ADR-0129)");
+                    + "transport reaches neither the integrations nor the plugin host (ADR-0173)");
 
     private static final List<SiblingRule> RULES = List.of(
             CORE_IGNORES_THE_SDK, BUILT_IN_PROVIDERS_IGNORE_THE_SDK, SDK_DEPENDS_ON_NO_ADAPTER,
@@ -240,7 +240,7 @@ class AdapterSiblingArchitectureTest {
                 .that().resideInAPackage(API)
                 .and(topLevelClassNotNamedAmong(API_CLASSES_REACHING_THE_SDK.keySet()))
                 .should().dependOnClassesThat().resideInAnyPackage(SDK)
-                .because("ADR-0129: the HTTP adapter reaches the plugin host only through the classes "
+                .because("ADR-0173: the HTTP adapter reaches the plugin host only through the classes "
                         + "API_CLASSES_REACHING_THE_SDK names, each with its reason")
                 .check(PRODUCTION);
     }

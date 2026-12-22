@@ -9,15 +9,15 @@
 
 | # | Principe | Formulation | Référence |
 |---|----------|-------------|-----------|
-| P-1 | **Local-first** | Le cœur fonctionne sans réseau, LLM ni service cloud obligatoire | ADR-0004 |
-| P-2 | **Ports & Adapters** | Domaine et application possèdent leurs contrats ; les technologies restent aux frontières | ADR-0135, ADR-0003 |
-| P-3 | **Read-first / controlled write** | Une capacité de lecture n'implique jamais une capacité d'écriture ; toute mutation est explicite et contrôlée | ADR-0008, ADR-0083 |
-| P-4 | **Facts before inference** | Faits, inférences, heuristiques et suggestions ne sont jamais confondus | ADR-0004, ADR-0095 |
+| P-1 | **Local-first** | Le cœur fonctionne sans réseau, LLM ni service cloud obligatoire | ADR-0189 |
+| P-2 | **Ports & Adapters** | Domaine et application possèdent leurs contrats ; les technologies restent aux frontières | ADR-0178, ADR-0182 |
+| P-3 | **Read-first / controlled write** | Une capacité de lecture n'implique jamais une capacité d'écriture ; toute mutation est explicite et contrôlée | ADR-0187, ADR-0187 |
+| P-4 | **Facts before inference** | Faits, inférences, heuristiques et suggestions ne sont jamais confondus | ADR-0189, ADR-0095 |
 | P-5 | **Identité stable** | `DomainIdentity` est indépendante de la version, du locator et des références externes | ADR-0168 |
 | P-6 | **Snapshots atomiques** | Un snapshot publié est cohérent ; une activation partielle n'est pas observable | ADR-0143 |
 | P-7 | **Convergence des surfaces** | Les capacités publiques sont suivies entre CLI, MCP et HTTP sans imposer une forme de transport identique | `contracts/public-surfaces.tsv` |
-| P-8 | **Migrations vérifiables** | Les migrations SQLite sont versionnées, checksummées et appliquées explicitement | ADR-0021 |
-| P-9 | **Intégrations optionnelles** | MINOS et NEXUS sont isolés derrière des ports et ne sont pas requis pour les faits locaux | ADR-0007 |
+| P-8 | **Migrations vérifiables** | Les migrations SQLite sont versionnées, checksummées et appliquées explicitement | ADR-0184 |
+| P-9 | **Intégrations optionnelles** | MINOS et NEXUS sont isolés derrière des ports et ne sont pas requis pour les faits locaux | ADR-0180 |
 | P-10 | **Native MCP conservateur** | Le câblage des clients MCP est opt-in et n'écrase pas une configuration étrangère | ADR-0096 |
 
 ---
@@ -116,13 +116,13 @@ baseline au moment de la réconciliation documentaire.
 
 | Décision | ADR |
 |----------|-----|
-| Domaine MORPHEUS indépendant | [ADR-0135](../adr/ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) |
-| Local-first sans LLM obligatoire | [ADR-0004](../adr/SEC-0004-local-first-no-llm-core.md) |
-| Store derrière port | [ADR-0003](../adr/DATA-0003-specification-knowledge-store.md) |
-| SQLite initial | [ADR-0018](../adr/DATA-0018-sqlite-initial-persistent-store.md) |
-| Distribution native-first | [ADR-0134](../adr/GEN-0134-distribution-native-autonome.md) |
-| MCP STDIO officiel | [ADR-0062](../adr/ARCH-0062-official-java-mcp-sdk-and-native-stdio.md) |
-| Provider SDK | [ADR-0129](../adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) |
+| Domaine MORPHEUS indépendant | [ADR-0178](../adr/ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) |
+| Local-first sans LLM obligatoire | [ADR-0189](../adr/SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) |
+| Store derrière port | [ADR-0182](../adr/DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) |
+| SQLite initial | [ADR-0182](../adr/DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) |
+| Distribution native-first | [ADR-0185](../adr/GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) |
+| MCP STDIO officiel | [ADR-0179](../adr/ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md) |
+| Provider SDK | [ADR-0173](../adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) |
 | Remote server optionnel | [ADR-0094](../adr/SEC-0094-optional-team-remote-server-mode.md) |
 | Reasoning fondé sur preuves | [ADR-0095](../adr/ARCH-0095-evidence-backed-assisted-reasoning.md) |
 | Intégration native des clients MCP | [ADR-0096](../adr/GEN-0096-conservative-native-mcp-client-integration.md) |

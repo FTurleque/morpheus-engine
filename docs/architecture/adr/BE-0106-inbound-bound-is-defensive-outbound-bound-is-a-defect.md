@@ -182,7 +182,7 @@ dans la colonne `mcp`.
 
 - La terminaison des descendants d'un pair MCP reste best-effort (`SECURITY.md`).
 - Les trois outils qui lancent un pair configuré à la demande du modèle laissent une question de produit ouverte,
-  portée par ADR-0129 : doivent-ils être orientés modèle ? Un pair explicitement configuré est du code de confiance,
+  portée par ADR-0173 : doivent-ils être orientés modèle ? Un pair explicitement configuré est du code de confiance,
   et seul le probe de plugin relève de la garantie « le modèle ne peut pas déclencher l'exécution de code tiers ».
   Aucune exposition n'est changée tant que cette question n'est pas tranchée.
 
@@ -223,13 +223,13 @@ dans la colonne `mcp`.
 
 ## References
 
-- [ADR-0062](ARCH-0062-official-java-mcp-sdk-and-native-stdio.md) — SDK MCP officiel et transport STDIO.
-- [ADR-0087](SEC-0087-local-first-operability-and-secure-diagnostic-defaults.md) — diagnostics sûrs par défaut.
+- [ADR-0179](ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md) — SDK MCP officiel et transport STDIO.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — diagnostics sûrs par défaut.
 - [ADR-0089](GEN-0089-production-integrity-surface-convergence.md) — manifeste public de surfaces.
 - [ADR-0096](GEN-0096-conservative-native-mcp-client-integration.md) — intégration conservatrice des clients MCP.
 - [ADR-0102](BE-0102-mcp-failure-contract-is-one-rule.md) — contrat d'échec MCP.
-- [ADR-0128](ARCH-0128-pairs-minos-et-nexus-par-mcp-stdio.md) — pairs MINOS et NEXUS par MCP STDIO.
-- [ADR-0129](SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) — code externe de confiance.
+- [ADR-0181](ARCH-0181-lancer-minos-et-nexus-a-la-demande-par-mcp-stdio.md) — pairs MINOS et NEXUS par MCP STDIO.
+- [ADR-0173](SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) — code externe de confiance.
 - [ADR-0151](BE-0151-pagination-des-collections-et-journaux.md) — vocabulaire de page.
 - `SECURITY.md` — descendants d'un pair MCP.
 - `contracts/public-surfaces.tsv` — manifeste de convergence.

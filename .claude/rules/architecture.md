@@ -219,7 +219,7 @@ ni `morpheus-provider-sdk` ni `morpheus-provider-reference`.
 ### `com.morpheus.sdk..` (le SDK provider) ne dépend d'**aucun** adaptateur
 Interdits depuis `morpheus-provider-sdk` : `store..`, `provider..` (plugin de référence compris), `integration..`,
 `transport..`, `mcp..`, `api..`, `cli..`. Le SDK est publié aux auteurs de plugins et ne dépend que du domaine, de l'application et du
-JDK (ADR-0129). La règle de bytecode a un jumeau textuel : une constante de compilation d'un adaptateur ne laisserait
+JDK (ADR-0173). La règle de bytecode a un jumeau textuel : une constante de compilation d'un adaptateur ne laisserait
 aucune dépendance. `morpheus-provider-testkit` partage le paquet mais n'est pas dans l'ensemble importé : sa frontière
 est son POM. Les familles que `AdapterSiblingArchitectureTest` juge sont déclarées dans `SUBJECTS` et comparées à ses
 règles.
@@ -234,7 +234,7 @@ vues sont dans `com.morpheus.sdk.provider.host` (ADR-0173) : le SPI n'en dépend
 
 ### Les modules qui compilent contre le SDK sont une liste exacte
 Le launcher (`morpheus-cli`) porte le SDK : il exécute la découverte, le probe et le worker (ADR-0173, qui remplace
-ADR-0129 §1). Les POM qui le déclarent en compilation sont exactement `MODULES_COMPILING_AGAINST_THE_SDK` de
+ADR-0173 §1). Les POM qui le déclarent en compilation sont exactement `MODULES_COMPILING_AGAINST_THE_SDK` de
 `ProviderPluginPlatformContractTest` ; `domain`, `application` et les providers intégrés n'y sont jamais, et aucun module
 n'embarque `morpheus-provider-reference`.
 > `ProviderPluginPlatformContractTest#theModulesThatCompileAgainstTheProviderSdkAreExactlyTheNamedOnes`
@@ -242,7 +242,7 @@ n'embarque `morpheus-provider-reference`.
 ### `com.morpheus.mcp..` n'atteint ni une intégration ni le SDK ; `api` n'atteint le SDK que par des classes nommées
 Le serveur MCP ne dépend d'aucune classe de `com.morpheus.integration..` (un outil qui sollicite MINOS ou NEXUS passe par
 un port de l'application) ni de `com.morpheus.sdk..` : aucun outil model-facing n'atteint l'hôte de plugins qui lance des
-processus (ADR-0129). Chaque règle a son jumeau textuel, ces deux familles déclarant des constantes que `javac` inline.
+processus (ADR-0173). Chaque règle a son jumeau textuel, ces deux familles déclarant des constantes que `javac` inline.
 L'adaptateur HTTP n'atteint le SDK que par les classes de `AdapterSiblingArchitectureTest.API_CLASSES_REACHING_THE_SDK`,
 table de faits exacte dans les deux sens, avec la raison de chaque entrée.
 > `AdapterSiblingArchitectureTest#mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk`, `#noMcpSourceNamesAnIntegrationOrSdkPackage`, `#aClassOfTheHttpAdapterNotNamedDoesNotDependOnTheProviderSdk`, `#everyNamedClassOfTheHttpAdapterStillDependsOnTheProviderSdk`, `#noHttpAdapterSourceNamesTheProviderSdkOutsideTheNamedClasses`
@@ -270,7 +270,7 @@ classe qui construit un store est refusée, sauf si elle est **nommée** dans `S
 avec son opération à store unique ; le texte (sans commentaires, ouverture avant la première construction) et le
 bytecode (appel de `SqliteConnectionScope.open`, pas une simple dépendance) le tiennent (ADR-0162).
 
-### `store-sqlite` : `adapter` et `runtime`, et le runtime reste interne (ADR-0158)
+### `store-sqlite` : `adapter` et `runtime`, et le runtime reste interne (ADR-0177)
 `com.morpheus.store.sqlite.adapter` ne contient que des implémentations de ports de l'application, plus les deux
 collaborateurs nommés du store de contenu de snapshot. `com.morpheus.store.sqlite.runtime` porte la connexion, la
 portée, le bail, le schéma et les transactions. Aucune classe de production hors du module ne dépend du runtime,
@@ -282,7 +282,7 @@ est refusé. Dans l'autre sens, le runtime ne dépend de l'adaptateur que par le
 (`SqliteOperationRuntime` vers les stores qu'il construit, `SqliteServerMaintenance` vers le store des snapshots) : une
 classe du runtime qui emploie un store de plus est refusée, bytecode et texte des sources du runtime, et la liste est
 exacte. Les trois listes sont des compteurs de dette : elles ne font que rétrécir, et aucun `module-info.java` ne
-remplace la règle. ADR-0177, proposé, remplacera ADR-0158 et portera la troisième liste ; elle est déclarée sous ADR-0158
+remplace la règle. ADR-0177, proposé, remplacera ADR-0177 et portera la troisième liste ; elle est déclarée sous ADR-0177
 tant qu'il n'est pas accepté.
 > `SqliteStorePackagesArchitectureTest`, `theRuntimeDeclaresExactlyTheNamedPublicTypes`, `theRuntimeDependsOnItsAdapterOnlyThroughTheListedEdges`, `theListedEdgesOfTheRuntimeToTheAdapterAreExactlyTheMeasuredOnes`
 

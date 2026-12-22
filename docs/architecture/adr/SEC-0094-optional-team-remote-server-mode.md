@@ -144,11 +144,11 @@ snapshots, providers ou portfolios.
 
 ## References
 
-- [ADR-0087](SEC-0087-local-first-operability-and-secure-diagnostic-defaults.md) — opérabilité local-first.
-- [ADR-0099](archive/0099-bounded-response-lifetime-on-the-remote-facade.md) — durée de vie bornée d'une réponse remote.
-- [ADR-0100](SEC-0100-identity-audit-is-evidence-not-authority.md) — l'audit d'identités est une preuve.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — opérabilité local-first.
+- [ADR-0099](../../project/history/adr/0099-bounded-response-lifetime-on-the-remote-facade.md) — durée de vie bornée d'une réponse remote.
+- [ADR-0188](SEC-0188-tracer-les-identites-et-les-acces-distants.md) — l'audit d'identités est une preuve.
 - [ADR-0105](SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md) — pas de coffre de secrets ; mot de passe TLS
   par l'environnement, jetons persistés en empreinte.
-- [ADR-0110](DATA-0110-a-copy-is-kept-before-the-schema-advances.md) — copie avant migration.
-- [ADR-0113](archive/0113-the-remote-server-records-who-was-authorized-to-do-what.md) — journal d'accès remote.
+- [ADR-0184](DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md) — copie avant migration.
+- [ADR-0113](../../project/history/adr/0113-the-remote-server-records-who-was-authorized-to-do-what.md) — journal d'accès remote.
 - [Validation M26](../../project/validation/VALIDATION_M26.md)

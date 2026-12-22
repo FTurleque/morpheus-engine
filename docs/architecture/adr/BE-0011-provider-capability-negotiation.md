@@ -75,7 +75,7 @@ La sélection repose sur les types `SpecificationProvider`, `SpecificationProvid
    provider distant n'est jamais retenu sans opt-in.
 7. **Provider explicite** : imposé par configuration (`provider = openspec`), il voit tout de même ses capacités et sa
    version vérifiées ; une incompatibilité n'est jamais un succès silencieux.
-8. **Écriture** : décidée par ADR-0008 ; un provider read-only reste valide pour la sélection.
+8. **Écriture** : décidée par ADR-0187 ; un provider read-only reste valide pour la sélection.
 9. **Diagnostics** : l'issue porte un code, `NO_PROVIDER_FOUND`, `UNSUPPORTED_SOURCE`, `UNSUPPORTED_FORMAT_VERSION`,
    `MISSING_REQUIRED_CAPABILITY`, `OPTIONAL_CAPABILITY_UNAVAILABLE`, `MULTIPLE_PROVIDER_MATCHES`,
    `EXPLICIT_PROVIDER_INCOMPATIBLE`, `REMOTE_PROVIDER_REQUIRES_OPT_IN`, visible par CLI, API et MCP.
@@ -137,7 +137,7 @@ La sélection repose sur les types `SpecificationProvider`, `SpecificationProvid
 ## References
 
 - [ADR-0084](ARCH-0084-provider-neutral-multi-provider-composition.md) — composition multi-provider.
-- [ADR-0008](SEC-0008-read-first-write-capability.md) — providers read-first, écriture optionnelle.
+- [ADR-0187](SEC-0187-separer-la-lecture-de-l-ecriture-controlee.md) — providers read-first, écriture optionnelle.
 - [ADR-0028](BE-0028-unified-provider-read-contract.md) — contrat de lecture unifié.
-- [ADR-0004](SEC-0004-local-first-no-llm-core.md) — cœur local-first.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — cœur local-first.
 - [VALIDATION_M0](../../project/validation/VALIDATION_M0.md).

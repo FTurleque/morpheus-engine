@@ -286,7 +286,7 @@ AST de requête provider-neutral borné (`com.morpheus.application.query.dsl`), 
 
 ## References
 
-- [ADR-0091](DATA-0091-multi-project-portfolio-intelligence.md) — scope portfolio.
+- [`docs/developer/PORTFOLIO_INTELLIGENCE.md`](../../developer/PORTFOLIO_INTELLIGENCE.md) — scope portfolio.
 - [ADR-0123](ARCH-0123-vues-compactes-et-json-canonique.md) — vues compactes et JSON canonique.
 - [ADR-0093](ARCH-0093-provider-neutral-policy-packs-governance-automation.md) — policy packs et assertions de requête.
 - [ADR-0102](BE-0102-mcp-failure-contract-is-one-rule.md) — un schéma d'entrée ne déclare que ce que le handler honore.

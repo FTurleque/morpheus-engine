@@ -89,7 +89,7 @@ stale recovery != overwrite of fresh concurrent work
 5. `activateSnapshot(id, expectedActive)` seul produit `ACTIVE` et `RETIRED`, atomiquement : cible `READY`, prédécesseur
    et actif courant égaux à l'attendu, sinon `SnapshotConflictException` sans effet. Au plus un `ACTIVE` par projet, un
    seul successeur gagnant, des lecteurs qui voient l'ancien ou le nouvel `ACTIVE`. Un `RETIRED` n'est jamais
-   réactivé ; un échec avant activation laisse l'actif en place. Comparaison, rollback, rétention : ADR-0036.
+   réactivé ; un échec avant activation laisse l'actif en place. Comparaison, rollback, rétention : ADR-0176.
 6. Un `BUILDING` ou `VALIDATING` interrompu passe à `FAILED` seulement au-delà d'un cutoff explicite (dix minutes par
    défaut, `SnapshotRecoveryPolicy`) ; aucun autre état n'est touché.
 7. L'attente d'un verrou SQLite est bornée (5 000 ms en production) ; le verrou libéré, le même store reprend.
@@ -185,13 +185,13 @@ stale recovery != overwrite of fresh concurrent work
 
 ## References
 
-- [ADR-0003](DATA-0003-specification-knowledge-store.md) — store de connaissance de spécification.
-- [ADR-0018](DATA-0018-sqlite-initial-persistent-store.md) — SQLite comme store persistant.
-- [ADR-0021](DATA-0021-sqlite-schema-migrations-foundation.md) — migrations du schéma SQLite.
+- [ADR-0182](DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) — store de connaissance de spécification.
+- [ADR-0182](DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) — SQLite comme store persistant.
+- [ADR-0184](DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md) — migrations du schéma SQLite.
 - [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — projection temporelle et version métier.
-- [ADR-0036](DATA-0036-published-history-comparison-and-logical-rollback.md) — historique publié, comparaison et
+- [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) — historique publié, comparaison et
   rollback logique.
-- [ADR-0110](DATA-0110-a-copy-is-kept-before-the-schema-advances.md) — copie gardée avant migration du schéma.
+- [ADR-0184](DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md) — copie gardée avant migration du schéma.
 - [ADR-0159](BE-0159-database-work-runs-on-a-bounded-pool-of-platform-threads.md) — pool borné pour le travail en
   base.
 - [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) — cycle de vie des changements.

@@ -130,7 +130,7 @@ flowchart LR
 
 ## Sources
 
-- ADR : [GEN-0088](../../architecture/adr/GEN-0088-product-release-installation-and-persistent-data-separation.md),
+- ADR : [GEN-0185](../../architecture/adr/GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md),
   [GEN-0089](../../architecture/adr/GEN-0089-production-integrity-surface-convergence.md).
 - Pages : [`../../project/validation/RELEASE_QUALIFICATION.md`](../../project/validation/RELEASE_QUALIFICATION.md),
   [`../../user/PRODUCT_INTEGRITY.md`](../../user/PRODUCT_INTEGRITY.md), [`../../../distribution/README.md`](../../../distribution/README.md).

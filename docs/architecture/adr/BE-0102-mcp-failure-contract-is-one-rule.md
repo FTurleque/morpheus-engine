@@ -174,10 +174,10 @@ sémantique des échecs métier : un conflit de composition reste explicite.
 
 ## References
 
-- [ADR-0062](ARCH-0062-official-java-mcp-sdk-and-native-stdio.md) — SDK MCP officiel et STDIO natif.
+- [ADR-0179](ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md) — SDK MCP officiel et STDIO natif.
 - [ADR-0092](ARCH-0092-provider-neutral-query-dsl-saved-views-reporting.md) — contrat de l'export.
 - [ADR-0093](ARCH-0093-provider-neutral-policy-packs-governance-automation.md) — `UNKNOWN` n'est jamais `BLOCKED`.
 - [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md) — ce qui n'est pas observé est dit.
-- [ADR-0129](SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) — frontière du code externe.
+- [ADR-0173](SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) — frontière du code externe.
 - [ADR-0151](BE-0151-pagination-des-collections-et-journaux.md) — pagination des collections.
 - `contracts/public-surfaces.tsv`

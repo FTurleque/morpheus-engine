@@ -10,7 +10,7 @@ files: ["morpheus-application/src/main/java/com/morpheus/application/sync/SyncFr
 
 - Statut : **Proposée**
 - Date : 2026-12-17
-- Remplace : ADR-0125
+- Remplace : ADR-0175
 
 ## Context
 
@@ -152,10 +152,10 @@ sont `ADDED`, `MODIFIED`, `DELETED`, `MOVED` et `UNCHANGED`.
 
 - [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) — snapshots versionnés et activation atomique.
 - [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) — historique publié.
-- [ADR-0018](DATA-0018-sqlite-initial-persistent-store.md) et
-  [ADR-0021](DATA-0021-sqlite-schema-migrations-foundation.md) — SQLite et migrations.
+- [ADR-0182](DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) et
+  [ADR-0184](DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md) — SQLite et migrations.
 - [ADR-0144](DATA-0144-publication-complete-cli-et-http.md) — ce qu'une synchronisation exécute et ce que son reçu
   en dit.
 - [ADR-0144](DATA-0144-publication-complete-cli-et-http.md) — synchronisation HTTP.
-- [ADR-0125](DATA-0125-detection-de-changement-des-sources.md) — décision remplacée.
+- [ADR-0175](DATA-0175-detection-de-changement-des-sources-sans-watcher.md) — décision remplacée.
 - [VALIDATION_M7](../../project/validation/VALIDATION_M7.md).

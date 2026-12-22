@@ -2,10 +2,10 @@
 
 ## 1. Décision du mainteneur
 
-- [x] 1.1 Trancher D4 de design.md : clarification de `BE-0102` §3 et de `SEC-0129` (proposée) ou ADR consolidé qui
+- [x] 1.1 Trancher D4 de design.md : clarification de `BE-0102` §3 et de `SEC-0129` (archivé) (proposée) ou ADR consolidé qui
   remplace `BE-0102` — vérification : décision consignée dans la PR ; aucun ADR déclaré accepté par l'agent
   Décision du mainteneur : `BE-0102` clarifié (§3 retiré) ; la phrase de contexte et la ligne de conformité de
-  `SEC-0129` sont reprises dans l'ADR consolidé qui la remplace (AUD-ARC-26 et AUD-ARC-30), sans double édition.
+  `SEC-0129` (archivé) sont reprises dans l'ADR consolidé qui la remplace (AUD-ARC-26 et AUD-ARC-30), sans double édition.
 
 ## 2. Contrôle d'abord, puis retrait
 
@@ -43,9 +43,9 @@
 - [x] 3.2 Réécrire la section MCP de `docs/user/PROVIDER_PLUGINS.md`, la phrase MCP de `docs/developer/PROVIDER_SDK.md`
   et retirer la ligne de `docs/developer/MCP.md` — vérification : `RepositoryDocumentationCoherenceTest`,
   `UserDocumentationSpeaksOfTheInstalledProductTest` verts
-- [ ] 3.3 Appliquer la décision de 1.1 à `BE-0102` et `SEC-0129` — vérification : `AdrIndexCoherenceTest`,
+- [ ] 3.3 Appliquer la décision de 1.1 à `BE-0102` et `SEC-0129` (archivé) — vérification : `AdrIndexCoherenceTest`,
   `AdrBriefingBudgetTest` verts
-  Non coché : `BE-0102` fait et les deux tests verts ; `SEC-0129` reste intact, son texte étant repris dans l'ADR
+  Non coché : `BE-0102` fait et les deux tests verts ; `SEC-0129` (archivé) reste intact, son texte étant repris dans l'ADR
   consolidé de AUD-ARC-26 / AUD-ARC-30.
 - [x] 3.4 Ajouter l'exigence et sa ligne de matrice à `docs/developer/specifications/public-surface-convergence.md` —
   vérification : page relue, lien vers le test résolu

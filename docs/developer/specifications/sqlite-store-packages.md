@@ -65,9 +65,9 @@ hors commentaires, qui voit une constante inlinée ; la liste est comparée à l
 sens. Les deux paquets restent un cycle : il est borné, pas résorbé.
 
 `[DÉCISION]` Les types du runtime sont publics pour l'adaptateur, non pour les autres modules : la frontière n'est
-plus tenue par le compilateur mais par ces règles (ARCH-0158). L'ARCH-0177, proposé, remplace ARCH-0158 et porte les
+plus tenue par le compilateur mais par ces règles (ARCH-0177). L'ARCH-0177, proposé, remplace ARCH-0177 et porte les
 arêtes du runtime vers l'adaptateur ; tant qu'il n'est pas accepté, `RUNTIME_TO_ADAPTER_EDGES` est déclarée sous
-ARCH-0158.
+ARCH-0177.
 
 ## Diagrammes
 
@@ -138,8 +138,8 @@ listées ; les autres modules n'en voient que deux classes ; ni l'un ni l'autre 
 
 ## Sources
 
-- ADR : [ARCH-0158](../../architecture/adr/ARCH-0158-le-runtime-du-store-sqlite-est-public-pour-son-adaptateur-seulement.md),
-  [ARCH-0177](../../architecture/adr/ARCH-0177-le-runtime-du-store-sqlite-ne-depend-de-son-adaptateur-que-par-des-aretes-listees.md) (proposé, remplacera ARCH-0158),
+- ADR : [ARCH-0177](../../architecture/adr/ARCH-0177-le-runtime-du-store-sqlite-ne-depend-de-son-adaptateur-que-par-des-aretes-listees.md),
+  [ARCH-0177](../../architecture/adr/ARCH-0177-le-runtime-du-store-sqlite-ne-depend-de-son-adaptateur-que-par-des-aretes-listees.md) (proposé, remplacera ARCH-0177),
   [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md).
 - Archive OpenSpec : `openspec/changes/archive/2026-10-24-restructure-sqlite-store/`.
 - Règles du dépôt : `.claude/rules/architecture.md`, section « store-sqlite : adapter et runtime ».

@@ -14,10 +14,10 @@ files: ["morpheus-application/pom.xml", "morpheus-application/src/main/java/**/*
 
 ## Context
 
-Les lectures métier (ADR-0137), l'analyse de changement (ADR-0138) et le rapport qualité (ADR-0124) rendent des
+Les lectures métier (ADR-0137), l'analyse de changement (docs/developer/CHANGE_ANALYSIS.md) et le rapport qualité (ADR-0124) rendent des
 objets applicatifs riches. Les scripts, les agents et les transports (CLI, MCP, HTTP) ont besoin d'une représentation
 stable : mêmes champs, même ordre, mêmes octets pour une même réponse. MORPHEUS ne prend pas en charge le ranking, la
-fusion multi-moteurs ni la compression par budget de jetons, qui relèvent de NEXUS (ADR-0075).
+fusion multi-moteurs ni la compression par budget de jetons, qui relèvent de NEXUS (ADR-0180).
 
 Les adaptateurs lisent et écrivent par ailleurs du JSON qui n'est pas une vue : corps de requête HTTP, enveloppes du
 protocole MCP, réponses des pairs MINOS et NEXUS.
@@ -76,7 +76,7 @@ Jackson 3 (version gérée par le `pom.xml` racine) sert `morpheus-api`, les pas
 3. **Identité** : une vue distingue `DomainIdentity` et `EntityVersionId`, version de spécification et snapshot.
 4. **Evidence** : référencées seulement, dédupliquées, triées ; une absente laisse la donnée visible avec
    `EVIDENCE_NOT_FOUND`, l'absence de projection échoue (ADR-0137).
-5. **Trace** : rien d'ajouté au graphe ; troncature par `truncated` et `truncationReason` (ADR-0040) ;
+5. **Trace** : rien d'ajouté au graphe ; troncature par `truncated` et `truncationReason` (ADR-0183) ;
    `BROKEN_REFERENCE` garde l'identité du lien ; `PathStepView` porte le sens (`from`, `into`).
 6. **Avertissements** : objets (code, sévérité, message, détails), issus de faits observables, dédupliqués, ordonnés ;
    `WarningView` n'admet que `WARNING`, `AnalysisWarningView` aussi `INFO` ; `REFERENCE_RESOLVED` n'en donne aucun.
@@ -159,12 +159,12 @@ Jackson 3 (version gérée par le `pom.xml` racine) sert `morpheus-api`, les pas
 
 ## References
 
-- [ADR-0004](SEC-0004-local-first-no-llm-core.md)
-- [ADR-0138](ARCH-0138-analyse-de-changement-derivee-et-bornee.md)
-- [ADR-0138](ARCH-0138-analyse-de-changement-derivee-et-bornee.md)
-- [ADR-0062](ARCH-0062-official-java-mcp-sdk-and-native-stdio.md)
-- [ADR-0075](ARCH-0075-morpheus-intent-vs-nexus-technical-context.md)
-- [ADR-0040](BE-0040-bounded-deterministic-traceability-traversal.md)
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md)
+- [`docs/developer/CHANGE_ANALYSIS.md`](../../developer/CHANGE_ANALYSIS.md)
+- [`docs/developer/CHANGE_ANALYSIS.md`](../../developer/CHANGE_ANALYSIS.md)
+- [ADR-0179](ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md)
+- [ADR-0180](ARCH-0180-garder-chaque-moteur-autonome-derriere-un-contrat-explicite.md)
+- [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md)
 - [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md)
 - [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md)
 - Preuves de jalon : [VALIDATION_M5](../../project/validation/VALIDATION_M5.md),

@@ -10,7 +10,7 @@ files: ["distribution/build-portable.ps1", "distribution/build-portable.sh"]
 
 - Statut : **Proposée**
 - Date : 2026-12-17
-- Remplace : ADR-0129
+- Remplace : ADR-0173
 
 ## Context
 
@@ -35,7 +35,7 @@ Options écartées :
 - **Présenter la frontière de processus comme une sandbox** : faux, et dangereux dans le seul sens qui compte.
 - **Restreindre le plugin par un `SecurityManager`** : retiré de la plateforme Java ; une réimplémentation partielle
   donnerait la même fausse assurance.
-- **Lancer le probe dans un conteneur** : la distribution n'utilise pas Docker (ADR-0134) ; l'exiger rendrait
+- **Lancer le probe dans un conteneur** : la distribution n'utilise pas Docker (ADR-0185) ; l'exiger rendrait
   le probe indisponible sur une installation locale standard.
 - **Restreindre le processus enfant par ACL sur chaque OS** : non portable, non testable de façon reproductible sur les
   deux plateformes supportées.
@@ -83,8 +83,8 @@ dispensé, ses méthodes étant une API offerte. Un module d'hôte distinct, éc
 à sa couverture et à `05-vue-blocs.md` sans changer ce qu'un plugin voit tant que le SDK n'est pas publié à part ;
 `ProviderSdk.API_VERSION` est gardée : le contrat du plugin ne change pas.
 
-Le launcher unique est `MorpheusMain`, dans `morpheus-cli` (ADR-0127). Il exécute la découverte, le probe et le worker,
-et la JVM enfant du probe reçoit son classpath : il compile donc contre le SDK. Ce que l'ADR-0129 écrivait en §1 (« ni
+Le launcher unique est `MorpheusMain`, dans `morpheus-cli` (ADR-0185). Il exécute la découverte, le probe et le worker,
+et la JVM enfant du probe reçoit son classpath : il compile donc contre le SDK. Ce que l'ADR-0173 écrivait en §1 (« ni
 le launcher ne dépend du SDK ») était la formulation fautive d'une intention plus étroite, celle de l'ADR-0090 (archivé)
 : le plugin de référence, code tiers par nature, « n'est pas une dépendance runtime du launcher ». Cette intention
 est gardée telle quelle ; les modules qui compilent contre le SDK sont tenus par une règle, pas par une phrase.
@@ -233,14 +233,14 @@ documentée comme limitée à une plateforme.
 
 ## References
 
-- [ADR-0129](SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) — décision remplacée ; reste en vigueur
+- [ADR-0173](SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) — décision remplacée ; reste en vigueur
   jusqu'à l'acceptation de celle-ci
-- [ADR-0127](GEN-0127-un-launcher-natif-unique.md) — le launcher unique
-- [ADR-0134](GEN-0134-distribution-native-autonome.md) — distribution native, sans image Docker
+- [ADR-0185](GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) — le launcher unique
+- [ADR-0185](GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) — distribution native, sans image Docker
 - [ADR-0028](BE-0028-unified-provider-read-contract.md) — contrat de lecture provider unifié, probe distinct de read
-- [ADR-0134](GEN-0134-distribution-native-autonome.md) — app-image `jpackage` autoportée
+- [ADR-0185](GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) — app-image `jpackage` autoportée
 - [ADR-0096](GEN-0096-conservative-native-mcp-client-integration.md) — intégration client MCP native
-- [ADR-0128](ARCH-0128-pairs-minos-et-nexus-par-mcp-stdio.md) — pairs MINOS et NEXUS par MCP STDIO
+- [ADR-0181](ARCH-0181-lancer-minos-et-nexus-a-la-demande-par-mcp-stdio.md) — pairs MINOS et NEXUS par MCP STDIO
 - [Preuve du jalon M22](../../project/validation/VALIDATION_M22.md)
 - [Guide du SDK provider](../../developer/PROVIDER_SDK.md)
 - `SECURITY.md`

@@ -41,7 +41,7 @@ code.
 `[EXISTANT VÉRIFIÉ]` `SDK_DEPENDS_ON_NO_ADAPTER` interdit à `com.morpheus.sdk..` les paquets
 `com.morpheus.store..`, `com.morpheus.provider..`, `com.morpheus.integration..`, `com.morpheus.transport..`,
 `com.morpheus.mcp..`, `com.morpheus.api..` et `com.morpheus.cli..`. Le message `because` dit que le SDK est compilé par
-les auteurs de plugins et ne dépend que vers l'intérieur (ADR-0129). Deux moitiés :
+les auteurs de plugins et ne dépend que vers l'intérieur (ADR-0173). Deux moitiés :
 
 - bytecode (`theProviderSdkDependsOnNoAdapter`) : la dépendance compilée, même non épelée ;
 - texte (`noProviderSdkSourceNamesAnAdapterPackage`) : un source du SDK qui cite le préfixe d'un paquet d'adaptateur,
@@ -67,7 +67,7 @@ et cite `AdapterSiblingArchitectureTest#theProviderSdkDependsOnNoAdapter` ; une 
 ### R4 et R5 : le serveur MCP n'atteint ni une intégration ni le SDK
 
 `[EXISTANT VÉRIFIÉ]` `MCP_IGNORES_THE_OTHER_ADAPTERS_THE_INTEGRATIONS_AND_THE_SDK` interdit à `com.morpheus.mcp..` les
-paquets `api`, `cli`, `integration` et `sdk`. Sa raison cite l'ADR-0151 (adaptateurs frères) et l'ADR-0129 (le
+paquets `api`, `cli`, `integration` et `sdk`. Sa raison cite l'ADR-0151 (adaptateurs frères) et l'ADR-0173 (le
 transport model-facing n'atteint pas l'hôte de plugins). Deux moitiés : le bytecode
 (`mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk`) et le texte
 (`noMcpSourceNamesAnIntegrationOrSdkPackage`), car les classes d'intégration et du SDK déclarent des constantes de
@@ -91,7 +91,7 @@ sans portée ou en portée `compile` à `MODULES_COMPILING_AGAINST_THE_SDK` : `m
 qui exécute la découverte, le probe et le worker), `morpheus-coverage-report`, `morpheus-provider-reference` et
 `morpheus-provider-testkit`. `morpheus-architecture-tests` ne le déclare qu'en portée de test. Un module en trop, un
 module nommé sans le SDK et un provider intégré nommé sont refusés en nommant le module ; le plugin de référence reste
-absent du POM de `morpheus-cli`. La décision écrite est ADR-0173 (proposée), qui remplace la formulation de l'ADR-0129
+absent du POM de `morpheus-cli`. La décision écrite est ADR-0173 (proposée), qui remplace la formulation de l'ADR-0173
 selon laquelle le launcher ne dépend pas du SDK.
 
 ### R8 et R9 : le SPI et l'hôte
@@ -193,7 +193,7 @@ flowchart TD
 
 ## Sources
 
-- ADR : [SEC-0129](../../architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) (SDK publié, plugins
+- ADR : [SEC-0173](../../architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) (SDK publié, plugins
   hors processus).
 - Règles du dépôt : `.claude/rules/architecture.md`, sections « `com.morpheus.sdk..` (le SDK provider) ne dépend d'aucun
   adaptateur » et « `domain` et `application` ignorent le SDK plugin ».

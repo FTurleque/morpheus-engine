@@ -163,7 +163,7 @@ surveillance en tâche de fond est exclue au même titre que le retry.
    `BROKEN_REFERENCE`. Ni lien ni référence n'est supprimé faute de resolver ou de cible.
 6. **Live** : `ExternalReferenceResolutionService.resolve` rend une copie, sans store ni `putReference` ; seule une
    publication persiste un état. Lire une référence publiée ne dépend pas de sa cible.
-7. **Hors décision** : resolver MINOS (ADR-0128, ADR-0145), liens (ADR-0118), réseau obligatoire, retry, surveillance.
+7. **Hors décision** : resolver MINOS (ADR-0181, ADR-0181), liens (ADR-0118), réseau obligatoire, retry, surveillance.
 
 ## Do's and Don'ts
 
@@ -245,13 +245,13 @@ surveillance en tâche de fond est exclue au même titre que le retry.
 
 ## References
 
-- [ADR-0007](ARCH-0007-cross-engine-integration.md) — intégration entre moteurs.
-- [ADR-0038](DATA-0038-snapshot-scoped-traceability-persistence.md) — persistance snapshot-scoped de la traçabilité.
-- [ADR-0040](BE-0040-bounded-deterministic-traceability-traversal.md) — traversée bornée.
-- [ADR-0145](BE-0145-ressource-de-pair-mcp-designee-explicitement.md) — ressource de pair MCP désignée explicitement (référence exacte de symbole MINOS).
+- [ADR-0180](ARCH-0180-garder-chaque-moteur-autonome-derriere-un-contrat-explicite.md) — intégration entre moteurs.
+- [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) — persistance snapshot-scoped de la traçabilité.
+- [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) — traversée bornée.
+- [ADR-0181](ARCH-0181-lancer-minos-et-nexus-a-la-demande-par-mcp-stdio.md) — ressource de pair MCP désignée explicitement (référence exacte de symbole MINOS).
 - [ADR-0118](ARCH-0118-tracabilite-typee-et-taxonomie-controlee.md) — traçabilité typée et taxonomie contrôlée.
 - [ADR-0121](ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md) — modèle normalisé.
-- [ADR-0128](ARCH-0128-pairs-minos-et-nexus-par-mcp-stdio.md) — pairs MINOS et NEXUS par MCP STDIO.
+- [ADR-0181](ARCH-0181-lancer-minos-et-nexus-a-la-demande-par-mcp-stdio.md) — pairs MINOS et NEXUS par MCP STDIO.
 - [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité de domaine, distincte d'une référence externe.
 - [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) — snapshots versionnés et activation atomique.
 - [VALIDATION_M2](../../project/validation/VALIDATION_M2.md), [VALIDATION_M4](../../project/validation/VALIDATION_M4.md),

@@ -75,7 +75,7 @@ Intégration **native, explicite, opt-in et conservatrice**, sans Docker, par `i
 (`Install`, `Uninstall`, `Detect`) et le wrapper `integration/configure-mcp-clients-setup.ps1`.
 
 1. **Définition** : `morpheus.exe mcp --stdio`, `MORPHEUS_DATA_DIR` et `MORPHEUS_CONFIG_DIR` sur les racines
-   d'ADR-0088, pour tous les clients.
+   d'ADR-0185, pour tous les clients.
 2. **Écriture** : JSON client validé, sauvegardé, fusionné en gardant le tiers, écrit en UTF-8 sans BOM, refusé
    invalide ; commande CLI non interactive, sous timeout, stdout et stderr capturés, arbre tué au dépassement.
 3. **Propriété** dans `%LOCALAPPDATA%\MORPHEUS\mcp-client-integrations.json` : `managed` (créée par MORPHEUS) ou
@@ -139,11 +139,11 @@ Intégration **native, explicite, opt-in et conservatrice**, sans Docker, par `i
 
 ## References
 
-- [ADR-0134](GEN-0134-distribution-native-autonome.md) — distribution native d'abord, distribution portable
+- [ADR-0185](GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) — distribution native d'abord, distribution portable
   `jpackage`.
-- [ADR-0062](ARCH-0062-official-java-mcp-sdk-and-native-stdio.md) — SDK MCP Java officiel et STDIO natif.
-- [ADR-0127](GEN-0127-un-launcher-natif-unique.md) — un launcher natif unique.
-- [ADR-0088](GEN-0088-product-release-installation-and-persistent-data-separation.md) — séparation programme /
+- [ADR-0179](ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md) — SDK MCP Java officiel et STDIO natif.
+- [ADR-0185](GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) — un launcher natif unique.
+- [ADR-0185](GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) — séparation programme /
   données persistantes.
 - [Clients MCP](../../user/MCP_CLIENTS.md) — guide utilisateur.
 - [VALIDATION_M28](../../project/validation/VALIDATION_M28.md) — preuve du jalon M28.

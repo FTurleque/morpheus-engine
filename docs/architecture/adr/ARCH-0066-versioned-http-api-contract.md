@@ -121,8 +121,8 @@ les routeurs qui enregistrent leur propre contexte et la politique de rôles dis
 
 ## References
 
-- [ADR-0059](GEN-0059-stable-local-cli-contract.md) — contrat CLI local stable.
-- [ADR-0063](ARCH-0063-read-only-mcp-tool-contract.md) — contrat des outils MCP.
+- [ADR-0186](GEN-0186-tenir-un-contrat-cli-scriptable-valide-avant-tout-effet.md) — contrat CLI local stable.
+- [ADR-0179](ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md) — contrat des outils MCP.
 - [ADR-0065](ARCH-0065-jdk-httpserver-local-api.md) — API locale sur `jdk.httpserver`.
 - [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) — critères d'acceptation de première classe.
 - [ADR-0151](BE-0151-pagination-des-collections-et-journaux.md) — pagination des collections et des journaux.

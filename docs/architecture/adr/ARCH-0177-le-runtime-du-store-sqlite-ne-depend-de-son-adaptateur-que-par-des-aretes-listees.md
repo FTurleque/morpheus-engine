@@ -9,7 +9,7 @@ rules: false
 
 - Statut : **Proposée**
 - Date : 2026-12-18
-- Remplace : ADR-0158
+- Remplace : ADR-0177
 
 ## Context
 
@@ -44,7 +44,7 @@ Options considérées pour la direction runtime vers adaptateur :
   nouvelle est refusée sous son nom. C'est la forme que suit la paire `query.dsl` / `query.saved` (ADR-0162).
 
 Une liste de classes de production qui est un compteur de dette est nommée par un ADR accepté (ADR-0155) : cette
-décision remplace ADR-0158 pour réunir en un seul texte actif les quatre décisions de celui-ci et la cinquième.
+décision remplace ADR-0177 pour réunir en un seul texte actif les quatre décisions de celui-ci et la cinquième.
 
 ## Decision
 
@@ -124,7 +124,7 @@ Un type qui devient public, ou une entrée ajoutée à l'une des trois listes, e
 
 ## References
 
-- [ADR-0158](ARCH-0158-le-runtime-du-store-sqlite-est-public-pour-son-adaptateur-seulement.md) — décision remplacée.
+- [ADR-0177](ARCH-0177-le-runtime-du-store-sqlite-ne-depend-de-son-adaptateur-que-par-des-aretes-listees.md) — décision remplacée.
 - [ADR-0155](ARCH-0155-un-role-est-un-paquet-et-une-liste-de-classes-declare-sa-sorte.md) — un rôle est un paquet ;
   sortes des listes de classes.
 - [ADR-0162](ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md) —

@@ -75,7 +75,7 @@ ARCHIVED  != CURRENT
 Le cycle de vie ne remplace ni l'état temporel (ADR-0136), ni l'état technique du snapshot (ADR-0143), ni la
 résolution (ADR-0118), ni la vérification (ADR-0081). Une transition ne modifie jamais une projection temporelle.
 `COMPLETED` ne signifie pas que les deltas du changement sont devenus `CURRENT` : achèvement de l'implémentation et
-promotion de la baseline sont deux événements distincts (ADR-0035). Une tâche marquée `completed` ne fait pas avancer le
+promotion de la baseline sont deux événements distincts (ADR-0176). Une tâche marquée `completed` ne fait pas avancer le
 cycle de vie.
 
 ### Machine d'état
@@ -143,7 +143,7 @@ Les raisons d'abandon source et cible sont transmises séparément par l'appelan
 Quand tous les faits requis sont connus, la décision délègue à `ChangeLifecycleTransitionRequest.decide()` au lieu de dupliquer
 ses règles. `UNAVAILABLE` n'est jamais converti en `false` et `UNKNOWN` n'est jamais converti en `BLOCKED` ni en `ALLOWED`.
 La sémantique des contraintes bloquantes relève d'ADR-0082 ; les faits de complétude, d'ADR-0124. L'évaluation ne
-persiste rien. Une écriture de transition passe par le chemin contrôlé d'ADR-0083 : une décision `ALLOWED` ne vaut
+persiste rien. Une écriture de transition passe par le chemin contrôlé d'ADR-0187 : une décision `ALLOWED` ne vaut
 jamais mutation, et une mutation n'est tenue pour réussie que confirmée par la source ou une preuve adaptée.
 
 ### État d'orchestration d'un changement
@@ -175,7 +175,7 @@ l'appelant. Les champs de la vue et leur comportement sont spécifiés par
    `UNAVAILABLE`, fourni `CALLER_SUPPLIED`.
 6. **Tri-état** : `ChangeTransitionEvaluationService` rend `ALLOWED`, `BLOCKED`, `UNKNOWN` (fait `UNAVAILABLE` ou
    sémantique bloquante inconnue) ou `REQUIRES_INPUT` (entrée de l'appelant manquante), et délègue à `decide()` quand
-   les faits sont connus. Il ne persiste rien ; `ALLOWED` ne vaut pas mutation (ADR-0083).
+   les faits sont connus. Il ne persiste rien ; `ALLOWED` ne vaut pas mutation (ADR-0187).
 7. **Orchestration** : `ChangeOrchestrationStateService` lit `ChangeOrchestrationState` en lecture seule ; son
    constructeur refuse `persisted=true`.
 
@@ -251,12 +251,12 @@ l'appelant. Les champs de la vue et leur comportement sont spécifiés par
 
 - [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — distinction courant / proposé / historique.
 - [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — projection temporelle explicite.
-- [ADR-0035](BE-0035-explicit-requirement-delta-application-and-promotion.md) — application et promotion des deltas.
-- [ADR-0139](ARCH-0139-frontiere-morpheus-jarvis-en-lecture-seule.md) — frontière d'orchestration read-only
+- [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) — application et promotion des deltas.
+- [ADR-0180](ARCH-0180-garder-chaque-moteur-autonome-derriere-un-contrat-explicite.md) — frontière d'orchestration read-only
   avec JARVIS.
 - [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) — vérification des critères d'acceptation.
 - [ADR-0082](DATA-0082-explicit-constraint-semantics-and-blocking-policy.md) — sémantique des contraintes bloquantes.
-- [ADR-0083](BE-0083-controlled-lifecycle-write-operations.md) — mutations lifecycle contrôlées.
+- [ADR-0187](SEC-0187-separer-la-lecture-de-l-ecriture-controlee.md) — mutations lifecycle contrôlées.
 - [ADR-0118](ARCH-0118-tracabilite-typee-et-taxonomie-controlee.md) — traçabilité typée.
 - [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) — snapshots versionnés.
 - [ADR-0121](ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md) — modèle normalisé.

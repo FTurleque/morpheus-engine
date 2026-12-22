@@ -238,7 +238,7 @@ class GrowingCollectionToolsArePageableTest {
                 + " portfolio holds that many references is not established");
         unbounded(map, "trace_requirement", "depth is at most MorpheusMcpToolCatalog.MAX_DEPTH (20) and"
                 + " TraceabilityTraversalService stops at MAX_NODES (1000) and MAX_LINKS (5000), declaring the truncation"
-                + " (ADR-0040), but the link budget is not the caller's and a link is not small: the smallest link the compact"
+                + " (ADR-0183), but the link budget is not the caller's and a link is not small: the smallest link the compact"
                 + " view renders (four identifiers, one evidence id) is about 320 bytes and may carry any number of evidence"
                 + " ids, so 5000 links are above the frame. Worst case by arithmetic, not measured; whether a snapshot holds"
                 + " that many links is not established");

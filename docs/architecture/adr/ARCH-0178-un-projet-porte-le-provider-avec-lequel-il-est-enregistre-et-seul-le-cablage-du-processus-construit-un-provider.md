@@ -10,7 +10,7 @@ files: ["morpheus-domain/src/main/java/**/*.java", "**/pom.xml", "morpheus-api/s
 
 - Statut : **Proposée**
 - Date : 2026-12-18
-- Remplace : ADR-0135
+- Remplace : ADR-0178
 
 ## Context
 
@@ -134,15 +134,15 @@ normalisation.
 
 ## References
 
-- [ADR-0135](ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) — décision remplacée.
+- [ADR-0178](ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) — décision remplacée.
 - [ADR-0169](ARCH-0169-openspec-provider-de-reference-et-schemas-qui-derivent-de-spec-driven.md) — OpenSpec premier
   provider, sans verrouillage ; reste le choix du provider de référence.
 - [ADR-0162](ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md) —
   racines de composition nommées ; `MorpheusProjectSyncApiService` n'en est plus une.
-- [ADR-0003](DATA-0003-specification-knowledge-store.md) — persistance derrière `SpecificationKnowledgeStore`.
+- [ADR-0182](DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) — persistance derrière `SpecificationKnowledgeStore`.
 - [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité de domaine scopée par provider.
 - [ADR-0011](BE-0011-provider-capability-negotiation.md) — négociation des capacités d'un provider.
 - [ADR-0028](BE-0028-unified-provider-read-contract.md) — contrat de lecture unifié des providers.
-- [ADR-0083](BE-0083-controlled-lifecycle-write-operations.md) — la capacité d'écriture reste distincte.
+- [ADR-0187](SEC-0187-separer-la-lecture-de-l-ecriture-controlee.md) — la capacité d'écriture reste distincte.
 - Audit du 17/11/2026, constat AUD-ARC-25 : `docs/project/audits/2026-11-17/findings.md`.
 - Changement OpenSpec `publish-a-project-through-the-provider-it-was-registered-with`.

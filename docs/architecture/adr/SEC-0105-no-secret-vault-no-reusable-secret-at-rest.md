@@ -137,7 +137,7 @@ propriété JVM incompatible avec ce modèle de menace.
 
 ## References
 
-- [ADR-0087](SEC-0087-local-first-operability-and-secure-diagnostic-defaults.md) — diagnostics sûrs par défaut.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — diagnostics sûrs par défaut.
 - [ADR-0094](SEC-0094-optional-team-remote-server-mode.md) — mode serveur remote optionnel.
-- [ADR-0100](SEC-0100-identity-audit-is-evidence-not-authority.md) — l'audit d'identités est une preuve.
+- [ADR-0188](SEC-0188-tracer-les-identites-et-les-acces-distants.md) — l'audit d'identités est une preuve.
 - `SECURITY.md`

@@ -160,7 +160,7 @@ Toutes les classes de test citées vivent sous `morpheus-mcp-transport/src/test/
 
 ## Sources
 
-- [ADR-0128](../../architecture/adr/ARCH-0128-pairs-minos-et-nexus-par-mcp-stdio.md) : pairs MINOS et NEXUS par MCP
+- [ADR-0181](../../architecture/adr/ARCH-0181-lancer-minos-et-nexus-a-la-demande-par-mcp-stdio.md) : pairs MINOS et NEXUS par MCP
   STDIO, outils requis de chaque pair.
 - [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md), décision 3 : le
   transport ne connaît aucun type MORPHEUS.

@@ -136,7 +136,7 @@ reasoning execution != audit mutation
 
 - Séparation vérifiable par machine des faits et des inférences.
 - Confiance explicite et provenance obligatoire.
-- Fonctionnement local-first sans LLM (ADR-0004).
+- Fonctionnement local-first sans LLM (ADR-0189).
 - Adaptateurs extensibles et isolés en cas d'échec.
 - Convergence des surfaces CLI, MCP et HTTP.
 
@@ -168,7 +168,7 @@ reasoning execution != audit mutation
 
 ## References
 
-- [ADR-0004](SEC-0004-local-first-no-llm-core.md) — cœur local-first sans LLM.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — cœur local-first sans LLM.
 - [morpheus-v1-reasoning-m27.yaml](../../developer/reference/openapi/morpheus-v1-reasoning-m27.yaml)
 - [ASSISTED_REASONING](../../developer/ASSISTED_REASONING.md)
 - [VALIDATION_M27](../../project/validation/VALIDATION_M27.md)

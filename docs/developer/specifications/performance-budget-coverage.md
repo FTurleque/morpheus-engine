@@ -95,6 +95,6 @@ flowchart LR
 
 ## Sources
 
-- Décision : `GEN-0085`, décision 9 (budget ajouté après le gel).
+- Décision : `docs/developer/QUALITY_BUDGETS.md`, décision 9 (budget ajouté après le gel).
 - Changement OpenSpec : `openspec/changes/archive/2026-12-15-budget-orchestration-quality-policy-and-portfolio-reads/`.
 - Pages liées : [`gate-reachability.md`](gate-reachability.md), [`change-analysis-traversal-cost.md`](change-analysis-traversal-cost.md).

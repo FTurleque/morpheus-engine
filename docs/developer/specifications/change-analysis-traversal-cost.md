@@ -123,5 +123,5 @@ Les flèches pleines sont des appels de production, les pointillées des preuves
 - Archive OpenSpec : `2026-10-17-explain-every-dependency-from-one-traversal` (conception : décisions 1 à 5 ; la tâche
   de référence par transport y est notée non réalisée).
 - Budgets : [`M19_PERFORMANCE_BUDGETS.md`](../../project/roadmap/M19_PERFORMANCE_BUDGETS.md).
-- ADR : [ADR-0108](../../architecture/adr/archive/0108-a-response-says-what-it-could-not-observe.md), archivé, cité par la conception archivée (bornes de traversée).
+- ADR : [ADR-0108](../../project/history/adr/0108-a-response-says-what-it-could-not-observe.md), archivé, cité par la conception archivée (bornes de traversée).
 - Pages liées : [`public-surface-convergence.md`](public-surface-convergence.md).

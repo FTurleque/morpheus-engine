@@ -25,7 +25,7 @@ classes à accès fichier :
 Un chemin rapide qui ne questionnerait que le segment de l'entrée laisserait passer un ancêtre déjà validé
 remplacé par un lien résolu **dans** l'espace de travail, ou une racine remplacée par un lien : le refus viendrait
 après que le fichier a été ouvert, lu et empreinté, et le parcours continuerait à lire à travers le lien. Le même
-espace de travail aurait deux garanties selon le chemin d'entrée. ADR-0087 dit que le scan ne suit pas les liens ;
+espace de travail aurait deux garanties selon le chemin d'entrée. ADR-0189 dit que le scan ne suit pas les liens ;
 il ne dit pas **quand** le refus a lieu, et cette décision le fixe (constats AUD-SEC-17 et AUD-SEC-18 de l'audit
 du 2026-10-09).
 
@@ -113,7 +113,7 @@ lien symbolique ni ne se résout hors de la racine physique**. Elle vaut pour le
 
 ## References
 
-- [ADR-0087](SEC-0087-local-first-operability-and-secure-diagnostic-defaults.md) — le scan local ne suit pas les liens.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — le scan local ne suit pas les liens.
 - [ADR-0150](ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md) — les classes de l'application qui touchent le
   disque.
 - [ADR-0028](BE-0028-unified-provider-read-contract.md) — contrat de lecture des providers.

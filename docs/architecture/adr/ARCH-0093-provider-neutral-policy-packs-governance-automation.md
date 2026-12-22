@@ -13,7 +13,7 @@ rules: false
 ## Context
 
 MORPHEUS possède des règles métier explicites pour les contraintes (ADR-0082), l'évaluation de transitions et les
-mutations lifecycle contrôlées (ADR-0119, ADR-0083), des diagnostics qualité (ADR-0124) et un moteur de requêtes
+mutations lifecycle contrôlées (ADR-0119, ADR-0187), des diagnostics qualité (ADR-0124) et un moteur de requêtes
 provider-neutral (ADR-0092). Ces capacités sont codées comme contrats applicatifs individuels. Distribuer et
 versionner des ensembles de politiques de gouvernance ne doit introduire ni un second moteur de vérité, ni du texte,
 du SQL ou du code arbitraire rendu exécutable.
@@ -69,7 +69,7 @@ transport.
    n'override ni n'audite rien et rend une réponse transport-safe. Rien ne publie de snapshot ni ne mute lifecycle ou
    vérité provider.
 7. Chaque `PolicyConfiguration.AuditAction` écrit un `PolicyConfiguration.AuditRecord` append-only, hors audit
-   lifecycle (ADR-0083).
+   lifecycle (ADR-0187).
 8. Dépassement de `PolicyBudgets` rejeté avant exécution partielle. Au-delà de
    `PolicyBudgets.MAX_CONSTRAINT_EVALUATIONS_PER_FACT`, une garde rend `UNKNOWN`
    (`EVALUATION_BUDGET_REACHED:<budget> …`), jamais `PASS` ; tout observé : `PASS` ; `BLOCKING` vue : `FAIL`.
@@ -140,9 +140,9 @@ transport.
 ## References
 
 - [ADR-0082](DATA-0082-explicit-constraint-semantics-and-blocking-policy.md) — sémantique des contraintes.
-- [ADR-0083](BE-0083-controlled-lifecycle-write-operations.md) — écritures lifecycle contrôlées.
+- [ADR-0187](SEC-0187-separer-la-lecture-de-l-ecriture-controlee.md) — écritures lifecycle contrôlées.
 - [ADR-0084](ARCH-0084-provider-neutral-multi-provider-composition.md) — ratio `UNKNOWN` sous duplication.
-- [ADR-0091](DATA-0091-multi-project-portfolio-intelligence.md) — portfolio.
+- [`docs/developer/PORTFOLIO_INTELLIGENCE.md`](../../developer/PORTFOLIO_INTELLIGENCE.md) — portfolio.
 - [ADR-0092](ARCH-0092-provider-neutral-query-dsl-saved-views-reporting.md) — DSL de requête.
 - [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) — transition tri-état.
 - [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md) — qualité et faits tri-état.

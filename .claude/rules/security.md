@@ -54,7 +54,7 @@ Supprimer une de ces chaînes casse le build.
 | Mot de passe TLS | **variable d'env `MORPHEUS_SERVER_TLS_PASSWORD`** — jamais un flag `--tls-password` |
 | Tokens | `SecureRandom`, `TOKEN_BYTES = 32`, stockés en `sha256`, comparés par `MessageDigest.isEqual` |
 | Audit | `MAX_AUDIT_RECORDS = 512`, écriture via `FileChannel` + `FileLock` |
-| Journal d'accès | fichier à part (`RemoteAccessJournal`), écrit dans le `finally` de `serve` ; ni jeton, ni empreinte, ni chemin ; les écritures dans un fichier que les lectures ne font pas tourner (ADR-0172) |
+| Journal d'accès | fichier à part (`RemoteAccessJournal`), écrit dans le `finally` de `serve` ; ni jeton, ni empreinte, ni chemin ; les écritures dans un fichier que les lectures ne font pas tourner (ADR-0188) |
 | RBAC | `MorpheusRemoteRole.ADMIN` pour les opérations sensibles |
 | Rate limit | `TOO_MANY_REQUESTS` (429) |
 | Headers | `X-Frame-Options`, `Content-Security-Policy`, `Strict-Transport-Security: max-age=31536000` (façade remote seulement — le serveur local parle HTTP sur loopback et ne le pose pas) |

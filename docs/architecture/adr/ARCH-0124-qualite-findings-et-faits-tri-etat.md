@@ -27,7 +27,7 @@ Options écartées :
 - étendre le catalogue des diagnostics d'ingestion : mélange découverte de sources et qualité métier ;
 - persister les findings : ils deviennent une seconde vérité qui vieillit avec le snapshot ;
 - inférer un lien, une justification ou un critère depuis le texte (correspondance approchée, recherche sémantique,
-  LLM) : contraire à ADR-0004 ;
+  LLM) : contraire à ADR-0189 ;
 - reconstruire le cycle de vie d'un changement depuis l'état du snapshot, l'état temporel ou l'achèvement des
   tâches : ces états sont orthogonaux au cycle de vie ;
 - un `OptionalDouble` ou un ratio `null` pour une population vide : change le type de champs publiés et casse tout
@@ -134,8 +134,8 @@ Le détail de la décision, service par service, que la section `Decision` résu
     mêmes findings, y compris après réouverture.
 13. **Ce qui n'est pas observé est dit.** Une réponse ne se présente jamais comme complète quand elle a été tronquée,
     ni comme mesurée quand la mesure n'existe pas : ce qu'elle n'a pas pu observer, elle le dit, avec une raison
-    nommée. La règle vaut au-delà de la qualité : traversée de traçabilité (ADR-0040), budget de policy (ADR-0093),
-    liste de saved views (ADR-0092), recherche MINOS (ADR-0145), sortie de la CLI (ADR-0130). À l'entrée, une lecture
+    nommée. La règle vaut au-delà de la qualité : traversée de traçabilité (ADR-0183), budget de policy (ADR-0093),
+    liste de saved views (ADR-0092), recherche MINOS (ADR-0181), sortie de la CLI (ADR-0186). À l'entrée, une lecture
     ne remplace pas le silence d'une source par une valeur : un champ dont le modèle ne porte pas d'état inconnu est
     obligatoire, et son absence est refusée par un message qui nomme le bloc source et sa ligne, sans chemin d'hôte —
     pour le provider Markdown structuré, `completed` d'un bloc `morpheus task`, obligatoire comme `key`, `change` et
@@ -162,7 +162,7 @@ Le détail de la décision, service par service, que la section `Decision` résu
    `UNAVAILABLE_IN_NORMALIZED_MODEL`, un code par état dégradé de référence, sans nouvelle résolution.
 8. **Rapport agrégé** : une divergence de snapshot est une erreur ; aucun code réinterprété ; cycle de vie non agrégé
    (`REQUIRES_EXPLICIT_LIFECYCLE_INPUT`) ; mêmes findings en mémoire et en SQLite.
-9. **Ce qui n'est pas observé est dit**, au-delà de la qualité (ADR-0040, 0092, 0093, 0130, 0145) : jamais complet
+9. **Ce qui n'est pas observé est dit**, au-delà de la qualité (ADR-0183, 0092, 0093, 0130, 0145) : jamais complet
    si tronqué, jamais mesuré sans mesure.
 
 ## Do's and Don'ts
@@ -247,18 +247,18 @@ Le détail de la décision, service par service, que la section `Decision` résu
 
 ## References
 
-- [ADR-0004](SEC-0004-local-first-no-llm-core.md)
-- [ADR-0039](BE-0039-deterministic-traceability-derivation.md)
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md)
+- [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md)
 - [ADR-0142](DATA-0142-references-externes.md)
 - [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md)
 - [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md)
 - [ADR-0082](DATA-0082-explicit-constraint-semantics-and-blocking-policy.md)
-- [ADR-0040](BE-0040-bounded-deterministic-traceability-traversal.md)
+- [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md)
 - [ADR-0084](ARCH-0084-provider-neutral-multi-provider-composition.md)
 - [ADR-0092](ARCH-0092-provider-neutral-query-dsl-saved-views-reporting.md)
 - [ADR-0093](ARCH-0093-provider-neutral-policy-packs-governance-automation.md)
-- [ADR-0130](BE-0130-contrat-des-options-de-la-cli.md)
-- [ADR-0145](BE-0145-ressource-de-pair-mcp-designee-explicitement.md)
+- [ADR-0186](GEN-0186-tenir-un-contrat-cli-scriptable-valide-avant-tout-effet.md)
+- [ADR-0181](ARCH-0181-lancer-minos-et-nexus-a-la-demande-par-mcp-stdio.md)
 - [ADR-0118](ARCH-0118-tracabilite-typee-et-taxonomie-controlee.md)
 - [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md)
 - [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md)

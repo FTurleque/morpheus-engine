@@ -82,7 +82,7 @@ Détail des règles de convergence et de livraison que la décision résume :
 
 ## Decision
 
-1. **Tests** : seuils selon ADR-0167, valeurs dans `config/m21-quality-ratchets.properties`, jamais recopiées ;
+1. **Tests** : seuils selon docs/developer/QUALITY_BUDGETS.md, valeurs dans `config/m21-quality-ratchets.properties`, jamais recopiées ;
    exécutions déclarées et générées, chacune sous sa clé, écrites par `validate-m21.*` et `validate-d2.*` dans
    `validation-summary.txt` ; pas d'`allowZeroInvocations = true`.
 2. **Version** : `ProductMetadata.version()` seule ; CLI, MCP et HTTP y délèguent.
@@ -188,12 +188,12 @@ Détail des règles de convergence et de livraison que la décision résume :
 
 ## References
 
-- [ADR-0167](GEN-0167-deux-echelles-de-couverture-un-seuil-par-module-tenu-dans-une-bande-et-le-credit-emprunte.md) — deux échelles de couverture, une population.
+- [`docs/developer/QUALITY_BUDGETS.md`](../../developer/QUALITY_BUDGETS.md) — deux échelles de couverture, une population.
 - [ADR-0133](GEN-0133-toolchain-java-21-et-maven-wrapper.md) — toolchain de build et CI requise.
-- [ADR-0130](BE-0130-contrat-des-options-de-la-cli.md) — contrat des options de la CLI.
-- [ADR-0088](GEN-0088-product-release-installation-and-persistent-data-separation.md) — release, installation et
+- [ADR-0186](GEN-0186-tenir-un-contrat-cli-scriptable-valide-avant-tout-effet.md) — contrat des options de la CLI.
+- [ADR-0185](GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) — release, installation et
   données persistantes.
-- [ADR-0004](SEC-0004-local-first-no-llm-core.md) — local-first.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — local-first.
 - [VALIDATION_M21](../../project/validation/VALIDATION_M21.md) — preuve du jalon M21.
 - `contracts/public-surfaces.tsv` — manifeste de convergence.
 - `config/m21-quality-ratchets.properties` — ratchets de couverture et de présence.

@@ -81,7 +81,7 @@ assumée de la clé structurelle : réordonner des éléments anonymes peut chan
 5. **Deltas** : `RequirementDelta` (`ADDED`, `MODIFIED`, `REMOVED`) a sa propre clé ; son `RequirementId` vient de la
    clé du requirement courant. `ADDED` : nouvelle identité hors baseline ; `MODIFIED` : même `RequirementId`, contenu
    séparé ; seul `REMOVED` se passe d'énoncé. Scénarios dans `RequirementDelta.scenarios`, hors courants. Application :
-   ADR-0035.
+   ADR-0176.
 6. **Enveloppe** : `NormalizedProjectContent` refuse une entité hors projet, une référence inconnue, une identité en
    double dans sa famille, une provenance sans preuve. Chaque entité a une `Provenance` (`SourceLocator`, `EvidenceId`
    vers une `Evidence` : plage, SHA-256).
@@ -151,14 +151,14 @@ assumée de la clé structurelle : réordonner des éléments anonymes peut chan
 
 ## References
 
-- [ADR-0135](ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) — domaine possédé par MORPHEUS.
+- [ADR-0178](ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) — domaine possédé par MORPHEUS.
 - [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — distinction courant / proposé / historique.
 - [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité de domaine stable.
 - [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité UUIDv7.
 - [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité persistante scopée par provider.
 - [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — projection temporelle explicite.
 - [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) — persistance versionnée des requirements.
-- [ADR-0035](BE-0035-explicit-requirement-delta-application-and-promotion.md) — application et promotion des deltas.
+- [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) — application et promotion des deltas.
 - [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) — critères d'acceptation.
 - [ADR-0118](ARCH-0118-tracabilite-typee-et-taxonomie-controlee.md) — traçabilité typée.
 - [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) — cycle de vie des changements.

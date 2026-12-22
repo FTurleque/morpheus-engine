@@ -174,7 +174,7 @@ Le détail de chaque point est dans la section Context, sous « Détail du méca
 - [ADR-0133](GEN-0133-toolchain-java-21-et-maven-wrapper.md) — baseline Java 21.
 - [ADR-0065](ARCH-0065-jdk-httpserver-local-api.md) — serveur HTTP du JDK.
 - [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) — concurrence SQLite bornée.
-- [ADR-0087](SEC-0087-local-first-operability-and-secure-diagnostic-defaults.md) — opérabilité local-first.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — opérabilité local-first.
 - [ADR-0162](ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md) — portée de connexion par opération.
 - `openspec/changes/archive/2026-11-05-keep-the-scheduler-free-while-sqlite-waits`,
   `openspec/changes/archive/2026-11-05-admit-local-requests-before-they-meet-the-database`.

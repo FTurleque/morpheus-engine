@@ -32,7 +32,7 @@ build interdit.
 | Famille | Types | Appels | Liste (hors application) |
 |---|---|---|---|
 | réflexion | `java.lang.reflect.*`, `java.lang.invoke.*` | — | `REFLECTION` : classe -> raison (trois classes du runtime SQLite : proxys de `java.sql.Connection` et lecture de leur gestionnaire) |
-| chargement de services et de classes | `ServiceLoader` (et ses types imbriqués), `ClassLoader`, `SecureClassLoader`, `URLClassLoader` | `Class.forName` | `LOADING` : classe -> ADR (deux classes du SDK de provider, ADR SEC-0129) |
+| chargement de services et de classes | `ServiceLoader` (et ses types imbriqués), `ClassLoader`, `SecureClassLoader`, `URLClassLoader` | `Class.forName` | `LOADING` : classe -> ADR (deux classes du SDK de provider, ADR SEC-0173) |
 
 - **Hors application** : `reflectionIsReachedOnlyByTheClassesNamedForIt` et
   `serviceAndClassLoadingAreReachedOnlyByTheClassesNamedForThem` refusent toute classe non nommée ;
@@ -108,8 +108,8 @@ flowchart LR
 ## Écarts et questions ouvertes
 
 - **« Chaque entrée cite sa décision » n'est pas imposé (R2, scénario 2).** `LOADING` associe à chaque classe une chaîne
-  qui commence par `SEC-0129:`, mais aucun test ne lit ces chaînes : les règles n'utilisent que les clés
-  (`names.containsKey`). Preuve manquante. L'identifiant de l'ADR s'écrit `SEC-0129` dans le code, `ADR-0129`
+  qui commence par `SEC-0173:`, mais aucun test ne lit ces chaînes : les règles n'utilisent que les clés
+  (`names.containsKey`). Preuve manquante. L'identifiant de l'ADR s'écrit `SEC-0173` dans le code, `ADR-0173`
   dans la spec et les règles : même décision, deux écritures.
 - **Raison absente côté application (R1, R2).** Les classes de `REFLECTION_AND_LOADING` forment un `Set<String>` sans raison
   ni ADR par entrée. L'ADR qui les décide, ARCH-0150, est déclaré pour la liste entière
@@ -139,7 +139,7 @@ flowchart LR
 
 ## Sources
 
-- ADR : [SEC-0129](../../architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) (chargement du plugin),
+- ADR : [SEC-0173](../../architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) (chargement du plugin),
   [ARCH-0150](../../architecture/adr/ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md) (réflexion dans l'application),
   [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md)
   (proxy de connexion SQLite, câblage explicite).

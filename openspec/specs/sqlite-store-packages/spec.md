@@ -52,7 +52,7 @@ compile-time constant read across the boundary is refused as well.
 
 ### Requirement: The named entry points of the runtime SHALL be a debt counter that only shrinks
 
-The two named classes MUST be the debt counter `RUNTIME_ENTRY_POINTS`, declared under ADR-0158: every entry MUST still
+The two named classes MUST be the debt counter `RUNTIME_ENTRY_POINTS`, declared under ADR-0177: every entry MUST still
 be reached from outside the store, and its size MUST equal its key in `config/debt-counter-ratchets.properties`.
 
 #### Scenario: An entry point is no longer used
@@ -68,7 +68,7 @@ be reached from outside the store, and its size MUST equal its key in `config/de
 ### Requirement: The public types of the runtime package SHALL only shrink
 
 The public types of `com.morpheus.store.sqlite.runtime`, nested ones included, MUST be exactly the debt counter
-`RUNTIME_PUBLIC_TYPES`, declared under ADR-0158. They are public for the adapter package, not for the other modules.
+`RUNTIME_PUBLIC_TYPES`, declared under ADR-0177. They are public for the adapter package, not for the other modules.
 
 #### Scenario: A runtime type becomes public
 

@@ -188,9 +188,9 @@ same DomainIdentity
 
 - [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité de domaine stable.
 - [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) — contenu métier par snapshot.
-- [ADR-0035](BE-0035-explicit-requirement-delta-application-and-promotion.md) — application et promotion explicites
+- [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) — application et promotion explicites
   des deltas.
-- [ADR-0138](ARCH-0138-analyse-de-changement-derivee-et-bornee.md) — analyse de changement dérivée et bornée.
+- [`docs/developer/CHANGE_ANALYSIS.md`](../../developer/CHANGE_ANALYSIS.md) — analyse de changement dérivée et bornée.
 - [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) — cycle de vie des changements.
 - [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) — snapshots versionnés et concurrence bornée.
 - [ADR-0121](ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md) — modèle normalisé neutre vis-à-vis des

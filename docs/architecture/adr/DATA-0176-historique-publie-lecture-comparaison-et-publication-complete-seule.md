@@ -9,11 +9,11 @@ rules: false
 
 - Statut : **Proposée**
 - Date : 2026-12-17
-- Remplace : ADR-0035, ADR-0036
+- Remplace : ADR-0176, ADR-0176
 
 ## Context
 
-ADR-0036 fixait la lecture de l'historique publié, la comparaison de snapshots et un retour arrière logique ; ADR-0035
+ADR-0176 fixait la lecture de l'historique publié, la comparaison de snapshots et un retour arrière logique ; ADR-0176
 séparait l'application, la promotion et l'activation d'un lot de `RequirementDelta`. Les trois services qui portaient
 l'application, la promotion et le retour arrière (`RequirementDeltaApplicationService`,
 `RequirementDeltaPromotionService`, `RequirementLogicalRollbackService`) n'étaient construits par aucun processus livré
@@ -23,8 +23,8 @@ l'application, la promotion et le retour arrière (`RequirementDeltaApplicationS
 `PublishedSnapshotHistoryService`, `HistoricalRequirementQueryService` et `RequirementSnapshotComparisonService`.
 
 Un retour arrière n'est donc pas une opération du produit : revenir à un état publié antérieur passe par une
-nouvelle publication complète de ses sources. Les règles de ADR-0036 sur l'historique, la requête historique, la
-comparaison et la rétention restent vraies et sont reprises ici ; celles d'ADR-0035 sur les trois opérations et les
+nouvelle publication complète de ses sources. Les règles de ADR-0176 sur l'historique, la requête historique, la
+comparaison et la rétention restent vraies et sont reprises ici ; celles d'ADR-0176 sur les trois opérations et les
 identités d'un plan décrivaient des services qui n'existent plus.
 
 ## Decision
@@ -97,5 +97,5 @@ identités d'un plan décrivaient des services qui n'existent plus.
 - [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) — persistance versionnée des requirements.
 - [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) — snapshots versionnés et activation atomique.
 - [ADR-0144](DATA-0144-publication-complete-cli-et-http.md) — publication complète.
-- [ADR-0035](BE-0035-explicit-requirement-delta-application-and-promotion.md) et
-  [ADR-0036](DATA-0036-published-history-comparison-and-logical-rollback.md) — décisions remplacées.
+- [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) et
+  [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) — décisions remplacées.

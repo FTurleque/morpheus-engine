@@ -71,7 +71,7 @@ supprimées.
 | Les dix classes n'ont aucun appelant de production | existant vérifié | `git grep -lw` sur `morpheus-*/src/main`, 17/11/2026 ; aucun `META-INF/services` ne les nomme |
 | Leur suppression rend morts treize autres types de l'application et `SpecificationSource` du domaine | existant vérifié | rejeu itératif du scan des noms, design.md, Contexte |
 | La documentation présente `LocalSourceWatcher` comme appliqué | existant vérifié | `docs/developer/REMOTE_SERVER_PLATFORM.md:195` |
-| Sept ADR en vigueur nomment une de ces classes dans leur section `Decision` | existant vérifié | DATA-0125, ARCH-0150, BE-0020, BE-0035, ARCH-0136, DATA-0141, DATA-0142 |
+| Sept ADR en vigueur nomment une de ces classes dans leur section `Decision` | existant vérifié | DATA-0125 (archivé), ARCH-0150, BE-0020 (archivé), BE-0035 (archivé), ARCH-0136, DATA-0141, DATA-0142 |
 | Le sort de chaque classe | question ouverte | décision du mainteneur, design.md D1 |
 | La porte nouvelle compte les noms dans les sources principales seules | proposition à valider | design.md D2 |
 
@@ -83,8 +83,8 @@ supprimées.
   `morpheus-domain` (`com.morpheus.domain.source`), `morpheus-architecture-tests`.
 - Fichiers de gouvernance : un test d'architecture nouveau, `ApplicationTechnologyBoundaryArchitectureTest`,
   `SilentCatchArchitectureTest`, `config/debt-counter-ratchets.properties` ; justification de PR obligatoire.
-- ADR : DATA-0125 (point 9) et BE-0020 exigent un ADR consolidé qui les remplace si leurs classes sont supprimées ;
-  BE-0035 décrit en entier deux services sans appelant ; ARCH-0150, ARCH-0136, DATA-0141 et DATA-0142 nomment une classe
+- ADR : DATA-0125 (archivé) (point 9) et BE-0020 (archivé) exigent un ADR consolidé qui les remplace si leurs classes sont supprimées ;
+  BE-0035 (archivé) décrit en entier deux services sans appelant ; ARCH-0150, ARCH-0136, DATA-0141 et DATA-0142 nomment une classe
   dans leur décision. ADR à proposer, selon la décision.
 - Documentation : `docs/developer/REMOTE_SERVER_PLATFORM.md`, `docs/developer/OPERABILITY.md`,
   `docs/developer/specifications/dead-code-refusal.md`, `docs/developer/specifications/workspace-boundary-scan-cost.md`.

@@ -162,4 +162,4 @@ Configuration et garde-fous du parallélisme : [BUILD_AND_TEST](../../developer/
   opérationnel borné.
 - [BUILD_AND_TEST](../../developer/BUILD_AND_TEST.md#parallélisme-junit) — parallélisme JUnit et état de la JVM partagé
   entre tests.
-- [ADR-0129](SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) — plugins providers hors processus.
+- [ADR-0173](SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) — plugins providers hors processus.

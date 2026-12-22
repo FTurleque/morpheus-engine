@@ -105,7 +105,7 @@ que l'interruption du thread écrivain borne par un contrat spécifié.
 
 ## References
 
-- [ADR-0099](archive/0099-bounded-response-lifetime-on-the-remote-facade.md) — décision que celle-ci remplace.
+- [ADR-0099](../../project/history/adr/0099-bounded-response-lifetime-on-the-remote-facade.md) — décision que celle-ci remplace.
 - [ADR-0065](ARCH-0065-jdk-httpserver-local-api.md) — API locale sur `jdk.httpserver`.
 - [ADR-0094](SEC-0094-optional-team-remote-server-mode.md) — mode serveur remote d'équipe.
 - [Serveur remote d'équipe](../../user/TEAM_REMOTE_SERVER.md), `SECURITY.md`.

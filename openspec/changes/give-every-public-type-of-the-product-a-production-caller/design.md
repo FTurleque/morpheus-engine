@@ -49,9 +49,9 @@
   - La spec `workspace-boundary-scan-cost` porte l'exigence « What a scan remembers MUST NOT outlive that scan nor
     reach the watcher », dont un scénario décrit le watcher.
 - [EXISTANT VÉRIFIÉ] ADR en vigueur qui nomment une classe du lot dans leur section `Decision` (l'audit n'en cite que
-  deux) : DATA-0125 point 9 (`LocalSourceWatcher`) ; ARCH-0150 décision 2 (`LocalSourceWatcher`,
-  `ProjectDiscoveryService`, `WorkspaceRootResolver`) ; BE-0020 (stratégie portée par `WorkspaceRootResolver` et
-  `ProjectDiscoveryService`) ; BE-0035 points 1 et 6 (les deux services de delta) ; ARCH-0136 point 5
+  deux) : DATA-0125 (archivé) point 9 (`LocalSourceWatcher`) ; ARCH-0150 décision 2 (`LocalSourceWatcher`,
+  `ProjectDiscoveryService`, `WorkspaceRootResolver`) ; BE-0020 (archivé) (stratégie portée par `WorkspaceRootResolver` et
+  `ProjectDiscoveryService`) ; BE-0035 (archivé) points 1 et 6 (les deux services de delta) ; ARCH-0136 point 5
   (`TemporalProjection`) ; DATA-0141 (`CurrentRequirementQueryService`) ; DATA-0142 point 4
   (`ExternalTraceabilityLinkFactory`). ARCH-0162 et SEC-0157 en nomment une dans leur `Context` seulement.
 
@@ -150,9 +150,9 @@ suppression est un `git revert` ; il remet aussi les entrées de liste et la cl�
 
   | Classe | Recommandation | Raison |
   |---|---|---|
-  | `LocalSourceWatcher` (+ `WorkspacePathBoundary`) | supprimer | DATA-0125 le dit « facultatif » et seul le scan SHA-256 prouve l'état ; aucun processus long n'en a l'usage ; le câbler demande un fil hors de l'application |
+  | `LocalSourceWatcher` (+ `WorkspacePathBoundary`) | supprimer | DATA-0125 (archivé) le dit « facultatif » et seul le scan SHA-256 prouve l'état ; aucun processus long n'en a l'usage ; le câbler demande un fil hors de l'application |
   | `ProjectDiscoveryService` (+ `ProjectDiscoveryResult`, `WorkspaceRoot*`, `SpecificationSource`) | supprimer | aucune surface ne résout de racine par repli Git ; la CLI et les serveurs reçoivent le chemin |
-  | `RequirementDeltaApplicationService`, `RequirementDeltaPromotionService` (+ six types de `delta`) | supprimer | la publication livrée passe par `ProjectSnapshotImportService.publishFull` (DATA-0144) ; BE-0035 décrit une opération qu'aucune surface n'offre |
+  | `RequirementDeltaApplicationService`, `RequirementDeltaPromotionService` (+ six types de `delta`) | supprimer | la publication livrée passe par `ProjectSnapshotImportService.publishFull` (DATA-0144) ; BE-0035 (archivé) décrit une opération qu'aucune surface n'offre |
   | `RequirementLogicalRollbackService` (+ plan, requête) | supprimer | aucune surface de retour arrière logique |
   | `LocalProjectRegistry` | supprimer | doublon sans appelant |
   | `ExternalLinkPolicy` | supprimer | aucune lecture de lien réseau ne la consulte ; la page `OPERABILITY.md` décrit une garantie non appliquée |
@@ -207,8 +207,8 @@ suppression est un `git revert` ; il remet aussi les entrées de liste et la cl�
 
 ### D4 : traitement des ADR qui nomment une classe supprimée
 - **Nature** : [QUESTION] — décision du mainteneur.
-- **Choix proposé** [PROPOSITION] : suivre `.claude/rules/adr.md`. DATA-0125 (point 9 retiré) et BE-0020 (décision
-  portée par les classes supprimées) : ADR consolidé qui remplace chacun, **ADR à proposer** ; BE-0035, dont la décision
+- **Choix proposé** [PROPOSITION] : suivre `.claude/rules/adr.md`. DATA-0125 (archivé) (point 9 retiré) et BE-0020 (archivé) (décision
+  portée par les classes supprimées) : ADR consolidé qui remplace chacun, **ADR à proposer** ; BE-0035 (archivé), dont la décision
   entière décrit deux services sans appelant : archivage `Rejetée` ou remplacement consolidé si une règle reste (à
   instruire, **ADR à proposer**) ; ARCH-0150 : retrait des noms de la liste énumérée, que la décision prévoit (« reste
   tant que la classe existe »), dans le même changement que la constante et la clé ; ARCH-0136, DATA-0141, DATA-0142 :

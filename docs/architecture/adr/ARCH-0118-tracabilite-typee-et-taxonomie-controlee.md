@@ -49,8 +49,8 @@ Champs de `TraceabilityLink` :
 | `observedAt` | instant où MORPHEUS a observé ou produit le lien |
 
 Deux observations sémantiquement proches peuvent garder deux identités de lien distinctes : la déduplication relève de
-la persistance par snapshot (ADR-0038) et de la dérivation déterministe (ADR-0039), et l'appartenance d'un lien à un
-snapshot est explicite (ADR-0038). Le `EntityVersionId` et le `KnowledgeSnapshotId` ne servent donc jamais d'identité
+la persistance par snapshot (ADR-0183) et de la dérivation déterministe (ADR-0183), et l'appartenance d'un lien à un
+snapshot est explicite (ADR-0183). Le `EntityVersionId` et le `KnowledgeSnapshotId` ne servent donc jamais d'identité
 de lien, et `observedAt` est seulement l'instant où MORPHEUS a observé ou produit le lien.
 
 Les extrémités sont typées par `TraceabilityEntityKind` : `PROJECT`, `SPECIFICATION`, `REQUIREMENT`, `SCENARIO`,
@@ -94,7 +94,7 @@ Exemples de direction canonique : `Scenario REFINES Requirement`, `Constraint CO
 `AcceptanceCriterion VALIDATES Requirement`.
 
 Qu'une chaîne soit traversable ne permet pas d'affirmer une nouvelle arête métier ; la traversée bornée relève
-d'ADR-0040. Un lien heuristique s'écrit `IMPLEMENTS` avec `origin = HEURISTIC`, `resolution = HEURISTIC` et une
+d'ADR-0183. Un lien heuristique s'écrit `IMPLEMENTS` avec `origin = HEURISTIC`, `resolution = HEURISTIC` et une
 confiance. Les trois dimensions orthogonales au type :
 
 | Dimension | Valeurs | Question |
@@ -110,7 +110,7 @@ confiance. Les trois dimensions orthogonales au type :
 Plusieurs preuves d'une même observation forment un ensemble immuable : deux liens d'apparence identique peuvent avoir
 des provenances différentes (déclaration du provider, convention de structure, inférence MORPHEUS) et le consommateur
 doit pouvoir les distinguer. Une proposition d'extension de la taxonomie par ADR vaut pour un besoin générique. Le
-stockage physique n'a pas à être un graphe : la traversée dans les deux directions se fait par requête. Persistance (ADR-0038), dérivation (ADR-0039), traversée (ADR-0040) et
+stockage physique n'a pas à être un graphe : la traversée dans les deux directions se fait par requête. Persistance (ADR-0183), dérivation (ADR-0183), traversée (ADR-0183) et
 références externes (ADR-0142) sont décidées à part.
 
 ## Decision
@@ -202,13 +202,13 @@ références externes (ADR-0142) sont décidées à part.
 
 ## References
 
-- [ADR-0135](ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) — domaine possédé par MORPHEUS.
+- [ADR-0178](ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) — domaine possédé par MORPHEUS.
 - [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité de domaine stable.
 - [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — projection temporelle explicite.
 - [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) — snapshots versionnés et activation atomique.
-- [ADR-0038](DATA-0038-snapshot-scoped-traceability-persistence.md) — persistance de la traçabilité par snapshot.
-- [ADR-0039](BE-0039-deterministic-traceability-derivation.md) — dérivation déterministe de la traçabilité.
-- [ADR-0040](BE-0040-bounded-deterministic-traceability-traversal.md) — traversée bornée et déterministe.
+- [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) — persistance de la traçabilité par snapshot.
+- [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) — dérivation déterministe de la traçabilité.
+- [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) — traversée bornée et déterministe.
 - [ADR-0142](DATA-0142-references-externes.md) — traçabilité des références externes.
 - [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) — critères d'acceptation et preuves de
   vérification.

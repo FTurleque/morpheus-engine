@@ -15,7 +15,7 @@ refuse avant toute lecture, ce que le chargeur de classes voit, et comment le bu
   vérifiée, la citation de ces refus dans la règle de sécurité du dépôt.
 - **Exclus** : la découverte (métadonnées seules), le cycle de vie du sous-arbre de processus du worker du probe
   (son classpath est couvert par R6 et R7), l'exposition remote-only et ADMIN du probe. Ces propriétés relèvent de
-  [`SEC-0129`](../../architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md) et de
+  [`SEC-0173`](../../architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) et de
   `.claude/rules/security.md`.
 
 ## Exigences
@@ -154,7 +154,7 @@ La règle de bytecode tient la forme ; le texte tient ce qu'une règle ne voit p
 
 ## Sources
 
-- ADR : [SEC-0129](../../architecture/adr/SEC-0129-plugins-provider-code-de-confiance-hors-processus.md).
+- ADR : [SEC-0173](../../architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md).
 - Règle du dépôt : `.claude/rules/security.md`, section « Plugins providers (M22) » ; commande `.claude/commands/security-audit.md`.
 - Archive OpenSpec : `2026-10-29-remove-the-unpinned-plugin-entry-points`, `2026-10-29-forbid-adapter-dependencies-from-the-provider-sdk`.
 - Pages liées : [`mcp-peer-launch-command.md`](mcp-peer-launch-command.md) (autre frontière de code externe).

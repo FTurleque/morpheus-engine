@@ -102,5 +102,5 @@ la dit, sans section d'amendement.
 
 - [ADR-0065](ARCH-0065-jdk-httpserver-local-api.md) — API locale sur `jdk.httpserver`, liée à la boucle locale.
 - [ADR-0105](SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md) — modèle de menace et secret réutilisable au repos.
-- [ADR-0087](SEC-0087-local-first-operability-and-secure-diagnostic-defaults.md) — opérabilité locale et sondes.
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — opérabilité locale et sondes.
 - `SECURITY.md`, [CLI](../../user/CLI.md), [frontière de confiance de l'API locale](../../developer/specifications/local-api-trust-boundary.md).

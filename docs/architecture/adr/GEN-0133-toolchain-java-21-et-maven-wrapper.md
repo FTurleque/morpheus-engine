@@ -165,8 +165,8 @@ important est la direction des dépendances, pas le nombre de POMs.
 
 ## References
 
-- [ADR-0018](DATA-0018-sqlite-initial-persistent-store.md) — SQLite par JDBC.
-- [ADR-0019](GEN-0019-maven-coordinates-java-namespace.md) — coordonnées Maven et espace de noms Java.
-- [ADR-0134](GEN-0134-distribution-native-autonome.md) — distribution native autonome, avec runtime embarqué.
+- [ADR-0182](DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) — SQLite par JDBC.
+- [`docs/developer/ARCHITECTURE.md`](../../developer/ARCHITECTURE.md) — coordonnées Maven et espace de noms Java.
+- [ADR-0185](GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) — distribution native autonome, avec runtime embarqué.
 - `.mvn/wrapper/maven-wrapper.properties`, `pom.xml`, `.github/workflows/ci.yml`.
 - [VALIDATION_M0](../../project/validation/VALIDATION_M0.md), [VALIDATION_M1](../../project/validation/VALIDATION_M1.md).

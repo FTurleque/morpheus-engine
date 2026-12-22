@@ -212,11 +212,11 @@ projection après fermeture et réouverture.
 
 ## References
 
-- [ADR-0021](DATA-0021-sqlite-schema-migrations-foundation.md) — migrations du schéma SQLite.
+- [ADR-0184](DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md) — migrations du schéma SQLite.
 - [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — projection temporelle et
   `EntityVersion`.
-- [ADR-0035](BE-0035-explicit-requirement-delta-application-and-promotion.md) — application et promotion des deltas.
-- [ADR-0036](DATA-0036-published-history-comparison-and-logical-rollback.md) — historique publié.
+- [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) — application et promotion des deltas.
+- [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) — historique publié.
 - [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) — critères d'acceptation dans la projection.
 - [ADR-0121](ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md) — modèle normalisé neutre.
 - [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) — lectures métier et requête lexicale sur le snapshot publié.
