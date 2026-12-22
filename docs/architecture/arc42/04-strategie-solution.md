@@ -84,13 +84,13 @@ contrats métier.
 | Java | Runtime et langage | 21 |
 | Maven Wrapper | Build multi-module | 3.10.3 |
 | SQLite JDBC | Persistance embarquée | 3.55.0.0 |
-| Jackson | Sérialisation / parsing JSON | BOM 3.3.0 |
+| Jackson | Sérialisation / parsing JSON | BOM 3.3.1 |
 | MCP SDK Java | MCP STDIO | 2.2.1 |
 | JUnit Jupiter | Tests | 6.1.3 |
 | ArchUnit | Tests d'architecture | 1.5.1 |
 | JaCoCo | Couverture | 0.8.16 |
 | CycloneDX | SBOM | 2.9.3 |
-| OWASP Dependency-Check | SCA locale | 13.0.0 |
+| OWASP Dependency-Check | SCA locale | 13.1.0 |
 | `jdk.httpserver` | HTTP local/remote | fourni par le JDK |
 | jpackage | Distribution avec runtime embarqué | fourni par le JDK |
 

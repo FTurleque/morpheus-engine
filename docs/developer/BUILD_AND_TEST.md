@@ -153,7 +153,7 @@ Aucun routeur `*HttpRoutes` ne lit `getRequestBody()`, n'utilise `HttpRequestBod
 
 ## SCA / dépendances
 
-OWASP Dependency-Check est épinglé à `13.0.0` dans les profils Maven `d2-security` et
+OWASP Dependency-Check est épinglé à `13.1.0` dans les profils Maven `d2-security` et
 `d2-security-tests`. La version exacte est assertée par
 `D2RepositoryHardeningArchitectureTest#dependencyAndQualityBaselineIsPinned` — la relire dans
 `pom.xml` avant de la citer.
@@ -175,8 +175,8 @@ produit, donc ce second regard ne coûte aucun téléchargement NVD supplémenta
 Commandes :
 
 ```text
-./mvnw -Pd2-security       -DautoUpdate=false org.owasp:dependency-check-maven:13.0.0:aggregate
-./mvnw -Pd2-security-tests -DautoUpdate=false org.owasp:dependency-check-maven:13.0.0:aggregate
+./mvnw -Pd2-security       -DautoUpdate=false org.owasp:dependency-check-maven:13.1.0:aggregate
+./mvnw -Pd2-security-tests -DautoUpdate=false org.owasp:dependency-check-maven:13.1.0:aggregate
 ```
 
 Politique :

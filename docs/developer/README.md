@@ -66,10 +66,10 @@ Le domaine et l’application ne dépendent ni des transports ni des clients MCP
 ```text
 product                    1.2.2
 Java                       21
-Jackson                    3.3.0
+Jackson                    3.3.1
 sqlite-jdbc                3.55.0.0
 MCP SDK                    2.2.1
-OWASP Dependency-Check     13.0.0
+OWASP Dependency-Check     13.1.0
 JaCoCo aggregate line ratchet     >= 92.9%
 JaCoCo aggregate branch ratchet   >= 81.4%
 JaCoCo per-module line ratchet    >= 91.4%
@@ -151,7 +151,7 @@ FAIL_ON_UNKNOWN_PROPERTIES
 FAIL_ON_TRAILING_TOKENS
 ```
 
-Jackson 3.3.0 est utilisé sans default typing. Les tests de régression couvrent notamment la profondeur JSON, les tailles de requête et les frontières workspace/provider.
+Jackson 3.3.1 est utilisé sans default typing. Les tests de régression couvrent notamment la profondeur JSON, les tailles de requête et les frontières workspace/provider.
 
 ## SCA
 
@@ -164,7 +164,7 @@ d2-security
 Commande :
 
 ```text
-org.owasp:dependency-check-maven:13.0.0:aggregate
+org.owasp:dependency-check-maven:13.1.0:aggregate
 ```
 
 Politique : CVSS >= 7.0 fait échouer la qualification ; test scope exclu ; erreur de scan bloquante ; rapports sous `target/d2-security`.

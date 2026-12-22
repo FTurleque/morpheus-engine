@@ -54,7 +54,7 @@ Le hardening D2 renforce les frontières qui traitent des données non fiables :
 | Workspaces HTTP/remote | `AllowedWorkspaceRoots`, politique de host et résolveurs sûrs |
 | Fichiers workspace | `SafeWorkspaceFileResolver` (providers) et `ScanWorkspaceBoundary` (scan, watcher) : aucun lien ni évasion avant lecture ([ADR-0157](../adr/SEC-0157-aucun-contenu-n-est-lu-a-travers-un-lien-ni-hors-de-l-espace-de-travail.md)) |
 | Ingestion provider | budgets explicites (`ProviderIngestionBudget`) et erreurs bornées |
-| JSON | baseline Jackson 3.3.0 + tests de régression de profondeur / parsing |
+| JSON | baseline Jackson 3.3.1 + tests de régression de profondeur / parsing |
 | Plugins externes | intégrité JAR et activation explicite |
 | SQLite | accès transactionnels, checksums de migrations, sécurité du fichier |
 
@@ -160,13 +160,13 @@ Baseline 1.2.2 :
 Java                  21
 Maven Wrapper         3.10.3
 sqlite-jdbc           3.55.0.0
-Jackson BOM           3.3.0
+Jackson BOM           3.3.1
 MCP SDK Java          2.2.1
 JUnit                 6.1.3
 ArchUnit              1.5.1
 JaCoCo                0.8.16
 CycloneDX plugin      2.9.3
-Dependency-Check      13.0.0
+Dependency-Check      13.1.0
 ```
 
 Le build applique également une analyse Maven bloquante des dépendances

@@ -18,9 +18,9 @@ env:
   # The H2 schema Dependency-Check expects (`data.version` in dependency-check-core), pinned in the root POM
   # as <dependency-check.data.version> and kept in step with it by DependencyCheckWorkflowContractTest.
   DEPENDENCY_CHECK_SCHEMA_VERSION: '5.6'
-  DEPENDENCY_CHECK_PLUGIN_VERSION: '13.0.0'
+  DEPENDENCY_CHECK_PLUGIN_VERSION: '13.1.0'
   # The second refresh source: the CVE JSON 2.0 feeds the NVD publishes, read by Dependency-Check's data-feed path.
-  # That path needs no key and never reaches the API client that upstream #8715 breaks, so the gate keeps a source
+  # That path needs no key and never reaches the API client that upstream #8715 broke in 13.0.0, so the gate keeps a source
   # when NVD_API_KEY is absent, refused or failing. Dependency-Check builds the feed index from the `.meta` files
   # published next to each `.json.gz`.
   NVD_DATAFEED_URL: 'https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz'
@@ -68,9 +68,9 @@ jobs:
           # Keyed on the H2 schema version, not on the plugin version.
           #
           # What a cache key must answer is whether the running analyzer can read this database, and that is
-          # decided by the schema alone. Dependency-Check 12.2.2 and 13.0.0 both declare data.version 5.6 and
-          # ship byte-identical data/initialize.sql and data/dbStatements.properties; upstream changed the
-          # schema at 12.2.2, not at 13.0.0. A plugin-versioned key therefore answered a question nobody
+          # decided by the schema alone. Dependency-Check 12.2.2, 13.0.0 and 13.1.0 all declare data.version
+          # 5.6 and create the same tables (data/initialize.sql); upstream changed the schema at 12.2.2,
+          # not since. A plugin-versioned key therefore answered a question nobody
           # asked, and answered it wrongly in both directions: it orphaned a perfectly readable database on a
           # routine bump, and the v12 restore-key added to paper over that orphaning would equally have
           # matched a genuinely incompatible database had the schema really moved.
@@ -176,7 +176,7 @@ jobs:
               -Pd2-security \
               "-DdataDirectory=${data_dir}" \
               -DnvdApiKeyEnvironmentVariable=NVD_API_KEY \
-              org.owasp:dependency-check-maven:13.0.0:update-only 2>&1 | tee "${update_log}"; then
+              org.owasp:dependency-check-maven:13.1.0:update-only 2>&1 | tee "${update_log}"; then
               # The sentinel is written here and only here on this path: after the refresh succeeded, so its
               # presence is evidence the feed was actually renewed rather than that a file happens to exist.
               bash ./scripts/write-dependency-check-sentinel.sh \
@@ -192,9 +192,9 @@ jobs:
               echo "::warning::MORPHEUS_DEPENDENCY_CHECK_REFRESH=REFRESH_FAILED. The trusted Dependency-Check refresh did not complete, and its log does not report a refused key: the cause is in the log of this step (NVD outage, quota, network, Maven repository). Do not rotate the key on this evidence alone. The NVD API path refreshed nothing; the NVD data feed refresh is tried next. See docs/developer/COLD_START_RECOVERY.md."
             fi
           else
-            # Dependency-Check 13.0.0 upstream bug #8715 treats its built-in blank nvd.api.key as a real key.
-            # Until a release containing upstream fix #8716 exists, never attempt the broken anonymous API update:
-            # the data-feed refresh below is the key-less source.
+            # The anonymous API update is never attempted: the data-feed refresh below is the key-less source.
+            # Dependency-Check 13.0.0 could not run it (upstream bug #8715: a blank nvd.api.key read as a real
+            # key); 13.1.0 contains upstream fix #8716, and the anonymous path is not qualified here.
             refresh_skipped_because='NVD_API_KEY is not configured'
             echo "::warning::NVD_API_KEY is not configured; the NVD API refresh cannot run. Trying the NVD data feed refresh."
           fi
@@ -211,7 +211,7 @@ jobs:
               -Pd2-security \
               "-DdataDirectory=${data_dir}" \
               "-DnvdDatafeedUrl=${NVD_DATAFEED_URL}" \
-              org.owasp:dependency-check-maven:13.0.0:update-only 2>&1 | tee "${datafeed_log}"; then
+              org.owasp:dependency-check-maven:13.1.0:update-only 2>&1 | tee "${datafeed_log}"; then
               bash ./scripts/write-dependency-check-sentinel.sh \
                 "${data_dir}" "${DEPENDENCY_CHECK_PLUGIN_VERSION}" "${DEPENDENCY_CHECK_SCHEMA_VERSION}" "NVD data feed refresh"
               echo "updated=true" >> "${GITHUB_OUTPUT}"
@@ -263,7 +263,7 @@ jobs:
             -Pd2-security \
             "-DdataDirectory=${GITHUB_WORKSPACE}/target/dependency-check-data" \
             -DautoUpdate=false \
-            org.owasp:dependency-check-maven:13.0.0:aggregate 2>&1 | tee "${log}"; then
+            org.owasp:dependency-check-maven:13.1.0:aggregate 2>&1 | tee "${log}"; then
             exit 0
           fi
           bash ./scripts/classify-dependency-check-failure.sh "${log}" "product runtime dependencies"
@@ -281,7 +281,7 @@ jobs:
             -Pd2-security-tests \
             "-DdataDirectory=${GITHUB_WORKSPACE}/target/dependency-check-data" \
             -DautoUpdate=false \
-            org.owasp:dependency-check-maven:13.0.0:aggregate 2>&1 | tee "${log}"; then
+            org.owasp:dependency-check-maven:13.1.0:aggregate 2>&1 | tee "${log}"; then
             exit 0
           fi
           bash ./scripts/classify-dependency-check-failure.sh "${log}" "build and test dependencies"
