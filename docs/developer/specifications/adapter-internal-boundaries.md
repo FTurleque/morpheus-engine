@@ -106,9 +106,9 @@ en trop ou manquant. Listes énumérées : `ApplicationTechnologyBoundaryArchite
 `.REFLECTION_AND_LOADING` (ARCH-0150, table « Classes nommées »), `ApiEntryTypesArchitectureTest.ENTRY_TYPES`
 (ARCH-0155 §3), `SqliteStorePackagesArchitectureTest.RUNTIME_ENTRY_POINTS` (ARCH-0177). Listes référencées
 seulement : les dettes `COMPOSITION_ROOTS` et `QUERY_DSL_AND_SAVED_EDGES` (ARCH-0162), `RUNTIME_PUBLIC_TYPES` et
-`RUNTIME_TO_ADAPTER_EDGES` (ARCH-0177), et les tables de faits `CliTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES` et
-`ApiTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES` (ARCH-0165), `ONE_STORE_PER_OPERATION` (ARCH-0162),
-`MAIN_USERS` (ARCH-0115) ; la constante y est la source unique et rien n'est comparé.
+`RUNTIME_TO_ADAPTER_EDGES` (ARCH-0177), `MAIN_USERS` (ARCH-0115), et les tables de faits `CliTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES` et
+`ApiTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES` (ARCH-0165), `ONE_STORE_PER_OPERATION` (ARCH-0162) ;
+la constante y est la source unique et rien n'est comparé.
 
 `[EXISTANT VÉRIFIÉ]` Dans l'autre sens, `ProductionClassListsArchitectureTest#everyTableOfFactsAnAcceptedRecordNamesDeclaresThatRecord`
 lit chaque ADR accepté du registre (l'archive n'est pas lue) et cherche, dans ses spans de code, la référence
@@ -245,7 +245,7 @@ par le gate et par le cliquet, et à l'ADR qui l'énumère.
 | R8 | Une table de faits déclare un ADR qui ne l'énumère pas | idem | idem | `ProductionClassListsArchitectureTest#aTableOfFactsDeclaringARecordThatDoesNotEnumerateItIsRefusedByNameAndRecord` et `#aTableOfFactsDeclaringARecordByReferenceIsRefusedByNameAndRecordUnlessTheAcceptedRecordNamesIt` (registre temporaire) |
 | R8 | Les listes confinées des modules de transport sous ARCH-0165 | idem | archive `2026-11-11-declare-the-decision-record-of-every-stated-table-of-facts` | `ProductionClassListsArchitectureTest#everyListIsNamedByTheAcceptedDecisionRecordItDeclares` (dépôt réel) |
 | R8 | L'ADR d'une table est archivé | idem | idem | `#aTableOfFactsDeclaringARecordByReferenceIsRefusedByNameAndRecordUnlessTheAcceptedRecordNamesIt` (ADR sous `archive/` du registre temporaire) |
-| R9 | Une table nommée par un ADR et déclarée sans lui | idem | idem | `ProductionClassListsArchitectureTest#everyTableOfFactsAnAcceptedRecordNamesDeclaresThatRecord` (dépôt réel ; violation plantée : déclaration de `MAIN_USERS` retirée, refus qui nomme ARCH-0115, puis rétablie) |
+| R9 | Une table nommée par un ADR et déclarée sans lui | idem | idem | `ProductionClassListsArchitectureTest#everyTableOfFactsAnAcceptedRecordNamesDeclaresThatRecord` (dépôt réel ; violation plantée : déclaration d'une table retirée, refus qui nomme son ADR, puis rétablie) |
 | R9 | Une table nommée par deux ADR / un ADR qui cite la classe de test sans le champ / un ADR retiré qui nomme encore une table | idem | idem | `#anAcceptedRecordNamingATableItDoesNotDeclareIsRefusedAndSoAreTwoRecordsNamingOneTable` (registre temporaire) |
 | R5 | A class is moved and nothing else changes | — | idem | [`ProductionSourcesTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProductionSourcesTest.java)`#aClassIsFoundWhateverPackageOfItsModuleItResidesIn` et `#theRealTreeResolvesAClassInASubPackageOfItsModule` ; gates à chemin littéral : voir Écarts |
 | R5 | Two classes of one module share a simple name | — | idem | `ProductionSourcesTest#aClassDeclaredTwiceIsRefusedWithBothFiles` |

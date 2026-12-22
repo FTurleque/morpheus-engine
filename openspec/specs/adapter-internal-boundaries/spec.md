@@ -218,10 +218,10 @@ l'ADR et la table sinon. Une mention du seul nom de la classe de test n'est pas 
 
 #### Scenario: Une table nommée par un ADR et déclarée sans lui
 
-- **GIVEN** `ARCH-0115`, qui nomme `StaticOperationalRuntimeUsersArchitectureTest.MAIN_USERS`, et cette table déclarée
-  sans ADR
+- **GIVEN** `ARCH-0162`, qui nomme `SqliteConnectionScopeUseArchitectureTest.ONE_STORE_PER_OPERATION`, et cette table
+  déclarée sans ADR
 - **WHEN** la suite d'architecture s'exécute
-- **THEN** elle échoue et nomme `ARCH-0115` et `StaticOperationalRuntimeUsersArchitectureTest.MAIN_USERS`
+- **THEN** elle échoue et nomme `ARCH-0162` et `SqliteConnectionScopeUseArchitectureTest.ONE_STORE_PER_OPERATION`
 
 #### Scenario: Une table nommée par deux ADR
 

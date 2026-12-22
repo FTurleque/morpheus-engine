@@ -134,6 +134,8 @@ l'ordre des tests.
   `noMainClassStartsToReadTheStaticRuntime` (liste `MAIN_USERS`), `noTestReadsTheStaticRuntime`,
   `onlyAnEntryPointTakesTheRuntimeOfTheProcessAsAValue`, `noTestReadsProcessWideCountersOfTheConnectionScope`,
   `theConnectionScopeKeepsNoCounterOfTheProcess`.
+- `ProductionClassListsArchitectureTest` : `MAIN_USERS` est un compteur de dette, dont la taille égale sa clé de
+  `config/debt-counter-ratchets.properties`.
 - `SqliteConnectionScopeUseArchitectureTest` : un store n'est construit que dans `SqliteOperationRuntime` ou une classe
   nommée, portée ouverte d'abord.
 - `JvmMutatingTestsAreIsolatedArchitectureTest` : un test qui change la locale, le fuseau, une propriété système, un
