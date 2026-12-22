@@ -25,6 +25,7 @@ import java.nio.file.attribute.UserPrincipal;
 import java.nio.file.attribute.UserPrincipalNotFoundException;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -263,6 +264,44 @@ class LocalWritePermissionHardenerTest {
                 .lookupPrincipalByName(System.getProperty("user.name"));
         assertEquals(List.of(account), atCreation.get().stream().map(AclEntry::principal).toList(),
                 "the only account the file names at its creation is the one that runs MORPHEUS");
+    }
+
+    /**
+     * An elevated Windows process creates files the Administrators group owns, a group that is disabled for the other
+     * processes of the same account. A file whose owner is not the account that runs MORPHEUS is played here by a
+     * runtime account that is a group this process belongs to, so that no elevation is needed.
+     */
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
+    void aPrivateFileStaysOpenToTheRuntimeAccountWhenAnotherTrustedPrincipalOwnsIt() throws Exception {
+        UserPrincipal owner = Files.getOwner(Files.createFile(tempDir.resolve("control")));
+        GroupPrincipal runtime = broadGroupPrincipal();
+        assumeTrue(runtime != null, "no broad group could be resolved from its well-known SID");
+        LocalWritePermissionHardener hardener = new LocalWritePermissionHardener(
+                LocalWritePermissionHardener.DirectoryCreationObserver.NONE,
+                LocalWritePermissionHardener.FileCreationObserver.NONE,
+                trustedOnTheWayTo(tempDir, owner),
+                runtime);
+        Path file = tempDir.resolve("secret");
+
+        assertEquals(LocalWritePermissionHardener.Result.HARDENED, hardener.createPrivateFile(file));
+
+        assertEquals(owner, Files.getOwner(file, LinkOption.NOFOLLOW_LINKS));
+        assertEquals(List.of(runtime), Files.getFileAttributeView(
+                        file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS).getAcl().stream()
+                .map(AclEntry::principal).toList(), "the clients of the account open the file, elevated or not");
+        assertEquals(LocalWritePermissionHardener.Result.WRITE_PROTECTED, hardener.requireWriteProtectedFile(file));
+    }
+
+    /** Every principal the directory and its ancestors name: their protection is not the subject of the test. */
+    private static Set<UserPrincipal> trustedOnTheWayTo(Path directory, UserPrincipal owner) throws IOException {
+        Set<UserPrincipal> trusted = new HashSet<>(Set.of(owner));
+        for (Path current = directory.toAbsolutePath(); current != null; current = current.getParent()) {
+            trusted.add(Files.getOwner(current, LinkOption.NOFOLLOW_LINKS));
+            Files.getFileAttributeView(current, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS)
+                    .getAcl().forEach(entry -> trusted.add(entry.principal()));
+        }
+        return trusted;
     }
 
     private static boolean grantsAnythingTo(UserPrincipal principal, Path file) throws IOException {

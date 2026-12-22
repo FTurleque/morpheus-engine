@@ -32,11 +32,23 @@ que l'opérateur en lit.
   en-tête `X-Morpheus-Local-Capability`, refus `401 LOCAL_CAPABILITY_REQUIRED`), publie son fichier par
   `LocalApiCapabilityFile` (répertoire vérifié, fichier créé vide et privé, vérifié par `requireWriteProtectedFile`,
   puis rempli) et enveloppe le serveur par `CapabilityProtectedHttpServer`, sous `LoopbackRequestProtectedHttpServer`. Le
-  fichier est retiré à l'arrêt et si le démarrage échoue après sa publication (`StartupOwnership`).
+  fichier est retiré à l'arrêt et si le démarrage échoue après sa publication (`StartupOwnership`), seulement s'il porte
+  encore le jeton de ce serveur.
+- `[DÉCISION]` Deux serveurs peuvent partager un répertoire de données (le bail de la base est partagé) : le dernier
+  démarré remplace le fichier, et l'arrêt de l'autre ne le retire pas. Les clients du premier n'ont alors plus de fichier
+  à lire ; un répertoire de données par serveur l'évite.
 - `[DÉCISION]` `LocalWritePermissionHardener.createPrivateFile` donne au fichier ses droits définitifs dans l'appel qui
   le crée : `rw-------` sous POSIX, une ACL qui ne nomme que le compte d'exécution sous Windows. Il relit ces droits et
   refuse le fichier s'ils sont plus larges : un système de fichiers peut les accepter sans les appliquer. Ils se contrôlent
   à l'ouverture : un fichier restreint après sa création laisserait lire le jeton par un descripteur ouvert avant.
+- `[DÉCISION]` Sous Windows, l'accès reste au compte d'exécution même quand un autre principal de confiance possède le
+  fichier : un processus élevé crée des fichiers que possède le groupe Administrators, inactif pour les clients non
+  élevés du même compte. `hardenFile`, qui sert aussi à la base, donne toujours l'accès au propriétaire.
+- `[DÉCISION]` Le compte d'exécution est cherché sous Windows par son nom qualifié (`USERDOMAIN\user.name`), puis par son
+  nom seul si aucun compte ne répond : un nom seul désigne d'abord un compte local homonyme. Le même compte décide de la
+  confiance envers le propriétaire de la base. `ProcessHandle`, qui rend aussi le nom qualifié, est refusé à
+  l'application (ADR-0150). Un compte résolu par erreur n'obtient pas le jeton : le serveur ne peut plus écrire dans son
+  propre fichier, et ne démarre pas.
 - `[DÉCISION]` Un répertoire de données que d'autres comptes peuvent parcourir est accepté, s'ils ne peuvent pas y
   écrire : ils voient que le fichier existe, sans pouvoir l'ouvrir.
 - `[DÉCISION]` `GET health` et `GET readiness` seuls répondent sans capacité : le chemin brut est lu par
@@ -112,6 +124,9 @@ Aucun état du fichier n'admet l'ouverture par un autre compte (R3).
 | R3 | Un répertoire de données existant que les autres comptes peuvent traverser | second diagramme | tâches 1.2, 2.1 | [`LocalWritePermissionHardenerTest`](../../../morpheus-application/src/test/java/com/morpheus/application/files/LocalWritePermissionHardenerTest.java)`#createsAPrivateFileWithItsFinalPosixPermissionsInADirectoryOthersCanTraverse` (Linux, macOS) |
 | R3 | Un répertoire de données Windows dont les droits hérités ouvrent la lecture | second diagramme | tâches 1.3, 2.1 | même classe : `#createsAPrivateFileThatInheritsNoReadRightFromItsDirectory` (Windows) |
 | R3 | Le fichier ne peut pas être créé privé | second diagramme | tâche 2.2 | `LocalWritePermissionHardenerTest#refusesAPrivateFileThatComesOutReadableByOtherAccounts`, `MorpheusLocalApiCapabilityIntegrationTest#aServerRefusedForItsDataDirectoryLeavesNoCapabilityFileBehind` (Linux, macOS) |
+| R2 | (arrêt d'un serveur qui partage son répertoire de données) | comportement détaillé | — | même classe : `#stoppingAServerLeavesTheCapabilityOfTheOneThatReplacedItsFile` |
+| R2 | (serveur élevé, client non élevé du même compte) | comportement détaillé | — | `LocalWritePermissionHardenerTest#aPrivateFileStaysOpenToTheRuntimeAccountWhenAnotherTrustedPrincipalOwnsIt` (Windows) |
+| R3 | (compte de domaine et compte local de même nom) | comportement détaillé | — | [`LocalWritePermissionPrincipalIdentityTest`](../../../morpheus-application/src/test/java/com/morpheus/application/files/LocalWritePermissionPrincipalIdentityTest.java)`#theRuntimeAccountOfADomainIsNotTheLocalAccountOfTheSameName` |
 
 ## Sources
 

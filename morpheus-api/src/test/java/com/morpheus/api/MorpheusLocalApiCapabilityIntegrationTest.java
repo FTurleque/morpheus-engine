@@ -110,6 +110,24 @@ class MorpheusLocalApiCapabilityIntegrationTest {
     }
 
     @Test
+    void stoppingAServerLeavesTheCapabilityOfTheOneThatReplacedItsFile() throws Exception {
+        Path capabilityFile = tempDirectory.resolve("data").resolve(CAPABILITY_FILE_NAME);
+
+        MorpheusHttpServer first = start(capabilityFile);
+        try (MorpheusHttpServer second = start(capabilityFile)) {
+            String current = token(capabilityFile);
+            first.close();
+
+            assertTrue(Files.exists(capabilityFile), "the file holds the capability of the server still running");
+            assertEquals(current, token(capabilityFile));
+            assertEquals(200, send(second, "GET", "/version", null, current).statusCode());
+        } finally {
+            first.close();
+        }
+        assertFalse(Files.exists(capabilityFile), "the last server retires its own capability");
+    }
+
+    @Test
     void aServerThatCannotPublishItsCapabilityDoesNotStart() throws Exception {
         Path notADirectory = tempDirectory.resolve("occupied");
         Files.writeString(notADirectory, "a file where the data directory should be", StandardCharsets.UTF_8);

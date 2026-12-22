@@ -67,7 +67,7 @@ public final class LocalWritePermissionHardener {
                 resolveCurrentRuntimePrincipal());
     }
 
-    private LocalWritePermissionHardener(
+    LocalWritePermissionHardener(
             DirectoryCreationObserver creationObserver,
             FileCreationObserver fileCreationObserver,
             Set<UserPrincipal> trustedAclPrincipals,
@@ -88,7 +88,7 @@ public final class LocalWritePermissionHardener {
                 return Result.PREEXISTING_PRESERVED;
             }
             for (Path path : created) {
-                requireHardened(path, true);
+                requireHardened(path, true, Files.getOwner(path, LinkOption.NOFOLLOW_LINKS));
             }
             requireWriteProtectedDirectory(normalized);
             return Result.HARDENED;
@@ -102,6 +102,10 @@ public final class LocalWritePermissionHardener {
      * file is opened: a descriptor obtained before a later restriction would read whatever is written afterwards. An
      * existing file is refused, and so is a location where the file does not come out private: a file system may accept
      * the permissions and ignore them.
+     *
+     * <p>On an ACL file system the access stays with the account that runs MORPHEUS, whoever owns the file: an elevated
+     * Windows process creates files the Administrators group owns, and the other processes of the same account cannot
+     * use that group. An access given to an account resolved by mistake would shut this process out of its own file.</p>
      */
     public Result createPrivateFile(Path file) {
         Objects.requireNonNull(file, "file");
@@ -110,7 +114,7 @@ public final class LocalWritePermissionHardener {
             Files.createFile(normalized, ownerOnlyFileAttribute(supportsPosix(normalized), runtimePrincipal));
             fileCreationObserver.afterCreate(normalized);
             requirePrivateFile(normalized);
-            return hardenFile(normalized);
+            return hardenExistingFile(normalized, runtimePrincipal);
         } catch (IOException | UnsupportedOperationException exception) {
             throw new LocalWritePermissionException("Cannot create a private local file", exception);
         }
@@ -161,23 +165,27 @@ public final class LocalWritePermissionHardener {
         }
         Path normalized = file.toAbsolutePath().normalize();
         try {
-            rejectSymbolicLink(normalized);
-            if (!Files.isRegularFile(normalized, LinkOption.NOFOLLOW_LINKS)) {
-                throw new LocalWritePermissionException("Refusing to harden a non-regular file");
-            }
-            requireTrustedSensitiveOwner(normalized, Files.getOwner(normalized, LinkOption.NOFOLLOW_LINKS));
-            requireHardened(normalized, false);
-            Path parent = normalized.getParent();
-            if (parent != null) {
-                // A POSIX sticky parent (for example /tmp) protects an owner-controlled file entry from
-                // cross-user replacement. This exception is deliberately file-only: a sensitive directory itself
-                // still cannot rely on sticky semantics because arbitrary entries could be created inside it.
-                requireWriteProtectedDirectory(parent, true);
-            }
-            return Result.HARDENED;
+            return hardenExistingFile(normalized, Files.getOwner(normalized, LinkOption.NOFOLLOW_LINKS));
         } catch (IOException exception) {
             throw new LocalWritePermissionException("Cannot harden local file permissions", exception);
         }
+    }
+
+    private Result hardenExistingFile(Path file, UserPrincipal aclHolder) throws IOException {
+        rejectSymbolicLink(file);
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new LocalWritePermissionException("Refusing to harden a non-regular file");
+        }
+        requireTrustedSensitiveOwner(file, Files.getOwner(file, LinkOption.NOFOLLOW_LINKS));
+        requireHardened(file, false, aclHolder);
+        Path parent = file.getParent();
+        if (parent != null) {
+            // A POSIX sticky parent (for example /tmp) protects an owner-controlled file entry from
+            // cross-user replacement. This exception is deliberately file-only: a sensitive directory itself
+            // still cannot rely on sticky semantics because arbitrary entries could be created inside it.
+            requireWriteProtectedDirectory(parent, true);
+        }
+        return Result.HARDENED;
     }
 
     /**
@@ -314,19 +322,19 @@ public final class LocalWritePermissionHardener {
         return List.copyOf(createdOrRaced);
     }
 
-    private void requireHardened(Path path, boolean directory) throws IOException {
-        if (!harden(path, directory)) {
+    private void requireHardened(Path path, boolean directory, UserPrincipal aclHolder) throws IOException {
+        if (!harden(path, directory, aclHolder)) {
             throw new LocalWritePermissionException(
                     "Sensitive local storage requires POSIX or ACL permission controls: " + path);
         }
     }
 
-    private boolean harden(Path path, boolean directory) throws IOException {
+    private boolean harden(Path path, boolean directory, UserPrincipal aclHolder) throws IOException {
         if (supportsPosix(path)) {
             Files.setPosixFilePermissions(path, directory ? OWNER_DIRECTORY : OWNER_FILE);
             return true;
         }
-        return hardenAcl(path, directory);
+        return hardenAcl(path, directory, aclHolder);
     }
 
     private boolean supportsPosix(Path path) {
@@ -440,7 +448,11 @@ public final class LocalWritePermissionHardener {
     private static Set<UserPrincipal> resolveTrustedWindowsPrincipals() {
         return resolveTrustedWindowsPrincipals(
                 FileSystems.getDefault().getUserPrincipalLookupService(),
-                System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win"));
+                runningOnWindows());
+    }
+
+    private static boolean runningOnWindows() {
+        return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
     }
 
     /** Resolves trusted ACL identities through the platform lookup service; unresolved aliases remain untrusted. */
@@ -474,21 +486,36 @@ public final class LocalWritePermissionHardener {
     }
 
     private static UserPrincipal resolveCurrentRuntimePrincipal() {
-        String runtimeUser = System.getProperty("user.name", "").trim();
-        if (runtimeUser.isEmpty()) return null;
-        try {
-            return FileSystems.getDefault().getUserPrincipalLookupService().lookupPrincipalByName(runtimeUser);
-        } catch (IOException | UnsupportedOperationException ignored) {
-            return null;
-        }
+        return resolveRuntimePrincipal(
+                FileSystems.getDefault().getUserPrincipalLookupService(),
+                System.getProperty("user.name", "").trim(),
+                runningOnWindows() ? Objects.requireNonNullElse(System.getenv("USERDOMAIN"), "").trim() : "");
     }
 
-    private boolean hardenAcl(Path path, boolean directory) throws IOException {
+    /**
+     * Windows looks a bare name up among the local accounts before the domain, so it can designate another account of
+     * the same name: the qualified name is asked first. The bare name remains for a session whose announced domain
+     * qualifies no account, such as the workgroup.
+     */
+    static UserPrincipal resolveRuntimePrincipal(UserPrincipalLookupService lookup, String user, String domain) {
+        if (user.isEmpty()) return null;
+        List<String> names = domain.isEmpty() ? List.of(user) : List.of(domain + "\\" + user, user);
+        for (String name : names) {
+            try {
+                return lookup.lookupPrincipalByName(name);
+            } catch (IOException | UnsupportedOperationException ignored) {
+                // The next name is asked; an account that no name designates is not trusted.
+            }
+        }
+        return null;
+    }
+
+    private boolean hardenAcl(Path path, boolean directory, UserPrincipal aclHolder) throws IOException {
         AclFileAttributeView view = Files.getFileAttributeView(path, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         if (view == null) {
             return false;
         }
-        view.setAcl(ownerOnlyAcl(Files.getOwner(path, LinkOption.NOFOLLOW_LINKS), directory));
+        view.setAcl(ownerOnlyAcl(aclHolder, directory));
         return true;
     }
 

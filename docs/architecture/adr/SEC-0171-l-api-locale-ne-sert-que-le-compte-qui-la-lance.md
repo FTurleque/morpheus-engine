@@ -52,8 +52,8 @@ autres comptes sans secret durable.
    `X-Morpheus-Local-Capability`, comparé en temps constant. Une requête sans elle reçoit
    `401 LOCAL_CAPABILITY_REQUIRED` avant tout routage : rien n'est servi, la base ne change pas.
 3. **Fichier** : la capacité (32 octets aléatoires) est écrite à chaque démarrage dans `local-api-capability`, dans le
-   répertoire de données ; le fichier est créé vide avec un accès réservé à son propriétaire dès sa création, vérifié,
-   puis seulement rempli ; il est retiré à l'arrêt.
+   répertoire de données ; le fichier est créé vide avec un accès réservé au compte qui exécute `morpheus api` dès sa
+   création, vérifié, puis seulement rempli ; le serveur qui l'a écrit le retire à son arrêt.
 4. **Échec fermé** : si le fichier ne peut être écrit ou durci, le serveur ne démarre pas.
 5. **Mécanisme** : `CapabilityProtectedHttpServer` et `MorpheusInternalCapability` sont réutilisés, avec un en-tête et
    un code de refus propres, distincts de `INTERNAL_AUTH_REQUIRED`. Le mode distant garde son saut loopback privé.
