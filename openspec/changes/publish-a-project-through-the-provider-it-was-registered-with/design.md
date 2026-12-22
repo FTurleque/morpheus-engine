@@ -23,7 +23,8 @@ Motivation : voir proposal.md, section Why. État vérifié sur `1a539c22` :
   le contenu lu ; `putProject` refuse une entrée différente de celle stockée (`project identity collision`).
 - [EXISTANT VÉRIFIÉ] `SpecificationProviderRegistry` (`com.morpheus.application.provider`) existe et ne tient que des
   `SpecificationProvider` ; `ProviderSelectionPolicy` choisit, à égalité, le premier identifiant dans l'ordre
-  lexicographique avec un avertissement `MULTIPLE_PROVIDER_MATCHES` — `markdown` avant `openspec`.
+  lexicographique avec un avertissement `MULTIPLE_PROVIDER_MATCHES` — `markdown` avant `openspec`. Cette politique,
+  sans appelant de production, est retirée depuis par ADR-0191.
 - [EXISTANT VÉRIFIÉ] Seul `OpenSpecSpecificationProvider` déclare ses répertoires sources (`SOURCE_DIRECTORIES`) ;
   `StructuredMarkdownSpecificationProvider` lit `SOURCE_FILE` (`morpheus/specification.md`) et ne déclare pas de
   répertoire. `LocalSourceInventoryScanner` analyse tout le workspace quand la liste est vide.

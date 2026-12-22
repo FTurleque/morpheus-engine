@@ -109,7 +109,7 @@ La lecture rend un statut par catégorie demandée : ce qui manque se voit toujo
    `com.morpheus.api..` n'appelle jamais `local`.
 9. Les conventions OpenSpec (`docs/developer/OPENSPEC_PROVIDER.md`) appliquent cette décision.
 
-Périmètre : tout lecteur, plugins compris, et `sync`. Hors périmètre : le choix du provider (ADR-0011).
+Périmètre : tout lecteur, plugins compris, et `sync`. Hors périmètre : le choix du provider (ADR-0178).
 
 ## Do's and Don'ts
 
@@ -213,7 +213,7 @@ Dans les modules :
 - Vues arc42 : [section 5, providers](../arc42/05-vue-blocs.md), [section 6, synchronisation](../arc42/06-vue-execution.md).
 - Étude ou PR : [VALIDATION_M2](../../project/validation/VALIDATION_M2.md) ;
   [règles de lecture OpenSpec](../../developer/OPENSPEC_PROVIDER.md) ; [SDK des providers](../../developer/PROVIDER_SDK.md) ;
-  [OpenAPI](../../developer/reference/openapi/morpheus-v1.yaml) ; [ADR-0011](BE-0011-provider-capability-negotiation.md),
+  [OpenAPI](../../developer/reference/openapi/morpheus-v1.yaml) ; [ADR-0191](BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md),
   sonde ; [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md), critères d'acceptation ;
   [ADR-0121](ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md), modèle normalisé ; ADR-0169, OpenSpec ;
   ADR-0173, plugins ; ADR-0178, domaine de MORPHEUS ; ADR-0186, contrat de la CLI.

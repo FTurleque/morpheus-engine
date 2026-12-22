@@ -60,7 +60,7 @@ Lecture, analyse, qualité, synchronisation et plateformes métier.
 
 | Décision | ADR |
 |---|---|
-| Sélectionner les providers par capacités et non par type de source uniquement | [ADR-0011](../adr/BE-0011-provider-capability-negotiation.md) |
+| Déclarer les capacités d'un provider à la sonde, sans en faire un critère de choix | [ADR-0191](../adr/BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md) |
 | La racine d'un workspace est le chemin fourni par l'appelant, sans découverte | [ADR-0174](../adr/BE-0174-la-racine-d-un-workspace-est-le-chemin-fourni-par-l-appelant.md) |
 | Références externes : persistées par snapshot, résolues sur demande, observées sans mutation | [ADR-0142](../adr/DATA-0142-references-externes.md) |
 | Contrat de lecture provider unifié et résultats partiels explicites | [ADR-0028](../adr/BE-0028-unified-provider-read-contract.md) |

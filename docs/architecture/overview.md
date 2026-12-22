@@ -129,6 +129,10 @@ Elle ne doit contenir aucune logique OpenSpec en dehors des adaptateurs/provider
 
 ## 5. `SpecificationProviderRegistry`
 
+> **Pratique en vigueur.** Le registre sonde les providers et ne choisit pas : un projet garde le provider avec lequel il est
+> enregistré ([ADR-0178](adr/ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md)),
+> et ses capacités ne servent pas à le départager ([ADR-0191](adr/BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md)).
+
 Le registre connaît les providers disponibles et organise leur sélection.
 
 Il manipule conceptuellement :

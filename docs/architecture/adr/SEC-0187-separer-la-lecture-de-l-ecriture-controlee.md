@@ -39,7 +39,7 @@ Les snapshots publiés sont immuables (ADR-0143) : un état de cycle de vie qui 
 
 ### Capacités
 
-Toutes sont des valeurs de `com.morpheus.domain.provider.ProviderCapability` ; leur négociation relève d'ADR-0011.
+Toutes sont des valeurs de `com.morpheus.domain.provider.ProviderCapability` ; leur déclaration relève d'ADR-0191.
 
 - Socle de lecture : `DISCOVER_PROJECT`, `READ_CURRENT_SPECIFICATIONS`, `READ_CHANGES`, `READ_REQUIREMENTS`,
   `READ_CONSTRAINTS`, `READ_SCENARIOS`, `READ_DESIGN_DECISIONS`, `READ_ACCEPTANCE_CRITERIA`,
@@ -157,7 +157,7 @@ demanderait de revoir les droits de chaque provider et de chaque agent.
   [§6.5, mutation lifecycle contrôlée](../arc42/06-vue-execution.md).
 - Étude ou PR : [validation M0](../../project/validation/VALIDATION_M0.md),
   [validation M17](../../project/validation/VALIDATION_M17.md).
-- Décisions liées : [ADR-0011](BE-0011-provider-capability-negotiation.md) (négociation des capacités),
+- Décisions liées : [ADR-0191](BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md) (capacités déclarées à la sonde),
   [ADR-0082](DATA-0082-explicit-constraint-semantics-and-blocking-policy.md) (contraintes),
   [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) (transitions),
   [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) (snapshots immuables).

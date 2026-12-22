@@ -55,7 +55,7 @@ MORPHEUS : `(openspec, requirement, X) != (synthetic-json, requirement, X)`.
 
 Le catalogue des providers publiables associe à chaque identifiant son provider, son lecteur, ses répertoires sources
 (constante du module du provider) et sa priorité, celle de `composition sync` (OpenSpec 100, Structured Markdown 50).
-L'enregistrement n'emploie pas `ProviderSelectionPolicy`, qui choisit sans le dire à égalité.
+Les capacités d'un provider n'entrent pas dans ce choix (ADR-0191).
 
 ### Le provider de vérification
 
@@ -179,7 +179,7 @@ rendrait impubliables par leur lecteur les projets enregistrés avec un autre pr
 - [ADR-0162](ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md) — racines de composition nommées.
 - [ADR-0182](DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) — persistance derrière `SpecificationKnowledgeStore`.
 - [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité de domaine scopée par provider.
-- [ADR-0011](BE-0011-provider-capability-negotiation.md) — négociation des capacités.
+- [ADR-0191](BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md) — capacités déclarées à la sonde.
 - [ADR-0028](BE-0028-unified-provider-read-contract.md) — contrat de lecture unifié.
 - [ADR-0187](SEC-0187-separer-la-lecture-de-l-ecriture-controlee.md) — capacité d'écriture distincte.
 - Remplace : [ADR-0135](../../project/history/adr/ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) · Remplacé par : —

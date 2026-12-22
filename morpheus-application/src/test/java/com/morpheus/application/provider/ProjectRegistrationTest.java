@@ -62,6 +62,18 @@ class ProjectRegistrationTest {
     }
 
     @Test
+    void theHighestPriorityDecidesNotTheCapabilitiesAProviderDeclares() {
+        ProjectRegistration registration = registration(
+                FixedPublishableProvider.writer("more-capable").publishedAt(50),
+                FixedPublishableProvider.supporting("higher-priority").publishedAt(100));
+
+        ProjectRegistration.Registered registered = registration.register(WORKSPACE);
+
+        assertEquals(new ProviderId("higher-priority"), registered.project().providerId());
+        assertEquals(List.of(new ProviderId("more-capable")), registered.otherProviders());
+    }
+
+    @Test
     void aWorkspaceNoProviderSupportsIsRefusedUnderItsCodeAndNothingIsPersisted() {
         ProjectRegistration registration = registration(
                 FixedPublishableProvider.unsupported("openspec").publishedAt(100));

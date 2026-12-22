@@ -12,16 +12,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/** Registry of available specification providers. No normalization logic belongs here. */
+/** Probes the available specification providers. It neither selects one nor normalizes what it reads. */
 public final class SpecificationProviderRegistry {
     private final List<SpecificationProvider> providers;
-    private final ProviderSelectionPolicy selectionPolicy;
 
-    public SpecificationProviderRegistry(
-            Collection<? extends SpecificationProvider> providers,
-            ProviderSelectionPolicy selectionPolicy) {
+    public SpecificationProviderRegistry(Collection<? extends SpecificationProvider> providers) {
         Objects.requireNonNull(providers, "providers");
-        this.selectionPolicy = Objects.requireNonNull(selectionPolicy, "selectionPolicy");
 
         List<SpecificationProvider> sorted = new ArrayList<>(providers);
         sorted.sort(Comparator.comparing(SpecificationProvider::id));
@@ -32,10 +28,6 @@ public final class SpecificationProviderRegistry {
     public List<ProviderProbeResult> probeAll(Path workspaceRoot) {
         Objects.requireNonNull(workspaceRoot, "workspaceRoot");
         return providers.stream().map(provider -> provider.probe(workspaceRoot)).toList();
-    }
-
-    public ProviderSelectionResult select(Path workspaceRoot, ProviderSelectionRequest request) {
-        return selectionPolicy.select(probeAll(workspaceRoot), request);
     }
 
     private void rejectDuplicateIds(List<SpecificationProvider> providers) {
