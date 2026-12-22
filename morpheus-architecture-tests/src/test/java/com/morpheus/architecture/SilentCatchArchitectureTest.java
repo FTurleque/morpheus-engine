@@ -64,8 +64,8 @@ class SilentCatchArchitectureTest {
             Map.entry("SqliteServerMaintenance.java#IOException", new Explained(1,
                     "closing the lease channel when acquiring the server lease failed; that failure propagates")),
             Map.entry("LocalApiCapabilityFile.java#IOException", new Explained(1,
-                    "removing the capability file when publishing it failed or the server stops; the publishing "
-                            + "failure propagates, and the next start overwrites a file left behind")),
+                    "reading and removing the capability file when the server stops; its token opens nothing any more, "
+                            + "and the next start replaces a file left behind")),
             Map.entry("BoundedStdioServerTransportProvider.java#IOException", new Explained(1,
                     "closing standard input to unblock a read while the transport shuts down; nothing is lost")),
             Map.entry("PeerOperationDeadline.java#RuntimeException", new Explained(1,

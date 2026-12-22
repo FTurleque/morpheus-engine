@@ -52,8 +52,8 @@ autres comptes sans secret durable.
    `X-Morpheus-Local-Capability`, comparé en temps constant. Une requête sans elle reçoit
    `401 LOCAL_CAPABILITY_REQUIRED` avant tout routage : rien n'est servi, la base ne change pas.
 3. **Fichier** : la capacité (32 octets aléatoires) est écrite à chaque démarrage dans `local-api-capability`, dans le
-   répertoire de données ; le fichier est créé vide, durci au seul propriétaire, vérifié, puis seulement rempli ; il
-   est retiré à l'arrêt.
+   répertoire de données ; le fichier est créé vide avec un accès réservé au compte qui exécute `morpheus api` dès sa
+   création, vérifié, puis seulement rempli ; le serveur qui l'a écrit le retire à son arrêt.
 4. **Échec fermé** : si le fichier ne peut être écrit ou durci, le serveur ne démarre pas.
 5. **Mécanisme** : `CapabilityProtectedHttpServer` et `MorpheusInternalCapability` sont réutilisés, avec un en-tête et
    un code de refus propres, distincts de `INTERNAL_AUTH_REQUIRED`. Le mode distant garde son saut loopback privé.
@@ -72,6 +72,8 @@ distant (ADR-0094).
 ### Don't
 
 - Ne pas démarrer le serveur local sans capacité depuis `morpheus api`.
+- Ne pas créer le fichier avec des droits plus larges pour le restreindre ensuite : un descripteur ouvert entre-temps
+  lit le jeton.
 - Ne pas écrire la capacité dans un journal, une métrique, un message d'erreur ou la ligne de commande.
 - Ne pas la réutiliser d'un démarrage à l'autre ni la persister ailleurs que dans ce fichier.
 - Ne pas exempter d'autre route que `health` et `readiness`.
@@ -107,7 +109,10 @@ les comptes de l'hôte.
   sans effet, requête avec capacité servie, fichier privé et renouvelé, sondes seules ouvertes, démarrage refusé si le
   fichier ne peut être publié.
 - `LocalApiTrustBoundaryArchitectureTest` (`morpheus-architecture-tests`) : le lancement passe par la surcharge à
-  capacité (texte : c'est du câblage) et seul l'amorçage local crée la capacité et publie son fichier (bytecode).
+  capacité (texte : c'est du câblage), seul l'amorçage local crée la capacité et publie son fichier, et
+  `LocalApiCapabilityFile` ne crée pas le fichier lui-même (bytecode).
+- `LocalWritePermissionHardenerTest` (`morpheus-application`) : droits POSIX et ACL Windows lus à la création du
+  fichier ; chaque cas ne s'exécute que sur son système.
 - `ApiTechnologyBoundaryArchitectureTest` : `LocalApiCapabilityFile` est nommée pour l'accès fichier, avec sa raison.
 - `PublicHttpRouteConvergenceTest` : aucune route ajoutée ni retirée ; le refus est déclaré dans l'OpenAPI.
 

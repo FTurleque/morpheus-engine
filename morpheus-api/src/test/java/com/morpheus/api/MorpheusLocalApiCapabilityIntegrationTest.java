@@ -9,6 +9,8 @@ import com.morpheus.application.reference.ExternalIntegrationStatus;
 import com.morpheus.application.reference.ExternalIntegrationStatusProvider;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -25,6 +27,7 @@ import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -107,6 +110,24 @@ class MorpheusLocalApiCapabilityIntegrationTest {
     }
 
     @Test
+    void stoppingAServerLeavesTheCapabilityOfTheOneThatReplacedItsFile() throws Exception {
+        Path capabilityFile = tempDirectory.resolve("data").resolve(CAPABILITY_FILE_NAME);
+
+        MorpheusHttpServer first = start(capabilityFile);
+        try (MorpheusHttpServer second = start(capabilityFile)) {
+            String current = token(capabilityFile);
+            first.close();
+
+            assertTrue(Files.exists(capabilityFile), "the file holds the capability of the server still running");
+            assertEquals(current, token(capabilityFile));
+            assertEquals(200, send(second, "GET", "/version", null, current).statusCode());
+        } finally {
+            first.close();
+        }
+        assertFalse(Files.exists(capabilityFile), "the last server retires its own capability");
+    }
+
+    @Test
     void aServerThatCannotPublishItsCapabilityDoesNotStart() throws Exception {
         Path notADirectory = tempDirectory.resolve("occupied");
         Files.writeString(notADirectory, "a file where the data directory should be", StandardCharsets.UTF_8);
@@ -114,6 +135,19 @@ class MorpheusLocalApiCapabilityIntegrationTest {
 
         IllegalStateException refused = assertThrows(IllegalStateException.class, () -> start(capabilityFile));
         assertEquals("local API capability file cannot be written with owner-only permissions", refused.getMessage());
+    }
+
+    @Test
+    @EnabledOnOs(value = {OS.LINUX, OS.MAC}, disabledReason = "the JDK exposes no POSIX permission view on Windows")
+    void aServerRefusedForItsDataDirectoryLeavesNoCapabilityFileBehind() throws Exception {
+        Path shared = Files.createDirectory(tempDirectory.resolve("shared"));
+        Path capabilityFile = Files.writeString(shared.resolve(CAPABILITY_FILE_NAME), "left by a killed server");
+        Files.setPosixFilePermissions(shared, PosixFilePermissions.fromString("rwxrwxr-x"));
+
+        IllegalStateException refused = assertThrows(IllegalStateException.class, () -> start(capabilityFile));
+
+        assertEquals("local API capability file cannot be written with owner-only permissions", refused.getMessage());
+        assertFalse(Files.exists(capabilityFile), "a server that does not start leaves no capability behind");
     }
 
     @Test
