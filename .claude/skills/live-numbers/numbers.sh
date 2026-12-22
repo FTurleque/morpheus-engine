@@ -32,7 +32,7 @@ done
 
 section "ADR  <- docs/architecture/adr/ (compte, jamais recopie)"
 adr_in_force() { ls docs/architecture/adr/*-[0-9][0-9][0-9][0-9]-*.md 2>/dev/null; }
-adr_archived() { ls docs/architecture/adr/archive/*.md 2>/dev/null | grep -v '/README\.md$'; }
+adr_archived() { ls docs/project/history/adr/*.md 2>/dev/null | grep -v '/README\.md$'; }
 adr_numbers() { { adr_in_force; adr_archived; } | sed -E 's:.*/::; s:^([A-Z]+-)?([0-9]{4})-.*:\2:'; }
 item "ADR en vigueur" "$(adr_in_force | wc -l | tr -d ' ')"
 item "ADR archivees" "$(adr_archived | wc -l | tr -d ' ')"

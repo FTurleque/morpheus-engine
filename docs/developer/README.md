@@ -226,6 +226,7 @@ Démarrer :
 - [Audit de code](CODE_AUDIT.md) · [SpotBugs](SPOTBUGS.md)
 - [Version produit](PRODUCT_VERSION.md)
 - [Production integrity](PRODUCTION_INTEGRITY.md)
+- [Budgets de qualité](QUALITY_BUDGETS.md) — échelles et seuils de couverture, crédit emprunté, budgets de performance : règles et raisons
 
 Architecture et décisions (dans `docs/architecture/`) :
 
@@ -245,6 +246,7 @@ Plateformes et surfaces :
 - [Portfolio Intelligence](PORTFOLIO_INTELLIGENCE.md)
 - [Query Platform](QUERY_PLATFORM.md)
 - [Policy Platform](POLICY_PLATFORM.md)
+- [Analyse d'un changement](CHANGE_ANALYSIS.md)
 - [Remote Server Platform](REMOTE_SERVER_PLATFORM.md)
 - [Assisted Reasoning](ASSISTED_REASONING.md)
 - [API](API.md)

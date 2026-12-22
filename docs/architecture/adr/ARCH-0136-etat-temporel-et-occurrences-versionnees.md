@@ -7,193 +7,157 @@ rules: false
 
 # L'état temporel est une donnée normalisée, portée par des occurrences versionnées
 
-- Statut : **Acceptée**
-- Date : 2026-10-24
-- Remplace : ADR-0006, ADR-0031
-
 ## Context
 
-Un moteur d'intelligence des spécifications doit éviter une ambiguïté critique : confondre ce que le système **doit
-déjà faire aujourd'hui** avec ce qu'un changement **propose qu'il fasse demain**. Cette confusion peut conduire un
-agent à traiter une fonctionnalité non encore validée comme existante, à ignorer qu'une exigence est en cours de
-remplacement, à produire du code contre une version future non approuvée, à mélanger plusieurs changements
-concurrents, ou à construire un contexte incohérent pour NEXUS ou JARVIS.
+Confondre ce que le système doit faire aujourd'hui avec ce qu'un changement propose pour demain conduit un agent à coder
+contre une version non approuvée, à tenir pour existante une fonctionnalité seulement proposée, ou à mélanger des
+changements concurrents. OpenSpec sépare specs courantes et deltas, mais MORPHEUS doit tenir cette distinction pour tout
+provider, alors que le contenu normalisé (ADR-0121) n'en dit rien.
 
-OpenSpec offre une séparation utile entre specs courantes et changements/deltas, mais MORPHEUS possède cette
-distinction indépendamment d'OpenSpec. Le contenu normalisé (ADR-0121) ne porte pas `CURRENT / PROPOSED /
-HISTORICAL`. MORPHEUS doit pourtant représenter plusieurs états d'une même identité logique sans modifier l'identité
-stable lorsqu'un contenu évolue, sans confondre version métier et snapshot technique, sans déduire la temporalité
-d'un chemin source, d'un dossier `archive`, d'un état de checkbox ou d'un lifecycle, et sans laisser un contenu
-`PROPOSED` fuiter dans une vue `CURRENT`.
-
-Le cas de référence est une exigence logique unique portée à trois valeurs à la fois, sans fusion ni choix arbitraire :
+Le cas de référence est une exigence portée à trois valeurs à la fois, sans fusion ni choix arbitraire :
 
 ```text
-CURRENT baseline
-  auth-session/session-expiration = 30 minutes
-
-PROPOSED change A
-  same logical requirement = 60 minutes
-
-PROPOSED change B
-  same logical requirement = 15 minutes
+same DomainIdentity : auth-session/session-expiration
+├── CURRENT              30 minutes   <- la vue courante
+├── PROPOSED (change A)  60 minutes
+└── PROPOSED (change B)  15 minutes
 ```
 
-Options écartées :
+### Critères de décision
 
-- **Fusionner immédiatement les changements dans une vue unique** : détruit la distinction temporelle essentielle.
-- **Déduire l'état uniquement du chemin du provider** comme modèle public : le provider peut utiliser ses chemins pour
-  déterminer l'état, mais le domaine stocke la sémantique normalisée.
-- **Ajouter directement `TemporalState` aux records normalisés** (`Specification`, `Requirement`, `Scenario`, etc.) :
-  cela couplerait normalisation structurelle et projection temporelle, obligerait les providers à produire une
-  temporalité qu'ils ne connaissent pas toujours, casserait la frontière du modèle normalisé (ADR-0121) et
-  dupliquerait les mêmes champs sur toutes les entités.
+1. Un contenu proposé n'apparaît jamais dans la vue courante. Ce critère prime.
+2. L'identité d'une exigence survit à l'évolution de son contenu.
+3. La temporalité ne dépend pas des conventions d'un provider.
 
-Les trois dimensions que la décision garde séparées, et les champs d'une occurrence versionnée
-(`com.morpheus.domain.version.EntityVersion`) :
+### Alternatives
+
+Toutes ont été étudiées à l'époque (ADR-0136).
+
+- **Fusionner les changements dans une vue unique** — détruit la distinction à préserver.
+- **Publier le chemin du provider comme état** — un provider peut lire ses chemins, mais le domaine garde la sémantique
+  normalisée.
+- **Ajouter `TemporalState` aux records normalisés** — couple structure et temporalité, impose aux providers une
+  information qu'ils n'ont pas toujours et répète les mêmes champs sur chaque entité.
+
+### Dimensions séparées
 
 | Dimension | Type | Valeurs |
 |---|---|---|
 | Position par rapport à l'état courant | `com.morpheus.domain.temporal.TemporalState` | `CURRENT`, `PROPOSED`, `HISTORICAL` |
 | Cycle de vie d'un changement | `com.morpheus.domain.change.lifecycle.ChangeLifecycleState` | celles d'ADR-0119 |
-| Qualité / résolution de l'information | `com.morpheus.domain.traceability.TraceabilityResolutionState` | `RESOLVED`, `PARTIALLY_RESOLVED`, `UNRESOLVED`, `HEURISTIC` |
+| Résolution de l'information | `com.morpheus.domain.traceability.TraceabilityResolutionState` | celles d'ADR-0118 |
 
-| Champ | Rôle |
-|---|---|
-| `EntityVersionId` | identité de l'occurrence |
-| `DomainIdentity` | identité logique stable |
-| `SpecificationVersionId` | version métier propriétaire |
-| `TemporalState` | état temporel explicite |
-| contenu | contenu normalisé |
+### Version métier et snapshot
 
-Une reconstruction technique peut produire un nouvel `EntityVersionId` en réutilisant explicitement la même version
-métier : une réingestion n'impose pas intrinsèquement une nouvelle version (ADR-0143). La politique de la publication
-complète officielle est un choix applicatif, non une identité entre `KnowledgeSnapshot` et `SpecificationVersion` ;
-d'autres orchestrations peuvent réutiliser explicitement une version.
-
-La vue d'un état est tenue par le port : `VersionedRequirementStore` filtre sur `temporal_state = 'CURRENT'` (SQL
-`LIST_CURRENT_SQL`, filtre du store mémoire), sans projection générique intermédiaire.
+Une réingestion peut créer un nouvel `EntityVersionId` en gardant la même version métier. La publication complète, elle,
+choisit de créer une version par tentative ; c'est une politique applicative, pas une égalité entre `KnowledgeSnapshot`
+et `SpecificationVersion`.
 
 ```text
-snapshot/reingestion A -> EntityVersionId A -> SpecificationVersionId V1
-snapshot/reingestion B -> EntityVersionId B -> SpecificationVersionId V1
+reingestion A -> EntityVersionId A -> SpecificationVersionId V1
+reingestion B -> EntityVersionId B -> SpecificationVersionId V1
 
 full publish attempt -> new SpecificationVersionId + unique project-local sequence
-FAILED candidate     -> version remains durable and consumes its sequence
-successful retry     -> allocates the next sequence
-predecessor          -> remains the previously ACTIVE published version
-
-same DomainIdentity
-├── CURRENT   30 minutes      <- la vue courante reste 30 minutes
-├── PROPOSED  60 minutes
-└── PROPOSED  15 minutes
+FAILED candidate     -> keeps its version and its sequence
+successful retry     -> takes the next sequence
 ```
 
 ## Decision
 
-1. **Séparation** : courant, proposé ou en cours, historique archivé ou supersédé sont normalisés à part,
-   jamais déduits d'un chemin, d'un dossier `archive`, d'une checkbox ou d'un lifecycle.
+**Statut : acceptée (2026-10-24).** Responsable : mainteneur du dépôt.
+
+La temporalité est portée par une occurrence qui enveloppe le contenu : une proposition ne peut ainsi pas polluer l'état
+courant.
+
+1. **Séparation** : courant, proposé, historique sont normalisés à part, jamais déduits d'un chemin, d'un dossier
+   `archive`, d'une checkbox ou d'un lifecycle.
 2. **Orthogonalité** : `TemporalState` (`CURRENT`, `PROPOSED`, `HISTORICAL` seuls) reste distinct de
-   `ChangeLifecycleState`, `KnowledgeSnapshotState`, `TraceabilityResolutionState` et de la vérification, sans
-   enum unique. Le statut externe du provider reste en provenance ; sans équivalence sûre : `UNKNOWN` ou
-   diagnostic.
-3. **Occurrence** : `EntityVersion<T>` enveloppe le contenu normalisé sans le modifier, avec `EntityVersionId`
-   (`!= DomainIdentity`), `SpecificationVersionId` et `TemporalState` ; aucun record normalisé ne porte
-   `TemporalState`. Une identité admet plusieurs occurrences.
-4. **Version métier** : `SpecificationVersion` (`ProjectSpecificationId`, `sequence` optionnelle > 0,
-   `providerVersion`, `sourceRevision`, `createdAt`, `predecessor` optionnel explicite, jamais elle-même) n'est pas un
-   `KnowledgeSnapshot` ; créer ou réutiliser une version relève d'une politique explicite.
-   `ProjectSnapshotImportService.publishFull()` (ADR-0144) crée par tentative une version à séquence locale unique,
-   gardée par un candidat `FAILED` (une reprise prend la suivante), de prédécesseur la version `ACTIVE` précédente.
+   `ChangeLifecycleState`, `KnowledgeSnapshotState`, `TraceabilityResolutionState` et de la vérification. Le statut
+   externe du provider reste en provenance ; sans équivalence sûre : `UNKNOWN` ou diagnostic.
+3. **Occurrence** : `EntityVersion<T>` enveloppe le contenu sans le modifier, avec `EntityVersionId`
+   (`!= DomainIdentity`), `SpecificationVersionId` et `TemporalState`. Une identité admet plusieurs occurrences.
+4. **Version métier** : `SpecificationVersion` (`ProjectSpecificationId`, `sequence` optionnelle > 0, `providerVersion`,
+   `sourceRevision`, `createdAt`, `predecessor` optionnel, jamais elle-même) n'est pas un `KnowledgeSnapshot` ; la créer
+   ou la réutiliser relève d'une politique explicite. `ProjectSnapshotImportService.publishFull()` (ADR-0144) en crée
+   une par tentative, à séquence locale unique gardée même `FAILED`, de prédécesseur la version `ACTIVE`.
 5. **Vue courante** : `VersionedRequirementStore.listCurrentRequirementVersions` et `currentRequirement` filtrent sur
-   `TemporalState == CURRENT` seul ; deux `CURRENT` d'une identité sont rejetés, plusieurs `PROPOSED` admis. `get_current_specification`
-   n'incorpore aucun delta actif ; `preview_specification_after(changeId)` se déclare simulation.
-6. **Concurrence** : des changements actifs ne sont ni supposés compatibles ni fusionnés ; chacun garde identité,
-   base, spécifications affectées, dépendances, conflits. Archives et éléments supersédés restent interrogeables.
+   `CURRENT` seul ; deux `CURRENT` d'une identité sont rejetés. `get_current_specification` n'incorpore aucun delta
+   actif ; `preview_specification_after(changeId)` se déclare simulation.
+6. **Concurrence** : des changements actifs ne sont ni supposés compatibles ni fusionnés ; chacun garde identité, base,
+   spécifications affectées, dépendances, conflits. Archives et éléments supersédés restent interrogeables.
+
+Périmètre : domaine, stores, publication. Hors périmètre : application des deltas (ADR-0176).
 
 ## Do's and Don'ts
 
 ### Do
 
-- Porter la position temporelle (courant, proposé, historique) comme une donnée normalisée du modèle, dans une
-  `EntityVersion` qui enveloppe le contenu normalisé.
-- Donner à chaque occurrence un `EntityVersionId` distinct de sa `DomainIdentity`.
-- Conserver séparément plusieurs propositions concurrentes pour la même identité logique.
-- Rejeter une projection qui porte deux occurrences `CURRENT` pour la même identité.
-- Rendre explicite le prédécesseur d'une `SpecificationVersion`.
-- Laisser à une politique explicite le choix de créer ou de réutiliser une `SpecificationVersionId`.
-- Marquer explicitement comme simulation ou projection toute vue qui applique un changement à l'état courant.
-- Conserver l'identité, la base de référence, les spécifications affectées et les dépendances de chaque changement
-  actif.
-- Garder interrogeables les changements archivés et les éléments supersédés.
-- Conserver le statut externe du provider dans la provenance et exposer `UNKNOWN` ou un diagnostic quand aucune
-  équivalence MORPHEUS n'est sûre.
+- Conserver séparément les propositions concurrentes d'une même identité.
+- Nommer explicitement le prédécesseur d'une `SpecificationVersion`.
+- Marquer comme simulation toute vue qui applique un changement à l'état courant.
 
 ### Don't
 
-- Ne pas ajouter `TemporalState` aux records du modèle normalisé.
-- Ne pas déduire l'état temporel d'un chemin, d'un dossier `archive`, d'une checkbox ou d'un lifecycle.
-- Ne pas inclure `PROPOSED` ou `HISTORICAL` dans `current()` ou `currentFor()`, ni un delta de changement actif dans
-  la vue de l'état courant.
-- Ne pas promouvoir implicitement une occurrence en `CURRENT` sur une autre propriété que son état temporel.
-- Ne pas fusionner silencieusement plusieurs changements actifs ni les supposer compatibles.
-- Ne pas mélanger position temporelle, cycle de vie et résolution dans une seule enum.
-- Ne pas confondre `SpecificationVersion` et `KnowledgeSnapshot`.
-- Ne pas déclarer une `SpecificationVersion` comme son propre prédécesseur.
-- Ne pas inventer une équivalence entre un statut provider et un état MORPHEUS.
+- Ne pas ajouter `TemporalState` à un record normalisé.
+- Ne pas inclure `PROPOSED`, `HISTORICAL` ou un delta actif dans une vue courante.
+- Ne pas promouvoir une occurrence en `CURRENT` sur une autre propriété que son état temporel.
+- Ne pas réunir position temporelle, cycle de vie et résolution dans une seule enum.
+- Ne pas inventer d'équivalence entre un statut de provider et un état MORPHEUS.
 
 ## Consequences
 
-### Positives
+### Positive
 
-- Contexte fiable pour les agents ; distinction claire entre vérité courante et intention future.
-- Les états concurrents d'une même exigence coexistent sans fusion ni choix arbitraire.
-- L'identité logique reste stable quand le contenu évolue.
-- Le modèle normalisé reste indépendant de la temporalité et des providers.
-- Version métier et snapshot technique restent deux notions distinctes.
-- Historique intelligible, meilleure analyse de changement et comparaison de versions, détection de conflits et
-  projections contrôlées possibles.
+- Un agent sait si un contenu est en vigueur ou seulement proposé.
+- Les versions se comparent et les conflits se détectent, à identité stable.
 
-### Négatives
+### Negative
 
-- Modèle plus complexe : une indirection supplémentaire (occurrence versionnée) entre l'identité logique et son
-  contenu.
-- Nécessité de gérer des versions, des règles d'archivage et des changements concurrents.
-- La politique de création de version doit être choisie explicitement par chaque orchestration.
-- Duplication logique possible de certaines exigences entre état courant et deltas.
+- Une indirection sépare l'identité logique de son contenu.
+- Une exigence peut être portée à la fois par l'état courant et par des deltas.
+- Chaque orchestration choisit sa politique de création de version.
 
-### Risques
+### Risks
 
-- **Divergence entre source et index** : mitigée par les snapshots, les empreintes et la synchronisation explicite.
-- **Changement archivé mais état courant non synchronisé** : mitigé par la validation de cohérence lors de l'ingestion
-  et par les diagnostics.
-- **Mapping imparfait des statuts provider** : mitigé en conservant le statut externe et en exposant `UNKNOWN` ou un
-  diagnostic plutôt qu'une équivalence inventée.
-- Lire la politique de la publication complète comme une propriété du modèle conduirait à confondre snapshot et
-  version métier ; la distinction capacité / politique ci-dessus le prévient.
+- Changement archivé alors que l'état courant n'est pas synchronisé : la validation de cohérence à l'ingestion et les
+  diagnostics le signalent.
+- Prendre la politique de la publication complète pour une propriété du modèle ferait confondre snapshot et version
+  métier.
+
+### Réversibilité
+
+Les occurrences et leur état sont persistés. Revenir à un contenu sans occurrence demande une migration du schéma et
+perd les propositions concurrentes et l'historique.
 
 ## Compliance and Enforcement
 
-- `morpheus-domain/src/test/java/com/morpheus/domain/version/TemporalVersioningTest.java` : trois états temporels
-  seulement, `EntityVersionId` distinct de la `DomainIdentity`, plusieurs occurrences par identité, `sequence`
-  positive, prédécesseur différent de la version.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/VersionedRequirementPersistenceTest.java` :
-  la requête courante ne lit que le snapshot actif et l'état temporel `CURRENT`, en mémoire et en SQLite, et la
-  séparation courant/proposé survit à la réouverture SQLite.
-- Constructeur compact de `SpecificationVersion` : rejets à la construction.
-- Revue : orthogonalité des dimensions, aucun record du modèle normalisé ne porte `TemporalState`, absence de fusion
-  silencieuse de changements concurrents, conservation du statut provider dans la provenance.
+### Automated Enforcement
+
+- `TemporalVersioningTest` (`morpheus-domain`) : trois états seulement, `EntityVersionId` distinct de la
+  `DomainIdentity`, plusieurs occurrences par identité, séquence positive, prédécesseur différent de la version.
+- `VersionedRequirementPersistenceTest` (`morpheus-architecture-tests`) : la requête courante ne lit que le snapshot
+  actif et l'état `CURRENT`, en mémoire et en SQLite, réouverture comprise.
+
+### Manual Enforcement
+
+- La revue vérifie la séparation des dimensions, l'absence de fusion silencieuse de changements concurrents et la
+  conservation du statut du provider dans la provenance.
+
+### Écarts constatés
+
+- 2026-12-22 : aucune surface ni aucune classe de production ne porte `preview_specification_after` ; la règle vaut pour
+  la première vue de ce type.
 
 ## References
 
-- [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité de domaine stable.
-- [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) — contenu métier par snapshot.
-- [ADR-0035](BE-0035-explicit-requirement-delta-application-and-promotion.md) — application et promotion explicites
-  des deltas.
-- [ADR-0138](ARCH-0138-analyse-de-changement-derivee-et-bornee.md) — analyse de changement dérivée et bornée.
-- [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) — cycle de vie des changements.
-- [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) — snapshots versionnés et concurrence bornée.
-- [ADR-0121](ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md) — modèle normalisé neutre vis-à-vis des
-  providers.
-- [ADR-0144](DATA-0144-publication-complete-cli-et-http.md) — publication complète d'un snapshot.
-- [VALIDATION_M0](../../project/validation/VALIDATION_M0.md), [VALIDATION_M3](../../project/validation/VALIDATION_M3.md).
+- Changement OpenSpec : aucun.
+- Vues arc42 : [section 2, contraintes](../arc42/02-contraintes.md) (CB-2), [section 9, décisions](../arc42/09-decisions.md).
+- Étude ou PR : [VALIDATION_M0](../../project/validation/VALIDATION_M0.md), [VALIDATION_M3](../../project/validation/VALIDATION_M3.md).
+- Voir aussi : [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) (cycle de vie),
+  [ADR-0121](ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md) (modèle normalisé),
+  [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) (persistance),
+  [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) (snapshots),
+  [ADR-0144](DATA-0144-publication-complete-cli-et-http.md) (publication),
+  [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) (identité),
+  [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) (deltas).
+- Remplace : [ADR-0006](../../project/history/adr/0006-current-vs-proposed-state.md), [ADR-0031](../../project/history/adr/0031-explicit-temporal-projection-and-entity-version.md) · Remplacé par : —

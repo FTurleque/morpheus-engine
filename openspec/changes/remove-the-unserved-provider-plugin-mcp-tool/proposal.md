@@ -32,7 +32,7 @@ serveur MCP d'atteindre l'hôte de plugins, ce qui casse le build tant que cette
   toute déclaration d'outil de plugin dans le module MCP.
 - Les listes d'entrées exigées du JAR ombré dans `distribution/build-portable.ps1` et `.sh` perdent la classe retirée.
 - Documentation durable et ADR : retrait des mentions de l'outil (pages développeur et utilisateur, `BE-0102` §3,
-  contexte et conformité de `SEC-0129`).
+  contexte et conformité de `SEC-0129` (archivé)).
 
 ## Capabilities
 
@@ -64,7 +64,7 @@ pages MCP et plugins ; auteur de la qualification du launcher packagé (liste de
 | L'outil est le seul importateur du SDK dans `morpheus-mcp` | existant vérifié | grep `^import com.morpheus.sdk` sur `morpheus-mcp/src/main` |
 | La documentation annonce un outil MCP de découverte disponible | existant vérifié | `docs/user/PROVIDER_PLUGINS.md`, `docs/developer/PROVIDER_SDK.md` |
 | La note du manifeste est réécrite | proposition à valider | design.md D3 |
-| Aucun ADR nouveau n'est requis | décision | `.claude/rules/adr.md` : retrait de code mort ; `SEC-0129` §7 dit déjà « rien en MCP » |
+| Aucun ADR nouveau n'est requis | décision | `.claude/rules/adr.md` : retrait de code mort ; `SEC-0129` (archivé) §7 dit déjà « rien en MCP » |
 
 ## Impact
 
@@ -72,7 +72,7 @@ pages MCP et plugins ; auteur de la qualification du launcher packagé (liste de
 `ProviderPluginTrustBoundaryContractTest`, `AuditRemediationContractTest`, `SilentCatchArchitectureTest`,
 `PublicSurfaceManifestCoversEveryServedToolTest` : fichiers de gouvernance, justification de PR exigée),
 `distribution/build-portable.ps1` et `.sh`, `contracts/public-surfaces.tsv` (note seulement, justification de PR),
-`docs/developer/MCP.md`, `docs/developer/PROVIDER_SDK.md`, `docs/user/PROVIDER_PLUGINS.md`, `BE-0102`, `SEC-0129`.
+`docs/developer/MCP.md`, `docs/developer/PROVIDER_SDK.md`, `docs/user/PROVIDER_PLUGINS.md`, `BE-0102`, `SEC-0129` (archivé).
 Ce change débloque `AUD-ARC-29`.
 
 ## Questions ouvertes

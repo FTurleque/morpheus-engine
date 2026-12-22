@@ -206,7 +206,7 @@ exiger qu'il existe, soit accepté et la nomme ainsi. Une table de faits qui ne 
 #### Scenario: L'ADR d'une table est archivé
 
 - **GIVEN** une table de faits qui déclare un ADR par référence
-- **WHEN** cet ADR passe dans `docs/architecture/adr/archive/`
+- **WHEN** cet ADR passe dans `docs/project/history/adr/`
 - **THEN** la suite d'architecture échoue et nomme la table et l'ADR absent du registre
 - **AND** aucune déclaration n'est réécrite par le test
 
@@ -218,10 +218,10 @@ l'ADR et la table sinon. Une mention du seul nom de la classe de test n'est pas 
 
 #### Scenario: Une table nommée par un ADR et déclarée sans lui
 
-- **GIVEN** `ARCH-0115`, qui nomme `StaticOperationalRuntimeUsersArchitectureTest.MAIN_USERS`, et cette table déclarée
-  sans ADR
+- **GIVEN** `ARCH-0162`, qui nomme `SqliteConnectionScopeUseArchitectureTest.ONE_STORE_PER_OPERATION`, et cette table
+  déclarée sans ADR
 - **WHEN** la suite d'architecture s'exécute
-- **THEN** elle échoue et nomme `ARCH-0115` et `StaticOperationalRuntimeUsersArchitectureTest.MAIN_USERS`
+- **THEN** elle échoue et nomme `ARCH-0162` et `SqliteConnectionScopeUseArchitectureTest.ONE_STORE_PER_OPERATION`
 
 #### Scenario: Une table nommée par deux ADR
 
@@ -235,5 +235,5 @@ l'ADR et la table sinon. Une mention du seul nom de la classe de test n'est pas 
 
 #### Scenario: Un ADR retiré qui nomme encore une table
 
-- **WHEN** un ADR de `docs/architecture/adr/archive/` nomme une table de faits par sa référence
+- **WHEN** un ADR de `docs/project/history/adr/` nomme une table de faits par sa référence
 - **THEN** le contrôle ne le lit pas

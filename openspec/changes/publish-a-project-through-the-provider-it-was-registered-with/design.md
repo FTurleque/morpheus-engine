@@ -74,7 +74,7 @@ flowchart LR
 ```
 
 Le diagramme répond à `project-ingestion-port` › No transport class SHALL construct a specification provider : la
-cible ne laisse qu'un constructeur, le câblage du processus, conformément à ARCH-0135 (invariant 6) et au câblage
+cible ne laisse qu'un constructeur, le câblage du processus, conformément à ARCH-0135 (archivé) (invariant 6) et au câblage
 explicite de `.claude/rules/architecture.md`.
 
 - `morpheus-application` : le catalogue (D5), l'entrée de projet (D2), l'inscription unique (D6) et le résolveur
@@ -228,7 +228,7 @@ gagnante, comme aujourd'hui ; aucune ne réécrit le provider de l'autre (D4).
 ## Sécurité et isolation
 
 - Aucun code tiers : le catalogue ne contient que les providers empaquetés ; les plugins restent confinés au worker du
-  probe (SEC-0129).
+  probe (SEC-0129 (archivé)).
 - Le refus d'inscription relayé à un appelant distant ne porte aucun chemin du serveur (`BoundaryFailureMessage.safe`,
   `ServerLocationDisclosure`) : la sonde porte des sources relatives au workspace.
 
@@ -266,10 +266,10 @@ qu'aujourd'hui côté écriture (un provider au lieu de tous). Aucun budget M19 
 - **Exigences servies** : toutes celles de ce changement.
 - **Options** : A — un projet porte son provider et la publication le résout par un catalogue unique ; B — OpenSpec
   seul pour la publication, écrit dans un ADR qui remplace ADR-0169, avec une règle exécutable qui le tient ; C — statu
-  quo, laissé contraire à ADR-0169 et à ARCH-0135.
+  quo, laissé contraire à ADR-0169 et à ARCH-0135 (archivé).
 - **Choix** : A. Un projet porte son provider et la publication le résout par un catalogue unique, câblé dans les deux
   serveurs (HTTP et MCP) par les seules racines de composition qu'ADR-0162 nomme déjà : aucune classe de plus ne
-  construit un store ou un provider concret. C'est la promesse écrite d'ADR-0169 et d'ARCH-0135, et le provider
+  construit un store ou un provider concret. C'est la promesse écrite d'ADR-0169 et d'ARCH-0135 (archivé), et le provider
   Structured Markdown est déjà empaqueté par la CLI et lu par `composition sync`.
 - **Compromis** : une migration, une rupture d'inscription, un catalogue à câbler dans deux serveurs.
 - **ADR** : ADR à proposer — voir D8.
@@ -365,15 +365,15 @@ qu'aujourd'hui côté écriture (un provider au lieu de tous). Aucun budget M19 
   catalogue au lieu de construire OpenSpec.
 - **Alternatives écartées** : garder la sonde de tous les providers (le provider qui autorise l'écriture pourrait ne pas
   être celui qui publie).
-- **ADR** : non concerné (BE-0083 garde la capacité distincte).
+- **ADR** : non concerné (BE-0083 (archivé) garde la capacité distincte).
 
 ### D8 : la décision écrite
-- **Nature** : [DÉCISION] (Q6, répondue : un ADR consolidé qui remplace ARCH-0135)
+- **Nature** : [DÉCISION] (Q6, répondue : un ADR consolidé qui remplace ARCH-0135 (archivé))
 - **Choix** : **ADR-0178**, au statut `Proposée` (`ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md`),
-  consolidé, qui remplace ARCH-0135 en y ajoutant : un projet inscrit porte son
+  consolidé, qui remplace ARCH-0135 (archivé) en y ajoutant : un projet inscrit porte son
   provider ; seul le câblage du processus construit un provider ; la règle exécutable de D5. ADR-0169 reste le choix du
   provider de référence.
-- **Alternatives** : remplacer ADR-0169 (il parle du format OpenSpec, pas de l'hôte) ; un ADR nouveau à côté d'ARCH-0135
+- **Alternatives** : remplacer ADR-0169 (il parle du format OpenSpec, pas de l'hôte) ; un ADR nouveau à côté d'ARCH-0135 (archivé)
   (deux ADR actifs pour une même décision, contraire à `.claude/rules/adr.md`).
 - **Filtre** : décision entre options réelles, format persisté et surfaces publiques, retour arrière qui casse des
   données : les trois « oui ».
@@ -387,7 +387,7 @@ qu'aujourd'hui côté écriture (un provider au lieu de tous). Aucun budget M19 
 | L'inscription est écrite deux fois ; la troisième copie, `LocalProjectRegistry`, a été supprimée par le sprint 8 | `MorpheusProjectCli` (`add`), `MorpheusProjectRegistryApiService` | `docs/project/audits/2026-11-17/sprints.md` (sprint 8, AUD-QUA-27) | une seule inscription, `ProjectRegistration`, sans ressusciter la classe supprimée (D6) |
 | Un provider non embarqué est refusé avant l'inventaire : l'état de synchronisation n'enregistre pas ce refus | tâche 4.2 et spec `project-ingestion-port` (« the sync state records the failure ») | `IncrementalSyncService.fail` exige un plan, donc l'inventaire | écart décidé : refus nommé, rien publié, état non écrit ; le scénario de la spec en est amendé |
 | `ProviderSelectionPolicy` choisit en silence à égalité (avertissement seulement) | `ProviderSelectionPolicy` | `.claude/rules/code-style.md` (pas de dégradation silencieuse) | non réutilisée à l'inscription (D6) ; la politique elle-même reste hors périmètre |
-| La neutralité promise n'est prouvée qu'au port | ADR-0169, ARCH-0135 | `ProviderAntiLockInTest` | preuve au transport à écrire (tâches 4.x) |
+| La neutralité promise n'est prouvée qu'au port | ADR-0169, ARCH-0135 (archivé) | `ProviderAntiLockInTest` | preuve au transport à écrire (tâches 4.x) |
 | La fixture « OpenSpec » est aussi un workspace Structured Markdown | `experiments/m0/fixtures/openspec-basic/openspec/` | `experiments/m0/fixtures/openspec-basic/morpheus/specification.md` | oriente Q3 (D6) ; aucune fixture n'est modifiée |
 
 ## Stratégie de vérification
@@ -411,9 +411,9 @@ qu'aujourd'hui côté écriture (un provider au lieu de tous). Aucun budget M19 
 - `docs/architecture/arc42/` : la vue des composants qui montre le câblage des providers (section 5 ou 8, à relire).
 - `docs/user/QUICKSTART.md`, `docs/user/CLI.md`, la note de version et `docs/user/UPGRADE_1_2_2.md` : inscription et
   migration.
-- L'ADR-0178 proposé (D8) et sa ligne d'index ; ARCH-0135 reste en vigueur jusqu'à l'acceptation du mainteneur.
+- L'ADR-0178 proposé (D8) et sa ligne d'index ; ARCH-0135 (archivé) reste en vigueur jusqu'à l'acceptation du mainteneur.
 
 ## Questions ouvertes
 
 Aucune. Les questions Q1 à Q6 de proposal.md sont répondues (D1, D2, D3, D6, D8 ; Q5 dans D3). Reste à la charge du
-mainteneur l'acceptation de l'ADR-0178, qui entraîne l'archivage d'ARCH-0135.
+mainteneur l'acceptation de l'ADR-0178, qui entraîne l'archivage d'ARCH-0135 (archivé).

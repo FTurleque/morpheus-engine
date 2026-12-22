@@ -45,13 +45,22 @@ Avant de créer un ADR, répondre aux trois. Un seul « non » suffit : ce n'est
 - `Proposée` est un état transitoire. Une proposition qu'aucun travail en cours ne porte est archivée `Rejetée`.
 - Une décision exécutée une fois pour toutes (migration, renommage, déplacement) et qui n'impose plus de règle au
   code est archivée. Si elle impose encore une règle, l'ADR ne garde que cette règle.
-- Un ADR retiré n'est **jamais supprimé** : il va dans `docs/architecture/adr/archive/` avec un bandeau qui dit ce qui
-  le remplace. Son numéro reste unique, n'est jamais réutilisé ni renuméroté. Archgate ne lit pas l'archive.
+- Un ADR qui ne passe pas le filtre est archivé `Reclassée` : son contenu utile vit dans une page de `docs/developer/`,
+  que son statut nomme.
+- Un ADR retiré n'est **jamais supprimé** : il va dans `docs/project/history/adr/`, hors du registre, avec un bandeau qui
+  dit ce qui le remplace ou où vit son contenu, et sa ligne dans l'index de ce dossier. Son numéro reste unique, n'est
+  jamais réutilisé ni renuméroté. Archgate ne lit pas l'archive.
 - Déplacer un ADR suit la procédure de `rules/documentation.md` (`git mv`, recherche de l'ancien chemin dans tout le
   dépôt, liens recalculés) : des tests, des règles et d'autres ADR citent ces chemins.
 
 ## Forme d'un ADR actif
 
+- Il part du gabarit **le plus court qui suffit** : [Light](../../docs/architecture/adr/gabarit/adr-light.md) pour un impact
+  circonscrit, [Standard](../../docs/architecture/adr/gabarit/template.md) pour plusieurs modules ou plusieurs options
+  sérieuses, [Extended](../../docs/architecture/adr/gabarit/adr-extended.md) pour une migration difficile à inverser ou un
+  risque majeur (ADR-0190).
+- `Decision` s'ouvre par `**Statut : acceptée (AAAA-MM-JJ).**` (ou `proposée`) et finit par le périmètre. Une alternative
+  absente des sources de l'époque porte la date de son analyse ; elle n'est jamais inventée.
 - Rédigé **au présent** : il dit ce qui est décidé aujourd'hui, sans récit du chantier, ni « auparavant »,
   « désormais » ou « mis à jour pour… ». L'historique est dans Git et dans les relevés datés de `docs/project/`.
 - Ses sections `Decision` et `Do's and Don'ts` tiennent chacune en **2 000 caractères** au plus : ce sont elles
@@ -68,16 +77,17 @@ Avant de créer un ADR, répondre aux trois. Un seul « non » suffit : ce n'est
 
 Tenus par `AdrIndexCoherenceTest` : numéro unique entre le registre et l'archive, une ligne
 d'index par ADR du registre et réciproquement, statut de l'ADR et de sa ligne d'index concordants et pris dans le
-vocabulaire que l'index déclare, aucun ADR `Remplacée` ou `Rejetée` dans le registre, rien d'autre dans l'archive, et
-un ADR remplacé qui nomme un successeur existant (`Statut : **Remplacée par ADR-NNNN**`).
+vocabulaire que l'index déclare, aucun ADR `Remplacée`, `Rejetée` ou `Reclassée` dans le registre, rien d'autre dans
+l'archive, un ADR remplacé qui nomme un successeur existant (`Statut : **Remplacée par ADR-NNNN**`) et un ADR reclassé qui
+nomme une page existante (`Statut : **Reclassée dans docs/developer/PAGE.md**`).
 
 Tenu par `AdrBriefingBudgetTest` : les sections `Decision` et `Do's and Don'ts` de chaque ADR du registre, non vides et
 de 2 000 caractères au plus, mesurées quelles que soient les fins de ligne. `archgate check` signale le même dépassement
 (`briefingWarnings`) sans échouer, mais ne voit aucun titre de section sur un arbre extrait en CRLF : sous Windows, il
 n'est pas une preuve.
 
-Tenus par la règle Archgate d'ADR-0132 (`archgate check`, hors CI) : fichier `{PRÉFIXE}-{NNNN}-{slug}.md` avec un
+Tenus par la règle Archgate d'ADR-0190 (`archgate check`, hors CI) : fichier `{PRÉFIXE}-{NNNN}-{slug}.md` avec un
 en-tête YAML en ligne 1 et un `id` égal, préfixe conforme au domaine, titre `#` égal au `title` et à la ligne d'index,
-sections du gabarit présentes, aucune section d'amendement, `.archgate/adrs/` réduit à `.gitkeep`.
+exactement les six sections du plan commun dans l'ordre, statut daté en tête de `Decision`, aucune section d'amendement, `.archgate/adrs/` réduit à `.gitkeep`.
 
 Tenus par la revue : une `Proposée` qu'aucun travail ne porte, la rédaction au présent, le bandeau d'un ADR archivé.

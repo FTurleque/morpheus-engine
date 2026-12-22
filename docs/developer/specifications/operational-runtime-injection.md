@@ -89,12 +89,9 @@ sequenceDiagram
 
 ## Écarts et questions ouvertes
 
-- `[EXISTANT VÉRIFIÉ]` **« Ne fait que rétrécir » sans cliquet.** `MAIN_USERS` est déclarée « table de faits » dans
-  `ProductionClassListsArchitectureTest` (`Kind.TABLE_OF_FACTS`), pas « compteur de dette » : elle n'a ni ADR qui la
-  nomme ni clé dans `config/debt-counter-ratchets.properties`. Le test impose l'égalité exacte avec l'ensemble mesuré (un
-  ajout comme un retrait fait échouer le build) ; l'ajout d'un nom reste possible en éditant le test, et seul le texte de
-  la Javadoc le déconseille. R3 promet une liste qui ne fait que rétrécir ; la règle `architecture.md` dit qu'une table de
-  faits « ne promet pas de rétrécir ». `[QUESTION]` Faut-il convertir `MAIN_USERS` en compteur de dette (ADR et cliquet) ?
+- `[EXISTANT VÉRIFIÉ]` **Cliquet de R3.** `MAIN_USERS` est un compteur de dette d'ARCH-0115, déclaré dans
+  `ProductionClassListsArchitectureTest` : elle égale l'ensemble mesuré, et sa taille égale sa clé de
+  `config/debt-counter-ratchets.properties`, qui ne fait que baisser.
 - `[EXISTANT VÉRIFIÉ]` **Portée de R2.** `noTestReadsTheStaticRuntime` parcourt les sources de test de tous les
   modules `morpheus-*` **sauf** `morpheus-architecture-tests`, et détecte la mention textuelle du nom
   `LocalOperationalRuntime`. Les deux fichiers de ce module qui la mentionnent

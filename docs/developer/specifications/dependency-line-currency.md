@@ -107,5 +107,5 @@ flowchart TD
 
 - Règle de dépôt : `.claude/rules/build.md` (versions pilotées par propriété, couplage `reactor-bom` / `mcp-sdk`).
 - Configuration : [`.github/dependabot.yml`](../../../.github/dependabot.yml).
-- Décision d'architecture : [ARCH-0062](../../architecture/adr/ARCH-0062-official-java-mcp-sdk-and-native-stdio.md).
+- Décision d'architecture : [ARCH-0179](../../architecture/adr/ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md).
 - Pages liées : [`dependency-version-management.md`](dependency-version-management.md).

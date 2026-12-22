@@ -65,14 +65,14 @@ class SqliteStorePackagesArchitectureTest {
     /**
      * The runtime classes a production class outside the store may depend on, with their nested types. The transports
      * build the stores of each operation through {@code SqliteOperationRuntime} and run the offline server operations
-     * through {@code SqliteServerMaintenance}. A debt counter under ADR-0158: exact, and it only shrinks.
+     * through {@code SqliteServerMaintenance}. A debt counter under ADR-0177: exact, and it only shrinks.
      */
     private static final Set<String> RUNTIME_ENTRY_POINTS = Set.of("SqliteOperationRuntime", "SqliteServerMaintenance");
 
     /**
      * The public types of the runtime package, nested ones by their binary name. They are public so that the adapter
      * package can call them, not for the other modules: the compiler no longer holds this boundary, the rules above
-     * do. A debt counter under ADR-0158: exact, and it only shrinks.
+     * do. A debt counter under ADR-0177: exact, and it only shrinks.
      */
     private static final Set<String> RUNTIME_PUBLIC_TYPES = Set.of(
             "SqliteConnectionScope",
@@ -94,7 +94,7 @@ class SqliteStorePackagesArchitectureTest {
      * {@code SqliteOperationRuntime} builds the stores of an operation (ADR-0162), and {@code SqliteServerMaintenance}
      * opens the snapshot store it restores into. The adapter depends on the runtime, which the packages allow; the
      * edges below are the runtime depending back, which makes the two packages a cycle that this list bounds. A debt
-     * counter under ADR-0158, until the consolidated decision that replaces it is accepted: exact, and it only shrinks.
+     * counter under ADR-0177: exact, and it only shrinks.
      */
     private static final Map<String, Set<String>> RUNTIME_TO_ADAPTER_EDGES = Map.of(
             "SqliteOperationRuntime", Set.of(
@@ -137,7 +137,7 @@ class SqliteStorePackagesArchitectureTest {
         }
         assertEquals(new TreeSet<>(RUNTIME_ENTRY_POINTS), entryPointsReached, "an entry point of RUNTIME_ENTRY_POINTS "
                 + "that no class outside the store depends on any more leaves the list: remove it and lower its ratchet "
-                + "in config/debt-counter-ratchets.properties (ADR-0158)");
+                + "in config/debt-counter-ratchets.properties (ADR-0177)");
     }
 
     @Test
@@ -150,7 +150,7 @@ class SqliteStorePackagesArchitectureTest {
                 .that().resideOutsideOfPackage(STORE + "..")
                 .should().dependOnClassesThat(runtimeBeyondTheEntryPoints)
                 .because("the runtime of the SQLite store is what its adapter runs on; a class outside the store "
-                        + "reaches the store through the application ports, beside the two entry points ADR-0158 "
+                        + "reaches the store through the application ports, beside the two entry points ADR-0177 "
                         + "names")
                 .check(PRODUCTION);
     }
@@ -207,7 +207,7 @@ class SqliteStorePackagesArchitectureTest {
         Set<String> gone = new TreeSet<>(RUNTIME_PUBLIC_TYPES);
         gone.removeAll(declared);
         assertEquals(Set.of(), added, "a type of " + RUNTIME + " became public: the list of its public types only "
-                + "shrinks (ADR-0158). Keep the type package-private, or move what the adapter needs behind a type "
+                + "shrinks (ADR-0177). Keep the type package-private, or move what the adapter needs behind a type "
                 + "that is already public");
         assertEquals(Set.of(), gone, "a type of " + RUNTIME + " is no longer public: remove it from "
                 + "RUNTIME_PUBLIC_TYPES and lower its ratchet in config/debt-counter-ratchets.properties");
@@ -262,7 +262,7 @@ class SqliteStorePackagesArchitectureTest {
 
         String message = refused.getMessage();
         assertTrue(message.contains("SqliteOperationRuntime -> SqliteSyncStateStore")
-                        && message.contains("ADR-0158"),
+                        && message.contains("ADR-0177"),
                 message);
     }
 
@@ -337,7 +337,7 @@ class SqliteStorePackagesArchitectureTest {
                 .should(dependOnTheAdapterOnlyThrough(edges))
                 .because("the adapter runs on the runtime, and the runtime builds the stores of an operation through "
                         + "the edges that RUNTIME_TO_ADAPTER_EDGES lists: a class that depends on a store beside them "
-                        + "closes a cycle between the two packages that ADR-0158 does not bound");
+                        + "closes a cycle between the two packages that ADR-0177 does not bound");
     }
 
     private static ArchCondition<JavaClass> dependOnTheAdapterOnlyThrough(Map<String, Set<String>> edges) {
@@ -351,7 +351,7 @@ class SqliteStorePackagesArchitectureTest {
                             && !edges.getOrDefault(from, Set.of()).contains(topLevelSimpleName(target))) {
                         events.add(SimpleConditionEvent.violated(dependency,
                                 from + " -> " + topLevelSimpleName(target) + " is not a listed edge of the runtime "
-                                        + "to its adapter (ADR-0158): " + dependency.getDescription()));
+                                        + "to its adapter (ADR-0177): " + dependency.getDescription()));
                     }
                 }
             }

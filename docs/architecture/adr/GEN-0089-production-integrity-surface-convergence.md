@@ -1,200 +1,168 @@
 ---
 id: GEN-0089
-title: "Production integrity and public-surface convergence"
+title: "Garder l'intégrité du produit et faire converger ses surfaces publiques"
 domain: general
 rules: false
 ---
 
-# Production integrity and public-surface convergence
-
-- Statut : **Acceptée**
-- Date : 2026-07-27
+# Garder l'intégrité du produit et faire converger ses surfaces publiques
 
 ## Context
 
-MORPHEUS est publié et possède plusieurs adaptateurs publics — CLI, MCP STDIO et HTTP — ainsi qu'une chaîne de
-packaging Windows / Linux. Le risque principal d'un produit publié est la divergence silencieuse : versions différentes
-selon les transports, documentation dupliquée, CI liée à un jalon, qualité non mesurée, métadonnées de release non
-vérifiables, ou découverte de mise à jour confondue avec une mutation automatique.
+MORPHEUS est un produit publié, avec trois adaptateurs publics (CLI, MCP STDIO, HTTP) et une chaîne de livraison
+Windows et Linux. Son risque principal est la divergence silencieuse : une version différente selon le transport, une
+capacité servie mais non déclarée, une qualité non mesurée, une release invérifiable, une recherche de mise à jour qui
+devient une mutation automatique.
 
-La production se renforce sans déplacer la source de vérité métier vers un service distant et sans introduire de
-dépendance réseau cachée.
+### Critères de décision
 
-Options rejetées :
+1. Une divergence fait échouer le build avant la publication. Ce critère prime.
+2. Le produit reste local-first : aucune dépendance réseau cachée.
+3. Une preuve n'est jamais présentée pour plus qu'elle n'est (un checksum n'est pas une signature).
 
-- **Déduire le contrat public de la documentation** : le texte humain n'est pas un contrat machine fiable.
-- **Forcer exactement les mêmes commandes, routes et outils** : la parité porte sur l'intention et la sémantique, pas
-  sur la forme du transport.
-- **Vérifier les mises à jour au démarrage** : introduit une dépendance réseau cachée et rompt le caractère
-  local-first.
-- **Télécharger ou appliquer automatiquement une mise à jour trouvée** : une mutation de programme exige un flux séparé
-  et explicitement autorisé.
-- **Accepter un manifeste de mise à jour en `http:`** : un manifeste lu en clair n'offre aucune garantie d'intégrité de
-  transport, alors que la découverte porte un SHA-256 et une référence d'attestation qu'il faut pouvoir croire. Le
-  cantonner à la boucle locale n'a pas de besoin : les essais passent par `file:`.
-- **Dériver les chemins de commande CLI des `case` des sous-commandes** : ils mêlent commandes, actions et noms
-  d'option. **Faire de l'aide la source** : elle peut omettre une commande servie. **Une liste tenue par le seul test** :
-  une seconde liste qui peut mentir comme le manifeste.
+### Alternatives
 
-Principes que la décision tient :
+Étudiées à l'époque :
 
-```text
-surface parity != same transport shape
-read surface != write capability
-release metadata != runtime business state
-update discovery != automatic update
-security metadata != hidden network dependency
-checksum != signature
-CI evidence != business source of truth
-local-first remains default
-```
+- **Déduire le contrat public de la documentation** — un texte humain n'est pas un contrat machine fiable.
+- **Imposer les mêmes commandes, routes et outils partout** — la parité porte sur l'intention et la sémantique, pas sur
+  la forme du transport.
+- **Dériver les chemins de la CLI des `case` des sous-commandes** — ils mêlent commandes, actions et noms d'option.
+  **Prendre l'aide pour source** — elle peut omettre une commande servie. **Tenir la liste dans le seul test** — c'est
+  une seconde liste qui peut mentir.
+- **Chercher les mises à jour au démarrage, ou les appliquer** — la première option cache une dépendance réseau, la
+  seconde modifie le programme sans autorisation explicite.
+- **Accepter un manifeste de mise à jour en `http:`** — aucune intégrité de transport pour un SHA-256 et une attestation
+  qu'il faut pouvoir croire. L'admettre sur la boucle locale n'a pas de besoin : les essais passent par `file:`.
 
-La CI requise et son workflow générique relèvent d'ADR-0133. JaCoCo instrumente les modules Java ; un seuil de
-couverture n'affirme pas une couverture suffisante par domaine. La convention de comptage de la présence des tests, la
-comparaison faite par chaque validateur et la gouvernance des deux clés sont celles de `.claude/rules/testing.md`
-(« Deux mesures de présence : déclarées et générées »).
+### Détail des comparaisons du manifeste
 
-Un chemin de commande CLI est la suite de mots qui sélectionne un comportement avant toute option (`version`,
-`portfolio list`, `policy pack create`). Parce que `MorpheusMain.run` refuse un chemin non déclaré avant d'interroger
-une sous-commande, une action ajoutée au seul `switch` d'une sous-commande n'est pas atteignable tant qu'elle n'est pas
-déclarée. Le côté manifeste se vérifie en lisant le texte, un `.tsv` ne se lisant pas autrement ; le côté CLI se
-vérifie par exécution, chaque chemin déclaré lancé sans option contre un store vide. Un manifeste de mise à jour `file:`
-sert aux tests, à la qualification packagée et aux diagnostics explicites.
+- Colonne `http` : les exclusions motivées sont les routes du seul serveur distant et les sondes d'exploitation.
+- Colonne `mcp` : chaque outil servi figure dans une seule ligne.
+- Colonne `cli` : un chemin est la suite de mots avant la première option (`version`, `portfolio list`,
+  `policy pack create`). Les exclusions sont les points d'entrée du processus (`help`, `paths`, lanceurs `api` et `mcp`)
+  et les formes dont une autre ligne porte la capacité ; une exclusion pour un chemin non déclaré ou déjà nommé est
+  refusée. L'aide documente chaque chemin, hors ceux qui mènent à elle (`help`, `reason help`).
+- Une action ajoutée au seul `switch` d'une sous-commande est inatteignable tant que son chemin n'est pas déclaré.
 
-Détail des règles de convergence et de livraison que la décision résume :
+### Détail des preuves de livraison
 
-- `ProductMetadata.version()` rend la version d'implémentation empaquetée, sinon la propriété
-  `morpheus.project.version`, sinon le marqueur explicite `development`.
-- Colonne `http` : les exclusions motivées sont les routes du seul serveur remote et les sondes d'exploitation.
-  Colonne `mcp` : chaque outil servi apparaît dans exactement une ligne.
-- Colonne `cli` : une cellule qui n'est pas un sentinelle nomme un chemin déclaré par les mots qui précèdent sa
-  première option. Les exclusions sont les points d'entrée du processus (`help`, `paths`, les lanceurs `api` et `mcp`)
-  et les formes dont la capacité porte une autre ligne ; une exclusion pour un chemin non déclaré, ou déjà nommé par
-  une ligne, est refusée. L'aide documente chaque chemin déclaré, hors les formes par lesquelles on l'atteint (`help`,
-  `reason help`). Un chemin interrompu avant un chemin déclaré va à sa commande, qui dit l'action qui manque.
-- Les tests de cohérence documentaire vérifient version, manifeste et références documentaires critiques.
-- Le manifeste de provenance contient au minimum version, commit, référence source et environnement de build ; une
-  signature cryptographique n'est exigée que lorsqu'une identité de signature réelle est configurée. Le score
-  `failBuildOnCVSS` du POM racine vaut 7.0.
-- La découverte de mise à jour valide version, channel, URI d'artefact et SHA-256, puis compare la version cible à la
-  version courante. L'URI d'artefact d'un manifeste `file:` n'est jamais en `http:` ni dans un autre schéma que
-  `file:` ou `https:`.
+- Le comptage des exécutions suit `.claude/rules/testing.md` ; les seuils et leurs deux échelles sont décrits dans [les budgets de qualité](../../developer/QUALITY_BUDGETS.md).
+- `ProductMetadata.version()` rend la version empaquetée, sinon la propriété `morpheus.project.version`, sinon le
+  marqueur `development`.
+- La provenance contient au moins version, commit, référence source et environnement de build. Une signature n'est
+  exigée que si une identité de signature réelle est configurée. `failBuildOnCVSS` vaut 7.0 dans le POM racine.
+- La découverte de mise à jour valide version, canal, URI d'artefact et SHA-256, puis compare la version cible à la
+  version courante. L'artefact d'un manifeste `file:` est en `file:` ou `https:`, jamais dans un autre schéma. Ce
+  manifeste sert aux tests, à la qualification packagée et aux diagnostics.
 
 ## Decision
 
-1. **Tests** : seuils selon ADR-0167, valeurs dans `config/m21-quality-ratchets.properties`, jamais recopiées ;
-   exécutions déclarées et générées, chacune sous sa clé, écrites par `validate-m21.*` et `validate-d2.*` dans
-   `validation-summary.txt` ; pas d'`allowZeroInvocations = true`.
+**Statut : acceptée (2026-07-27).** Responsable : mainteneur du dépôt.
+
+Version, surfaces et seuils ont chacun une source unique, que le build compare au produit : une divergence échoue avant
+la publication.
+
+1. **Tests** : seuils de `config/m21-quality-ratchets.properties` seul ; exécutions déclarées et générées, chacune sous
+   sa clé, écrites par `validate-m21.*` et `validate-d2.*` dans `validation-summary.txt` ; pas
+   d'`allowZeroInvocations = true`.
 2. **Version** : `ProductMetadata.version()` seule ; CLI, MCP et HTTP y délèguent.
-3. **Manifeste** : `contracts/public-surfaces.tsv`, seul contrat machine des capacités (intention READ / WRITE),
-   que la documentation explique sans redéfinir ; une absence est un sentinelle, qui ne cache rien de servi. Chaque
-   colonne est comparée dans les deux sens à son transport (`http` : `MorpheusHttpRouteTable` et OpenAPI ; `mcp` :
-   outils servis ; `cli` : `CliCommandPaths`) ; une surface servie a une ligne exactement, ou une exclusion motivée.
-4. **CLI** : `MorpheusMain.run` refuse un chemin non déclaré, laisse à sa commande un chemin interrompu (`portfolio`,
-   `policy pack`) ; une exclusion vise un chemin déclaré non nommé ; l'aide documente chaque chemin déclaré.
-5. **Approvisionnement** : SBOM CycloneDX ; release avec SHA-256 et provenance ; checksum jamais dit signature,
-   signature non simulée. Actions par SHA de 40 caractères ; OWASP au `failBuildOnCVSS` du POM ; CodeQL
-   `security-extended` (`.github/workflows/codeql.yml`) ; `NVD_API_KEY` par
-   `-DnvdApiKeyEnvironmentVariable=NVD_API_KEY`, événements de confiance seuls, aucun secret sur `pull_request`.
-6. **Mise à jour** : read-only, sur demande, URI fournie, jamais au démarrage ; rien téléchargé, installé, remplacé. Refus avant réseau de `http:` (« insecure update manifest scheme ») et de tout schéma hors `file:` /
-   `https:` (« unsupported update manifest scheme »). `https:` exige `artifactUri` et `attestationUri` en `https:`
-   (`UpdateManifest.requireRemoteDiscoveryContract`) ; `file:` admis sans attestation ni artefact installable.
+3. **Manifeste** : `contracts/public-surfaces.tsv`, seul contrat des capacités (READ / WRITE) ; une absence est un
+   sentinelle, qui ne cache rien de servi. Chaque colonne est comparée dans les deux sens (`http` :
+   `MorpheusHttpRouteTable` et OpenAPI ; `mcp` : outils servis ; `cli` : `CliCommandPaths`) ; une surface servie a
+   exactement une ligne, ou une exclusion motivée.
+4. **CLI** : `MorpheusMain.run` refuse un chemin non déclaré et laisse à sa commande un chemin interrompu
+   (`portfolio`, `policy pack`) ; l'aide documente chaque chemin.
+5. **Approvisionnement** : SBOM CycloneDX, SHA-256 et provenance par release ; checksum jamais dit signature, signature
+   jamais simulée. Actions par SHA de 40 caractères ; OWASP au `failBuildOnCVSS` ; CodeQL `security-extended` ;
+   `NVD_API_KEY` par `-DnvdApiKeyEnvironmentVariable=NVD_API_KEY`, aucun secret sur `pull_request`.
+6. **Mise à jour** : lecture seule, sur demande, URI fournie ; rien n'est téléchargé, installé ni remplacé. Refus avant
+   réseau de `http:` (« insecure update manifest scheme ») et de tout schéma hors `file:` / `https:` (« unsupported
+   update manifest scheme »). Un manifeste `https:` exige `artifactUri` et `attestationUri` en `https:`
+   (`UpdateManifest.requireRemoteDiscoveryContract`) ; `file:` en dispense.
+
+Périmètre : adaptateurs publics, CI, release. Hors périmètre : toolchain (ADR-0133), options de la CLI (ADR-0186).
 
 ## Do's and Don'ts
 
 ### Do
 
-- Lire tout seuil de couverture ou de présence dans `config/m21-quality-ratchets.properties`.
 - Comparer le compte déclaré à `testsMinimum` et le compte généré à `generatedTestsMinimum`, chacun nommé dans son
   refus.
 - Passer le flux de chaque `@TestFactory` par `GeneratedCases.nonEmpty`.
-- Déléguer toute version exposée à `ProductMetadata`.
 - Déclarer dans le même changement la ligne du manifeste, l'opération OpenAPI ou le chemin `CliCommandPaths` d'une
   surface qui bouge.
 - Écrire un sentinelle explicite pour toute absence sur un transport.
-- Accompagner chaque artefact de release de son SHA-256, du SBOM et d'un manifeste de provenance.
-- Épingler toute action GitHub par un SHA de 40 caractères.
-- Réserver `NVD_API_KEY` aux événements de confiance et la passer par variable d'environnement.
-- Exiger un artefact et une attestation en `https:` pour un manifeste de mise à jour distant.
+- Réserver `NVD_API_KEY` aux événements de confiance.
 
 ### Don't
 
-- Ne pas recopier un seuil de couverture ou un minimum de tests hors de sa source.
-- Ne pas comparer un compte de présence à l'autre clé ni à leur somme.
+- Ne pas recopier un seuil hors de sa source, ni comparer un compte à l'autre clé ou à leur somme.
 - Ne pas coder une version produit dans un adaptateur.
-- Ne pas laisser une case vide dans le manifeste, ni un sentinelle devant une surface servie.
-- Ne pas présenter un checksum comme une signature, ni simuler une signature.
+- Ne pas laisser une case vide dans le manifeste, ni redéfinir une capacité dans la documentation.
 - Ne pas utiliser de tag mutable `uses: <action>@v…`.
 - Ne pas passer `-DnvdApiKey=${NVD_API_KEY}` en ligne de commande.
-- Ne pas accéder au réseau au démarrage pour découvrir une mise à jour.
-- Ne pas lire un manifeste de mise à jour en `http:`.
-- Ne pas télécharger, installer ni remplacer un binaire depuis la découverte de mise à jour.
+- Ne pas accéder au réseau au démarrage pour chercher une mise à jour.
 
 ## Consequences
 
-### Positives
+### Positive
 
-- Un seul contrat machine identifie les capacités publiques, comparé à ce que chaque transport sert.
-- La version ne peut pas diverger silencieusement entre CLI, MCP et HTTP.
-- La qualité et la couverture sont mesurables.
-- Les releases disposent d'un SBOM et d'une provenance vérifiable.
-- La découverte de mise à jour ne crée aucune mutation implicite.
+- Un seul contrat machine identifie les capacités, comparé à ce que chaque transport sert.
+- La version ne diverge pas entre CLI, MCP et HTTP.
+- Une release se vérifie par son SBOM, ses checksums et sa provenance.
 - Retirer une option de la CLI se lit sous la clé des exécutions générées, pas comme une suppression de tests.
 
-### Négatives
+### Negative
 
-- Temps de CI supérieur, à cause de la matrice Windows / Linux et de JaCoCo.
-- Maintenance du manifeste lors de toute évolution publique.
-- Une politique de signature exigera une identité cryptographique réelle et pourra nécessiter un ADR complémentaire.
+- La CI est plus longue : deux systèmes et JaCoCo.
+- Le manifeste se maintient à chaque évolution publique.
 - Une source de mise à jour servie seulement en `http:` est inutilisable.
 
-### Risques
+### Risks
 
-- **Garde CLI limité aux chemins** : une option renommée, une intention ou une note fausse, une commande qui échoue
-  pour une autre raison que « inconnue » lui échappent ; les options sont tenues par l'aide et son test d'analyse.
-  Un nom de commande n'est pas une capacité : la ligne du manifeste reste une décision d'écriture.
-- **Baisse injustifiée de `generatedTestsMinimum`** : le build ne la distingue pas d'une baisse justifiée ; mitigé par
-  la règle de gouvernance qui exige de la dire dans le lot.
+- La garde de la CLI s'arrête aux chemins : une option renommée, une intention ou une note fausse, une commande qui
+  échoue autrement que par « inconnue » lui échappent. L'aide et son test tiennent les options.
+- Une baisse injustifiée de `generatedTestsMinimum` ressemble à une baisse justifiée : le lot doit la dire.
+- Un seuil de couverture n'affirme pas une couverture suffisante de chaque domaine.
+- Une politique de signature exige une identité cryptographique réelle, et peut demander un autre ADR.
+
+### Réversibilité
+
+Chaque contrôle se retire séparément dans le code. Le manifeste et les sentinelles sont lus par plusieurs gates :
+changer leur format coûte la réécriture de ces tests. Rien n'est persisté chez l'utilisateur.
 
 ## Compliance and Enforcement
 
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/ProductionIntegrityContractTest.java` :
-  version à source unique, manifeste explicite et adossé aux adaptateurs, absence de point d'entrée de découverte de
-  mise à jour au démarrage, documentation qui renvoie au contrat machine.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/api/PublicHttpRouteConvergenceTest.java`,
-  `morpheus-architecture-tests/src/test/java/com/morpheus/mcp/PublicSurfaceManifestCoversEveryServedToolTest.java`,
-  `morpheus-architecture-tests/src/test/java/com/morpheus/cli/PublicSurfaceManifestCoversEveryServedCliCommandTest.java` :
-  convergence des colonnes `http`, `mcp` et `cli`.
-- `morpheus-cli/src/test/java/com/morpheus/cli/CliCommandPathsTest.java` : chaque chemin déclaré est routé, un chemin
-  non déclaré est refusé, l'aide documente chaque chemin.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TestFactoryAssertsItsSourceTest.java` :
-  fabriques assertées non vides, aucun `allowZeroInvocations = true`.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/CoverageScaleSeparationTest.java` et
-  `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/d2/D2RepositoryHardeningArchitectureTest.java` :
-  lecture des clés de ratchet par les validateurs, versions et `failBuildOnCVSS` épinglés dans le POM, CodeQL
-  `security-extended`, chemin `pull_request` sans mise à jour de confiance.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/d2/RepositoryTextHygieneContractTest.java`
-  (`everyWorkflowActionIsPinnedByACommitSha`) : épinglage des actions par SHA.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/d2/DependencyCheckWorkflowContractTest.java` :
-  usage de `NVD_API_KEY` par variable d'environnement.
-- `morpheus-application/src/test/java/com/morpheus/application/product/ProductIntegrityTest.java` : `http:` et schémas
-  non supportés refusés avant tout accès, artefact `http:` refusé même en local, contrat distant `https:` avec
-  attestation, manifeste local sans attestation.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/UpdateTrustBoundaryContractTest.java` : la
-  découverte n'affirme pas une vérification d'éditeur.
-- `scripts/validate-m21.ps1`, `scripts/validate-m21.sh`, `scripts/validate-d2.ps1`, `scripts/validate-d2.sh` : comptes
-  déclaré et généré comparés chacun à sa clé.
-- Revue : refus de `http:` plutôt que cantonnement à la boucle locale ; absence de signature simulée.
+### Automated Enforcement
+
+Dans `morpheus-architecture-tests`, sauf mention contraire :
+
+- `ProductionIntegrityContractTest` : version à source unique, manifeste explicite, aucune découverte de mise à jour au
+  démarrage.
+- `PublicHttpRouteConvergenceTest`, `PublicSurfaceManifestCoversEveryServedToolTest`,
+  `PublicSurfaceManifestCoversEveryServedCliCommandTest` : colonnes `http`, `mcp` et `cli`.
+- `CliCommandPathsTest` (`morpheus-cli`) : chemin déclaré routé et documenté, chemin non déclaré refusé.
+- `TestFactoryAssertsItsSourceTest` : fabriques non vides, aucun `allowZeroInvocations = true`.
+- `CoverageScaleSeparationTest`, `D2RepositoryHardeningArchitectureTest` : clés lues par les validateurs,
+  `failBuildOnCVSS` épinglé, CodeQL (`.github/workflows/codeql.yml`), chemin `pull_request` sans mise à jour de
+  confiance.
+- `RepositoryTextHygieneContractTest#everyWorkflowActionIsPinnedByACommitSha`, `DependencyCheckWorkflowContractTest` :
+  actions épinglées, `NVD_API_KEY` par variable d'environnement.
+- `ProductIntegrityTest` (`morpheus-application`) et `UpdateTrustBoundaryContractTest` : schémas refusés avant tout
+  accès, contrat distant, découverte qui n'affirme pas une vérification d'éditeur.
+- `scripts/validate-m21.*` et `scripts/validate-d2.*` : chaque compte comparé à sa clé.
+
+### Manual Enforcement
+
+- La revue vérifie l'intention et les notes d'une ligne du manifeste, la justification d'une baisse de
+  `generatedTestsMinimum` et l'absence de signature simulée.
 
 ## References
 
-- [ADR-0167](GEN-0167-deux-echelles-de-couverture-un-seuil-par-module-tenu-dans-une-bande-et-le-credit-emprunte.md) — deux échelles de couverture, une population.
-- [ADR-0133](GEN-0133-toolchain-java-21-et-maven-wrapper.md) — toolchain de build et CI requise.
-- [ADR-0130](BE-0130-contrat-des-options-de-la-cli.md) — contrat des options de la CLI.
-- [ADR-0088](GEN-0088-product-release-installation-and-persistent-data-separation.md) — release, installation et
-  données persistantes.
-- [ADR-0004](SEC-0004-local-first-no-llm-core.md) — local-first.
-- [VALIDATION_M21](../../project/validation/VALIDATION_M21.md) — preuve du jalon M21.
-- `contracts/public-surfaces.tsv` — manifeste de convergence.
-- `config/m21-quality-ratchets.properties` — ratchets de couverture et de présence.
-- [Intégrité du produit](../../user/PRODUCT_INTEGRITY.md) — découverte de mise à jour côté utilisateur.
+- Changement OpenSpec : [compare-the-cli-with-the-convergence-manifest](../../../openspec/changes/archive/2026-10-21-compare-the-cli-with-the-convergence-manifest/proposal.md)
+  (point 4).
+- Vues arc42 : [section 9, décisions](../arc42/09-decisions.md).
+- Étude ou PR : [preuve du jalon M21](../../project/validation/VALIDATION_M21.md),
+  [intégrité du produit côté utilisateur](../../user/PRODUCT_INTEGRITY.md) ; ADR-0185 (release), ADR-0189 (local-first).
+- Remplace : aucun · Remplacé par : —

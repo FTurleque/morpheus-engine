@@ -74,6 +74,34 @@ morpheus-coverage-report
 
 La liste suit le bloc `<modules>` du `pom.xml` racine, qui fait foi.
 
+### Coordonnées Maven et namespace Java
+
+| Identité | Valeur |
+|---|---|
+| Produit | MORPHEUS |
+| Dépôt | `morpheus-engine` |
+| `groupId` Maven | `io.github.fturleque` |
+| Artefact racine et distribution | `morpheus-engine` |
+| Préfixe des modules Maven | `morpheus-` |
+| Namespace Java racine | `com.morpheus` |
+
+Le `groupId` et le package Java diffèrent parce qu'ils répondent à deux besoins. Le `groupId` dit qui publie : il
+désigne le propriétaire GitHub, ne revendique aucun domaine DNS tiers et reste stable si le dépôt change de nom. Le
+package dit de quel produit il s'agit, sans exposer GitHub, le dépôt, le backend ni un provider. Ont été écartés
+`io.github.fturleque.morpheus` (verbeux, lié à l'hébergement), `com.morpheus.engine` (`engine` n'apporte rien au domaine)
+et des packages sans racine commune comme `domain.*` (collisions).
+
+Règles pour un nouveau module ou une nouvelle classe :
+
+- `groupId` `io.github.fturleque`, `artifactId` préfixé par `morpheus-`, classes de production sous `com.morpheus` ;
+- le nom du dépôt n'apparaît pas dans un package métier ;
+- `com.morpheus.domain` ne contient aucun type SQLite ou JDBC ;
+- HTTP et MCP exposent des DTO explicitement versionnés, jamais un nom de classe Java comme type public : le code interne
+  se réorganise ainsi sans casser un protocole.
+
+`LayerDependencyTest` tient les frontières de packages et `ModulePackageCorrespondenceTest` le paquet racine de chaque
+module ; la revue vérifie le reste.
+
 ## 4. Identité
 
 ```text

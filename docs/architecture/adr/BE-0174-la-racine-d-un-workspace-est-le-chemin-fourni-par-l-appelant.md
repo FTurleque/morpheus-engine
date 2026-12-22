@@ -7,33 +7,35 @@ rules: false
 
 # La racine d'un workspace est le chemin fourni par l'appelant, sans découverte
 
-- Statut : **Proposée**
-- Date : 2026-12-17
-- Remplace : ADR-0020
-
 ## Context
 
-ADR-0020 décrivait une résolution « chemin explicite d'abord, racine Git ancêtre en repli », portée par
-`WorkspaceRootResolver` et `ProjectDiscoveryService`. Ces deux classes n'étaient construites par aucun processus livré
-(constat AUD-QUA-27, `git grep -lw` sur les sources principales) : la CLI, le serveur HTTP et le serveur MCP reçoivent
-le chemin d'un workspace, ou lisent la racine `file:` d'un projet enregistré (`ProjectWorkspace.of`), et le passent tel
-quel aux providers. Elles ont été retirées avec leurs types.
+La CLI, le serveur HTTP et le serveur MCP reçoivent le chemin d'un workspace, ou lisent la racine `file:` d'un projet
+enregistré (`ProjectWorkspace.of`), et le passent tel quel aux providers. Dans un monorepo, deux sous-projets peuvent
+porter chacun leur source de spécification sous un même `.git` : la racine utile est celle que l'appelant nomme.
 
-Ce qui reste vrai de ADR-0020 est ce qu'il refusait : une dépendance au binaire Git, un processus externe pendant la
-lecture d'un workspace, et une remontée silencieuse vers un ancêtre qui change la racine que l'appelant a désignée.
-Une racine Git ancêtre reste une option réelle si une surface livrée en a besoin ; elle exigerait alors un ADR qui
-remplace celui-ci et une classe appelée par cette surface.
+L'autre option, le chemin explicite d'abord puis la racine Git ancêtre en repli, est la décision que cet ADR remplace.
+Elle est écartée : ses classes n'étaient construites par aucun processus livré (constat AUD-QUA-27), et une remontée
+silencieuse change la racine que l'appelant a désignée. Elle reste une option réelle si une surface livrée en a besoin ;
+il faut alors un ADR qui remplace celui-ci et une classe que cette surface appelle.
 
 ## Decision
 
-1. **Racine fournie** : la racine d'un workspace est le chemin que l'appelant désigne, rendu absolu et normalisé
-   lexicalement, qui doit être un répertoire existant ; sinon le refus est explicite (`workspace is not a directory`).
+**Statut : acceptée (2026-12-22).** Responsable : mainteneur du dépôt.
+
+MORPHEUS lit le répertoire que l'appelant désigne et n'en cherche pas d'autre : le comportement reste prévisible, sans
+Git ni code sans appelant.
+
+1. **Racine fournie** : la racine d'un workspace est le chemin désigné, rendu absolu et normalisé lexicalement. Il doit
+   être un répertoire existant, sinon le refus est explicite (`workspace is not a directory`).
 2. **Pas de remontée** : aucune surface ne cherche un ancêtre portant `.git` ni ne change le chemin désigné.
 3. **Pas de processus** : lire un workspace n'exécute ni `git` ni aucun autre processus (ADR-0150).
 4. **Providers propriétaires** : les signatures de format restent dans les providers ; le locator d'un provider n'est
    jamais une `DomainIdentity`.
-5. **Pas de code sans appelant** : une classe de résolution de racine n'entre dans le produit qu'avec la surface qui
-   la construit (ADR de la porte des types publics).
+5. **Pas de code sans appelant** : une classe de résolution de racine n'entre dans le produit qu'avec la surface qui la
+   construit.
+
+Périmètre : la CLI, l'API HTTP, le serveur MCP et les providers. Hors périmètre : la lecture à travers un lien
+symbolique (ADR-0157).
 
 ## Do's and Don'ts
 
@@ -51,32 +53,38 @@ remplace celui-ci et une classe appelée par cette surface.
 
 ## Consequences
 
-### Positives
+### Positive
 
-- Comportement prévisible en monorepo : la racine est celle que l'utilisateur a nommée.
-- Aucun processus externe ni dépendance à Git dans la lecture d'un workspace.
+- En monorepo, la racine est celle que l'utilisateur a nommée.
+- La lecture d'un workspace ne dépend ni de Git ni d'un processus externe.
 
-### Négatives
+### Negative
 
-- Lancée depuis un sous-répertoire, une commande ne retrouve pas la source de spécification d'un répertoire parent :
-  l'utilisateur désigne la bonne racine.
+- Lancée depuis un sous-répertoire, une commande ne retrouve pas la source d'un répertoire parent : l'utilisateur
+  désigne la bonne racine.
 
-### Risques
+### Risks
 
-- Une surface future qui voudrait la remontée Git doit rouvrir cette décision au lieu de réintroduire une classe sans
-  appelant.
+- Une surface qui voudrait la remontée Git rouvre cette décision au lieu de réintroduire une classe sans appelant.
 
 ## Compliance and Enforcement
 
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ApplicationTechnologyBoundaryArchitectureTest.java`
-  (`aFamilyTheApplicationDoesNotUseIsRefusedInEveryPackage`) : l'application n'exécute aucun processus.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/UnreferencedPublicTypeArchitectureTest.java`
-  (`everyPublicTypeOfAProductModuleHasAProductionCallerOrSaysWhy`) : une classe de résolution de racine sans appelant
-  est refusée.
-- Revue : aucune remontée vers un ancêtre `.git` dans une surface livrée.
+### Automated Enforcement
+
+- `ApplicationTechnologyBoundaryArchitectureTest` (`morpheus-architecture-tests`),
+  `aFamilyTheApplicationDoesNotUseIsRefusedInEveryPackage` : l'application n'exécute aucun processus.
+- `UnreferencedPublicTypeArchitectureTest` (`morpheus-architecture-tests`),
+  `everyPublicTypeOfAProductModuleHasAProductionCallerOrSaysWhy` : une classe de résolution sans appelant est refusée.
+- `MorpheusProjectRegistryApiServiceContractTest` (`morpheus-api`) : refus HTTP d'un chemin qui n'est pas un répertoire.
+
+### Manual Enforcement
+
+- La revue vérifie qu'aucune surface livrée ne remonte vers un ancêtre `.git`.
 
 ## References
 
-- [ADR-0150](ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md) — ce que le cœur applicatif peut toucher.
-- [ADR-0135](ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) — domaine propre à MORPHEUS.
-- [ADR-0020](BE-0020-workspace-root-resolution.md) — décision remplacée.
+- Changement OpenSpec : `give-every-public-type-of-the-product-a-production-caller`.
+- Vues arc42 : [section 5, providers](../arc42/05-vue-blocs.md).
+- Étude ou PR : [ADR-0150](ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md), technologies du cœur applicatif ;
+  ADR-0178, provider d'un projet.
+- Remplace : [ADR-0020](../../project/history/adr/BE-0020-workspace-root-resolution.md) · Remplacé par : —

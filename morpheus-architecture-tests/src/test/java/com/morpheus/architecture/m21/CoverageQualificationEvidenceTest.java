@@ -58,7 +58,7 @@ import org.junit.jupiter.api.io.TempDir;
  * <p>The per-module summaries also carry each module's own counters, which must make their totals, and each floor of
  * {@code config/m21-per-module-coverage-floors.properties} stays in the window they grant: between three and nine
  * times the module's spread under its lowest kept count, or the D2 floor when no higher floor fits, its reference
- * spread being the scale's in proportion to the module's share of the population (ADR-0167).</p>
+ * spread being the scale's in proportion to the module's share of the population (docs/developer/QUALITY_BUDGETS.md).</p>
  *
  * <p>Both bindings are textual because their subjects lie outside the compiled classpath: the constants are private
  * to gates in two different modules, and the evidence is data ({@code .claude/rules/architecture.md}). The rule is

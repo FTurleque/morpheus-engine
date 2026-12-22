@@ -7,137 +7,139 @@ rules: false
 
 # Sélectionner les providers par capacités et non par type de source uniquement
 
-- Statut : **Acceptée**
-- Date : 2026-07-22
-
 ## Context
 
-Deux providers capables de lire une même famille de sources ne fournissent pas forcément les mêmes informations ni les
-mêmes garanties : l'un lit les spécifications courantes mais pas les archives, l'un expose les tâches mais pas les
-critères d'acceptation, l'un produit des deltas incrémentaux quand l'autre ne fait qu'une lecture complète, l'un est
-read-only quand l'autre peut écrire ou archiver, l'un comprend une version récente du format et l'autre seulement une
-ancienne.
+Deux providers qui reconnaissent la même famille de sources n'offrent pas forcément les mêmes garanties : l'un lit les
+spécifications mais pas les archives, l'autre expose les tâches mais pas les critères d'acceptation, l'un est read-only,
+l'autre peut écrire, l'un ne comprend qu'une ancienne version du format. « Ce dossier ressemble à OpenSpec » peut donc
+retenir un provider compatible mais insuffisant. La question utile est : quel provider satisfait les capacités
+nécessaires à cette opération, sur cette source ?
 
-Une sélection sur une règle du type « ce dossier ressemble à OpenSpec » risque de retenir un provider techniquement
-compatible mais insuffisant pour le cas d'usage. Le moteur doit répondre à : quel provider peut satisfaire les
-capacités nécessaires pour cette source et cette opération précise ? Une compatibilité binaire supporté/non supporté
-ne suffit pas.
+### Critères de décision
 
-Forces en présence : ajouter des providers sans modifier les services métier ; produire un diagnostic plutôt qu'un
-faux succès incomplet ; ne pas devenir un moteur de planification général ; garder des règles de sélection
-déterministes et testables ; tenir compte de la version de source détectée ; ne jamais déduire un droit de mutation
-d'une capacité de lecture.
+1. Une lecture insuffisante se voit : diagnostic plutôt que faux succès incomplet. Ce critère prime.
+2. Un provider s'ajoute sans modifier les services métier.
+3. La sélection est déterministe, explicable et testable, sans devenir un moteur de planification général.
 
-Options étudiées :
+### Alternatives
 
-| Option | Verdict | Raison |
-|---|---|---|
-| Sélection uniquement par format | Rejetée | Trop grossière, incapable de représenter la dégradation fonctionnelle |
-| Un provider unique codé en dur | Rejetée | Contradictoire avec l'indépendance de format |
-| Détection par capacités | Retenue | Correspond aux cas d'usage et permet l'extension |
-| Composer plusieurs providers pour une même source | Hors de cet ADR | Introduit identité, fusion et provenance : décidé par ADR-0084 |
+Étudiées à l'époque de la décision :
 
-La sélection part de la source détectée, de la version de format, des capacités requises, des contraintes de
-configuration et de la politique de fallback, dans cet ordre :
+- **Sélection par format seul** — trop grossière pour représenter une dégradation fonctionnelle.
+- **Provider unique codé en dur** — contredit l'indépendance de format.
+- **Composition de plusieurs providers pour une même source** — pose des questions d'identité, de fusion et de
+  provenance, décidées par ADR-0084.
+
+### Déroulement d'une sélection
+
+La sélection part de la source détectée, de la version de format, des capacités requises, de la configuration et de la
+politique de repli :
 
 ```text
-1. probe candidate providers
-2. reject unsupported
-3. determine effective capabilities
-4. filter providers missing required capabilities
-5. rank remaining providers
-6. select deterministic winner
-7. report degraded optional capabilities
+1. sonder les providers candidats
+2. écarter ceux qui ne supportent pas la source
+3. déterminer les capacités effectives
+4. écarter ceux à qui manque une capacité requise
+5. classer les autres et retenir un gagnant déterministe
+6. rapporter les capacités préférées indisponibles
 ```
 
-Par exemple, lire un changement exige `READ_CHANGES` et préfère `READ_DESIGN_DECISIONS`, `READ_ACCEPTANCE_CRITERIA`,
-`READ_IMPLEMENTATION_TASKS`. Le ranking peut considérer la préférence configurée, la fidélité connue, la version
-supportée, la performance, local ou distant, read-only ou writer, la capacité incrémentale. Un provider distant n'est
-pas retenu sans opt-in même s'il offre davantage de fonctionnalités, et un provider read-only reste préférable pour de
-nombreux usages.
+Lire un changement, par exemple, exige `READ_CHANGES` et préfère `READ_DESIGN_DECISIONS`, `READ_ACCEPTANCE_CRITERIA` et
+`READ_IMPLEMENTATION_TASKS`. Le classement peut considérer la préférence configurée, la fidélité connue, la version
+supportée, la performance, local ou distant, read-only ou writer, et la capacité incrémentale.
 
 ## Decision
 
-La sélection repose sur les types `SpecificationProvider`, `SpecificationProviderRegistry` et
-`ProviderSelectionPolicy` (`morpheus-application`), `ProviderCapability` et `ProviderCapabilitySet`
-(`morpheus-domain`).
+**Statut : acceptée (2026-07-22).** Responsable : mainteneur du dépôt.
 
-1. **Capacités effectives** : le résultat du probe ou de la découverte porte les capacités effectives d'un provider
-   pour une source et une version ; une capacité inexerçable sur cette source n'en fait pas partie.
-2. **Sélection** : filtre sur les capacités requises, ranking, gagnant déterministe, dégradations rapportées.
-3. **Taxonomie** : l'énumération `ProviderCapability`, stable, extensible par évolution du contrat, faite de
-   catégories d'information ou d'opérations génériques.
+Un provider est choisi sur ses capacités effectives, pas sur le format seul : c'est ce qui distingue un provider
+suffisant d'un provider compatible. Types : `SpecificationProvider`, `SpecificationProviderRegistry`,
+`ProviderSelectionPolicy`, `ProviderCapability`, `ProviderCapabilitySet`.
+
+1. **Capacités effectives** : la sonde rend celles que le provider sait exercer sur cette source et cette version.
+2. **Sélection** : filtre sur les capacités requises, classement, gagnant déterministe, dégradations rapportées.
+3. **Taxonomie** : `ProviderCapability` est stable, étendue par évolution du contrat, faite de catégories génériques.
 4. **Requises et préférées** : chaque cas d'usage définit `requiredCapabilities` et `preferredCapabilities`. Une
-   préférée manquante expose une dégradation ; une requise manquante fait échouer l'opération explicitement ou demande
-   un autre provider.
-5. **Ranking** : déterministe et explicable.
-6. **Préférence locale** : à capacités équivalentes, un provider local l'emporte sauf configuration contraire ; un
-   provider distant n'est jamais retenu sans opt-in.
-7. **Provider explicite** : imposé par configuration (`provider = openspec`), il voit tout de même ses capacités et sa
-   version vérifiées ; une incompatibilité n'est jamais un succès silencieux.
-8. **Écriture** : décidée par ADR-0008 ; un provider read-only reste valide pour la sélection.
-9. **Diagnostics** : l'issue porte un code, `NO_PROVIDER_FOUND`, `UNSUPPORTED_SOURCE`, `UNSUPPORTED_FORMAT_VERSION`,
-   `MISSING_REQUIRED_CAPABILITY`, `OPTIONAL_CAPABILITY_UNAVAILABLE`, `MULTIPLE_PROVIDER_MATCHES`,
-   `EXPLICIT_PROVIDER_INCOMPATIBLE`, `REMOTE_PROVIDER_REQUIRES_OPT_IN`, visible par CLI, API et MCP.
+   préférée manquante expose une dégradation ; une requise manquante fait échouer l'opération ou demande un autre
+   provider.
+5. **Classement** : déterministe et explicable.
+6. **Local d'abord** : à capacités équivalentes, le provider local l'emporte sauf configuration contraire ; un provider
+   distant exige un opt-in.
+7. **Provider explicite** (`provider = openspec`) : capacités et version restent vérifiées ; une incompatibilité n'est
+   jamais un succès silencieux.
+8. **Écriture** : décidée par ADR-0187 ; un provider read-only reste valide.
+9. **Diagnostics**, visibles par CLI, API et MCP : `NO_PROVIDER_FOUND`, `UNSUPPORTED_SOURCE`,
+   `UNSUPPORTED_FORMAT_VERSION`, `MISSING_REQUIRED_CAPABILITY`, `OPTIONAL_CAPABILITY_UNAVAILABLE`,
+   `MULTIPLE_PROVIDER_MATCHES`, `EXPLICIT_PROVIDER_INCOMPATIBLE`, `REMOTE_PROVIDER_REQUIRES_OPT_IN`.
 
-**Composition.** Cet ADR choisit un provider par source. La composition de plusieurs providers relève d'ADR-0084.
+Périmètre : `morpheus-application` (paquet `provider`), `morpheus-domain`, tout provider. Hors périmètre : la
+composition de plusieurs providers (ADR-0084).
 
 ## Do's and Don'ts
 
 ### Do
 
-- Calculer les capacités effectives d'un provider pour la source et la version détectées.
-- Déclarer pour chaque cas d'usage ses capacités requises et préférées.
+- Calculer les capacités effectives pour la source et la version détectées.
+- Déclarer les capacités requises et préférées de chaque cas d'usage.
 - Exposer une dégradation quand une capacité préférée manque.
 - Vérifier capacités et version d'un provider imposé par configuration.
-- Préférer un provider local à capacités équivalentes.
 
 ### Don't
 
 - Ne pas sélectionner un provider sur la seule ressemblance du format.
 - Ne pas déduire une capacité d'écriture d'une capacité de lecture.
 - Ne pas retenir un provider distant sans opt-in explicite.
-- Ne pas transformer une incompatibilité d'un provider explicite en succès.
-- Ne pas laisser le ranking dépendre d'un ordre non déterministe.
+- Ne pas laisser le classement dépendre d'un ordre non déterministe.
 
 ## Consequences
 
-### Positives
+### Positive
 
-- Architecture réellement provider-agnostic : nouveaux providers sans modification des services métier.
-- Dégradation contrôlée et meilleur support des versions de formats.
-- Lecture et écriture séparées ; sélection explicable ; fallback possible.
-- Meilleure sécurité local-first.
+- Un provider ou une version de format s'ajoute sans modifier les services métier.
+- La dégradation est contrôlée et la sélection explicable.
 
-### Négatives
+### Negative
 
-- Registre plus complexe et taxonomie de capacités à gouverner.
-- Tests de compatibilité nécessaires.
-- Ambiguïtés possibles lorsque plusieurs providers correspondent.
-- Configuration plus riche, et évolution du contrat si une nouvelle capacité générique apparaît.
+- La taxonomie des capacités est à gouverner, et chaque provider demande des tests de compatibilité.
+- La configuration est plus riche, et plusieurs providers peuvent correspondre à la même source.
 
-### Risques
+### Risks
 
-- **Explosion du nombre de capacités** : capacités centrées sur des catégories génériques.
-- **Provider qui ment sur ses capacités** : tests de contrat et probes réels sur fixtures.
-- **Ranking instable** : politique déterministe et ordre de priorité documenté.
-- **Sélection d'un provider distant** : opt-in obligatoire et préférence locale par défaut.
+- **Explosion du nombre de capacités** : s'en tenir à des catégories génériques.
+- **Provider qui ment sur ses capacités** : tests de contrat et sondes réelles sur fixtures.
+
+### Réversibilité
+
+Revenir à une sélection par format retirerait la politique de sélection et la taxonomie, que les sondes de tous les
+providers, plugins compris, publient : le coût est une rupture du contrat provider.
 
 ## Compliance and Enforcement
 
-- `morpheus-application/src/test/java/com/morpheus/application/provider/ProviderSelectionPolicyTest.java` : capacités
-  requises et préférées, préférence locale, opt-in distant, échec explicite d'une capacité requise manquante,
-  provider explicite incompatible, résolution déterministe des providers équivalents.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProviderAntiLockInTest.java` : plusieurs
-  providers implémentent le même port, sans couplage au provider de référence.
-- `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecDiscoveryIntegrationTest.java` :
-  découverte et capacités du provider OpenSpec sur fixtures.
-- Revue : séparation des capacités d'écriture dans les nouveaux cas d'usage.
+### Automated Enforcement
+
+- `ProviderSelectionPolicyTest` (`morpheus-application`) : capacités requises et préférées, préférence locale, opt-in
+  distant, échec d'une capacité requise manquante, provider explicite incompatible, départage déterministe.
+- `ProviderAntiLockInTest` (`morpheus-architecture-tests`) : plusieurs providers implémentent le même port, sans
+  couplage au provider de référence.
+- `OpenSpecSpecificationProviderTest` (`morpheus-provider-openspec`) : capacités effectives de la sonde sur fixtures,
+  schéma inconnu refusé explicitement.
+
+### Manual Enforcement
+
+- La revue vérifie qu'un nouveau cas d'usage sépare ses capacités d'écriture, et qu'une nouvelle capacité est générique.
+
+### Écarts constatés
+
+- 2026-12-22 : aucune source principale n'appelle `SpecificationProviderRegistry.select` ni ne construit de
+  `ProviderSelectionRequest`. L'enregistrement d'un projet choisit son provider par `ProjectRegistration` (support de la
+  source, puis priorité, ADR-0178) ; les points 2 à 7 ne sont exercés que par `ProviderSelectionPolicyTest`.
 
 ## References
 
-- [ADR-0084](ARCH-0084-provider-neutral-multi-provider-composition.md) — composition multi-provider.
-- [ADR-0008](SEC-0008-read-first-write-capability.md) — providers read-first, écriture optionnelle.
-- [ADR-0028](BE-0028-unified-provider-read-contract.md) — contrat de lecture unifié.
-- [ADR-0004](SEC-0004-local-first-no-llm-core.md) — cœur local-first.
-- [VALIDATION_M0](../../project/validation/VALIDATION_M0.md).
+- Changement OpenSpec : aucun.
+- Vues arc42 : [section 5, providers](../arc42/05-vue-blocs.md).
+- Étude ou PR : [VALIDATION_M0](../../project/validation/VALIDATION_M0.md) ;
+  [ADR-0028](BE-0028-unified-provider-read-contract.md), contrat de lecture ;
+  [ADR-0084](ARCH-0084-provider-neutral-multi-provider-composition.md), composition ; ADR-0178, provider d'un projet ;
+  ADR-0187, écriture contrôlée ; ADR-0189, cœur local-first.
+- Remplace : — · Remplacé par : —

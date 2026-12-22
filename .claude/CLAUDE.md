@@ -29,7 +29,7 @@ chaque milestone) assertent la structure, les contrats, la sécurité et jusqu'a
 textuel de fichiers précis.
 `docs/architecture/adr/` documente le *pourquoi*. **Ne jamais citer un total d'ADR de mémoire** : compter
 les ADR en vigueur (`docs/architecture/adr/*-[0-9][0-9][0-9][0-9]-*.md`) avec un `glob` au moment où la
-réponse est écrite — le répertoire contient aussi un `README.md`, et les ADR retirés vivent dans `archive/`, donc
+réponse est écrite — le répertoire contient aussi un `README.md`, et les ADR retirés vivent dans `docs/project/history/adr/`, donc
 « nombre de fichiers » et « nombre d'ADR » ne sont pas le même chiffre. Vérifier aussi le plus haut numéro attribué,
 registre **et** archive, avant d'en assigner un nouveau : un doublon de numérotation a déjà existé.
 

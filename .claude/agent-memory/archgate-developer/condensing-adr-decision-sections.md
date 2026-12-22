@@ -22,3 +22,6 @@ references elsewhere: "ADR-0106, §4" in Javadoc, "décision 9" inside the same 
 - Delegated edits: forbid `sed -i` (it strips CRLF from the working tree); a subagent stopped mid-edit can leave text
   removed from `Decision` and not yet added to `Context`, so resume it rather than restart, and diff before trusting.
 - Never `git add -N .` to inspect: it marks the maintainer's untracked audit files; undo with `git reset`.
+- A literal check is blind to meaning: qualifiers vanish without a trace ("exactly one", "and no other target",
+  "owner only"). After a batch rewrite, have a reader who did not write it compare each rule with the original text,
+  and check in the code any rule that reads as new.

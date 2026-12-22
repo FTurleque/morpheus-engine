@@ -7,159 +7,147 @@ rules: false
 
 # Normaliser le contenu des providers sans temporalité ni effet appliqué
 
-- Statut : **Acceptée**
-- Date : 2026-10-24
-- Remplace : ADR-0022, ADR-0024, ADR-0025
-
 ## Context
 
-Une source provider doit être transformée en concepts MORPHEUS indépendants de son format. OpenSpec, par exemple,
-range ses fichiers en `specs/`, `changes/` et archives, décrit un changement dans `proposal.md`, `design.md` et
-`tasks.md`, et ses deltas de requirements dans `changes/<change>/specs/**/spec.md` sous les sections `ADDED`,
-`MODIFIED` et `REMOVED`.
-
-Porter la temporalité (`CURRENT / PROPOSED / HISTORICAL`) dès la normalisation créerait trois risques : coupler la
-normalisation structurelle à la reconstruction temporelle, loger dans le domaine des règles qui appartiennent au
-versionnement, et laisser l'arborescence d'un provider dicter la temporalité MORPHEUS. De même, le contenu normalisé
-d'un changement ne doit pas être confondu avec son cycle de vie, ni un delta avec son application à la baseline.
+Un provider transforme son format en concepts MORPHEUS. OpenSpec, par exemple, range ses fichiers en `specs/`,
+`changes/` et archives, et décrit ses deltas sous `ADDED`, `MODIFIED` et `REMOVED`. Trois confusions menacent à cette
+étape : lire la temporalité dans l'arborescence d'un provider, prendre un delta pour son application, et prendre une
+case cochée pour l'état du changement.
 
 Certaines sources n'identifient pas leurs éléments : une puce de contrainte ou une ligne de `tasks.md` n'a pas
-d'identifiant. Utiliser son texte comme identité ferait varier l'identité à chaque reformulation.
+d'identifiant. En prendre le texte comme identité la ferait changer à chaque reformulation.
 
-Une `CURRENT` baseline et un delta `PROPOSED MODIFIED` du même requirement doivent coexister sans que l'ingestion du
-delta remplace silencieusement la baseline.
+### Critères de décision
 
-Les invariants que la décision tient :
+1. Les conventions d'un provider n'entrent pas dans le domaine. Ce critère prime.
+2. Une exigence garde son identité quand un changement la modifie.
+3. La baseline courante et une proposition de modification coexistent.
+
+### Alternatives
+
+- **Porter `CURRENT`, `PROPOSED` ou `HISTORICAL` dès la normalisation** — couple la lecture structurelle au
+  versionnement et laisse l'arborescence du provider dicter la temporalité. Étudiée à l'époque (ADR-0121).
+- **Identifier un élément anonyme par son texte** — l'identité varie à chaque reformulation. Étudiée à l'époque
+  (ADR-0121).
+- **Appliquer les deltas pendant la lecture** — la proposition écraserait la baseline avant d'être acceptée. Analyse du
+  2026-12-22.
+
+### Notions gardées distinctes
 
 ```text
-provider facts                   != MORPHEUS domain
 content normalization            != temporal projection
 Scenario                         != AcceptanceCriterion
 DomainIdentity                   != SourceLocator != externalId
-change structure                 != temporal projection
 source checkbox                  != ChangeLifecycleState
 RequirementDeltaId               != RequirementId
 RequirementDeltaKind             != TemporalState
-normalized delta                 != applied delta
 structural ownership by ChangeId != traceability graph
 ```
 
-Un provider peut garder dans ses faits internes toute information utile à la projection temporelle, sans qu'elle
-devienne une propriété publique du domaine. Le booléen `completed` d'une tâche est un fait source minimal, pas le
-cycle de vie du changement.
+`RequirementDeltaId` identifie l'occurrence « le changement X modifie l'exigence Y » ; `RequirementId` identifie
+l'exigence Y. Une exigence courante et son delta `MODIFIED` partagent donc le même `RequirementId`.
 
-`RequirementDelta` porte un `RequirementDeltaId`, son `ChangeId`, un `RequirementDeltaKind`, la clé de la spécification
-concernée, le `RequirementId` logique, une clé métier optionnelle, un titre, un énoncé, ses scénarios et sa
-provenance. `RequirementDeltaId` identifie l'occurrence « le changement X modifie le requirement Y » ; `RequirementId`
-identifie le requirement logique Y. `NormalizedProjectContent` réunit spécifications, requirements, scénarios
-courants, changements, deltas, contraintes, décisions, tâches, critères d'acceptation, preuves et diagnostics ; à la
-construction, elle vérifie que chaque spécification et chaque changement appartiennent au projet, que chaque
-sous-entité et chaque delta référencent un changement connu, que chaque requirement et chaque scénario courant
-référencent une entité connue, et que chaque provenance, scénarios de delta compris, référence une preuve présente. Un
-requirement courant et un delta `MODIFIED` y partagent légitimement le même `RequirementId`.
+### Lecture d'OpenSpec
 
-Le provider OpenSpec emploie les clés `constraint:<changeKey>:<ordinal>`, `task:<changeKey>:<ordinal>`,
-`requirement:<specificationKey>/<slug>` et `requirement-delta:<changeKey>:<kind>:<requirementKey>`. Ses lecteurs
-`OpenSpecCurrentSpecificationReader`, `OpenSpecChangeMetadataReader` et `OpenSpecRequirementDeltaReader` alimentent
-`OpenSpecSpecificationContentReader`, le lecteur du port, qui produit le `NormalizedProjectContent`. Conséquence
-assumée de la clé structurelle : réordonner des éléments anonymes peut changer leur clé.
+`OpenSpecSpecificationContentReader`, le lecteur du port, assemble le résultat d'`OpenSpecCurrentSpecificationReader`,
+d'`OpenSpecChangeMetadataReader` et d'`OpenSpecRequirementDeltaReader`. Ses clés sont
+`constraint:<changeKey>:<ordinal>`, `task:<changeKey>:<ordinal>`, `requirement:<specificationKey>/<slug>` et
+`requirement-delta:<changeKey>:<kind>:<requirementKey>`.
 
 ## Decision
 
-1. **Contenu sans temporalité** : concepts provider-neutral (`ProjectSpecification`, `Specification`, `Requirement`,
-   `Scenario`, `ChangeProposal`, `RequirementDelta`, `Constraint`, `DesignDecision`, `ImplementationTask`,
-   `AcceptanceCriterion`, `Provenance`, `Evidence`, `ExternalReference`), sans `TemporalState` ; la temporalité est
-   une occurrence versionnée qui les enveloppe (ADR-0136), jamais déduite de l'arborescence du provider. Un scénario
-   n'est critère d'acceptation que par règle (ADR-0081).
-2. **Identité** : `DomainIdentity` (UUIDv7 par provider, ADR-0168), `SourceLocator` et clé externe provider-scoped
-   sont distincts ; même clé, deux providers : deux identités ; le texte n'est jamais une identité.
+**Statut : acceptée (2026-10-24).** Responsable : mainteneur du dépôt.
+
+La normalisation rend un contenu structurel, sans temporalité ni effet : les conventions d'un provider s'arrêtent ainsi
+à son adaptateur.
+
+1. **Contenu** : `ProjectSpecification`, `Specification`, `Requirement`, `Scenario`, `ChangeProposal`,
+   `RequirementDelta`, `Constraint`, `DesignDecision`, `ImplementationTask`, `AcceptanceCriterion`, `Provenance`,
+   `Evidence`, `ExternalReference`, sans `TemporalState` ; la temporalité les enveloppe (ADR-0136). Un scénario n'est
+   critère d'acceptation que par règle (ADR-0081).
+2. **Identité** : `DomainIdentity` (UUIDv7 par provider, ADR-0168), `SourceLocator` et clé externe sont distincts ; même
+   clé, deux providers : deux identités ; jamais le texte.
 3. **Changement** : `ChangeId`, `ConstraintId`, `DesignDecisionId`, `TaskId` ; chaque sous-entité référence son
-   `ChangeId` (traçabilité : ADR-0118). Ni cycle de vie ni promotion `CURRENT` (ADR-0119) ; une tâche garde
-   seulement `completed`, s'il vient d'une case à cocher.
-4. **Anonymes** : clé structurelle par position, jamais par texte (décision titrée : `changeKey` et titre) ; la
-   continuité se déclare, aucune fusion par texte ou similarité.
-5. **Deltas** : `RequirementDelta` (`ADDED`, `MODIFIED`, `REMOVED`) a sa propre clé ; son `RequirementId` vient de la
-   clé du requirement courant. `ADDED` : nouvelle identité hors baseline ; `MODIFIED` : même `RequirementId`, contenu
-   séparé ; seul `REMOVED` se passe d'énoncé. Scénarios dans `RequirementDelta.scenarios`, hors courants. Application :
-   ADR-0035.
-6. **Enveloppe** : `NormalizedProjectContent` refuse une entité hors projet, une référence inconnue, une identité en
-   double dans sa famille, une provenance sans preuve. Chaque entité a une `Provenance` (`SourceLocator`, `EvidenceId`
-   vers une `Evidence` : plage, SHA-256).
-7. **Lecteurs** : lecteurs séparés, pas de parser monolithique.
+   `ChangeId`. Ni cycle de vie ni promotion `CURRENT` (ADR-0119) ; une tâche garde seulement `completed`, s'il vient
+   d'une case à cocher.
+4. **Anonymes** : clé structurelle par position (décision titrée : `changeKey` et titre) ; la continuité se déclare,
+   sans fusion par ressemblance.
+5. **Deltas** : `RequirementDelta` (`ADDED`, `MODIFIED`, `REMOVED`) a sa clé ; son `RequirementId` vient de la clé de
+   l'exigence courante. `ADDED` : identité hors baseline ; `MODIFIED` : même `RequirementId`, contenu séparé ; seul
+   `REMOVED` se passe d'énoncé. Ses scénarios restent dans `RequirementDelta.scenarios`.
+6. **Enveloppe** : `NormalizedProjectContent` refuse entité hors projet, référence inconnue, identité en double dans sa
+   famille, provenance sans preuve. Chaque entité a une `Provenance` (`SourceLocator`, `EvidenceId` vers une
+   `Evidence` : plage, SHA-256).
+7. **Lecteurs** : séparés, pas de parser monolithique.
+
+Périmètre : domaine, port de lecture et providers. Hors périmètre : application des deltas (ADR-0176), traçabilité
+(ADR-0118).
 
 ## Do's and Don'ts
 
 ### Do
 
-- Normaliser le contenu en concepts provider-neutral, avec provenance et preuve pour chaque entité.
-- Rattacher chaque contrainte, décision, tâche et delta à un `ChangeId` connu.
-- Générer une clé structurelle positionnelle pour un élément sans identifiant.
-- Résoudre le requirement d'un delta par la même clé externe que le requirement courant.
-- Garder séparés le contenu de la baseline et celui d'un delta `MODIFIED`.
-- Déclarer explicitement la continuité d'un élément anonyme réordonné.
+- Donner à chaque entité une provenance et une preuve présentes dans l'enveloppe.
+- Résoudre l'exigence d'un delta par la clé externe de l'exigence courante.
+- Déclarer la continuité d'un élément anonyme réordonné.
 
 ### Don't
 
-- Ne pas ajouter `TemporalState` à un record du modèle normalisé.
-- Ne pas déduire un état temporel de l'arborescence d'un provider.
-- Ne pas utiliser le texte d'une contrainte, d'une tâche ou d'un élément comme identité ou clé externe.
-- Ne pas fusionner des éléments par texte ou par similarité.
-- Ne pas faire d'une case à cocher de tâche l'état de cycle de vie du changement.
-- Ne pas ajouter un requirement `ADDED` à la baseline courante, ni laisser un delta remplacer la baseline.
-- Ne pas verser les scénarios d'un delta dans les scénarios courants.
-- Ne pas confondre `RequirementDeltaId` et `RequirementId`.
+- Ne pas ajouter `TemporalState` à un record normalisé, ni le déduire d'un dossier.
+- Ne pas dériver une clé ou une identité d'un texte.
+- Ne pas lire une case cochée comme l'état du changement.
+- Ne pas verser un `ADDED` ou les scénarios d'un delta dans le contenu courant.
 - Ne pas inventer l'énoncé d'un delta `REMOVED`.
-- Ne pas transformer un scénario en critère d'acceptation sans règle explicite.
 
 ## Consequences
 
-### Positives
+### Positive
 
-- Les conventions d'un provider ne contaminent pas le domaine.
-- Le modèle se teste avec plusieurs providers.
-- La continuité d'identité d'un requirement modifié est préservée sans écraser sa baseline.
-- Chaque lecteur se teste indépendamment.
+- Le modèle se teste avec plusieurs providers, et chaque lecteur séparément.
+- Une exigence modifiée garde son identité sans écraser sa baseline.
 
-### Négatives
+### Negative
 
-- Le contenu normalisé seul ne donne pas une vue courante ; il faut la projection temporelle.
-- Certaines informations de source restent des faits provider avant leur projection.
-- Réordonner des éléments anonymes change leur clé structurelle.
+- Le contenu normalisé seul ne donne pas de vue courante : il faut la projection temporelle.
+- Réordonner des éléments anonymes change leur clé.
 
-### Risques
+### Risks
 
-- Un provider qui dériverait une clé du texte casserait l'identité à chaque reformulation ; la revue des lecteurs le
-  surveille.
+- Un provider qui tirerait une clé du texte casserait l'identité à chaque reformulation : à relire à chaque nouveau
+  lecteur.
+
+### Réversibilité
+
+Les identités persistées découlent des clés externes. Changer une règle de clé donne de nouvelles identités aux entités
+déjà publiées et coupe leur historique, sauf migration des correspondances.
 
 ## Compliance and Enforcement
 
-- `morpheus-application/src/test/java/com/morpheus/application/read/NormalizedProjectContentTest.java` : rejets
-  d'une sous-entité, d'un delta ou d'un scénario vers une entité inconnue et d'une provenance vers une preuve absente ;
-  acceptation d'un `MODIFIED` qui partage l'identité logique de sa baseline.
-- Constructeurs compacts de `NormalizedProjectContent` et `RequirementDelta` : énoncé exigé hors `REMOVED`, scénarios
-  rattachés au requirement du delta.
-- `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecChangeMetadataReaderTest.java`
-  (`anonymousConstraintAndTaskKeysAreStructuralNotTextDerived`) : clés structurelles, non dérivées du texte.
-- `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecRequirementDeltaReaderTest.java` :
-  `MODIFIED` qui réutilise l'identité logique sans remplacer la baseline, occurrence distincte de l'identité logique,
-  `REMOVED` sans énoncé inventé.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/LayerDependencyTest.java`
-  (`domainMustNotDependOnAdapters`) : le domaine ne dépend d'aucun provider.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProviderAntiLockInTest.java` : consommateurs
-  neutres vis-à-vis des providers.
-- Revue : aucun record du modèle normalisé ne porte `TemporalState`.
+### Automated Enforcement
+
+- `NormalizedProjectContentTest` (`morpheus-application`) : rejets de l'enveloppe, et `MODIFIED` accepté avec l'identité
+  de sa baseline. Les constructeurs de `NormalizedProjectContent` et `RequirementDelta` rejettent à la construction.
+- `OpenSpecChangeMetadataReaderTest#anonymousConstraintAndTaskKeysAreStructuralNotTextDerived`
+  (`morpheus-provider-openspec`) : clés structurelles.
+- `OpenSpecRequirementDeltaReaderTest` (même module) : identité logique réutilisée sans remplacer la baseline, `REMOVED`
+  sans énoncé inventé.
+- `LayerDependencyTest#domainMustNotDependOnAdapters` et `ProviderAntiLockInTest` (`morpheus-architecture-tests`) :
+  neutralité du domaine et des consommateurs.
+
+### Manual Enforcement
+
+- La revue vérifie qu'aucun record normalisé ne porte `TemporalState` et qu'aucun lecteur ne tire une clé du texte.
 
 ## References
 
-- [ADR-0135](ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) — domaine possédé par MORPHEUS.
-- [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — distinction courant / proposé / historique.
-- [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité de domaine stable.
-- [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité UUIDv7.
-- [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité persistante scopée par provider.
-- [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — projection temporelle explicite.
-- [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) — persistance versionnée des requirements.
-- [ADR-0035](BE-0035-explicit-requirement-delta-application-and-promotion.md) — application et promotion des deltas.
-- [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) — critères d'acceptation.
-- [ADR-0118](ARCH-0118-tracabilite-typee-et-taxonomie-controlee.md) — traçabilité typée.
-- [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) — cycle de vie des changements.
-- [VALIDATION_M2](../../project/validation/VALIDATION_M2.md) — preuve du jalon M2.
+- Changement OpenSpec : aucun.
+- Vues arc42 : [section 9, décisions](../arc42/09-decisions.md).
+- Étude ou PR : [VALIDATION_M2](../../project/validation/VALIDATION_M2.md).
+- Voir aussi : [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) (critères),
+  [ADR-0118](ARCH-0118-tracabilite-typee-et-taxonomie-controlee.md) (traçabilité),
+  [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) (cycle de vie),
+  [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) (temporalité),
+  [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) (persistance),
+  [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) (identité),
+  [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) (deltas).
+- Remplace : [ADR-0022](../../project/history/adr/0022-m2-normalized-content-before-temporal-projection.md), [ADR-0024](../../project/history/adr/0024-m2-change-metadata-normalization.md), [ADR-0025](../../project/history/adr/0025-m2-requirement-delta-normalization.md) · Remplacé par : —

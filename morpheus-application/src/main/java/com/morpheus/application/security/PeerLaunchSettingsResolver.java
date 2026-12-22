@@ -35,7 +35,7 @@ public final class PeerLaunchSettingsResolver {
 
         /**
          * The peer of that name, with the prefixes every MORPHEUS peer has: {@code morpheus.<peer>} for its JVM
-         * properties, {@code MORPHEUS_<PEER>} for its environment variables (ADR-0128).
+         * properties, {@code MORPHEUS_<PEER>} for its environment variables (ADR-0181).
          */
         public static Peer named(String name) {
             String upper = requireText(name, "name").toUpperCase(Locale.ROOT);

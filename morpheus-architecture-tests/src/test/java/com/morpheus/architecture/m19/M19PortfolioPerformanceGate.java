@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * validate-m19.
  *
  * <p>Budget declared on 15/12/2026 (M19_PERFORMANCE_BUDGETS.md, section 4 bis), before the read was changed
- * (ADR-0085). The portfolio holds as many references as the frozen profile holds links, spread over five member
+ * (docs/developer/QUALITY_BUDGETS.md). The portfolio holds as many references as the frozen profile holds links, spread over five member
  * projects, and the page measured sits in the middle of the list: a first page would be as cheap for a read that stops
  * early as for one that loads everything.</p>
  */

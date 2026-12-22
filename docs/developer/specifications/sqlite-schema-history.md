@@ -39,7 +39,7 @@ il accepte à l'ouverture et à la restauration, ce qu'il refuse, et la copie qu
 connaît la migration de cette version, exige le **même nom** que le registre, et accepte le SHA-256 du texte
 canonique (fins de ligne ramenées à `\n`) ou celui du même texte en `\r\n`, exactement ces deux empreintes. Tout autre
 écart est refusé par `SQLite migration history mismatch for version <n>`. La valeur enregistrée n'est jamais
-réécrite (DATA-0021).
+réécrite (DATA-0184).
 
 `[EXISTANT VÉRIFIÉ]` **Refus d'une base plus récente.** `SqliteSchemaManager.migrate` lève
 `SQLite schema version <n> is newer than supported <SUPPORTED_SCHEMA_VERSION>` avant d'appliquer une migration connue,
@@ -222,8 +222,7 @@ sequenceDiagram
 
 ## Sources
 
-- ADR : [DATA-0021](../../architecture/adr/DATA-0021-sqlite-schema-migrations-foundation.md),
-  [DATA-0110](../../architecture/adr/DATA-0110-a-copy-is-kept-before-the-schema-advances.md).
+- ADR : [DATA-0184](../../architecture/adr/DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md).
 - Changement OpenSpec : `openspec/changes/archive/2026-12-18-verify-the-sqlite-schema-without-rereading-its-migrations/` (R10, R11).
 - Archives OpenSpec : `openspec/changes/archive/2026-10-09-fix-sqlite-migration-checksum-portability/`,
   `openspec/changes/archive/2026-10-10-derive-schema-replay-expectations-from-the-constant/`,

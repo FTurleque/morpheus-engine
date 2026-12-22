@@ -16,7 +16,7 @@
   `PublicSurfaceManifestCoversEveryServedToolTest` (`morpheus-architecture-tests`) ; les listes d'entrées exigées de
   `distribution/build-portable.ps1:150` et `distribution/build-portable.sh:48` ; `docs/developer/MCP.md:48`,
   `docs/developer/PROVIDER_SDK.md:337`, `docs/user/PROVIDER_PLUGINS.md` (section MCP) ; `BE-0102` (§3 de la décision,
-  contexte, Do's and Don'ts) ; `SEC-0129` (contexte « Le câblage MCP par défaut ne sert aucun outil de plugin »,
+  contexte, Do's and Don'ts) ; `SEC-0129` (archivé) (contexte « Le câblage MCP par défaut ne sert aucun outil de plugin »,
   conformité « répertoire MCP non choisi par l'appelant »).
 - [EXISTANT VÉRIFIÉ] `PublicSurfaceManifestCoversEveryServedToolTest` ne juge que les outils servis par le câblage par
   défaut et déclare explicitement ne pas juger `discover_provider_plugins` : c'est le trou que comble l'exigence.
@@ -83,7 +83,7 @@ Sans objet.
 
 ## Sécurité et isolation
 
-[EXISTANT VÉRIFIÉ] `SEC-0129` §7 : « rien en MCP ». Le retrait supprime un chemin qui, réactivé par un constructeur,
+[EXISTANT VÉRIFIÉ] `SEC-0129` (archivé) §7 : « rien en MCP ». Le retrait supprime un chemin qui, réactivé par un constructeur,
 aurait rendu la découverte model-facing ; les garanties remote (répertoire imposé, projection sur liste blanche)
 restent portées par `MorpheusProviderPluginHttpRoutes` et `ProviderPluginViews`, inchangés. Les assertions de
 `ProviderPluginTrustBoundaryContractTest` qui lisaient la classe (« a model must not choose which directory is searched
@@ -114,11 +114,11 @@ dépendance, sans perte de données.
 - **Exigences servies** : `public-surface-convergence` › Le module MCP NE DOIT déclarer aucun outil de plugin provider
 - **Choix** : supprimer la classe, son appel, la dépendance POM et ses deux tests.
 - **Alternatives écartées** : ajouter une option de lancement qui fournit un répertoire au serveur MCP — contredit
-  `SEC-0129` §7 et la colonne `mcp` du manifeste, et ouvre une surface model-facing sans demande ; garder la classe
+  `SEC-0129` (archivé) §7 et la colonne `mcp` du manifeste, et ouvre une surface model-facing sans demande ; garder la classe
   « pour plus tard » — interrupteur dormant refusé par `.claude/rules/code-style.md`.
 - **Compromis** : une réouverture future de la découverte en MCP repasse par une décision écrite et une ligne de
   manifeste.
-- **ADR** : `SEC-0129` (la couvre déjà) ; non concerné sinon.
+- **ADR** : `SEC-0129` (archivé) (la couvre déjà) ; non concerné sinon.
 
 ### D2 : contrôle textuel des noms d'outils de plugin dans `morpheus-mcp`
 - **Nature** : [PROPOSITION]
@@ -153,12 +153,12 @@ dépendance, sans perte de données.
 - **Nature** : [QUESTION] décision du mainteneur ; [PROPOSITION] clarification.
 - **Exigences servies** : `public-surface-convergence` › Le module MCP NE DOIT déclarer aucun outil de plugin provider
 - **Choix proposé** : clarifier `BE-0102` en retirant le §3 de sa décision (règle de rédaction d'une classe qui
-  n'existe plus) et les puces Do's and Don'ts qui la nomment ; clarifier dans `SEC-0129` la phrase de contexte et la
+  n'existe plus) et les puces Do's and Don'ts qui la nomment ; clarifier dans `SEC-0129` (archivé) la phrase de contexte et la
   ligne de conformité. Le sens des deux décisions ne change pas : aucun outil MCP ne relaie de message d'exception,
   rien n'est exposé en MCP.
 - **Alternatives** : ADR consolidé qui remplace `BE-0102` — justifié seulement si le mainteneur lit le retrait du §3
   comme un changement partiel de décision (`.claude/rules/adr.md`).
-- **ADR** : `BE-0102`, `SEC-0129` (clarification proposée) ; ADR à proposer seulement si l'alternative est retenue.
+- **ADR** : `BE-0102`, `SEC-0129` (archivé) (clarification proposée) ; ADR à proposer seulement si l'alternative est retenue.
 
 ## Écarts constatés
 
@@ -179,7 +179,7 @@ dépendance, sans perte de données.
 ## Documentation durable et diagrammes à mettre à jour
 
 `docs/developer/specifications/public-surface-convergence.md` (exigence, matrice) ; `docs/developer/MCP.md` ;
-`docs/developer/PROVIDER_SDK.md` ; `docs/user/PROVIDER_PLUGINS.md` ; `BE-0102` et `SEC-0129` selon D4.
+`docs/developer/PROVIDER_SDK.md` ; `docs/user/PROVIDER_PLUGINS.md` ; `BE-0102` et `SEC-0129` (archivé) selon D4.
 
 ## Questions ouvertes
 

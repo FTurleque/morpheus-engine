@@ -1,7 +1,7 @@
 # §3 — Contexte et périmètre
 
 > **Sources actives** : `docs/project/ECOSYSTEME.md`, `docs/developer/reference/openapi/`,
-> `docs/developer/MCP.md`, ADR-0007, ADR-0062, ADR-0094, ADR-0096 et code
+> `docs/developer/MCP.md`, ADR-0180, ADR-0179, ADR-0094, ADR-0096 et code
 > du HEAD `main`.
 
 ---

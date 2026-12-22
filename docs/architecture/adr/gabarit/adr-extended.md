@@ -1,14 +1,11 @@
 ---
-id: <PREFIXE-NNN>
+id: <PREFIXE-NNNN>
 title: <titre>
 domain: <domaine enregistré>
 rules: false
 ---
 
 # <titre>
-
-- Statut : **Proposée**
-- Date : AAAA-MM-JJ
 
 ## Context
 
@@ -30,7 +27,7 @@ rules: false
 
 ## Decision
 
-<Responsables.>
+**Statut : proposée (<AAAA-MM-JJ>).** <Responsables.>
 
 <Choix proposé et justification par le critère décisif. Préciser ce qui devient obligatoire ou interdit.>
 

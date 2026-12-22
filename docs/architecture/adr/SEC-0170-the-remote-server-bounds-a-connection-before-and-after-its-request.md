@@ -7,60 +7,66 @@ rules: false
 
 # La façade remote borne une connexion avant sa requête et pendant sa réponse
 
-- Statut : **Acceptée**
-- Date : 2026-12-15
-- Remplace : ADR-0099
-
 ## Context
 
-ADR-0065 retient `jdk.httpserver` ; ADR-0094 en fait la base de la façade remote, avec TLS, bearer, RBAC et des
-budgets explicites. Tous sont pris une fois les en-têtes de la requête lus, et ADR-0099 borne la fin de la vie d'une
-connexion : l'écriture de la réponse.
+Le serveur distant (ADR-0094) repose sur `jdk.httpserver` (ADR-0065). Ses contrôles — bearer, rôle, budgets — ne
+commencent qu'une fois les en-têtes de la requête lus. Deux moments d'une connexion leur échappent.
 
-Le début de cette vie n'a aucune borne. Une connexion qui s'arrête dans sa poignée TLS ou dans ses en-têtes n'est pas
-une requête : elle tient un descripteur, un moteur SSL et un fil virtuel, et rien de la façade ne s'y applique.
-`jdk.httpserver` d'OpenJDK 21 ne ferme seul qu'une connexion muette, en une trentaine de secondes, garde une connexion
-qui envoie quelques octets, et ne borne pas le nombre de connexions ouvertes. La reproduction est
-`MorpheusRemotePreAuthenticationBoundsIntegrationTest` : sans propriétés, quatre de ses cinq scénarios échouent.
+- **Avant la requête** : une connexion arrêtée dans sa poignée TLS ou dans ses en-têtes tient un descripteur, un
+  moteur SSL et un fil virtuel. `jdk.httpserver` d'OpenJDK 21 ne ferme seul qu'une connexion muette, en une trentaine
+  de secondes ; il garde celle qui envoie quelques octets et ne borne pas le nombre de connexions.
+- **Pendant la réponse** : un client qui cesse de lire retient un permis, un slot de réponse et un thread.
 
-`jdk.httpserver` lit ses propriétés **une fois**, au premier usage du module ; le mode remote démarre aussi un serveur
-local loopback dans le même processus.
+`jdk.httpserver` lit ses propriétés **une fois**, au premier usage du module, et le mode distant démarre aussi un
+serveur local loopback dans le même processus : l'ordre du lancement compte.
 
-Options pour la phase avant la requête :
+### Critères de décision
 
-| Option | Sort |
-|---|---|
-| Propriétés de `jdk.httpserver` posées par le lancement, relues avant tout serveur | Retenue |
-| Terminateur TLS ou proxy exigé devant le serveur | Écartée comme seule borne : un déploiement qui l'oublie n'en a aucune ; recommandé en plus |
-| Accepter soi-même les connexions et faire la poignée TLS | Écartée : hors de l'API publique de `jdk.httpserver`, un serveur maison |
-| Remplacer `jdk.httpserver` | Écartée : décision de dépendance majeure (ADR-0065) |
+1. Un déploiement qui oublie une borne ne démarre pas. Ce critère prime.
+2. La borne passe par des contrats publics de la plateforme quand il en existe.
 
-ADR-0099 écartait `sun.net.httpserver.maxRspTime` parce qu'un déploiement qui l'oublie n'a aucune borne. L'objection
-tombe quand le lancement pose la propriété lui-même et refuse de démarrer sans elle ; elle reste vraie pour la réponse,
-que l'interruption du thread écrivain borne par un contrat spécifié.
+### Alternatives
+
+Étudiées à l'époque, le 2026-12-15, pour la phase avant la requête :
+
+- **Exiger un terminateur TLS ou un proxy devant le serveur** — un déploiement qui l'oublie n'a aucune borne ;
+  recommandé en plus.
+- **Accepter soi-même les connexions et faire la poignée TLS** — hors de l'API publique de `jdk.httpserver` : un
+  serveur maison.
+- **Remplacer `jdk.httpserver`** — une décision de dépendance majeure (ADR-0065).
+
+Pour la réponse, `sun.net.httpserver.maxRspTime` est écarté (étudié à l'époque, ADR-0099) : l'interruption du thread
+écrivain borne l'écriture par un contrat spécifié, la propriété par un comportement interne.
 
 ## Decision
 
-1. **Avant la requête** : `morpheus api --remote` pose, avant le premier serveur du processus, `jdk.httpserver.maxConnections`
-   (`MorpheusRemoteHttpServer.OPEN_CONNECTIONS_PER_CONCURRENT_REQUEST` fois la limite de requêtes),
-   `sun.net.httpserver.maxReqTime` et `sun.net.httpserver.idleInterval` (`MorpheusRemoteHttpServer.PRE_REQUEST_TIMEOUT`) et
-   `sun.net.httpserver.clockTick`, puis les relit. Une valeur d'opérateur plus stricte est gardée ; une plus lâche ou non
-   numérique est refusée par son nom : le serveur ne démarre pas sans ses bornes.
-2. **Pendant la réponse** : toute écriture de réponse, enveloppe et corps proxifié, passe par `TimedBoundedResponseWriter`,
-   avec un budget de stall et un budget total (`RESPONSE_STALL_TIMEOUT`, `RESPONSE_TOTAL_TIMEOUT`). La deadline interrompt
+**Statut : acceptée (2026-12-15).** Responsable : mainteneur du dépôt.
+
+Le lancement pose et relit lui-même les bornes de `jdk.httpserver` : un démarrage sans borne est refusé sans changer
+de serveur ; la façade borne ses écritures par interruption.
+
+1. **Avant la requête** : `morpheus api --remote` pose, avant le premier serveur du processus,
+   `jdk.httpserver.maxConnections` (`MorpheusRemoteHttpServer.OPEN_CONNECTIONS_PER_CONCURRENT_REQUEST` fois la limite
+   de requêtes), `sun.net.httpserver.maxReqTime` et `sun.net.httpserver.idleInterval`
+   (`MorpheusRemoteHttpServer.PRE_REQUEST_TIMEOUT`) et `sun.net.httpserver.clockTick`, puis les relit. Une valeur
+   d'opérateur plus stricte est gardée ; une plus lâche ou non numérique est refusée par son nom, et le serveur ne
+   démarre pas.
+2. **Pendant la réponse** : toute écriture, enveloppe et corps proxifié, passe par `TimedBoundedResponseWriter`, avec
+   un budget de stall et un budget total (`RESPONSE_STALL_TIMEOUT`, `RESPONSE_TOTAL_TIMEOUT`). La deadline interrompt
    le thread écrivain, qui écrit sur le thread du handler.
 3. **Compteurs** : `responseWriteTimeouts` est distinct de `requestTimeouts`.
 4. **Limite écrite** : les bornes avant requête valent par processus, pas par adresse ; un terminateur TLS ou un proxy
    qui limite par adresse est recommandé devant un serveur exposé (`SECURITY.md`).
 
+Périmètre : façade distante de `morpheus-api`, lancement distant de `morpheus-cli`. Hors périmètre : le serveur local
+et les budgets d'une requête déjà lue (ADR-0094).
+
 ## Do's and Don'ts
 
 ### Do
 
-- Poser et relire les propriétés de `jdk.httpserver` dans le lancement de la CLI, avant tout serveur du processus.
-- Refuser le démarrage nommément quand une borne manque ou est desserrée.
-- Écrire toute réponse de la façade par `TimedBoundedResponseWriter`, sur le thread du handler.
-- Compter les abandons d'écriture dans `responseWriteTimeouts`, à part de `requestTimeouts`.
+- Poser et relire les propriétés dans le lancement de la CLI, avant tout serveur du processus.
+- Écrire toute réponse de la façade sur le thread du handler.
 
 ### Don't
 
@@ -70,42 +76,56 @@ que l'interruption du thread écrivain borne par un contrat spécifié.
 
 ## Consequences
 
-### Positives
+### Positive
 
 - Une connexion arrêtée avant sa requête est fermée au bout de la borne, et le nombre de connexions est borné.
-- Un client qui cesse de lire ne retient pas indéfiniment un permis, un slot de réponse et un thread.
-- Un déploiement qui desserre une borne ne démarre pas au lieu de servir sans elle.
+- Un client qui cesse de lire ne retient pas indéfiniment les ressources du serveur.
 
-### Négatives
+### Negative
 
-- Un client légitime plus lent que la borne avant requête est coupé ; la valeur reste large devant une poignée normale.
+- Un client légitime plus lent que la borne est coupé ; la valeur reste large devant une poignée normale.
 - Une réponse abandonnée est avortée : le client voit un corps tronqué, sans enveloppe d'erreur.
-- Deux des propriétés sont internes à `jdk.httpserver` : une version du JDK qui les renomme les rend sans effet, et
+- Certaines propriétés sont internes à `jdk.httpserver` : une version du JDK qui les renomme les rend sans effet, et
   seul le test d'intégration le voit.
 
-### Risques
+### Risks
 
-- Un attaquant peut occuper la borne de connexions pendant la durée de la borne de temps : les nouvelles connexions sont
-  alors refusées. Aucune limite par adresse n'existe dans le produit.
-- La garantie de la réponse repose sur un écrivain bloqué sur un canal interruptible.
+- Un attaquant peut occuper toutes les connexions pendant la durée de la borne : les nouvelles sont alors refusées. Le
+  produit n'a aucune limite par adresse.
+- La garantie de la réponse suppose un écrivain bloqué sur un canal interruptible.
+
+### Réversibilité
+
+Aucune donnée ni aucun contrat public n'en dépend : retirer les bornes ne touche que le lancement et la façade, et
+rouvre les deux épuisements de ressources.
 
 ## Compliance and Enforcement
 
-- `morpheus-api/src/test/java/com/morpheus/api/remote/MorpheusRemotePreAuthenticationBoundsIntegrationTest.java` : serveur
-  dans un processus fils avec les propriétés du produit, poignée partielle, silence, en-têtes partiels et connexion
-  au-delà de la borne.
-- `morpheus-cli/src/test/java/com/morpheus/cli/launch/RemoteServerPreAuthenticationBoundsTest.java` : valeurs posées,
-  valeur plus stricte gardée, valeur plus lâche ou non numérique refusée par son nom.
-- `RemoteHttpServerBootstrapArchitectureTest#theRemoteLaunchPutsThePreAuthenticationBoundsInPlaceBeforeItStartsAnyServer` :
-  l'ordre du lancement, en texte, parce que l'ordre des instructions est du câblage.
-- `BoundaryResilienceContractTest` : `bothRemoteResponseWritePathsRunUnderTheResponseDeadline` et
+### Automated Enforcement
+
+- `MorpheusRemotePreAuthenticationBoundsIntegrationTest` (`morpheus-api`) : serveur dans un processus fils avec les
+  propriétés du produit ; poignée partielle, silence, en-têtes partiels, connexion au-delà de la borne. Sans les
+  propriétés, quatre de ses cinq scénarios échouent.
+- `RemoteServerPreAuthenticationBoundsTest` (`morpheus-cli`) : valeurs posées, plus stricte gardée, plus lâche ou non
+  numérique refusée par son nom.
+- `RemoteHttpServerBootstrapArchitectureTest` (`morpheus-architecture-tests`) :
+  `theRemoteLaunchPutsThePreAuthenticationBoundsInPlaceBeforeItStartsAnyServer`,
+  l'ordre du lancement, en texte, parce que c'est du câblage.
+- `BoundaryResilienceContractTest` : `bothRemoteResponseWritePathsRunUnderTheResponseDeadline`,
   `theResponseDeadlineDoesNotRestOnAnInternalJdkProperty`.
-- `MorpheusRemoteAdversarialClientTest` et `TimedBoundedResponseWriterTest` pour la réponse.
-- Revue : un terminateur TLS ou un proxy est recommandé devant un serveur exposé ; rien ne le vérifie.
+- `MorpheusRemoteAdversarialClientTest` et `TimedBoundedResponseWriterTest` : la réponse.
+
+### Manual Enforcement
+
+- Le guide recommande un terminateur TLS ou un proxy devant un serveur exposé ; rien ne le vérifie.
 
 ## References
 
-- [ADR-0099](archive/0099-bounded-response-lifetime-on-the-remote-facade.md) — décision que celle-ci remplace.
-- [ADR-0065](ARCH-0065-jdk-httpserver-local-api.md) — API locale sur `jdk.httpserver`.
-- [ADR-0094](SEC-0094-optional-team-remote-server-mode.md) — mode serveur remote d'équipe.
-- [Serveur remote d'équipe](../../user/TEAM_REMOTE_SERVER.md), `SECURITY.md`.
+- Changement OpenSpec : [connexion arrêtée avant l'authentification](../../../openspec/changes/archive/2026-12-15-close-a-remote-connection-that-stalls-before-authentication/proposal.md),
+  spécification `remote-pre-authentication-bounds`.
+- Vues arc42 : [§7.4, mode serveur d'équipe](../arc42/07-vue-deploiement.md),
+  [§8.7, résilience et concurrence](../arc42/08-concepts-transverses.md).
+- Étude ou PR : [serveur distant d'équipe](../../user/TEAM_REMOTE_SERVER.md), `SECURITY.md`.
+- Décisions liées : [ADR-0065](ARCH-0065-jdk-httpserver-local-api.md) (`jdk.httpserver`),
+  [ADR-0094](SEC-0094-optional-team-remote-server-mode.md) (mode distant).
+- Remplace : [ADR-0099](../../project/history/adr/0099-bounded-response-lifetime-on-the-remote-facade.md) · Remplacé par : —

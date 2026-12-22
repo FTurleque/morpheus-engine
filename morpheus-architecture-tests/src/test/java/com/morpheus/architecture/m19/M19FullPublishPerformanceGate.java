@@ -159,7 +159,7 @@ class M19FullPublishPerformanceGate {
     /**
      * Reading back the business content of a large snapshot, in a database of its own.
      *
-     * <p>Budget declared on 13/10/2026, before the read was changed (ADR-0085). The snapshot is
+     * <p>Budget declared on 13/10/2026, before the read was changed (docs/developer/QUALITY_BUDGETS.md). The snapshot is
      * published into its own file so that neither the publication time, nor the database size, nor the retention
      * growth measured above moves. Every child table of the projection is filled: a list left empty measures
      * nothing, and the guards below refuse a fixture that leaves one.</p>
@@ -211,7 +211,7 @@ class M19FullPublishPerformanceGate {
      * over one published snapshot that holds the requirement, change and criterion counts of the frozen profile.
      *
      * <p>Budgets declared on 15/12/2026 (M19_PERFORMANCE_BUDGETS.md, section 4 bis), before the code they judge is
-     * changed (ADR-0085). The snapshot is published into its own file and the pack is written into another, so that
+     * changed (docs/developer/QUALITY_BUDGETS.md). The snapshot is published into its own file and the pack is written into another, so that
      * neither the publication time, nor the database size, nor the content-read measure above moves. The three
      * measures are taken before any is judged: a budget missed on the first still records the other two.</p>
      */

@@ -7,61 +7,49 @@ rules: false
 
 # Tracer par des liens typés selon une taxonomie contrôlée
 
-- Statut : **Acceptée**
-- Date : 2026-10-24
-- Remplace : ADR-0005, ADR-0010, ADR-0037
-
 ## Context
 
-La valeur de MORPHEUS ne tient pas au seul stockage de documents de spécification. Le moteur doit répondre à des
-questions comme : quelle exigence justifie cette tâche, quels critères valident cette exigence, quelle décision de
-conception explique ce changement, quel changement remplace une règle précédente, pourquoi cet élément apparaît dans le
-contexte transmis à un agent. Ces questions exigent des relations explicites entre concepts. Des liens laissés
-implicites dans le texte, ou recalculés à chaque requête, font perdre l'explication et le contrôle de couverture.
+MORPHEUS doit dire quelle exigence justifie une tâche, quels critères valident une exigence, quelle décision explique un
+changement, et pourquoi un élément figure dans le contexte remis à un agent. Ces réponses demandent des relations
+explicites entre entités, avec leur preuve.
 
-Un graphe générique sans vocabulaire fermé dégénère en relations floues, redondantes ou contradictoires : plusieurs
-providers ou développeurs nommeraient la même relation `IMPLEMENTS`, `IMPLEMENTED_BY`, `REALIZES`, `SATISFIES` ou
-`FULFILLS`, et les requêtes, les traversées, la couverture et les intégrations deviendraient incohérentes. Deux
-providers qui observent la même relation métier doivent produire la même sémantique MORPHEUS, et une nouvelle relation
-ne doit pas exiger une refonte du store.
+Sans vocabulaire fermé, plusieurs providers nommeraient la même relation `IMPLEMENTS`, `REALIZES` ou `FULFILLS` :
+requêtes, couverture et intégrations deviendraient incohérentes. Deux providers qui observent la même relation doivent
+produire la même sémantique, et une relation nouvelle ne doit pas imposer de refondre le store.
 
-Options écartées :
+### Critères de décision
 
-- **relations uniquement dans le texte** : impossibles à interroger de façon déterministe sans retraitement ;
-- **colonnes ou clés étrangères propres à chaque entité** : conviennent à certaines relations mais deviennent rigides
-  quand les types de liens évoluent ;
-- **relation libre de type `String`** : trop souple, impossible à gouverner durablement ;
-- **une classe dédiée par relation** : trop rigide et coûteuse à faire évoluer pour un stockage générique.
+1. Une relation se lit et se compare de la même façon quel que soit le provider. Ce critère prime.
+2. Un lien dit d'où il vient et ce qui le prouve.
+3. Le stockage reste générique quand la taxonomie s'étend.
 
-L'option retenue est un lien générique mais typé, dont le type est pris dans une énumération fermée.
+### Alternatives
 
-Champs de `TraceabilityLink` :
+Toutes ont été étudiées à l'époque (ADR-0118).
+
+- **Relations laissées dans le texte** — impossibles à interroger de façon déterministe sans retraitement.
+- **Colonnes ou clés étrangères propres à chaque entité** — rigides dès que les types de liens évoluent.
+- **Relation libre de type `String`** — impossible à gouverner dans la durée.
+- **Une classe par relation** — coûteuse à faire évoluer pour un stockage générique.
+
+### Champs d'un lien
 
 | Champ | Rôle |
 |---|---|
-| `id` | `TraceabilityLinkId`, identité MORPHEUS fondée sur `DomainIdentity` |
-| `source`, `target` | `TraceabilityEntityRef` : un type d'entité et une `DomainIdentity` |
-| `relationType` | `TraceabilityRelationType`, pris dans la taxonomie fermée |
-| `origin` | `TraceabilityLinkOrigin` |
-| `resolution` | `TraceabilityResolutionState` |
-| `confidence` | `TraceabilityConfidence` optionnelle |
+| `id` | `TraceabilityLinkId`, fondé sur `DomainIdentity` |
+| `source`, `target` | `TraceabilityEntityRef` : un `TraceabilityEntityKind` et une `DomainIdentity` |
+| `relationType` | `TraceabilityRelationType` |
+| `origin` | `TraceabilityLinkOrigin` : `EXPLICIT` (déclaré par la source), `DERIVED` (calculé de façon déterministe), `HEURISTIC` (hypothèse) |
+| `resolution` | `TraceabilityResolutionState` : `RESOLVED`, `PARTIALLY_RESOLVED`, `UNRESOLVED`, `HEURISTIC` |
+| `confidence` | `TraceabilityConfidence` optionnelle, réel fini |
 | `evidenceIds` | ensemble immuable et non vide d'`EvidenceId` |
 | `observedAt` | instant où MORPHEUS a observé ou produit le lien |
 
-Deux observations sémantiquement proches peuvent garder deux identités de lien distinctes : la déduplication relève de
-la persistance par snapshot (ADR-0038) et de la dérivation déterministe (ADR-0039), et l'appartenance d'un lien à un
-snapshot est explicite (ADR-0038). Le `EntityVersionId` et le `KnowledgeSnapshotId` ne servent donc jamais d'identité
-de lien, et `observedAt` est seulement l'instant où MORPHEUS a observé ou produit le lien.
+Les types d'extrémité sont `PROJECT`, `SPECIFICATION`, `REQUIREMENT`, `SCENARIO`, `CHANGE`, `REQUIREMENT_DELTA`,
+`CONSTRAINT`, `DESIGN_DECISION`, `IMPLEMENTATION_TASK`, `ACCEPTANCE_CRITERION`, `EVIDENCE` et `EXTERNAL_REFERENCE`. Les
+couples et les cardinalités inhabituels se signalent par diagnostic, pas par une contrainte de stockage.
 
-Les extrémités sont typées par `TraceabilityEntityKind` : `PROJECT`, `SPECIFICATION`, `REQUIREMENT`, `SCENARIO`,
-`CHANGE`, `REQUIREMENT_DELTA`, `CONSTRAINT`, `DESIGN_DECISION`, `IMPLEMENTATION_TASK`, `ACCEPTANCE_CRITERION`,
-`EVIDENCE` et `EXTERNAL_REFERENCE`. `ACCEPTANCE_CRITERION` et `EVIDENCE` participent à la traçabilité parce que
-critères et preuves de vérification sont des entités de production (ADR-0081). Les couples source/cible admis par une
-relation ne sont pas des contraintes du domaine ; les cardinalités typiques (une exigence a plusieurs critères, un
-changement plusieurs tâches) se contrôlent par diagnostics, pas par des contraintes de stockage.
-
-La taxonomie de `TraceabilityRelationType`, avec la classe sémantique, la transitivité et le nom inverse de chaque
-relation :
+### Taxonomie
 
 | Relation | Classe sémantique | Transitivité | Nom inverse |
 |---|---|---|---|
@@ -80,137 +68,107 @@ relation :
 | `LINKS_TO_TEST` | `EXTERNAL` | `NON_TRANSITIVE` | `TEST_LINKED_FROM` |
 | `RELATED_TO` | `WEAK_ASSOCIATION` | `NON_TRANSITIVE` | `RELATED_TO` |
 
-Sémantique des relations proches :
+Relations à ne pas confondre :
 
-- `IMPLEMENTS` relie un artefact de travail ou d'exécution à l'intention qu'il réalise ; `SATISFIES` exprime une
-  conformité fonctionnelle ou logique plus générale ;
-- `VALIDATES` décrit le rôle d'un critère ; `VERIFIED_BY` décrit une preuve ou un mécanisme de vérification concret ;
-- `SUPERSEDES` reste compatible avec le versionnement et ne duplique pas mécaniquement les liens de prédécesseur de
-  snapshot ;
-- `RELATED_TO` est volontairement faible et s'emploie avec parcimonie.
+- `IMPLEMENTS` relie un travail à l'intention qu'il réalise ; `SATISFIES` dit une conformité plus générale ;
+- `VALIDATES` décrit le rôle d'un critère ; `VERIFIED_BY` nomme une preuve ou un mécanisme concret ;
+- `SUPERSEDES` reste compatible avec le versionnement et ne recopie pas les liens de prédécesseur entre snapshots.
 
-Exemples de direction canonique : `Scenario REFINES Requirement`, `Constraint CONSTRAINS Change`,
-`Change DECIDED_BY DesignDecision`, `ImplementationTask IMPLEMENTS Requirement`, `Change AFFECTS Requirement`,
-`AcceptanceCriterion VALIDATES Requirement`.
-
-Qu'une chaîne soit traversable ne permet pas d'affirmer une nouvelle arête métier ; la traversée bornée relève
-d'ADR-0040. Un lien heuristique s'écrit `IMPLEMENTS` avec `origin = HEURISTIC`, `resolution = HEURISTIC` et une
-confiance. Les trois dimensions orthogonales au type :
-
-| Dimension | Valeurs | Question |
-|---|---|---|
-| `TraceabilityLinkOrigin` | `EXPLICIT`, `DERIVED`, `HEURISTIC` | comment MORPHEUS a obtenu le lien |
-| `TraceabilityResolutionState` | `RESOLVED`, `PARTIALLY_RESOLVED`, `UNRESOLVED`, `HEURISTIC` | la cible est-elle résolue |
-| `TraceabilityConfidence` | réel fini dans `[0.0, 1.0]` | quelle confiance accorder au lien |
-
-- `EXPLICIT` : déclaré par la source ou par un identifiant non ambigu ;
-- `DERIVED` : calculé de façon déterministe à partir de faits fiables ;
-- `HEURISTIC` : hypothèse utile mais non certaine.
-
-Plusieurs preuves d'une même observation forment un ensemble immuable : deux liens d'apparence identique peuvent avoir
-des provenances différentes (déclaration du provider, convention de structure, inférence MORPHEUS) et le consommateur
-doit pouvoir les distinguer. Une proposition d'extension de la taxonomie par ADR vaut pour un besoin générique. Le
-stockage physique n'a pas à être un graphe : la traversée dans les deux directions se fait par requête. Persistance (ADR-0038), dérivation (ADR-0039), traversée (ADR-0040) et
-références externes (ADR-0142) sont décidées à part.
+La direction canonique se lit comme une phrase : `Scenario REFINES Requirement`, `Constraint CONSTRAINS Change`,
+`ImplementationTask IMPLEMENTS Requirement`, `AcceptanceCriterion VALIDATES Requirement`.
 
 ## Decision
 
-1. **Lien** : `com.morpheus.domain.traceability.TraceabilityLink`, record immuable et provider-neutral. Son
-   `TraceabilityLinkId` ne dérive ni du contenu de l'arête, ni d'une version, ni d'un snapshot ; `observedAt` ne
-   remplace ni version, ni snapshot, ni `TemporalState`.
-2. **Extrémités** : `TraceabilityEntityKind` + `DomainIdentity` ; une identité sous deux types : deux références. Un
-   type n'entre que pour une entité normalisée de production. Aucun couple source/cible n'est vérifié.
-3. **Taxonomie fermée** : `TraceabilityRelationType` ; chaque relation a sa classe sémantique, sa transitivité et son
-   nom inverse. Pas de relation `String`. La direction stockée compte ; l'inverse est une vue de requête
-   (`inverseQueryName()`), jamais persistée ni comptée comme seconde preuve.
-4. **Transitivité** : `NON_TRANSITIVE` ou `CONTEXTUAL`, jamais universelle ni déduite du stockage en graphe.
-5. **Orthogonalité** : le type ne code ni origine (`TraceabilityLinkOrigin`), ni résolution
-   (`TraceabilityResolutionState`), ni confiance (`HEURISTIC_IMPLEMENTS` interdit). `TraceabilityConfidence`,
-   bornée à `[0.0, 1.0]`, est obligatoire si origine ou résolution vaut `HEURISTIC` ; un tel lien n'est jamais présenté
-   comme explicite.
-6. **Preuve** : au moins un `EvidenceId`, sans doublon. Un lien non résolu reste visible en `UNRESOLVED`, jamais
-   supprimé silencieusement ; un lien que la source ne porte plus est invalidé à la synchronisation ; une extrémité
-   `EXTERNAL_REFERENCE` marque un lien cross-engine.
+**Statut : acceptée (2026-10-24).** Responsable : mainteneur du dépôt.
+
+Un lien est générique mais typé par une énumération fermée : c'est la seule option qui donne la même sémantique à tous
+les providers sans figer le stockage.
+
+1. **Lien** : `com.morpheus.domain.traceability.TraceabilityLink`, record immuable. Son `TraceabilityLinkId` ne dérive
+   ni du contenu, ni d'une version, ni d'un snapshot ; `observedAt` ne remplace ni version, ni snapshot, ni
+   `TemporalState`.
+2. **Extrémités** : `TraceabilityEntityKind` et `DomainIdentity` ; une identité sous deux types fait deux références. Un
+   type n'entre que pour une entité normalisée de production. Aucun couple n'est vérifié.
+3. **Taxonomie** : `TraceabilityRelationType` seul, avec classe, transitivité et nom inverse. La direction stockée
+   compte ; l'inverse (`inverseQueryName()`) est une vue de requête, jamais persistée ni comptée comme seconde preuve.
+4. **Transitivité** : `NON_TRANSITIVE` ou `CONTEXTUAL`, jamais universelle ni déduite du stockage.
+5. **Orthogonalité** : le type ne code ni origine, ni résolution, ni confiance. La confiance, dans `[0.0, 1.0]`, est
+   obligatoire si origine ou résolution vaut `HEURISTIC` ; un tel lien n'est jamais présenté comme explicite.
+6. **Preuve** : au moins un `EvidenceId`, sans doublon. Un lien non résolu reste visible en `UNRESOLVED` ; un lien que
+   la source ne porte plus est invalidé à la synchronisation ; `EXTERNAL_REFERENCE` marque un lien cross-engine.
 7. **Providers** : une relation propre est mappée si sa sémantique est équivalente, sinon gardée en métadonnées ou
-   proposée par ADR ; aucun provider n'ajoute de type public. Une relation n'entre que pour un besoin concret ;
-   `RELATED_TO` n'est jamais une preuve forte.
+   proposée par ADR. Une relation n'entre que pour un besoin concret ; `RELATED_TO` n'est jamais une preuve forte.
 8. **Frontière** : le domaine ignore providers, stores, transports, MINOS, NEXUS et JARVIS.
+
+Périmètre : `com.morpheus.domain.traceability` et les providers. Hors périmètre : dérivation, persistance et traversée
+(ADR-0183), références externes (ADR-0142).
 
 ## Do's and Don'ts
 
 ### Do
 
-- Typer chaque lien par une valeur de `TraceabilityRelationType` et chaque extrémité par un `TraceabilityEntityKind`.
-- Donner à chaque lien un `TraceabilityLinkId` explicite, indépendant de ses extrémités et de son contenu.
-- Attacher au moins une preuve à chaque lien.
-- Fournir une confiance bornée dès que l'origine ou la résolution est `HEURISTIC`.
-- Conserver un lien non résolu avec `resolution = UNRESOLVED`.
-- Exposer une relation inverse comme vue de requête, sous le nom que porte la relation.
-- Mapper une relation provider vers la taxonomie quand la sémantique est équivalente, et la garder en métadonnées sinon.
+- Donner à chaque lien un `TraceabilityLinkId` explicite, une preuve et, s'il est heuristique, une confiance.
+- Exposer une relation inverse sous le nom que porte la relation.
+- Garder en métadonnées une relation de provider sans équivalent.
 
 ### Don't
 
-- Ne pas introduire de relation libre de type `String` dans `TraceabilityLink`.
-- Ne pas encoder l'origine, la résolution ou la confiance dans le nom du type (`HEURISTIC_IMPLEMENTS`).
-- Ne pas persister l'inverse comme seconde arête, ni le compter comme une seconde preuve.
-- Ne pas appliquer la transitivité parce que la relation est stockée dans un graphe, ni affirmer une arête transitive.
-- Ne pas dériver l'identité d'un lien d'un hachage de `(source, relation, target)`.
-- Ne pas supprimer silencieusement un lien non résolu.
-- Ne pas présenter un lien heuristique comme explicite.
-- Ne pas utiliser `RELATED_TO` comme preuve forte ni comme fourre-tout.
-- Ne pas laisser un provider ajouter un type de relation public.
+- Ne pas introduire de relation de type `String`, ni laisser un provider ajouter un type public.
+- Ne pas coder l'origine ou la confiance dans le nom du type (`HEURISTIC_IMPLEMENTS`).
+- Ne pas persister l'arête inverse ni affirmer une arête transitive.
+- Ne pas hacher `(source, relation, target)` pour en faire une identité.
+- Ne pas supprimer en silence un lien non résolu.
+- Ne pas employer `RELATED_TO` comme fourre-tout.
 
 ## Consequences
 
-### Positives
+### Positive
 
-- Explicabilité, analyse de couverture, détection d'orphelins et chemins de justification reposent sur des liens
-  interrogeables.
-- Requêtes cohérentes et contrats API/MCP stables d'un provider à l'autre.
-- Moins de duplication sémantique ; le store peut s'optimiser sur des familles de relations connues.
-- Intégration plus propre avec MINOS et NEXUS.
+- Couverture, orphelins et chemins de justification reposent sur des liens interrogeables.
+- Les contrats exposés restent stables d'un provider à l'autre.
 
-### Négatives
+### Negative
 
-- Modèle plus complexe, qui exige la résolution des liens et la gestion des références cassées.
-- Gouvernance de la taxonomie : certains mappings provider resteront imparfaits et une redéfinition de relation peut
-  imposer une migration.
-- Coût potentiel des traversées profondes.
+- Certains mappings de provider restent imparfaits.
+- Redéfinir une relation peut imposer une migration des liens persistés.
 
-### Risques
+### Risks
 
-- Taxonomie trop large : n'ajouter une relation que pour un cas d'usage concret.
-- Taxonomie trop étroite : métadonnées propres au provider et extension par ADR.
-- Confusion entre `IMPLEMENTS` et `SATISFIES` : s'en tenir à la sémantique écrite ci-dessus.
-- `RELATED_TO` employé comme fourre-tout : il reste exclu des preuves fortes.
+- Une taxonomie trop large se dilue, trop étroite elle pousse vers `RELATED_TO` : toute extension passe par un ADR et un
+  cas d'usage concret.
+
+### Réversibilité
+
+Ajouter une relation est peu coûteux. Retirer ou redéfinir une relation touche les liens persistés, les contrats publics
+et chaque mapping de provider.
 
 ## Compliance and Enforcement
 
-- `morpheus-domain/src/test/java/com/morpheus/domain/traceability/TraceabilityLinkTest.java` : taxonomie exacte
-  (`controlledTaxonomyContainsExactlyTheMvpRelations`), deux références typées pour une même identité, preuve
-  obligatoire, immuable et dédupliquée, confiance exigée pour l'heuristique et bornée, identités de lien distinctes
-  pour des arêtes semblables, métadonnées de relation indépendantes de l'origine et de la résolution.
-- Constructeurs compacts de `TraceabilityLink` et `TraceabilityConfidence` : rejets à la construction.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/LayerDependencyTest.java`
-  (`domainMustNotDependOnAdapters`) : le domaine ne dépend d'aucun adaptateur ni de MINOS, NEXUS ou JARVIS.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ExternalTraceabilityContractTest.java`
-  (`brokenReferenceRemainsVisibleOnMemoryAndSQLite`) : un lien non résolu reste visible sur les deux stores.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TraceabilityRelationFilterParityTest.java` :
-  filtres par relation identiques dans les deux directions sur les deux stores.
-- Revue : pas de politique `TRANSITIVE`, pas d'origine `UNRESOLVED`, pas de type de relation ajouté par un provider,
-  `RELATED_TO` jamais retenu comme preuve forte.
+### Automated Enforcement
+
+- `TraceabilityLinkTest` (`morpheus-domain`) : taxonomie exacte (`controlledTaxonomyContainsExactlyTheMvpRelations`),
+  références typées, preuve obligatoire et dédupliquée, confiance exigée et bornée, identités distinctes pour des arêtes
+  semblables. Les constructeurs de `TraceabilityLink` et `TraceabilityConfidence` rejettent à la construction.
+- `LayerDependencyTest#domainMustNotDependOnAdapters` (`morpheus-architecture-tests`) : la frontière du domaine.
+- `ExternalTraceabilityContractTest#brokenReferenceRemainsVisibleOnMemoryAndSQLite` (même module) : un lien non résolu
+  reste visible sur les deux stores.
+- `TraceabilityRelationFilterParityTest` (même module) : filtres identiques dans les deux directions et sur les deux
+  stores.
+
+### Manual Enforcement
+
+- La revue refuse une politique de transitivité universelle, un type ajouté pour un seul provider et `RELATED_TO` retenu
+  comme preuve forte.
 
 ## References
 
-- [ADR-0135](ARCH-0135-domaine-propre-et-neutralite-multi-provider.md) — domaine possédé par MORPHEUS.
-- [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité de domaine stable.
-- [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) — projection temporelle explicite.
-- [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) — snapshots versionnés et activation atomique.
-- [ADR-0038](DATA-0038-snapshot-scoped-traceability-persistence.md) — persistance de la traçabilité par snapshot.
-- [ADR-0039](BE-0039-deterministic-traceability-derivation.md) — dérivation déterministe de la traçabilité.
-- [ADR-0040](BE-0040-bounded-deterministic-traceability-traversal.md) — traversée bornée et déterministe.
-- [ADR-0142](DATA-0142-references-externes.md) — traçabilité des références externes.
-- [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) — critères d'acceptation et preuves de
-  vérification.
-- [VALIDATION_M0](../../project/validation/VALIDATION_M0.md) — preuve du jalon M0.
-- [VALIDATION_M4](../../project/validation/VALIDATION_M4.md) — preuve du jalon M4.
+- Changement OpenSpec : aucun.
+- Vues arc42 : [section 9, décisions](../arc42/09-decisions.md).
+- Étude ou PR : [VALIDATION_M0](../../project/validation/VALIDATION_M0.md), [VALIDATION_M4](../../project/validation/VALIDATION_M4.md).
+- Voir aussi : [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) (critères et preuves),
+  [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) (état temporel),
+  [ADR-0142](DATA-0142-references-externes.md) (références externes),
+  [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) (identité),
+  [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) (dérivation, persistance,
+  traversée).
+- Remplace : [ADR-0005](../../project/history/adr/0005-traceability-first-class.md), [ADR-0010](../../project/history/adr/0010-traceability-relation-taxonomy.md), [ADR-0037](../../project/history/adr/0037-traceability-domain-and-controlled-taxonomy.md) · Remplacé par : —

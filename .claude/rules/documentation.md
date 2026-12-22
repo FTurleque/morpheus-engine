@@ -18,12 +18,13 @@ docs/
       contracts/     contrats de ports
       domain/        modèle de domaine
   architecture/      dossier arc42, overview, quality/, risks/
-    adr/             registre unique des ADR (format Archgate, lu par Archgate), archive/, gabarit/template.md
+    adr/             registre unique des ADR (format Archgate, lu par Archgate), gabarit/ (Light, Standard, Extended)
   project/           piloter et auditer le projet
     governance/      ROADMAP, DOCUMENTATION_STATUS, PLAN
     roadmap/         <jalon>_EXECUTION.md
     validation/      VALIDATION_<jalon>.md, RELEASE_QUALIFICATION.md
     audits/          un relevé par date
+    history/         ce qui ne fait plus autorité : adr/ (ADR retirés)
     product/         cadrage produit
     research/        études et expériences
     rapport-supervisor/  dossier local du superviseur de code, non versionné
@@ -49,6 +50,7 @@ Se poser la question du **lecteur**, pas du sujet :
 | lire le plan d'un jalon | `docs/project/roadmap/` |
 | lire la preuve d'un jalon ou d'une release | `docs/project/validation/` |
 | lire un audit daté | `docs/project/audits/` |
+| lire une décision retirée | `docs/project/history/adr/` |
 
 Un même sujet a souvent **deux pages** : `user/TEAM_REMOTE_SERVER.md` dit comment exposer le serveur,
 `developer/REMOTE_SERVER_PLATFORM.md` dit comment il est construit. Écrire deux pages plutôt qu'une
@@ -65,8 +67,8 @@ page mixte.
   commandes et de ses fichiers de configuration
 - Ajouter un audit sous `docs/project/audits/`, soit `AUDIT_<objet>_<AAAA-MM-JJ>.md`, soit un dossier
   `<AAAA-MM-JJ>/` quand il porte plusieurs fichiers, et l'indexer dans `audits/README.md`
-- Partir de `docs/architecture/adr/gabarit/template.md` pour une ADR, la nommer `{PRÉFIXE}-{NNNN}-{slug}.md`
-  (préfixe du domaine, numéro qui suit le plus haut attribué dans le registre et l'archive, ADR-0132), et ajouter sa
+- Partir d'un des trois gabarits de `docs/architecture/adr/gabarit/` pour une ADR, la nommer `{PRÉFIXE}-{NNNN}-{slug}.md`
+  (préfixe du domaine, numéro qui suit le plus haut attribué dans le registre et l'archive, ADR-0190), et ajouter sa
   ligne à `docs/architecture/adr/README.md` (`AdrIndexCoherenceTest`) puis à `docs/architecture/arc42/09-decisions.md`
 - Livrer plan et preuve d'un jalon dans `docs/project/roadmap/` et `docs/project/validation/`
   (cf. `rules/testing.md`, quadruplet)

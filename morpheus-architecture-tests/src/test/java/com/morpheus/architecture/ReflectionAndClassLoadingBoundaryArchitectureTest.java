@@ -64,9 +64,9 @@ class ReflectionAndClassLoadingBoundaryArchitectureTest {
     /** Class name to the decision record that allows the service or class loading it performs. */
     private static final Map<String, String> LOADING = Map.of(
             PROVIDER_SDK + ".host.ProviderPluginActivator",
-            "SEC-0129: a dedicated URLClassLoader over the SHA-256-verified copy, resolved by ServiceLoader",
+            "SEC-0173: a dedicated URLClassLoader over the SHA-256-verified copy, resolved by ServiceLoader",
             PROVIDER_SDK + ".host.ProviderPluginActivation",
-            "SEC-0129: holds the dedicated URLClassLoader of an active plugin until it is closed");
+            "SEC-0173: holds the dedicated URLClassLoader of an active plugin until it is closed");
 
     private static final List<String> INJECTION_FRAMEWORKS = List.of(
             "org.springframework..", "io.quarkus..", "io.micronaut..", "com.google.inject..",

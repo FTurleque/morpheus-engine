@@ -107,7 +107,7 @@ bit-à-bit identiques.
 | Réponse | L'entrée est mise en quarantaine (`AUDIT_QUARANTINED`) sans bloquer `revoke`/`rotate`/`create` |
 | Mesure | Une mutation de sécurité légitime est bloquée par une entrée d'audit illisible |
 | Seuil | 0 |
-| Preuve | `MorpheusRemoteIdentityAuditRecoveryTest`, ADR-0100 |
+| Preuve | `MorpheusRemoteIdentityAuditRecoveryTest`, ADR-0188 |
 
 ### Q-SE-07 — Budgets de query HTTP bornés avant décodage — qualifié post-audit 1.2.1 (A-13)
 

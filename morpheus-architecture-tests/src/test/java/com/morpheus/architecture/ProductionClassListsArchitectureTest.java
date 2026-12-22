@@ -95,7 +95,7 @@ class ProductionClassListsArchitectureTest {
 
     private static final String DECISION_RECORDS = "docs/architecture/adr";
     private static final String DEBT_COUNTER_RATCHETS = "config/debt-counter-ratchets.properties";
-    private static final String ACCEPTED = "Statut : **Acceptée**";
+    private static final String ACCEPTED = "**Statut : acceptée (";
     private static final Pattern DECISION_RECORD_FILE = Pattern.compile("^([A-Z]+-\\d{4})-.+\\.md$");
     private static final Pattern BLOCK_OPENING = Pattern.compile("<!-- liste ([\\w.]+) -->");
 
@@ -155,10 +155,10 @@ class ProductionClassListsArchitectureTest {
             Map.entry("SqliteStoreAdapterHoldsNoMonitorArchitectureTest.RUNTIME_MONITORS", Kind.TABLE_OF_FACTS),
             Map.entry("SqliteStorePackagesArchitectureTest.ADAPTER_COLLABORATORS", Kind.TABLE_OF_FACTS),
             Map.entry("SqliteStorePackagesArchitectureTest.RUNTIME_ENTRY_POINTS",
-                    Kind.debtCounterEnumeratedBy("ARCH-0158", SIMPLE_NAMES)),
-            Map.entry("SqliteStorePackagesArchitectureTest.RUNTIME_PUBLIC_TYPES", Kind.debtCounterUnder("ARCH-0158")),
-            Map.entry("SqliteStorePackagesArchitectureTest.RUNTIME_TO_ADAPTER_EDGES", Kind.debtCounterUnder("ARCH-0158")),
-            Map.entry("StaticOperationalRuntimeUsersArchitectureTest.MAIN_USERS", Kind.tableOfFactsUnder("ARCH-0115")),
+                    Kind.debtCounterEnumeratedBy("ARCH-0177", SIMPLE_NAMES)),
+            Map.entry("SqliteStorePackagesArchitectureTest.RUNTIME_PUBLIC_TYPES", Kind.debtCounterUnder("ARCH-0177")),
+            Map.entry("SqliteStorePackagesArchitectureTest.RUNTIME_TO_ADAPTER_EDGES", Kind.debtCounterUnder("ARCH-0177")),
+            Map.entry("StaticOperationalRuntimeUsersArchitectureTest.MAIN_USERS", Kind.debtCounterUnder("ARCH-0115")),
             Map.entry("StaticOperationalRuntimeUsersArchitectureTest.PROCESS_RUNTIME_TAKERS", Kind.TABLE_OF_FACTS),
             Map.entry("TextDigestOwnershipArchitectureTest.DIGEST_SITES", Kind.TABLE_OF_FACTS),
             Map.entry("TextDigestOwnershipArchitectureTest.HELPER_OWNERS", Kind.TABLE_OF_FACTS),
@@ -531,9 +531,9 @@ class ProductionClassListsArchitectureTest {
     @Test
     void aTableOfFactsDeclaringARecordThatDoesNotEnumerateItIsRefusedByNameAndRecord(@TempDir Path registry)
             throws IOException {
-        Files.writeString(registry.resolve("ARCH-9001-proposed.md"), "- Statut : **Proposée**\n"
+        Files.writeString(registry.resolve("ARCH-9001-proposed.md"), "**Statut : proposée (2026-12-22).**\n"
                 + block("Facts.TYPES", "`Alpha`"));
-        Files.writeString(registry.resolve("ARCH-9002-silent.md"), "- " + ACCEPTED + "\n\nNo enumeration here.\n");
+        Files.writeString(registry.resolve("ARCH-9002-silent.md"), ACCEPTED + "2026-12-22).**\n\nNo enumeration here.\n");
         List<String> refusals = new ArrayList<>();
 
         Optional<String> missing = acceptedRecord(registry, "Facts.TYPES", "ARCH-9000", refusals);
@@ -554,11 +554,11 @@ class ProductionClassListsArchitectureTest {
     void aTableOfFactsDeclaringARecordByReferenceIsRefusedByNameAndRecordUnlessTheAcceptedRecordNamesIt(
             @TempDir Path registry) throws IOException {
         Files.createDirectories(registry.resolve("archive"));
-        Files.writeString(registry.resolve("archive/ARCH-9000-retired.md"), "- " + ACCEPTED
+        Files.writeString(registry.resolve("archive/ARCH-9000-retired.md"), ACCEPTED + "2026-12-22).**"
                 + "\n\nThe facts are `Facts.TYPES`.\n");
-        Files.writeString(registry.resolve("ARCH-9001-proposed.md"), "- Statut : **Proposée**\n\n`Facts.TYPES`.\n");
-        Files.writeString(registry.resolve("ARCH-9002-silent.md"), "- " + ACCEPTED + "\n\nNo reference here.\n");
-        Files.writeString(registry.resolve("ARCH-9003-naming.md"), "- " + ACCEPTED + "\n\nThe facts are `Facts.TYPES`.\n");
+        Files.writeString(registry.resolve("ARCH-9001-proposed.md"), "**Statut : proposée (2026-12-22).**\n\n`Facts.TYPES`.\n");
+        Files.writeString(registry.resolve("ARCH-9002-silent.md"), ACCEPTED + "2026-12-22).**\n\nNo reference here.\n");
+        Files.writeString(registry.resolve("ARCH-9003-naming.md"), ACCEPTED + "2026-12-22).**\n\nThe facts are `Facts.TYPES`.\n");
 
         List<String> refusals = declaredRecordRefusals(registry, Map.of("Facts.ARCHIVED", "ARCH-9000",
                 "Facts.PROPOSED", "ARCH-9001", "Facts.SILENT", "ARCH-9002", "Facts.TYPES", "ARCH-9003"));
@@ -577,15 +577,15 @@ class ProductionClassListsArchitectureTest {
     void anAcceptedRecordNamingATableItDoesNotDeclareIsRefusedAndSoAreTwoRecordsNamingOneTable(@TempDir Path registry)
             throws IOException {
         Files.createDirectories(registry.resolve("archive"));
-        Files.writeString(registry.resolve("ARCH-9001-names-undeclared.md"), "- " + ACCEPTED
+        Files.writeString(registry.resolve("ARCH-9001-names-undeclared.md"), ACCEPTED + "2026-12-22).**"
                 + "\n\nThe users are `Facts.UNDECLARED`.\n");
-        Files.writeString(registry.resolve("ARCH-9002-first.md"), "- " + ACCEPTED + "\n\nSee `Facts.SHARED`.\n");
-        Files.writeString(registry.resolve("ARCH-9003-second.md"), "- " + ACCEPTED + "\n\nAlso `Facts.SHARED`.\n");
-        Files.writeString(registry.resolve("ARCH-9004-class-only.md"), "- " + ACCEPTED
+        Files.writeString(registry.resolve("ARCH-9002-first.md"), ACCEPTED + "2026-12-22).**\n\nSee `Facts.SHARED`.\n");
+        Files.writeString(registry.resolve("ARCH-9003-second.md"), ACCEPTED + "2026-12-22).**\n\nAlso `Facts.SHARED`.\n");
+        Files.writeString(registry.resolve("ARCH-9004-class-only.md"), ACCEPTED + "2026-12-22).**"
                 + "\n\nThe gate is `Facts`, and Facts.CLASS_ONLY is written outside a code span.\n");
-        Files.writeString(registry.resolve("archive/ARCH-9005-retired.md"), "- " + ACCEPTED
+        Files.writeString(registry.resolve("archive/ARCH-9005-retired.md"), ACCEPTED + "2026-12-22).**"
                 + "\n\nIt named `Facts.RETIRED`.\n");
-        Files.writeString(registry.resolve("ARCH-9006-proposed.md"), "- Statut : **Proposée**\n\n`Facts.PROPOSED`.\n");
+        Files.writeString(registry.resolve("ARCH-9006-proposed.md"), "**Statut : proposée (2026-12-22).**\n\n`Facts.PROPOSED`.\n");
 
         List<String> refusals = undeclaredNamingRefusals(registry, Map.of("Facts.UNDECLARED", Optional.empty(),
                 "Facts.SHARED", Optional.of("ARCH-9002"), "Facts.CLASS_ONLY", Optional.empty(),

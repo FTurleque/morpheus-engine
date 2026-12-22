@@ -19,7 +19,7 @@ provider. Revérifié sur l'arbre courant (`1a539c22`) :
 
 La neutralité provider n'est donc prouvée qu'au port (`ProviderAntiLockInTest`) : un projet Structured Markdown ne peut
 être ni synchronisé, ni analysé, ni autorisé en écriture par la CLI ou par HTTP, alors qu'ADR-0169 décide
-« OpenSpec-first, not OpenSpec-locked » et qu'ARCH-0135 (invariant 6) veut qu'un provider s'ajoute sans modifier les
+« OpenSpec-first, not OpenSpec-locked » et qu'ARCH-0135 (archivé) (invariant 6) veut qu'un provider s'ajoute sans modifier les
 cas d'usage publics. `TransportsReadAProjectThroughTheProviderPortTest` accepte l'état actuel, puisque le type concret
 implémente le port.
 
@@ -69,7 +69,7 @@ Preuve : constat `AUD-ARC-25` (Moyenne, sprint 10), `docs/project/audits/2026-11
 distant qui reçoit le catalogue, `RegisteredProjectWriteCapabilityResolver`, les tests et les pages durables.
 
 **Exclus :**
-- les plugins provider : leur code ne s'exécute que dans le worker du probe (SEC-0129) ; un plugin publiable exigerait
+- les plugins provider : leur code ne s'exécute que dans le worker du probe (SEC-0129 (archivé)) ; un plugin publiable exigerait
   de rouvrir cette décision ;
 - `ProjectSpecification` (`morpheus-domain`) : il reste le projet tel qu'un lecteur le produit (design.md, D2) ;
 - la valeur des priorités (100 pour OpenSpec, 50 pour Markdown) : elles passent de `MorpheusCompositionCli` au
@@ -90,7 +90,7 @@ transitions de cycle de vie) ; le mainteneur qui ajoute un provider empaqueté.
 |---|---|---|
 | Trois sites construisent le lecteur OpenSpec, deux le registre d'écriture OpenSpec seul, un les deux providers de composition | existant vérifié | `grep "new OpenSpecSpecification"` sur `morpheus-api`, `morpheus-cli` (sept sites, six classes) |
 | Un projet inscrit ne porte aucun provider | existant vérifié | `ProjectStoreEntry`, `V001__foundation.sql` |
-| La neutralité est promise | existant vérifié | ADR-0169 (Decision), ARCH-0135 (invariant 6) |
+| La neutralité est promise | existant vérifié | ADR-0169 (Decision), ARCH-0135 (archivé) (invariant 6) |
 | Aucun provider empaqueté ne déclare `WRITE_CHANGE` | existant vérifié | `grep WRITE_CHANGE morpheus-provider-*/src/main` : seul le provider synthétique, de portée test |
 | La version 1.2.2 est ouverte et non publiée | existant vérifié | `released-schema-levels.properties` (dernière ligne `1.2.1`), `ProductMetadata` |
 | Neutralité plutôt qu'OpenSpec seul | décision du mainteneur | Q1, design.md D1 |
@@ -115,7 +115,7 @@ transitions de cycle de vie) ; le mainteneur qui ajoute un provider empaqueté.
   `AdapterCompositionRootArchitectureTest`, `ProviderAntiLockInTest` (preuve au transport) — justification de PR.
 - Contrats : `contracts/public-surfaces.tsv` (notes de `project.register` et `project.sync`) et
   `docs/developer/reference/openapi/morpheus-v1.yaml` (réponses de l'inscription et codes de refus).
-- ADR : ADR-0178, `Proposée` (design.md, D8), qui remplace ARCH-0135 ; ADR-0169 et ADR-0162 sont les décisions
+- ADR : ADR-0178, `Proposée` (design.md, D8), qui remplace ARCH-0135 (archivé) ; ADR-0169 et ADR-0162 sont les décisions
   concernées.
 - Documentation durable : `docs/developer/specifications/project-ingestion-port.md`, la page à créer
   `docs/developer/specifications/project-provider-binding.md`, `docs/user/QUICKSTART.md` si l'inscription change.
@@ -138,5 +138,5 @@ Aucune. Le mainteneur a répondu aux six questions de ce changement, toutes par 
 - **Q4 : décidée.** Les projets déjà inscrits reçoivent `openspec` à la migration (D3).
 - **Q5 : décidée.** La migration entre dans 1.2.2, dont le schéma est déjà au-dessus du dernier niveau publié et qui
   n'est pas publiée : migration suivante, guide `docs/user/UPGRADE_1_2_2.md`, aucune version de produit ouverte (D3).
-- **Q6 : décidée.** Un ADR consolidé, au statut `Proposée`, qui remplace ARCH-0135 ; ADR-0169 reste le choix du provider
+- **Q6 : décidée.** Un ADR consolidé, au statut `Proposée`, qui remplace ARCH-0135 (archivé) ; ADR-0169 reste le choix du provider
   de référence (D8). Son acceptation reste au mainteneur.

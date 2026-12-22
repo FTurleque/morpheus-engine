@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>A living document is a change outside {@code openspec/changes/archive/} or a specification under
  * {@code openspec/specs/}: whoever reads it takes its citations for the decisions that hold today. A record retired to
- * {@code docs/architecture/adr/archive/} says itself that it is no longer kept up to date, so a citation of it in the
+ * {@code docs/project/history/adr/} says itself that it is no longer kept up to date, so a citation of it in the
  * present tense sends the reader to a stale text. A cited identifier is {@code ADR-NNNN} or a domain prefix of the
  * registry followed by four digits; its number is looked up among the records in force and the archived ones. A record
  * in force cited under another domain's prefix is refused, naming its own. A number found only in the archive is
@@ -37,11 +37,13 @@ class OpenSpecDecisionRecordCitationTest {
     static final String ARCHIVED = "(archivé)";
 
     private static final Path REGISTRY = Path.of("docs", "architecture", "adr");
+    private static final Path RETIRED = Path.of("docs", "project", "history", "adr");
     private static final Path CHANGES = Path.of("openspec", "changes");
     private static final Path CHANGE_ARCHIVE = CHANGES.resolve("archive");
     private static final Path SPECS = Path.of("openspec", "specs");
     private static final Pattern RECORD_IN_FORCE = Pattern.compile("^([A-Z]+)-(\\d{4})-.+\\.md$");
-    private static final Pattern ARCHIVED_RECORD = Pattern.compile("^(\\d{4})-.+\\.md$");
+    /** An archived record keeps the name it had when retired, with or without a domain prefix. */
+    private static final Pattern ARCHIVED_RECORD = Pattern.compile("^(?:[A-Z]+-)?(\\d{4})-.+\\.md$");
     /** What may sit between a cited identifier and its mark: a closing code span, a comma, spaces. */
     private static final Pattern MARK = Pattern.compile("^`*,?\\s*\\(archivé\\)");
 
@@ -65,6 +67,7 @@ class OpenSpecDecisionRecordCitationTest {
                 - ADR-0156 décision 3 dit la même chose.
                 - ADR-0156 (archivé) a été remplacé par ARCH-0162.
                 - `ARCH-0156` (archivé), comme le dit ARCH-0156 plus loin.
+                - ARCH-0158 garde le nom à préfixe qu'il avait dans le registre.
                 """);
         plant(root, "openspec/specs/a-capability/spec.md", "- **GIVEN** `ARCH-0156`, qui nomme une liste\n");
         plant(root, "openspec/changes/archive/2026-01-01-old/design.md", "ADR-0156 décision 3\n");
@@ -72,6 +75,7 @@ class OpenSpecDecisionRecordCitationTest {
         assertEquals(List.of(
                 "openspec/changes/a-change/design.md:2 ADR-0156 is archived",
                 "openspec/changes/a-change/design.md:4 ARCH-0156 is archived",
+                "openspec/changes/a-change/design.md:5 ARCH-0158 is archived",
                 "openspec/specs/a-capability/spec.md:1 ARCH-0156 is archived"),
                 refusals(root, RepositoryTree.files(root), registry(root)),
                 "a record in force is admitted, an archived one only with its mark, and the archive is not read");
@@ -154,7 +158,7 @@ class OpenSpecDecisionRecordCitationTest {
                 }
             }
         }
-        try (var records = Files.list(root.resolve(REGISTRY).resolve("archive"))) {
+        try (var records = Files.list(root.resolve(RETIRED))) {
             for (Path record : records.toList()) {
                 Matcher name = ARCHIVED_RECORD.matcher(record.getFileName().toString());
                 if (name.matches()) {
@@ -169,7 +173,8 @@ class OpenSpecDecisionRecordCitationTest {
         plant(root, "docs/architecture/adr/ARCH-0162-consolidated.md", "# ARCH-0162\n");
         plant(root, "docs/architecture/adr/ARCH-0010-older.md", "# ARCH-0010\n");
         plant(root, "docs/architecture/adr/SEC-0011-security.md", "# SEC-0011\n");
-        plant(root, "docs/architecture/adr/archive/0156-retired.md", "# ADR-0156\n");
+        plant(root, "docs/project/history/adr/0156-retired.md", "# ADR-0156\n");
+        plant(root, "docs/project/history/adr/ARCH-0158-retired-later.md", "# ARCH-0158\n");
     }
 
     private static void plant(Path root, String relative, String content) throws IOException {

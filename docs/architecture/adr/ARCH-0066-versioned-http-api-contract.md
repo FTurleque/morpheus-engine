@@ -7,124 +7,124 @@ rules: false
 
 # Contrat HTTP `/api/v1` et erreurs JSON stables
 
-- Statut : **Acceptée**
-- Date : 2026-07-24
-
 ## Context
 
-MORPHEUS expose une surface HTTP headless à côté de la CLI et de MCP. Cette surface réutilise les contrats de
-l'application (requêtes, historique publié, qualité, synchronisation) et doit offrir à ses consommateurs une forme de
-réponse, une grammaire d'erreur et une règle d'évolution stables. Elle ne doit pas redéfinir les concepts MORPHEUS ni
-inventer des faits métier dans le mapping HTTP.
+La surface HTTP réutilise les contrats de l'application (requêtes, historique publié, qualité, synchronisation), à côté
+de la CLI et de MCP. Ses consommateurs ont besoin d'une forme de réponse, d'une grammaire d'erreur et d'une règle
+d'évolution stables. Traçabilité, historique et qualité restent ceux de l'application, et un cycle de vie hors snapshot
+n'est pas déduit par le mapping HTTP.
 
-Formes des deux enveloppes :
+Laisser chaque route choisir sa forme de réponse et sa lecture du chemin éviterait l'enveloppe et les lecteurs communs,
+mais un client traiterait chaque route à part, et l'autorisation distante pourrait lire un chemin autrement que le
+routage local. Analyse du 2026-12-22.
+
+### Forme des enveloppes
 
 ```json
 {"apiVersion":"v1","data":{}}
-```
-
-```json
 {"apiVersion":"v1","error":{"code":"NOT_FOUND","message":"...","details":{}}}
 ```
 
-La liste des statuts et des codes d'erreur n'est pas fermée, parce que chaque opération a les siens. Le résolveur de
-cible du proxy distant garde son propre parseur de query string parce qu'il lève une erreur d'enveloppe distante.
-`HttpQueryBudget` borne le nombre de paramètres et la longueur des noms, des valeurs et de la query. Le serveur local,
-les routeurs qui enregistrent leur propre contexte et la politique de rôles distante tirent tous leurs segments de
-`MorpheusHttpPathParser`.
+La liste des statuts et des codes n'est pas fermée : chaque opération a les siens.
+
+### Lecteurs communs du chemin et de la query
+
+Le serveur local, les routeurs à contexte propre et la politique de rôles distante tirent leurs segments de
+`MorpheusHttpPathParser`. `HttpQueryBudget` borne le nombre de paramètres et la longueur des noms, des valeurs et de la
+query. Le résolveur de cible du proxy distant a son propre parseur de query, parce qu'il lève une erreur d'enveloppe
+distante.
 
 ## Decision
 
-1. Surface stable sous `/api/v1` (`MorpheusHttpRouteTable.API_PREFIX`) ; réponses JSON UTF-8 en enveloppe
-   `apiVersion` (`ProductMetadata.API_VERSION`) plus `data` ou `error` (`code`, `message`, `details`).
-2. Une erreur porte statut HTTP et code stable, déclarés par opération dans l'OpenAPI
-   (`docs/developer/reference/openapi/`), qui fait foi ; pas de stacktrace.
-3. Aucun concept n'est redéfini (`ACTIVE` / `CURRENT`, `Scenario` ≠ `AcceptanceCriterion`, traçabilité, historique
-   et qualité de l'application). Un fait absent du modèle publié a un statut explicite, jamais inféré (cycle de vie
-   hors snapshot : `UNAVAILABLE_REQUIRES_EXPLICIT_LIFECYCLE_INPUT`).
-4. Bornes : `offset >= 0`, `limit` de 1 au maximum de la route (`MorpheusApiService.MAX_LIMIT` en pagination
-   commune), `depth` ≤ `MorpheusApiService.MAX_DEPTH`, `maxAgeMinutes` ≤ `MorpheusApiService.MAX_MAX_AGE_MINUTES`,
-   tous deux ≥ 1 ; paramètre inconnu rejeté si la route a un contrat fermé.
-5. Un `POST` JSON rejette champ inconnu ou requis absent, JSON malformé, autre type que `application/json`, corps
-   au-delà de `MorpheusHttpServer.MAX_REQUEST_BODY_BYTES`.
-6. `MorpheusHttpPathParser` est le seul lecteur du chemin (brut, segments décodés une fois, `+` intact) ; jamais
-   `getRequestURI().getPath()` ni comparaison textuelle. Seuls les routeurs à contexte propre demandent leurs
-   segments à `MorpheusHttpRequestDecoder.pathSegments*` ; les autres les reçoivent du serveur.
-7. Query string lue par `MorpheusHttpQuery` sous `HttpQueryBudget` (le proxy distant : son parseur, même budget).
-   Segment vide sans clé ; nom vide, doublon refusés.
-8. Un `enum:` d'OpenAPI égale dans les deux sens l'énuméré Java publié, sauf exemption motivée.
-9. Un changement incompatible (route, schéma, sémantique) exige une nouvelle version de surface ou une décision
-   explicite compatible, jamais un remplacement silencieux.
+**Statut : acceptée (2026-07-24).** Responsable : mainteneur du dépôt.
+
+La surface est versionnée, à enveloppe unique, et chaque élément d'une requête a un seul lecteur : un client et une
+règle d'accès lisent ainsi toutes les routes de la même façon.
+
+1. Surface sous `/api/v1` (`MorpheusHttpRouteTable.API_PREFIX`) ; JSON UTF-8 en enveloppe `apiVersion`
+   (`ProductMetadata.API_VERSION`) plus `data` ou `error` (`code`, `message`, `details`).
+2. Statut HTTP et code d'erreur stable déclarés par opération dans l'OpenAPI (`docs/developer/reference/openapi/`), qui
+   fait foi ; pas de stacktrace.
+3. Aucun concept redéfini (`ACTIVE` / `CURRENT`, `Scenario` ≠ `AcceptanceCriterion`). Un fait absent du modèle publié a
+   un statut explicite, jamais inféré (`UNAVAILABLE_REQUIRES_EXPLICIT_LIFECYCLE_INPUT`).
+4. Bornes : `offset >= 0` ; `limit` de 1 au maximum de la route (`MorpheusApiService.MAX_LIMIT` en pagination commune) ;
+   `depth` de 1 à `MorpheusApiService.MAX_DEPTH`, `maxAgeMinutes` de 1 à `MorpheusApiService.MAX_MAX_AGE_MINUTES` ;
+   paramètre inconnu rejeté si le contrat est fermé.
+5. Un `POST` JSON rejette champ inconnu, requis absent, JSON malformé, type autre qu'`application/json`, corps au-delà
+   de `MorpheusHttpServer.MAX_REQUEST_BODY_BYTES`.
+6. `MorpheusHttpPathParser` lit seul le chemin : brut, segments décodés une fois, `+` intact. Seuls les routeurs à
+   contexte propre demandent leurs segments à `MorpheusHttpRequestDecoder.pathSegments*` ; les autres les reçoivent.
+7. `MorpheusHttpQuery` lit la query sous `HttpQueryBudget` ; le proxy distant a son parseur, au même budget. Segment
+   vide sans clé ; nom vide et doublon refusés.
+8. Un `enum:` d'OpenAPI égale l'énuméré Java publié, dans les deux sens, sauf exemption motivée.
+9. Un changement incompatible exige une nouvelle version de surface ou une décision explicite compatible.
+
+Périmètre : `morpheus-api`, OpenAPI. Hors périmètre : pagination (ADR-0151), accès distant (ADR-0094).
 
 ## Do's and Don'ts
 
 ### Do
 
-- Préfixer toute route stable par `/api/v1` et encapsuler chaque réponse dans l'enveloppe `apiVersion` / `data` ou
-  `apiVersion` / `error`.
-- Déclarer dans l'OpenAPI les statuts et codes d'erreur de chaque opération.
-- Borner `offset`, `limit`, `depth` et `maxAgeMinutes`, et rejeter un paramètre de requête inconnu sur une route à
-  contrat fermé.
-- Rejeter un corps JSON qui porte un champ inconnu, manque un champ requis, est malformé, a un autre type de contenu
-  ou dépasse la limite.
-- Obtenir les segments d'un chemin de requête de `MorpheusHttpPathParser`.
-- Parser une query string par `MorpheusHttpQuery`, sous `HttpQueryBudget`.
-- Ajouter à `PublishedEnumsMatchJavaEnumsTest` tout `enum:` nouveau d'un contrat OpenAPI, ou l'exempter avec sa raison.
+- Encapsuler toute réponse dans l'enveloppe, erreurs comprises.
+- Déclarer dans l'OpenAPI les statuts et les codes d'une opération dans le même changement.
+- Ajouter à `PublishedEnumsMatchJavaEnumsTest` tout `enum:` nouveau, ou l'exempter avec sa raison.
 
 ### Don't
 
-- Ne pas renvoyer de stacktrace dans une réponse d'erreur.
-- Ne pas inventer dans le mapping HTTP un fait métier que le modèle publié ne porte pas.
 - Ne pas lire un chemin par `getRequestURI().getPath()`, ni le décoder par `URLDecoder`, ni le comparer par `equals`,
   `startsWith` ou `endsWith`.
-- Ne pas découper une query string par `split("&")` ni la décoder hors de `MorpheusHttpQuery`.
-- Ne pas recopier dans un contrat un énuméré qui diffère de l'énuméré Java qu'il publie.
-- Ne pas modifier de façon incompatible une route, un schéma ou une sémantique sous `/api/v1`.
+- Ne pas découper une query par `split("&")` ni la décoder hors de `MorpheusHttpQuery`.
+- Ne pas inventer dans le mapping HTTP un fait que le modèle publié ne porte pas.
+- Ne pas remplacer en silence une route, un schéma ou une sémantique sous `/api/v1`.
 
 ## Consequences
 
-### Positives
+### Positive
 
-- Les consommateurs disposent d'une enveloppe et d'une grammaire d'erreur uniformes sur toutes les routes.
-- L'autorisation distante et le routage local lisent un même chemin de la même façon.
+- Un client traite toutes les routes avec une seule enveloppe et une seule grammaire d'erreur.
+- L'autorisation distante et le routage local lisent un chemin de la même façon.
 
-### Négatives
+### Negative
 
-- Toute évolution incompatible exige une nouvelle version de surface ou une décision explicite.
+- Toute évolution incompatible coûte une nouvelle version de surface ou une décision.
 
-### Risques
+### Risks
 
-- L'OpenAPI et le code peuvent diverger sur les codes d'erreur d'une opération ; seule la convergence route par route
-  est contrôlée automatiquement.
+- L'OpenAPI et le code peuvent diverger sur les codes d'erreur d'une opération : seule la convergence des routes est
+  contrôlée.
+- Les clients dépendent de `/api/v1` : un retour arrière sur l'enveloppe passe par une nouvelle version de surface.
 
 ## Compliance and Enforcement
 
-- `morpheus-api/src/test/java/com/morpheus/api/MorpheusApiContractTest.java` exerce les enveloppes, le type de
-  contenu, les méthodes, le JSON strict, les erreurs et la pagination par un vrai serveur loopback et un
-  `java.net.http.HttpClient`.
-- `morpheus-api/src/test/java/com/morpheus/api/JacksonSecurityRegressionTest.java` et
-  `HttpRoutesTransportBoundaryArchitectureTest#everyApiJsonMapperIsStrictAboutUnknownPropertiesAndTrailingTokens`
-  (`morpheus-architecture-tests/src/test/java/com/morpheus/architecture/`) tiennent la désérialisation stricte.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/HttpPathReadingArchitectureTest.java` tient
-  le lecteur unique du chemin ; `HttpRoutesTransportBoundaryArchitectureTest#onlyARouterThatRegistersItsOwnContextAsksTheDecoderForThePath`
-  tient la lecture des segments par le décodeur.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/BoundaryResilienceContractTest.java` découvre
-  les lecteurs de query string de `morpheus-api` et exige `MorpheusHttpQuery` ou `HttpQueryBudget` ;
-  `morpheus-api/src/test/java/com/morpheus/api/routes/owncontext/ExtensionRoutesRequestBoundaryParityTest.java` refuse une query hors
-  budget sur les routes à contexte propre.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/PublishedEnumsMatchJavaEnumsTest.java` compare
-  les énumérés des contrats OpenAPI aux énumérés Java.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/api/PublicHttpRouteConvergenceTest.java` compare les routes
-  servies, `contracts/public-surfaces.tsv` et l'OpenAPI.
-- `morpheus-api/src/test/java/com/morpheus/api/transport/BoundaryFailureMessageTest.java` tient le message d'une erreur relayée.
-- Revue : la règle de versionnement d'une évolution incompatible.
+### Automated Enforcement
+
+Dans `morpheus-api` :
+
+- `MorpheusApiContractTest` : enveloppes, type de contenu, méthodes, JSON strict, erreurs et pagination, par un vrai
+  serveur et un vrai client.
+- `JacksonSecurityRegressionTest` (désérialisation stricte), `ExtensionRoutesRequestBoundaryParityTest` (budget de query
+  des routes à contexte propre), `BoundaryFailureMessageTest` (message d'une erreur relayée).
+
+Dans `morpheus-architecture-tests` :
+
+- `HttpRoutesTransportBoundaryArchitectureTest` :
+  `everyApiJsonMapperIsStrictAboutUnknownPropertiesAndTrailingTokens` et
+  `onlyARouterThatRegistersItsOwnContextAsksTheDecoderForThePath`.
+- `HttpPathReadingArchitectureTest` : lecteur unique du chemin.
+- `BoundaryResilienceContractTest` : tout lecteur de query passe par `MorpheusHttpQuery` ou `HttpQueryBudget`.
+- `PublishedEnumsMatchJavaEnumsTest` : énumérés publiés.
+- `PublicHttpRouteConvergenceTest` : routes servies, manifeste et OpenAPI.
+
+### Manual Enforcement
+
+- La revue applique la règle de version à une évolution incompatible et compare les codes d'erreur à l'OpenAPI.
 
 ## References
 
-- [ADR-0059](GEN-0059-stable-local-cli-contract.md) — contrat CLI local stable.
-- [ADR-0063](ARCH-0063-read-only-mcp-tool-contract.md) — contrat des outils MCP.
-- [ADR-0065](ARCH-0065-jdk-httpserver-local-api.md) — API locale sur `jdk.httpserver`.
-- [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) — critères d'acceptation de première classe.
-- [ADR-0151](BE-0151-pagination-des-collections-et-journaux.md) — pagination des collections et des journaux.
-- [API HTTP](../../developer/API.md)
-- [Validation M11](../../project/validation/VALIDATION_M11.md)
+- Changement OpenSpec : [decode-http-path-segments-once](../../../openspec/changes/archive/2026-10-30-decode-http-path-segments-once/proposal.md)
+  (point 6).
+- Vues arc42 : [section 9, décisions](../arc42/09-decisions.md).
+- Étude ou PR : [preuve du jalon M11](../../project/validation/VALIDATION_M11.md),
+  [API HTTP](../../developer/API.md) ; ADR-0065 (serveur), ADR-0081 (critères d'acceptation), ADR-0179 (outils MCP),
+  ADR-0186 (CLI).
+- Remplace : aucun · Remplacé par : —

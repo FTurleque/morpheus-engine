@@ -35,7 +35,7 @@ Le risque de gouvernance d'une branche non protégée est clos : le ruleset **Pr
 
 `DT-04` (SQLite unique backend), `DT-05` (macOS) et `DT-12` (identités historiques à trois champs) sont
 **requalifiées le 16/09/2026** : ce sont des positions tenues, pas des dettes. Elles partent respectivement vers
-[ADR-0018, point 5](../adr/DATA-0018-sqlite-initial-persistent-store.md), [§10.4 ci-contre](10-exigences-qualite.md) et
+[ADR-0182, point 5](../adr/DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md), [§10.4 ci-contre](10-exigences-qualite.md) et
 [ADR-0094](../adr/SEC-0094-optional-team-remote-server-mode.md), chacune avec l'événement qui la rouvrira.
 `DT-07` et `DT-08` **sortent du registre technique** le même jour : ce sont des réglages de comptes externes,
 suivis dans #154, qu'aucun commit ne ferme et qu'aucun test ne surveille — suivis ailleurs, pas réglés. Détail
@@ -45,7 +45,7 @@ et conditions de réouverture : [`../risks/register.md`](../risks/register.md).
 
 `DT-18` est **soldée le 28/10/2026 et retirée du tableau actif** : le cœur applicatif ne porte aucun transport réseau. La découverte de mise à jour lit son manifeste par le port `product.UpdateManifestSource`, que `UpdateManifestFetcher` (`morpheus-cli`, paquet `command`) implémente pour `file:` et `https:` ; `MorpheusProductCli` le câble explicitement. Le refus de `http:` et des autres schémas avant toute I/O, la borne de taille, le délai et l'analyse du manifeste restent dans `UpdateDiscoveryService`. `ApplicationTechnologyBoundaryArchitectureTest` refuse le réseau sortant et les fils d'exécution dans tout `com.morpheus.application..` ([ADR-0150](../adr/ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md)). **Condition de réouverture** : une classe de l'application qui atteint de nouveau le réseau, ce que ce test refuse.
 
-`DT-03` est **éliminée le 16/09/2026** : [`10-exigences-qualite.md`](10-exigences-qualite.md) §10.3 nomme désormais les cinq gates de performance M19, leur contrat de fixture et ADR-0085, sans reproduire aucun seuil — les budgets restent portés par les constantes des gates.
+`DT-03` est **éliminée le 16/09/2026** : [`10-exigences-qualite.md`](10-exigences-qualite.md) §10.3 nomme désormais les cinq gates de performance M19, leur contrat de fixture et docs/developer/QUALITY_BUDGETS.md, sans reproduire aucun seuil — les budgets restent portés par les constantes des gates.
 
 `DT-01` est **éliminée le 16/09/2026** : les quatre documents vivants dont le statut avait résolu sans être mis à jour sont corrigés (`RELEASE_NOTES_1.1.0.md` et `UPGRADE_1_1.md`, qui présentaient encore comme non publiée une release taguée et vérifiée ; `PROVIDER_PLUGINS.md` et `PROVIDER_SDK.md`, encore en « M22 candidate »), et les huit documents de cadrage C0 du 22/07/2026 reçoivent une notice historique **sans que leur ligne `Statut` soit réécrite**. Les preuves datées de `docs/project/validation/`, `docs/project/research/` et `docs/project/roadmap/*_EXECUTION.md` sont intactes. Détail et condition de réouverture : [`../risks/register.md`](../risks/register.md).
 

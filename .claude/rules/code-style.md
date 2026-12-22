@@ -80,7 +80,7 @@ public record DomainIdentity(UUID value) implements Comparable<DomainIdentity> {
 
 ## Déterminisme
 
-Le projet vend du déterminisme (ADR-0039, 0043, 0056, 0085, 0122, 0125). Concrètement :
+Le projet vend du déterminisme (ADR-0123, ADR-0137, ADR-0175, ADR-0183). Concrètement :
 
 - Ordonner explicitement toute collection retournée par une requête
 - Sérialiser en **JSON canonique** (`CanonicalJsonSerializer`) pour toute sortie comparable

@@ -10,7 +10,7 @@ vigueur, quelle que soit la plateforme.
 
 - **Acteurs** : agent qui reçoit le briefing ; auteur d'un ADR.
 - **Inclus** : les ADR en vigueur de `docs/architecture/adr/` (`{PRÉFIXE}-{NNNN}-{slug}.md`).
-- **Exclus** : `docs/architecture/adr/archive/`, qu'Archgate ne lit pas ; le gabarit ; les autres sections d'un ADR.
+- **Exclus** : `docs/project/history/adr/`, qu'Archgate ne lit pas ; le gabarit ; les autres sections d'un ADR.
 
 ## Exigences
 
@@ -22,7 +22,7 @@ vigueur, quelle que soit la plateforme.
 ## Comportement détaillé
 
 - **R1** `[EXISTANT VÉRIFIÉ]` ([`AdrBriefingBudgetTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AdrBriefingBudgetTest.java)`#everyRecordInForceKeepsEachBriefedSectionWithinTheBudget`) :
-  le test liste les fichiers du registre (pas son sous-dossier `archive/`), découpe chaque ADR sur les lignes `## `,
+  le test liste les fichiers du registre (pas `docs/project/history/adr/`), découpe chaque ADR sur les lignes `## `,
   retire les blancs de bord de chaque section remise et compare sa longueur en unités UTF-16 à 2 000, comme
   Archgate. Le refus liste en une fois chaque ADR, chaque section et sa longueur, avec le remède : les raisons, les
   options, les diagrammes et les exemples vont dans `Context`, les règles restent dans la section.

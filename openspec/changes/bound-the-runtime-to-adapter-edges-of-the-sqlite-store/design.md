@@ -6,7 +6,7 @@ et la décision qui la porte.
 ## Contexte
 
 - [EXISTANT VÉRIFIÉ] `SqliteStorePackagesArchitectureTest` tient six propriétés : les points d'entrée du runtime atteints
-  de l'extérieur (`RUNTIME_ENTRY_POINTS`, compteur de dette d'ARCH-0158, énuméré par l'ADR), la dépendance des autres
+  de l'extérieur (`RUNTIME_ENTRY_POINTS`, compteur de dette d'ARCH-0158 (archivé), énuméré par l'ADR), la dépendance des autres
   modules au runtime (règle et texte), les types publics du runtime (`RUNTIME_PUBLIC_TYPES`), le contenu du paquet
   adaptateur (`ADAPTER_COLLABORATORS`, table de faits) et l'absence de classe dans le paquet parent. Aucune ne prend le
   runtime comme origine et l'adaptateur comme cible.
@@ -15,7 +15,7 @@ et la décision qui la porte.
   le paquet adaptateur.
 - [EXISTANT VÉRIFIÉ] `SqliteConnectionScopeUseArchitectureTest` refuse une classe qui **construit** un store hors des
   classes qu'il nomme ; il ne voit pas une dépendance sans construction (appel statique, type employé, constante).
-- [EXISTANT VÉRIFIÉ] ARCH-0158, décision 1 : « `com.morpheus.store.sqlite.runtime` contient tout le reste » ; décision
+- [EXISTANT VÉRIFIÉ] ARCH-0158 (archivé), décision 1 : « `com.morpheus.store.sqlite.runtime` contient tout le reste » ; décision
   3 : une entrée ajoutée à l'une de ses deux listes exige un ADR consolidé qui le remplace. Il ne dit rien de la
   direction runtime → adaptateur.
 - [EXISTANT VÉRIFIÉ] `.claude/rules/architecture.md` et `ProductionClassListsArchitectureTest` : une liste de classes de
@@ -49,7 +49,7 @@ flowchart LR
         SM["SqliteServerMaintenance"]
         Other["autres classes du runtime"]
     end
-    Stores -->|"admis (ARCH-0158)"| runtime
+    Stores -->|"admis (ARCH-0158 (archivé))"| runtime
     OR -->|"arêtes listées (cible)"| Stores
     SM -->|"arête listée (cible)"| Stores
     Other -.->|"refusé (cible) ; non tenu (existant)"| Stores
@@ -113,19 +113,19 @@ Aucun code de production ne change ; retour arrière par revert de la règle, de
   - **A — réemployer `RUNTIME_ENTRY_POINTS` comme exception de la règle.** Aucune liste ni clé nouvelle. Mais une même
     liste porterait deux faits distincts (qui, hors du store, atteint le runtime ; qui, dans le runtime, atteint
     l'adaptateur) : l'exception ne serait pas exacte (une entrée qui cesserait de dépendre de l'adaptateur resterait
-    listée pour l'autre raison), et la contrainte nouvelle reste une décision qu'ARCH-0158 n'énonce pas.
-  - **B — une liste d'arêtes exacte, compteur de dette sous un ADR consolidé qui remplace ARCH-0158.** L'ADR reprend les
-    décisions 1 à 4 d'ARCH-0158 et ajoute la direction runtime → adaptateur, en nommant la liste par
+    listée pour l'autre raison), et la contrainte nouvelle reste une décision qu'ARCH-0158 (archivé) n'énonce pas.
+  - **B — une liste d'arêtes exacte, compteur de dette sous un ADR consolidé qui remplace ARCH-0158 (archivé).** L'ADR reprend les
+    décisions 1 à 4 d'ARCH-0158 (archivé) et ajoute la direction runtime → adaptateur, en nommant la liste par
     `SqliteStorePackagesArchitectureTest.<CHAMP>`. Forme suivie par la paire `query.dsl` / `query.saved` (ARCH-0162).
   - **C — un troisième paquet** (par exemple `com.morpheus.store.sqlite.composition` (à créer)) pour la fabrique des
-    stores et la maintenance, sans cycle entre paquets. Exige aussi un ADR consolidé qui remplace ARCH-0158, déplace les
+    stores et la maintenance, sans cycle entre paquets. Exige aussi un ADR consolidé qui remplace ARCH-0158 (archivé), déplace les
     deux points d'entrée que `morpheus-api`, `morpheus-cli` et `morpheus-mcp` importent, et revoit
     `RUNTIME_ENTRY_POINTS`, `RUNTIME_PUBLIC_TYPES` et `SqliteConnectionScopeUseArchitectureTest`.
 - **Décision** : option B : elle borne le cycle sans déplacer de code, rend chaque arête nouvelle visible sous son
   nom, et laisse C possible plus tard sans changer de règle.
 - **Compromis** : un ADR consolidé pour un constat de sévérité faible ; c'est le prix qu'exige la règle des compteurs
   de dette.
-- **ADR** : ADR à proposer (consolidé, remplace ARCH-0158) ; jamais déclaré accepté par ce changement. ARCH-0158 passe
+- **ADR** : ADR à proposer (consolidé, remplace ARCH-0158 (archivé)) ; jamais déclaré accepté par ce changement. ARCH-0158 (archivé) passe
   `Remplacée` et part en archive une fois le nouveau accepté.
 
 ### D2 : une arête par paire de classes de premier rang
@@ -160,7 +160,7 @@ Aucun code de production ne change ; retour arrière par revert de la règle, de
 | Constat | Source A | Source B | Traitement proposé |
 |---|---|---|---|
 | L'audit dit « rien ne refuse » une nouvelle dépendance du runtime vers un store ; la **construction** d'un store hors des classes nommées est déjà refusée | `docs/project/audits/2026-11-17/findings.md`, `AUD-ARC-28` | `SqliteConnectionScopeUseArchitectureTest` | le constat reste vrai pour une dépendance sans construction ; la règle de ce changement la couvre |
-| Les règles du store sont rangées dans `.claude/rules/architecture.md` sous ARCH-0158 | `.claude/rules/architecture.md` | ADR consolidé à proposer | la section suit l'ADR retenu |
+| Les règles du store sont rangées dans `.claude/rules/architecture.md` sous ARCH-0158 (archivé) | `.claude/rules/architecture.md` | ADR consolidé à proposer | la section suit l'ADR retenu |
 
 ## Stratégie de vérification
 
@@ -177,10 +177,10 @@ Aucun code de production ne change ; retour arrière par revert de la règle, de
 ## Documentation durable et diagrammes à mettre à jour
 
 - `docs/developer/specifications/sqlite-store-packages.md` : exigences, diagramme ci-dessus, traçabilité, ADR cité.
-- `docs/developer/specifications/adapter-internal-boundaries.md` : citation d'ARCH-0158 suivie au nouvel ADR.
-- `docs/architecture/adr/README.md`, `docs/architecture/arc42/09-decisions.md` : ligne du nouvel ADR, statut d'ARCH-0158.
+- `docs/developer/specifications/adapter-internal-boundaries.md` : citation d'ARCH-0158 (archivé) suivie au nouvel ADR.
+- `docs/architecture/adr/README.md`, `docs/architecture/arc42/09-decisions.md` : ligne du nouvel ADR, statut d'ARCH-0158 (archivé).
 - `.claude/rules/architecture.md` : section « `store-sqlite` : `adapter` et `runtime` ».
 
 ## Questions ouvertes
 
-Aucune : D1 est tranchée. Reste l'acceptation d'ARCH-0177 par le mainteneur ; tant qu'il est `Proposée`, la liste est déclarée sous ARCH-0158 (le seul accepté, qui la nomme dans sa section de conformité), faute de quoi `everyListIsNamedByTheAcceptedDecisionRecordItDeclares` échoue.
+Aucune : D1 est tranchée et ARCH-0177 est accepté par le mainteneur depuis le 22/12/2026. La liste est déclarée sous lui.

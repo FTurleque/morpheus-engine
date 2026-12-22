@@ -109,5 +109,5 @@ Exigences : R1 pour la branche du store, R2 pour la branche du pair et la note f
 
 ## Sources
 
-- Décision : [ARCH-0062](../../architecture/adr/ARCH-0062-official-java-mcp-sdk-and-native-stdio.md).
+- Décision : [ARCH-0179](../../architecture/adr/ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md).
 - Page développeur : [`../MCP.md`](../MCP.md).
