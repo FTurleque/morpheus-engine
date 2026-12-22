@@ -24,7 +24,7 @@
 #                    age of the refresh itself, not of a file's mtime.
 #
 # `pluginVersion` is reported and never fatal. The plugin version is not the schema version and does not
-# track it: 12.2.2 and 13.0.0 both write schema 5.6 with identical DDL, so a database refreshed by one and
+# track it: 12.2.2, 13.0.0 and 13.1.0 all write schema 5.6 with identical DDL, so a database refreshed by one and
 # scanned by the other is correct. Reporting it is what makes that cross-version reuse visible instead of
 # silent, which is the property the plugin-versioned cache key claimed to provide and did not.
 
