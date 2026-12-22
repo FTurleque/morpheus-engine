@@ -12,12 +12,15 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryFlag;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.GroupPrincipal;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.UserPrincipal;
 import java.nio.file.attribute.UserPrincipalNotFoundException;
 import java.util.ArrayList;
@@ -26,6 +29,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -200,6 +204,136 @@ class LocalWritePermissionHardenerTest {
                         "Sensitive path ACL grants replacement or mutation rights to an untrusted principal: "),
                 refused.getMessage());
         assertTrue(refused.getMessage().endsWith("(" + broad.getName() + ")"), refused.getMessage());
+    }
+
+    /**
+     * The permissions are read at the creation of the file: a descriptor another account opens before a later
+     * restriction keeps reading, so the final state proves nothing. Under an umask that already removes every right of
+     * the other accounts the file is private either way, hence the control file that shows what the umask leaves.
+     */
+    @Test
+    @EnabledOnOs(value = {OS.LINUX, OS.MAC}, disabledReason = "the JDK exposes no POSIX permission view on Windows")
+    void createsAPrivateFileWithItsFinalPosixPermissionsInADirectoryOthersCanTraverse() throws Exception {
+        Path directory = Files.createDirectory(tempDir.resolve("traversable"));
+        Set<PosixFilePermission> traversable = PosixFilePermissions.fromString("rwxr-xr-x");
+        Files.setPosixFilePermissions(directory, traversable);
+        Path control = Files.createFile(directory.resolve("control"));
+        assumeTrue(Files.getPosixFilePermissions(control).contains(PosixFilePermission.OTHERS_READ),
+                "the umask of this process already hides a new file from the other accounts");
+        AtomicReference<Set<PosixFilePermission>> atCreation = new AtomicReference<>();
+        LocalWritePermissionHardener hardener = new LocalWritePermissionHardener(
+                LocalWritePermissionHardener.DirectoryCreationObserver.NONE,
+                path -> atCreation.set(Files.getPosixFilePermissions(path, LinkOption.NOFOLLOW_LINKS)));
+
+        assertEquals(LocalWritePermissionHardener.Result.HARDENED,
+                hardener.createPrivateFile(directory.resolve("secret")));
+
+        assertEquals(PosixFilePermissions.fromString("rw-------"), atCreation.get());
+        assertEquals(traversable, Files.getPosixFilePermissions(directory, LinkOption.NOFOLLOW_LINKS));
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
+    void createsAPrivateFileThatInheritsNoReadRightFromItsDirectory() throws Exception {
+        Path directory = Files.createDirectory(tempDir.resolve("acl-readable"));
+        GroupPrincipal broad = broadGroupPrincipal();
+        assumeTrue(broad != null, "no broad group could be resolved from its well-known SID");
+        AclFileAttributeView view = Files.getFileAttributeView(
+                directory, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        List<AclEntry> acl = new ArrayList<>(view.getAcl());
+        acl.add(AclEntry.newBuilder()
+                .setType(AclEntryType.ALLOW)
+                .setPrincipal(broad)
+                .setPermissions(AclEntryPermission.READ_DATA, AclEntryPermission.READ_ATTRIBUTES)
+                .setFlags(AclEntryFlag.FILE_INHERIT)
+                .build());
+        view.setAcl(acl);
+        Path control = Files.createFile(directory.resolve("control"));
+        assertTrue(grantsAnythingTo(broad, control), "an ordinary file inherits the read right of its directory");
+        AtomicReference<List<AclEntry>> atCreation = new AtomicReference<>();
+        LocalWritePermissionHardener hardener = new LocalWritePermissionHardener(
+                LocalWritePermissionHardener.DirectoryCreationObserver.NONE,
+                path -> atCreation.set(Files.getFileAttributeView(
+                        path, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS).getAcl()));
+
+        assertEquals(LocalWritePermissionHardener.Result.HARDENED,
+                hardener.createPrivateFile(directory.resolve("secret")));
+
+        UserPrincipal account = FileSystems.getDefault().getUserPrincipalLookupService()
+                .lookupPrincipalByName(System.getProperty("user.name"));
+        assertEquals(List.of(account), atCreation.get().stream().map(AclEntry::principal).toList(),
+                "the only account the file names at its creation is the one that runs MORPHEUS");
+    }
+
+    private static boolean grantsAnythingTo(UserPrincipal principal, Path file) throws IOException {
+        return Files.getFileAttributeView(file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS)
+                .getAcl().stream()
+                .anyMatch(entry -> entry.type() == AclEntryType.ALLOW && entry.principal().equals(principal));
+    }
+
+    /** The observer plays a file system that accepts the permissions of a new file and does not apply them. */
+    @Test
+    @EnabledOnOs(value = {OS.LINUX, OS.MAC}, disabledReason = "the JDK exposes no POSIX permission view on Windows")
+    void refusesAPrivateFileThatComesOutReadableByOtherAccounts() {
+        LocalWritePermissionHardener hardener = new LocalWritePermissionHardener(
+                LocalWritePermissionHardener.DirectoryCreationObserver.NONE,
+                path -> Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-r--r--")));
+
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> hardener.createPrivateFile(tempDir.resolve("secret")));
+
+        assertEquals("A private local file is open to other accounts after its creation", refused.getMessage());
+    }
+
+    @Test
+    void anAclIsPrivateOnlyWhenItGrantsAccessToItsOwnerAndNoOther() {
+        UserPrincipal owner = () -> "owner";
+        UserPrincipal other = () -> "other";
+        AclEntry forOwner = AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(owner).build();
+        AclEntry forOther = AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(other).build();
+        AclEntry denied = AclEntry.newBuilder().setType(AclEntryType.DENY).setPrincipal(other).build();
+
+        assertTrue(LocalWritePermissionHardener.grantsAccessOnlyTo(owner, List.of(denied, forOwner)));
+        assertFalse(LocalWritePermissionHardener.grantsAccessOnlyTo(owner, List.of(forOwner, forOther)));
+        assertFalse(LocalWritePermissionHardener.grantsAccessOnlyTo(owner, List.of()));
+    }
+
+    @Test
+    void theAclAPrivateFileIsCreatedWithNamesItsOwnerAlone() {
+        UserPrincipal owner = () -> "owner";
+
+        FileAttribute<?> attribute = LocalWritePermissionHardener.ownerOnlyFileAttribute(false, owner);
+
+        assertEquals("acl:acl", attribute.name());
+        assertEquals(List.of(AclEntry.newBuilder()
+                .setType(AclEntryType.ALLOW)
+                .setPrincipal(owner)
+                .setPermissions(EnumSet.complementOf(EnumSet.of(AclEntryPermission.DELETE_CHILD)))
+                .build()), attribute.value());
+    }
+
+    @Test
+    void refusesToCreateAPrivateFileForAnAccountItCannotResolve() {
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> LocalWritePermissionHardener.ownerOnlyFileAttribute(false, null));
+
+        assertEquals("Cannot create a private local file: the account running MORPHEUS cannot be resolved",
+                refused.getMessage());
+    }
+
+    @Test
+    void refusesToCreateAPrivateFileOverAnExistingOneAndLeavesItUnchanged() throws Exception {
+        Path existing = tempDir.resolve("existing.txt");
+        Files.writeString(existing, "content");
+
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> new LocalWritePermissionHardener().createPrivateFile(existing));
+
+        assertEquals("Cannot create a private local file", refused.getMessage());
+        assertEquals("content", Files.readString(existing));
     }
 
     @Test

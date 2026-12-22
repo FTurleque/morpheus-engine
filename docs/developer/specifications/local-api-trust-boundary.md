@@ -1,7 +1,7 @@
 # Frontière de confiance de l'API locale (`local-api-trust-boundary`)
 
 Spec de référence : [`openspec/specs/local-api-trust-boundary/spec.md`](../../../openspec/specs/local-api-trust-boundary/spec.md)
-(changement non archivé) · décision : [ADR-0171](../../architecture/adr/SEC-0171-l-api-locale-ne-sert-que-le-compte-qui-la-lance.md) (proposée) ;
+· décision : [ADR-0171](../../architecture/adr/SEC-0171-l-api-locale-ne-sert-que-le-compte-qui-la-lance.md) (acceptée) ;
 modèle de menace : [ADR-0065](../../architecture/adr/ARCH-0065-jdk-httpserver-local-api.md) et
 [ADR-0105](../../architecture/adr/SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md), non modifiés.
 
@@ -22,6 +22,7 @@ que l'opérateur en lit.
 |---|---|---|---|
 | R1 | The trust boundary of the local API is stated to the operator | `SECURITY.md` et le guide de `morpheus api` disent quels comptes l'API sert et le lien avec la protection de la base | `[EXIGENCE]` |
 | R2 | The local API refuses a request that does not carry the local capability | refus nommé avant tout routage, base inchangée ; capacité écrite dans un fichier du répertoire de données lisible par le seul compte, renouvelée à chaque démarrage | `[EXIGENCE]` |
+| R3 | The capability file is never open to another account, not even while it is created | accès réservé au propriétaire dès que le fichier existe ; démarrage refusé si c'est impossible | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -29,9 +30,15 @@ que l'opérateur en lit.
   `start` sans fichier de capacité servent tout processus et appartiennent à un intégrateur ou à un test.
 - `[DÉCISION]` `MorpheusLocalHttpServerBootstrap` tire une `MorpheusInternalCapability` « clients locaux » (32 octets,
   en-tête `X-Morpheus-Local-Capability`, refus `401 LOCAL_CAPABILITY_REQUIRED`), publie son fichier par
-  `LocalApiCapabilityFile` (répertoire durci, fichier créé vide, durci, vérifié par `requireWriteProtectedFile`, puis
-  rempli) et enveloppe le serveur par `CapabilityProtectedHttpServer`, sous `LoopbackRequestProtectedHttpServer`. Le
+  `LocalApiCapabilityFile` (répertoire vérifié, fichier créé vide et privé, vérifié par `requireWriteProtectedFile`,
+  puis rempli) et enveloppe le serveur par `CapabilityProtectedHttpServer`, sous `LoopbackRequestProtectedHttpServer`. Le
   fichier est retiré à l'arrêt et si le démarrage échoue après sa publication (`StartupOwnership`).
+- `[DÉCISION]` `LocalWritePermissionHardener.createPrivateFile` donne au fichier ses droits définitifs dans l'appel qui
+  le crée : `rw-------` sous POSIX, une ACL qui ne nomme que le compte d'exécution sous Windows. Il relit ces droits et
+  refuse le fichier s'ils sont plus larges : un système de fichiers peut les accepter sans les appliquer. Ils se contrôlent
+  à l'ouverture : un fichier restreint après sa création laisserait lire le jeton par un descripteur ouvert avant.
+- `[DÉCISION]` Un répertoire de données que d'autres comptes peuvent parcourir est accepté, s'ils ne peuvent pas y
+  écrire : ils voient que le fichier existe, sans pouvoir l'ouvrir.
 - `[DÉCISION]` `GET health` et `GET readiness` seuls répondent sans capacité : le chemin brut est lu par
   `MorpheusHttpPathParser.api()`, jamais par `getRequestURI().getPath()`, donc un chemin encodé ou remonté ne devient pas
   une sonde. `metrics`, `version` et la racine demandent la capacité.
@@ -63,6 +70,25 @@ sequenceDiagram
     end
 ```
 
+### Quand un autre compte peut-il ouvrir le fichier de capacité ?
+
+```mermaid
+sequenceDiagram
+    participant S as LocalApiCapabilityFile
+    participant F as Fichier local-api-capability
+    participant A as Autre compte
+    alt création privée possible
+        S->>F: création vide avec les droits définitifs
+        A--xF: ouverture refusée
+        S->>F: vérification, puis écriture du jeton
+        A--xF: ouverture refusée
+    else création privée impossible
+        S--xS: refus de démarrer, aucun fichier laissé
+    end
+```
+
+Aucun état du fichier n'admet l'ouverture par un autre compte (R3).
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` Les refus de capacité ne sont pas comptés dans les métriques du serveur local : la conception les
@@ -83,6 +109,9 @@ sequenceDiagram
 | R2 | A request from the operator's client with the capability | diagramme ci-dessus | tâche 3.1 | même classe : `#aRequestWithTheCapabilityIsServed` |
 | R2 | The capability file is private and renewed | D1 | tâche 3.2 | même classe : `#theCapabilityFileIsPrivateAndRenewedAtEveryStart`, `#aServerThatCannotPublishItsCapabilityDoesNotStart` |
 | R2 | The probes stay reachable | diagramme ci-dessus | tâche 3.1 | même classe : `#theProbesAnswerWithoutTheCapability` |
+| R3 | Un répertoire de données existant que les autres comptes peuvent traverser | second diagramme | tâches 1.2, 2.1 | [`LocalWritePermissionHardenerTest`](../../../morpheus-application/src/test/java/com/morpheus/application/files/LocalWritePermissionHardenerTest.java)`#createsAPrivateFileWithItsFinalPosixPermissionsInADirectoryOthersCanTraverse` (Linux, macOS) |
+| R3 | Un répertoire de données Windows dont les droits hérités ouvrent la lecture | second diagramme | tâches 1.3, 2.1 | même classe : `#createsAPrivateFileThatInheritsNoReadRightFromItsDirectory` (Windows) |
+| R3 | Le fichier ne peut pas être créé privé | second diagramme | tâche 2.2 | `LocalWritePermissionHardenerTest#refusesAPrivateFileThatComesOutReadableByOtherAccounts`, `MorpheusLocalApiCapabilityIntegrationTest#aServerRefusedForItsDataDirectoryLeavesNoCapabilityFileBehind` (Linux, macOS) |
 
 ## Sources
 

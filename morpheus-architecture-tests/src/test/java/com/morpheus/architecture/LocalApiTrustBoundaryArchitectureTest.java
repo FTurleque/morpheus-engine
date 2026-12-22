@@ -8,6 +8,10 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 
+import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.type;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameStartingWith;
+import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The local API answers the account that runs it: the capability it requires is created and published in one place. */
 class LocalApiTrustBoundaryArchitectureTest {
     private static final String BOOTSTRAP = "com.morpheus.api.local.MorpheusLocalHttpServerBootstrap";
+    private static final String CAPABILITY_FILE = "com.morpheus.api.local.LocalApiCapabilityFile";
 
     private static final JavaClasses PRODUCTION = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
@@ -59,5 +64,35 @@ class LocalApiTrustBoundaryArchitectureTest {
                         java.nio.file.Path.class.getName(), "com.morpheus.api.local.MorpheusInternalCapability")
                 .because("the capability and its file are created, published and retired together")
                 .check(PRODUCTION);
+    }
+
+    /**
+     * The capability file is private from its creation, which {@code LocalWritePermissionHardener.createPrivateFile}
+     * alone guarantees: a file created here and restricted afterwards can be opened by another account in between, and
+     * the descriptor it keeps then reads the token. The rule sees the {@code create*} methods of {@code Files}; that the
+     * write opens an existing file is the subject of the next test.
+     *
+     * <p>Broken before acceptance: {@code Files.createFile(target)} put back in {@code LocalApiCapabilityFile.publish}
+     * failed this rule.</p>
+     */
+    @Test
+    void theCapabilityFileIsCreatedOnlyByTheHardenerThatMakesItPrivateFromTheStart() {
+        noClasses()
+                .that().haveFullyQualifiedName(CAPABILITY_FILE)
+                .should().callMethodWhere(target(owner(type(Files.class))).and(target(nameStartingWith("create"))))
+                .because("a file created first and restricted afterwards is open to another account in between")
+                .check(PRODUCTION);
+    }
+
+    /** The intention is textual: which options a write receives is wiring, which no rule on the bytecode reads. */
+    @Test
+    void writingTheCapabilityOpensThePrivateFileAndNeverCreatesOne() throws IOException {
+        String source = Files.readString(ProductionSources.mainSource("morpheus-api", "LocalApiCapabilityFile"));
+        assertTrue(source.contains(".createPrivateFile(target)"),
+                "the capability file is created with its final permissions");
+        assertTrue(source.contains("StandardOpenOption.WRITE"),
+                "explicit options replace the defaults of Files.writeString, which create a missing file");
+        assertFalse(source.contains("StandardOpenOption.CREATE"),
+                "writing the capability never creates the file it writes to");
     }
 }

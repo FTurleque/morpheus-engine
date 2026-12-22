@@ -11,6 +11,7 @@ import java.nio.file.attribute.AclEntryFlag;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.UserPrincipal;
@@ -44,6 +45,7 @@ public final class LocalWritePermissionHardener {
             AclEntryPermission.WRITE_OWNER);
 
     private final DirectoryCreationObserver creationObserver;
+    private final FileCreationObserver fileCreationObserver;
     private final Set<UserPrincipal> trustedAclPrincipals;
     private final UserPrincipal runtimePrincipal;
 
@@ -52,17 +54,26 @@ public final class LocalWritePermissionHardener {
     }
 
     LocalWritePermissionHardener(DirectoryCreationObserver creationObserver) {
+        this(creationObserver, FileCreationObserver.NONE);
+    }
+
+    LocalWritePermissionHardener(
+            DirectoryCreationObserver creationObserver,
+            FileCreationObserver fileCreationObserver) {
         this(
                 creationObserver,
+                fileCreationObserver,
                 resolveTrustedWindowsPrincipals(),
                 resolveCurrentRuntimePrincipal());
     }
 
     private LocalWritePermissionHardener(
             DirectoryCreationObserver creationObserver,
+            FileCreationObserver fileCreationObserver,
             Set<UserPrincipal> trustedAclPrincipals,
             UserPrincipal runtimePrincipal) {
         this.creationObserver = Objects.requireNonNull(creationObserver, "creationObserver");
+        this.fileCreationObserver = Objects.requireNonNull(fileCreationObserver, "fileCreationObserver");
         this.trustedAclPrincipals = Set.copyOf(Objects.requireNonNull(trustedAclPrincipals, "trustedAclPrincipals"));
         this.runtimePrincipal = runtimePrincipal;
     }
@@ -84,6 +95,63 @@ public final class LocalWritePermissionHardener {
         } catch (IOException exception) {
             throw new LocalWritePermissionException("Cannot harden local directory permissions", exception);
         }
+    }
+
+    /**
+     * Creates an empty file that its owner alone can open from the moment it exists. Permissions are checked when a
+     * file is opened: a descriptor obtained before a later restriction would read whatever is written afterwards. An
+     * existing file is refused, and so is a location where the file does not come out private: a file system may accept
+     * the permissions and ignore them.
+     */
+    public Result createPrivateFile(Path file) {
+        Objects.requireNonNull(file, "file");
+        Path normalized = file.toAbsolutePath().normalize();
+        try {
+            Files.createFile(normalized, ownerOnlyFileAttribute(supportsPosix(normalized), runtimePrincipal));
+            fileCreationObserver.afterCreate(normalized);
+            requirePrivateFile(normalized);
+            return hardenFile(normalized);
+        } catch (IOException | UnsupportedOperationException exception) {
+            throw new LocalWritePermissionException("Cannot create a private local file", exception);
+        }
+    }
+
+    private void requirePrivateFile(Path file) throws IOException {
+        boolean isPrivate = supportsPosix(file)
+                ? OWNER_FILE.containsAll(Files.getPosixFilePermissions(file, LinkOption.NOFOLLOW_LINKS))
+                : grantsAccessOnlyTo(runtimePrincipal, Files.getFileAttributeView(
+                        file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS).getAcl());
+        if (!isPrivate) {
+            throw new LocalWritePermissionException("A private local file is open to other accounts after its creation");
+        }
+    }
+
+    /** An empty list is refused: it is also what a file without any access control reads as. */
+    static boolean grantsAccessOnlyTo(UserPrincipal owner, List<AclEntry> acl) {
+        List<AclEntry> grants = acl.stream().filter(entry -> entry.type() == AclEntryType.ALLOW).toList();
+        return !grants.isEmpty() && grants.stream().allMatch(entry -> entry.principal().equals(owner));
+    }
+
+    static FileAttribute<?> ownerOnlyFileAttribute(boolean posix, UserPrincipal owner) {
+        if (posix) {
+            return PosixFilePermissions.asFileAttribute(OWNER_FILE);
+        }
+        if (owner == null) {
+            throw new LocalWritePermissionException(
+                    "Cannot create a private local file: the account running MORPHEUS cannot be resolved");
+        }
+        List<AclEntry> acl = ownerOnlyAcl(owner, false);
+        return new FileAttribute<List<AclEntry>>() {
+            @Override
+            public String name() {
+                return "acl:acl";
+            }
+
+            @Override
+            public List<AclEntry> value() {
+                return acl;
+            }
+        };
     }
 
     public Result hardenFile(Path file) {
@@ -420,18 +488,20 @@ public final class LocalWritePermissionHardener {
         if (view == null) {
             return false;
         }
-        UserPrincipal owner = Files.getOwner(path, LinkOption.NOFOLLOW_LINKS);
+        view.setAcl(ownerOnlyAcl(Files.getOwner(path, LinkOption.NOFOLLOW_LINKS), directory));
+        return true;
+    }
+
+    private static List<AclEntry> ownerOnlyAcl(UserPrincipal owner, boolean directory) {
         EnumSet<AclEntryPermission> permissions = EnumSet.allOf(AclEntryPermission.class);
         if (!directory) {
             permissions.remove(AclEntryPermission.DELETE_CHILD);
         }
-        AclEntry ownerOnly = AclEntry.newBuilder()
+        return List.of(AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW)
                 .setPrincipal(owner)
                 .setPermissions(permissions)
-                .build();
-        view.setAcl(List.of(ownerOnly));
-        return true;
+                .build());
     }
 
     private void rejectSymbolicLink(Path path) throws IOException {
@@ -445,6 +515,13 @@ public final class LocalWritePermissionHardener {
         DirectoryCreationObserver NONE = ignored -> { };
 
         void beforeCreate(Path path) throws IOException;
+    }
+
+    @FunctionalInterface
+    interface FileCreationObserver {
+        FileCreationObserver NONE = ignored -> { };
+
+        void afterCreate(Path path) throws IOException;
     }
 
     public enum Result {

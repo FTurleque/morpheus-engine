@@ -13,10 +13,10 @@ import java.util.Objects;
 /**
  * The file that hands the capability of a running local server to the clients of the account that runs it.
  *
- * <p>The file is created empty, hardened to its owner, verified, and only then given the token, so the token is never
- * written to a file another account can read. It is replaced at every start, retired when the server stops, and a
- * server that cannot publish it does not start: a local server left open for want of a file would be a silent
- * fallback.</p>
+ * <p>The file is created empty with owner-only permissions, verified, and only then given the token: at no moment can
+ * another account open it, so none holds a descriptor through which to read the token. It is replaced at every start,
+ * retired when the server stops, and a server that cannot publish it does not start: a local server left open for want
+ * of a file would be a silent fallback.</p>
  */
 final class LocalApiCapabilityFile {
     static final String REFUSAL = "local API capability file cannot be written with owner-only permissions";
@@ -39,8 +39,7 @@ final class LocalApiCapabilityFile {
             LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
             hardener.hardenDirectory(parent);
             Files.deleteIfExists(target);
-            Files.createFile(target);
-            hardener.hardenFile(target);
+            hardener.createPrivateFile(target);
             hardener.requireWriteProtectedFile(target);
             Files.writeString(
                     target,
