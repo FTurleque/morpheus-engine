@@ -233,8 +233,8 @@ vues sont dans `com.morpheus.sdk.provider.host` (ADR-0173) : le SPI n'en dépend
 > `theSpiDeclaresExactlyTheTypesAPluginImplementsOrReads`, `noPluginDependsOnTheHost`, `noPluginSourceNamesThePluginHost`, `ofTheSdkModuleOnlyThePluginHostIsJudged`
 
 ### Les modules qui compilent contre le SDK sont une liste exacte
-Le launcher (`morpheus-cli`) porte le SDK : il exécute la découverte, le probe et le worker (ADR-0173, qui remplace
-ADR-0173 §1). Les POM qui le déclarent en compilation sont exactement `MODULES_COMPILING_AGAINST_THE_SDK` de
+Le launcher (`morpheus-cli`) porte le SDK : il exécute la découverte, le probe et le worker (ADR-0173
+§1). Les POM qui le déclarent en compilation sont exactement `MODULES_COMPILING_AGAINST_THE_SDK` de
 `ProviderPluginPlatformContractTest` ; `domain`, `application` et les providers intégrés n'y sont jamais, et aucun module
 n'embarque `morpheus-provider-reference`.
 > `ProviderPluginPlatformContractTest#theModulesThatCompileAgainstTheProviderSdkAreExactlyTheNamedOnes`
@@ -282,8 +282,7 @@ est refusé. Dans l'autre sens, le runtime ne dépend de l'adaptateur que par le
 (`SqliteOperationRuntime` vers les stores qu'il construit, `SqliteServerMaintenance` vers le store des snapshots) : une
 classe du runtime qui emploie un store de plus est refusée, bytecode et texte des sources du runtime, et la liste est
 exacte. Les trois listes sont des compteurs de dette : elles ne font que rétrécir, et aucun `module-info.java` ne
-remplace la règle. ADR-0177, proposé, remplacera ADR-0177 et portera la troisième liste ; elle est déclarée sous ADR-0177
-tant qu'il n'est pas accepté.
+remplace la règle.
 > `SqliteStorePackagesArchitectureTest`, `theRuntimeDeclaresExactlyTheNamedPublicTypes`, `theRuntimeDependsOnItsAdapterOnlyThroughTheListedEdges`, `theListedEdgesOfTheRuntimeToTheAdapterAreExactlyTheMeasuredOnes`
 
 Une classe de `com.morpheus.store.sqlite.adapter` ne prend **aucun** moniteur, ni méthode `synchronized` ni bloc : un

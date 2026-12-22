@@ -45,7 +45,7 @@ Section 'ADR  <- docs/architecture/adr/ (compte, jamais recopie)'
 $recordName = '^(?:[A-Z]+-)?(\d{4})-.*\.md$'
 $inForce = @(Get-ChildItem -LiteralPath 'docs/architecture/adr' -Filter '*.md' -File |
         Where-Object { $_.Name -cmatch '^[A-Z]+-\d{4}-' })
-$archived = @(Get-ChildItem -LiteralPath 'docs/architecture/adr/archive' -Filter '*.md' -File |
+$archived = @(Get-ChildItem -LiteralPath 'docs/project/history/adr' -Filter '*.md' -File |
         Where-Object { $_.Name -cmatch $recordName })
 $numbers = @(($inForce + $archived) | ForEach-Object { [regex]::Match($_.Name, $recordName).Groups[1].Value })
 Item 'ADR en vigueur' $inForce.Count

@@ -17,6 +17,8 @@ PortfolioEntityRef = ProjectSpecificationId + entityType + DomainIdentity
 ```
 
 Les identités ne sont jamais dérivées de `SourceLocator`, d'un workspace, d'une URL de repository ou d'un identifiant provider.
+Une agrégation par l'un d'eux confondrait la localisation technique d'un projet et son identité métier. Workspace,
+repository et provider sont des observations de l'adhésion, jamais sa clé, et l'adhésion ne vaut pas propriété des sources.
 
 ## Domain
 
@@ -77,7 +79,10 @@ MAX_LINKS       5,000
 MAX_PAGE_SIZE   500
 ```
 
-La réponse de traversal expose `truncated` et `truncationReason`.
+La réponse de traversal expose `truncated` et `truncationReason`, avec les liens visités et la profondeur de chaque nœud.
+
+Écart connu (ADR-0124) : le traversal déclare `DEPTH_BUDGET_REACHED` dès qu'un nœud de la frontière a un voisin, même déjà
+observé. Il peut donc se dire tronqué alors qu'il ne reste rien à voir.
 
 ## Persistence
 
@@ -211,11 +216,18 @@ evidenceId optional
 observedAt
 ```
 
-Des observations contradictoires restent présentes. La précédence éventuelle ne supprime jamais la provenance.
+Une référence inter-projets n'est pas une preuve de traçabilité. Des observations contradictoires restent présentes. La précédence éventuelle ne supprime jamais la provenance.
 
 ## Freshness
 
-La fraîcheur est enregistrée individuellement par projet. Une observation de fraîcheur ne déclenche pas de rescan destructif du portfolio et ne réécrit pas les autres adhésions.
+La fraîcheur est enregistrée individuellement par projet. Une observation de fraîcheur ne déclenche pas de rescan destructif du portfolio et ne réécrit pas les autres adhésions. Elle est idempotente pour une révision inchangée.
+
+## Convergence des surfaces
+
+CLI, MCP et HTTP exposent les mêmes intentions (registry, overview, references, traversal, freshness), sous une forme libre
+et avec une sémantique identique. Une requête est explicitement project-scoped ou portfolio-scoped, et chaque élément d'un
+résultat portfolio garde son `ProjectSpecificationId`. `contracts/public-surfaces.tsv` fait foi pour chaque capacité
+`portfolio.*` et déclare toute absence d'un transport.
 
 ## Contrats d'architecture prouvés
 
@@ -250,4 +262,5 @@ Executable delta     NONE Windows + Linux
 ```
 
 Preuve : [`../project/validation/VALIDATION_M23.md`](../project/validation/VALIDATION_M23.md).
-ADR : [`../architecture/adr/0091-multi-project-portfolio-intelligence.md`](../project/history/adr/DATA-0091-multi-project-portfolio-intelligence.md).
+Contrats tenus par `PortfolioIntelligenceContractTest` et `PortfolioPersistenceParityTest` (`morpheus-architecture-tests`,
+paquet `m23`), et par les tests de convergence des surfaces.

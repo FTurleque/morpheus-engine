@@ -222,8 +222,7 @@ sequenceDiagram
 
 ## Sources
 
-- ADR : [DATA-0184](../../architecture/adr/DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md),
-  [DATA-0184](../../architecture/adr/DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md).
+- ADR : [DATA-0184](../../architecture/adr/DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md).
 - Changement OpenSpec : `openspec/changes/archive/2026-12-18-verify-the-sqlite-schema-without-rereading-its-migrations/` (R10, R11).
 - Archives OpenSpec : `openspec/changes/archive/2026-10-09-fix-sqlite-migration-checksum-portability/`,
   `openspec/changes/archive/2026-10-10-derive-schema-replay-expectations-from-the-constant/`,

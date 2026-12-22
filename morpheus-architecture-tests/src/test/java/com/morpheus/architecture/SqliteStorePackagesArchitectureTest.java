@@ -94,7 +94,7 @@ class SqliteStorePackagesArchitectureTest {
      * {@code SqliteOperationRuntime} builds the stores of an operation (ADR-0162), and {@code SqliteServerMaintenance}
      * opens the snapshot store it restores into. The adapter depends on the runtime, which the packages allow; the
      * edges below are the runtime depending back, which makes the two packages a cycle that this list bounds. A debt
-     * counter under ADR-0177, until the consolidated decision that replaces it is accepted: exact, and it only shrinks.
+     * counter under ADR-0177: exact, and it only shrinks.
      */
     private static final Map<String, Set<String>> RUNTIME_TO_ADAPTER_EDGES = Map.of(
             "SqliteOperationRuntime", Set.of(

@@ -1,149 +1,164 @@
 ---
 id: ARCH-0093
-title: "Provider-neutral policy packs and governance automation"
+title: "Automatiser la gouvernance par des policy packs déclaratifs, versionnés et neutres"
 domain: architecture
 rules: false
 ---
 
-# Provider-neutral policy packs and governance automation
-
-- Statut : **Acceptée**
-- Date : 2026-07-29
+# Automatiser la gouvernance par des policy packs déclaratifs, versionnés et neutres
 
 ## Context
 
-MORPHEUS possède des règles métier explicites pour les contraintes (ADR-0082), l'évaluation de transitions et les
-mutations lifecycle contrôlées (ADR-0119, ADR-0187), des diagnostics qualité (ADR-0124) et un moteur de requêtes
-provider-neutral (ADR-0092). Ces capacités sont codées comme contrats applicatifs individuels. Distribuer et
-versionner des ensembles de politiques de gouvernance ne doit introduire ni un second moteur de vérité, ni du texte,
-du SQL ou du code arbitraire rendu exécutable.
+MORPHEUS évalue déjà les contraintes (ADR-0082), les transitions (ADR-0119), les mutations contrôlées du cycle de vie
+(ADR-0187), la qualité (ADR-0124) et les requêtes (ADR-0092). Une équipe veut réunir ces règles en ensembles qu'elle
+distribue, versionne et active. Ces ensembles ne doivent créer ni un second moteur de vérité, ni un moyen d'exécuter
+du texte, du SQL ou du code fourni dans une configuration.
 
-Invariants que les policy packs tiennent, et rôle de leurs identifiants (`PolicyIds`, `PolicyPack`) :
+### Critères de décision
+
+1. Une règle n'exécute rien que MORPHEUS n'ait défini. Ce critère prime.
+2. Une décision reste explicable et reproductible : la version, la preuve et l'override se retrouvent.
+3. Évaluer, simuler ou activer une politique ne change aucun fait publié.
+
+### Alternatives
+
+- **Des règles en script, expression libre ou SQL** — plus expressives, mais elles rendent une configuration
+  exécutable. Analyse du 2026-12-22.
+- **Déduire la politique du texte des contraintes** — le texte d'une contrainte n'est pas une politique exécutable, et
+  deux lectures en donneraient deux règles. Analyse du 2026-12-22.
+- **Modifier un pack en place** — une décision passée ne serait plus reproductible. Analyse du 2026-12-22.
+
+### Identifiants
 
 ```text
-constraint text != executable policy
-UNKNOWN != BLOCKED
-severity != blocking policy
-policy recommendation != applied mutation
-policy version != mutable latest
-policy override != provenance erasure
-dry-run != mutation
-policy evaluation != lifecycle mutation
-pack activation != domain truth mutation
-
 PolicyIds.PackId     identité stable du pack
 PolicyIds.VersionId  identité immuable d'une version
-PolicyIds.RuleId     identité stable de règle dans le pack
+PolicyIds.RuleId     identité stable d'une règle dans le pack
 revision             CAS de la configuration courante du pack
-versionNumber        numéro monotone immuable de version publiée
+versionNumber        numéro monotone et immuable d'une version publiée
 ```
 
-Chaque type de règle consomme un contrat existant. Une garde de contraintes lit les `ConstraintEvaluation` du moteur
-de contraintes et peut tester la présence de décisions explicitement bloquantes pour une cible lifecycle déclarée. Une
-garde lifecycle lit l'évaluation read-only de transition et recommande `BLOCK`, `WARN`, `PASS` ou `UNKNOWN`. Un seuil
-de qualité compare une métrique du registre fermé `PolicyRule.QualityMetric` à un seuil numérique explicite. Une
-assertion de requête réutilise `QueryDefinition` / `QueryExecutionService` et compare `totalMatches` à un opérateur de
-comptage fermé ; le DSL de requête reste la seule grammaire de sélection métier.
+### Ce que lit chaque type de règle
 
-`PolicyBudgets` borne notamment les règles par pack, les packs actifs et les overrides par scope, la longueur du nom de
-pack et de la description de règle, et les règles évaluées par un dry-run. Le budget d'une garde de contraintes compte
-une entrée d'evidence par évaluation : il borne l'observation sans refuser la configuration. Une page d'évaluations de
-contraintes (`ConstraintEvaluationQueryService`) filtre et trie toutes les contraintes du change, d'où le total et
-l'ordre déterministe, puis n'évalue que la tranche de la page. Les actions d'audit couvrent création, mise à jour de
-version, activation, désactivation, pose et retrait d'override. La parité des surfaces est d'intention, pas de forme
-transport.
+- **Garde de contraintes** : les `ConstraintEvaluation` du moteur de contraintes, et la présence de décisions
+  explicitement bloquantes pour une cible de cycle de vie déclarée.
+- **Garde de cycle de vie** : l'évaluation de transition en lecture seule ; elle recommande `BLOCK`, `WARN`, `PASS` ou
+  `UNKNOWN`.
+- **Seuil de qualité** : une métrique du registre fermé `PolicyRule.QualityMetric`, comparée à un seuil numérique.
+- **Assertion de requête** : `QueryDefinition` et `QueryExecutionService` ; `totalMatches` est comparé par un opérateur
+  de comptage fermé.
+
+### Budgets
+
+`PolicyBudgets` borne notamment les règles par pack, les packs actifs et les overrides par scope, la longueur du nom
+d'un pack et de la description d'une règle, et les règles évaluées par un dry-run. Le budget d'une garde de contraintes
+compte une entrée d'evidence par évaluation : il borne l'observation sans refuser la configuration. Une page
+d'évaluations (`ConstraintEvaluationQueryService`) filtre et trie toutes les contraintes du changement, d'où un total et
+un ordre déterministes, puis n'évalue que sa tranche.
 
 ## Decision
 
-1. Policy packs provider-neutral dans `com.morpheus.application.policy`. Le nom n'est pas l'identité ; une mise à
-   jour crée une version (`versionNumber` monotone), sans modifier une version publiée ; `revision` est le CAS.
+**Statut : acceptée (2026-07-29).** Responsable : mainteneur du dépôt.
+
+La gouvernance s'écrit en policy packs déclaratifs à types de règles fermés (`com.morpheus.application.policy`) : rien
+de configuré n'est exécutable.
+
+1. Le nom n'est pas l'identité. Une mise à jour crée une version (`versionNumber` monotone), sans toucher une version
+   publiée ; `revision` est le CAS.
 2. `PolicyRule.Kind` fermé (`CONSTRAINT_GUARD`, `LIFECYCLE_GUARD`, `QUALITY_THRESHOLD`, `QUERY_ASSERTION`),
-   configuration scellée `PolicyRule.Config`. Ni script, expression libre, SQL, nom de classe, code de plugin ou
-   gabarit LLM comme règle, ni analyse de `Constraint.statement()`, ni syntaxe ajoutée au DSL.
+   configuration scellée `PolicyRule.Config`. Ni script, expression libre, SQL, nom de classe, code de plugin ou gabarit
+   LLM, ni analyse de `Constraint.statement()`, ni syntaxe ajoutée au DSL.
 3. `PolicyScope` : `ProjectSpecificationId` ou `PortfolioId`, jamais workspace, dépôt, provider ou chemin.
 4. Applicabilité `APPLICABLE` / `NOT_APPLICABLE` / `UNKNOWN`, décision `PASS` / `WARN` / `BLOCK` / `UNKNOWN`.
    Information absente : `UNKNOWN`. Seule une règle ou un override explicite produit `BLOCK`.
 5. `PolicyConfiguration.Override` (règle, scope, mode `DISABLE` / `FORCE_WARN` / `FORCE_BLOCK`, raison, acteur,
-   révision, instant) garde décision originale, provenance, evidence et raison source.
-6. Activation de `(PackId, VersionId)` sur un scope sous CAS. Le dry-run d'une version non active n'active,
-   n'override ni n'audite rien et rend une réponse transport-safe. Rien ne publie de snapshot ni ne mute lifecycle ou
-   vérité provider.
+   révision, instant) garde décision, provenance, evidence et raison d'origine.
+6. Activation de `(PackId, VersionId)` sur un scope, sous CAS. Un dry-run n'active, n'override ni n'audite rien. Rien
+   ne publie de snapshot ni ne mute cycle de vie ou vérité provider.
 7. Chaque `PolicyConfiguration.AuditAction` écrit un `PolicyConfiguration.AuditRecord` append-only, hors audit
-   lifecycle (ADR-0187).
+   d'ADR-0187.
 8. Dépassement de `PolicyBudgets` rejeté avant exécution partielle. Au-delà de
    `PolicyBudgets.MAX_CONSTRAINT_EVALUATIONS_PER_FACT`, une garde rend `UNKNOWN`
-   (`EVALUATION_BUDGET_REACHED:<budget> …`), jamais `PASS` ; tout observé : `PASS` ; `BLOCKING` vue : `FAIL`.
-9. Port `PolicyPackStore` (mémoire, SQLite) ; `V015__policy_packs.sql` additive, sans réécrire de migration. CLI, MCP
-   et HTTP exposent les mêmes intentions (`contracts/public-surfaces.tsv`).
+   (`EVALUATION_BUDGET_REACHED:<budget> …`) ; tout observé : `PASS` ; `BLOCKING` vue : `FAIL`.
+9. Port `PolicyPackStore` (mémoire, SQLite), migration additive `V015__policy_packs.sql`. Mêmes intentions sur CLI, MCP
+   et HTTP (`contracts/public-surfaces.tsv`).
+
+Périmètre : policy packs. Hors périmètre : règles du domaine et mutations.
 
 ## Do's and Don'ts
 
 ### Do
 
 - Créer une nouvelle version pour toute mise à jour d'un pack.
-- Activer une version par CAS sur un scope projet ou portfolio explicite.
-- Rendre `UNKNOWN` quand l'information manque, et conserver la décision originale à côté de l'override appliqué.
-- Rejeter tout dépassement d'une borne de `PolicyBudgets` avant d'exécuter quoi que ce soit.
-- Rendre `UNKNOWN`, avec la raison du budget, quand une garde n'a pas observé toutes les contraintes.
-- Écrire un enregistrement d'audit append-only pour chaque opération de configuration.
+- Activer une version par CAS, sur un scope projet ou portfolio explicite.
+- Rendre `UNKNOWN`, avec sa raison, quand l'information manque ou que le budget a arrêté le parcours.
+- Garder la décision originale à côté de l'override appliqué.
+- Auditer création, mise à jour de version, activation, désactivation, pose et retrait d'override.
+- Simuler une version non active par un dry-run, qui rend une réponse transport-safe.
 
 ### Don't
 
-- Ne jamais convertir `UNKNOWN` en `BLOCK`.
-- Ne jamais conclure `PASS` après un parcours interrompu par un budget.
-- Ne jamais exécuter un script, une expression libre, du SQL, un nom de classe ou du code de plugin comme règle.
-- Ne jamais analyser le texte d'une contrainte pour en déduire une politique.
-- Ne jamais muter le lifecycle, le snapshot ou la vérité provider depuis une évaluation, une activation ou un
-  dry-run.
-- Ne jamais modifier le contenu d'une version publiée.
-- Ne jamais dériver un scope d'un workspace, d'un dépôt, d'un provider ou d'un chemin.
+- Ne pas convertir `UNKNOWN` en `BLOCK`, ni conclure `PASS` après un parcours interrompu par un budget.
+- Ne pas déduire un blocage de la sévérité d'une règle.
+- Ne pas exécuter un script, une expression libre, du SQL, un nom de classe ou du code de plugin comme règle.
+- Ne pas analyser le texte d'une contrainte pour en déduire une politique.
+- Ne pas muter cycle de vie, snapshot ou vérité provider depuis une évaluation, une activation ou un dry-run.
+- Ne pas modifier le contenu d'une version publiée, ni réécrire une migration.
+- Ne pas dériver un scope d'un workspace, d'un dépôt, d'un provider ou d'un chemin.
 
 ## Consequences
 
-### Positives
+### Positive
 
-- Politiques partageables et versionnées, explicables et reproductibles.
-- Réutilisation des sémantiques existantes (contraintes, transitions, qualité, requêtes).
-- Séparation forte entre recommandation et mutation ; dry-run sûr.
-- Un change au-delà du budget d'évaluation sans contrainte bloquante observée rend `UNKNOWN` ; une policy qui force
-  `UNKNOWN` en `BLOCK` par override explicite le bloque.
+- Les politiques se partagent, se versionnent et s'expliquent, en réutilisant les sémantiques existantes.
+- Une politique se simule sans effet avant d'être activée.
 
-### Négatives
+### Negative
 
-- Nouveau modèle de configuration, avec store, versionnement et audit.
-- Registre fermé de types de règles et de métriques à faire évoluer explicitement.
-- Migration SQLite et surfaces supplémentaires.
+- Les types de règles et les métriques n'évoluent que par un changement de code.
+- La configuration a son propre store, ses versions, son audit et sa migration SQLite.
+- Un changement dont les contraintes dépassent le budget rend `UNKNOWN` même sans contrainte bloquante observée ; une
+  politique qui force `UNKNOWN` en `BLOCK` par override explicite le bloque.
 
-### Risques
+### Risks
 
-- La garde de cycle de vie (`DefaultPolicyFactResolver.lifecycle()`) s'appuie sur `ChangeTransitionEvaluationService`,
-  qui évalue toutes les contraintes du change sans budget ; la borner changerait sa sémantique et relève d'une décision
-  séparée.
+- La garde de cycle de vie (`DefaultPolicyFactResolver.lifecycle()`) passe par `ChangeTransitionEvaluationService`, qui
+  évalue toutes les contraintes du changement sans budget. La borner changerait sa sémantique : c'est une autre
+  décision.
+
+### Réversibilité
+
+Retirer les packs laisserait intacts les faits, les contraintes et le cycle de vie, qu'ils ne modifient pas. Il
+faudrait retirer leurs surfaces publiques et abandonner la configuration et l'audit persistés.
 
 ## Compliance and Enforcement
 
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m25/PolicyPlatformArchitectureTest.java` :
-  `application.policy` ne dépend ni des adaptateurs, ni des providers, ni des stores concrets ; le modèle de policy ne
-  contient aucun contrat d'exécution de script, de SQL ou de réflexion ; manifeste et OpenAPI exposent les mêmes
-  familles d'intention.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m25/PolicyPackContractTest.java`,
-  `PolicyCodecAndBudgetContractTest.java`, `PolicyPersistenceParityTest.java`, `PolicyStoreAtomicityContractTest.java`
-  et `PolicyAuditOrderTest.java` : contrat des packs, bornes, parité mémoire / SQLite, atomicité du store, ordre de
-  l'audit.
-- `morpheus-application/src/test/java/com/morpheus/application/policy/ConstraintGuardBudgetTest.java` : parcours
-  au-delà du budget `UNKNOWN`, parcours complet `PASS`, contrainte bloquante vue dans le budget `FAIL`.
-- `morpheus-application/src/test/java/com/morpheus/application/query/ConstraintEvaluationPageTest.java` : une page
-  n'évalue que sa tranche et compte tout le change.
+### Automated Enforcement
+
+- `PolicyPlatformArchitectureTest` (`morpheus-architecture-tests`, paquet `m25`) : aucune dépendance à un adaptateur, un
+  provider ou un store concret ; aucun contrat d'exécution de script, de SQL ou de réflexion ; mêmes familles
+  d'intentions dans le manifeste et l'OpenAPI.
+- Même paquet : `PolicyPackContractTest`, `PolicyCodecAndBudgetContractTest`, `PolicyPersistenceParityTest`,
+  `PolicyStoreAtomicityContractTest`, `PolicyAuditOrderTest`.
+- `morpheus-application` : `ConstraintGuardBudgetTest` (`UNKNOWN` au-delà du budget, `PASS` si tout est observé, `FAIL`
+  sur une contrainte bloquante vue) et `ConstraintEvaluationPageTest` (une page n'évalue que sa tranche).
 - `scripts/validate-m25.ps1` et `scripts/validate-m25.sh` : gate du jalon.
-- Revue : l'absence de mutation lifecycle dans le dry-run et l'activation au-delà de ce que les tests exercent.
+
+### Manual Enforcement
+
+- La revue vérifie que le dry-run et l'activation ne mutent rien au-delà de ce que les tests exercent.
 
 ## References
 
-- [ADR-0082](DATA-0082-explicit-constraint-semantics-and-blocking-policy.md) — sémantique des contraintes.
-- [ADR-0187](SEC-0187-separer-la-lecture-de-l-ecriture-controlee.md) — écritures lifecycle contrôlées.
-- [ADR-0084](ARCH-0084-provider-neutral-multi-provider-composition.md) — ratio `UNKNOWN` sous duplication.
-- [`docs/developer/PORTFOLIO_INTELLIGENCE.md`](../../developer/PORTFOLIO_INTELLIGENCE.md) — portfolio.
-- [ADR-0092](ARCH-0092-provider-neutral-query-dsl-saved-views-reporting.md) — DSL de requête.
-- [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) — transition tri-état.
-- [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md) — qualité et faits tri-état.
-- [VALIDATION_M25](../../project/validation/VALIDATION_M25.md)
+- Changement OpenSpec : `openspec/changes/archive/2026-10-29-decide-constraint-blocking-in-the-domain/`.
+- Vues arc42 : [section 9, décisions](../arc42/09-decisions.md).
+- Étude ou PR : [plateforme de politiques](../../developer/POLICY_PLATFORM.md),
+  [portfolio](../../developer/PORTFOLIO_INTELLIGENCE.md),
+  [VALIDATION_M25](../../project/validation/VALIDATION_M25.md).
+- Remplace : — · Remplacé par : —
+- [ADR-0082](DATA-0082-explicit-constraint-semantics-and-blocking-policy.md) (contraintes),
+  [ADR-0084](ARCH-0084-provider-neutral-multi-provider-composition.md) (ratio `UNKNOWN` sous duplication),
+  [ADR-0092](ARCH-0092-provider-neutral-query-dsl-saved-views-reporting.md) (DSL de requête),
+  [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) (transition tri-état),
+  [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md) (qualité),
+  [ADR-0187](SEC-0187-separer-la-lecture-de-l-ecriture-controlee.md) (écriture contrôlée).

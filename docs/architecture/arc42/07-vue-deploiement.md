@@ -2,7 +2,7 @@
 
 > **Sources actives** : `distribution/`, `docs/user/INSTALLATION.md`,
 > `docs/developer/BUILD_AND_TEST.md`, `.github/workflows/ci.yml`, ADR-0185,
-> ADR-0185, ADR-0094 et preuves R3.
+> ADR-0094 et preuves R3.
 
 ---
 

@@ -45,8 +45,8 @@ seule option qui montre aux agents le statut avec la règle et écarte les texte
 1. **Registre** : `docs/architecture/adr/`, unique, désigné par `.archgate/config.json` (`paths.adrs`), qui déclare le
    domaine `security` (`SEC`). `.archgate/adrs/` ne contient que `.gitkeep`.
 2. **Identité** : fichier `{PRÉFIXE}-{NNNN}-{slug}.md`, `id` égal à `{PRÉFIXE}-{NNNN}`, préfixe du domaine (`ARCH`,
-   `BE`, `DATA`, `GEN`, `SEC`). Le numéro suit le plus haut attribué, archive comprise ; il n'est ni changé ni réutilisé. Le
-   titre `#` et la ligne d'index reprennent le `title`. Le texte cite `ADR-NNNN`.
+   `BE`, `DATA`, `GEN`, `SEC`). Le numéro suit le plus haut attribué, archive comprise ; il n'est ni changé ni
+   réutilisé. Le titre `#` et la ligne d'index reprennent le `title`. Le texte cite `ADR-NNNN`.
 3. **Plan** : `Context`, `Decision`, `Do's and Don'ts`, `Consequences`, `Compliance and Enforcement`, `References`, dans
    cet ordre. `Decision` s'ouvre par `**Statut : <proposée | acceptée> (<AAAA-MM-JJ>).**`.
 4. **Niveau** : le gabarit le plus court qui suffit — Light (impact circonscrit), Standard (plusieurs modules ou options

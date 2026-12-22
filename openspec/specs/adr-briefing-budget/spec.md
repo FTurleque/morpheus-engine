@@ -42,7 +42,7 @@ section et sa longueur hors borne.
 
 #### Scenario: Les ADR archivés ne sont pas lus
 
-- **GIVEN** un ADR de `docs/architecture/adr/archive/` dont la section `Decision` dépasse la borne
+- **GIVEN** un ADR de `docs/project/history/adr/` dont la section `Decision` dépasse la borne
 - **WHEN** la suite d'architecture s'exécute
 - **THEN** cet ADR n'est pas refusé
 

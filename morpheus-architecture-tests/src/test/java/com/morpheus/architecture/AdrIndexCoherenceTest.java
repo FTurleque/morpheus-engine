@@ -12,9 +12,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -34,27 +36,36 @@ import org.junit.jupiter.api.Test;
  * push an author to delete that qualification to make a test pass, trading a real document for a green build.
  * The record stays free to say more than its row.</p>
  *
- * <p>A decision that is no longer in force lives in {@code docs/architecture/adr/archive/}, out of the index and out
+ * <p>A record in the registry opens its {@code Decision} section with its status and its date, because that section is
+ * what Archgate hands to an agent; an archived record keeps the status line of its own format.</p>
+ *
+ * <p>A decision that is no longer in force lives in {@code docs/project/history/adr/}, out of the index and out
  * of Archgate's reach. The registry holds only decisions in force, the archive only retired ones, and a number is
  * unique across both: an archived record keeps its number forever, so reusing it would make an old citation point
- * at a new decision. A superseded record names its successor, and that successor must exist.</p>
+ * at a new decision. A superseded record names its successor, and a reclassified one the page that holds its content;
+ * either must exist.</p>
  */
 @CoherenceCheck
 class AdrIndexCoherenceTest {
     private static final Pattern INDEX_ROW =
             Pattern.compile("^\\|\\s*\\[ADR-(\\d{4})\\]\\(([^)]+)\\)\\s*\\|(.*?)\\|\\s*\\*\\*(.+?)\\*\\*\\s*\\|\\s*$",
                     Pattern.MULTILINE);
+    /** The first paragraph of {@code Decision}: {@code **Statut : acceptée (2026-12-22).**}. */
     private static final Pattern RECORD_STATUS =
+            Pattern.compile("^## Decision\\n\\s*\\*\\*Statut : (.+? \\(\\d{4}-\\d{2}-\\d{2}\\))\\.\\*\\*", Pattern.MULTILINE);
+    private static final Pattern ARCHIVED_STATUS =
             Pattern.compile("^-?\\s*Statut\\s*:\\s*\\*\\*(.+?)\\*\\*", Pattern.MULTILINE);
     private static final Pattern DECLARED_VERDICT = Pattern.compile("^- \\*\\*(.+?)\\*\\*\\s*:", Pattern.MULTILINE);
     /** A record in force is {@code PREFIX-NNNN-slug.md}; an archived record keeps the name it had when retired. */
     private static final Pattern RECORD_FILE = Pattern.compile("^(?:[A-Z]+-)?(\\d{4})-.*\\.md$");
     private static final Pattern SUCCESSOR = Pattern.compile("ADR-(\\d{4})");
+    private static final Pattern HOLDER = Pattern.compile("docs/\\S+\\.md");
     private static final String REGISTRY = "docs/architecture/adr";
-    private static final String ARCHIVE = "docs/architecture/adr/archive";
+    private static final String ARCHIVE = "docs/project/history/adr";
     private static final String SUPERSEDED = "Remplac\u00e9e";
     private static final String REJECTED = "Rejet\u00e9e";
-    private static final List<String> RETIRED_VERDICTS = List.of(SUPERSEDED, REJECTED);
+    private static final String RECLASSIFIED = "Reclass\u00e9e";
+    private static final List<String> RETIRED_VERDICTS = List.of(SUPERSEDED, REJECTED, RECLASSIFIED);
 
     @Test
     void everyDecisionRecordHasExactlyOneIndexRowAndEveryRowHasItsRecord() throws IOException {
@@ -82,7 +93,8 @@ class AdrIndexCoherenceTest {
         List<String> verdicts = declaredVerdicts(root);
         assertTrue(verdicts.containsAll(RETIRED_VERDICTS),
                 () -> "the ADR index must declare the retired verdicts " + RETIRED_VERDICTS + ": " + verdicts);
-        assertRetirement(records(root, REGISTRY), records(root, ARCHIVE), verdicts);
+        assertRetirement(records(root, REGISTRY), records(root, ARCHIVE), verdicts,
+                page -> Files.isRegularFile(root.resolve(page)));
     }
 
     @Test
@@ -167,6 +179,38 @@ class AdrIndexCoherenceTest {
                 () -> "a prefixed row must link to its own record: " + crossLinked.getMessage());
     }
 
+    /** The status is read where Archgate reads the decision, so a status written anywhere else is no status. */
+    @Test
+    void aStatusOutsideTheOpeningOfTheDecisionSectionIsNotRead() {
+        assertEquals("accept\u00e9e (2026-12-22)", statusOf("ARCH-0001-a.md",
+                "# T\n\n## Decision\n\n**Statut : accept\u00e9e (2026-12-22).** Responsable.\n", RECORD_STATUS));
+        for (String text : List.of("# T\n\n- Statut : **Accept\u00e9e**\n\n## Decision\n\nLa r\u00e8gle.\n",
+                "## Decision\n\nLa r\u00e8gle.\n\n**Statut : accept\u00e9e (2026-12-22).**\n",
+                "## Decision\n\n**Statut : accept\u00e9e.**\n")) {
+            AssertionError refused = assertThrows(AssertionError.class,
+                    () -> statusOf("ARCH-0002-b.md", text, RECORD_STATUS));
+            assertTrue(refused.getMessage().contains("ARCH-0002-b.md"),
+                    () -> "the refusal must name the record without a status: " + refused.getMessage());
+        }
+    }
+
+    @Test
+    void aReclassifiedRecordNamesAnExistingPage() {
+        List<String> verdicts = List.of("Accept\u00e9e", SUPERSEDED, REJECTED, RECLASSIFIED);
+        Map<String, String> archive = Map.of("0001", RECLASSIFIED + " dans docs/developer/PAGE.md");
+        assertRetirement(Map.of(), archive, verdicts, page -> page.equals("docs/developer/PAGE.md"));
+
+        AssertionError absentPage = assertThrows(AssertionError.class,
+                () -> assertRetirement(Map.of(), archive, verdicts, page -> false));
+        assertTrue(absentPage.getMessage().contains("docs/developer/PAGE.md"),
+                () -> "a page that does not exist must be named: " + absentPage.getMessage());
+
+        AssertionError unnamedPage = assertThrows(AssertionError.class,
+                () -> assertRetirement(Map.of(), Map.of("0001", RECLASSIFIED), verdicts, page -> true));
+        assertTrue(unnamedPage.getMessage().contains("ADR-0001"),
+                () -> "a reclassified record must name the page that holds it: " + unnamedPage.getMessage());
+    }
+
     @Test
     void theArchivePropertyRefusesARetiredRecordInForceAndARecordInForceInTheArchive() {
         List<String> verdicts = List.of("Propos\u00e9e", "Accept\u00e9e", "Accept\u00e9e avec contraintes", SUPERSEDED,
@@ -177,7 +221,7 @@ class AdrIndexCoherenceTest {
 
         AssertionError retiredInForce = assertThrows(AssertionError.class,
                 () -> assertRetirement(Map.of("0002", SUPERSEDED + " par ADR-0004"), Map.of(), verdicts));
-        assertTrue(retiredInForce.getMessage().contains("ADR-0002") && retiredInForce.getMessage().contains("archive"),
+        assertTrue(retiredInForce.getMessage().contains("ADR-0002") && retiredInForce.getMessage().contains(ARCHIVE),
                 () -> "a retired record left in the registry must be named: " + retiredInForce.getMessage());
 
         AssertionError inForceArchived = assertThrows(AssertionError.class,
@@ -198,6 +242,11 @@ class AdrIndexCoherenceTest {
 
     private static void assertRetirement(Map<String, String> registry, Map<String, String> archive,
             List<String> verdicts) {
+        assertRetirement(registry, archive, verdicts, page -> true);
+    }
+
+    private static void assertRetirement(Map<String, String> registry, Map<String, String> archive,
+            List<String> verdicts, Predicate<String> pageExists) {
         for (var record : new TreeMap<>(registry).entrySet()) {
             String verdict = verdictOf(record.getValue(), verdicts);
             assertFalse(RETIRED_VERDICTS.contains(verdict),
@@ -218,6 +267,14 @@ class AdrIndexCoherenceTest {
                 String number = successor.group(1);
                 assertTrue(known.contains(number), () -> "ADR-" + record.getKey() + " is superseded by ADR-"
                         + number + ", which is neither in the registry nor in the archive");
+            }
+            if (RECLASSIFIED.equals(verdict)) {
+                Matcher holder = HOLDER.matcher(record.getValue());
+                assertTrue(holder.find(), () -> "ADR-" + record.getKey()
+                        + " is reclassified but its status names no page: \"" + record.getValue() + "\"");
+                String page = holder.group();
+                assertTrue(pageExists.test(page), () -> "ADR-" + record.getKey() + " is reclassified to " + page
+                        + ", which does not exist");
             }
         }
     }
@@ -279,12 +336,14 @@ class AdrIndexCoherenceTest {
     }
 
     /**
-     * The longest declared verdict wins, so "Acceptee avec contraintes" is never read as a qualified "Acceptee".
+     * The longest declared verdict wins, so "Acceptee avec contraintes" is never read as a qualified "Acceptee". The
+     * index opens a verdict with a capital, a record writes it in the middle of its status sentence without one.
      */
     private static String verdictOf(String status, List<String> verdicts) {
+        String folded = status.toLowerCase(Locale.ROOT);
         return verdicts.stream()
                 .sorted(Comparator.comparingInt(String::length).reversed())
-                .filter(status::startsWith)
+                .filter(verdict -> folded.startsWith(verdict.toLowerCase(Locale.ROOT)))
                 .findFirst()
                 .orElse(null);
     }
@@ -320,11 +379,16 @@ class AdrIndexCoherenceTest {
         Map<String, String> records = new LinkedHashMap<>();
         for (String name : recordFileNames(root, directory)) {
             String text = Files.readString(root.resolve(directory).resolve(name)).replace("\r\n", "\n");
-            Matcher matcher = RECORD_STATUS.matcher(text);
-            assertTrue(matcher.find(), () -> name + " must carry a bold \"Statut : **...**\" line");
-            records.put(numberOf(name), matcher.group(1).trim());
+            records.put(numberOf(name), statusOf(name, text, directory.equals(ARCHIVE) ? ARCHIVED_STATUS : RECORD_STATUS));
         }
         return records;
+    }
+
+    private static String statusOf(String name, String text, Pattern status) {
+        Matcher matcher = status.matcher(text);
+        assertTrue(matcher.find(), () -> name + " must open its Decision section with \"**Statut : <verdict> "
+                + "(<AAAA-MM-JJ>).**\", or carry a bold \"Statut : **...**\" line once archived");
+        return matcher.group(1).trim();
     }
 
     /** A missing directory fails rather than reading as empty, so the archive cannot vanish unnoticed. */

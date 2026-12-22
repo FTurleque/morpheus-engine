@@ -1,174 +1,149 @@
 ---
 id: ARCH-0095
-title: "Evidence-backed assisted reasoning"
+title: "Raisonner avec assistance sans jamais confondre un fait et une inférence"
 domain: architecture
 rules: false
 ---
 
-# Evidence-backed assisted reasoning
-
-- Statut : **Acceptée**
-- Date : 2026-07-30
+# Raisonner avec assistance sans jamais confondre un fait et une inférence
 
 ## Context
 
-MORPHEUS publie et interroge des faits de spécification, des observations provider, des résultats de politiques et du
-contexte externe. Il doit pouvoir enrichir une réponse par une analyse assistée sans transformer une sortie
-heuristique ou probabiliste en fait publié, sans rendre un LLM obligatoire et sans introduire une mutation implicite du
-cycle de vie.
+MORPHEUS publie des faits de spécification, des observations de providers, des résultats de politiques et du contexte
+externe. Une analyse assistée peut enrichir une réponse, mais sa sortie est heuristique ou probabiliste. La difficulté
+n'est pas de produire du texte : c'est de garder vérifiable la frontière entre ce que MORPHEUS sait, ce qu'un
+adaptateur déduit et ce qu'il suggère, sans rendre un LLM obligatoire ni muter le cycle de vie.
 
-La difficulté principale n'est pas de produire du texte : elle consiste à conserver une frontière vérifiable entre ce
-que MORPHEUS sait, ce qu'un adaptateur déduit et ce qu'il suggère.
+### Critères de décision
 
-Structure du noyau de `morpheus-application` :
+1. Une machine distingue un fait publié d'une déduction. Ce critère prime.
+2. MORPHEUS rend ses faits sans adaptateur, et malgré l'échec d'un adaptateur.
+3. Analyser ne change aucun état.
 
-```text
-Evidence
-  id
-  kind
-  subject
-  statement
-  provenance
+### Alternatives
 
-Claim
-  id
-  kind = INFERENCE | HEURISTIC | SUGGESTION
-  statement
-  confidence
-  evidenceIds
-  adapterId
-  provenance
-```
+- **Une réponse en texte libre qui mêle faits et déductions** — aucun contrôle ne pourrait les séparer. Analyse du
+  2026-12-22.
+- **Un LLM intégré au cœur** — il deviendrait une condition de fonctionnement, contre ADR-0189. Analyse du 2026-12-22.
+- **Promouvoir une claim au-delà d'un score** — la confiance n'est pas une probabilité de vérité publiée. Analyse du
+  2026-12-22.
 
-Principes que le noyau tient :
+### Forme des données
+
+Le score de confiance tombe dans l'une des cinq bandes ci-dessous.
 
 ```text
-facts != inference
-inference != suggestion
-heuristic != published fact
+Evidence : id, kind, subject, statement, provenance
+Claim    : id, kind, statement, confidence, evidenceIds, adapterId, provenance
+
+[0.00, 0.20) VERY_LOW   [0.20, 0.40) LOW   [0.40, 0.65) MEDIUM   [0.65, 0.85) HIGH   [0.85, 1.00] VERY_HIGH
 ```
 
-L'identité d'un élément d'évidence est stable dans la requête. Bandes de confiance :
+### Budgets et surfaces
 
-```text
-[0.00, 0.20) VERY_LOW
-[0.20, 0.40) LOW
-[0.40, 0.65) MEDIUM
-[0.65, 0.85) HIGH
-[0.85, 1.00] VERY_HIGH
-```
+Les constantes de `ReasoningContracts`, à lire dans la classe, bornent les évidences (`MAX_EVIDENCE`), les adaptateurs
+sélectionnés (`MAX_ADAPTERS`), les claims acceptées (`MAX_CLAIMS`), les références par claim
+(`MAX_EVIDENCE_REFERENCES`), les entrées de provenance (`MAX_PROVENANCE_ENTRIES`) et de paramètres
+(`MAX_PARAMETER_ENTRIES`), la question (`MAX_QUESTION_CHARS`) et un énoncé (`MAX_STATEMENT_CHARS`).
 
-La confiance n'est pas une probabilité de vérité publiée. Principes des adaptateurs, chacun exécuté séparément, et de
-la frontière de mutation :
-
-```text
-adapter discovery != adapter execution
-empty adapterIds => facts-only result
-adapter absence != MORPHEUS failure
-adapter failure != fact loss
-reasoning execution != lifecycle mutation
-reasoning execution != policy override
-inference never overwrites published facts
-```
-
-Un provider isolé ne peut pas empêcher le fonctionnement facts-only. La décision qui promouvrait une claim porterait
-capability d'écriture, confirmation, CAS, acteur, raison et audit. Les constantes de `ReasoningContracts` (valeurs à
-lire dans la classe) bornent les éléments d'évidence (`MAX_EVIDENCE`), les adaptateurs sélectionnés (`MAX_ADAPTERS`),
-les claims acceptées (`MAX_CLAIMS`), les références d'évidence par claim (`MAX_EVIDENCE_REFERENCES`), les entrées de
-provenance (`MAX_PROVENANCE_ENTRIES`) et de paramètres (`MAX_PARAMETER_ENTRIES`), la longueur d'une question
-(`MAX_QUESTION_CHARS`) et d'un énoncé (`MAX_STATEMENT_CHARS`) ; aucune troncature silencieuse n'est présentée comme
-une analyse complète.
-
-Les deux capacités sont la découverte des adaptateurs et l'analyse ; un principal remote `READ` peut appeler
-l'analyse. Une route absente de la politique remote est refusée (`404 NOT_FOUND`), une méthode non déclarée pour une
-route l'est aussi (`405 METHOD_NOT_ALLOWED`). Les demandes et résultats sont des vues calculées :
-
-```text
-reasoning result != materialized truth
-reasoning execution != audit mutation
-```
+En mode distant, une route absente de la politique est refusée (`404 NOT_FOUND`), de même qu'une méthode non déclarée
+(`405 METHOD_NOT_ALLOWED`).
 
 ## Decision
 
-1. **Noyau provider-neutral** dans `com.morpheus.application.reasoning` : `Evidence` et `Claim`, de kind `INFERENCE` |
+**Statut : acceptée (2026-07-30).** Responsable : mainteneur du dépôt.
+
+Le raisonnement rend à part les faits et des claims citant leurs preuves : les types rendent la frontière vérifiable.
+
+1. Noyau neutre dans `com.morpheus.application.reasoning` : `Evidence` et `Claim`, de kind `INFERENCE` |
    `HEURISTIC` | `SUGGESTION`. `PUBLISHED_FACT` est une catégorie d'`Evidence`, jamais de `Claim`.
 2. Évidence : catégories fermées `PUBLISHED_FACT`, `SOURCE_EXCERPT`, `POLICY_RESULT`, `EXTERNAL_CONTEXT`,
-   `OBSERVATION` ; identité stable et provenance explicite. Une claim acceptée cite au moins une évidence de la même
-   enveloppe. `facts` égale, dans l'ordre, les `PUBLISHED_FACT` de l'enveloppe, jamais reconstruits d'une claim.
-3. Confiance : score fini dans `[0.0, 1.0]` et bande cohérente aux seuils 0,20 / 0,40 / 0,65 / 0,85 (`VERY_LOW`
-   à `VERY_HIGH`), sinon rejet ; elle n'autorise aucune promotion.
-4. Adaptateurs : `ReasoningAdapter`, SPI read-only ; découverte libre, exécution du seul identifiant sélectionné,
-   facts-only sans sélection. `builtin-evidence-synthesis-v1` (`EvidenceSynthesisReasoningAdapter`), local, sans
-   réseau ni LLM ; un provider `ServiceLoader` invalide, indisponible ou dupliqué est isolé.
-5. Isolation : exception, budget dépassé, claim dupliquée, `adapterId` mensonger ou citation inconnue rendent
-   l'exécution `FAILED`, sans toucher aux faits ni accepter une partie de ses claims.
+   `OBSERVATION` ; identité stable, provenance explicite. Une claim acceptée cite au moins une évidence
+   de la même enveloppe. `facts` égale, dans l'ordre, les `PUBLISHED_FACT` de l'enveloppe.
+3. Confiance : score fini dans `[0.0, 1.0]` et bande concordante (`VERY_LOW` à `VERY_HIGH`), sinon rejet ; elle
+   n'autorise aucune promotion.
+4. Adaptateurs : `ReasoningAdapter`, SPI en lecture seule ; découverte libre, exécution du seul identifiant
+   sélectionné, sinon faits seuls. `builtin-evidence-synthesis-v1` (`EvidenceSynthesisReasoningAdapter`) est
+   local, sans réseau ni LLM ; provider `ServiceLoader` invalide, indisponible ou dupliqué : isolé.
+5. Isolation : exception, budget dépassé, claim dupliquée, `adapterId` mensonger ou citation inconnue :
+   exécution `FAILED`, aucune de ses claims acceptée, faits intacts.
 6. Mutation : `mutated = false`, `true` rejeté au constructeur ; aucune commande ni route `apply`, `promote`,
-   `activate`, `override` ou de cycle de vie. Promouvoir une claim exige un ADR distinct.
-7. Budgets : les constantes `MAX_*` de `ReasoningContracts` et `MorpheusHttpServer.MAX_REQUEST_BODY_BYTES` ; un
-   dépassement échoue sans tronquer.
-8. Surfaces : lignes `reasoning.adapters` et `reasoning.analyze` de `contracts/public-surfaces.tsv`, `READ` sur CLI,
-   MCP et HTTP ; `MorpheusRemoteRoutePolicy` classe `POST /api/v1/reasoning/analyze` en rôle `READ`.
-9. Ni store, ni table, ni migration : demandes et résultats sont des vues éphémères.
+   `activate`, `override` ou de cycle de vie.
+7. Budgets : constantes `MAX_*` de `ReasoningContracts` et `MorpheusHttpServer.MAX_REQUEST_BODY_BYTES` ;
+   dépassement : échec, sans troncature.
+8. Surfaces : `reasoning.adapters` et `reasoning.analyze` de `contracts/public-surfaces.tsv`, `READ` partout ;
+   `POST /api/v1/reasoning/analyze` en rôle `READ` dans `MorpheusRemoteRoutePolicy`.
+9. Ni store, ni table, ni migration : tout est éphémère.
+
+Périmètre : raisonnement assisté. Hors périmètre : promouvoir une claim, qui exige un ADR distinct.
 
 ## Do's and Don'ts
 
 ### Do
 
-- Ranger un fait publié dans l'enveloppe comme `Evidence` `PUBLISHED_FACT`, jamais comme `Claim`.
+- Ranger un fait publié dans l'enveloppe comme `Evidence` `PUBLISHED_FACT`, à l'identité stable dans la requête.
 - Faire citer à chaque claim au moins une évidence de la même enveloppe.
 - Exiger un `adapterId` explicitement sélectionné pour exécuter un adaptateur.
-- Rendre un résultat facts-only quand aucun adaptateur n'est sélectionné.
-- Isoler chaque adaptateur : son échec le marque `FAILED` sans toucher aux faits.
-- Échouer explicitement sur tout dépassement de budget.
+- Exécuter chaque adaptateur séparément et rendre les faits même quand il échoue.
+- Donner à une future promotion capability d'écriture, confirmation, CAS, acteur, raison et audit.
 
 ### Don't
 
-- Ne pas reconstruire la liste `facts` à partir d'une claim.
+- Ne pas reconstruire la liste `facts` à partir d'une claim, ni écraser un fait par une inférence.
 - Ne pas accepter une partie des claims d'un adaptateur défaillant.
 - Ne pas exposer de route ou de commande `apply`, `promote`, `activate` ou `override` sur le raisonnement.
-- Ne pas produire un résultat `mutated = true`.
+- Ne pas présenter une analyse tronquée comme complète.
 - Ne pas persister une demande ou un résultat de raisonnement.
 - Ne pas importer de transport, de persistance ni d'exécution de processus dans `application.reasoning..`.
 
 ## Consequences
 
-### Positives
+### Positive
 
-- Séparation vérifiable par machine des faits et des inférences.
-- Confiance explicite et provenance obligatoire.
-- Fonctionnement local-first sans LLM (ADR-0189).
-- Adaptateurs extensibles et isolés en cas d'échec.
-- Convergence des surfaces CLI, MCP et HTTP.
+- Une machine sépare faits et inférences, et remonte de chaque claim à ses preuves.
+- MORPHEUS raisonne en local sans LLM (ADR-0189), et un adaptateur s'ajoute sans fragiliser les faits.
 
-### Négatives
+### Negative
 
-- Format de requête plus strict ; obligation de fournir des preuves identifiées.
-- Validation supplémentaire des sorties d'adaptateurs.
-- Absence volontaire de mémoire conversationnelle et de promotion automatique.
+- L'appelant doit fournir des preuves identifiées, dans un format strict.
+- Il n'y a ni mémoire conversationnelle, ni promotion automatique.
 
-### Risques
+### Risks
 
-- Un adaptateur découvert via `ServiceLoader` s'exécute dans le processus MORPHEUS : il n'est isolé que dans ses
-  échecs, pas dans ses effets.
+- Un adaptateur découvert par `ServiceLoader` s'exécute dans le processus MORPHEUS : il est isolé dans ses échecs, pas
+  dans ses effets.
+
+### Réversibilité
+
+Rien n'est persisté : un retrait supprime le paquet, ses deux capacités publiques et leur contrat OpenAPI, sans donnée à
+migrer.
 
 ## Compliance and Enforcement
 
-- `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m27/ReasoningPlatformArchitectureTest.java` :
-  noyau sans dépendance d'adaptateur, de store concret ni de paquet de mutation ; aucune occurrence de `java.net.http`,
-  `tools.jackson`, `java.sql`, `ProcessBuilder`, `Runtime.getRuntime` ; manifeste et OpenAPI `READ`, bornés,
-  `const: false` ; POST d'analyse classé `READ` par la façade remote.
-- `morpheus-application/src/test/java/com/morpheus/application/reasoning/ReasoningServiceTest.java` : facts-only sans
-  adaptateur, claims séparées et citées, faits conservés après un échec d'adaptateur, citation inconnue rejetée.
-- `morpheus-application/src/test/java/com/morpheus/application/reasoning/ReasoningAdapterRegistryTest.java` :
-  adaptateur intégré toujours présent, provider défaillant écarté, identité dupliquée refusée.
-- `morpheus-architecture-tests/src/test/java/com/morpheus/api/PublicHttpRouteConvergenceTest.java` et
-  `morpheus-architecture-tests/src/test/java/com/morpheus/mcp/PublicSurfaceManifestCoversEveryServedToolTest.java` :
+### Automated Enforcement
+
+- `ReasoningPlatformArchitectureTest` (`morpheus-architecture-tests`, paquet `m27`) : noyau sans dépendance à un
+  adaptateur, à un store concret ni au paquet de mutation ; aucune occurrence de `java.net.http`, `tools.jackson`,
+  `java.sql`, `ProcessBuilder`, `Runtime.getRuntime` ; manifeste et OpenAPI `READ`, bornés, `const: false` ; analyse
+  classée `READ` par la façade distante.
+- `ReasoningServiceTest` (`morpheus-application`) : faits seuls sans adaptateur, claims séparées et citées, faits
+  conservés après un échec, citation inconnue rejetée.
+- `ReasoningAdapterRegistryTest` (`morpheus-application`) : adaptateur intégré toujours présent, provider défaillant
+  écarté, identité dupliquée refusée.
+- `PublicHttpRouteConvergenceTest` et `PublicSurfaceManifestCoversEveryServedToolTest` (`morpheus-architecture-tests`) :
   convergence des surfaces.
-- Revue : absence de store, de table et de migration propres au raisonnement.
+
+### Manual Enforcement
+
+- La revue vérifie l'absence de store, de table et de migration propres au raisonnement.
 
 ## References
 
-- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) — cœur local-first sans LLM.
-- [morpheus-v1-reasoning-m27.yaml](../../developer/reference/openapi/morpheus-v1-reasoning-m27.yaml)
-- [ASSISTED_REASONING](../../developer/ASSISTED_REASONING.md)
-- [VALIDATION_M27](../../project/validation/VALIDATION_M27.md)
+- Changement OpenSpec : `openspec/changes/archive/2026-10-29-name-every-use-of-reflection/` (chargement de services).
+- Vues arc42 : [section 2, contraintes](../arc42/02-contraintes.md),
+  [section 4, stratégie](../arc42/04-strategie-solution.md), [section 9, décisions](../arc42/09-decisions.md).
+- Étude ou PR : [raisonnement assisté](../../developer/ASSISTED_REASONING.md),
+  [contrat OpenAPI](../../developer/reference/openapi/morpheus-v1-reasoning-m27.yaml),
+  [VALIDATION_M27](../../project/validation/VALIDATION_M27.md).
+- Remplace : — · Remplacé par : —
+- [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) (cœur local-first sans LLM).

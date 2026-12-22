@@ -8,13 +8,12 @@ fichiers de `morpheus-store-sqlite`, et la liste d'arêtes se mesure sur l'arbre
 - [x] 1.1 Trancher D1 de design.md : option A (réemploi de `RUNTIME_ENTRY_POINTS`), B (liste d'arêtes sous un ADR
   consolidé qui remplace ARCH-0158 (archivé), recommandée) ou C (troisième paquet) — vérification : décision consignée dans
   design.md ; si C est retenue, la spec delta et les tâches sont révisées avant toute autre tâche
-- [ ] 1.2 Rédiger l'ADR consolidé à partir de `docs/architecture/adr/gabarit/template.md`, au numéro qui suit le plus
+- [x] 1.2 Rédiger l'ADR consolidé à partir de `docs/architecture/adr/gabarit/template.md`, au numéro qui suit le plus
   haut attribué (registre et archive vérifiés le jour même), statut `Proposée`, qui reprend les décisions d'ARCH-0158 (archivé)
   et nomme la liste par `SqliteStorePackagesArchitectureTest.<CHAMP>` — exigence : `sqlite-store-packages` › Les arêtes
   du runtime vers l'adaptateur forment une liste exacte qui ne fait que rétrécir ; vérification : `AdrIndexCoherenceTest`,
   `AdrBriefingBudgetTest`, acceptation par le mainteneur avant fusion
-  (ADR-0177 rédigé au statut `Proposée`, `AdrIndexCoherenceTest` et `AdrBriefingBudgetTest` verts ; non coché : l'acceptation
-  par le mainteneur reste à donner)
+  (ADR-0177, accepté par le mainteneur le 22/12/2026 ; `AdrIndexCoherenceTest` et `AdrBriefingBudgetTest` verts)
 
 ## 2. Règle et liste
 
@@ -26,18 +25,16 @@ fichiers de `morpheus-store-sqlite`, et la liste d'arêtes se mesure sur l'arbre
 - [x] 2.2 Écrire le doublon textuel sur les sources du runtime, hors commentaires (D3) — exigence : même exigence,
   scénario « Une arête qui ne laisse qu'une mention dans le texte » ; vérification : échec constaté sur une mention
   plantée, puis retirée
-- [ ] 2.3 Déclarer la liste dans `ProductionClassListsArchitectureTest` comme compteur de dette sous l'ADR de 1.2
+- [x] 2.3 Déclarer la liste dans `ProductionClassListsArchitectureTest` comme compteur de dette sous l'ADR de 1.2
   (`debtCounterUnder` ou `debtCounterEnumeratedBy` selon que l'ADR énumère la liste), passer les deux listes
   d'ARCH-0158 (archivé) sous ce même ADR, et ajouter la clé à `config/debt-counter-ratchets.properties` (justification de
   gouvernance dans la PR) — exigence : `sqlite-store-packages` › Les arêtes du runtime vers l'adaptateur forment une
   liste exacte qui ne fait que rétrécir ; vérification :
   `./mvnw test -pl morpheus-architecture-tests -Dtest=ProductionClassListsArchitectureTest`
-  (clé ajoutée à 13 et test vert, mais non coché : ADR-0177 n'étant pas accepté, la liste est déclarée sous ARCH-0158 (archivé), qui la nomme ;
-  le passage des trois listes sous ARCH-0177 se fait à son acceptation)
-- [ ] 2.4 Archiver ARCH-0158 (archivé) (`git mv` vers `docs/architecture/adr/archive/`, statut `Remplacée par ADR-NNNN`, bandeau),
+  (clé à 13 ; les trois listes sont déclarées sous ARCH-0177)
+- [x] 2.4 Archiver ARCH-0158 (archivé) (`git mv` vers `docs/project/history/adr/`, statut `Remplacée par ADR-NNNN`, bandeau),
   une fois le nouvel ADR accepté, et suivre l'ancien chemin dans tout le dépôt — vérification : `AdrIndexCoherenceTest`,
   `RepositoryDocumentationCoherenceTest`, `OpenSpecDecisionRecordCitationTest`
-  (non coché : dépend de l'acceptation d'ADR-0177)
 
 ## 3. Documentation durable
 

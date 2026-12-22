@@ -91,8 +91,7 @@ sans portée ou en portée `compile` à `MODULES_COMPILING_AGAINST_THE_SDK` : `m
 qui exécute la découverte, le probe et le worker), `morpheus-coverage-report`, `morpheus-provider-reference` et
 `morpheus-provider-testkit`. `morpheus-architecture-tests` ne le déclare qu'en portée de test. Un module en trop, un
 module nommé sans le SDK et un provider intégré nommé sont refusés en nommant le module ; le plugin de référence reste
-absent du POM de `morpheus-cli`. La décision écrite est ADR-0173 (proposée), qui remplace la formulation de l'ADR-0173
-selon laquelle le launcher ne dépend pas du SDK.
+absent du POM de `morpheus-cli`. La décision écrite est ADR-0173 : le launcher porte le SDK.
 
 ### R8 et R9 : le SPI et l'hôte
 

@@ -30,14 +30,14 @@ docs/architecture/
     {ID}-{slug}.md           ADR en vigueur, {ID} = préfixe du domaine + numéro (ARCH-0162)
     {ID}-{slug}.rules.ts     règle compagnon, quand l'en-tête de l'ADR porte rules: true
     README.md                index ; sans en-tête, Archgate le signale comme non lu
-    archive/                 ADR retirés, avec leur bandeau ; non lu par Archgate
-    gabarit/template.md      gabarit ; non lu par Archgate
+    gabarit/                 gabarits Light, Standard et Extended ; non lus par Archgate
     tsconfig.json            vérification de type des règles par l'éditeur et par tsc ; Archgate ne s'en sert pas
 ```
 
 Le format d'un ADR (en-tête YAML, sections `Context`, `Decision`, `Do's and Don'ts`, `Consequences`,
-`Compliance and Enforcement`, `References`) est décrit dans le [gabarit](../architecture/adr/gabarit/template.md) et
-dans l'[index du registre](../architecture/adr/README.md).
+`Compliance and Enforcement`, `References`) est décrit dans les [gabarits](../architecture/adr/gabarit/template.md) et
+dans l'[index du registre](../architecture/adr/README.md). Les ADR retirés vivent hors du registre, dans
+[`docs/project/history/adr/`](../project/history/adr/README.md), qu'Archgate ne lit pas.
 
 ## Commandes
 
@@ -75,24 +75,20 @@ il ne voit aucune section et ne signale rien. La borne est tenue par `AdrBriefin
 |---|---|
 | [ADR-0189](../architecture/adr/SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) | `no-llm-client-dependency` |
 | [ADR-0182](../architecture/adr/DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) | `inner-layers-do-not-declare-sqlite` |
-| [ADR-0174](../architecture/adr/BE-0174-la-racine-d-un-workspace-est-le-chemin-fourni-par-l-appelant.md) | `workspace-discovery-starts-no-process` |
 | [ADR-0184](../architecture/adr/DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md) | `sql-migrations-keep-lf` |
 | [ADR-0183](../architecture/adr/ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) | `derivation-is-deterministic` |
 | [ADR-0065](../architecture/adr/ARCH-0065-jdk-httpserver-local-api.md) | `no-server-framework-dependency`, `portable-image-adds-jdk-httpserver` |
 | [ADR-0084](../architecture/adr/ARCH-0084-provider-neutral-multi-provider-composition.md) | `no-implicit-precedence-selection` |
-| [ADR-0185](../architecture/adr/GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) | `path-task-is-opt-in` |
+| [ADR-0185](../architecture/adr/GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) | `path-task-is-opt-in`, `portable-image-checks-launcher-classes`, `no-container-image-definition`, `no-container-build-in-pipelines` |
 | [ADR-0188](../architecture/adr/SEC-0188-tracer-les-identites-et-les-acces-distants.md) | `operator-guide-names-the-journal-refusal`, `operator-guide-names-both-journal-files` |
 | [ADR-0123](../architecture/adr/ARCH-0123-vues-compactes-et-json-canonique.md) | `inner-layers-have-no-jackson` |
 | [ADR-0175](../architecture/adr/DATA-0175-detection-de-changement-des-sources-sans-watcher.md) | `sync-freshness-reads-no-clock`, `sync-state-has-no-blind-upsert` |
-| [ADR-0185](../architecture/adr/GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) | `portable-image-checks-launcher-classes` |
 | [ADR-0181](../architecture/adr/ARCH-0181-lancer-minos-et-nexus-a-la-demande-par-mcp-stdio.md) | `portable-image-refuses-peer-engines` |
 | [ADR-0173](../architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) | `embedded-runtime-keeps-native-commands` |
 | [ADR-0186](../architecture/adr/GEN-0186-tenir-un-contrat-cli-scriptable-valide-avant-tout-effet.md) | `user-guide-exit-codes-match-the-enum` |
-| [ADR-0190](../architecture/adr/GEN-0190-tenir-le-registre-d-adr-avec-trois-gabarits.md) | `adr-id-matches-file-name`, `adr-heading-matches-title`, `adr-index-row-names-the-title`, `adr-has-archgate-sections`, `adr-has-no-amendment-section`, `archgate-adrs-holds-only-gitkeep` |
+| [ADR-0190](../architecture/adr/GEN-0190-tenir-le-registre-d-adr-avec-trois-gabarits.md) | `adr-id-matches-file-name`, `adr-heading-matches-title`, `adr-index-row-names-the-title`, `adr-has-template-sections`, `adr-status-opens-decision`, `adr-has-no-amendment-section`, `archgate-adrs-holds-only-gitkeep` |
 | [ADR-0133](../architecture/adr/GEN-0133-toolchain-java-21-et-maven-wrapper.md) | `compiler-release-is-21`, `workflows-install-java-21`, `no-preview-features`, `maven-version-is-enforced`, `wrapper-distribution-is-pinned`, `no-extra-maven-repository`, `workflows-run-the-wrapper` |
-| [ADR-0185](../architecture/adr/GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md) | `no-container-image-definition`, `no-container-build-in-pipelines` |
 | [ADR-0178](../architecture/adr/ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md) | `domain-names-no-provider`, `synthetic-provider-is-test-scoped` |
-| [`docs/developer/CHANGE_ANALYSIS.md`](CHANGE_ANALYSIS.md) | `change-analysis-reads-no-clock` |
 | [ADR-0180](../architecture/adr/ARCH-0180-garder-chaque-moteur-autonome-derriere-un-contrat-explicite.md) | `no-jarvis-dependency` |
 | [ADR-0142](../architecture/adr/DATA-0142-references-externes.md) | `live-resolution-writes-no-reference` |
 | [ADR-0146](../architecture/adr/BE-0146-journal-operationnel-slf4j-et-fichier-borne.md) | `no-other-slf4j-provider`, `no-logger-finder` |

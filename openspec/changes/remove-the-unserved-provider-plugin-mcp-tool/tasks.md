@@ -43,10 +43,9 @@
 - [x] 3.2 Réécrire la section MCP de `docs/user/PROVIDER_PLUGINS.md`, la phrase MCP de `docs/developer/PROVIDER_SDK.md`
   et retirer la ligne de `docs/developer/MCP.md` — vérification : `RepositoryDocumentationCoherenceTest`,
   `UserDocumentationSpeaksOfTheInstalledProductTest` verts
-- [ ] 3.3 Appliquer la décision de 1.1 à `BE-0102` et `SEC-0129` (archivé) — vérification : `AdrIndexCoherenceTest`,
+- [x] 3.3 Appliquer la décision de 1.1 à `BE-0102` et `SEC-0129` (archivé) — vérification : `AdrIndexCoherenceTest`,
   `AdrBriefingBudgetTest` verts
-  Non coché : `BE-0102` fait et les deux tests verts ; `SEC-0129` (archivé) reste intact, son texte étant repris dans l'ADR
-  consolidé de AUD-ARC-26 / AUD-ARC-30.
+  `SEC-0129` (archivé) est remplacé par `SEC-0173`, accepté, qui ne nomme pas l'outil retiré.
 - [x] 3.4 Ajouter l'exigence et sa ligne de matrice à `docs/developer/specifications/public-surface-convergence.md` —
   vérification : page relue, lien vers le test résolu
 

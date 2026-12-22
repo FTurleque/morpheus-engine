@@ -229,7 +229,7 @@ class ProviderPluginTrustBoundaryContractTest {
 
         String sdkGuide = read("docs/developer/PROVIDER_SDK.md");
         assertTrue(sdkGuide.contains("classloader isolation != security sandbox"));
-        assertTrue(sdkGuide.contains("SEC-0129-plugins-provider-code-de-confiance-hors-processus.md"),
+        assertTrue(sdkGuide.contains("SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md"),
                 "the SDK guide must point at the trust model rather than restate it");
         assertFalse(sdkGuide.contains("différée au-delà de M22"),
                 "the process boundary exists since M22; only the sandbox does not");

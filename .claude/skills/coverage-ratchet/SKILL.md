@@ -32,8 +32,7 @@ couvre légèrement moins de lignes à nombre de tests identique.
 `CoverageScaleSeparationTest` fait échouer le build si un gate lit une clé, un rapport ou une
 preuve de l'autre échelle. **Ne jamais comparer un ratio par module à un seuil agrégé, ni
 l'inverse.** Le *pourquoi* est dans
-`docs/developer/QUALITY_BUDGETS.md` : la lire avant de toucher à une
-clé, à un plafond ou à la population mesurée.
+`docs/developer/QUALITY_BUDGETS.md` : lire cette page avant de toucher à une clé, à un plafond ou à la population mesurée.
 
 Conséquence pratique quand on écrit des tests pour faire monter l'échelle par module : un
 rapport par module ne crédite que les tests **du module qui porte la ligne**. Un service de

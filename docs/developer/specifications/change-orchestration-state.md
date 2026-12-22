@@ -181,7 +181,7 @@ classDiagram
   publiques : l'API, la CLI et l'outil MCP rendent un échec nommé `project has no ACTIVE snapshot` au lieu d'une
   réponse vide.
 - `[QUESTION]` L'origine de la capacité est le jalon M14 (`docs/project/roadmap/M14_EXECUTION.md`) et l'ADR archivé
-  `docs/architecture/adr/archive/0079-nondestructive-change-orchestration-state.md` ; aucun changement OpenSpec archivé
+  `docs/project/history/adr/0079-nondestructive-change-orchestration-state.md` ; aucun changement OpenSpec archivé
   ne porte cette spec.
 
 ## Traçabilité

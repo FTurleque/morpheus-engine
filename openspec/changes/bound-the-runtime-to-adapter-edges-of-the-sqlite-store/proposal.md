@@ -84,4 +84,4 @@ Mainteneur qui ajoute une classe au runtime du store SQLite. Aucune surface publ
 ## Questions ouvertes
 
 - Forme de la décision et de l'ADR (design.md, D1) : tranchée, liste d'arêtes sous un ADR consolidé qui remplace
-  ARCH-0158 (archivé) (ARCH-0177, `Proposée`). Reste son acceptation par le mainteneur.
+  ARCH-0158 (archivé) (ARCH-0177, accepté par le mainteneur le 22/12/2026).

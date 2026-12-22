@@ -106,7 +106,7 @@ en trop ou manquant. Listes énumérées : `ApplicationTechnologyBoundaryArchite
 `.REFLECTION_AND_LOADING` (ARCH-0150, table « Classes nommées »), `ApiEntryTypesArchitectureTest.ENTRY_TYPES`
 (ARCH-0155 §3), `SqliteStorePackagesArchitectureTest.RUNTIME_ENTRY_POINTS` (ARCH-0177). Listes référencées
 seulement : les dettes `COMPOSITION_ROOTS` et `QUERY_DSL_AND_SAVED_EDGES` (ARCH-0162), `RUNTIME_PUBLIC_TYPES` et
-`RUNTIME_TO_ADAPTER_EDGES` (ARCH-0177, que l'ARCH-0177 proposé remplace), et les tables de faits `CliTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES` et
+`RUNTIME_TO_ADAPTER_EDGES` (ARCH-0177), et les tables de faits `CliTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES` et
 `ApiTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES` (ARCH-0165), `ONE_STORE_PER_OPERATION` (ARCH-0162),
 `MAIN_USERS` (ARCH-0115) ; la constante y est la source unique et rien n'est comparé.
 

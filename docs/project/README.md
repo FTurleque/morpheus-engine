@@ -8,6 +8,7 @@ Cet espace sert à **piloter et auditer** le projet. Il ne sert ni à utiliser M
 | [`roadmap/`](roadmap/README.md) | plans d'exécution des jalons, consolidations et releases (`*_EXECUTION.md`) | daté |
 | [`validation/`](validation/README.md) | preuves de sortie (`VALIDATION_*.md`) et [procédure de qualification de release](validation/RELEASE_QUALIFICATION.md) | daté, sauf la procédure |
 | [`audits/`](audits/README.md) | audits du dépôt, un relevé par date | daté |
+| [`history/adr/`](history/adr/README.md) | décisions retirées du registre des ADR, avec leur sort | archivé |
 | [`product/`](product/README.md) | cahier des charges, cas d'usage, MVP — cadrage C0 | daté |
 | [`research/`](research/) | études et expériences M0 qui ont fondé les premières ADR | daté |
 | [`ECOSYSTEME.md`](ECOSYSTEME.md) | place de MORPHEUS parmi MINOS, NEXUS et JARVIS | actif |
@@ -21,6 +22,7 @@ En conséquence, les relevés antérieurs au 11 octobre 2026 citent dans leur pr
 | Chemin cité | Emplacement actuel |
 |---|---|
 | `docs/adr/` | `docs/architecture/adr/` |
+| `docs/architecture/adr/archive/` | `docs/project/history/adr/` |
 | `docs/openapi/` | `docs/developer/reference/openapi/` |
 | `docs/reference/` | `docs/developer/reference/` |
 | `docs/contracts/` | `docs/developer/reference/contracts/` |

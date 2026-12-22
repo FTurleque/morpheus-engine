@@ -183,4 +183,4 @@ Aucun code de production ne change ; retour arrière par revert de la règle, de
 
 ## Questions ouvertes
 
-Aucune : D1 est tranchée. Reste l'acceptation d'ARCH-0177 par le mainteneur ; tant qu'il est `Proposée`, la liste est déclarée sous ARCH-0158 (archivé) (le seul accepté, qui la nomme dans sa section de conformité), faute de quoi `everyListIsNamedByTheAcceptedDecisionRecordItDeclares` échoue.
+Aucune : D1 est tranchée et ARCH-0177 est accepté par le mainteneur depuis le 22/12/2026. La liste est déclarée sous lui.

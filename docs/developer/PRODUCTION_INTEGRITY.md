@@ -88,6 +88,40 @@ Un checksum publié à côté d'un artefact ne suffit donc plus comme seule preu
 
 Le workflow `MORPHEUS Security` complète ce contrôle par OWASP Dependency-Check. Le chemin `pull_request` n’injecte aucun secret NVD dans le code de la PR ; la clé NVD est réservée aux événements de confiance. La base trusted est rafraîchie quotidiennement et un cache PR âgé de plus de 72 h est refusé. `MORPHEUS CodeQL` fournit en plus un SAST Java versionné avec actions pinnées par SHA et requêtes `security-extended`.
 
+## Releases Windows non signées
+
+L'installeur, le désinstalleur qu'il déploie et le lanceur `morpheus.exe` sont publiés **sans signature Authenticode**.
+Windows les présente comme venant d'un éditeur inconnu et SmartScreen peut avertir. Le mainteneur a accepté ce risque,
+suivi par RT-14 dans le [registre des risques](../architecture/risks/register.md).
+
+| Option | Pourquoi |
+|---|---|
+| Certificat gratuit pour l'open source (SignPath Foundation) | exclue : elle exige une licence approuvée par l'OSI, et celle de MORPHEUS est propriétaire |
+| Certificat payant OV ou EV | exclue : coût récurrent, titulaire personne physique, clé à tenir hors du runner hébergé |
+| Publier sans signature, avec deux preuves d'origine | **retenue** : somme SHA-256 et attestation de provenance GitHub avec chaque binaire |
+
+Règles en vigueur :
+
+1. Aucune release Windows n'est signée tant qu'aucun certificat de signature de code sans coût n'est accessible à
+   MORPHEUS. Aucun certificat payant n'est pris.
+2. Chaque binaire publié porte sa somme SHA-256 et son attestation GitHub.
+   [`docs/user/INSTALLATION.md`](../user/INSTALLATION.md) annonce l'avertissement de Windows et donne la commande
+   `gh attestation verify`. Aucune de ces preuves ne remplace une signature pour Windows : SmartScreen ne les lit pas.
+3. Le mécanisme de signature reste en place, inactif. `release.yml` construit dans l'état `none`, les trois champs de
+   `distribution/windows/authenticode-signing.properties` restent vides, et la branche `release` de
+   `distribution/windows/sign-windows-binary.ps1` échoue tant qu'ils le sont. La lane nocturne exerce ce chemin avec une
+   identité auto-signée jetable.
+
+**Condition de réouverture.** Un certificat sans coût devient accessible : MORPHEUS passe sous une licence approuvée par
+l'OSI, ou une offre sans coût accepte une licence propriétaire. Un même changement remplit alors les trois champs
+ensemble, relie l'identité de release dans `release.yml` et remplace cette section. Ne jamais remplir un seul des trois
+champs, ni brancher `release.yml` sur l'état `release` avant cela.
+
+`WindowsReleaseSigningContractTest` refuse un workflow de release qui demande l'état `release` avec une déclaration
+incomplète, et confine l'identité et l'outil de signature. `distribution/build-release.ps1` exige l'état `release`
+(`WINDOWS_SIGNING_REQUIRED`) à partir de la version de base déclarée ; cette base étant vide, aucune release n'y est
+soumise. La revue vérifie que la page d'installation garde l'avertissement et la commande, et que RT-14 reste ouvert.
+
 ## Update channel
 
 La version courante et le channel `stable` sont exposés par `ProductMetadata`. La découverte d’une version disponible est strictement read-only :
