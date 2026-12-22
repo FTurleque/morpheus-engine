@@ -7,6 +7,11 @@ rules: false
 
 # Sélectionner les providers par capacités et non par type de source uniquement
 
+> **Archivé.** Cette décision est remplacée par [ADR-0191](../../../architecture/adr/BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md) : les capacités restent déclarées à la sonde, mais ne choisissent plus le provider. Ce texte n'est plus en vigueur et n'est pas tenu à jour.
+
+- Statut : **Remplacée par ADR-0191**
+- Date : 2026-07-22
+
 ## Context
 
 Deux providers qui reconnaissent la même famille de sources n'offrent pas forcément les mêmes garanties : l'un lit les
@@ -137,9 +142,9 @@ providers, plugins compris, publient : le coût est une rupture du contrat provi
 ## References
 
 - Changement OpenSpec : aucun.
-- Vues arc42 : [section 5, providers](../arc42/05-vue-blocs.md).
-- Étude ou PR : [VALIDATION_M0](../../project/validation/VALIDATION_M0.md) ;
-  [ADR-0028](BE-0028-unified-provider-read-contract.md), contrat de lecture ;
-  [ADR-0084](ARCH-0084-provider-neutral-multi-provider-composition.md), composition ; ADR-0178, provider d'un projet ;
+- Vues arc42 : [section 5, providers](../../../architecture/arc42/05-vue-blocs.md).
+- Étude ou PR : [VALIDATION_M0](../../validation/VALIDATION_M0.md) ;
+  [ADR-0028](../../../architecture/adr/BE-0028-unified-provider-read-contract.md), contrat de lecture ;
+  [ADR-0084](../../../architecture/adr/ARCH-0084-provider-neutral-multi-provider-composition.md), composition ; ADR-0178, provider d'un projet ;
   ADR-0187, écriture contrôlée ; ADR-0189, cœur local-first.
-- Remplace : — · Remplacé par : —
+- Remplace : — · Remplacé par : [ADR-0191](../../../architecture/adr/BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md)

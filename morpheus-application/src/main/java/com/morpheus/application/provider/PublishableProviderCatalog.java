@@ -29,7 +29,7 @@ public final class PublishableProviderCatalog {
         List<PublishableProvider> sorted = new ArrayList<>(providers);
         sorted.sort(Comparator.comparing(PublishableProvider::id));
         this.registry = new SpecificationProviderRegistry(
-                sorted.stream().map(PublishableProvider::provider).toList(), new ProviderSelectionPolicy());
+                sorted.stream().map(PublishableProvider::provider).toList());
         this.providers = List.copyOf(sorted);
     }
 

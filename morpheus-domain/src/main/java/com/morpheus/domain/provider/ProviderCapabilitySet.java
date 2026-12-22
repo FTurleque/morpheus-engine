@@ -37,12 +37,4 @@ public record ProviderCapabilitySet(Set<ProviderCapability> values) {
     public boolean contains(ProviderCapability capability) {
         return values.contains(capability);
     }
-
-    public boolean containsAll(Collection<ProviderCapability> required) {
-        return values.containsAll(required);
-    }
-
-    public long countMatches(Collection<ProviderCapability> requested) {
-        return requested.stream().filter(values::contains).count();
-    }
 }

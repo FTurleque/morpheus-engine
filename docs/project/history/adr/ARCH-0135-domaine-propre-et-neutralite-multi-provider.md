@@ -216,7 +216,7 @@ Ces coûts sont acceptés parce qu'ils protègent une frontière structurante.
 - [ADR-0003](DATA-0003-specification-knowledge-store.md) — persistance derrière `SpecificationKnowledgeStore`.
 - [ADR-0168](../../../architecture/adr/DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) — identité de domaine, scopée par provider, distincte de la version, du
   localisateur et de la référence externe.
-- [ADR-0011](../../../architecture/adr/BE-0011-provider-capability-negotiation.md) — négociation des capacités d'un provider.
+- [ADR-0011](BE-0011-provider-capability-negotiation.md) — négociation des capacités d'un provider.
 - [ADR-0028](../../../architecture/adr/BE-0028-unified-provider-read-contract.md) — contrat de lecture unifié des providers.
 - [VALIDATION_C0](../../validation/VALIDATION_C0.md), [VALIDATION_M0](../../validation/VALIDATION_M0.md)
   et [VALIDATION_M2](../../validation/VALIDATION_M2.md).

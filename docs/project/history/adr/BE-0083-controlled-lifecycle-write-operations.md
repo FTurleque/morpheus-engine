@@ -157,7 +157,7 @@ Le détail du chemin d'écriture retenu :
 ## References
 
 - [ADR-0008](SEC-0008-read-first-write-capability.md) — providers read-first, écriture optionnelle.
-- [ADR-0011](../../../architecture/adr/BE-0011-provider-capability-negotiation.md) — sélection par capacités.
+- [ADR-0011](BE-0011-provider-capability-negotiation.md) — sélection par capacités.
 - [ADR-0119](../../../architecture/adr/BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) — cycle de vie et transition tri-état.
 - [ADR-0143](../../../architecture/adr/DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) — snapshots versionnés immuables.
 - [ADR-0124](../../../architecture/adr/ARCH-0124-qualite-findings-et-faits-tri-etat.md) — qualité et faits tri-état.

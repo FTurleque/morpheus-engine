@@ -348,6 +348,10 @@ Un provider distant doit être explicitement identifiable comme tel.
 
 ## 15. `SpecificationProviderRegistry`
 
+> **Pratique en vigueur.** Le registre sonde les providers et ne choisit pas : un projet garde le provider avec lequel il est
+> enregistré ([ADR-0178](../../../architecture/adr/ARCH-0178-un-projet-porte-le-provider-avec-lequel-il-est-enregistre-et-seul-le-cablage-du-processus-construit-un-provider.md)),
+> et ses capacités ne servent pas à le départager ([ADR-0191](../../../architecture/adr/BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md)).
+
 Responsabilités candidates :
 
 - enregistrer les providers disponibles ;

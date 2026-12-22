@@ -145,7 +145,7 @@ persistées et un changement du contenu publié par toutes les surfaces.
 - Changement OpenSpec : aucun.
 - Vues arc42 : [section 9, décisions](../arc42/09-decisions.md).
 - Étude ou PR : [VALIDATION_M18](../../project/validation/VALIDATION_M18.md).
-- Voir aussi : [ADR-0011](BE-0011-provider-capability-negotiation.md) (choix du provider),
+- Voir aussi : [ADR-0191](BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md) (capacités),
   [ADR-0028](BE-0028-unified-provider-read-contract.md) (contrat de lecture),
   [ADR-0093](ARCH-0093-provider-neutral-policy-packs-governance-automation.md) (faits `UNKNOWN`),
   [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) (identités),

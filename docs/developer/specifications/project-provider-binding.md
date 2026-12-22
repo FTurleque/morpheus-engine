@@ -16,8 +16,8 @@ répertoire avec chaque provider embarqué, et la publication, l'analyse d'un ch
 - **Inclus** : le provider sur l'entrée persistée (stores mémoire et SQLite, migration V028), le choix à l'enregistrement,
   le rapport de ce choix, la résolution de `WRITE_CHANGE` depuis le provider inscrit.
 - **Exclus** : la lecture et la publication d'un projet ([`project-ingestion-port.md`](project-ingestion-port.md)) ; la
-  décision d'autoriser l'écriture (SEC-0187 garde la capacité distincte) ; le choix d'un provider par
-  `ProviderSelectionPolicy`, que l'enregistrement n'utilise pas.
+  décision d'autoriser l'écriture (SEC-0187 garde la capacité distincte) ; les capacités
+  qu'un provider déclare à la sonde (ADR-0191), qui n'entrent pas dans le choix.
 
 ## Exigences
 

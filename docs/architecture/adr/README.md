@@ -62,7 +62,6 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 
 | ADR | Décision | Statut |
 |---|---|---|
-| [ADR-0011](BE-0011-provider-capability-negotiation.md) | Sélectionner les providers par capacités et non par type de source uniquement | **Acceptée** |
 | [ADR-0028](BE-0028-unified-provider-read-contract.md) | Contrat de lecture provider unifié et résultats partiels explicites | **Acceptée** |
 | [ADR-0065](ARCH-0065-jdk-httpserver-local-api.md) | JDK HttpServer pour l'API locale | **Acceptée** |
 | [ADR-0066](ARCH-0066-versioned-http-api-contract.md) | Contrat HTTP `/api/v1` et erreurs JSON stables | **Acceptée** |
@@ -122,6 +121,7 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0188](SEC-0188-tracer-les-identites-et-les-acces-distants.md) | Tracer les identités et les accès distants sans bloquer la révocation | **Acceptée** |
 | [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) | Rester local-first et sans LLM obligatoire, avec des diagnostics locaux et expurgés | **Acceptée** |
 | [ADR-0190](GEN-0190-tenir-le-registre-d-adr-avec-trois-gabarits.md) | Tenir le registre d'ADR au format Archgate, avec trois gabarits et l'archive dans l'historique du projet | **Acceptée** |
+| [ADR-0191](BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md) | Déclarer les capacités d'un provider à la sonde, sans en faire un critère de choix | **Acceptée** |
 
 Les preuves de qualification de chaque jalon sont dans [`../../project/validation/`](../../project/validation/README.md).
 
