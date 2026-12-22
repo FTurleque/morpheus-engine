@@ -57,7 +57,8 @@ chaque poste et en CI.
 4. **Un seul chemin** : `./mvnw clean verify` (`.\mvnw.cmd` sous Windows). La CI requise, `.github/workflows/ci.yml`, le
    lance avec un JDK 21 sur la tête exacte, Linux et Windows, à chaque pull request et push sur `main`. Aucun workflow
    propre à un jalon.
-5. **Invariants** : tests unitaires et d'architecture dans le build standard ; versions explicites ou centralisées ;
+5. **Invariants** : tests unitaires et d'architecture dans le build standard, fixtures de
+   `experiments/m0/fixtures/` en non-régression ; versions explicites ou centralisées ;
    Maven Central seul ; aucun secret pour tester ; build hors réseau une fois le cache rempli. Les modules sont les
    `<module>` du POM racine.
 

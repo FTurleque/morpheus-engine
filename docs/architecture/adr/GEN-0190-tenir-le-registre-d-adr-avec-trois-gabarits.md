@@ -39,8 +39,8 @@ les tests, les règles de `.claude/` et la documentation : les changer casserait
 
 **Statut : acceptée (2026-12-22).** Responsable : mainteneur du dépôt.
 
-Le registre suit un plan commun en trois gabarits et ne contient que des décisions proposées ou acceptées : c'est la
-seule option qui montre aux agents le statut avec la règle et écarte les textes sans autorité.
+Un plan commun, trois gabarits, et seulement des décisions proposées ou acceptées : les agents lisent le statut avec la
+règle, et aucun texte sans autorité.
 
 1. **Registre** : `docs/architecture/adr/`, unique, désigné par `.archgate/config.json` (`paths.adrs`), qui déclare le
    domaine `security` (`SEC`). `.archgate/adrs/` ne contient que `.gitkeep`.
@@ -48,15 +48,16 @@ seule option qui montre aux agents le statut avec la règle et écarte les texte
    `BE`, `DATA`, `GEN`, `SEC`). Le numéro suit le plus haut attribué, archive comprise ; il n'est ni changé ni
    réutilisé. Le titre `#` et la ligne d'index reprennent le `title`. Le texte cite `ADR-NNNN`.
 3. **Plan** : `Context`, `Decision`, `Do's and Don'ts`, `Consequences`, `Compliance and Enforcement`, `References`, dans
-   cet ordre. `Decision` s'ouvre par `**Statut : <proposée | acceptée> (<AAAA-MM-JJ>).**`.
+   cet ordre, en français et au présent. `Decision` s'ouvre par `**Statut : <proposée | acceptée> (<AAAA-MM-JJ>).**`.
 4. **Niveau** : le gabarit le plus court qui suffit — Light (impact circonscrit), Standard (plusieurs modules ou options
    sérieuses), Extended (migration difficile à inverser, risque majeur).
 5. **Stabilité** : le sens d'un ADR accepté ne change pas. Une décision modifiée, même en partie, donne un ADR consolidé
    qui remplace l'ancien. Seule une personne accepte un ADR.
 6. **Honnêteté** : une alternative absente des sources de l'époque porte la date de son analyse.
-7. **Archive** : un ADR remplacé, rejeté ou reclassé part dans `docs/project/history/adr/` avec un bandeau ; il n'est
-   jamais supprimé.
-8. **Règle Archgate** : à côté de son ADR, pour une contrainte qu'aucun test ne tient, et vue en échec.
+7. **Archive** : un ADR remplacé, rejeté ou reclassé (dont une décision exécutée une fois pour toutes) part dans
+   `docs/project/history/adr/` avec un bandeau ; il n'est jamais supprimé.
+8. **Règle Archgate** : identifiant en kebab-case anglais, à côté de son ADR, pour une contrainte qu'aucun test ne
+   tient, et vue en échec.
 
 Périmètre : `docs/architecture/adr/`, `docs/project/history/adr/`, `.archgate/`. Hors périmètre : le texte des archives.
 

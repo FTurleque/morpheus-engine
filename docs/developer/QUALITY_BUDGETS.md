@@ -94,6 +94,7 @@ comportementales vivent dans `morpheus-architecture-tests`.
 - **Module ajouté** : déclarer ses deux seuils au plancher D2 dans le même changement. **Module retiré** : retirer ses
   clés. Aucun seuil par défaut ne s'applique à un module sans clé.
 - **Module en défaut** : écrire un test dans ce module. Un test écrit ailleurs augmente le crédit emprunté.
+- **Refus de la bande d'un module** : nommer la référence de l'échelle et la part du module, dont la marge est tirée.
 - **Tests de `morpheus-application`** : écrire à la main les doubles des ports. `morpheus-store-memory` et
   `morpheus-provider-synthetic` dépendent de ce module ; les ajouter à ses tests ferait un cycle du réacteur.
 - **Requalification** : remplacer la preuve des deux échelles dans le même changement, à partir de runs Windows et Linux,

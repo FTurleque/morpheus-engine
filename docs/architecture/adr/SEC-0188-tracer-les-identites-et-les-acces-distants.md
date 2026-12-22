@@ -72,10 +72,10 @@ est enregistrée, et la lecture stricte redevient possible.
 
 **Statut : acceptée (2026-12-22).** Responsable : mainteneur du dépôt.
 
-Les traces sont des preuves, pas une autorité : une perte se voit sans empêcher de révoquer.
+Les traces sont des preuves : une perte se voit sans empêcher de révoquer.
 
-1. **Deux fichiers** de journal, hors du fichier d'identités : un objet JSON par ligne, privés au compte, bornés
-   (`RemoteAccessJournal.MAX_FILE_BYTES`, `KEPT_GENERATIONS`), par l'écrivain d'ADR-0146.
+1. **Deux fichiers** de journal, à côté du fichier d'identités, jamais dedans : un objet JSON par ligne, privés au
+   compte, bornés (`RemoteAccessJournal.MAX_FILE_BYTES`, `KEPT_GENERATIONS`), par l'écrivain d'ADR-0146.
    `morpheus-remote-access-writes.jsonl` (`WRITES_FILE_NAME`) garde les mutations autorisées ;
    `morpheus-remote-access.jsonl` (`FILE_NAME`) le reste, refus de rôle compris. Chacun tourne à part.
 2. **Contenu** : instant, identifiant de requête, principal, rôles détenu et exigé, méthode, gabarit de route,

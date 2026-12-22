@@ -105,6 +105,7 @@ Chaque écart au modèle hexagonal est nommé et ne peut que diminuer, plutôt q
 6. **Une décision sur une seule valeur du domaine est écrite sur son type**, et l'application la demande sans la
    refaire : blocage d'une contrainte (ADR-0082), transition d'un cycle de vie
    (`ChangeLifecycleTransitionRequest.decide()`), état de résolution d'une référence externe (`ExternalReference`).
+   Une règle sans exception le tient.
 
 Périmètre : domaine, application, `api`, `mcp`, `store-sqlite`. Hors périmètre : les paquets de `morpheus-api`
 (ADR-0155), l'intérieur du store (ADR-0177).

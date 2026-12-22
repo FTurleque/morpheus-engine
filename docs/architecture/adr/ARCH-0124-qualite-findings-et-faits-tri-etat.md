@@ -101,8 +101,8 @@ Un champ dont le modèle n'a pas d'état inconnu est obligatoire : pour le provi
 Un constat est calculé à la demande et un fait non observé reste dit tel : aucun verdict ne repose ainsi sur une valeur
 inventée.
 
-1. **Findings** : `QualityFinding`, trié par sujet, code puis message, jamais persisté ; les services n'en rendent que
-   de `DETERMINISTIC`.
+1. **Findings** : `QualityFinding`, trié par sujet, code puis message, jamais persisté, pas plus qu'un rapport ; les
+   services n'en rendent que de `DETERMINISTIC`.
 2. **Snapshot** : `ACTIVE` par projet (`Optional.empty()` sans lui), `ACTIVE` ou `RETIRED` explicite, exigences
    `CURRENT` seules ; sans projection métier, échec (ADR-0137).
 3. **Couverture** : exigence sans lien direct → `ORPHAN_REQUIREMENT` ; tâche sans `AFFECTS` publié vers une exigence

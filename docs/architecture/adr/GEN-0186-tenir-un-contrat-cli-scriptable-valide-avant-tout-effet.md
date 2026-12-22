@@ -80,8 +80,8 @@ résultat, et un `truncationReason=…` par raison, reconnue au détail `ChangeA
 
 **Statut : acceptée (2026-12-22).** Responsable : mainteneur du dépôt.
 
-La CLI est un adaptateur mince qui refuse une invocation fautive avant tout effet et donne un code à chaque
-observation : un script se fie au code seul.
+La CLI, adaptateur mince, refuse une invocation fautive avant tout effet et donne un code à chaque observation : un
+script se fie au code seul.
 
 1. **Frontière** : `com.morpheus.cli.MorpheusMain` câble les services de `morpheus-application`, sans règle métier ni
    framework CLI.
@@ -96,8 +96,9 @@ observation : un script se fie au code seul.
    applicable ; `5 IO_ERROR` ; `10 INTERNAL_ERROR`. Ces deux exceptions s'interceptent avant `IllegalArgumentException`.
 6. **Décisions** : politique `PASS` / `WARN` : `0` ; `BLOCK` / `UNKNOWN` : `4`. Analyse tronquée : `0`, troncature
    imprimée.
-7. **Sorties** : résultat sur `stdout`, erreurs sur `stderr`, jamais dans un JSON de succès. `--json` passe par
-   `CanonicalJsonSerializer` ou une vue compacte. Le code déclare l'ordre de toute sortie, texte ou JSON.
+7. **Sorties** : texte stable, compact par défaut ; résultat sur `stdout`, erreurs sur `stderr`, jamais dans un JSON de
+   succès. `--json` passe par `CanonicalJsonSerializer` ou une vue compacte. Le code déclare l'ordre de toute sortie,
+   texte ou JSON.
 8. **Disposition** : `CliLayout` seul résout option > variable `MORPHEUS_*` > défaut (ADR-0185). `--data-dir` regroupe
    par défaut base, configuration, logs et sauvegardes. Une invocation ouvre une base et ferme chaque ressource.
 

@@ -112,19 +112,19 @@ absente est un échec explicite du probe.
 
 **Statut : acceptée (2026-12-22).** Responsable : mainteneur du dépôt.
 
-Le code approuvé est sondé hors du processus, sans promesse d'isolation.
+Le code approuvé est sondé hors du processus, sans isolation promise.
 
 1. **SDK** : `morpheus-provider-sdk` publie le SPI (`com.morpheus.sdk.provider` : `MorpheusProviderPlugin`,
    `ProviderPluginMetadata`, `ProviderSdk`) ; le reste est l'hôte, `com.morpheus.sdk.provider.host`, qu'aucun plugin
    n'atteint. `domain`, `application` et les providers intégrés ne dépendent pas du SDK ; le launcher le porte ; aucun
    module n'embarque `morpheus-provider-reference`.
 2. **Découverte** : explicite ; lit `META-INF/morpheus-provider.properties` seul, sans classloading ni processus ;
-   répertoire ou JAR lié refusé, ancêtre lié déclaré (`PLUGIN_DIRECTORY_PATH_RESOLVED`).
+   répertoire lié refusé, JAR lié ignoré, ancêtre lié déclaré (`PLUGIN_DIRECTORY_PATH_RESOLVED`).
 3. **Compatibilité** : `sdk.apiVersion` = `ProviderSdk.API_VERSION`, version dans l'intervalle, sinon non chargé.
-4. **Activation** : pin SHA-256 exigé, revérifié par l'enfant ; seule la copie de staging vérifiée va au
-   `URLClassLoader` dédié, puis à `ServiceLoader<MorpheusProviderPlugin>`. Manifeste, métadonnées,
-   `SpecificationProvider.id()` et `SpecificationContentReader.providerId()` concordent ; `plugin.id` en double :
-   `PLUGIN_ID_AMBIGUOUS`.
+4. **Activation** : pin SHA-256 exigé, revérifié par l'enfant ; seule la copie de staging vérifiée (propriétaire seul)
+   va au `URLClassLoader` dédié, puis à `ServiceLoader<MorpheusProviderPlugin>` : un seul service par JAR. Manifeste,
+   métadonnées, `SpecificationProvider.id()` et `SpecificationContentReader.providerId()` concordent ; `plugin.id` en
+   double : `PLUGIN_ID_AMBIGUOUS`.
 5. **JVM enfant** : `java.home/bin/java`, jamais le `PATH` ; environnement en liste blanche ; délai borné ; le worker
    tue son sous-arbre, le parent l'arbre observé.
 6. **Capacités** : observées par `probe(...)` seul ; lecture par `SpecificationContentReader` ; `sync` jamais
@@ -132,8 +132,7 @@ Le code approuvé est sondé hors du processus, sans promesse d'isolation.
 7. **Exposition** : rien en MCP ; `morpheus-mcp` ne dépend ni du SDK ni des intégrations ; HTTP n'atteint le SDK que
    par des classes nommées ; probe remote, `ADMIN` ; répertoire et workspaces imposés par le serveur ; réponse en liste
    blanche.
-8. **Confiance** : plugin activé, pair MCP configuré = code de confiance ; ni limite fichiers ni réseau ; descendants
-   d'un pair en best-effort.
+8. **Confiance** : plugin activé, pair MCP configuré = code de confiance ; ni limite fichiers ni réseau.
 
 Périmètre : SDK, launcher, HTTP, MCP, build portable. Hors périmètre : ADR-0181 (pairs).
 
@@ -153,6 +152,7 @@ Périmètre : SDK, launcher, HTTP, MCP, build portable. Hors périmètre : ADR-0
 - Ne pas laisser un appelant MCP ou remote choisir le répertoire de plugins.
 - Ne pas déclarer dans le paquet du SPI un type qu'un plugin n'implémente ni ne lit.
 - Ne pas déclarer d'outil MCP de plugin, sous aucun câblage.
+- Ne pas imiter une sandbox OS sans ADR.
 - Ne jamais présenter la frontière comme une sandbox, ni promettre la terminaison des descendants d'un pair MCP.
 
 ## Consequences

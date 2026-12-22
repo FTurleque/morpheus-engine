@@ -64,14 +64,14 @@ n'est pas fixée ici.
 
 **Statut : acceptée (2026-12-22).** Responsable : mainteneur du dépôt.
 
-Écrire est une capacité à part, exercée par une commande explicite : rien ne change par effet de bord.
+Écrire est une capacité à part : rien ne change par effet de bord.
 
 1. **Lecture** : elle ne modifie jamais la source et n'implique aucune capacité ni autorisation d'écrire. Aucun
    service de lecture ne dépend d'une écriture ; un provider read-only est valide.
 2. **Toute écriture** exige une intention explicite, des permissions et une capacité provider déclarée. Garde-fous :
    précondition de version, détection de conflit, validation préalable, atomicité si possible, preview observable,
    rollback si disponible, journal sans secret, resynchronisation, succès confirmé par l'état observé.
-3. **Activation** : seul le cycle de vie se mute ; toute autre écriture a d'abord son ADR.
+3. **Activation** : toute écriture activée a son ADR ; dans une source de provider, seul le cycle de vie se mute.
 4. **Évaluer n'est pas appliquer** : `ALLOWED != applied` ; une `ChangeLifecycleMutationCommand`, dont MORPHEUS
    n'invente aucune valeur, est nécessaire.
 5. **État** : `ChangeLifecycleOperationalState`, hors du snapshot, porte une révision monotone de compare-and-set.
@@ -94,10 +94,11 @@ Périmètre : providers, mutations du cycle de vie. Hors périmètre : règles d
 
 - Déclarer séparément les capacités de lecture et de mutation d'un provider.
 - Réévaluer la transition, contraintes comprises, juste avant d'écrire.
-- Garder une écriture expérimentale isolée.
+- Isoler une écriture expérimentale.
 
 ### Don't
 
+- Ne pas admettre de `ChangeAbandonmentReason` pour une cible autre qu'`ABANDONED`.
 - Ne pas modifier une source pendant une lecture ou une ingestion.
 - Ne pas muter depuis une évaluation ou un `transition-check`.
 - Ne pas convertir `UNKNOWN` ou `REQUIRES_INPUT` en mutation éligible.

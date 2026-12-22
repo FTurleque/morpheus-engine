@@ -124,6 +124,7 @@ Périmètre : tout lecteur, plugins compris, et `sync`. Hors périmètre : le ch
 
 ### Don't
 
+- Ne pas faire sortir de `read()` une exception pour un contenu lu.
 - Ne pas faire dépendre un provider intégré de `morpheus-provider-sdk`.
 - Ne pas publier comme racine le fichier lu, un parent, un sous-répertoire ou une racine normalisée ailleurs.
 - Ne pas attribuer à un fichier un défaut, un échec de collaborateur ou un dépassement de budget.

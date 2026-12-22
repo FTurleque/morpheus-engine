@@ -125,6 +125,7 @@ Périmètre : domaine, application, stores. Hors périmètre : format des ID ext
 
 ### Don't
 
+- Ne pas exposer une identité avec un type de provider.
 - Ne pas construire un UUIDv7 de production hors de `generate()`, ni remplir `rand_a` au hasard.
 - Ne pas lire l'horodatage d'une identité comme un fait métier.
 - Ne pas supposer d'ordre entre les identités de deux processus.
