@@ -2,7 +2,6 @@ package com.morpheus.application.quality;
 
 import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.KnowledgeStoreException;
-import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
@@ -72,17 +71,31 @@ public final class DecisionReferenceQualityService {
     }
 
     private DecisionReferenceQualityReport assessPublished(KnowledgeSnapshotMetadata snapshot) {
+        return assess(read(snapshot));
+    }
+
+    /**
+     * Reads the content and the current requirements of a published snapshot. This analysis needs both whole, so the
+     * report asks it for them and hands them to the other analyses instead of letting each read them again.
+     */
+    PublishedSnapshotReadings read(KnowledgeSnapshotMetadata snapshot) {
         SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
+        return new PublishedSnapshotReadings(
+                snapshot, content, requirementStore.listCurrentRequirementVersions(snapshot.id()));
+    }
 
+    DecisionReferenceQualityReport assess(PublishedSnapshotReadings readings) {
+        KnowledgeSnapshotMetadata snapshot = readings.snapshot();
+        SnapshotBusinessContent content = readings.content();
         Map<DomainIdentity, Set<DomainIdentity>> decidedByChange = decidedByChange(snapshot);
         List<DesignDecisionQualityAssessment> decisions = content.designDecisions().stream()
                 .sorted(DECISION_ORDER)
                 .map(decision -> assessDecision(snapshot, decision, decidedByChange))
                 .toList();
 
-        List<ExternalReferenceQualityAssessment> externalReferences = externalLinks(snapshot, content).stream()
+        List<ExternalReferenceQualityAssessment> externalReferences = externalLinks(readings).stream()
                 .map(link -> externalQuery.inspect(snapshot.id(), link))
                 .map(this::assessExternal)
                 .toList();
@@ -181,9 +194,9 @@ public final class DecisionReferenceQualityService {
         return new ExternalReferenceQualityAssessment(view, List.of(finding));
     }
 
-    private List<TraceabilityLink> externalLinks(
-            KnowledgeSnapshotMetadata snapshot,
-            SnapshotBusinessContent content) {
+    private List<TraceabilityLink> externalLinks(PublishedSnapshotReadings readings) {
+        KnowledgeSnapshotMetadata snapshot = readings.snapshot();
+        SnapshotBusinessContent content = readings.content();
         List<TraceabilityEntityRef> roots = new ArrayList<>();
         roots.add(new TraceabilityEntityRef(TraceabilityEntityKind.PROJECT, snapshot.projectId().value()));
         content.specifications().forEach(item -> roots.add(new TraceabilityEntityRef(
@@ -198,11 +211,8 @@ public final class DecisionReferenceQualityService {
                 TraceabilityEntityKind.DESIGN_DECISION, item.id().value())));
         content.tasks().forEach(item -> roots.add(new TraceabilityEntityRef(
                 TraceabilityEntityKind.IMPLEMENTATION_TASK, item.id().value())));
-        requirementStore.listCurrentRequirementVersions(snapshot.id()).stream()
-                .map(RequirementVersionRecord::entityVersion)
-                .map(version -> version.content().id())
-                .forEach(id -> roots.add(new TraceabilityEntityRef(
-                        TraceabilityEntityKind.REQUIREMENT, id.value())));
+        readings.currentRequirementIdentities().forEach(identity -> roots.add(new TraceabilityEntityRef(
+                TraceabilityEntityKind.REQUIREMENT, identity)));
 
         Set<TraceabilityEntityRef> rootSet = Set.copyOf(roots);
         return traceabilityStore.linksBetweenKinds(
