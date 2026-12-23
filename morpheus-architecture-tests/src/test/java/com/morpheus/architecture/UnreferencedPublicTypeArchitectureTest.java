@@ -24,10 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * A public type of a product module is named by another production source, loaded through a service registration, or
  * says why it is public alone.
  *
- * <p>Ten classes of {@code morpheus-application}, 1 212 lines, were named by no other production source. Their own
- * tests built them, so they sat in the coverage denominator and passed every gate, and a page of the developer
- * documentation presented one of them as applied. {@code UnreferencedPublicMethodArchitectureTest} judges the name
- * of a method, never a type: a record or a constant holder nothing constructs declares no method it would report.</p>
+ * <p>A class only its own tests build sits in the coverage denominator and passes every other gate.
+ * {@code UnreferencedPublicMethodArchitectureTest} judges the name of a method, never a type: a record or a constant
+ * holder nothing constructs declares no method it would report.</p>
  *
  * <p>This is a scan of names over the sources, like that gate and for the same reason: the architecture module imports
  * the compiled main classes of the other modules but not their tests, and a rule on the bytecode would not see a
