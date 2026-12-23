@@ -24,7 +24,7 @@ teste : elle est sûre tant qu'une garde tient, et à une garde relâchée de ne
 | R1 | A source scan SHALL never follow symbolic links, and no parameter SHALL offer to | aucun réglage de parcours de liens dans `SourceScanPolicy` ; le scanneur refuse sans condition une racine, un répertoire ou un fichier symboliques | `[EXIGENCE]` |
 | R2 | An MCP peer SHALL be launched from the verified copy of its JAR or not at all | les passerelles lancent la copie vérifiée et ne portent aucun chemin qui nomme le JAR d'origine | `[EXIGENCE]` |
 | R3 | A public method of a product module SHALL be referenced or excused by name | toute méthode publique d'un module du produit est appelée par une classe de production, redéfinit un supertype, ou figure sur une liste avec sa raison ; un appel écrit dans un test ne compte pas ; le SDK publié est hors règle ; sinon le build échoue | `[EXIGENCE]` |
-| R4 | A public type of a product module SHALL have a production caller or a written reason | tout type public de premier rang d'un module du produit est nommé par une autre source principale, déclaré par un fichier de service d'un module de production, ou listé avec sa raison ; les tests ne comptent pas ; l'outillage de vérification et le SDK publié sont hors règle | `[EXIGENCE]` |
+| R4 | A public type of a product module SHALL have a production caller or a written reason | tout type public de premier rang d'un module du produit est nommé par une autre source principale, déclaré par un fichier de service d'un module de production, ou listé avec sa raison ; les tests ne comptent pas ; l'outillage de vérification et le SPI du SDK sont hors règle, l'hôte de plugins est jugé | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -73,9 +73,12 @@ lit les sources de tous les modules `morpheus-*` et les fichiers `META-INF/servi
 puis compte l'identifiant d'un type public de premier rang dans les **autres** sources principales (`src/main/java`) :
 un test ne vaut pas appelant. Un type est accepté quand une autre source principale le nomme, quand un fichier de
 service d'un module jugé le déclare, ou quand `PUBLIC_AND_NAMED_NOWHERE_ELSE` (table de faits, qualifié vers raison)
-le liste. Les sept modules de `NOT_JUDGED` (SDK, testkit, plugin de référence, store mémoire, provider synthétique, tests
-d'architecture, rapport de couverture) ne sont pas jugés, chacun avec sa raison, mais leurs sources comptent comme
-appelants. Une entrée sans raison, pour un type qui a un appelant ou qui n'existe plus, échoue ; l'exécution examine au
+le liste. Les six modules de `NOT_JUDGED` (testkit, plugin de référence, store mémoire, provider synthétique, tests
+d'architecture, rapport de couverture), chacun avec sa raison, et le seul SPI de `morpheus-provider-sdk`
+(`com.morpheus.sdk.provider`) ne sont pas jugés, mais leurs sources comptent comme appelants. L'hôte de plugins
+(`com.morpheus.sdk.provider.host`) est jugé comme n'importe quel module du produit, et
+`ofTheSdkModuleOnlyThePluginHostIsJudged` tient la frontière ; un fichier de service du module SDK n'excuse aucun type.
+Une entrée sans raison, pour un type qui a un appelant ou qui n'existe plus, échoue ; l'exécution examine au
 moins 400 types, sinon elle échoue. Une classe de niveau imbriqué ou privée au paquet n'est pas jugée.
 
 La table ne porte qu'une entrée : `ExternalTraceabilityLinkFactory`, dont DATA-0142 point 4 fixe la règle
@@ -138,8 +141,9 @@ flowchart TD
 - **Modules exclus.** La spec exclut le SPI du SDK publié aux auteurs de plugins. La porte des méthodes exclut quatre modules
   (`NOT_JUDGED` : le testkit, la référence de plugin, les tests d'architecture et le rapport de couverture), de l'outillage non
   nommé par la spec, et, du module du SDK, tout sauf le paquet de l'hôte de plugins (`isJudged`).
-  `ofTheSdkModuleOnlyThePluginHostIsJudged` prouve cette frontière. La porte des types exclut les sept modules de son propre
-  `NOT_JUDGED`, module du SDK entier compris : les types de l'hôte de plugins n'y sont pas jugés.
+  La porte des types exclut les six modules de son propre `NOT_JUDGED` (les quatre mêmes, le store mémoire et le provider
+  synthétique) et place la même frontière dans le module du SDK. Chaque porte prouve cette frontière par son test
+  `ofTheSdkModuleOnlyThePluginHostIsJudged`.
 - **« The sixteen methods ».** Le nombre de la spec est celui de l'audit. Le changement archivé relève après revue **dix-sept**
   méthodes (la porte corrigée a trouvé `MinosIntegrationRuntime.disabled()`) ; la spec garde seize.
 - **Preuve manquante : « The misleading peer environment is gone ».** Aucun test ne fige l'absence de `processEnvironment` dans
@@ -177,11 +181,14 @@ flowchart TD
 | R4 | Verification tooling and the plugin SDK are not judged | porte par noms (types) | idem | `UnreferencedPublicTypeArchitectureTest#verificationToolingAndThePluginSdkAreNotJudgedButTheirSourcesStillCallJudgedTypes` |
 | R4 | An excuse without a reason, or for a type that has a caller, fails | porte par noms (types) | idem | `UnreferencedPublicTypeArchitectureTest#anExcuseWithoutAReasonOrForATypeThatHasACallerOrNoLongerExistsFails`, `#aScanThatExaminesTooFewTypesFailsInsteadOfPassingOnNothing` |
 | R4 | No type of the audit remains without a production caller or a reason | porte par noms (types) | idem | `UnreferencedPublicTypeArchitectureTest#everyPublicTypeOfAProductModuleHasAProductionCallerOrSaysWhy` |
+| R4 | An uncalled public type of the plugin host fails the build | porte par noms (types) | `judge-the-plugin-host-in-the-public-type-gate` (D1, D2) | `UnreferencedPublicTypeArchitectureTest#ofTheSdkModuleOnlyThePluginHostIsJudged` ; violation plantée (`PlantedUncalledHostType` dans l'hôte) refusée en nommant le type, retirée |
 
 ## Sources
 
 - Changement : `give-every-public-type-of-the-product-a-production-caller` (AUD-QUA-27, R4) ; ADR : `BE-0174`,
   `DATA-0175` et `DATA-0176`, proposés pour remplacer les décisions que portaient les classes retirées.
+- Changement : `judge-the-plugin-host-in-the-public-type-gate` (AUD-ARC-34, R4) ; ADR : `SEC-0173`, qui dit l'hôte de
+  plugins jugé et le seul SPI dispensé.
 - Changement archivé : `2026-10-30-remove-unreachable-and-unreferenced-code` (tâches 1.2, 2.1, 2.2, 3.1 à 3.4 et revues du 2026-10-12 et 2026-10-13).
 - ADR : `SEC-0157` (lecture à travers un lien).
 - Règles du dépôt : [`.claude/rules/security.md`](../../../.claude/rules/security.md), section « Processus MCP externes » ; [`.claude/rules/code-style.md`](../../../.claude/rules/code-style.md), « Jamais de code mort ».
