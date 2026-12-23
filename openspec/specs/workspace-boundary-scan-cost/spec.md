@@ -104,18 +104,11 @@ earlier in the same scan, has since been replaced by a symbolic link, wherever t
 - **WHEN** the workspace root is replaced by a symbolic link after the scan has validated it
 - **THEN** the next entry is refused, before it is read, because the workspace root is a symbolic link
 
-### Requirement: What a scan remembers MUST NOT outlive that scan nor reach the watcher
+### Requirement: What a scan remembers MUST NOT outlive that scan
 
-The directories a scan has validated MUST be forgotten when the scan ends, and a check made by the source watcher MUST
-be answered from the file system on every call.
+The directories a scan has validated MUST be forgotten when the scan ends.
 
 #### Scenario: A second scan validates again
 
 - **WHEN** a directory of the workspace is replaced by a symbolic link between two scans made by the same scanner
 - **THEN** the second scan refuses it
-
-#### Scenario: A watcher event is checked afresh
-
-- **WHEN** the watcher receives an event for a path below a directory it has checked before, and that directory has
-  since been replaced by a symbolic link
-- **THEN** the watcher refuses the path

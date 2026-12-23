@@ -2,9 +2,9 @@
 
 Spec de référence : [`openspec/specs/openspec-provider-reading/spec.md`](../../../openspec/specs/openspec-provider-reading/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30` ; R5 relevée le 2026-11-16 (archive
-`2026-11-16-accept-a-declared-derived-openspec-schema`) ; R7 à R9 portées par le changement
-`read-openspec-deltas-through-code-fences-in-linear-time`, non archivé ; R10 portée par le changement
-`ignore-a-fenced-requirement-example-outside-a-delta-section`, non archivé.
+`2026-11-16-accept-a-declared-derived-openspec-schema`) ; R7 à R9 (archive
+`2026-12-15-read-openspec-deltas-through-code-fences-in-linear-time`) ; R10 (archive
+`2026-12-23-ignore-a-fenced-requirement-example-outside-a-delta-section`).
 
 ## Objet et périmètre
 
@@ -32,10 +32,10 @@ les variantes d'encodage courantes sont acceptées, et les sections Markdown se 
 | R3 | Encoding variants are accepted | BOM UTF-8 en tête de tout fichier lu, `schema:` écrit en scalaire YAML entre guillemets | `[EXIGENCE]` |
 | R4 | Section boundaries follow Markdown structure | une exigence finit à la prochaine exigence ou au prochain titre de niveau deux ; un titre dans un bloc de code ne compte pas | `[EXIGENCE]` |
 | R5 | A project schema is read only when it declares that it derives from spec-driven | un schéma autre que `spec-driven` n'est SUPPORTED que si sa définition déclare `derives: spec-driven` ; il reçoit alors les capacités de `spec-driven` ; tout autre schéma est refusé avec un motif nommé | `[EXIGENCE]` |
-| R7 | A requirement delta follows the same Markdown boundaries as a current requirement | un delta finit à la prochaine exigence ou au prochain titre de niveau deux hors bloc de code ; un titre dans un bloc ne le commence, ne le termine ni ne le coupe ; l'énoncé d'un delta égale celui de la spec courante pour le même texte | `[EXIGENCE]` (changement en cours) |
-| R8 | A scenario heading inside a code fence does not start a scenario | spec courante et delta : `#### Scenario:` dans un bloc de code n'ouvre aucun scénario et ne termine pas l'énoncé | `[EXIGENCE]` (changement en cours) |
-| R9 | Reading a line costs time linear in its length | titre, étape, décision, tâche et titre de proposition se reconnaissent en temps linéaire ; le titre est le texte rogné après le marqueur | `[EXIGENCE]` (changement en cours) |
-| R10 | A requirement example inside a closed code fence is never reported as a skipped requirement | un titre `### Requirement:` dans un bloc de code refermé d'un delta n'est ni compté comme écarté ni diagnostiqué, qu'une section de delta soit ouverte ou non ; après un bloc jamais refermé, il est compté et nommé | `[EXIGENCE]` (changement en cours) |
+| R7 | A requirement delta follows the same Markdown boundaries as a current requirement | un delta finit à la prochaine exigence ou au prochain titre de niveau deux hors bloc de code ; un titre dans un bloc ne le commence, ne le termine ni ne le coupe ; l'énoncé d'un delta égale celui de la spec courante pour le même texte | `[EXIGENCE]` |
+| R8 | A scenario heading inside a code fence does not start a scenario | spec courante et delta : `#### Scenario:` dans un bloc de code n'ouvre aucun scénario et ne termine pas l'énoncé | `[EXIGENCE]` |
+| R9 | Reading a line costs time linear in its length | titre, étape, décision, tâche et titre de proposition se reconnaissent en temps linéaire ; le titre est le texte rogné après le marqueur | `[EXIGENCE]` |
+| R10 | A requirement example inside a closed code fence is never reported as a skipped requirement | un titre `### Requirement:` dans un bloc de code refermé d'un delta n'est ni compté comme écarté ni diagnostiqué, qu'une section de delta soit ouverte ou non ; après un bloc jamais refermé, il est compté et nommé | `[EXIGENCE]` |
 | R6 | The refusal of a project schema says what would make it readable | le message du refus nomme le fichier de définition attendu et la déclaration `derives: spec-driven` ; il ne recopie le nom déclaré que s'il est un nom de schéma de 32 caractères au plus, et jamais le parent déclaré | `[EXIGENCE]` |
 
 ## Comportement détaillé

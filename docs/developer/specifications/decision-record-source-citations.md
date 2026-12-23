@@ -1,6 +1,7 @@
 # Sources citées par un ADR en vigueur (`decision-record-source-citations`)
 
-Spec de référence : changement `resolve-every-source-an-accepted-decision-record-cites` (spec principale à l'archivage) · Relevé du 2026-12-23 sur `51c547a2`.
+Spec de référence : [`openspec/specs/decision-record-source-citations/spec.md`](../../../openspec/specs/decision-record-source-citations/spec.md)
+· Relevé du 2026-12-23 sur `51c547a2`.
 
 ## Objet et périmètre
 

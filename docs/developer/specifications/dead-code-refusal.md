@@ -185,9 +185,9 @@ flowchart TD
 
 ## Sources
 
-- Changement : `give-every-public-type-of-the-product-a-production-caller` (AUD-QUA-27, R4) ; ADR : `BE-0174`,
+- Changement archivé : `2026-12-23-give-every-public-type-of-the-product-a-production-caller` (AUD-QUA-27, R4) ; ADR : `BE-0174`,
   `DATA-0175` et `DATA-0176`, proposés pour remplacer les décisions que portaient les classes retirées.
-- Changement : `judge-the-plugin-host-in-the-public-type-gate` (AUD-ARC-34, R4) ; ADR : `SEC-0173`, qui dit l'hôte de
+- Changement archivé : `2026-12-23-judge-the-plugin-host-in-the-public-type-gate` (AUD-ARC-34, R4) ; ADR : `SEC-0173`, qui dit l'hôte de
   plugins jugé et le seul SPI dispensé.
 - Changement archivé : `2026-10-30-remove-unreachable-and-unreferenced-code` (tâches 1.2, 2.1, 2.2, 3.1 à 3.4 et revues du 2026-10-12 et 2026-10-13).
 - ADR : `SEC-0157` (lecture à travers un lien).

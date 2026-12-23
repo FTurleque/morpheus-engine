@@ -25,7 +25,7 @@ seul côté fait échouer le build.
 | R3 | The CLI SHALL serve exactly the command paths it declares | une déclaration unique ; chemin non déclaré refusé ; chemin déclaré routé | `[EXIGENCE]` |
 | R4 | The `cli` column of the manifest and the served commands SHALL agree in both directions | chaque cellule nomme un chemin déclaré ; chaque chemin est nommé une fois ou exclu avec raison | `[EXIGENCE]` |
 | R5 | The embedded help SHALL document every declared command path | chaque chemin déclaré apparaît dans une ligne d'usage de l'aide | `[EXIGENCE]` |
-| R6 | Le module MCP NE DOIT déclarer aucun outil de plugin provider | aucune source de `morpheus-mcp` ne nomme `discover_provider_plugins` ni `probe_provider_plugin`, câblée ou non | `[EXIGENCE]` — change `remove-the-unserved-provider-plugin-mcp-tool`, pas encore archivé |
+| R6 | Le module MCP NE DOIT déclarer aucun outil de plugin provider | aucune source de `morpheus-mcp` ne nomme `discover_provider_plugins` ni `probe_provider_plugin`, câblée ou non | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
