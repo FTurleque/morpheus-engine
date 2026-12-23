@@ -1,8 +1,9 @@
 # dead-code-refusal Specification
 
 ## Purpose
-Define that the product carries neither a public method nothing references nor, on a security path, a branch that a
-constructor or a guard makes unreachable, and that the build refuses both.
+Define that the product carries no public type without a production caller or a written reason, no public method nothing
+references and, on a security path, no branch that a constructor or a guard makes unreachable, and that the build refuses
+all three.
 
 Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/dead-code-refusal.md](../../../docs/developer/specifications/dead-code-refusal.md).
 
