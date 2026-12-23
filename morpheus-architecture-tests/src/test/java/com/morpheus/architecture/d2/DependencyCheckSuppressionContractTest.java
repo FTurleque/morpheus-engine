@@ -64,8 +64,7 @@ class DependencyCheckSuppressionContractTest {
      * reactor version: the module and the CPE of an association rule, the CVE of a named-vulnerability rule.
      */
     private static final Set<String> EXEMPTIONS = Set.of(
-            "morpheus-store-sqlite cpe:/a:sqlite:sqlite",
-            "CVE-2026-119586");
+            "morpheus-store-sqlite cpe:/a:sqlite:sqlite");
 
     /**
      * Every detection the file switches off, each identified as {@link #EXEMPTIONS} identifies its rules. Growing this
@@ -73,7 +72,6 @@ class DependencyCheckSuppressionContractTest {
      */
     private static final Set<String> SUPPRESSED_DETECTIONS = Set.of(
             "morpheus-store-sqlite cpe:/a:sqlite:sqlite",
-            "CVE-2026-119586",
             "morpheus-cli cpe:/a:github:cli");
 
     static final String SUPPRESSION_RATCHETS = "config/dependency-check-suppression-ratchets.properties";

@@ -24,10 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * A public type of a product module is named by another production source, loaded through a service registration, or
  * says why it is public alone.
  *
- * <p>Ten classes of {@code morpheus-application}, 1 212 lines, were named by no other production source. Their own
- * tests built them, so they sat in the coverage denominator and passed every gate, and a page of the developer
- * documentation presented one of them as applied. {@code UnreferencedPublicMethodArchitectureTest} judges methods and
- * counts a call from a test as a reference, so it could not see a type that only tests construct.</p>
+ * <p>A class only its own tests build sits in the coverage denominator and passes every other gate.
+ * {@code UnreferencedPublicMethodArchitectureTest} judges the name of a method, never a type: a record or a constant
+ * holder nothing constructs declares no method it would report.</p>
  *
  * <p>This is a scan of names over the sources, like that gate and for the same reason: the architecture module imports
  * the compiled main classes of the other modules but not their tests, and a rule on the bytecode would not see a
@@ -40,9 +39,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * or a local variable spelled like the type does too. A dead type is seen only when its name is used for nothing else
  * in production.</p>
  *
- * <p>Not judged: the published plugin SDK and the verification tooling that tests build and no process of the product
- * runs ({@code .claude/rules/testing.md}, "Même population, attribution différente"). Their sources still count as
- * callers of a judged type.</p>
+ * <p>Not judged: the plugin-facing SPI of the published SDK and the verification tooling that tests build and no
+ * process of the product runs ({@code .claude/rules/testing.md}, "Même population, attribution différente"). Their
+ * sources still count as callers of a judged type. The plugin host, in {@code com.morpheus.sdk.provider.host}, is
+ * MORPHEUS's own code and is judged like any product module.</p>
  */
 class UnreferencedPublicTypeArchitectureTest {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
@@ -58,15 +58,18 @@ class UnreferencedPublicTypeArchitectureTest {
     private static final String SERVICES = "/src/main/resources/META-INF/services/";
     private static final int MINIMUM_TYPES_EXAMINED = 400;
 
-    /** Modules whose public types are an API for plugin authors, or tooling: not judged. */
+    /** Modules of tooling and of plugins: not judged. */
     private static final Map<String, String> NOT_JUDGED = Map.of(
-            "morpheus-provider-sdk", "published to plugin authors: a type MORPHEUS does not use is an API offered",
             "morpheus-provider-testkit", "verification tooling that plugin authors and tests build",
             "morpheus-provider-reference", "the reference plugin, loaded from its JAR and never named by the product",
             "morpheus-store-memory", "verification tooling: only tests construct the in-memory stores",
             "morpheus-provider-synthetic", "verification tooling: only tests construct the synthetic provider",
             "morpheus-architecture-tests", "tests of the repository, no production source",
             "morpheus-coverage-report", "the coverage aggregation, no production source");
+
+    /** The SDK module is an API for plugin authors except for the plugin host, which only MORPHEUS calls. */
+    private static final String SDK_MODULE = "morpheus-provider-sdk";
+    private static final String SDK_HOST_SOURCES = "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/host/";
 
     /** Types that are public and named by no other production source, qualified name, each with the reason. */
     private static final Map<String, String> PUBLIC_AND_NAMED_NOWHERE_ELSE = Map.of(
@@ -143,14 +146,35 @@ class UnreferencedPublicTypeArchitectureTest {
         String declaring = "package p;\npublic class Orphan {\n}\n";
         String caller = "package q;\nclass Caller { Object o = new p.Orphan(); }\n";
 
-        for (String module : NOT_JUDGED.keySet()) {
-            Scan scan = scan(Map.of(module + "/src/main/java/p/Orphan.java", declaring), Map.of());
-            assertEquals(Set.of(), scan.namedNowhereElse(), module);
-            assertEquals(0, scan.examined(), module);
+        List<String> notJudged = new ArrayList<>();
+        NOT_JUDGED.keySet().forEach(module -> notJudged.add(module + "/src/main/java/p/Orphan.java"));
+        notJudged.add("morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/Orphan.java");
+        for (String path : notJudged) {
+            Scan scan = scan(Map.of(path, declaring), Map.of());
+            assertEquals(Set.of(), scan.namedNowhereElse(), path);
+            assertEquals(0, scan.examined(), path);
         }
         assertEquals(Set.of(), scan(Map.of(
                 "m/src/main/java/p/Orphan.java", declaring,
                 "morpheus-store-memory/src/main/java/q/Caller.java", caller), Map.of()).namedNowhereElse());
+    }
+
+    @Test
+    void ofTheSdkModuleOnlyThePluginHostIsJudged() {
+        String sdk = "morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider/";
+        String inTheSpi = "package com.morpheus.sdk.provider;\npublic class Orphan {\n}\n";
+        String inTheHost = "package com.morpheus.sdk.provider.host;\npublic class Orphan {\n}\n";
+        Map<String, String> registration = Map.of(
+                "morpheus-provider-sdk/src/main/resources/META-INF/services/q.Spi",
+                "com.morpheus.sdk.provider.host.Orphan\n");
+
+        Scan spi = scan(Map.of(sdk + "Orphan.java", inTheSpi), Map.of());
+        assertEquals(Set.of(), spi.namedNowhereElse());
+        assertEquals(0, spi.examined());
+
+        Scan host = scan(Map.of(sdk + "host/Orphan.java", inTheHost), registration);
+        assertEquals(Set.of("com.morpheus.sdk.provider.host.Orphan"), host.namedNowhereElse());
+        assertEquals(1, host.examined());
     }
 
     @Test
@@ -220,7 +244,7 @@ class UnreferencedPublicTypeArchitectureTest {
         });
         Set<String> registered = new HashSet<>();
         serviceRegistrations.forEach((path, content) -> {
-            if (isJudgedModule(path)) {
+            if (isJudged(path)) {
                 content.lines().map(line -> line.replaceAll("#.*", "").strip()).filter(line -> !line.isEmpty())
                         .forEach(registered::add);
             }
@@ -229,7 +253,7 @@ class UnreferencedPublicTypeArchitectureTest {
         Set<String> namedNowhereElse = new TreeSet<>();
         int examined = 0;
         for (Map.Entry<String, String> source : productionCode.entrySet()) {
-            if (!isJudgedModule(source.getKey())) {
+            if (!isJudged(source.getKey())) {
                 continue;
             }
             Matcher declaration = PUBLIC_TYPE.matcher(source.getValue());
@@ -286,8 +310,12 @@ class UnreferencedPublicTypeArchitectureTest {
         return declaration.find() ? declaration.group(1) : null;
     }
 
-    private static boolean isJudgedModule(String path) {
-        return !NOT_JUDGED.containsKey(path.substring(0, path.indexOf('/')));
+    private static boolean isJudged(String path) {
+        String module = path.substring(0, path.indexOf('/'));
+        if (module.equals(SDK_MODULE)) {
+            return path.startsWith(SDK_HOST_SOURCES);
+        }
+        return !NOT_JUDGED.containsKey(module);
     }
 
     private static Map<String, String> javaSources(Path root) throws IOException {

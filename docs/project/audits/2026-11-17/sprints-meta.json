@@ -1,0 +1,297 @@
+[
+ {
+  "numero": 1,
+  "titre": "Les mesures disent vrai",
+  "pourquoi": "Les validateurs et les gates de présence sont la première preuve de tout ce qui suit. On les remet d'aplomb avant de toucher au produit : un comptage recopié dix-huit fois et un parcours d'arbre qui lit les copies de travail (les mêmes fichiers, donc le même lot, le défaut en premier), un skip d'OS qui passe le gate, un crédit emprunté sans preuve conservée, des assertions qui passent à vide, une CI qui peut laisser un merge de main sans verdict.",
+  "sortie": "Chaque compte de présence est produit par une seule implémentation par plateforme et ignore .claude/worktrees/, un test désactivé à la fois sur Linux et Windows fait échouer le build, et tout commit fusionné sur main porte un verdict CI.",
+  "constats": [
+   "AUD-TST-29",
+   "AUD-QUA-32",
+   "AUD-TST-30",
+   "AUD-TST-33",
+   "AUD-TST-34",
+   "AUD-TST-35",
+   "AUD-DEP-34",
+   "AUD-DEP-35"
+  ],
+  "charge": [
+   2.75,
+   10
+  ],
+  "severites": {
+   "Critique": 0,
+   "Élevée": 0,
+   "Moyenne": 2,
+   "Faible": 6,
+   "Info": 0
+  },
+  "etat": "soldé",
+  "restants": []
+ },
+ {
+  "numero": 2,
+  "titre": "Signaler avant de corriger",
+  "pourquoi": "Les sprints 3 à 6 changent le serveur remote, les lecteurs OpenSpec et la couche SQLite. Avant eux : la couverture propre de store-sqlite, la plus basse des modules produit, des budgets M19 sur les chemins coûteux, les budgets de traversée testés dans leur module, et une CLI qui compte ses défauts internes au lieu de les déguiser en erreur d'état. Aucune dépendance stricte ne l'impose — chaque correction de performance porte son propre test de coût — mais ces signaux sont ceux qui verront les régressions des sprints suivants.",
+  "sortie": "store-sqlite tient un seuil propre relevé au-dessus de sa mesure du 17/11, les budgets M19 couvrent orchestration, évaluation de politiques, rapport qualité et portfolio, et un défaut interne de la CLI sort en 10 et est compté.",
+  "constats": [
+   "AUD-PRF-30",
+   "AUD-TST-31",
+   "AUD-TST-32",
+   "AUD-QUA-31",
+   "AUD-QUA-37"
+  ],
+  "charge": [
+   2.75,
+   9
+  ],
+  "severites": {
+   "Critique": 0,
+   "Élevée": 0,
+   "Moyenne": 3,
+   "Faible": 2,
+   "Info": 0
+  },
+  "etat": "soldé",
+  "restants": []
+ },
+ {
+  "numero": 3,
+  "titre": "Les Élevées : remote, frontière locale, lecture OpenSpec",
+  "pourquoi": "Les quatre Élevées et les dénis de service voisins. Une connexion TLS suspendue sans compte, des regex quadratiques et un bug silencieux dans la même méthode des lecteurs OpenSpec (requirementEnd, à ne toucher qu'une fois), et une API locale qui ouvre l'écriture aux autres comptes de la machine alors que la base est durcie contre eux.",
+  "sortie": "Une connexion remote qui n'a pas fini sa poignée TLS ou ses en-têtes est fermée en temps borné, aucune expression des lecteurs OpenSpec n'a de coût super-linéaire et le delta rend le même énoncé que la spécification courante, la frontière de confiance de l'API locale est décidée par écrit et tenue, et la rotation du journal d'accès par un principal authentifié est bornée ou écrite dans SECURITY.md.",
+  "constats": [
+   "AUD-SEC-19",
+   "AUD-SEC-20",
+   "AUD-QUA-29",
+   "AUD-SEC-22",
+   "AUD-SEC-21",
+   "AUD-SEC-23",
+   "AUD-SEC-24",
+   "AUD-DEP-32"
+  ],
+  "charge": [
+   5.0,
+   16
+  ],
+  "severites": {
+   "Critique": 0,
+   "Élevée": 4,
+   "Moyenne": 3,
+   "Faible": 1,
+   "Info": 0
+  },
+  "etat": "soldé",
+  "restants": []
+ },
+ {
+  "numero": 4,
+  "titre": "Chaîne d'approvisionnement",
+  "pourquoi": "La ligne Reactor touchée par deux CVE (opérateurs non appelés), le couplage SDK MCP / Reactor que rien ne surveille, et l'hygiène des workflows. Aucun fichier en commun avec les sprints voisins : ce lot peut glisser sans rien bloquer.",
+  "sortie": "Aucune dépendance livrée n'est sur une version touchée par une CVE connue sans décision écrite qui la nomme, et un bump du SDK MCP qui change de ligne Reactor fait échouer le build.",
+  "constats": [
+   "AUD-DEP-30",
+   "AUD-DEP-31",
+   "AUD-DEP-33",
+   "AUD-DEP-36",
+   "AUD-DEP-37",
+   "AUD-DEP-38"
+  ],
+  "charge": [
+   3.0,
+   10
+  ],
+  "severites": {
+   "Critique": 0,
+   "Élevée": 0,
+   "Moyenne": 2,
+   "Faible": 4,
+   "Info": 0
+  },
+  "etat": "soldé",
+  "restants": []
+ },
+ {
+  "numero": 5,
+  "titre": "Le coût des lectures",
+  "pourquoi": "Rapports recalculés par transition et par règle, lectures de liens en N+1. Chaque correction arrive avec son test de coût en nombre de requêtes, sur le patron de SqliteTraceabilityBatchWriteCostTest.",
+  "sortie": "L'état d'orchestration et l'évaluation de politiques calculent chacun un rapport par appel, et une lecture de liens de traçabilité coûte un nombre de requêtes indépendant du nombre de liens, chacun tenu par un test de coût.",
+  "constats": [
+   "AUD-PRF-21",
+   "AUD-PRF-22",
+   "AUD-PRF-23",
+   "AUD-PRF-24",
+   "AUD-PRF-26"
+  ],
+  "charge": [
+   3.5,
+   11
+  ],
+  "severites": {
+   "Critique": 0,
+   "Élevée": 0,
+   "Moyenne": 4,
+   "Faible": 1,
+   "Info": 0
+  },
+  "etat": "soldé",
+  "restants": []
+ },
+ {
+  "numero": 6,
+  "titre": "Store SQLite : schéma et portfolio",
+  "pourquoi": "Les mêmes fichiers que le sprint 5 (store-sqlite), donc après lui et pas en parallèle : pagination portfolio, vérification de schéma, index mort, relecture d'historique au lancement, cycle de paquets.",
+  "sortie": "Le portfolio pagine en SQL, la vérification de schéma ne relit aucun script par opération, et le cycle adapter / runtime de store-sqlite est borné par une règle qui nomme ses seules arêtes.",
+  "constats": [
+   "AUD-PRF-25",
+   "AUD-PRF-27",
+   "AUD-PRF-28",
+   "AUD-PRF-29",
+   "AUD-ARC-28"
+  ],
+  "charge": [
+   2.0,
+   7
+  ],
+  "severites": {
+   "Critique": 0,
+   "Élevée": 0,
+   "Moyenne": 1,
+   "Faible": 4,
+   "Info": 0
+  },
+  "etat": "soldé",
+  "restants": []
+ },
+ {
+  "numero": 7,
+  "titre": "Plugins et carte : la décision écrite d'abord",
+  "pourquoi": "ADR-0129 dit le contraire du code sur la dépendance du lanceur au SDK, et la vue en blocs arc42 dessine des arêtes qu'un test interdit. On réécrit ce qui est écrit, puis on aligne le code : outil MCP mort, frontière du serveur MCP, séparation SPI / hôte, classpath de test lu en production.",
+  "sortie": "Ce qu'ADR-0129 dit des dépendances du SDK est vrai du code et tenu par une règle, la vue en blocs arc42 égale les arêtes compile, et aucune source principale ne lit une propriété Surefire.",
+  "constats": [
+   "AUD-ARC-26",
+   "AUD-ARC-27",
+   "AUD-ARC-29",
+   "AUD-ARC-30",
+   "AUD-TRV-09",
+   "AUD-ARC-24"
+  ],
+  "charge": [
+   2.25,
+   8
+  ],
+  "severites": {
+   "Critique": 0,
+   "Élevée": 0,
+   "Moyenne": 2,
+   "Faible": 4,
+   "Info": 0
+  },
+  "etat": "soldé",
+  "restants": []
+ },
+ {
+  "numero": 8,
+  "titre": "Code mort et lecteurs OpenSpec",
+  "pourquoi": "Dix classes et vingt-neuf méthodes sans appelant de production, une règle qui compte les tests comme appelants, et les lecteurs OpenSpec à factoriser une fois leurs motifs réécrits (sprint 3).",
+  "sortie": "Toute classe et toute méthode publique de production a un appelant de production, hors des exceptions listées avec leur raison dans la règle, et les trois lecteurs OpenSpec partagent une seule analyse de provenance et d'étapes.",
+  "constats": [
+   "AUD-QUA-27",
+   "AUD-QUA-28",
+   "AUD-QUA-38",
+   "AUD-QUA-34"
+  ],
+  "charge": [
+   3.25,
+   10
+  ],
+  "severites": {
+   "Critique": 0,
+   "Élevée": 0,
+   "Moyenne": 2,
+   "Faible": 2,
+   "Info": 0
+  },
+  "etat": "soldé",
+  "restants": []
+ },
+ {
+  "numero": 9,
+  "titre": "Le socle des transports",
+  "pourquoi": "Le socle commun des transports HTTP et CLI : table d'erreurs recopiée, services qui rendent Object, aide hors des classes de capacité. Après le sprint 3, qui touche déjà l'API locale.",
+  "sortie": "La correspondance échec / statut HTTP existe une fois et chacune de ses branches est exercée, et l'aide de la CLI vit dans les classes de capacité.",
+  "constats": [
+   "AUD-QUA-30",
+   "AUD-QUA-36",
+   "AUD-ARC-31",
+   "AUD-QUA-35",
+   "AUD-QUA-39"
+  ],
+  "charge": [
+   2.75,
+   9
+  ],
+  "severites": {
+   "Critique": 0,
+   "Élevée": 0,
+   "Moyenne": 1,
+   "Faible": 4,
+   "Info": 0
+  },
+  "etat": "soldé",
+  "restants": []
+ },
+ {
+  "numero": 10,
+  "titre": "Chantiers de fond",
+  "pourquoi": "Deux chantiers longs, qui touchent tous les transports ou les deux stores. Volontairement petit : ces lots demandent des arbitrages écrits que la charge ne compte pas.",
+  "sortie": "Un projet publié porte son provider et aucune classe de transport ne construit un lecteur OpenSpec, et chaque invariant de persistance est écrit une seule fois.",
+  "constats": [
+   "AUD-ARC-25",
+   "AUD-QUA-33"
+  ],
+  "charge": [
+   4,
+   11
+  ],
+  "severites": {
+   "Critique": 0,
+   "Élevée": 0,
+   "Moyenne": 2,
+   "Faible": 0,
+   "Info": 0
+  },
+  "etat": "soldé",
+  "restants": []
+ },
+ {
+  "numero": 11,
+  "titre": "Reliquats de décembre",
+  "pourquoi": "Les constats nés des revérifications du 19 et du 22 décembre : un mode d'échec propre au correctif d'AUD-SEC-22, trois avis Jackson parus après l'audit, des ADR acceptés restés en arrière du code, et une suppression de CVE devenue inutile au passage à SQLite 3.55. Aucun ne dépend d'un autre ; AUD-SEC-26 et AUD-DEP-42 sont des corrections S à prendre en tête.",
+  "sortie": "Le fichier de capacité locale n'existe jamais avec d'autres droits que rw-------, aucune dépendance livrée n'est visée par un avis connu sans décision écrite, aucune suppression de CVE ne vise une version qui n'est plus livrée, et aucun ADR accepté ne nomme une classe ou un test absent de l'arbre.",
+  "constats": [
+   "AUD-SEC-26",
+   "AUD-DEP-42",
+   "AUD-ARC-33",
+   "AUD-QUA-41",
+   "AUD-ARC-34",
+   "AUD-DEP-43"
+  ],
+  "charge": [
+   2.25,
+   8
+  ],
+  "severites": {
+   "Critique": 0,
+   "Élevée": 1,
+   "Moyenne": 2,
+   "Faible": 3,
+   "Info": 0
+  },
+  "etat": "reliquat",
+  "restants": [
+   "AUD-QUA-41",
+   "AUD-ARC-34",
+   "AUD-DEP-43"
+  ]
+ }
+]

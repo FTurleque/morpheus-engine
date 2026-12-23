@@ -194,8 +194,8 @@ l'application compris. Les valeurs numériques des codes NE DOIVENT PAS (MUST NO
 - **WHEN** `policy pack update` est appelée avec la révision périmée
 - **THEN** la commande sort avec le code `4` et le refus n'est pas compté comme un défaut interne
 - **AND** il en va de même des refus nommés `PolicyConflict`, `SyncStateConflict`, `PublishedHistory`,
-  `IdentityCollision`, `IdentityContinuity`, `SnapshotValidation` et `RequirementDeltaApplication`, que l'API HTTP et le
-  serveur MCP traitent déjà comme attendus
+  `IdentityCollision`, `IdentityContinuity` et `SnapshotValidation`, que l'API HTTP et le serveur MCP traitent déjà
+  comme attendus
 
 #### Scenario: Un défaut interne sous la sortie JSON
 

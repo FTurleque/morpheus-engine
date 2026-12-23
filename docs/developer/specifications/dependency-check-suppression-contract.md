@@ -93,8 +93,8 @@ toutes, puis la table des exemptions.
 
 ## Écarts et questions ouvertes
 
-- **Question (mainteneur)** : exiger un attribut `until` sur une règle de vulnérabilité nommée, que sa note dit
-  provisoire. Le contrat l'admet sans l'exiger.
+- **Question (mainteneur)** : exiger un attribut `until` sur une règle de vulnérabilité nommée. Le contrat l'admet sans
+  l'exiger, et le fichier ne porte aujourd'hui aucune règle de cette forme.
 - **Passage de version** : les deux règles d'association portent la version du réacteur dans leur `packageUrl` ; un
   changement de `<version>` du POM sans ce fichier échoue au build (R2). Le fichier fait partie du lot indivisible du
   passage de version (`.claude/rules/governance.md`).

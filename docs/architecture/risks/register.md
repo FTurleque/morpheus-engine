@@ -90,8 +90,9 @@
 > vérification l'accepte. Sur la base du CI rafraîchie par les flux le 03/11/2026 (run `41718895786`), l'indice fait
 > apparaître sur la bibliothèque extraite de `sqlite-jdbc` 3.53.4.0 les CVE de SQLite antérieures à 3.54.0, dont quatre
 > au-dessus du seuil : le pilote passe à 3.54.1.0, qui embarque SQLite 3.54.1. Seule CVE-2026-119586 vise encore cette
-> version ; elle porte sur l'outil `sqlite3` en ligne de commande, que le pilote n'embarque pas, et sa suppression nommée
-> dans `config/dependency-check-suppressions.xml` ne vise qu'elle et que les bibliothèques extraites du pilote.
+> version ; elle porte sur l'outil `sqlite3` en ligne de commande, que le pilote n'embarque pas. L'avis s'arrête à SQLite
+> 3.54.1 et le pilote livré (`<sqlite-jdbc.version>` du POM racine) est plus récent : aucune règle de
+> `config/dependency-check-suppressions.xml` ne nomme cette CVE, donc le scan la signale si elle réapparaît.
 >
 > Le texte ci-dessous est l'analyse du 09/09/2026, conservée telle quelle : elle date d'avant le second chemin.
 

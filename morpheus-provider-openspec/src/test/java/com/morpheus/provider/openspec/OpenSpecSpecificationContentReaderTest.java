@@ -656,6 +656,41 @@ class OpenSpecSpecificationContentReaderTest {
     }
 
     @Test
+    void aFencedRequirementExampleBeforeTheFirstDeltaSectionLeavesTheCategoryRead(
+            @TempDir Path workspace) throws Exception {
+        writeWorkspaceFile(workspace, "openspec/config.yaml", "schema: spec-driven\n");
+        writeWorkspaceFile(workspace, "openspec/changes/fenced/proposal.md", """
+                # Proposal: Fenced example
+
+                ## Intent
+
+                Show the format of a requirement before the first delta section.
+                """);
+        writeWorkspaceFile(workspace, "openspec/changes/fenced/specs/renderer/spec.md", """
+                # Delta
+
+                ```markdown
+                ### Requirement: Example
+                The system SHALL be an example.
+                ```
+
+                ## ADDED Requirements
+
+                ### Requirement: Render lists
+                The renderer SHALL render lists.
+                """);
+
+        var result = new OpenSpecSpecificationContentReader().read(
+                request(workspace, EnumSet.of(ReadCategory.CHANGES, ReadCategory.REQUIREMENT_DELTAS)),
+                new StableTestIdentityResolver());
+
+        var report = result.report(ReadCategory.REQUIREMENT_DELTAS).orElseThrow();
+        assertEquals(ReadCategoryStatus.READ, report.status());
+        assertEquals(1, report.itemCount());
+        assertTrue(result.diagnostics().isEmpty(), result.diagnostics().toString());
+    }
+
+    @Test
     void aLevelTwoLineInsideACodeFenceLeavesTheCategoryRead(@TempDir Path workspace) throws Exception {
         Path change = workspace.resolve("openspec/changes/fenced");
         Path delta = change.resolve("specs/renderer/spec.md");

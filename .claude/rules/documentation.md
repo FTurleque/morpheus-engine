@@ -24,6 +24,7 @@ docs/
     roadmap/         <jalon>_EXECUTION.md
     validation/      VALIDATION_<jalon>.md, RELEASE_QUALIFICATION.md
     audits/          un relevé par date
+    sprints/         campagnes FURY : campaigns/<campagne>.json, <sprint>/SUIVI.md
     history/         ce qui ne fait plus autorité : adr/ (ADR retirés)
     product/         cadrage produit
     research/        études et expériences
@@ -50,6 +51,7 @@ Se poser la question du **lecteur**, pas du sujet :
 | lire le plan d'un jalon | `docs/project/roadmap/` |
 | lire la preuve d'un jalon ou d'une release | `docs/project/validation/` |
 | lire un audit daté | `docs/project/audits/` |
+| suivre un sprint mené par une campagne FURY | `docs/project/sprints/` |
 | lire une décision retirée | `docs/project/history/adr/` |
 
 Un même sujet a souvent **deux pages** : `user/TEAM_REMOTE_SERVER.md` dit comment exposer le serveur,

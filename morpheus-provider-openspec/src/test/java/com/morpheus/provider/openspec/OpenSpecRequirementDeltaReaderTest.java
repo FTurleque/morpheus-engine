@@ -378,6 +378,63 @@ class OpenSpecRequirementDeltaReaderTest {
     }
 
     @Test
+    void aRequirementHeadingInAFencedExampleUnderANotesSectionIsNotASkippedRequirement(
+            @TempDir Path workspace) throws Exception {
+        writeDelta(workspace, "fenced", """
+                # Delta
+
+                ## ADDED Requirements
+
+                ### Requirement: Render lists
+                The renderer SHALL render lists.
+
+                ## Notes
+
+                ```markdown
+                ### Requirement: Example
+                The system SHALL be an example.
+                ```
+                """);
+
+        var result = new OpenSpecRequirementDeltaReader().read(workspace, new StableTestIdentityResolver());
+
+        assertEquals(List.of("ADDED Render lists"), result.requirementDeltas().stream()
+                .map(delta -> delta.kind() + " " + delta.title())
+                .toList());
+        assertEquals(0, result.skippedRequirements());
+        assertEquals(List.of(DiagnosticCode.UNRECOGNIZED_SECTION), result.diagnostics().stream()
+                .map(Diagnostic::code)
+                .toList());
+        assertEquals("Notes", result.diagnostics().getFirst().details().get("section"));
+    }
+
+    @Test
+    void aRequirementHeadingInAFencedExampleBeforeTheFirstDeltaSectionIsNotASkippedRequirement(
+            @TempDir Path workspace) throws Exception {
+        writeDelta(workspace, "fenced", """
+                # Delta
+
+                ```markdown
+                ### Requirement: Example
+                The system SHALL be an example.
+                ```
+
+                ## ADDED Requirements
+
+                ### Requirement: Render lists
+                The renderer SHALL render lists.
+                """);
+
+        var result = new OpenSpecRequirementDeltaReader().read(workspace, new StableTestIdentityResolver());
+
+        assertEquals(List.of("ADDED Render lists"), result.requirementDeltas().stream()
+                .map(delta -> delta.kind() + " " + delta.title())
+                .toList());
+        assertEquals(0, result.skippedRequirements());
+        assertTrue(result.diagnostics().isEmpty(), result.diagnostics().toString());
+    }
+
+    @Test
     void aScenarioHeadingInsideACodeFenceIsNotAScenarioOfADelta(@TempDir Path workspace) throws Exception {
         writeDelta(workspace, "fenced", """
                 # Delta
@@ -659,12 +716,11 @@ class OpenSpecRequirementDeltaReaderTest {
     }
 
     /**
-     * 1.2.0 published {@code ADDED Phantom} out of this closed example. Nothing is published now, and the example's
-     * requirement heading is named as skipped: an improvement with an accepted false positive, since the category turns
-     * PARTIAL because of a code example.
+     * A closed example is text, down to the delta section and the requirement heading it quotes: neither is published,
+     * and neither counts as skipped, so a code example never turns the category PARTIAL. The foreign section stays named.
      */
     @Test
-    void aDeltaSectionInAClosedExampleUnderAForeignSectionNamesTheExampleRequirementInsteadOfPublishingIt(
+    void aDeltaSectionInAClosedExampleUnderAForeignSectionIsNeitherPublishedNorSkipped(
             @TempDir Path workspace) throws Exception {
         writeDelta(workspace, "example", """
                 # Delta
@@ -687,9 +743,10 @@ class OpenSpecRequirementDeltaReaderTest {
         assertEquals(List.of("ADDED A"), result.requirementDeltas().stream()
                 .map(delta -> delta.kind() + " " + delta.title())
                 .toList());
-        assertEquals("Phantom", only(result.diagnostics(), DiagnosticCode.PARTIAL_INGESTION)
-                .details().get("requirement"));
-        assertEquals(1, result.skippedRequirements());
+        assertEquals(List.of(DiagnosticCode.UNRECOGNIZED_SECTION), result.diagnostics().stream()
+                .map(Diagnostic::code)
+                .toList());
+        assertEquals(0, result.skippedRequirements());
         assertEquals(0, result.unclosedCodeFences());
     }
 

@@ -46,19 +46,19 @@
   outlive that scan nor reach the watcher, et mettre à jour `docs/developer/specifications/workspace-boundary-scan-cost.md`
   — vérification : `openspec validate give-every-public-type-of-the-product-a-production-caller --strict`, `SilentCatchArchitectureTest` vert
   Fait : delta ADDED/REMOVED de `workspace-boundary-scan-cost` (un MODIFIED ne peut pas retirer un scénario), `openspec validate --strict` vert, `SilentCatchArchitectureTest` vert.
-- [ ] 3.4 Si `ExternalLinkPolicy` part : retirer `ExternalLinkPolicyTest` des `-Dtest` de `scripts/validate-m19.ps1` et
+- [x] 3.4 Si `ExternalLinkPolicy` part : retirer `ExternalLinkPolicyTest` des `-Dtest` de `scripts/validate-m19.ps1` et
   `scripts/validate-m19.sh` (en ASCII pur pour le `.ps1`), et corriger `docs/developer/OPERABILITY.md` — vérification :
   `GateReachabilityArchitectureTest` vert, `scripts\validate.cmd m19` relu sur un run réel
-  Partiel : `ExternalLinkPolicyTest` retiré des deux validateurs m19 (le `.ps1` reste ASCII), OPERABILITY.md corrigé, `GateReachabilityArchitectureTest` vert ; `scripts\validate.cmd m19` non relu sur un run réel (run lourd, phase suivante), d'où case ouverte.
+  Partiel : `ExternalLinkPolicyTest` retiré des deux validateurs m19 (le `.ps1` reste ASCII), OPERABILITY.md corrigé, `GateReachabilityArchitectureTest` vert ; `validate-m19` relu sur le run nocturne 50965546856 (`a8b7530b`, 22/12/2026), Windows et Linux : les étapes de tests qui portent la sélection finissent en `BUILD SUCCESS`. Le validateur conclut pourtant en échec, sur le seul budget de performance `M19FullPublishPerformanceGate`, étranger à cette sélection.
 - [x] 3.5 Pour chaque classe à câbler : la surface qui la construit, son test d'intégration de bout en bout, et, si la
   surface est publique, sa ligne de `contracts/public-surfaces.tsv` et son opération OpenAPI bornée — vérification :
   `PublicSurfaceManifestCoversEveryServedCliCommandTest`, `PublicHttpRouteConvergenceTest`,
   `PublicSurfaceManifestCoversEveryServedToolTest` verts ; justification de PR (manifeste, OpenAPI)
   Sans objet : aucune classe n'est câblée (D1), aucune surface publique ne change ; `contracts/public-surfaces.tsv` et l'OpenAPI ne bougent pas.
-- [ ] 3.6 Avant chaque suppression de méthodes `@Test`, comparer le compte d'exécutions déclarées restant à
+- [x] 3.6 Avant chaque suppression de méthodes `@Test`, comparer le compte d'exécutions déclarées restant à
   `testsMinimum` et `architectureTestsMinimum` de `config/m21-quality-ratchets.properties` — vérification : les
   validateurs `validate-m21` et `validate-d2` passent sans baisser de clé
-  Partiel : mesuré sur un `./mvnw test` complet du réacteur (rapports de classes sans source écartés) : 3 816 déclarées pour `testsMinimum` 3801, 1 155 d'architecture pour 1141, 1 882 générées pour 1872 ; base avant changement 3 811 / 1 155 / 1 882. 71 exécutions déclarées retirées, 11 ajoutées par la porte, 65 tests réels ajoutés (`ReasoningContractsValidationTest`, `SourceFingerprintValueTest`, `QueryDefinitionCodecFormTest`, `PortfolioObservationRefusalTest`) ; aucune clé touchée. `validate-m21` et `validate-d2` non lancés (runs lourds, phase suivante), d'où case ouverte.
+  Partiel : mesuré sur un `./mvnw test` complet du réacteur (rapports de classes sans source écartés) : 3 816 déclarées pour `testsMinimum` 3801, 1 155 d'architecture pour 1141, 1 882 générées pour 1872 ; base avant changement 3 811 / 1 155 / 1 882. 71 exécutions déclarées retirées, 11 ajoutées par la porte, 65 tests réels ajoutés (`ReasoningContractsValidationTest`, `SourceFingerprintValueTest`, `QueryDefinitionCodecFormTest`, `PortfolioObservationRefusalTest`) ; aucune clé touchée. `validate-m21` et `validate-d2` verts sans baisse de clé : jobs `Validator m21 (Windows)`, `Validator d2 (Windows)` et `Validator validate-d2.sh (Linux)` du run nocturne 50965546856 (`a8b7530b`).
 
 ## 4. Documentation et ADR
 
@@ -81,9 +81,9 @@
 - [x] 5.2 Compléter la matrice de traçabilité de `docs/developer/specifications/dead-code-refusal.md` (exigence →
   scénario → conception → tâche → preuve) — vérification : chaque scénario a une preuve ou « preuve manquante »
   Fait : cinq lignes R4, chacune avec sa preuve.
-- [ ] 5.3 À l'archivage, éditer le `## Purpose` de `openspec/specs/dead-code-refusal/spec.md` pour nommer les types —
+- [x] 5.3 À l'archivage, éditer le `## Purpose` de `openspec/specs/dead-code-refusal/spec.md` pour nommer les types —
   vérification : `openspec validate --specs --strict`
-  Non fait : à l'archivage, qui n'est pas demandé.
+  Fait : le `## Purpose` nomme les types ; la spécification `dead-code-refusal` est valide en mode strict.
 - [x] 5.4 Lancer `./mvnw clean verify` puis `./mvnw test -pl morpheus-architecture-tests` — vérification : verts, et `morpheus-architecture-tests/target/enforcement-verdict.txt` sans violation
   Preuve (`b21e550f`) : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable`, soit un `clean verify` de tout le réacteur, vert ; 3849 exécutions déclarées (seuil 3801), 1882 générées (1872), 1160 d'architecture (1141) ; couverture du diff 99,10 % en lignes et 97,14 % en branches. Après la fusion de `main` : tests d'architecture et de cohérence verts, 0 dérive documentaire, 0 violation.
 
