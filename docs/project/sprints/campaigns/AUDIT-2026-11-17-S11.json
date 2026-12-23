@@ -1,0 +1,27 @@
+{
+  "campaign": "AUDIT-2026-11-17-S11",
+  "approved": true,
+  "delivery": "merge",
+  "parallel": 3,
+  "decisions": {
+    "2026-12-23-perimetre": "Les six changes : QUA-41, DEP-43, ARC-34, controle des sources citees par les ADR (reserve d'ARC-33), archivage des deux changes deja codes.",
+    "2026-12-23-audit": "Versionner docs/project/audits/2026-11-17/ et sa ligne d'index dans la pull request du sprint, le depot etant public.",
+    "2026-12-23-accord": "Plan approuve jusqu'a la fusion dans main : developpement, commits, push, une pull request, Auto-fix, auto-merge sur CI verte, correction de la CI, archivage, suppression des branches et worktrees FURY. Ni tag, ni release, ni suppression Docker.",
+    "defaut-fusion": "Squash, methode des dernieres pull requests.",
+    "defaut-tache-3.4": "Preuve : run nocturne 50965546856 du 2026-12-22 ; la selection de tests de validate-m19 passe sous Linux et Windows, seul le budget M19FullPublishPerformanceGate echoue, hors de ce sprint.",
+    "exclusions": "Commentaire du POM racine sur Reactor, cinq autres changes non archives, autres reserves de l'audit, budget M19."
+  },
+  "sprints": [
+    {
+      "id": "AUDIT-2026-11-17-SPRINT-11",
+      "changes": [
+        {"id": "give-every-public-type-of-the-product-a-production-caller", "after": [], "locks": ["dead-code-gate"]},
+        {"id": "ignore-a-fenced-requirement-example-outside-a-delta-section", "after": [], "locks": ["openspec-reader"]},
+        {"id": "remove-the-cve-suppression-the-shipped-driver-outgrew", "after": [], "locks": ["dependency-check"]},
+        {"id": "judge-the-plugin-host-in-the-public-type-gate", "after": ["give-every-public-type-of-the-product-a-production-caller"], "locks": ["dead-code-gate"]},
+        {"id": "resolve-every-source-an-accepted-decision-record-cites", "after": [], "locks": ["adr-gate"]},
+        {"id": "remove-the-unserved-provider-plugin-mcp-tool", "after": [], "locks": []}
+      ]
+    }
+  ]
+}
