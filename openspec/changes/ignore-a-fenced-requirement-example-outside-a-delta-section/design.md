@@ -36,8 +36,8 @@ Conception allégée : une condition change de place dans un lecteur.
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| A requirement example inside a closed code fence… | An example under a notes section | `OpenSpecRequirementDeltaReaderTest`, nouveau cas | à écrire |
-| idem | An example before the first delta section | même classe, et statut READ par `OpenSpecSpecificationContentReaderTest` | à écrire |
+| A requirement example inside a closed code fence… | An example under a notes section | `OpenSpecRequirementDeltaReaderTest`, nouveau cas | écrite |
+| idem | An example before the first delta section | même classe, et statut READ par `OpenSpecSpecificationContentReaderTest` | écrite |
 | idem | A requirement after a fence that never closes | même classe, `#anUnclosedFenceIsNamedAndNoRequirementAfterItInheritsAKind` | existant |
 
 ## Documentation durable et diagrammes à mettre à jour

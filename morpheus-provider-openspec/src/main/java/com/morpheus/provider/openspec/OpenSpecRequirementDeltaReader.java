@@ -178,6 +178,9 @@ public final class OpenSpecRequirementDeltaReader {
                 continue;
             }
             boolean afterUnclosedFence = isAfterUnclosedFence(fences, index);
+            if (fences.isFenced(index) && !afterUnclosedFence) {
+                continue;
+            }
             if (currentKind == null || afterUnclosedFence) {
                 skippedRequirements++;
                 diagnostics.add(warning(
@@ -190,9 +193,6 @@ public final class OpenSpecRequirementDeltaReader {
                         requirementHeading.group(1).trim(),
                         index,
                         source));
-                continue;
-            }
-            if (fences.isFenced(index)) {
                 continue;
             }
 

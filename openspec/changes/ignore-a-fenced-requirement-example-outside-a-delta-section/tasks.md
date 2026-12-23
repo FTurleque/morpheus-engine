@@ -4,12 +4,12 @@ Exigence servie par toutes les tâches : `openspec-provider-reading` › A requi
 
 ## 1. Reproduction
 
-- [ ] 1.1 Écrire dans `OpenSpecRequirementDeltaReaderTest` les cas « exemple clôturé sous `## Notes` » et « en préambule » — vérification : rouges avant 2.1, trace dans le message de commit
-- [ ] 1.2 Écrire dans `OpenSpecSpecificationContentReaderTest` le statut des deltas pour l'exemple en préambule — vérification : `PARTIAL` avant 2.1, `READ` après
+- [x] 1.1 Écrire dans `OpenSpecRequirementDeltaReaderTest` les cas « exemple clôturé sous `## Notes` » et « en préambule » — vérification : rouges avant 2.1, trace dans le message de commit
+- [x] 1.2 Écrire dans `OpenSpecSpecificationContentReaderTest` le statut des deltas pour l'exemple en préambule — vérification : `PARTIAL` avant 2.1, `READ` après
 
 ## 2. Correctif
 
-- [ ] 2.1 Placer le saut des lignes clôturées avant le contrôle de la section dans `OpenSpecRequirementDeltaReader` (D1) — vérification : 1.1 et 1.2 verts, toute la suite de `morpheus-provider-openspec` verte sans autre test modifié
+- [x] 2.1 Placer le saut des lignes clôturées avant le contrôle de la section dans `OpenSpecRequirementDeltaReader` (D1) — vérification : 1.1 et 1.2 verts, toute la suite de `morpheus-provider-openspec` verte ; seul le test qui épinglait l'ancien faux positif change (`aDeltaSectionInAClosedExampleUnderAForeignSectionIsNeitherPublishedNorSkipped`)
 
 ## 3. Documentation
 
@@ -17,7 +17,7 @@ Exigence servie par toutes les tâches : `openspec-provider-reading` › A requi
 
 ## 4. Vérification d'ensemble
 
-- [ ] 4.1 Lancer `openspec validate ignore-a-fenced-requirement-example-outside-a-delta-section --strict` — vérification : aucun avertissement
+- [x] 4.1 Lancer `openspec validate ignore-a-fenced-requirement-example-outside-a-delta-section --strict` — vérification : aucun avertissement
 
 ## Workflow follow-up
 
