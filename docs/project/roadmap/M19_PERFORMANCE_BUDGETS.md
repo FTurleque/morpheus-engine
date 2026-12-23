@@ -233,8 +233,17 @@ Même machine (Windows 10, 16 processeurs logiques, JDK 21.0.12, tas de 768 MiB)
 | `orchestration_state_p95_ms` | 389 | 398 ; 349 | 2,000 ms |
 
 La preuve déterministe de la suite ordinaire est `QualityReportReadCostTest` (`morpheus-application`) : quatre lectures
-du contenu et quatre des exigences avant, une et une après. La mesure Linux après correction reste à produire par la
-lane nocturne.
+du contenu et quatre des exigences avant, une et une après.
+
+La lane nocturne tient les trois bornes sous Linux et sous Windows après correction (run `51344224333`, `3126f313`,
+lancé à la main sur `main`, runners GitHub, sans JFR) :
+
+| Métrique | Linux | Windows | Borne |
+|---|---|---|---|
+| `quality_report_first_ms` | 245 | 446 | |
+| `quality_report_p95_ms` | 219 | 383 | 1,000 ms |
+| `policy_pack_evaluation_p95_ms` | 212 | 353 | 2,000 ms |
+| `orchestration_state_p95_ms` | 178 | 264 | 2,000 ms |
 
 
 ## 5. Budgets de comportement non temporels
