@@ -26,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Ten classes of {@code morpheus-application}, 1 212 lines, were named by no other production source. Their own
  * tests built them, so they sat in the coverage denominator and passed every gate, and a page of the developer
- * documentation presented one of them as applied. {@code UnreferencedPublicMethodArchitectureTest} judges methods and
- * counts a call from a test as a reference, so it could not see a type that only tests construct.</p>
+ * documentation presented one of them as applied. {@code UnreferencedPublicMethodArchitectureTest} judges the name
+ * of a method, never a type: a record or a constant holder nothing constructs declares no method it would report.</p>
  *
  * <p>This is a scan of names over the sources, like that gate and for the same reason: the architecture module imports
  * the compiled main classes of the other modules but not their tests, and a rule on the bytecode would not see a

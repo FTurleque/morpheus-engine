@@ -23,7 +23,7 @@ teste : elle est sûre tant qu'une garde tient, et à une garde relâchée de ne
 |---|---|---|---|
 | R1 | A source scan SHALL never follow symbolic links, and no parameter SHALL offer to | aucun réglage de parcours de liens dans `SourceScanPolicy` ; le scanneur refuse sans condition une racine, un répertoire ou un fichier symboliques | `[EXIGENCE]` |
 | R2 | An MCP peer SHALL be launched from the verified copy of its JAR or not at all | les passerelles lancent la copie vérifiée et ne portent aucun chemin qui nomme le JAR d'origine | `[EXIGENCE]` |
-| R3 | A public method of a product module SHALL be referenced or excused by name | toute méthode publique d'un module du produit est appelée par une classe de production, redéfinit un supertype, ou figure sur une liste avec sa raison ; un appel écrit dans un test ne compte pas ; le SDK publié est hors règle ; sinon le build échoue | `[EXIGENCE]` |
+| R3 | A public method of a product module SHALL be referenced or excused by name | toute méthode publique d'un module du produit est appelée par une classe de production, redéfinit un supertype, ou figure sur une liste avec sa raison ; un appel écrit dans un test ne compte pas ; le SPI du SDK est hors règle, l'hôte de plugins est jugé ; sinon le build échoue | `[EXIGENCE]` |
 | R4 | A public type of a product module SHALL have a production caller or a written reason | tout type public de premier rang d'un module du produit est nommé par une autre source principale, déclaré par un fichier de service d'un module de production, ou listé avec sa raison ; les tests ne comptent pas ; l'outillage de vérification et le SPI du SDK sont hors règle, l'hôte de plugins est jugé | `[EXIGENCE]` |
 
 ## Comportement détaillé
