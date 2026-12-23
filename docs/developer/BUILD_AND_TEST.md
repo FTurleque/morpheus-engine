@@ -192,7 +192,10 @@ Les suppressions versionnées dans `config/dependency-check-suppressions.xml` re
 deux associations CPE erronées sur des modules internes : `io.github.fturleque:morpheus-store-sqlite`
 n'est pas SQLite, `io.github.fturleque:morpheus-cli` n'est pas GitHub CLI. Le vrai driver
 `org.xerial:sqlite-jdbc` et toutes les dépendances tierces restent analysés. Le scan produit échoue
-si une de ces règles devient inutilisée, afin d'empêcher une suppression obsolète ou trop large.
+si une règle ne sert plus (`failBuildOnUnusedSuppressionRule`), afin d'empêcher une suppression obsolète ou trop large.
+Seule la règle de `morpheus-store-sqlite` en est exemptée, par `base="true"` : une base de vulnérabilités reconstruite de
+zéro ne fait pas cette association, donc la règle peut ne rien retirer sans être obsolète.
+`DependencyCheckSuppressionContractTest` tient la liste exacte des exemptions.
 
 L'indice versionné dans `config/dependency-check-hints.xml`, chargé par les deux profils, fait l'inverse : il ajoute
 une association que la base peut perdre. `sqlite-jdbc` embarque le moteur SQLite natif, et une base reconstruite de zéro
