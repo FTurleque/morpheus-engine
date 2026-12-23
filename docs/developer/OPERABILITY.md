@@ -357,6 +357,12 @@ PRAGMA busy_timeout = 5000
 
 Les tests peuvent utiliser une durée plus courte pour prouver la borne sans ralentir le reactor.
 
+Ce délai borne la transaction d'une autre connexion, pas la préparation d'une base : créer son journal et appliquer ses
+migrations peut durer plus longtemps sur un disque lent. Dans un même processus, `SqliteInitializationGate` ordonne
+donc les ouvertures : une seule connexion prépare la base, les autres attendent leur tour soixante secondes au plus
+(`DEFAULT_WAIT`), et celles qui trouvent le schéma à jour se vérifient ensemble. Un tour qui n'arrive pas est refusé et
+classé `DATABASE_LOCKED`. Entre deux processus, seul `busy_timeout` s'applique.
+
 ## Preuve
 
 La preuve autoritative est enregistrée dans :

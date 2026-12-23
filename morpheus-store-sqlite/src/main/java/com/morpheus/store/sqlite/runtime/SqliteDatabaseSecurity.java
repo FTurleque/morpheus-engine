@@ -59,8 +59,12 @@ final class SqliteDatabaseSecurity {
         try {
             connection = DriverManager.getConnection("jdbc:sqlite:" + absolutePath);
             hardener.hardenFile(absolutePath);
-            configureSecureDefaults(connection, busyTimeoutMillis);
-            ensureAndHardenPersistentJournal(connection, absolutePath, hardener);
+            SqliteInitializationGate gate = SqliteDatabaseLease.initializationGate(absolutePath);
+            try (SqliteInitializationGate.Turn verifying = gate.toVerify()) {
+                configureSecureDefaults(connection, busyTimeoutMillis);
+            }
+            createPersistentJournalIfAbsent(connection, sidecar(absolutePath, "-journal"), gate);
+            verifyAndHardenPersistentJournal(absolutePath, hardener);
             return SqliteDatabaseLease.guard(connection, lease, contention);
         } catch (SQLException | RuntimeException | Error failure) {
             contention.connectionOpenFailed(failure);
@@ -148,17 +152,25 @@ final class SqliteDatabaseSecurity {
         }
     }
 
-    private static void ensureAndHardenPersistentJournal(
-            Connection connection,
-            Path databasePath,
-            LocalWritePermissionHardener hardener) throws SQLException {
-        Path journal = sidecar(databasePath, "-journal");
-        if (!Files.isRegularFile(journal, LinkOption.NOFOLLOW_LINKS)) {
+    private static void createPersistentJournalIfAbsent(
+            Connection connection, Path journal, SqliteInitializationGate gate) throws SQLException {
+        if (Files.isRegularFile(journal, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        try (SqliteInitializationGate.Turn preparing = gate.toPrepare()) {
+            if (Files.isRegularFile(journal, LinkOption.NOFOLLOW_LINKS)) {
+                return;
+            }
             try (Statement statement = connection.createStatement()) {
                 statement.execute("CREATE TABLE IF NOT EXISTS morpheus_local_security_probe(id INTEGER PRIMARY KEY)");
                 statement.execute("DROP TABLE IF EXISTS morpheus_local_security_probe");
             }
         }
+    }
+
+    private static void verifyAndHardenPersistentJournal(
+            Path databasePath, LocalWritePermissionHardener hardener) throws SQLException {
+        Path journal = sidecar(databasePath, "-journal");
         if (!Files.isRegularFile(journal, LinkOption.NOFOLLOW_LINKS)) {
             throw new SQLException("SQLite persistent journal was not created as a regular file");
         }

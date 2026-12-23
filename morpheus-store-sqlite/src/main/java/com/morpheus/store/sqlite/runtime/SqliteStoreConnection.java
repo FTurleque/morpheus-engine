@@ -72,16 +72,36 @@ public final class SqliteStoreConnection {
         try (StartupOwnership owned = new StartupOwnership()) {
             Connection connection = owned.keep(opening.open(), SqliteStoreConnection::release);
             prepare.apply(connection);
-            if (!SqliteConnectionScope.schemaReadyIfActive()) {
-                new SqlitePreMigrationCopy().keepIfTheSchemaWillAdvance(connection, databasePath);
-            }
-            new SqliteSchemaManager().migrate(connection);
+            bringSchemaUpToDate(connection, databasePath);
             owned.transferred();
             return connection;
         } catch (KnowledgeStoreException failure) {
             throw failure;
         } catch (SQLException | RuntimeException failure) {
             throw new KnowledgeStoreException(initializationFailureMessage, failure);
+        }
+    }
+
+    /**
+     * Verifies the schema beside the other connections of this process when it is already the supported one, and
+     * otherwise takes its turn alone. A connection that waited for that turn finds the schema another one migrated,
+     * which is why the version is read again under it.
+     */
+    private static void bringSchemaUpToDate(Connection connection, Path databasePath) throws SQLException {
+        if (SqliteConnectionScope.schemaReadyIfActive()) {
+            return;
+        }
+        SqliteSchemaManager schema = new SqliteSchemaManager();
+        SqliteInitializationGate gate = SqliteDatabaseLease.initializationGate(databasePath);
+        try (SqliteInitializationGate.Turn verifying = gate.toVerify()) {
+            if (SqlitePreMigrationCopy.recordedVersion(connection) == SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION) {
+                schema.migrate(connection);
+                return;
+            }
+        }
+        try (SqliteInitializationGate.Turn preparing = gate.toPrepare()) {
+            new SqlitePreMigrationCopy().keepIfTheSchemaWillAdvance(connection, databasePath);
+            schema.migrate(connection);
         }
     }
 

@@ -116,6 +116,21 @@ final class SqliteDatabaseLease {
         }
     }
 
+    /**
+     * The gate of a database this process holds open. It lives as long as the shared lease does: a connection takes
+     * its lease before it reads the database, so every connection that may have to prepare it meets the same gate.
+     */
+    static SqliteInitializationGate initializationGate(Path databasePath) {
+        Path database = normalize(databasePath);
+        synchronized (MONITOR) {
+            SharedState state = SHARED.get(database);
+            if (state == null) {
+                throw new IllegalStateException("SQLite database is prepared only under its shared lease");
+            }
+            return state.gate;
+        }
+    }
+
     static Connection guard(Connection connection, Lease lease) {
         return guard(connection, lease, SqliteContentionMetrics.processDefault());
     }
@@ -400,6 +415,7 @@ final class SqliteDatabaseLease {
     private static final class SharedState {
         private final FileChannel channel;
         private final FileLock lock;
+        private final SqliteInitializationGate gate = new SqliteInitializationGate();
         private int references = 1;
 
         private SharedState(FileChannel channel, FileLock lock) {
