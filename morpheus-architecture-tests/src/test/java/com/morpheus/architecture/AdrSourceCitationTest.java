@@ -266,7 +266,8 @@ class AdrSourceCitationTest {
         }
 
         private static boolean declares(String code, String member) {
-            Matcher declaration = Pattern.compile("(\\b\\w++|[>\\]])\\s++" + Pattern.quote(member) + "\\s*+(?:[(=;<{]|extends\\b|implements\\b)")
+            Matcher declaration = Pattern.compile("(\\b\\w++|[>\\]])\\s++" + Pattern.quote(member)
+                    + "\\s*+(?:[(=;<{]|extends\\b|implements\\b)")
                     .matcher(code);
             while (declaration.find()) {
                 if (!NOT_A_TYPE.contains(declaration.group(1))) {
