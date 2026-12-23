@@ -10,7 +10,7 @@ Exigence servie par toutes les tâches : `dead-code-refusal` › A public type o
 
 ## 2. Documentation
 
-- [ ] 2.1 Mettre à jour `docs/developer/specifications/dead-code-refusal.md` : R4, comportement, écart, traçabilité — vérification : `RepositoryDocumentationCoherenceTest` vert, page relue
+- [x] 2.1 Mettre à jour `docs/developer/specifications/dead-code-refusal.md` : R4, comportement, écart, traçabilité — vérification : `RepositoryDocumentationCoherenceTest` vert, page relue
 
 ## 3. Vérification d'ensemble
 

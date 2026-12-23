@@ -13,7 +13,7 @@ Exigence servie par toutes les tâches : `openspec-provider-reading` › A requi
 
 ## 3. Documentation
 
-- [ ] 3.1 Mettre à jour `docs/developer/specifications/openspec-provider-reading.md` : exigence, comportement, traçabilité — vérification : `RepositoryDocumentationCoherenceTest` vert, page relue
+- [x] 3.1 Mettre à jour `docs/developer/specifications/openspec-provider-reading.md` : exigence, comportement, traçabilité — vérification : `RepositoryDocumentationCoherenceTest` vert, page relue
 
 ## 4. Vérification d'ensemble
 
