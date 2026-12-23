@@ -1,7 +1,6 @@
 package com.morpheus.application.quality;
 
 import com.morpheus.application.store.KnowledgeStoreException;
-import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
@@ -62,12 +61,17 @@ public final class TaskQualityService {
         SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
+        return assess(
+                snapshot,
+                content,
+                PublishedSnapshotReadings.identitiesOf(requirementStore.listCurrentRequirementVersions(snapshot.id())));
+    }
 
-        Set<DomainIdentity> currentRequirementIdentities = requirementStore.listCurrentRequirementVersions(snapshot.id()).stream()
-                .map(RequirementVersionRecord::entityVersion)
-                .map(version -> version.content().id().value())
-                .collect(java.util.stream.Collectors.toUnmodifiableSet());
-
+    /** Assesses a published snapshot whose content and current requirements the caller has already read. */
+    TaskRequirementCoverage assess(
+            KnowledgeSnapshotMetadata snapshot,
+            SnapshotBusinessContent content,
+            Set<DomainIdentity> currentRequirementIdentities) {
         Map<DomainIdentity, Set<DomainIdentity>> affectedByChange =
                 ChangeAffectedRequirements.byChange(traceabilityStore, snapshot.id());
         List<ImplementationTask> tasks = content.tasks().stream().sorted(TASK_ORDER).toList();

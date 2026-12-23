@@ -15,7 +15,7 @@ liens, et ce que le rapport établit pour chaque sujet est ce que les liens du s
 - **Exclus** : le coût d'une lecture par extrémité (`traceability-link-read-cost`) ; la mémoïsation du rapport entre
   règles de gouvernance (`AUD-PRF-22`) ; l'évaluation d'un seul changement pour l'orchestration (`AUD-PRF-21`) ; la
   lecture des références externes elles-mêmes (`ExternalReferenceStore.findReference`, une par lien externe trouvé) ;
-  l'écriture en lot et la lecture du contenu métier.
+  l'écriture en lot.
 
 ## Exigences
 
@@ -39,6 +39,10 @@ liens, et ce que le rapport établit pour chaque sujet est ce que les liens du s
   changement par `ChangeAffectedRequirements` ; les liens `DECIDED_BY` d'un changement vers une décision ; les liens
   vers une référence externe, filtrés en mémoire par les racines connues (projet, spécification, scénario, changement,
   contrainte, décision, tâche, exigence courante) : un lien dont la source n'est pas une racine n'est pas compté.
+- **Le contenu et les exigences courantes** `[EXISTANT VÉRIFIÉ]` : le rapport les lit une fois chacun
+  (`DecisionReferenceQualityService.read`, `PublishedSnapshotReadings`) et les remet à ses cinq analyses. Une analyse
+  appelée seule fait ses propres lectures et rend le même résultat (`QualityReportReadCostTest`, `morpheus-application`).
+  Les éléments de chaque changement sont indexés en un passage (`ChangeOwnedContent`).
 - **Un changement seul** `[EXISTANT VÉRIFIÉ]` : `ChangeCompletenessService.assessChange`, que l'état d'orchestration
   appelle pour un seul changement (`AUD-PRF-21`), garde la lecture `outgoing` de ce changement ; seul le rapport complet
   passe par la lecture par ensemble.
@@ -88,7 +92,7 @@ flowchart LR
   borne 1,000 ms) est déclaré par `AUD-PRF-30` dans
   [`M19_PERFORMANCE_BUDGETS.md`](../../project/roadmap/M19_PERFORMANCE_BUDGETS.md), section « Première mesure, code non
   corrigé » : 8 262 ms de p95 sur Windows et 3 385 ms sur la lane Linux avant les sprints 5 et 6. La mesure après
-  correction se lit à la prochaine exécution du gate, pas dans cette page.
+  correction est dans la section « Rapport qualité : borne encore manquée, puis correction » du même document.
 - Pas d'ADR : méthodes de port internes, aucun format persisté (`.claude/rules/adr.md`).
 
 ## Traçabilité

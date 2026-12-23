@@ -54,7 +54,11 @@ public final class AcceptanceQualityService {
         SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
+        return assess(snapshot, content);
+    }
 
+    /** Assesses a published snapshot whose business content the caller has already read. */
+    AcceptanceCoverageAssessment assess(KnowledgeSnapshotMetadata snapshot, SnapshotBusinessContent content) {
         List<AcceptanceCriterion> criteria = content.acceptanceCriteria().stream()
                 .sorted(CRITERION_ORDER)
                 .toList();

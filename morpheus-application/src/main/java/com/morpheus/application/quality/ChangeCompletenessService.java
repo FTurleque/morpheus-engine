@@ -1,7 +1,6 @@
 package com.morpheus.application.quality;
 
 import com.morpheus.application.store.KnowledgeStoreException;
-import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
@@ -103,7 +102,8 @@ public final class ChangeCompletenessService {
                 .findFirst()
                 .map(change -> {
                     Set<DomainIdentity> current = currentRequirementIdentities.get();
-                    return assessChange(snapshot, content, change, affectedBy(snapshot, change, current));
+                    return assessChange(
+                            snapshot, ChangeOwnedContent.of(content), change, affectedBy(snapshot, change, current));
                 });
     }
 
@@ -111,8 +111,15 @@ public final class ChangeCompletenessService {
         SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
+        return assess(snapshot, content, currentRequirementIdentities(snapshot));
+    }
 
-        Set<DomainIdentity> currentRequirementIdentities = currentRequirementIdentities(snapshot);
+    /** Assesses every change of a published snapshot whose content and current requirements the caller has read. */
+    ChangeCompletenessReport assess(
+            KnowledgeSnapshotMetadata snapshot,
+            SnapshotBusinessContent content,
+            Set<DomainIdentity> currentRequirementIdentities) {
+        ChangeOwnedContent owned = ChangeOwnedContent.of(content);
         Map<DomainIdentity, Set<DomainIdentity>> affectedByChange =
                 ChangeAffectedRequirements.byChange(traceabilityStore, snapshot.id());
 
@@ -120,7 +127,7 @@ public final class ChangeCompletenessService {
                 .sorted(CHANGE_ORDER)
                 .map(change -> assessChange(
                         snapshot,
-                        content,
+                        owned,
                         change,
                         affectedByChange.getOrDefault(change.id().value(), Set.of()).stream()
                                 .filter(currentRequirementIdentities::contains)
@@ -131,10 +138,8 @@ public final class ChangeCompletenessService {
 
     public Set<DomainIdentity> currentRequirementIdentities(KnowledgeSnapshotMetadata snapshot) {
         Objects.requireNonNull(snapshot, "snapshot");
-        return requirementStore.listCurrentRequirementVersions(snapshot.id()).stream()
-                .map(RequirementVersionRecord::entityVersion)
-                .map(version -> version.content().id().value())
-                .collect(Collectors.toUnmodifiableSet());
+        return PublishedSnapshotReadings.identitiesOf(
+                requirementStore.listCurrentRequirementVersions(snapshot.id()));
     }
 
     /** The current requirements one change affects, from the links of that change alone. */
@@ -157,7 +162,7 @@ public final class ChangeCompletenessService {
 
     private ChangeCompletenessAssessment assessChange(
             KnowledgeSnapshotMetadata snapshot,
-            SnapshotBusinessContent content,
+            ChangeOwnedContent owned,
             ChangeProposal change,
             Set<DomainIdentity> affectedRequirements) {
         TraceabilityEntityRef changeRef = new TraceabilityEntityRef(
@@ -166,26 +171,16 @@ public final class ChangeCompletenessService {
 
         int currentRequirementCount = affectedRequirements.size();
 
-        List<Constraint> changeConstraints = content.constraints().stream()
-                .filter(item -> item.changeId().equals(change.id()))
-                .sorted(Comparator.comparing(item -> item.id().toString()))
-                .toList();
+        List<Constraint> changeConstraints = owned.constraintsOf(change.id());
         int constraintCount = changeConstraints.size();
-        int designDecisionCount = (int) content.designDecisions().stream()
-                .filter(item -> item.changeId().equals(change.id()))
-                .count();
-        int implementationTaskCount = (int) content.tasks().stream()
-                .filter(item -> item.changeId().equals(change.id()))
-                .count();
-        int acceptanceCriterionCount = (int) content.acceptanceCriteria().stream()
-                .filter(item -> item.changeId().filter(change.id()::equals).isPresent()
-                        || item.requirementId().map(id -> affectedRequirements.contains(id.value())).orElse(false))
-                .count();
+        int designDecisionCount = owned.designDecisionCountOf(change.id());
+        int implementationTaskCount = owned.taskCountOf(change.id());
 
         ChangeLifecycleFactAssessment facts = new ChangeLifecycleFactAssessment(
                 QualityFactValue.of(currentRequirementCount > 0),
                 criticalConstraintsKnown(changeConstraints),
-                acceptanceCriteriaDefined(acceptanceCriterionCount, currentRequirementCount),
+                acceptanceCriteriaDefined(
+                        owned.hasAcceptanceCriterion(change.id(), affectedRequirements), currentRequirementCount),
                 QualityFactValue.UNAVAILABLE,
                 QualityFactValue.of(designDecisionCount > 0),
                 implementationTaskCount > 0 ? QualityFactValue.TRUE : QualityFactValue.UNAVAILABLE,
@@ -214,10 +209,10 @@ public final class ChangeCompletenessService {
                 : QualityFactValue.UNAVAILABLE;
     }
 
-    private static QualityFactValue acceptanceCriteriaDefined(int acceptanceCriterionCount, int currentRequirementCount) {
+    private static QualityFactValue acceptanceCriteriaDefined(boolean criterionPresent, int currentRequirementCount) {
         // Criteria attach to a change or to a requirement. Without any requirement link resolved for the change,
         // the requirement-attached ones cannot be enumerated, so an empty count is not an observation of absence.
-        return acceptanceCriterionCount > 0
+        return criterionPresent
                 ? QualityFactValue.TRUE
                 : currentRequirementCount > 0 ? QualityFactValue.FALSE : QualityFactValue.UNAVAILABLE;
     }

@@ -55,7 +55,14 @@ public final class RequirementQualityService {
     }
 
     private RequirementTraceabilityCoverage assessPublished(KnowledgeSnapshotMetadata snapshot) {
-        List<RequirementVersionRecord> currentRequirements = requirementStore.listCurrentRequirementVersions(snapshot.id()).stream()
+        return assess(snapshot, requirementStore.listCurrentRequirementVersions(snapshot.id()));
+    }
+
+    /** Assesses a published snapshot whose current requirements the caller has already read. */
+    RequirementTraceabilityCoverage assess(
+            KnowledgeSnapshotMetadata snapshot,
+            List<RequirementVersionRecord> snapshotRequirements) {
+        List<RequirementVersionRecord> currentRequirements = snapshotRequirements.stream()
                 .sorted(REQUIREMENT_ORDER)
                 .toList();
 

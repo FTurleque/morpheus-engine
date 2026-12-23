@@ -211,6 +211,31 @@ Le gate des trois premières lignes mesure les trois opérations avant d'en juge
 manquée : son échec nomme l'état d'orchestration (12,628 ms contre 2,000 ms). Tant que la correction de la gouvernance
 n'est pas livrée, ce gate prend environ vingt-sept minutes à lui seul.
 
+##### Rapport qualité : borne encore manquée, puis correction (23 décembre 2026)
+
+Après les corrections des sprints 5 et 6, la lane nocturne manque encore cette seule borne : 1,169 ms (run
+`50965546856`, `a8b7530b`, échec sous Linux et Windows) et 1,360 ms (run `51240180040`, `b2f32d14`, échec sous Windows
+seulement). La borne, la fixture et le protocole ne changent pas.
+
+La cause est dans le code, pas dans la mesure. L'échantillonnage JFR du gate (124 échantillons du rapport) place 48 % du
+temps dans la lecture du contenu du snapshot et 15 % dans celle des exigences courantes : chacune était faite quatre
+fois par rapport, une fois par analyse. Environ 16 % allaient à la complétude des changements, qui parcourait toutes les
+contraintes, décisions, tâches et critères du snapshot pour chaque changement. Le rapport lit maintenant le contenu et
+les exigences une fois, et les éléments d'un changement sont indexés en un passage.
+
+Même machine (Windows 10, 16 processeurs logiques, JDK 21.0.12, tas de 768 MiB), même gate lancé seul, JFR actif :
+
+| Métrique | Avant | Après (deux exécutions) | Borne |
+|---|---|---|---|
+| `quality_report_first_ms` | 2221 | 624 ; 505 | |
+| `quality_report_p95_ms` | 1259 | 533 ; 523 | 1,000 ms |
+| `policy_pack_evaluation_p95_ms` | 1302 | 445 ; 586 | 2,000 ms |
+| `orchestration_state_p95_ms` | 389 | 398 ; 349 | 2,000 ms |
+
+La preuve déterministe de la suite ordinaire est `QualityReportReadCostTest` (`morpheus-application`) : quatre lectures
+du contenu et quatre des exigences avant, une et une après. La mesure Linux après correction reste à produire par la
+lane nocturne.
+
 
 ## 5. Budgets de comportement non temporels
 

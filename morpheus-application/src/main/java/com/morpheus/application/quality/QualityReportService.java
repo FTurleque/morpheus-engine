@@ -1,8 +1,10 @@
 package com.morpheus.application.quality;
 
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.diagnostic.DiagnosticSeverity;
+import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -13,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /** Aggregates validated M6 snapshot analyses without reimplementing their rules. */
 public final class QualityReportService {
@@ -62,12 +65,15 @@ public final class QualityReportService {
     }
 
     private QualityReport assessPublished(KnowledgeSnapshotMetadata snapshot) {
-        KnowledgeSnapshotId snapshotId = snapshot.id();
-        RequirementTraceabilityCoverage requirements = requirementQuality.assessSnapshot(snapshotId);
-        TaskRequirementCoverage tasks = taskQuality.assessSnapshot(snapshotId);
-        AcceptanceCoverageAssessment acceptance = acceptanceQuality.assessSnapshot(snapshotId);
-        ChangeCompletenessReport changes = changeCompleteness.assessSnapshot(snapshotId);
-        DecisionReferenceQualityReport decisionsAndReferences = decisionReferenceQuality.assessSnapshot(snapshotId);
+        PublishedSnapshotReadings readings = decisionReferenceQuality.read(snapshot);
+        SnapshotBusinessContent content = readings.content();
+        Set<DomainIdentity> currentRequirements = readings.currentRequirementIdentities();
+        RequirementTraceabilityCoverage requirements =
+                requirementQuality.assess(snapshot, readings.currentRequirements());
+        TaskRequirementCoverage tasks = taskQuality.assess(snapshot, content, currentRequirements);
+        AcceptanceCoverageAssessment acceptance = acceptanceQuality.assess(snapshot, content);
+        ChangeCompletenessReport changes = changeCompleteness.assess(snapshot, content, currentRequirements);
+        DecisionReferenceQualityReport decisionsAndReferences = decisionReferenceQuality.assess(readings);
 
         List<QualityFinding> findings = QualityReport.expectedFindings(
                 requirements,
