@@ -108,8 +108,8 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- The MCP SDK is built on reactor-core 3.7.x and is qualified by the real-process transport tests on the
-                 Reactor 2025.0.x/3.8.x line, which still receives open-source fixes.
+            <!-- The MCP SDK declares reactor-core 3.9.x; this import overrides it. The real-process transport tests
+                 qualify the SDK on the Reactor 2025.0.x/3.8.x line, which still receives open-source fixes.
                  Keep the transport on that compatible train. -->
             <dependency>
                 <groupId>io.projectreactor</groupId>

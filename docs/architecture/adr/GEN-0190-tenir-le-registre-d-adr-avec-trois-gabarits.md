@@ -111,6 +111,8 @@ correction des liens.
   reclassés, remplaçant existant.
 - `AdrBriefingBudgetTest` : `Decision` et `Do's and Don'ts` non vides, 2 000 caractères au plus chacune.
 - `OpenSpecDecisionRecordCitationTest` : un document OpenSpec vivant ne cite un ADR archivé que marqué « (archivé) ».
+- `AdrSourceCitationTest` : un fichier ou un test qu'un ADR du registre cite entre accents graves existe dans le dépôt,
+  hors chemins de `docs/project/` et mentions nommées avec leur raison.
 - Règle Archgate `GEN-0190-tenir-le-registre-d-adr-avec-trois-gabarits.rules.ts`, lancée par `archgate check` :
   `adr-id-matches-file-name`, `adr-heading-matches-title`, `adr-index-row-names-the-title`,
   `adr-has-template-sections`, `adr-status-opens-decision`, `adr-has-no-amendment-section`,
