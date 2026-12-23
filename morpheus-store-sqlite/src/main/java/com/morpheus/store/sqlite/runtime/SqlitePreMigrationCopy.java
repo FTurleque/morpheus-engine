@@ -87,7 +87,8 @@ final class SqlitePreMigrationCopy {
         }
     }
 
-    private static int recordedVersion(Connection connection) {
+    /** The schema version the database records, 0 when it has no ledger yet. */
+    static int recordedVersion(Connection connection) {
         try (Statement statement = connection.createStatement()) {
             try (ResultSet ledger = statement.executeQuery(
                     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'")) {

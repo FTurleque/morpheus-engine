@@ -9,7 +9,7 @@ import java.util.Optional;
 
 /** Stable SQLite failure classification independent of localized high-level exception text. */
 public final class SqliteFailureClassifier {
-    private static final int SQLITE_BUSY = 5;
+    static final int SQLITE_BUSY = 5;
     private static final int SQLITE_LOCKED = 6;
 
     public Optional<OperationalEventCode> classify(Throwable failure) {
