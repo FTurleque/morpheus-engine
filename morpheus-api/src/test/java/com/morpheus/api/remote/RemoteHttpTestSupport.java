@@ -1,10 +1,12 @@
 package com.morpheus.api.remote;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,17 +14,24 @@ import java.security.KeyStore;
 import java.security.cert.Certificate;
 import java.time.Duration;
 import java.util.Locale;
+import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLEngineResult.HandshakeStatus;
+import javax.net.ssl.SSLParameters;
 import javax.net.ssl.TrustManagerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /** Ephemeral TLS material and a bearer-aware client, shared by the remote HTTPS facade tests. */
 final class RemoteHttpTestSupport {
     static final String KEYSTORE_PASSWORD = "changeit";
     private static final String CERTIFICATE_ALIAS = "morpheus-test";
     static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
+    /** A handshake of two engines settles within a few dozen steps; the bound turns a stuck one into a failure. */
+    private static final int MAX_HANDSHAKE_STEPS = 1_000;
 
     private RemoteHttpTestSupport() {
     }
@@ -72,11 +81,10 @@ final class RemoteHttpTestSupport {
      * trust-anything pattern out of a shared helper, where it would be copied into the next test that needs a
      * client.</p>
      *
-     * <p>The connect timeout is the request's own budget. The JDK client stops its connect timer only once the TLS
-     * handshake is over, and the first handshake of a test JVM is cold: under the module's parallel test classes it
-     * has taken more than five seconds on a four-processor Windows runner, while every later one takes milliseconds
-     * ({@code TrustedClientHandshakeBudgetTest}). What these tests prove is what the facade answers, not how fast a
-     * cold JVM negotiates TLS; a facade that never completes the handshake still fails at the request budget.</p>
+     * <p>The connect timeout is the request's own budget: the JDK client stops its connect timer only once the TLS
+     * handshake is over ({@code TrustedClientHandshakeBudgetTest}). What these tests prove is what the facade
+     * answers, not how fast a JVM loads its TLS classes: {@link #trustedContext} has loaded them before the first
+     * request starts its timer. A facade that never completes the handshake still fails at the request budget.</p>
      */
     static HttpClient trustedClient(Path keyStore) throws Exception {
         return HttpClient.newBuilder()
@@ -85,12 +93,17 @@ final class RemoteHttpTestSupport {
                 .build();
     }
 
-    /** The same pinned trust, for tests that need a raw {@code SSLSocket} rather than an {@code HttpClient}. */
+    /**
+     * The same pinned trust, for tests that need a raw {@code SSLSocket} rather than an {@code HttpClient}.
+     *
+     * <p>The context has already negotiated one handshake in memory when it is returned. The first handshake of a JVM
+     * loads some five hundred JDK classes, and the module's parallel SQLite tests keep the system disk of a Windows
+     * runner so busy that one read waits 50 to 100 milliseconds: the threads of that handshake use next to no processor
+     * time and wait for the disk, for more than thirty seconds in the worst runs. That wait belongs to no request, so
+     * it happens here, where nothing times it. Once the classes are loaded a handshake takes milliseconds.</p>
+     */
     static SSLContext trustedContext(Path keyStore) throws Exception {
-        KeyStore server = KeyStore.getInstance("PKCS12");
-        try (InputStream input = Files.newInputStream(keyStore)) {
-            server.load(input, KEYSTORE_PASSWORD.toCharArray());
-        }
+        KeyStore server = loadKeyStore(keyStore);
         Certificate certificate = server.getCertificate(CERTIFICATE_ALIAS);
         assertNotNull(certificate, "the generated test keystore must expose its certificate");
 
@@ -104,6 +117,68 @@ final class RemoteHttpTestSupport {
 
         SSLContext context = SSLContext.getInstance("TLS");
         context.init(null, trustManagers.getTrustManagers(), null);
+        negotiateInMemory(serverContext(keyStore), context);
         return context;
+    }
+
+    /** The context of a server that presents the certificate {@link #trustedContext} trusts. */
+    static SSLContext serverContext(Path keyStore) throws Exception {
+        KeyStore server = loadKeyStore(keyStore);
+        KeyManagerFactory keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        keyManagers.init(server, KEYSTORE_PASSWORD.toCharArray());
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(keyManagers.getKeyManagers(), null, null);
+        return context;
+    }
+
+    private static KeyStore loadKeyStore(Path keyStore) throws Exception {
+        KeyStore loaded = KeyStore.getInstance("PKCS12");
+        try (InputStream input = Files.newInputStream(keyStore)) {
+            loaded.load(input, KEYSTORE_PASSWORD.toCharArray());
+        }
+        return loaded;
+    }
+
+    private static void negotiateInMemory(SSLContext serverContext, SSLContext clientContext) throws IOException {
+        SSLEngine server = serverContext.createSSLEngine();
+        server.setUseClientMode(false);
+        SSLEngine client = clientContext.createSSLEngine("127.0.0.1", 443);
+        client.setUseClientMode(true);
+        SSLParameters parameters = client.getSSLParameters();
+        parameters.setEndpointIdentificationAlgorithm("HTTPS");
+        parameters.setApplicationProtocols(new String[] {"h2", "http/1.1"});
+        client.setSSLParameters(parameters);
+
+        ByteBuffer toServer = ByteBuffer.allocate(2 * client.getSession().getPacketBufferSize());
+        ByteBuffer toClient = ByteBuffer.allocate(2 * server.getSession().getPacketBufferSize());
+        client.beginHandshake();
+        server.beginHandshake();
+        for (int step = 0; step < MAX_HANDSHAKE_STEPS; step++) {
+            advance(client, toClient, toServer);
+            advance(server, toServer, toClient);
+            if (client.getHandshakeStatus() == HandshakeStatus.NOT_HANDSHAKING
+                    && server.getHandshakeStatus() == HandshakeStatus.NOT_HANDSHAKING) {
+                return;
+            }
+        }
+        fail("the in-memory handshake did not end: client " + client.getHandshakeStatus()
+                + ", server " + server.getHandshakeStatus());
+    }
+
+    private static void advance(SSLEngine engine, ByteBuffer received, ByteBuffer sent) throws IOException {
+        switch (engine.getHandshakeStatus()) {
+            case NEED_TASK -> {
+                for (Runnable task = engine.getDelegatedTask(); task != null; task = engine.getDelegatedTask()) {
+                    task.run();
+                }
+            }
+            case NEED_WRAP -> engine.wrap(ByteBuffer.allocate(0), sent);
+            case NEED_UNWRAP -> {
+                received.flip();
+                engine.unwrap(received, ByteBuffer.allocate(engine.getSession().getApplicationBufferSize()));
+                received.compact();
+            }
+            default -> { }
+        }
     }
 }

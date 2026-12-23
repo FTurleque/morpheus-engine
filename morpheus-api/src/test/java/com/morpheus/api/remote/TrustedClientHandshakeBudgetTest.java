@@ -12,13 +12,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.KeyStore;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
-import javax.net.ssl.KeyManagerFactory;
-import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
 
@@ -33,14 +29,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>The JDK client keeps its connect timer running until the TLS handshake is over, not only until the TCP
  * connection is accepted: a handshake the server starts late is reported as {@code HTTP connect timed out} although
- * the socket connected at once. The first handshake in a test JVM loads and compiles the TLS classes on both ends
- * while the other test classes of the module run beside it: on a loaded four-processor Windows runner it has run
- * past five seconds, where every later handshake takes milliseconds. This test
- * reproduces it without the load: the server accepts the connection and starts its handshake only after
- * {@link #HANDSHAKE_DELAY}.</p>
+ * the socket connected at once. Here the server accepts the connection and starts its handshake only after
+ * {@link #HANDSHAKE_DELAY}. That delay is the only slow part of the exchange: the TLS classes of both ends are loaded by
+ * {@link RemoteHttpTestSupport#trustedContext} before the request, because loading them from the busy disk of a
+ * Windows runner has taken longer than the whole budget.</p>
  */
 class TrustedClientHandshakeBudgetTest {
-    /** Longer than the five seconds the first handshake of a test JVM exceeded on a loaded Windows runner. */
+    /** Longer than the five seconds the other HTTP clients of the module give a connection. */
     private static final Duration HANDSHAKE_DELAY = Duration.ofSeconds(6);
     private static final String BODY = "late";
 
@@ -52,7 +47,8 @@ class TrustedClientHandshakeBudgetTest {
         Path keyStore = RemoteHttpTestSupport.createKeyStore(temporaryDirectory.resolve("remote.p12"));
         AtomicReference<Throwable> serverFailure = new AtomicReference<>();
 
-        try (SSLServerSocket listener = (SSLServerSocket) serverContext(keyStore).getServerSocketFactory()
+        try (SSLServerSocket listener = (SSLServerSocket) RemoteHttpTestSupport.serverContext(keyStore)
+                .getServerSocketFactory()
                 .createServerSocket(0, 1, InetAddress.getLoopbackAddress());
              HttpClient client = RemoteHttpTestSupport.trustedClient(keyStore)) {
             Thread server = Thread.ofPlatform().daemon().start(() -> answerLate(listener, serverFailure));
@@ -104,17 +100,5 @@ class TrustedClientHandshakeBudgetTest {
             }
             head.write(next);
         }
-    }
-
-    private static SSLContext serverContext(Path keyStore) throws Exception {
-        KeyStore server = KeyStore.getInstance("PKCS12");
-        try (InputStream input = Files.newInputStream(keyStore)) {
-            server.load(input, RemoteHttpTestSupport.KEYSTORE_PASSWORD.toCharArray());
-        }
-        KeyManagerFactory keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-        keyManagers.init(server, RemoteHttpTestSupport.KEYSTORE_PASSWORD.toCharArray());
-        SSLContext context = SSLContext.getInstance("TLS");
-        context.init(keyManagers.getKeyManagers(), null, null);
-        return context;
     }
 }
