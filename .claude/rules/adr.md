@@ -86,6 +86,11 @@ de 2 000 caractères au plus, mesurées quelles que soient les fins de ligne. `a
 (`briefingWarnings`) sans échouer, mais ne voit aucun titre de section sur un arbre extrait en CRLF : sous Windows, il
 n'est pas une preuve.
 
+Tenu par `AdrSourceCitationTest` : chaque chemin (deux segments au moins, abrégé ou non) et chaque test (`…Test`, `…Gate`,
+`…IT`, avec le membre qui le suit) cité en span de code par un ADR du registre existe dans le dépôt. Un chemin sous
+`docs/project/` n'est pas jugé. Une mention légitime qui ne désigne aucune source a sa ligne et sa raison dans
+`MENTIONS`, liste exacte ; une citation périmée se corrige dans l'ADR, sans toucher à sa décision.
+
 Tenus par la règle Archgate d'ADR-0190 (`archgate check`, hors CI) : fichier `{PRÉFIXE}-{NNNN}-{slug}.md` avec un
 en-tête YAML en ligne 1 et un `id` égal, préfixe conforme au domaine, titre `#` égal au `title` et à la ligne d'index,
 exactement les six sections du plan commun dans l'ordre, statut daté en tête de `Decision`, aucune section d'amendement, `.archgate/adrs/` réduit à `.gitkeep`.
