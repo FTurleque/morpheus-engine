@@ -23,6 +23,14 @@ function Assert-NativeSuccess([string]$Label) {
     if ($LASTEXITCODE -ne 0) { throw "$Label failed with exit code $LASTEXITCODE" }
 }
 
+function Resolve-BaseRef([string]$Requested) {
+    & git rev-parse --verify --quiet "$Requested^{commit}" *> $null
+    if ($LASTEXITCODE -eq 0) { return $Requested }
+    & git rev-parse --verify --quiet 'main^{commit}' *> $null
+    if ($LASTEXITCODE -eq 0) { return 'main' }
+    throw "R3 base ref not found: $Requested (fallback main also missing)"
+}
+
 function Assert-ReactorVersion([string]$ExpectedVersion) {
     # The root POM plus one per declared module. A literal here counted the reactor of the release that wrote this
     # check; the POMs present are those Git lists, never a walk over the tree, which counted every copy of the repository.
@@ -56,6 +64,8 @@ if ($initialTracked.Count -ne 0) {
     throw "R3 exact-head gate requires no tracked workspace delta before validation:`n$($initialTracked -join "`n")"
 }
 
+$BaseRef = Resolve-BaseRef $BaseRef
+Write-Host "R3 diff base: $BaseRef"
 & git diff --check "$BaseRef...HEAD"
 Assert-NativeSuccess 'R3 git diff check'
 

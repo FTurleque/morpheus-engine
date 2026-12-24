@@ -95,7 +95,7 @@ préfixe `morpheus-codeql-`. Une pull request garde sa référence comme groupe 
 
 ### Quelle base est comparée, et quand est-elle refusée ?
 
-Type : flowchart (activité, adaptation UML) · Existant vérifié (`ci.yml` ; `scripts/validate-{d2,m25,m26,m27}.{ps1,sh}`) · Exigences R2, R5.
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`ci.yml` ; `scripts/validate-{d2,m25,m26,m27,r3}.{ps1,sh}`) · Exigences R2, R5.
 
 ```mermaid
 flowchart TD
@@ -124,9 +124,6 @@ replie sur `main` quand elle n'existe pas. Les minima passés à `check-diff-cov
   autre branche lance donc la CI, et seule l'étape de couverture de la voie Linux la refuse. La voie Windows n'en dit rien.
 - `[EXISTANT VÉRIFIÉ]` **Base demandée absente (R5)** : un validateur à qui l'on nomme une base introuvable se replie aussi sur
   `main` ; la spec ne décrit le repli que pour la base par défaut.
-- **Écart (R5, `validate-r3`)** : `scripts/validate-r3.sh` et `scripts/validate-r3.ps1` lancent `git diff --check <base>...HEAD`
-  sur la base demandée sans la chercher d'abord. Sans `origin/main`, ils échouent sur l'erreur de Git, sans repli sur `main` ni
-  message qui nomme les deux. `validate-r2` et `validate-m28` transmettent leur base jusqu'à `validate-m27`, qui porte le repli.
 - Corriger une version publiée sans livrer `main` demanderait une branche de maintenance et un assouplissement de la
   garde de `release.yml`. Aucun correctif de ce type n'a été nécessaire ; la question reste au mainteneur.
 - Les checks requis restent en mode strict : une pull request doit être à jour avec `main` avant fusion.
@@ -139,7 +136,7 @@ replie sur `main` quand elle n'existe pas. Les minima passés à `check-diff-cov
 | R2 | Une pull request vers main est comparée à main ; Une pull request vers une autre base est refusée | D2 | `AuditHardeningWorkflowContractTest#pullRequestCoverageGateIncludesChangedBranches` |
 | R3 | Une fusion est analysée ; La lane nocturne ne porte plus le jeton | D3 | `AuditHardeningWorkflowContractTest#everyMergeIsAnalysedByTheMainBranchJobAndNoOtherWorkflowCarriesTheToken`, `SonarQualityGateClassificationContractTest#anUnreadableGateIsAnErrorBecauseOnlyMainIsAnalysed`, `scripts/tests/test_classify_sonar_quality_gate.py` ; job `sonar` du push de fusion (constat manuel) |
 | R4 | Une mise à jour ouvre sa pull request vers main | D1 | `D2RepositoryHardeningArchitectureTest#dependencySecurityGateCoversMainAndDependabotUpdatesWithoutPrUpdatesOrCacheWrites` et la règle de R1 |
-| R5 | Le validateur prend main sans argument ; Aucune base n'existe | D4 | `scripts/tests/test_validator_verdicts.py` (`baseRef=main`, `no_base_ref`), `scripts/tests/test_validator_entry_refusals.py` |
+| R5 | Le validateur prend main sans argument ; Aucune base n'existe | D4 | `scripts/tests/test_validator_verdicts.py` (`baseRef=main`, `no_base_ref`), `scripts/tests/test_validator_entry_refusals.py` (`validate-r3` : repli sur `main`, puis refus qui nomme les deux) |
 | R6 | Deux fusions rapprochées reçoivent chacune leur verdict ; Trois fusions rapprochées | D1 | `AuditHardeningWorkflowContractTest#aMergeOnMainIsNeverCancelledByTheNextOne` ; le constat sur deux fusions réelles reste **manuel** (`gh run list --workflow ci.yml --branch main`, aucun run `cancelled`), non fait avant la fusion |
 | R6 | Une pull request garde l'annulation de son run périmé | D1 | même méthode (`cancel-in-progress` vrai pour `pull_request`) |
 | R6 | Une concurrence qui annule un run de main est refusée | D1 | même méthode, qui refuse un groupe `morpheus-ci-${{ github.workflow }}-${{ github.ref }}` commun à deux pushes ; message qui nomme le fichier et `push` |

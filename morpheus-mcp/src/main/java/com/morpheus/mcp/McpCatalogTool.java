@@ -34,6 +34,12 @@ final class McpCatalogTool {
         Object answer(MorpheusMcpRuntime runtime, Map<String, Object> arguments);
     }
 
+    /** What one tool answers once its arguments are read, before any runtime exists. */
+    @FunctionalInterface
+    interface Reading {
+        Answer read(Map<String, Object> arguments);
+    }
+
     /** The published definition of {@code name}: its description and its input schema. */
     static McpSchema.Tool definition(String name) {
         MorpheusMcpToolCatalog.ToolDefinition definition = CATALOG.require(name);
@@ -54,6 +60,18 @@ final class McpCatalogTool {
         } catch (IllegalArgumentException | KnowledgeStoreException expected) {
             return McpToolFailure.result(expected);
         }
+    }
+
+    /** One call whose arguments are read, and refused, before the database is opened. */
+    static McpSchema.CallToolResult answerOnceRead(
+            Path databasePath, OperationalRecorder recorder, Map<String, Object> arguments, Reading reading) {
+        Answer answer;
+        try {
+            answer = reading.read(McpArguments.orEmpty(arguments));
+        } catch (IllegalArgumentException refused) {
+            return McpToolFailure.result(refused);
+        }
+        return answer(databasePath, recorder, arguments, answer);
     }
 
     static ProjectSpecificationId projectId(Map<String, Object> arguments) {

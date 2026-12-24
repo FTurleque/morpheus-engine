@@ -36,11 +36,12 @@ public final class MorpheusRequirementQueryApiService {
     public Map<String, Object> requirements(String projectIdValue, String query, PageRequest pageRequest) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         String queryText = query == null ? "" : query.trim();
+        RequirementSearchQuery search = new RequirementSearchQuery(queryText);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             requireProject(runtime, projectId);
             var result = new RequirementQueryService(runtime.snapshots(), runtime.requirements())
-                    .findActive(projectId, new RequirementSearchQuery(queryText), pageRequest)
+                    .findActive(projectId, search, pageRequest)
                     .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
             return PagedEnvelope.following(
                     PayloadMap.of("snapshotId", result.snapshot().id().toString(), "query", queryText),
