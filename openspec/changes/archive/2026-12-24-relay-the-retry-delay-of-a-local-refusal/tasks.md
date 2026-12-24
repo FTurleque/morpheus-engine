@@ -11,5 +11,5 @@
 
 ## 3. Vérification d'ensemble
 
-- [ ] 3.1 Lancer `./mvnw clean verify` — vérification : À COMPLÉTER
-- [ ] 3.2 Lancer `archgate check` — vérification : À COMPLÉTER
+- [x] 3.1 Lancer `./mvnw clean verify` — vérification : par `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable`, vert à `ad8f18bf` le 2026-12-24 sous Windows, 6 002 tests, 22 sautés
+- [x] 3.2 Lancer `archgate check` — vérification : 5 règles, aucune violation
