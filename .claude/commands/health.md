@@ -21,7 +21,7 @@ git diff --stat HEAD~1
 ./mvnw test -pl morpheus-architecture-tests -q 2>&1 | tail -20
 ```
 - Tests ArchUnit passants/échouants
-- Gate du dernier milestone livré (lu dans `.claude/CLAUDE.md`, section Milestones) : PASS ou FAIL
+- Gate du dernier milestone livré (lu dans `AGENTS.md`, section Milestones) : PASS ou FAIL
 
 ### 3. Hygiene des dépendances
 ```bash

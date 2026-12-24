@@ -22,8 +22,8 @@ ou la ligne de code exacte qui impose l'invariant.
 ### 1. Désérialisation JSON
 - Aucun fichier sous `src/main/java/` ne doit contenir `activateDefaultTyping(` ni
   `enableDefaultTyping(` — recherche sur tout le repo, pas seulement le diff
-- `MorpheusHttpServer` doit conserver `MAX_REQUEST_BODY_BYTES = 65_536`,
-  `FAIL_ON_UNKNOWN_PROPERTIES`, `FAIL_ON_TRAILING_TOKENS`
+- `MorpheusHttpServer` doit conserver `MAX_REQUEST_BODY_BYTES = 65_536` ; `MorpheusHttpRequestDecoder`, seul site de
+  `JsonMapper.builder()` de `morpheus-api`, doit conserver `FAIL_ON_UNKNOWN_PROPERTIES` et `FAIL_ON_TRAILING_TOKENS`
 - `morpheus-api/src/test/java/com/morpheus/api/JacksonSecurityRegressionTest.java` doit exister et rester vert
 
 ### 2. Frontière loopback (serveur local)

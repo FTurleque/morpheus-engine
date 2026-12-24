@@ -26,8 +26,9 @@ Avant de modifier quoi que ce soit :
 - Si aucun test n'existe, en écrire un minimal qui échoue de manière déterministe
 - Exécuter : `./mvnw test -pl <module> -Dtest=<TestClass> 2>&1`
 
-**Séparer d'abord « mon changement l'a cassé » de « c'était déjà cassé ».** Remiser
-(`git stash -u`) et relancer sur l'arbre nu : une commande sépare les deux hypothèses, et se
+**Séparer d'abord « mon changement l'a cassé » de « c'était déjà cassé ».** Relancer
+le même test sur l'arbre nu, dans un worktree détaché (`git worktree add --detach .claude/worktrees/<nom> HEAD`, retiré
+ensuite) : la pile de `git stash` est commune à toutes les copies de travail. Cela sépare les deux hypothèses, et se
 tromper de côté oriente toute l'enquête dans le vide. Pour un gate qui parcourt le dépôt, vérifier
 aussi `git worktree list` — un worktree résiduel fait compter deux fois ce qui doit l'être une
 seule, et la CI ne le voit jamais.
@@ -70,7 +71,7 @@ Règles pour le fix :
 
 ```bash
 ./mvnw test -pl <module-affecté> 2>&1
-./mvnw test -pl morpheus-architecture-tests -Dtest=*M<milestone concerné, lu dans .claude/CLAUDE.md>* 2>&1
+./mvnw test -pl morpheus-architecture-tests -Dtest=*M<milestone concerné, lu dans AGENTS.md>* 2>&1
 ./mvnw dependency:analyze -pl <module-affecté> 2>&1
 ```
 

@@ -225,7 +225,7 @@ incohérentes : une contrainte `NOT_APPLICABLE` ne porte pas de politique bloqua
   suite échoue « unless the suite names it as an exception with its reason ». La règle
   [`ConstraintDecisionInTheDomainArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ConstraintDecisionInTheDomainArchitectureTest.java)
   n'a **aucun mécanisme d'exception** (sa Javadoc : « The rule has no exception »), conformément à
-  `.claude/rules/architecture.md`. La spec est plus permissive que le code. `[QUESTION]` Retirer la clause d'exception du
+  `.claude/rules/architecture-application.md`. La spec est plus permissive que le code. `[QUESTION]` Retirer la clause d'exception du
   scénario, ou prévoir le mécanisme ?
 - `[EXISTANT VÉRIFIÉ]` **Étendue de la règle.** Elle interdit la lecture d'une constante des trois énumérations ; elle ne
   voit pas une lecture par accesseur (`constraint.applicability().name()`), que sa Javadoc dit non concernée. Un
@@ -261,6 +261,6 @@ incohérentes : une contrainte `NOT_APPLICABLE` ne porte pas de politique bloqua
 ## Sources
 
 - ADR : `DATA-0082` ([sémantique explicite et politique de blocage](../../architecture/adr/DATA-0082-explicit-constraint-semantics-and-blocking-policy.md)), `BE-0119` ([tri-état](../../architecture/adr/BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md)), `ARCH-0093` ([politique neutre](../../architecture/adr/ARCH-0093-provider-neutral-policy-packs-governance-automation.md)).
-- Règle du dépôt : [`.claude/rules/architecture.md`](../../../.claude/rules/architecture.md), section « Une décision sur une seule valeur du domaine est écrite sur son type ».
+- Règle du dépôt : [`.claude/rules/architecture-application.md`](../../../.claude/rules/architecture-application.md), section « Une décision sur une seule valeur du domaine est écrite sur son type ».
 - Changement archivé : `2026-10-29-decide-constraint-blocking-in-the-domain` (tâches 1.3, 2.1 à 3.3).
 - Page voisine : [`domain-value-decisions.md`](domain-value-decisions.md).

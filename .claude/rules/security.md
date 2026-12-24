@@ -1,3 +1,20 @@
+---
+paths:
+  - "morpheus-api/**"
+  - "morpheus-mcp/**"
+  - "morpheus-mcp-transport/**"
+  - "morpheus-integration-*/**"
+  - "morpheus-provider-sdk/**"
+  - "morpheus-store-sqlite/**"
+  - "morpheus-cli/src/main/**"
+  - ".github/workflows/**"
+  - "distribution/**"
+  - "SECURITY.md"
+  - "**/ExternalJarIntegrity.java"
+  - "**/PeerLaunchSettings*.java"
+  - "**/UpdateDiscoveryService.java"
+---
+
 # Règles — Sécurité (D2 + M22 + M26 + audit 2026-08-26)
 
 Toutes ces invariants sont **assertés textuellement** dans les sources par les tests d'architecture.

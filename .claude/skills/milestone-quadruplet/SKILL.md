@@ -16,7 +16,7 @@ docs/project/validation/VALIDATION_M<N>.md                                      
 ```
 
 Ne jamais deviner le numéro du milestone courant ni du suivant : lire la section Milestones de
-[.claude/CLAUDE.md](../../CLAUDE.md) et lister les répertoires réellement présents sous
+[AGENTS.md](../../../AGENTS.md) et lister les répertoires réellement présents sous
 `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/`. La plage évolue.
 [live-numbers](../live-numbers/SKILL.md) affiche les suites existantes.
 
@@ -55,7 +55,7 @@ donnent l'échelle de rigueur attendue :
 | `application.reasoning..` | idem + **tout `provider..`** + **`application.lifecycle.mutation..`** |
 
 Un **noyau pur** porte en plus des interdits textuels : pas de transport, pas de persistance, pas
-d'exécution de processus. `rules/architecture.md` liste les chaînes exactes par package.
+d'exécution de processus. `rules/architecture-application.md` liste les chaînes exactes par package.
 
 ## Tester
 

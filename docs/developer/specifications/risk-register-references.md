@@ -138,5 +138,5 @@ retirer sa ligne **et** à corriger les workflows dans le même changement.
 
 - Registre : [`docs/architecture/risks/register.md`](../../architecture/risks/register.md), dont l'en-tête dit comment
   l'état d'une entrée se lit.
-- Règle de dépôt : `.claude/rules/architecture.md` (une cible `.yml` ou `.md` s'enforce par le texte).
+- Règle de dépôt : `.claude/rules/architecture-enforcement.md` (une cible `.yml` ou `.md` s'enforce par le texte).
 - Audit : constat `AUD-DEP-26`, [`docs/project/audits/2026-10-09/findings.md`](../../project/audits/2026-10-09/findings.md).

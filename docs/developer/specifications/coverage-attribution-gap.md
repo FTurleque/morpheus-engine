@@ -245,7 +245,7 @@ Archives : `2026-10-30-shrink-the-coverage-a-module-borrows-from-its-neighbours`
 
 ## Sources
 
-- Règles du dépôt : `.claude/rules/testing.md` (« Le crédit emprunté »), `.claude/rules/meta.md`.
+- Règles du dépôt : `.claude/rules/coverage.md` (« Le crédit emprunté »), `.claude/rules/meta.md`.
 - Décision : [`docs/developer/QUALITY_BUDGETS.md`](../QUALITY_BUDGETS.md).
 - Guide développeur : [`BUILD_AND_TEST.md`](../BUILD_AND_TEST.md) (remède : un test dans le module qui porte la ligne).
 - Pages liées : [`coverage-qualification-evidence.md`](coverage-qualification-evidence.md),

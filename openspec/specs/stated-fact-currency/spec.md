@@ -15,9 +15,9 @@ la page, la clé et les deux valeurs ; une clé écrite que le fichier ne décla
 
 #### Scenario: Un cliquet relevé sans la page de règles
 
-- **GIVEN** la table de `.claude/rules/testing.md` qui recopie `testsMinimum`
+- **GIVEN** la table de `.claude/rules/coverage.md` qui recopie `testsMinimum`
 - **WHEN** la clé est relevée dans `config/m21-quality-ratchets.properties` et la page n'est pas modifiée
-- **THEN** la suite d'architecture échoue et nomme `.claude/rules/testing.md`, `testsMinimum` et les deux valeurs
+- **THEN** la suite d'architecture échoue et nomme `.claude/rules/coverage.md`, `testsMinimum` et les deux valeurs
 - **AND** le fichier de cliquets reste la seule source que lisent les validateurs
 
 #### Scenario: Une clé retirée du fichier
@@ -28,7 +28,7 @@ la page, la clé et les deux valeurs ; une clé écrite que le fichier ne décla
 
 #### Scenario: Une mesure datée n'est pas comparée
 
-- **GIVEN** un paragraphe daté de `.claude/rules/testing.md` qui rapporte une requalification passée, sans clé en span
+- **GIVEN** un paragraphe daté de `.claude/rules/coverage.md` qui rapporte une requalification passée, sans clé en span
   de code dans une ligne de table
 - **WHEN** la suite d'architecture s'exécute
 - **THEN** ce paragraphe n'est pas comparé et n'est pas réécrit
@@ -114,9 +114,9 @@ version qui n'a pas la forme d'un énoncé courant est un relevé daté et NE DO
 
 #### Scenario: Un passage de version qui ne touche que le POM
 
-- **GIVEN** `.claude/CLAUDE.md` qui écrit « la baseline **1.2.2** »
+- **GIVEN** `AGENTS.md` qui écrit « la baseline **1.2.2** »
 - **WHEN** la version du POM racine change et la page n'est pas modifiée
-- **THEN** la suite d'architecture échoue et nomme `.claude/CLAUDE.md` et les deux versions
+- **THEN** la suite d'architecture échoue et nomme `AGENTS.md` et les deux versions
 
 #### Scenario: Une release datée n'est pas comparée
 

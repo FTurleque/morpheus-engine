@@ -309,7 +309,7 @@ plus personne n'emploie est refusé aussi.
   (rôle = paquet, sorte d'une liste), [ARCH-0165](../../architecture/adr/ARCH-0165-une-technologie-sortie-du-coeur-entre-dans-un-module-de-transport-qui-tient-sa-propre-table.md)
   (listes confinées des modules de transport), [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md)
   (racines de composition).
-- Règles du dépôt : `.claude/rules/architecture.md`, sections « `morpheus-api` : un rôle, un paquet », « Règle ArchUnit ou
-  assertion textuelle ».
+- Règles du dépôt : `.claude/rules/architecture-api.md`, section « `morpheus-api` : un rôle, un paquet » ;
+  `.claude/rules/architecture-enforcement.md`, section « Règle ArchUnit ou assertion textuelle ».
 - Pages liées : [`http-response-headers.md`](http-response-headers.md), [`adapter-capability-decomposition.md`](adapter-capability-decomposition.md),
   [`module-package-correspondence.md`](module-package-correspondence.md).

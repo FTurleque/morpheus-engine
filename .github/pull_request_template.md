@@ -7,7 +7,7 @@
 <!--
 Pour chaque assertion textuelle ajoutée ou modifiée dans la suite d'architecture (`morpheus-architecture-tests/`),
 une ligne du tableau. Écrire « aucune » si la pull request n'en ajoute ni n'en modifie.
-Critère : `.claude/rules/architecture.md`, section « Règle ArchUnit ou assertion textuelle ».
+Critère : `.claude/rules/architecture-enforcement.md`, section « Règle ArchUnit ou assertion textuelle ».
 - Intention : une phrase qui dit ce qui est refusé, la mention interdite ou la dépendance qu'elle représente.
 - Mécanisme : assertion textuelle, règle sur le bytecode, ou les deux.
 - Violation plantée : pour une règle sur le bytecode, la violation introduite qui l'a fait échouer, puis retirée.

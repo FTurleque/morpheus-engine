@@ -178,7 +178,7 @@ Archives : `2026-10-29-prove-that-an-empty-architecture-rule-fails` (R1 à R3) e
 
 ## Sources
 
-- Règles du dépôt : `.claude/rules/architecture.md` (garde `archRule.failOnEmptyShould` à ne pas désactiver),
+- Règles du dépôt : `.claude/rules/architecture-enforcement.md` (garde `archRule.failOnEmptyShould` à ne pas désactiver),
   `.claude/rules/build.md`.
 - Pages liées : [`enforcement-mechanism-accounting.md`](enforcement-mechanism-accounting.md),
   [`refusal-test-evidence.md`](refusal-test-evidence.md).

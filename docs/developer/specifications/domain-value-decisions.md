@@ -190,7 +190,7 @@ l'appelant sans réécrire l'instantané publié.
   assemblé par le domaine. `[QUESTION]` Le scénario vise-t-il aussi les fabriques ?
 - `[EXISTANT VÉRIFIÉ]` `ExternalReference.transition` reste `public` ; seul l'appel depuis l'extérieur du domaine est
   refusé (règle de bytecode). Aucun écart avec R2.
-- `[EXISTANT VÉRIFIÉ]` Aucune exception dans les deux règles, comme l'annonce `.claude/rules/architecture.md`.
+- `[EXISTANT VÉRIFIÉ]` Aucune exception dans les deux règles, comme l'annonce `.claude/rules/architecture-application.md`.
 - `[EXISTANT VÉRIFIÉ]` Aucun changement archivé n'est dédié à cette capacité dans `openspec/changes/archive/` ; la
   décision est consignée par l'ADR `ARCH-0162` (et, pour la contrainte, `DATA-0082`).
 - Le scénario « A target found once and lost » dit qu'un lien de traçabilité enregistre la référence comme
@@ -210,5 +210,5 @@ l'appelant sans réécrire l'instantané publié.
 ## Sources
 
 - ADR : `ARCH-0162` (décisions dans le domaine, [registre](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md)), `BE-0119` (cycle de vie et tri-état, [ADR](../../architecture/adr/BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md)).
-- Règle du dépôt : [`.claude/rules/architecture.md`](../../../.claude/rules/architecture.md), section « Une décision sur une seule valeur du domaine est écrite sur son type ».
+- Règle du dépôt : [`.claude/rules/architecture-application.md`](../../../.claude/rules/architecture-application.md), section « Une décision sur une seule valeur du domaine est écrite sur son type ».
 - Page voisine : [`constraint-blocking-decision.md`](constraint-blocking-decision.md).

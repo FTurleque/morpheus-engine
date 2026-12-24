@@ -1,3 +1,8 @@
+---
+paths:
+  - ".claude/supervisor.config.json"
+---
+
 # Règles — Revue de code
 
 Complète `code-supervisor` (global), qui porte déjà les seuils génériques, la sécurité courante, la duplication et le
