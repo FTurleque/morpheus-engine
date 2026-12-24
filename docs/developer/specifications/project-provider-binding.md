@@ -108,8 +108,8 @@ flowchart TD
   Enregistrer l'échec d'une synchronisation (`syncService.fail`) exige un plan, qui exige l'inventaire scanné sous les
   répertoires du provider : il n'existe pas quand le provider est inconnu. Le refus est donc nommé et ne publie rien,
   mais n'écrit pas l'état de synchronisation.
-- **Preuve manquante : rejouer à la main** `projects add` puis `sync` sur les deux formes de répertoire avec le programme
-  installé ; les tests de la CLI et du serveur HTTP le font avec le code construit.
+- **Rejeu à la main** : `projects add` puis `sync` avec la CLI construite publient une copie d'`openspec-basic` et une
+  copie réduite à `morpheus/`, et refusent un répertoire vide (24/12/2026, tâche 7.4 du changement).
 - Le provider d'un projet ne se change pas : changer de provider suppose de réenregistrer le répertoire. Aucune
   sélection explicite à l'enregistrement n'existe (décision du mainteneur, Q3).
 

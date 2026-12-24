@@ -7,8 +7,8 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 |---|---:|---:|---|
 | hold-the-sqlite-preparation-lock-inside-one-method | 1 | 0/6 | Prêt |
 | refuse-an-exceeded-policy-budget-through-its-owner | 1 | 0/4 | Prêt |
-| map-every-http-failure-to-its-status-through-one-table | 1 | 13/14 | Prêt |
-| decide-each-persistence-invariant-once-outside-the-stores | 2 | 22/23 | En attente |
-| publish-a-project-through-the-provider-it-was-registered-with | 2 | 30/32 | En attente |
+| map-every-http-failure-to-its-status-through-one-table | 1 | 14/14 | Intégré localement |
+| decide-each-persistence-invariant-once-outside-the-stores | 2 | 23/23 | Intégré localement |
+| publish-a-project-through-the-provider-it-was-registered-with | 2 | 32/32 | Intégré localement |
 | bound-the-runtime-to-adapter-edges-of-the-sqlite-store | 2 | 9/10 | En attente |
-| split-the-longest-production-methods-along-their-refusals | 3 | 8/9 | En attente |
+| split-the-longest-production-methods-along-their-refusals | 3 | 9/9 | Intégré localement |

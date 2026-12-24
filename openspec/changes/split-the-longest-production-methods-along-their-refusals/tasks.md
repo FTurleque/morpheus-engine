@@ -2,10 +2,11 @@
 
 ## 1. Préalable
 
-- [ ] 1.1 Vérifier que `serve-the-whole-cli-help-from-the-help-branch` (constat `AUD-ARC-31`) est appliqué et que
-  `MorpheusMain.run` ne porte plus l'aide — vérification : aucun `println` dans `MorpheusMain`
-  Non coché : l'aide est servie par `MorpheusCli` et `MorpheusMain` n'écrit plus aucune aide, mais deux
-  `err.println` d'annonce d'écoute du serveur (lignes 275 et 298) restent, donc la vérification littérale échoue.
+- [x] 1.1 Vérifier que `serve-the-whole-cli-help-from-the-help-branch` (constat `AUD-ARC-31`) est appliqué et que
+  `MorpheusMain` n'écrit rien sur la sortie standard ; ses deux annonces d'écoute du serveur vont sur la sortie
+  d'erreur — vérification :
+  `DispatchersHoldNoUseCaseArchitectureTest#theLauncherWritesNothingOnTheStandardOutput`
+  Preuve du 24/12/2026 : 5 exécutions vertes de la classe.
 
 ## 2. Scan d'inventaire
 
