@@ -19,7 +19,8 @@ import java.util.Map;
  * answer in canonical JSON, and a refused argument or an absent entity as a tool failure.
  *
  * <p>A capability class declares the call handler of each of its tools itself, so the handler stays the class's own;
- * the handler hands the call to {@link #answer}.</p>
+ * the handler hands the call to {@link #answer}, or to {@link #answerOnceRead} when its arguments must be refused
+ * before the database is opened.</p>
  */
 final class McpCatalogTool {
     private static final CanonicalJsonSerializer JSON = new CanonicalJsonSerializer();

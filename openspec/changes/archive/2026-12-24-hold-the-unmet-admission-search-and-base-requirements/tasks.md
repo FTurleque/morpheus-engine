@@ -20,5 +20,5 @@
 ## 4. Vérification d'ensemble
 
 - [x] 4.1 Lancer `openspec validate hold-the-unmet-admission-search-and-base-requirements --strict` — vérification : aucun avertissement
-- [ ] 4.2 Lancer `./mvnw clean verify` — vérification : À COMPLÉTER
-- [ ] 4.3 Lancer `archgate check` — vérification : À COMPLÉTER
+- [x] 4.2 Lancer `./mvnw clean verify` — vérification : par `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable`, vert à `954e43f7` le 2026-12-24 sous Windows, 6 002 tests, 22 sautés ; les retouches de relecture postérieures (un test, une Javadoc, la prose) sont prouvées par les tests touchés et par la CI
+- [x] 4.3 Lancer `archgate check` — vérification : 5 règles, aucune violation

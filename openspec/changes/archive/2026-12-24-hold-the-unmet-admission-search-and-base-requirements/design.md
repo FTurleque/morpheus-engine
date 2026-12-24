@@ -10,7 +10,8 @@
 - [EXISTANT VÉRIFIÉ] `validate-d2.*` porte le repli attendu ; `validate-r3.*` passe sa base à `git diff` sans la chercher.
 - [EXISTANT VÉRIFIÉ] Une lecture distante prend un créneau de réponse avant d'être relayée, une écriture après sa réponse
   (`MorpheusRemoteProxyTransport`). Il y a autant de créneaux que de travailleurs : des lectures seules reçoivent
-  `RESPONSE_BUDGET_EXHAUSTED` avant de manquer de travailleur ; l'attente vient des écritures.
+  `RESPONSE_BUDGET_EXHAUSTED` avant de manquer de travailleur ; l'attente vient des écritures, ou de lectures abandonnées à
+  leur échéance.
 
 ## Exigences couvertes
 

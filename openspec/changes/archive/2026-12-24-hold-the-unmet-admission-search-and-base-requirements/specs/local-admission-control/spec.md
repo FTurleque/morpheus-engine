@@ -34,7 +34,7 @@ ceiling as high as the facade's would bring back the contention that the admissi
 
 ### Requirement: The local ceiling SHALL follow the database and not the setting of the facade
 
-The number of requests the local server handles at once MUST be the number of database workers, whatever number the
+The number of requests that need the database and that the local server handles at once MUST be the number of its workers, whatever number the
 remote facade admits. A request the facade has relayed MUST wait for a worker within the same bound as a local request,
 and MUST receive the same named refusal beyond it.
 

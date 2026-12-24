@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -49,6 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class RemoteRequestWaitsForALocalWorkerTest {
     private static final Duration ANSWER_BOUND = Duration.ofSeconds(60);
+    /** Far more than a free worker needs to answer, far less than {@link DatabaseCallWorkers#ADMISSION_WAIT}. */
+    private static final Duration STILL_WAITING = Duration.ofSeconds(1);
 
     @TempDir
     Path temp;
@@ -79,7 +81,8 @@ class RemoteRequestWaitsForALocalWorkerTest {
                 CompletableFuture<HttpResponse<String>> served = send(client, base + "/projects", token);
                 assertEquals(200, answer(send(client, base + "/health", token)).statusCode(),
                         "health needs no worker");
-                assertFalse(served.isDone(), "an admitted request waits while every worker is taken");
+                assertNull(served.copy().completeOnTimeout(null, STILL_WAITING.toMillis(), TimeUnit.MILLISECONDS).get(),
+                        "an admitted request waits while every worker is taken");
                 release.release();
                 assertEquals(200, answer(served).statusCode(), "the worker given back serves the request that waited");
 

@@ -49,7 +49,7 @@ relayée peut attendre un travailleur, et recevoir le `429` du serveur local.
 `[EXISTANT VÉRIFIÉ]` Une lecture distante prend un créneau de réponse de la façade avant d'être relayée, une écriture après sa
 réponse, et il y a autant de créneaux que de travailleurs. Des lectures seules sont donc refusées par la façade
 ([`remote-proxy-upstream-bounds`](remote-proxy-upstream-bounds.md)) avant de manquer de travailleur ; une requête relayée attend
-quand des écritures tiennent les travailleurs.
+quand des écritures tiennent les travailleurs, ou des lectures que la façade a abandonnées à leur échéance.
 
 ## Diagrammes
 

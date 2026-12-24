@@ -151,14 +151,12 @@ sequenceDiagram
     participant S as RequirementQueryService
     participant St as VersionedRequirementStore
     C->>T: recherche (texte, offset, limit)
-    opt HTTP et MCP
-        T->>T: ouvrir le runtime, et lire le projet en HTTP
-    end
     T->>K: normaliser et compter les termes distincts
     alt plus de MAX_TERMS termes
         K-->>T: refus « a requirement search accepts at most … distinct terms »
         T-->>C: 400 en HTTP, usage en CLI, erreur d'outil en MCP
     else nombre admis
+        T->>T: ouvrir le runtime, et lire le projet en HTTP
         T->>S: findActive ou findSnapshot
         alt snapshot nommé, ni ACTIVE ni RETIRED
             S-->>T: refus qui nomme le snapshot et son état
