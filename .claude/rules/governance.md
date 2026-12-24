@@ -9,6 +9,8 @@ paths:
   - "morpheus-mcp/src/main/**"
   - "morpheus-cli/src/main/**"
   - "**/ProductMetadata.java"
+  - "**/SqliteSchemaManager.java"
+  - "**/released-schema-levels.properties"
 ---
 
 # Règles — Gouvernance, contrats & convergence

@@ -77,6 +77,11 @@ class AiConfigurationLoadingTest {
 
         write(root, CLAUDE_PAGE, COMMON_IMPORT + "\n\nVoir @rules/build.md\n");
         assertEquals(List.of(expected + "[" + COMMON_IMPORT + ", @rules/build.md]"), problems(root, tracked));
+
+        write(root, CLAUDE_PAGE, COMMON_IMPORT + "\n");
+        write(root, COMMON_PAGE, "| un POM | `build.md` |\n@.claude/rules/build.md\n");
+        assertEquals(List.of(COMMON_PAGE + " is itself imported: it must import nothing, it imports "
+                + "[@.claude/rules/build.md]"), problems(root, tracked));
     }
 
     @Test
@@ -144,8 +149,11 @@ class AiConfigurationLoadingTest {
         }
         String common = read(root, COMMON_PAGE);
         String claude = read(root, CLAUDE_PAGE);
-        List<String> imports = IMPORT.matcher(CODE.matcher(claude).replaceAll("")).results()
-                .map(found -> found.group()).toList();
+        List<String> commonImports = imports(common);
+        if (!commonImports.isEmpty()) {
+            problems.add(COMMON_PAGE + " is itself imported: it must import nothing, it imports " + commonImports);
+        }
+        List<String> imports = imports(claude);
         if (!imports.equals(List.of(COMMON_IMPORT))) {
             problems.add(CLAUDE_PAGE + " must import " + COMMON_IMPORT + " and nothing else, it imports " + imports);
         }
@@ -171,6 +179,10 @@ class AiConfigurationLoadingTest {
             problems.add(COMMON_PAGE + " names the rule pages " + named + ", .claude/rules holds " + rules);
         }
         return problems;
+    }
+
+    private static List<String> imports(String page) {
+        return IMPORT.matcher(CODE.matcher(page).replaceAll("")).results().map(found -> found.group()).toList();
     }
 
     /** Every page under the rules folder, at any depth: Claude Code discovers them recursively. */

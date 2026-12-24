@@ -31,6 +31,34 @@ function Deny([string]$message) {
     exit 2
 }
 
+# Splits a command line into its simple commands. A separator inside a quoted text or
+# a heredoc body separates nothing: it is masked first, so a commit message that
+# quotes a dangerous command stays a commit message. What stands before the program
+# name (assignment, `env`, `timeout`, `then`, `rtk`) is dropped, and the text handed
+# to `bash -c` or `-Command` is read as commands in turn.
+function Get-SimpleCommands([string]$text, [int]$depth) {
+    $mask = [string][char]1
+    $flat = $text -replace '[\\`]\r?\n', ' '
+    $flat = [regex]::Replace($flat, '(?ms)<<-?\s*(["'']?)(\w+)\1([^\n]*)\n.*?^\s*\2\s*$', '$3')
+    $quoted = New-Object System.Collections.ArrayList
+    $flat = [regex]::Replace($flat, '"(?:[^"\\]|\\.)*"|''[^'']*''', {
+        param($match)
+        [void]$quoted.Add($match.Value)
+        $mask + ($quoted.Count - 1) + $mask
+    })
+    $prefix = '^(?:[({!]+\s*|(?:if|then|else|elif|while|until|do|rtk|proxy|sudo|env|command|exec|nohup|time|xargs)\s+|' +
+        'timeout\s+(?:-\S+\s+)*\S+\s+|[A-Za-z_]\w*=\S*\s+)+'
+    foreach ($part in ($flat -split '\$\(|[\r\n;|&`]+')) {
+        $simple = $part.Trim() -replace $prefix, ''
+        $simple = [regex]::Replace($simple, $mask + '(\d+)' + $mask, { param($match) $quoted[[int]$match.Groups[1].Value] })
+        if (-not $simple) { continue }
+        $simple
+        if ($depth -lt 3 -and $simple -match '(?s)^\S*?(?:bash|sh|powershell|pwsh|cmd)(?:\.exe)?\s.*?(?:-l?c|-Command|/c)\s+(.+)$') {
+            Get-SimpleCommands ($Matches[1].Trim().Trim('"', "'")) ($depth + 1)
+        }
+    }
+}
+
 try {
     $json = $Input | Out-String | ConvertFrom-Json -ErrorAction SilentlyContinue
     if (-not $json) { exit 0 }
@@ -44,13 +72,12 @@ try {
     # Each rule reads one simple command at a time, and only where the program name
     # stands first: a commit message or a grep that quotes a dangerous command is
     # not that command, and a path that merely contains "main" is not the branch.
-    $segments = $command -split '[\r\n;|&]+' | ForEach-Object {
-        ($_.Trim() -replace '^\(+\s*', '') -replace '^((rtk|proxy|sudo)\s+)+', ''
-    } | Where-Object { $_ }
+    # not a boundary: this hook catches mistakes, it does not contain an adversary.
+    $segments = @(Get-SimpleCommands $command 0)
 
     foreach ($segment in $segments) {
-        $isGit = $segment -match '^git(\.exe)?\s'
-        $git = $segment -replace '^git(\.exe)?(\s+-[cC]\s+("[^"]*"|\S+))*\s+', 'git '
+        $isGit = $segment -match '^"?([^\s"]*[/\\])?git(\.exe)?"?\s'
+        $git = $segment -replace '^"?([^\s"]*[/\\])?git(\.exe)?"?(\s+(-c|--git-dir|--work-tree|--namespace)\s+("[^"]*"|\S+)|\s+--?[\w-]+(=\S+)?)*\s+', 'git '
         $namesProtectedBranch = $segment -match '(?<![\w.-])(main|master)(?![\w./-])'
 
         if ($isGit -and $git -match '^git push\b' -and $namesProtectedBranch) {
@@ -68,17 +95,21 @@ try {
         }
 
         # Recursive removal: the target itself decides. A build folder or a worktree
-        # below the repository is ordinary work; the repository or a module is not.
-        $isRecursiveRemoval = $segment -match '^rm\s+(-\S+\s+)*-(-recursive|[a-zA-Z]*[rR])' -or
-            $segment -match '^(Remove-Item|ri|rd|rmdir|del)\s.*-Rec'
+        # below .claude/worktrees is ordinary work; the repository or a module is not.
+        $isWindowsRemoval = $segment -match '^(Remove-Item|ri|rd|rmdir|del|erase)\s(.*\s)?(-r(ec\w*)?|/s)(\s|$)'
+        $isRecursiveRemoval = $isWindowsRemoval -or
+            $segment -match '^(\S*[/\\])?rm(\.exe)?\s(.*\s)?-(-recursive|[a-z]*r)'
         if ($isRecursiveRemoval) {
             foreach ($token in ($segment -split '\s+' | Select-Object -Skip 1)) {
-                $target = $token.Trim('"', "'")
-                if ($target.StartsWith('-')) { continue }
-                if ($target -match '^(/|~|\$HOME|[a-zA-Z]:)?[/\\]?\*?$' -and $target) {
+                $target = $token -replace '["'']', ''
+                if (-not $target -or $target.StartsWith('-')) { continue }
+                if ($isWindowsRemoval -and $target -match '^/[sq]$') { continue }
+                if ($target -match '^(~|\$HOME|\$\{HOME\}|\$env:USERPROFILE|[a-z]:|/[a-z]|\.{1,2})?[/\\]*\*?$' -or
+                        $target -match '(^|[/\\])\.git[/\\]*$') {
                     Deny "[DANGER] Suppression recursive non bornee - bloque"
                 }
-                if ($target -match '(^|[/\\])morpheus(-[\w-]+)?[/\\]*\*?$') {
+                $isWorktree = $target -match '(^|[/\\])\.claude[/\\]worktrees[/\\][^/\\]+[/\\]*$'
+                if (-not $isWorktree -and $target -match '(^|[/\\])morpheus(-[\w-]+)?[/\\]*\*?$') {
                     Deny "[DANGER] Suppression recursive d'un repertoire morpheus - bloque. Utiliser './mvnw clean'"
                 }
             }

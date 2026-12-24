@@ -1,6 +1,7 @@
 ---
 paths:
   - "morpheus-api/**"
+  - "morpheus-mcp/**"
   - "morpheus-mcp-transport/**"
   - "morpheus-integration-*/**"
   - "morpheus-provider-sdk/**"

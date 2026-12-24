@@ -37,6 +37,8 @@ class ClaudeHooksContractTest {
         }
         assertTrue(settings.contains("$SYSTEMROOT/System32/WindowsPowerShell/v1.0/powershell.exe"),
                 "the launcher must be named by its path: the shell that runs a hook need not have it on its PATH");
+        assertEquals(2, settings.split("-ExecutionPolicy Bypass -File", -1).length - 1,
+                "a machine whose policy refuses scripts would run neither hook, and allow everything without a word");
         assertTrue(settings.contains("\"matcher\": \"Bash|PowerShell\""), "both shell tools must be judged");
         assertTrue(settings.contains("\"matcher\": \"Edit|Write\""), "both editing tools must be judged");
     }
@@ -53,11 +55,15 @@ class ClaudeHooksContractTest {
     @Test
     void theShellHookBlocksADestructiveCommandAndLeavesAnOrdinaryOneAlone() throws Exception {
         for (String command : List.of("git push --force origin main", "git push -f origin main",
-                "git push origin --delete main", "rm -rf /", "rm -rf morpheus-api")) {
+                "git push origin --delete main", "FOO=1 git --no-pager push -f origin main",
+                "bash -c 'git status; git push --force origin main'", "rm -rf /", "rm -rf .git", "rm -rf morpheus-api",
+                "Remove-Item -Force -r morpheus-api")) {
             assertVerdict(BLOCKED, "[DANGER]", command);
         }
         for (String command : List.of("git status", "git push --force origin fix/domain", "rm -rf morpheus-api/target",
-                "git commit -m 'refuser git push --force origin main' -- a.md")) {
+                "rm -rf .claude/worktrees/morpheus-fix",
+                "git commit -m 'refuser ceci ; git push --force origin main' -- a.md",
+                "git commit -F - -- a.md <<'E'\\nrm -rf / est refuse\\nE")) {
             assertVerdict(ALLOWED, "", command);
         }
         assertVerdict(ALLOWED, "\"additionalContext\":\"[WARNING]", "git reset --hard HEAD");
