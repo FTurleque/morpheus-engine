@@ -487,13 +487,15 @@ begin
     '-NoProfile -ExecutionPolicy Bypass -File "' + UpdateScriptPath + '"' +
     ' -InstallRoot "' + WizardDirValue() + '"' +
     ' -PayloadZip "' + PayloadZipPath + '"' +
-    ' -Version "{#MyAppVersion}"';
+    ' -Version "{#MyAppVersion}"' +
+    ' -FailureLogPath "' + ExpandConstant('{localappdata}\MORPHEUS\install.log') + '"';
 
   if (not Exec(PowerShell, Parameters, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
     Result :=
       'MORPHEUS n''a pas pu installer ses fichiers de programme (code ' + IntToStr(ResultCode) + ').' + #13#10 +
-      'Aucune modification n''a été appliquée si une installation précédente existait.' + #13#10 +
-      'Diagnostic : %LOCALAPPDATA%\MORPHEUS\mcp-clients.log';
+      'Une installation précédente est conservée. Si MORPHEUS est utilisé (client IA, terminal, serveur), ' +
+      'fermez ces programmes puis relancez l''installation : elle rétablit d''abord la version précédente si besoin.' + #13#10 +
+      'Diagnostic : %LOCALAPPDATA%\MORPHEUS\install.log';
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;

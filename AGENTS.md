@@ -1,6 +1,6 @@
 # MORPHEUS Engine — consignes communes aux agents IA
 
-`io.github.fturleque:morpheus-engine` **1.2.2** — Specification & Intent Intelligence Engine
+`io.github.fturleque:morpheus-engine` **1.2.3** — Specification & Intent Intelligence Engine
 Java 21 · Maven 3.10.3 · multi-module Maven (compter les `<module>` de `pom.xml` — ne jamais citer un total de mémoire) · local-first · **sans framework** · **sans Docker**
 
 Ce fichier est la **source unique** de ce que tout agent (Claude Code, Codex, autre) doit savoir avant d'agir.
@@ -107,7 +107,7 @@ en argument sauf pour `m19`. Dispatcher : `scripts/validate.cmd` → `scripts/va
 ## Milestones
 
 Dernier milestone livré : **M28** (intégration client MCP native, livré dans 1.2.0). Aucun milestone n'est en cours : la
-baseline **1.2.2** est une passe corrective et de durcissement.
+baseline **1.2.3** est une passe corrective et de durcissement.
 Gates actifs : **M19** (perf, lane nocturne — pas dans `clean verify`) · **M20** (release, répétition en lane nocturne — pas dans `clean verify`) · **M21** (coverage + intégrité) · **M22** (plugins)
 · **M23** (portfolio) · **M24** (query DSL) · **M25** (policy) · **M26** (remote) · **M27** (reasoning) · **M28** (MCP clients) · **D2** (hardening repo)
 

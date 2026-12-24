@@ -1,8 +1,8 @@
-# MORPHEUS 1.2.2 — Notes de version
+# MORPHEUS 1.2.3 — Notes de version
 
 Statut : **EN PRÉPARATION**
 
-Cette page recense les changements qu'un utilisateur de 1.2.1 doit connaître avant de migrer.
+Cette page recense les changements qu'un utilisateur de 1.2.1 doit connaître avant de migrer. La version 1.2.2 n'a pas été publiée : 1.2.3 suit directement 1.2.1.
 
 ## Ruptures
 
@@ -58,7 +58,7 @@ Toutes les commandes de la CLI, et les lancements `api`, `api --remote` et `mcp`
 d'erreur par une seule ligne, `MORPHEUS error [<code de sortie>]: <message>`, ou, quand l'appel porte `--json`, par un
 objet JSON `{"exitCode":…,"code":"…","message":"…"}`. Les codes de sortie ne changent pas.
 
-| Commandes | 1.2.1 | 1.2.2 |
+| Commandes | 1.2.1 | 1.2.3 |
 |---|---|---|
 | `version`, `product-info`, `update-check` | `MORPHEUS usage error: …`, `MORPHEUS product-integrity error: …` | `MORPHEUS error [2]: …`, `MORPHEUS error [4]: …` |
 | `reason` | `MORPHEUS usage error: …`, `MORPHEUS assisted-reasoning error: …` | `MORPHEUS error [2]: …`, `MORPHEUS error [4]: …` |
@@ -83,7 +83,7 @@ soit sa famille. En 1.2.1, treize familles (`acceptance-criteria`, `augmented-co
 `constraints evaluate`, `lifecycle`, `external-references`, `minos-status`, `change-orchestration`, `policy`,
 `portfolio`, `product-info`, `update-check`, `provider-plugins`, `query`, `views`, `export`, `reason`) répondaient `4`
 pour un tel défaut, comme pour un refus d'état. Un refus d'état garde le code `4`. Un script qui traitait ce `4` comme
-un refus réessayable lit `10` en 1.2.2 : le défaut est à signaler, pas à rejouer.
+un refus réessayable lit `10` en 1.2.3 : le défaut est à signaler, pas à rejouer.
 
 Chaque défaut rendu en `10` est aussi compté, sous le nom `cli-internal-error`, dans le journal opérationnel du
 processus (mode JSON ou fichier).
@@ -177,12 +177,24 @@ Structured Markdown s'enregistrait, puis sa synchronisation lisait ce qu'OpenSpe
 Une requête qui ne trouve pas sa place à temps est refusée par `429 LOCAL_SERVER_BUSY`. Le serveur distant transmet
 l'en-tête `Retry-After` de ce refus, comme le serveur local ; la 1.2.1 ne le transmettait pas.
 
+### Installation Windows : un fichier ouvert ne fait plus perdre une installation
+
+L'installeur attend jusqu'à 30 secondes qu'un fichier ouvert par un autre programme (antivirus, client IA qui utilise
+MORPHEUS) soit libéré. En 1.2.1, il échouait aussitôt :
+
+- une mise à jour refusée pouvait supprimer des fichiers de la version en place, dont son désinstalleur ;
+- une première installation refusée laissait un dossier que l'installeur refusait ensuite de réutiliser.
+
+Une mise à jour refusée ou interrompue ne supprime plus aucun fichier de la version en place. Si l'un d'eux est encore
+ouvert au moment de la rétablir, l'installation suivante termine la remise en état avant de commencer. La raison du refus est écrite dans `%LOCALAPPDATA%\MORPHEUS\install.log`. Si un client IA ou un serveur MORPHEUS est ouvert,
+fermez-le avant de mettre à jour.
+
 ### Installation Windows : l'intégration Claude Code est configurée
 
 En 1.2.1, l'installeur ne parvenait pas à enregistrer MORPHEUS dans Claude Code quand cette intégration était
 cochée : il signalait qu'une ou plusieurs intégrations MCP natives n'avaient pas pu être configurées, et le journal
 `%LOCALAPPDATA%\MORPHEUS\mcp-clients.log` contenait `Invalid environment variable format: morpheus`. Les autres
-intégrations, la CLI et le serveur MCP n'étaient pas touchés. L'installeur 1.2.2 enregistre le serveur `morpheus`
+intégrations, la CLI et le serveur MCP n'étaient pas touchés. L'installeur 1.2.3 enregistre le serveur `morpheus`
 dans la portée utilisateur de Claude Code. Une entrée `morpheus` créée à la main entre-temps est conservée telle
 quelle.
 
@@ -191,8 +203,8 @@ quelle.
 En 1.2.1, un dossier `%LOCALAPPDATA%\Packages\Claude_*` laissé par une ancienne installation de Claude Desktop depuis
 le Microsoft Store suffisait pour que l'installeur écrive l'entrée `morpheus` dans ce profil abandonné, alors que
 Claude Desktop, installé de façon classique, lit `%APPDATA%\Claude\claude_desktop_config.json` : le serveur MCP
-n'apparaissait pas. L'installeur 1.2.2 ne retient le profil du Store que si le paquet est installé pour l'utilisateur.
-Une installation déjà touchée se répare en relançant le setup 1.2.2.
+n'apparaissait pas. L'installeur 1.2.3 ne retient le profil du Store que si le paquet est installé pour l'utilisateur.
+Une installation déjà touchée se répare en relançant le setup 1.2.3.
 
 La détection des clients IA ne s'interrompt plus quand l'outil en ligne de commande d'un client dépasse son délai de
 réponse : en 1.2.1, ce cas faisait échouer la page « Clients IA » de l'assistant.

@@ -39,7 +39,7 @@ Après installation :
 & "$env:LOCALAPPDATA\Programs\MORPHEUS\morpheus.exe" paths
 ```
 
-Version attendue : `1.2.2`.
+Version attendue : `1.2.3`.
 
 Windows remet son environnement à un processus quand il démarre. Avec l'option « Ajouter MORPHEUS au PATH
 utilisateur », la commande `morpheus` est donc reconnue dans les terminaux ouverts après l'installation ; un terminal
