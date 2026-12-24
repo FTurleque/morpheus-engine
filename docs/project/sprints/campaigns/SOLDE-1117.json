@@ -1,0 +1,74 @@
+{
+  "campaign": "SOLDE-1117",
+  "approved": true,
+  "delivery": "merge",
+  "parallel": 3,
+  "parallel_sprints": 3,
+  "follow_ups": true,
+  "decisions": {
+    "2026-12-24-perimetre": "Les sept changes : alerte SonarQube java:S2222 sur le verrou SQLite, budget des politiques ecrit deux fois (reserve d'AUD-QUA-33), cloture de cinq changes deja codes.",
+    "2026-12-24-taches": "Reecrire les quatre taches qui ne peuvent pas etre cochees telles qu'ecrites : ce qui a ete decide et verifie, preuve relancee, aucun comportement change.",
+    "2026-12-24-accord": "Plan approuve jusqu'a la fusion dans main : developpement, commits, push, une pull request par sprint, Auto-fix, auto-merge sur CI verte, correction de la CI, archivage, un sprint de suites, menage des branches et worktrees FURY, mise a jour de main dans le dossier principal. Ni tag, ni release, ni suppression Docker.",
+    "defaut-fusion": "Squash, methode des dernieres pull requests.",
+    "exclusions": "openspec/config.yaml et la session OpenSpec en cours, nouvelle mesure de couverture (AUD-TST-31), methodes publiques justifiees (AUD-QUA-28), tickets 419 et 435."
+  },
+  "sprints": [
+    {
+      "id": "SOLDE-1117-S1",
+      "changes": [
+        {
+          "id": "hold-the-sqlite-preparation-lock-inside-one-method",
+          "after": [],
+          "locks": [
+            "sqlite-runtime"
+          ]
+        },
+        {
+          "id": "refuse-an-exceeded-policy-budget-through-its-owner",
+          "after": [],
+          "locks": [
+            "policy"
+          ]
+        },
+        {
+          "id": "decide-each-persistence-invariant-once-outside-the-stores",
+          "after": [],
+          "locks": [
+            "policy"
+          ]
+        },
+        {
+          "id": "map-every-http-failure-to-its-status-through-one-table",
+          "after": [],
+          "locks": [
+            "closures"
+          ]
+        },
+        {
+          "id": "publish-a-project-through-the-provider-it-was-registered-with",
+          "after": [],
+          "locks": [
+            "closures"
+          ]
+        },
+        {
+          "id": "split-the-longest-production-methods-along-their-refusals",
+          "after": [],
+          "locks": [
+            "closures"
+          ]
+        },
+        {
+          "id": "bound-the-runtime-to-adapter-edges-of-the-sqlite-store",
+          "after": [
+            "hold-the-sqlite-preparation-lock-inside-one-method",
+            "refuse-an-exceeded-policy-budget-through-its-owner"
+          ],
+          "locks": [
+            "sqlite-runtime"
+          ]
+        }
+      ]
+    }
+  ]
+}
