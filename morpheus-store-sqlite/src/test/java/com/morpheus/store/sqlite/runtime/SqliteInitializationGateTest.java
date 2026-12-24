@@ -12,8 +12,10 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,47 +24,61 @@ class SqliteInitializationGateTest {
 
     @Test
     void aWaitThatOutlastsItsBoundIsRefusedAsABusyDatabase() throws Exception {
-        try (SqliteInitializationGate.Turn preparing = gate.toPrepare()) {
-            SQLException refusal = refusalOnAnotherThread(gate::toVerify);
+        SQLException refusal = gate.prepare(() -> refusalOnAnotherThread(() -> gate.verify(() -> "verified")));
 
-            assertEquals("SQLite database is still being prepared by another operation after 20 ms",
-                    refusal.getMessage());
-            assertEquals(Optional.of(OperationalEventCode.DATABASE_LOCKED),
-                    new SqliteFailureClassifier().classify(refusal));
-        }
+        assertEquals("SQLite database is still being prepared by another operation after 20 ms",
+                refusal.getMessage());
+        assertEquals(Optional.of(OperationalEventCode.DATABASE_LOCKED),
+                new SqliteFailureClassifier().classify(refusal));
     }
 
     @Test
     void aVerificationPassesBesideAnotherAndKeepsAPreparationOut() throws Exception {
-        try (SqliteInitializationGate.Turn verifying = gate.toVerify()) {
-            onAnotherThread(() -> {
-                gate.toVerify().close();
-                return null;
-            });
-            assertEquals(SqliteFailureClassifier.SQLITE_BUSY,
-                    refusalOnAnotherThread(gate::toPrepare).getErrorCode());
-        }
+        SQLException refusal = gate.verify(() -> {
+            assertEquals("verified", assertDoesNotThrow(() -> onAnotherThread(() -> gate.verify(() -> "verified"))));
+            return refusalOnAnotherThread(() -> gate.prepare(() -> "prepared"));
+        });
+
+        assertEquals(SqliteFailureClassifier.SQLITE_BUSY, refusal.getErrorCode());
+    }
+
+    @Test
+    void aWorkThatFailsWhileVerifyingLeavesTheGateFree() throws Exception {
+        SQLException failure = new SQLException("the verification failed");
+
+        assertSame(failure, assertThrows(SQLException.class, () -> gate.verify(() -> {
+            throw failure;
+        })));
+        assertEquals("prepared", onAnotherThread(() -> gate.prepare(() -> "prepared")));
+    }
+
+    @Test
+    void aWorkThatFailsWhilePreparingLeavesTheGateFree() throws Exception {
+        LinkageError failure = new LinkageError("the preparation failed");
+
+        assertSame(failure, assertThrows(LinkageError.class, () -> gate.prepare(() -> {
+            throw failure;
+        })));
+        assertEquals("prepared", onAnotherThread(() -> gate.prepare(() -> "prepared")));
     }
 
     @Test
     void anInterruptedWaitIsRefusedAndLeavesTheThreadInterrupted() throws Exception {
-        try (SqliteInitializationGate.Turn preparing = gate.toPrepare()) {
-            boolean stillInterrupted = onAnotherThread(() -> {
-                Thread.currentThread().interrupt();
-                SQLException refusal = assertThrows(SQLException.class, gate::toVerify);
-                assertInstanceOf(InterruptedException.class, refusal.getCause());
-                return Thread.interrupted();
-            });
-            assertTrue(stillInterrupted);
-        }
+        boolean stillInterrupted = gate.prepare(() -> assertDoesNotThrow(() -> onAnotherThread(() -> {
+            Thread.currentThread().interrupt();
+            SQLException refusal = assertThrows(SQLException.class, () -> gate.verify(() -> "verified"));
+            assertInstanceOf(InterruptedException.class, refusal.getCause());
+            return Thread.interrupted();
+        })));
+        assertTrue(stillInterrupted);
     }
 
     @Test
     void anInterruptedThreadPassesAGateNobodyHolds() throws Exception {
         boolean stillInterrupted = onAnotherThread(() -> {
             Thread.currentThread().interrupt();
-            gate.toVerify().close();
-            gate.toPrepare().close();
+            assertEquals("verified", gate.verify(() -> "verified"));
+            assertEquals("prepared", gate.prepare(() -> "prepared"));
             return Thread.interrupted();
         });
         assertTrue(stillInterrupted);
