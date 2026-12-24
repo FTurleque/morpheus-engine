@@ -142,18 +142,16 @@ sequenceDiagram
         F-->>C: réponse
     else aucun à temps
         D-->>L: NO_WORKER_IN_TIME
-        L-->>F: 429 LOCAL_SERVER_BUSY
-        F-->>C: 429 LOCAL_SERVER_BUSY
+        L-->>F: 429 LOCAL_SERVER_BUSY et Retry-After
+        F-->>C: 429 LOCAL_SERVER_BUSY et Retry-After
     end
 ```
 
-La façade tient sa place pendant l'attente et relaie le refus avec son code. Son échéance amont est plus longue que
+La façade tient sa place pendant l'attente et relaie le refus avec son code et son `Retry-After`. Son échéance amont est plus longue que
 `ADMISSION_WAIT` : c'est le serveur local qui conclut.
 
 ## Écarts et questions ouvertes
 
-- `[ÉCART]` La façade relaie le `429 LOCAL_SERVER_BUSY` sans son `Retry-After` : `MorpheusRemoteProxyTransport` ne recopie que
-  `Content-Type`, `Allow` et la longueur. Les notes de version 1.2.1 disent le refus relayé tel quel.
 - `[EXISTANT VÉRIFIÉ]` « A peak does not become contention failures » n'est vérifié par aucun test : le changement archivé n'en
   donne qu'une mesure. Preuve manquante.
 - `[EXISTANT VÉRIFIÉ]` Les documents OpenAPI du serveur local ne déclarent pas la réponse `429 LOCAL_SERVER_BUSY`.
@@ -172,7 +170,7 @@ La façade tient sa place pendant l'attente et relaie le refus avec son code. So
 | R2 | Health under a saturated ceiling | séquence, `health` | idem | [`SchedulerAvailabilityUnderSqliteWaitTest`](../../../morpheus-api/src/test/java/com/morpheus/api/SchedulerAvailabilityUnderSqliteWaitTest.java)`#healthIsAnsweredWhileMoreReadsThanCarriersWaitOnABusyDatabase` ; [`LocalHttpServerBootstrapArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/LocalHttpServerBootstrapArchitectureTest.java)`#localServerKeepsDispatchWhileBootstrapOwnsRuntimeStartup` |
 | R2 | Readiness finds no worker in time | séquence, 2e alternative | archive `2026-12-24-hold-the-unmet-admission-search-and-base-requirements` | [`RemoteRequestWaitsForALocalWorkerTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/RemoteRequestWaitsForALocalWorkerTest.java)`#anAdmittedRemoteRequestWaitsForAWorkerThenIsServedOrRefusedByName` |
 | R3 | A relayed request waits and is served | séquence relayée, 1re alternative | idem | même test |
-| R3 | A relayed request finds no worker in time | séquence relayée, 2e alternative | idem | même test |
+| R3 | A relayed request finds no worker in time | séquence relayée, 2e alternative | idem, et archive `2026-12-24-relay-the-retry-delay-of-a-local-refusal` | même test |
 
 ## Sources
 
@@ -180,4 +178,5 @@ La façade tient sa place pendant l'attente et relaie le refus avec son code. So
 - Page développeur : [`../OPERABILITY.md`](../OPERABILITY.md), section « Une base qui fait attendre ne fait pas taire le
   serveur ».
 - Changements archivés : `2026-11-05-admit-local-requests-before-they-meet-the-database`,
-  `2026-12-24-hold-the-unmet-admission-search-and-base-requirements`.
+  `2026-12-24-hold-the-unmet-admission-search-and-base-requirements`,
+  `2026-12-24-relay-the-retry-delay-of-a-local-refusal`.
