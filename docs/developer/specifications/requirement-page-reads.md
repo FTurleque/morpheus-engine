@@ -151,14 +151,12 @@ sequenceDiagram
     participant S as RequirementQueryService
     participant St as VersionedRequirementStore
     C->>T: recherche (texte, offset, limit)
-    opt HTTP et MCP
-        T->>T: ouvrir le runtime, et lire le projet en HTTP
-    end
     T->>K: normaliser et compter les termes distincts
     alt plus de MAX_TERMS termes
         K-->>T: refus « a requirement search accepts at most … distinct terms »
         T-->>C: 400 en HTTP, usage en CLI, erreur d'outil en MCP
     else nombre admis
+        T->>T: ouvrir le runtime, et lire le projet en HTTP
         T->>S: findActive ou findSnapshot
         alt snapshot nommé, ni ACTIVE ni RETIRED
             S-->>T: refus qui nomme le snapshot et son état
@@ -171,8 +169,8 @@ sequenceDiagram
     end
 ```
 
-La borne de termes vit dans le constructeur du record : aucune exigence n'est lue quand elle est dépassée. La CLI la contrôle
-avant d'ouvrir la base ; HTTP et MCP ont déjà ouvert leur runtime (voir les écarts).
+La borne de termes vit dans le constructeur du record : aucune exigence n'est lue quand elle est dépassée. Les trois
+transports la construisent avant d'ouvrir leur runtime : un refus n'ouvre aucune connexion.
 
 ### Quels types portent la page, le critère et l'ordre ?
 
@@ -269,13 +267,6 @@ signé de `UUID.compareTo`.
   le nombre de lignes lues.
 - Le gate de performance n'est pas exécuté par `clean verify` : sa classe ne correspond à aucun motif Surefire (voie nocturne
   décrite dans `.claude/rules/testing.md`). Il mesure sur le store SQLite.
-- `[EXISTANT VÉRIFIÉ]` **Le refus HTTP de la borne de termes suit une lecture.** Le scénario R8 « A search beyond the bound
-  over HTTP » exige qu'aucune lecture de base ne soit faite. `MorpheusRequirementQueryApiService.requirements` ouvre un
-  `ApiRuntime` et appelle `requireProject` avant de construire `RequirementSearchQuery` : le projet est lu avant le refus, et
-  un projet inconnu l'emporte sur la borne. Aucune exigence n'est lue. Le test HTTP vérifie le code et le message, pas
-  l'absence de lecture.
-- `[EXISTANT VÉRIFIÉ]` L'outil MCP `find_requirements` construit aussi la recherche après l'ouverture de son runtime ; seule la
-  CLI la construit avant d'ouvrir la base.
 
 ## Traçabilité
 
@@ -304,7 +295,7 @@ Archive : `2026-10-30-page-requirement-reads-in-the-store`. Tests d'architecture
 | R7 | The budget is not weakened | — | tâche 3.6 | **Preuve manquante** (revue) |
 | R8 | A search at the bound | séquence de refus | changement `bound-the-search-terms-of-a-requirement-page`, tâches 2.1 à 2.3 | [`RequirementQueryServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/query/RequirementQueryServiceTest.java)`#aSearchAtTheBoundIsAccepted` ; [`MorpheusRequirementSearchBoundIntegrationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusRequirementSearchBoundIntegrationTest.java)`#aSearchBeyondTheBoundIsRefusedWith400AndNamesTheBound` |
 | R8 | Repeated terms count once | séquence de refus | changement `bound-the-search-terms-of-a-requirement-page`, tâche 2.1 | `RequirementQueryServiceTest#repeatedTermsCountOnceAndKeepTheOrderOfTheirFirstAppearance` ; `MorpheusRequirementSearchBoundIntegrationTest#aTermRepeatedManyTimesCountsOnceAndAnswersLikeTheTermAlone` |
-| R8 | A search beyond the bound over HTTP | séquence de refus | même changement, tâches 2.2, 2.3 | `MorpheusRequirementSearchBoundIntegrationTest#aSearchBeyondTheBoundIsRefusedWith400AndNamesTheBound` |
+| R8 | A search beyond the bound over HTTP | séquence de refus | même changement, tâches 2.2, 2.3 | `MorpheusRequirementSearchBoundIntegrationTest#aSearchBeyondTheBoundIsRefusedWith400AndNamesTheBound`, `#aSearchBeyondTheBoundOpensNoDatabaseConnectionAndOneAtTheBoundOpensOne` |
 | R8 | A search beyond the bound through the CLI and MCP | séquence de refus | même changement, tâche 2.2 | `RequirementQueryServiceTest#aSearchBeyondTheBoundIsRefusedByNameBeforeAnyStoreIsRead` ; [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#aRequirementSearchBeyondTheTermBoundIsRefusedByNameBeforeAnyRead` ; [`CatalogueToolsAnswerTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/CatalogueToolsAnswerTest.java)`#aRequirementSearchBeyondTheTermBoundIsRefusedByNameAndOneAtTheBoundIsNot` |
 | R9 | A search of many terms on the SQLite store | séquence de page | même changement, tâches 3.1, 3.2 | [`SqliteRequirementPageTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteRequirementPageTest.java)`#theStatementCallsTheMatchFunctionOncePerRowWhateverTheNumberOfTerms` (un appel par ligne, structure de l'énoncé), `#aSearchOfTheMaximumNumberOfTermsReadsTheSamePageAsTheDefinitionOfAMatch`, `#theMatchFunctionDecidesWithTheApplicationsCorpusAndItsDefinitionOfAMatch` ; parité mémoire et SQLite : `RequirementPageReadsCharacterisationTest` |
 

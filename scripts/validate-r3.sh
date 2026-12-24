@@ -22,6 +22,15 @@ if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   exit 1
 fi
 
+REQUESTED_BASE_REF="$BASE_REF"
+if ! git rev-parse --verify "${BASE_REF}^{commit}" >/dev/null 2>&1; then
+  BASE_REF=main
+fi
+if ! git rev-parse --verify "${BASE_REF}^{commit}" >/dev/null 2>&1; then
+  echo "R3 base ref not found: ${REQUESTED_BASE_REF} (fallback main also missing)" >&2
+  exit 1
+fi
+printf '%s\n' "R3 diff base: $BASE_REF"
 git diff --check "$BASE_REF...HEAD"
 CHANGED_FILES="$(git diff --name-only "$BASE_REF...HEAD")"
 if grep -Eq '^\.github/workflows/' <<<"$CHANGED_FILES"; then

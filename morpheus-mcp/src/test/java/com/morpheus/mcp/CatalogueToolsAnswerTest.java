@@ -36,6 +36,7 @@ import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -54,15 +55,18 @@ class CatalogueToolsAnswerTest {
 
     @Test
     void aRequirementSearchBeyondTheTermBoundIsRefusedByNameAndOneAtTheBoundIsNot() {
-        ServedTools served = new ServedTools(tempDirectory.resolve("morpheus.db"));
+        Path database = tempDirectory.resolve("morpheus.db");
+        ServedTools served = new ServedTools(database);
         Map<String, Object> beyond = Map.of("projectId", McpToolCall.ABSENT_PROJECT_ID,
                 "query", distinctTerms(RequirementSearchQuery.MAX_TERMS + 1));
         Map<String, Object> atTheBound = Map.of("projectId", McpToolCall.ABSENT_PROJECT_ID,
                 "query", distinctTerms(RequirementSearchQuery.MAX_TERMS));
 
         McpSchema.CallToolResult refused = served.call("find_requirements", beyond);
+        assertFalse(Files.exists(database), "a refused search is decided before the database is opened");
         McpSchema.CallToolResult reachedTheStore = served.call("find_requirements", atTheBound);
 
+        assertTrue(Files.exists(database), "a search at the bound opens the database");
         assertTrue(refused.isError());
         assertContains(McpToolCall.text(refused), "at most " + RequirementSearchQuery.MAX_TERMS + " distinct terms");
         assertFalse(McpToolCall.text(reachedTheStore).contains("distinct terms"), McpToolCall.text(reachedTheStore));

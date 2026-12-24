@@ -373,6 +373,26 @@ class R3Cases:
     def test_a_migration_added_since_the_base_is_refused_before_the_build(self) -> None:
         self.refused("a_new_migration", "R3 must not introduce a SQLite migration", before_the_build=True)
 
+    @staticmethod
+    def given_a_workflow_change_and_no_origin_main(checkout, validate):
+        checkout.write(".github/workflows/ci.yml", "name: changed\n")
+        checkout.commit("workflow")
+        return {"base_ref": None}
+
+    def test_without_origin_main_the_scope_is_judged_against_main(self) -> None:
+        run = self.refused("a_workflow_change_and_no_origin_main", "R3 must not modify GitHub Actions workflows",
+                           before_the_build=True)
+        self.assertTrue(run.says("R3 diff base: main"), run.output)
+
+    @staticmethod
+    def given_neither_origin_main_nor_main(checkout, validate):
+        checkout.git("branch", "-D", "main")
+        return {"base_ref": None}
+
+    def test_without_origin_main_nor_main_the_refusal_names_both(self) -> None:
+        self.refused("neither_origin_main_nor_main", "R3 base ref not found: origin/main (fallback main also missing)",
+                     before_the_build=True)
+
 
 CASES = {"m19": (WholeTreeContract,), "m20": (M20Cases, WholeTreeContract), "r2": (R2Cases, ReactorCountCases),
          "m28": (M28Cases,), "r3": (R3Cases, ReactorCountCases)}

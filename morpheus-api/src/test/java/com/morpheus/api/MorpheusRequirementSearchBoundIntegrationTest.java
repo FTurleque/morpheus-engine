@@ -1,7 +1,10 @@
 package com.morpheus.api;
 
 import com.morpheus.api.local.MorpheusHttpServer;
+import com.morpheus.application.operability.OperationalLogMode;
+import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.query.RequirementSearchQuery;
+import com.morpheus.store.sqlite.runtime.SqliteConnectionScope;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -51,6 +54,24 @@ class MorpheusRequirementSearchBoundIntegrationTest {
     }
 
     @Test
+    void aSearchBeyondTheBoundOpensNoDatabaseConnectionAndOneAtTheBoundOpensOne() {
+        OperationalRuntime observed = OperationalRuntime.of(OperationalLogMode.OFF);
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(
+                tempDirectory.resolve("morpheus.db"), "127.0.0.1", 0, observed, ApiTestProviders.catalog())) {
+            String route = publishedRequirementsRoute(server);
+            long afterPublication = connectionsOpened(observed);
+
+            assertEquals(200, http.get(server, route + terms(RequirementSearchQuery.MAX_TERMS)).status());
+            long afterTheServedSearch = connectionsOpened(observed);
+            assertEquals(1L, afterTheServedSearch - afterPublication, "a served search opens one connection");
+
+            assertEquals(400, http.get(server, route + terms(RequirementSearchQuery.MAX_TERMS + 1)).status());
+            assertEquals(0L, connectionsOpened(observed) - afterTheServedSearch,
+                    "a refused search is decided before the database is opened");
+        }
+    }
+
+    @Test
     void aTermRepeatedManyTimesCountsOnceAndAnswersLikeTheTermAlone() {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(tempDirectory.resolve("morpheus.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
             String route = publishedRequirementsRoute(server);
@@ -72,6 +93,10 @@ class MorpheusRequirementSearchBoundIntegrationTest {
         String projectId = http.field(http.postJson(server, "/projects", registration).body(), "projectId");
         assertEquals(200, http.post(server, "/projects/" + projectId + "/sync").status());
         return "/projects/" + projectId + "/requirements?query=";
+    }
+
+    private static long connectionsOpened(OperationalRuntime observed) {
+        return observed.metrics().snapshot().counters().getOrDefault(SqliteConnectionScope.CONNECTIONS_OPENED, 0L);
     }
 
     private static int totalMatches(String body) {

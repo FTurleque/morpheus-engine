@@ -11,12 +11,14 @@ import com.morpheus.application.query.compact.CompactQueryViewService;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.requirement.RequirementId;
 import io.modelcontextprotocol.server.McpServerFeatures;
+import io.modelcontextprotocol.spec.McpSchema;
 
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 
 /** The requirement family of the MCP server: {@code find_requirements} and {@code trace_requirement}. */
 public final class MorpheusRequirementMcpTools {
@@ -33,24 +35,37 @@ public final class MorpheusRequirementMcpTools {
 
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
         return List.of(
-                tool(FIND_TOOL, MorpheusRequirementMcpTools::findRequirements),
-                tool(TRACE_TOOL, MorpheusRequirementMcpTools::traceRequirement));
+                tool(FIND_TOOL, arguments -> McpCatalogTool.answerOnceRead(
+                        databasePath, recorder, arguments, MorpheusRequirementMcpTools::findRequirements)),
+                tool(TRACE_TOOL, arguments -> McpCatalogTool.answer(
+                        databasePath, recorder, arguments, MorpheusRequirementMcpTools::traceRequirement)));
     }
 
     /** The handler is declared here, so the tool's owner is this class (ADR-0149). */
-    private McpServerFeatures.SyncToolSpecification tool(String name, McpCatalogTool.Answer answer) {
+    private static McpServerFeatures.SyncToolSpecification tool(
+            String name, Function<Map<String, Object>, McpSchema.CallToolResult> call) {
         return McpServerFeatures.SyncToolSpecification.builder()
                 .tool(McpCatalogTool.definition(name))
-                .callHandler((exchange, request) -> McpCatalogTool.answer(databasePath, recorder, request.arguments(), answer))
+                .callHandler((exchange, request) -> call.apply(request.arguments()))
                 .build();
     }
 
-    private static Object findRequirements(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
+    private static McpCatalogTool.Answer findRequirements(Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         String queryText = McpArguments.optionalText(arguments, "query").orElse("");
+        RequirementSearchQuery search = new RequirementSearchQuery(queryText);
         PageRequest pageRequest = McpCatalogTool.page(arguments);
+        return (runtime, read) -> requirementPage(runtime, projectId, queryText, search, pageRequest);
+    }
+
+    private static Object requirementPage(
+            MorpheusMcpRuntime runtime,
+            ProjectSpecificationId projectId,
+            String queryText,
+            RequirementSearchQuery search,
+            PageRequest pageRequest) {
         var result = new RequirementQueryService(runtime.snapshots(), runtime.requirements())
-                .findActive(projectId, new RequirementSearchQuery(queryText), pageRequest)
+                .findActive(projectId, search, pageRequest)
                 .orElseThrow(() -> McpCatalogTool.notFound("project has no ACTIVE snapshot: " + projectId));
         return PagedEnvelope.following(
                 PayloadMap.of("snapshotId", result.snapshot().id().toString(), "query", queryText),
