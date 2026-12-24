@@ -103,7 +103,7 @@ jobs:
           }
 
       - name: Run full M28 gate before release
-        shell: pwsh
+        shell: powershell
         run: |
           if ($env:GITHUB_REF_NAME -notmatch '^v(?<version>[0-9]+\.[0-9]+\.[0-9]+)$') {
             throw 'Release tag must use semantic version form vX.Y.Z.'
@@ -112,7 +112,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Full M28 gate failed with exit code $LASTEXITCODE" }
 
       - name: Build tagged Windows release
-        shell: pwsh
+        shell: powershell
         run: |
           if ($env:GITHUB_REF_NAME -notmatch '^v(?<version>[0-9]+\.[0-9]+\.[0-9]+)$') {
             throw 'Release tag must use semantic version form vX.Y.Z.'

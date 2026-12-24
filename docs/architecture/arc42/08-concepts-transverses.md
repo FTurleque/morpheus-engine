@@ -154,7 +154,7 @@ Le choix de logging doit préserver la pureté de stdout en mode MCP STDIO.
 
 ## 8.10 Supply chain
 
-Baseline 1.2.3 :
+Baseline 1.2.4 :
 
 ```text
 Java                  21

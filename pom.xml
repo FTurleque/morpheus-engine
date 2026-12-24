@@ -6,7 +6,7 @@
 
     <groupId>io.github.fturleque</groupId>
     <artifactId>morpheus-engine</artifactId>
-    <version>1.2.3</version>
+    <version>1.2.4</version>
     <packaging>pom</packaging>
 
     <name>MORPHEUS</name>

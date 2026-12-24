@@ -30,7 +30,7 @@ Cette partie dit où en est MORPHEUS et sur quoi il est construit. Elle s’adre
 
 ## État produit
 
-**MORPHEUS 1.2.1 est la release stable publiée** (16 octobre 2026). Le reactor porte **1.2.3**, ouverte parce que le schéma SQLite a avancé depuis `v1.2.1` ; elle n'est pas publiée.
+**MORPHEUS 1.2.1 est la release stable publiée** (16 octobre 2026). Le reactor porte **1.2.4**, ouverte parce que le schéma SQLite a avancé depuis `v1.2.1` ; elle n'est pas publiée.
 
 ```text
 Stable version          1.2.1
@@ -54,7 +54,7 @@ Preuve historique D2 : [`docs/project/validation/VALIDATION_D2.md`](docs/project
 Java                   21
 Build                  Maven Wrapper 3.10.3
 Release stable         1.2.1
-Baseline développement 1.2.3
+Baseline développement 1.2.4
 Persistent store       SQLite
 SQLite JDBC            3.55.0.0
 Jackson                3.3.1
@@ -102,11 +102,11 @@ Le gate Maven canonique est :
 Le gate durable exact-head utilisé par `MORPHEUS CI` est :
 
 ```powershell
-.\scripts\validate.cmd m21 -Version 1.2.3
+.\scripts\validate.cmd m21 -Version 1.2.4
 ```
 
 ```bash
-bash ./scripts/validate-m21.sh 1.2.3
+bash ./scripts/validate-m21.sh 1.2.4
 ```
 
 Sur les pull requests, la couverture différentielle impose **≥ 80 % des lignes exécutables changées** et **≥ 70 % des branches changées**. Le ratchet agrégé est **≥ 92,9 % lignes / ≥ 81,4 % branches**, le ratchet par module **≥ 91,4 % lignes / ≥ 78,3 % branches**, avec **≥ 3801 tests Surefire écrits**, **≥ 1872 tests Surefire générés** et **≥ 1141 tests d’architecture** (source normative : `config/m21-quality-ratchets.properties`). La mesure canonique de couverture est le rapport JaCoCo agrégé `morpheus-coverage-report/target/site/jacoco-aggregate/jacoco.xml`, qui fusionne aussi l’exécution cross-module des tests d’architecture sans compter leurs classes comme code produit ; l’échelle par module somme au contraire le rapport propre à chaque module et révèle donc un module qui cesse de se tester lui-même. Les deux échelles portent des seuils distincts et ne sont jamais comparées entre elles. Dependency hygiene, SBOM CycloneDX, provenance et smoke packaging font partie du gate durable.

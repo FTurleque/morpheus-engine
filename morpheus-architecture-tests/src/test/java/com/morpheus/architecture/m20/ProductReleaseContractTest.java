@@ -29,8 +29,8 @@ class ProductReleaseContractTest {
         assertEquals(19, poms.size(), "Unexpected Maven reactor POM count");
         for (Path pomPath : poms) {
             String pom = Files.readString(pomPath);
-            assertTrue(pom.contains("<version>1.2.3</version>"),
-                    () -> "MORPHEUS 1.2.3 version missing from " + root.relativize(pomPath));
+            assertTrue(pom.contains("<version>1.2.4</version>"),
+                    () -> "MORPHEUS 1.2.4 version missing from " + root.relativize(pomPath));
             assertFalse(pom.contains("<version>1.2.1</version>"),
                     () -> "Published MORPHEUS 1.2.1 version remains active in " + root.relativize(pomPath));
             assertFalse(pom.contains("<version>1.2.0</version>"),

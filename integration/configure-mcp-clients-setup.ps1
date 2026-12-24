@@ -21,6 +21,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# Started from a PowerShell 7 terminal, Windows PowerShell inherits that edition's module path and would load modules
+# it cannot run (Expand-Archive, Get-FileHash): the modules of the running edition come first.
+$env:PSModulePath = (Join-Path $PSHOME 'Modules') + ';' + $env:PSModulePath
+
 $Manager = Join-Path $PSScriptRoot 'configure-mcp-clients.ps1'
 if (-not (Test-Path -LiteralPath $Manager -PathType Leaf)) {
     throw "MORPHEUS MCP client integration manager not found: $Manager"
