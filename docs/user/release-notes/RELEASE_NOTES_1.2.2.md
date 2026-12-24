@@ -172,6 +172,11 @@ Structured Markdown s'enregistrait, puis sa synchronisation lisait ce qu'OpenSpe
 
 ## Corrections
 
+### Serveur distant : un refus « serveur occupé » dit quand réessayer
+
+Une requête qui ne trouve pas sa place à temps est refusée par `429 LOCAL_SERVER_BUSY`. Le serveur distant transmet
+l'en-tête `Retry-After` de ce refus, comme le serveur local ; la 1.2.1 ne le transmettait pas.
+
 ### Installation Windows : l'intégration Claude Code est configurée
 
 En 1.2.1, l'installeur ne parvenait pas à enregistrer MORPHEUS dans Claude Code quand cette intégration était

@@ -96,6 +96,8 @@ class RemoteRequestWaitsForALocalWorkerTest {
                     HttpResponse<String> response = answer(request);
                     assertEquals(429, response.statusCode(), response.body());
                     assertTrue(response.body().contains("\"code\":\"LOCAL_SERVER_BUSY\""), response.body());
+                    assertEquals("1", response.headers().firstValue("Retry-After").orElse(""),
+                            "the refusal keeps the delay the local server gave");
                 }
             } finally {
                 release.release(held.size());

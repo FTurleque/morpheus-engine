@@ -135,6 +135,8 @@ final class MorpheusRemoteProxyTransport {
             exchange.getResponseHeaders().set("Content-Type", responseType);
             response.headers().firstValue("Allow")
                     .ifPresent(value -> exchange.getResponseHeaders().set("Allow", value));
+            response.headers().firstValue("Retry-After")
+                    .ifPresent(value -> exchange.getResponseHeaders().set("Retry-After", value));
 
             if (isBodyless(upstreamMethod, response.statusCode())) {
                 response.headers().firstValue("Content-Length")
