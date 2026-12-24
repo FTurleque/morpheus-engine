@@ -119,9 +119,8 @@ public final class PolicyPackService {
             throw new PolicyConflictException(
                     "stale policy activation revision: expected " + expectedRevision + " but current is " + actualRevision);
         }
-        if (current.isEmpty() && store.listActivations(scope).size() >= PolicyBudgets.MAX_ACTIVE_PACKS_PER_SCOPE) {
-            throw new IllegalArgumentException(
-                    "policy scope exceeds active pack budget: " + PolicyBudgets.MAX_ACTIVE_PACKS_PER_SCOPE);
+        if (current.isEmpty()) {
+            PolicyBudgets.requireRoomForActivation(store.listActivations(scope).size());
         }
         Instant now = clock.instant();
         PolicyConfiguration.Activation replacement = new PolicyConfiguration.Activation(
@@ -182,9 +181,8 @@ public final class PolicyPackService {
             throw new PolicyConflictException(
                     "stale policy override revision: expected " + expectedRevision + " but current is " + actualRevision);
         }
-        if (actualRevision == 0 && store.listOverrides(scope).size() >= PolicyBudgets.MAX_OVERRIDES_PER_SCOPE) {
-            throw new IllegalArgumentException(
-                    "policy scope exceeds override budget: " + PolicyBudgets.MAX_OVERRIDES_PER_SCOPE);
+        if (actualRevision == 0) {
+            PolicyBudgets.requireRoomForOverride(store.listOverrides(scope).size());
         }
         Instant now = clock.instant();
         PolicyConfiguration.Override replacement = new PolicyConfiguration.Override(

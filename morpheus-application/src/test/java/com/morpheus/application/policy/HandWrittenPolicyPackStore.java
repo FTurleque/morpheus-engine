@@ -17,6 +17,8 @@ final class HandWrittenPolicyPackStore implements PolicyPackStore {
     private final TreeMap<String, PolicyConfiguration.Activation> activations = new TreeMap<>();
     private final TreeMap<String, PolicyConfiguration.Override> overrides = new TreeMap<>();
     final List<PolicyConfiguration.AuditRecord> audit = new ArrayList<>();
+    int activationListings;
+    int overrideListings;
 
     @Override
     public void create(
@@ -71,6 +73,7 @@ final class HandWrittenPolicyPackStore implements PolicyPackStore {
 
     @Override
     public List<PolicyConfiguration.Activation> listActivations(PolicyScope scope) {
+        activationListings++;
         return activations.values().stream()
                 .filter(activation -> activation.scope().equals(scope))
                 .toList()
@@ -112,6 +115,7 @@ final class HandWrittenPolicyPackStore implements PolicyPackStore {
 
     @Override
     public List<PolicyConfiguration.Override> listOverrides(PolicyScope scope) {
+        overrideListings++;
         return overrides.values().stream()
                 .filter(override -> override.scope().equals(scope))
                 .toList()
