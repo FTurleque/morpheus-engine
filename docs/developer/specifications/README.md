@@ -31,7 +31,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `database-worker-admission` | [admission du travail de base de données](database-worker-admission.md) | [spec](../../../openspec/specs/database-worker-admission/spec.md) |
 | `scheduler-availability` | [disponibilité de l'ordonnanceur pendant une attente SQLite](scheduler-availability.md) | [spec](../../../openspec/specs/scheduler-availability/spec.md) |
 | `http-failure-disclosure` | [texte d'un échec rendu à un appelant HTTP](http-failure-disclosure.md) | [spec](../../../openspec/specs/http-failure-disclosure/spec.md) |
-| `http-failure-status-mapping` | [statut et code de chaque échec HTTP](http-failure-status-mapping.md) | `map-every-http-failure-to-its-status-through-one-table` (changement non archivé) |
+| `http-failure-status-mapping` | [statut et code de chaque échec HTTP](http-failure-status-mapping.md) | [spec](../../../openspec/specs/http-failure-status-mapping/spec.md) |
 | `http-service-answer-types` | [réponses typées des services de l'adaptateur HTTP](http-service-answer-types.md) | [spec](../../../openspec/specs/http-service-answer-types/spec.md) |
 | `remote-access-journal` | [journal d'accès du serveur distant](remote-access-journal.md) | [spec](../../../openspec/specs/remote-access-journal/spec.md) |
 | `remote-proxy-upstream-bounds` | [bornes des appels du proxy distant](remote-proxy-upstream-bounds.md) | [spec](../../../openspec/specs/remote-proxy-upstream-bounds/spec.md) |
@@ -79,7 +79,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `interrupted-publication-recovery` | [reprise des publications interrompues](interrupted-publication-recovery.md) | [spec](../../../openspec/specs/interrupted-publication-recovery/spec.md) |
 | `policy-store-refusals` | [refus d'écriture du store de policies](policy-store-refusals.md) | [spec](../../../openspec/specs/policy-store-refusals/spec.md) |
 | `policy-audit-order` | [ordre de l'audit des policies](policy-audit-order.md) | [spec](../../../openspec/specs/policy-audit-order/spec.md) |
-| `persistence-invariant-ownership` | [propriété des invariants de persistance](persistence-invariant-ownership.md) | changement `decide-each-persistence-invariant-once-outside-the-stores` (spec principale à l'archivage) |
+| `persistence-invariant-ownership` | [propriété des invariants de persistance](persistence-invariant-ownership.md) | [spec](../../../openspec/specs/persistence-invariant-ownership/spec.md) |
 
 ### Frontières de modules et domaine
 
@@ -100,7 +100,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `constraint-blocking-decision` | [décision de blocage d'une contrainte](constraint-blocking-decision.md) | [spec](../../../openspec/specs/constraint-blocking-decision/spec.md) |
 | `operational-runtime-injection` | [injection du runtime opérationnel](operational-runtime-injection.md) | [spec](../../../openspec/specs/operational-runtime-injection/spec.md) |
 | `project-ingestion-port` | [ingestion d'un projet par le port de fournisseur](project-ingestion-port.md) | [spec](../../../openspec/specs/project-ingestion-port/spec.md) |
-| `project-provider-binding` | [provider d'un projet enregistré](project-provider-binding.md) | `publish-a-project-through-the-provider-it-was-registered-with` (changement non archivé) |
+| `project-provider-binding` | [provider d'un projet enregistré](project-provider-binding.md) | [spec](../../../openspec/specs/project-provider-binding/spec.md) |
 | `text-digest-and-key-derivation` | [empreinte d'un texte et clé stable d'un titre](text-digest-and-key-derivation.md) | [spec](../../../openspec/specs/text-digest-and-key-derivation/spec.md) |
 | `dead-code-refusal` | [refus du code mort et des branches inatteignables](dead-code-refusal.md) | [spec](../../../openspec/specs/dead-code-refusal/spec.md) |
 

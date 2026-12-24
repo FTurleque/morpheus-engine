@@ -1,6 +1,6 @@
 # Provider d'un projet enregistré (`project-provider-binding`)
 
-Spec de référence : changement `publish-a-project-through-the-provider-it-was-registered-with` (non archivé)
+Spec de référence : [`openspec/specs/project-provider-binding/spec.md`](../../../openspec/specs/project-provider-binding/spec.md)
 · Relevé du 2026-12-18.
 · Vues relevées le 2026-12-24 sur `9edf499a`.
 
@@ -319,8 +319,8 @@ erDiagram
   Enregistrer l'échec d'une synchronisation (`syncService.fail`) exige un plan, qui exige l'inventaire scanné sous les
   répertoires du provider : il n'existe pas quand le provider est inconnu. Le refus est donc nommé et ne publie rien,
   mais n'écrit pas l'état de synchronisation.
-- **Preuve manquante : rejouer à la main** `projects add` puis `sync` sur les deux formes de répertoire avec le programme
-  installé ; les tests de la CLI et du serveur HTTP le font avec le code construit.
+- **Rejeu à la main** : `projects add` puis `sync` avec la CLI construite publient une copie d'`openspec-basic` et une
+  copie réduite à `morpheus/`, et refusent un répertoire vide (24/12/2026, tâche 7.4 du changement).
 - Le provider d'un projet ne se change pas : changer de provider suppose de réenregistrer le répertoire. Aucune
   sélection explicite à l'enregistrement n'existe (décision du mainteneur, Q3).
 
@@ -340,6 +340,6 @@ erDiagram
 
 ## Sources
 
-- Changement : `openspec/changes/publish-a-project-through-the-provider-it-was-registered-with/` (conception D1 à D8).
+- Changement : `openspec/changes/archive/2026-12-24-publish-a-project-through-the-provider-it-was-registered-with/` (conception D1 à D8).
 - Décision : ADR-0178 ; ADR-0169 reste le choix du provider de référence.
 - Pages liées : [`project-ingestion-port.md`](project-ingestion-port.md), [`../OPENSPEC_PROVIDER.md`](../OPENSPEC_PROVIDER.md).

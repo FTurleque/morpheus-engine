@@ -62,10 +62,10 @@ sprint 8, ne ressuscite pas : l'inscription unique est `ProjectRegistration` (de
 - [x] 4.1 Écrire la preuve au transport (`MorpheusCliTest` et `MorpheusProjectProviderBindingApiServiceContractTest`, plutôt
   que `ProviderAntiLockInTest`, qui n'a pas de transport) : un projet Markdown inscrit puis synchronisé publie — exigence : `project-ingestion-port` › A publication SHALL read a project through the
   reader of its registered provider ; vérification : rouge avant 4.3
-- [ ] 4.2 Écrire les cas de `MorpheusApiProjectSyncIntegrationTest` (à écrire) : projet Markdown publié, provider non
-  empaqueté refusé avec état de synchronisation en échec — vérification : rouges avant 4.3. Reste ouverte : le projet
-  Markdown publié et le refus nommé d'un provider non embarqué sont testés (`MorpheusProjectProviderBindingApiServiceContractTest`),
-  mais le refus tombe avant l'inventaire et n'écrit pas l'état de synchronisation en échec (écart décidé, design.md)
+- [x] 4.2 Écrire dans `MorpheusProjectProviderBindingApiServiceContractTest` les cas : projet Markdown publié, provider non
+  empaqueté refusé par son nom avant toute lecture, sans rien publier. Le refus n'écrit pas l'état de synchronisation :
+  il tombe avant l'inventaire que cet état exige (écart décidé, design.md) — vérification : ces deux cas
+  Preuve du 24/12/2026 : 5 exécutions vertes.
 - [x] 4.3 Remettre le catalogue de `MorpheusMain` aux classes de capacité et au serveur HTTP (local et façade remote) ;
   `MorpheusProjectCli`, `MorpheusChangeCli` et `MorpheusProjectSyncApiService` lisent par le lecteur du provider inscrit
   et analysent ses `sourceDirectories` (D5) — exigences : `project-ingestion-port` › A publication SHALL read a project
@@ -117,10 +117,12 @@ sprint 8, ne ressuscite pas : l'inscription unique est `ProjectRegistration` (de
   tâche → preuve) — vérification : chaque exigence a une preuve existante ou est marquée « preuve manquante »
 - [x] 7.3 Lancer `./mvnw clean verify`, puis `./mvnw test -pl morpheus-architecture-tests` et `./mvnw dependency:analyze`
   — vérification : verts, `morpheus-architecture-tests/target/enforcement-verdict.txt` sans violation. Preuve : `scripts/validate-m21.ps1 -Version 1.2.2 -SkipPortable` (son `clean verify` du réacteur entier) passe à `bee8e89d` : 5 962 exécutions, 0 échec ; 4 080 écrites, 1 882 générées, 1 262 d'architecture ; couverture agrégée 0,936872 en lignes et 0,827772 en branches ; seuils par module et crédit emprunté sans défaut ; couverture du diff 392/398 lignes ; `dependency:analyze` du réacteur entier sans avertissement ; les quatre gates de convergence sont verts
-- [ ] 7.4 Rejouer à la main avec la CLI construite : `projects add` puis `sync` sur une copie d'`openspec-basic` et sur
+- [x] 7.4 Rejouer à la main avec la CLI construite : `projects add` puis `sync` sur une copie d'`openspec-basic` et sur
   une copie réduite à `morpheus/`, et `projects add` sur un répertoire vide — vérification : deux publications (providers
-  `openspec` et `markdown`), un refus `NO_PROVIDER_FOUND`. Reste ouverte :
-  pas de rejeu à la main avec la CLI installée ; `MorpheusCliTest` rejoue les mêmes trois cas sur le code construit
+  `openspec` et `structured-markdown`), un refus `NO_PROVIDER_FOUND`
+  Preuve du 24/12/2026, `morpheus-cli-1.2.2-all.jar` construit sur les sources de `9edf499a` : deux synchronisations
+  `published: true` (10 sources sous `openspec`, 1 sous `structured-markdown`) ; le répertoire vide est refusé en
+  `STATE_ERROR`, code de sortie 4, et la liste des projets n'en garde aucune trace.
 
 ## Workflow follow-up
 

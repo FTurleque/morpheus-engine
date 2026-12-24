@@ -2,8 +2,8 @@
 
 Spec de référence : [`openspec/specs/sqlite-store-packages/spec.md`](../../../openspec/specs/sqlite-store-packages/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30` ; R7 et R8 ajoutées le 2026-12-18 par le changement
-[`bound-the-runtime-to-adapter-edges-of-the-sqlite-store`](../../../openspec/changes/bound-the-runtime-to-adapter-edges-of-the-sqlite-store/proposal.md)
-(AUD-ARC-28), pas encore synchronisées dans la spec · Vues relevées le 2026-12-24 sur `9edf499a`.
+[`bound-the-runtime-to-adapter-edges-of-the-sqlite-store`](../../../openspec/changes/archive/2026-12-24-bound-the-runtime-to-adapter-edges-of-the-sqlite-store/proposal.md)
+(AUD-ARC-28) · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -167,7 +167,7 @@ n'épelle pas.
 | R5 | A store borrows from the memory store | diagramme de paquets | idem | [`AdapterSiblingArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AdapterSiblingArchitectureTest.java)`#storesDoNotDependOnEachOther` |
 | R5 | The runtime borrows from a provider | idem | idem | `AdapterSiblingArchitectureTest#storesDoNotDependOnProvidersTransportsOrIntegrations` |
 | R6 | The suites after the move | — | idem | **Preuve manquante** comme test : constat de `./mvnw clean verify` à la livraison |
-| R7 | Une classe du runtime emploie un store | organigramme ci-dessus ; D2, D3 du changement | `bound-the-runtime-to-adapter-edges-of-the-sqlite-store` | `SqliteStorePackagesArchitectureTest#theRuntimeDependsOnItsAdapterOnlyThroughTheListedEdges` ; `#theRuleRefusesAnEdgeOfTheRuntimeToTheAdapterThatTheListDoesNotName` |
+| R7 | Une classe du runtime emploie un store | organigramme ci-dessus ; D2, D3 du changement | archive `2026-12-24-bound-the-runtime-to-adapter-edges-of-the-sqlite-store` | `SqliteStorePackagesArchitectureTest#theRuntimeDependsOnItsAdapterOnlyThroughTheListedEdges` ; `#theRuleRefusesAnEdgeOfTheRuntimeToTheAdapterThatTheListDoesNotName` |
 | R7 | Une classe nommée emploie un store de plus | idem | idem | même méthode, violation plantée dans `SqliteServerMaintenance` (Javadoc) |
 | R7 | Une arête qui ne laisse qu'une mention dans le texte | idem | idem | `#noSourceOfTheRuntimeNamesAClassOfTheAdapterBesideTheListedEdges` ; `#theTextScanOfTheRuntimeReadsNamesOutsideCommentsAndRefusesAWholePackage` |
 | R7 | Le code en vigueur passe | idem | idem | `./mvnw test -pl morpheus-architecture-tests -Dtest=SqliteStorePackagesArchitectureTest` |

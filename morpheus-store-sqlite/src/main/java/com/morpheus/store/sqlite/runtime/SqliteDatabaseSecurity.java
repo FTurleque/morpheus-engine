@@ -60,9 +60,7 @@ final class SqliteDatabaseSecurity {
             connection = DriverManager.getConnection("jdbc:sqlite:" + absolutePath);
             hardener.hardenFile(absolutePath);
             SqliteInitializationGate gate = SqliteDatabaseLease.initializationGate(absolutePath);
-            try (SqliteInitializationGate.Turn verifying = gate.toVerify()) {
-                configureSecureDefaults(connection, busyTimeoutMillis);
-            }
+            configureSecureDefaults(connection, busyTimeoutMillis, gate);
             createPersistentJournalIfAbsent(connection, sidecar(absolutePath, "-journal"), gate);
             verifyAndHardenPersistentJournal(absolutePath, hardener);
             return SqliteDatabaseLease.guard(connection, lease, contention);
@@ -123,14 +121,18 @@ final class SqliteDatabaseSecurity {
         }
     }
 
-    private static void configureSecureDefaults(Connection connection, int busyTimeoutMillis) throws SQLException {
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA foreign_keys = ON");
-            statement.execute("PRAGMA busy_timeout = " + busyTimeoutMillis);
-            statement.execute("PRAGMA temp_store = MEMORY");
-            statement.execute("PRAGMA locking_mode = NORMAL");
-            ensurePersistentJournalMode(statement);
-        }
+    private static void configureSecureDefaults(
+            Connection connection, int busyTimeoutMillis, SqliteInitializationGate gate) throws SQLException {
+        gate.verify(() -> {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA foreign_keys = ON");
+                statement.execute("PRAGMA busy_timeout = " + busyTimeoutMillis);
+                statement.execute("PRAGMA temp_store = MEMORY");
+                statement.execute("PRAGMA locking_mode = NORMAL");
+                ensurePersistentJournalMode(statement);
+            }
+            return null;
+        });
     }
 
     /**
@@ -157,15 +159,16 @@ final class SqliteDatabaseSecurity {
         if (Files.isRegularFile(journal, LinkOption.NOFOLLOW_LINKS)) {
             return;
         }
-        try (SqliteInitializationGate.Turn preparing = gate.toPrepare()) {
+        gate.prepare(() -> {
             if (Files.isRegularFile(journal, LinkOption.NOFOLLOW_LINKS)) {
-                return;
+                return null;
             }
             try (Statement statement = connection.createStatement()) {
                 statement.execute("CREATE TABLE IF NOT EXISTS morpheus_local_security_probe(id INTEGER PRIMARY KEY)");
                 statement.execute("DROP TABLE IF EXISTS morpheus_local_security_probe");
             }
-        }
+            return null;
+        });
     }
 
     private static void verifyAndHardenPersistentJournal(
