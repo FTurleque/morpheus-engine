@@ -180,4 +180,4 @@ n'épelle pas.
 - ADR : [ARCH-0177](../../architecture/adr/ARCH-0177-le-runtime-du-store-sqlite-ne-depend-de-son-adaptateur-que-par-des-aretes-listees.md),
   [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md).
 - Archive OpenSpec : `openspec/changes/archive/2026-10-24-restructure-sqlite-store/`.
-- Règles du dépôt : `.claude/rules/architecture.md`, section « store-sqlite : adapter et runtime ».
+- Règles du dépôt : `.claude/rules/architecture-store.md`, section « store-sqlite : adapter et runtime ».

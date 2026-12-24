@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.java"
+---
+
 # Règles — Style de Code
 
 Aucun linter n'est configuré. La cohérence vient du code existant et des tests d'architecture.

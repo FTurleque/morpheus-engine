@@ -10,7 +10,7 @@ Exécute le script de validation du milestone spécifié.
 ## Ce que tu dois faire
 
 1. **Identifier le milestone** depuis $ARGUMENTS (ex: "m26", "26", "M26" → tous valident M26). Sans
-   argument, lire le dernier milestone livré dans `.claude/CLAUDE.md` (section Milestones) — ne jamais
+   argument, lire le dernier milestone livré dans `AGENTS.md` (section Milestones) — ne jamais
    le supposer.
 
 2. **Trouver le script de validation** dans `scripts/` :

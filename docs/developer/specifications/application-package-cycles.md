@@ -63,7 +63,7 @@ sources de `query` aux tranches des classes importées.
 
 `[DÉCISION]` Un type employé par deux paquets vit dans le plus bas des deux, ou dans le domaine s'il ne parle que du
 domaine ; un port se déclare dans le paquet de la capacité dont il emploie les types (ARCH-0162, décision 5 ;
-`.claude/rules/architecture.md`, section « Les paquets de l'application sont sans cycle »).
+`.claude/rules/architecture-application.md`, section « Les paquets de l'application sont sans cycle »).
 
 `[EXISTANT VÉRIFIÉ]` Aucune règle propre à `application.store` n'existe : R2 est une conséquence de la règle de
 cycle de R1 appliquée à la tranche `store`.
@@ -206,6 +206,6 @@ flowchart TD
 
 - ADR : [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md)
   (décision 5, section Compliance and Enforcement).
-- Règles du dépôt : `.claude/rules/architecture.md`, section « Les paquets de l'application sont sans cycle ».
+- Règles du dépôt : `.claude/rules/architecture-application.md`, section « Les paquets de l'application sont sans cycle ».
 - Pages liées : [`application-technology-boundary.md`](application-technology-boundary.md),
   [`module-package-correspondence.md`](module-package-correspondence.md).

@@ -5,7 +5,7 @@
     "on_subagent_stop": false,
     "convention_files": [
       ".claude/rules/code-review.md",
-      ".claude/CLAUDE.md",
+      "AGENTS.md",
       ".claude/rules/code-style.md"
     ]
   },

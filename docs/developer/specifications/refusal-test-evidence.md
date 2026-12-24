@@ -122,7 +122,7 @@ Archive : `2026-10-21-assert-the-reason-of-every-refusal-a-test-expects`. Fichie
 ## Sources
 
 - Règle de test du dépôt : `.claude/rules/testing.md` (« Tester un cas d'échec par `assertThrows` et une assertion sur le
-  message ou le code »), `.claude/rules/architecture.md` (assertion textuelle, ArchUnit ne voit pas ces fichiers).
+  message ou le code »), `.claude/rules/architecture-enforcement.md` (assertion textuelle, ArchUnit ne voit pas ces fichiers).
 - Pages liées : [`architecture-rule-vacuity-guard.md`](architecture-rule-vacuity-guard.md),
   [`enforcement-mechanism-accounting.md`](enforcement-mechanism-accounting.md).
 - Archive OpenSpec : `2026-10-21-assert-the-reason-of-every-refusal-a-test-expects`.

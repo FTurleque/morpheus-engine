@@ -262,4 +262,4 @@ Tests sous `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/
   17/11/2026).
 - Précédent : [`policy-store-refusals.md`](policy-store-refusals.md) (ordre des contrôles d'un store) et
   [`requirement-page-reads.md`](requirement-page-reads.md) (validation portée par le port).
-- Règle : `.claude/rules/architecture.md`, section « Les contrôles de persistance ont un propriétaire ».
+- Règle : `.claude/rules/architecture-store.md`, section « Les contrôles de persistance ont un propriétaire ».

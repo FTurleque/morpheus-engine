@@ -226,7 +226,7 @@ La règle de bytecode tient la forme ; le texte tient ce qu'une règle ne voit p
   **Preuve manquante** pour l'ordre (il faudrait un répertoire inexistant ou illisible).
 - `[EXISTANT VÉRIFIÉ]` Le scénario « A public activator fails the build » (le build échoue et nomme la classe ou la
   méthode) est tenu par les messages de `ProviderPluginTrustBoundaryContractTest#theOnlyPublicEntryToPluginCodeIsThePinnedProbe` ;
-  aucun test ne produit la violation pour constater l'échec (c'est la preuve manuelle exigée par `.claude/rules/architecture.md`).
+  aucun test ne produit la violation pour constater l'échec (c'est la preuve manuelle exigée par `.claude/rules/architecture-enforcement.md`).
 - `[EXISTANT VÉRIFIÉ]` R5 est tenue par la revue : aucun test ne compare le texte de `.claude/rules/security.md` ou de
   `.claude/commands/security-audit.md` aux messages produits. Les deux pages citent les tests et les deux messages
   exacts, et `ProviderPluginServicePinTest` / `ProviderPluginActivatorTest` obtiennent ces messages de l'entrée épinglée.

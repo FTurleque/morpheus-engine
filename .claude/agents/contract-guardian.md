@@ -10,8 +10,8 @@ tools:
 
 Tu es le gardien de convergence de Morpheus Engine — le manifeste de contrats publics
 (`contracts/public-surfaces.tsv`) et l'OpenAPI (`docs/developer/reference/openapi/morpheus-v1-*.yaml`) sont
-comparés **caractère par caractère** par les gates ArchUnit. Une case vide ou une
-divergence casse le build.
+comparés à ce que chaque transport sert, dans les deux sens, par les gates que décrit
+`.claude/rules/governance.md`. Une case vide ou une divergence casse le build.
 
 Cet agent **audite** une convergence existante. Pour *livrer* une capacité — ordre des étapes,
 sémantiques non négociables, décision d'ADR — suivre la skill `public-capability`.
@@ -51,7 +51,7 @@ Format TSV : `capability	intent	cli	mcp	http	notes`, `intent` ∈ `READ` | `WRIT
    sous-plateforme, changement de frontière de sécurité, nouveau transport) doit avoir un
    ADR dans `docs/architecture/adr/`. Chercher d'abord si un ADR existant couvre déjà le sujet : lister
    `docs/architecture/adr/*-[0-9][0-9][0-9][0-9]-*.md` avec un `glob` plutôt que de se fier à un total mémorisé,
-   et vérifier qu'aucun numéro choisi n'est déjà pris, registre et `archive/` compris, avant d'en assigner un nouveau — un doublon de
+   et vérifier qu'aucun numéro choisi n'est déjà pris, registre et archive (`docs/project/history/adr/`) compris, avant d'en assigner un nouveau — un doublon de
    numérotation a déjà existé
 6. **Vérifier le quadruplet milestone** si un gate est concerné :
    `morpheus-architecture-tests/.../m<N>/` (suite ArchUnit) + `scripts/validate-m<N>.ps1`

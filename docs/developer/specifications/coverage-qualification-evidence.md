@@ -91,7 +91,7 @@ la règle et ses refus sont décrits dans [`per-module-coverage-floor.md`](per-m
 `[EXISTANT VÉRIFIÉ]` La même classe porte aussi `everyCoverageRatchetKeepsThreeTimesTheSpreadUnderTheLowestKeptMeasurement` :
 le ratchet de chaque clé doit rester à au moins trois fois la plus grande dispersion (celle des runs conservés, ou la
 référence de 24 lignes et 11 branches) sous la plus basse mesure conservée. La spec de cette capacité ne l'exige pas ;
-le guide la décrit et l'attribue à ce test. Elle est documentée dans `.claude/rules/testing.md`.
+le guide la décrit et l'attribue à ce test. Elle est documentée dans `.claude/rules/coverage.md`.
 
 ## Diagrammes
 
@@ -247,7 +247,7 @@ Contrôles du test hors scénarios de la spec : `#aSummaryWhoseRatioDisagreesWit
 
 ## Sources
 
-- Règles du dépôt : `.claude/rules/testing.md` (« Pourquoi le ratchet plafonne sous la mesure réelle »),
+- Règles du dépôt : `.claude/rules/coverage.md` (« Le ratchet se place sous le plafond, le plafond sous la mesure »),
   `.claude/rules/meta.md`.
 - Décision : [`docs/developer/QUALITY_BUDGETS.md`](../QUALITY_BUDGETS.md).
 - Guide développeur : [`BUILD_AND_TEST.md`](../BUILD_AND_TEST.md).

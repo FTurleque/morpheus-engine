@@ -201,13 +201,13 @@ clé. Une divergence d'un seul côté fait échouer le build et nomme la classe 
 | R3 | A path is not an access | — | idem | `ApplicationTechnologyBoundaryArchitectureTest#aPathUsedAsAValueIsNotAnAccess` |
 | R5 | Une classe déplacée dans un autre paquet / retirée des sources / le contrôle a lu des noms | — | `hold-every-class-list-of-a-decision-record-to-its-gate` | `ApplicationTechnologyBoundaryArchitectureTest#everyClassTheDecisionRecordNamesByAQualifiedNameExistsAtThatName` (texte, dépôt réel) et `#aQualifiedNameThatResolvesToNoSourceIsRefusedAndASilentRecordToo` (corpus temporaire) |
 | R6 | La mesure du 25/10/2026 quitte le registre / une famille refusée n'est attribuée à aucune classe / chaque ligne de la décision nomme ses classes | — | idem | revue seule : relecture d'ARCH-0150 ; R5 et la comparaison du bloc couvrent la part vérifiable ; preuve automatique manquante |
-| R4 | The record allows local file access | — | idem | revue seule : `.claude/CLAUDE.md`, `.claude/rules/architecture.md`, [`arc42/05-vue-blocs.md`](../../architecture/arc42/05-vue-blocs.md) ; preuve automatique manquante |
+| R4 | The record allows local file access | — | idem | revue seule : `.claude/CLAUDE.md`, `.claude/rules/architecture-application.md`, [`arc42/05-vue-blocs.md`](../../architecture/arc42/05-vue-blocs.md) ; preuve automatique manquante |
 
 ## Sources
 
 - ADR : [ARCH-0150](../../architecture/adr/ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md) (décisions 1 à 4, section
   Compliance and Enforcement) ; l'ADR remplace ADR-0148 (archive).
-- Règles du dépôt : `.claude/rules/architecture.md`, sections « Ce que l'application touche (ADR-0150) » et « Cœurs purs ».
+- Règles du dépôt : `.claude/rules/architecture-application.md`, sections « Ce que l'application touche (ADR-0150) » et « Cœurs purs ».
 - Pages liées : [`application-infrastructure-ports.md`](application-infrastructure-ports.md),
   [`reflection-boundary.md`](reflection-boundary.md), [`application-package-cycles.md`](application-package-cycles.md),
   [`cli-technology-boundary.md`](cli-technology-boundary.md).

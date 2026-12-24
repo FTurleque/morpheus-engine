@@ -225,4 +225,4 @@ détaillé. La valeur numérique de chaque code se lit dans `CliExitCode`.
 ## Sources
 
 - Décision : [ARCH-0149](../../architecture/adr/ARCH-0149-une-commande-et-un-outil-sont-servis-par-une-classe-de-capacite.md).
-- Règle du dépôt : `.claude/rules/architecture.md`, section « `morpheus-cli` et `morpheus-mcp` ».
+- Règle du dépôt : `.claude/rules/architecture-cli-mcp.md`, section « `morpheus-cli` et `morpheus-mcp` ».

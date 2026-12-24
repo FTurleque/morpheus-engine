@@ -8,7 +8,7 @@ description: Choisir entre une règle ArchUnit et une assertion textuelle pour e
 `morpheus-architecture-tests` enforce la plupart des interdits de dépendance par
 `assertFalse(<source lue>.contains("Type"))` alors qu'ArchUnit est déjà une dépendance déclarée
 du module. **Ce n'est pas de la dette à migrer par réflexe.** Le *pourquoi* est dans
-`.claude/rules/architecture.md`, section « Règle ArchUnit ou assertion textuelle ».
+`.claude/rules/architecture-enforcement.md`, section « Règle ArchUnit ou assertion textuelle ».
 
 ## D'abord : écrire l'intention en une phrase
 
@@ -90,7 +90,7 @@ que soit le module dont elle nomme les classes (ADR-0155).
 `HttpRoutesFamilyArchitectureTest` porte à l'inverse les interdits vérifiés sur **chaque**
 membre : n'y ajouter qu'un interdit dont on a vérifié qu'il vaut pour tous.
 
-> `rules/architecture.md` décrit ces deux classes en prose, et cette prose a déjà menti d'une
+> `rules/architecture-api.md` décrit ces deux classes en prose, et cette prose a déjà menti d'une
 > révision entière. **Relire la classe avant de se fier à sa description** — les noms de
 > constantes de groupe sont la seule prise fiable.
 

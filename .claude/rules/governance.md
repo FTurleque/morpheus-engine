@@ -1,3 +1,16 @@
+---
+paths:
+  - "contracts/**"
+  - "config/*ratchets*.properties"
+  - "docs/developer/reference/**"
+  - ".github/pull_request_template.md"
+  - "scripts/validate*"
+  - "morpheus-api/src/main/**"
+  - "morpheus-mcp/src/main/**"
+  - "morpheus-cli/src/main/**"
+  - "**/ProductMetadata.java"
+---
+
 # Règles — Gouvernance, contrats & convergence
 
 ## Le manifeste de convergence est la loi
@@ -141,7 +154,7 @@ la couverture elle-même est conclue par les gates Java que D2 exécute dans son
 La couverture y est déclarée
 **deux fois**, une paire de clés par échelle de mesure (`aggregate*` et `perModule*`) — citer
 un seuil sans nommer son échelle n'a pas de sens. Cette page ne recopie aucune valeur : la seule copie de
-`.claude/rules/` est la table de `rules/testing.md`, que
+`.claude/rules/` est la table de `rules/coverage.md`, que
 `GovernanceSurfaceCoherenceTest#everyRatchetARulePageCopiesUnderItsKeyEqualsTheKey` compare clé par clé au fichier.
 Ces nombres sont des
 **ratchets** — ils ne descendent pas, mais ils **montent** au fil des milestones. Relire le fichier `.properties`

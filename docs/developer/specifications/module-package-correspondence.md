@@ -184,14 +184,14 @@ module sans source principale n'est pas jugé.
 | R3 | The transport rule still judges the transport | idem | idem | [`AdapterCompositionRootArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AdapterCompositionRootArchitectureTest.java)`#theMcpTransportDependsOnNoOtherMorpheusPackage` (ArchUnit ; sujet non vide : `archRule.failOnEmptyShould`, prouvé par [`AnEmptyArchitectureRuleFailsTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AnEmptyArchitectureRuleFailsTest.java)`#aRuleThatSelectsNoClassFailsForHavingCheckedNone`) |
 | R4 | The HTTP adapter still cannot use the transport | organigramme des interdits | idem | [`LayerDependencyTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/LayerDependencyTest.java)`#httpApiMustRemainSiblingOfCliAndMcp` (ArchUnit) |
 | R4 | Providers and stores still cannot use the transport | idem | idem | [`AdapterSiblingArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AdapterSiblingArchitectureTest.java)`#providersDoNotDependOnStoresTransportsOrIntegrations` et `#storesDoNotDependOnProvidersTransportsOrIntegrations` (ArchUnit) |
-| R5 | A reader looking for the transport finds it | — | idem | revue seule : `.claude/rules/architecture.md`, [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md) ; preuve automatique manquante |
+| R5 | A reader looking for the transport finds it | — | idem | revue seule : `.claude/rules/architecture-cli-mcp.md`, [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md) ; preuve automatique manquante |
 
 ## Sources
 
 - ADR : [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md)
   (décision 3), [ARCH-0155](../../architecture/adr/ARCH-0155-un-role-est-un-paquet-et-une-liste-de-classes-declare-sa-sorte.md).
-- Règles du dépôt : `.claude/rules/architecture.md` (section « Une règle choisit des classes par paquet, jamais par module »,
-  section `com.morpheus.transport.mcp`).
+- Règles du dépôt : `.claude/rules/architecture.md` (section « Module et paquet ») et
+  `.claude/rules/architecture-cli-mcp.md` (section `com.morpheus.transport.mcp`).
 - Archive : `2026-10-21-list-the-reactor-modules-from-the-pom` (capacité `reactor-module-documentation`, liste des modules lue du POM).
 - Pages liées : [`provider-sdk-dependency-boundary.md`](provider-sdk-dependency-boundary.md),
   [`adapter-internal-boundaries.md`](adapter-internal-boundaries.md).

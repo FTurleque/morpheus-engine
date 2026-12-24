@@ -241,7 +241,7 @@ R3), `2026-10-21-count-written-tests-apart-from-generated-ones` (R4, R5, R6) et
 
 ## Sources
 
-- Règles du dépôt : `.claude/rules/testing.md` (deux mesures de présence, deux échelles de couverture),
+- Règles du dépôt : `.claude/rules/testing.md` (deux mesures de présence), `.claude/rules/coverage.md` (deux échelles de couverture),
   `.claude/rules/meta.md` (chiffres périssables).
 - Décision : [`docs/developer/QUALITY_BUDGETS.md`](../QUALITY_BUDGETS.md) ; comptage
   écrit / généré : ADR-0089 (cité par `.claude/rules/testing.md`).

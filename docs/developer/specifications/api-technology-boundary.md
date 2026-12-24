@@ -221,6 +221,6 @@ confinée est exacte dans les deux sens, donc elle grandit seulement si quelqu'u
   familles) ; [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md) ;
   [BE-0159](../../architecture/adr/BE-0159-database-work-runs-on-a-bounded-pool-of-platform-threads.md) (travail de
   base sur les workers).
-- Règles du dépôt : `.claude/rules/architecture.md`, section « Ce que l'application touche (ADR-0150) ».
+- Règles du dépôt : `.claude/rules/architecture-api.md`, section « Familles technologiques de l'adaptateur HTTP (ADR-0150) ».
 - Pages liées : [`cli-technology-boundary.md`](cli-technology-boundary.md),
   [`application-technology-boundary.md`](application-technology-boundary.md), [`reflection-boundary.md`](reflection-boundary.md).

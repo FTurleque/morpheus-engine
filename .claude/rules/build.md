@@ -1,3 +1,12 @@
+---
+paths:
+  - "**/pom.xml"
+  - ".mvn/**"
+  - ".github/workflows/**"
+  - ".github/dependabot.yml"
+  - "config/dependency-check*"
+---
+
 # Règles — Build & Dépendances
 
 ## Versions pinnées — assertées textuellement dans `pom.xml`

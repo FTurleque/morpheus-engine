@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  *
  * <p>A textual ban of a type - {@code assertFalse(source.contains("SomeType"))} - states a rule, and states it without
  * saying which of two propositions it means: that the name is not mentioned, or that the dependency the name stands for
- * does not exist ({@code .claude/rules/architecture.md}, "Regle ArchUnit ou assertion textuelle"). Written with no
+ * does not exist ({@code .claude/rules/architecture-enforcement.md}, "Regle ArchUnit ou assertion textuelle"). Written with no
  * message, its failure reads {@code expected: <false> but was: <true>}. Those bans are the <em>unexplained family</em>:
  * an {@code assertFalse} whose single argument is {@code <identifier>.contains("<TypeIdentifier>")}, in the code of the
  * test sources of this module. Their count must equal {@link #UNEXPLAINED_TYPE_BAN_CEILING}: one more fails, one fewer

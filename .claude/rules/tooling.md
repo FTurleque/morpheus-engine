@@ -1,3 +1,12 @@
+---
+paths:
+  - "**/*.ps1"
+  - "**/*.sh"
+  - "**/*.cmd"
+  - ".claude/hooks/**"
+  - ".claude/settings.json"
+---
+
 # Règles — Outillage de session (RTK, PowerShell, sorties longues)
 
 Ces règles portent sur la manière d'exécuter les commandes du dépôt, pas sur ce que le code
@@ -57,20 +66,20 @@ filtre qu'il faut corriger et re-tester.
 UTF-8 y devient une paire d'octets dont l'un correspond à un guillemet typographique, que
 PowerShell traite comme un **délimiteur de chaîne** : le script entier cesse de parser.
 
-C'est arrivé. Les deux hooks du dépôt ont passé une révision complète à ne rien faire, en
-renvoyant une erreur d'analyse à chaque appel d'outil au lieu d'exécuter le moindre garde-fou.
-Le fail-open protégeait de tout sauf de ça.
+Un hook muet ne se signale pas : le fail-open protège d'une exception, ni d'une erreur d'analyse, ni d'un lanceur
+introuvable, ni d'un champ lu au mauvais endroit. Claude Code enveloppe les arguments de l'outil dans `tool_input` : un
+hook qui lit `command` ou `file_path` à la racine reçoit toujours `null` et laisse tout passer.
 
 - Tout `.ps1` du dépôt reste **ASCII pur** — c'est déjà la convention de `scripts/`.
 - `post-edit.ps1` signale un `.ps1` qui acquiert un octet non-ASCII sans BOM.
-- Après avoir édité un hook, le tester avant de conclure :
+- `.claude/settings.json` nomme `powershell.exe` par son chemin sous `SYSTEMROOT` : Git Bash, qui lance les hooks, ne le
+  trouve pas toujours dans son `PATH`. Hors Windows, la commande ne fait rien.
+- Après avoir édité un hook, le tester sur la **forme réelle** de l'entrée, en cherchant un **refus** ; un `exit 0` sur une
+  commande anodine ne prouve rien. `ClaudeHooksContractTest` le fait sous Windows ; à la main :
 
 ```bash
-echo '{"command":"git status"}' | powershell -NoProfile -File .claude/hooks/pre-bash.ps1
+echo '{"tool_input":{"command":"git push --force origin main"}}' | "$SYSTEMROOT/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -File .claude/hooks/pre-bash.ps1; echo $?   # 2
 ```
-
-Une erreur d'analyse rend le garde-fou muet **sans rien casser de visible** : rien dans le
-déroulement d'une session ne le signale.
 
 ## Codes de sortie des hooks
 
@@ -81,7 +90,7 @@ déroulement d'une session ne le signale.
 | autre | erreur non bloquante — la commande passe quand même |
 
 Un blocage écrit en `exit 1` ne bloque rien. Un avertissement destiné au modèle qui sort sur
-`stdout` en `PostToolUse` ne lui parvient pas : utiliser le `additionalContext` JSON.
+`stdout` en `PreToolUse` ou `PostToolUse` ne lui parvient pas : utiliser le `additionalContext` JSON.
 
 ## Lancer les validateurs
 

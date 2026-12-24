@@ -15,10 +15,10 @@ la skill `milestone-quadruplet`.
 
 ### Identifier le milestone depuis $ARGUMENTS
 - "m27", "27", "M27" → M27
-- sans argument → le dernier milestone livré, lu dans `.claude/CLAUDE.md` (section Milestones)
+- sans argument → le dernier milestone livré, lu dans `AGENTS.md` (section Milestones)
 - "next" → identifier le prochain en lisant les ADRs et la roadmap
 
-Jamais deviner le milestone courant ou le numéro du prochain — le lire dans `.claude/CLAUDE.md` ou dans
+Jamais deviner le milestone courant ou le numéro du prochain — le lire dans `AGENTS.md` ou dans
 `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/`.
 
 ### Pour un milestone existant (M<N>)

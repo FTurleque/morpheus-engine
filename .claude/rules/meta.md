@@ -1,50 +1,43 @@
-# Règles — Fraîcheur des règles elles-mêmes
+---
+paths:
+  - "config/*.properties"
+  - "config/coverage-qualification/**"
+  - "contracts/**"
+  - ".claude/**"
+  - "AGENTS.md"
+  - ".github/AI_GOVERNANCE.md"
+  - "docs/**"
+  - "scripts/**"
+---
 
-Ce fichier existe parce qu'une dérive réelle a été constatée le 31/08/2026 :
-`rules/testing.md` citait un ratchet coverage de 47%/40%, `rules/governance.md` citait
-"711 et 253", `docs/README.md` citait 820/258/50.6%/43.0% — **trois chiffres différents
-pour le même seuil**, alors que la source réelle (`config/m21-quality-ratchets.properties`)
-donnait une quatrième valeur. Un agent qui aurait suivi `.claude/rules/` tel quel aurait
-raisonné sur des seuils faux.
+# Règles — Fraîcheur des chiffres et des règles
 
-## Principe
+**Tout chiffre présent dans une page est une copie, jamais l'original.** Les règles décrivent ce qui est *stable* (ce qui
+est interdit, ce qui est obligatoire, où chercher). Un nombre qui évolue avec le projet — seuil de couverture, nombre de
+tests, d'ADR ou de gates, version, compteurs — est périssable : il se relit à sa source.
 
-**Tout chiffre présent dans `.claude/rules/*.md` est une copie, jamais l'original.**
-Les fichiers de ce dossier décrivent des règles *stables* (ce qui est interdit, ce qui
-est obligatoire, où chercher). Dès qu'une règle s'appuie sur un **nombre qui évolue avec
-le projet** (seuil de coverage, nombre de tests, nombre d'ADR, nombre de gates, numéro de
-version, compteurs `dependency:analyze`), ce nombre doit être traité comme périssable.
+## Sources vivantes
+
+| Valeur | Source |
+|---|---|
+| tests et architecture minimums, couverture (**une paire de clés par échelle** : `aggregate*`, `perModule*`) | `config/m21-quality-ratchets.properties` |
+| plafond qualifié par module / agrégé | `morpheus-architecture-tests/.../m21/CoverageQualityGateTest.java` / `morpheus-coverage-report/.../AggregateCoverageGateTest.java` |
+| planchers D2 | `morpheus-architecture-tests/.../d2/D2RepositoryHardeningArchitectureTest.java` |
+| version produit, versions pinnées, modules | `pom.xml` racine |
+| nombre d'ADR, plus haut numéro attribué | un `glob` sur `docs/architecture/adr/*-[0-9][0-9][0-9][0-9]-*.md` **et** l'archive `docs/project/history/adr/` ; chaque dossier contient aussi un `README.md`, et un doublon de numérotation a déjà existé |
+| capacités et sentinelles | `contracts/public-surfaces.tsv`, à compter |
+
+La skill `live-numbers` les lit en une commande.
 
 ## TOUJOURS
 
-- Avant un audit de gouvernance, de coverage, ou toute réponse qui cite un seuil chiffré :
-  relire la source vivante, pas cette page. Sources vivantes connues :
-  - `config/m21-quality-ratchets.properties` — tests/architecture minimums, puis **une paire
-    de clés de couverture par échelle** (`aggregate*`, `perModule*`) : un seuil de couverture
-    cité sans son échelle ne veut rien dire
-  - `morpheus-architecture-tests/.../m21/CoverageQualityGateTest.java` (plafond qualifié de
-    l'échelle par module), `morpheus-coverage-report/.../AggregateCoverageGateTest.java`
-    (plafond qualifié de l'échelle agrégée, canonique) et
-    `morpheus-architecture-tests/.../d2/D2RepositoryHardeningArchitectureTest.java` —
-    planchers D2 asserts textuellement
-  - `pom.xml` (racine) — version produit, versions pinnées
-  - `docs/architecture/adr/` — compter les fichiers, ne pas répéter un total mémorisé ("N ADRs" doit
-    toujours être vérifié par un `glob`/`ls`, jamais recopié tel quel ; un doublon de
-    numérotation `0095-*` a existé jusqu'au 01/09/2026, corrigé en renumérotant le second
-    fichier en `0097-*` — la numérotation elle-même n'est donc pas à l'abri d'un futur
-    doublon et mérite d'être revérifiée avant d'assigner un nouveau numéro)
-  - `contracts/public-surfaces.tsv` — compter les lignes et les sentinelles réellement
-    présentes plutôt que de citer un total figé
-- Si un chiffre trouvé dans les sources ci-dessus diverge d'un chiffre écrit dans
-  `.claude/rules/*.md` ou `CLAUDE.md`, **le signaler explicitement** dans la réponse et
-  proposer la correction de la règle dans la même session — ne pas trancher silencieusement
-  en faveur de l'un ou l'autre
-- Quand un ratchet (`config/m21-quality-ratchets.properties` ou équivalent futur) change :
-  répercuter la nouvelle valeur **dans le même changement** partout. Cette page annonçait
-  trois destinations ; le 04/09/2026 une hausse de ratchet en a fait échouer **quatre tests
-  d'architecture** sur des fichiers absents de cette liste. Ne pas se fier à la liste : lancer
-  `RepositoryDocumentationCoherenceTest` + `ProductionIntegrityContractTest` et laisser les
-  échecs énumérer les destinations réelles. Constatées ce jour-là :
+- Relire la source avant toute réponse qui cite un seuil ou un compte et pèse sur une décision (passer ou casser un gate,
+  autoriser une PR, juger une régression) ; nommer l'échelle d'un seuil de couverture
+- Signaler explicitement un chiffre qui diverge de sa source et corriger la page dans la même session, sans trancher en
+  silence
+- Répercuter un ratchet modifié **dans le même changement** partout où il est copié. Ne se fier à aucune liste écrite à la
+  main : lancer `RepositoryDocumentationCoherenceTest`, `ProductionIntegrityContractTest` et
+  `GovernanceSurfaceCoherenceTest`, et laisser les échecs énumérer les destinations. Destinations déjà constatées :
 
   ```text
   config/m21-quality-ratchets.properties        (source normative, deux paires de clés)
@@ -59,25 +52,20 @@ version, compteurs `dependency:analyze`), ce nombre doit être traité comme pé
   docs/architecture/risks/register.md           (état CI actif + DT-10)
   scripts/README.md
   distribution/README.md
-  .claude/rules/testing.md                      (table clé / valeur, comparée par GovernanceSurfaceCoherenceTest)
+  .claude/rules/coverage.md                     (table clé / valeur, comparée par GovernanceSurfaceCoherenceTest)
   RepositoryDocumentationCoherenceTest          (valeurs épinglées, hausse délibérée)
   AggregateCoverageGateTest                     (plafond qualifié agrégé)
   CoverageQualityGateTest                       (plafond qualifié par module)
   ```
 
-  Depuis le 09/09/2026 les deux échelles de couverture ont des clés, des plafonds, des
-  fichiers de preuve et des messages distincts. Répercuter une hausse veut donc dire : ne
-  toucher qu'à l'échelle réellement mesurée, et ne jamais aligner les deux sur une valeur
-  moyenne — ce serait refaire sous un autre nom le défaut que la séparation a corrigé.
-
-  Les **mesures historiques** datées ne se réécrivent pas : seule une valeur active se met à jour
-- Traiter `post-edit.ps1` (hook) comme un filet de sécurité, pas une garantie : il avertit
-  quand un fichier de gouvernance change, mais ne vérifie pas la cohérence des valeurs
+- Ne toucher qu'à l'échelle de couverture réellement mesurée, sans jamais aligner les deux sur une valeur moyenne
+- Laisser telles quelles les **mesures historiques** datées : seule une valeur active se met à jour
+- Traiter le hook `post-edit.ps1` comme un filet : il avertit qu'un fichier de gouvernance change, il ne compare aucune
+  valeur
 
 ## JAMAIS
 
-- Jamais citer un seuil de coverage, un nombre de tests ou un nombre d'ADR de mémoire sans
-  l'avoir revérifié dans la session courante si la réponse a un impact décisionnel
-  (passer/casser un gate, autoriser une PR, juger une régression)
-- Jamais supposer qu'une règle `.claude/rules/*.md` est plus récente que le code — en cas
-  de doute, le code et les scripts de validation font foi, pas la documentation
+- Jamais citer de mémoire un seuil, un nombre de tests ou un nombre d'ADR dans une réponse qui a un impact décisionnel
+- Jamais supposer qu'une règle est plus récente que le code : dans le doute, le code et les scripts de validation font foi
+- Jamais écrire dans une règle un relevé daté, une requalification ou le récit d'un incident : il va dans
+  `docs/project/`, la règle ne garde que ce qu'il impose

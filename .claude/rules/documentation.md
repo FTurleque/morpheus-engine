@@ -1,3 +1,8 @@
+---
+paths:
+  - "docs/**"
+---
+
 # Règles — Organisation de `docs/`
 
 L'arborescence de `docs/` est **figée** depuis le 11/10/2026. Elle a été réorganisée parce que les
@@ -25,7 +30,7 @@ docs/
     validation/      VALIDATION_<jalon>.md, RELEASE_QUALIFICATION.md
     audits/          un relevé par date
     sprints/         campagnes FURY : campaigns/<campagne>.json, <sprint>/SUIVI.md
-    history/         ce qui ne fait plus autorité : adr/ (ADR retirés)
+    history/         ce qui ne fait plus autorité : adr/ (ADR retirés), requalifications de couverture
     product/         cadrage produit
     research/        études et expériences
     rapport-supervisor/  dossier local du superviseur de code, non versionné

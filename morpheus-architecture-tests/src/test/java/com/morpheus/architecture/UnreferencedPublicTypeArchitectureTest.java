@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * in production.</p>
  *
  * <p>Not judged: the plugin-facing SPI of the published SDK and the verification tooling that tests build and no
- * process of the product runs ({@code .claude/rules/testing.md}, "Même population, attribution différente"). Their
+ * process of the product runs ({@code .claude/rules/coverage.md}, "Même population, attribution différente"). Their
  * sources still count as callers of a judged type. The plugin host, in {@code com.morpheus.sdk.provider.host}, is
  * MORPHEUS's own code and is judged like any product module.</p>
  */

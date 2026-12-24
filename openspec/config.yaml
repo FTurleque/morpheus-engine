@@ -20,7 +20,7 @@ context: |
   Linux. Tout changement tient sur les deux systèmes.
 
   SOURCES OPPOSABLES, à lire et à citer sans les recopier (une copie divergerait) :
-  - règles : .claude/CLAUDE.md et .claude/rules/ ;
+  - règles : AGENTS.md et .claude/rules/ ;
   - règles exécutables : morpheus-architecture-tests ; lire le test concerné avant toute affirmation
     structurelle ;
   - décisions : docs/architecture/adr/ (index README.md) ;
@@ -79,7 +79,7 @@ context: |
     store-memory et store-sqlite, version de produit et guide UPGRADE (DATA-0184, .claude/rules/governance.md) ;
   - nouveau module ou paquet : ModulePackageCorrespondenceTest, vue en blocs arc42 §5.1 ;
   - classe nommée par une liste d'architecture : compteur de dette et ADR qui la nomme (ARCH-0155) ;
-  - seuil, plafond ou ratchet : .claude/rules/testing.md, skill coverage-ratchet ;
+  - seuil, plafond ou ratchet : .claude/rules/coverage.md, skill coverage-ratchet ;
   - page de docs/ déplacée ou renommée : .claude/rules/documentation.md ;
   - script de validation : versions .ps1 et .sh.
 
