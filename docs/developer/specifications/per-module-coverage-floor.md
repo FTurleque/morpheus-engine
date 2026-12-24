@@ -251,7 +251,7 @@ Changements archivés : `2026-11-07-thresh-every-module-coverage-on-its-own-floo
 ## Sources
 
 - Décision : [`docs/developer/QUALITY_BUDGETS.md`](../QUALITY_BUDGETS.md).
-- Règles du dépôt : `.claude/rules/testing.md` (« Deux échelles de couverture, deux jeux de seuils »), skill
+- Règles du dépôt : `.claude/rules/coverage.md` (« Deux échelles de couverture, deux jeux de seuils »), skill
   `coverage-ratchet`.
 - Guide développeur : [`BUILD_AND_TEST.md`](../BUILD_AND_TEST.md) (section « Le seuil propre à chaque module »).
 - Pages liées : [`coverage-qualification-evidence.md`](coverage-qualification-evidence.md),

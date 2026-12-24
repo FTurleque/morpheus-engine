@@ -17,12 +17,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * What the pull request template asks of its author.
  *
  * <p>The template is the only place where the review reads the intention behind a textual assertion and the
- * justification of a governance change: the rules ({@code .claude/rules/architecture.md},
+ * justification of a governance change: the rules ({@code .claude/rules/architecture-enforcement.md},
  * {@code .claude/rules/governance.md}) leave no trace in a pull request. The build holds the template, its two
  * sections, the table the first one asks the author to fill (one row per assertion, with its intention, its mechanism
  * and its planted violation) outside any HTML comment, and the governance files the second one names; it never reads
  * the description of a pull request, which the review alone judges. The check is textual because the target is a Markdown file
- * ({@code .claude/rules/architecture.md}, "Restent textuels par nature"); the proofs below run it on fabricated
+ * ({@code .claude/rules/architecture-enforcement.md}, "Restent textuels par nature"); the proofs below run it on fabricated
  * templates so that a check which reads nothing fails instead of passing.</p>
  */
 @CoherenceCheck

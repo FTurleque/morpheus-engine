@@ -44,7 +44,7 @@ module l'emporte sans bruit sur celle du POM racine : le build la refuse.
   `<parent>`, `${project.version}` pour un module frère) et cite
   `D2RepositoryHardeningArchitectureTest#noModulePomStatesAVersionTheRootPomShouldDecide`.
 - **R4** `[EXISTANT VÉRIFIÉ]` ([`GovernanceSurfaceCoherenceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/GovernanceSurfaceCoherenceTest.java)`#everyVersionAGovernancePageWritesAsAPomPropertyEqualsThePom`) :
-  sur chaque page de gouvernance IA (`.claude/CLAUDE.md`, `.github/AI_GOVERNANCE.md`, `.claude/rules/`,
+  sur chaque page de gouvernance IA (`AGENTS.md`, `.claude/CLAUDE.md`, `.github/AI_GOVERNANCE.md`, `.claude/rules/`,
   `.claude/commands/`, `.claude/agents/`, les `SKILL.md` de `.claude/skills/`), le test lit les deux formes d'une
   propriété de version du POM, l'élément XML et l'affectation, et compare chaque occurrence à la propriété de même nom
   du premier bloc `<properties>` du POM racine. Il échoue en nommant la page, la propriété et les deux valeurs, ou la

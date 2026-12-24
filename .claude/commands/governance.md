@@ -24,7 +24,7 @@ pièges de lecture (échelles de couverture, ADR contre fichiers) sont dans la s
 ```bash
 ./mvnw test -pl morpheus-architecture-tests
 ```
-Rapporter par gate actif — lire la liste courante dans `.claude/CLAUDE.md` (section Milestones)
+Rapporter par gate actif — lire la liste courante dans `AGENTS.md` (section Milestones)
 et dans les répertoires de `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/`,
 jamais une liste mémorisée : elle évolue.
 

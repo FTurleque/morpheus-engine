@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  *
  * <p>A textual ban - {@code assertFalse(<anything>.contains("SomeType")...)} - refuses the mention of a name; a rule
  * refuses the compiled dependency, indirect or unspelt ones included. The rule misses one thing only: a reference to a
- * compile-time constant, which javac inlines ({@code .claude/rules/architecture.md}, "Regle ArchUnit ou assertion
+ * compile-time constant, which javac inlines ({@code .claude/rules/architecture-enforcement.md}, "Regle ArchUnit ou assertion
  * textuelle"). A ban is therefore <em>awaiting a rule</em> when its target is a type declared under the
  * {@code src/main/java} of a module this suite imports, declares no non-private {@code static final} field of type
  * {@code String} or of a primitive type (any such field of an interface), and is named by no class of the suite that

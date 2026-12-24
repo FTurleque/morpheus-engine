@@ -11,12 +11,13 @@ Un document vivant qui recopie un fait dont la source est lisible par un test es
 Trois faits sont couverts : une valeur de cliquet recopiée dans `.claude/rules/`, la version produit courante énoncée
 par une page de gouvernance IA, et un nom de paquet `com.morpheus` cité par un changement OpenSpec actif.
 
-- **Acteurs** : agent qui lit `.claude/rules/` à chaque session ; contributeur qui reprend un changement OpenSpec
+- **Acteurs** : agent qui lit `AGENTS.md` à chaque session et `.claude/rules/` selon les fichiers touchés ; contributeur qui reprend un changement OpenSpec
   actif ; mainteneur qui relève un cliquet.
-- **Inclus** : les pages de `.claude/rules/` (lignes de table) ; les pages de gouvernance IA (`.claude/CLAUDE.md`,
+- **Inclus** : les pages de `.claude/rules/` (lignes de table) ; les pages de gouvernance IA (`AGENTS.md`, `.claude/CLAUDE.md`,
   `.github/AI_GOVERNANCE.md`, règles, commandes, agents, skills) pour la version produit courante ; les fichiers Markdown de `openspec/changes/` hors
   `archive/`.
-- **Exclus** : les paragraphes datés de `.claude/rules/testing.md` (relevés de requalification) ; les releases datées
+- **Exclus** : les paragraphes datés d'une page de règles et les relevés de requalification de
+  `docs/project/history/REQUALIFICATIONS_COUVERTURE.md` ; les releases datées
   (« livré dans 1.2.0 », « la 1.2.1 publiée ») ; les archives
   OpenSpec ; les specs principales `openspec/specs/` ; les versions de dépendances, tenues par
   [`dependency-version-management`](dependency-version-management.md).
@@ -153,7 +154,7 @@ retirer la marque. Sans changement actif rien n'est lu, et le test sur corpus pr
 
 ## Sources
 
-- Règles de dépôt : `.claude/rules/meta.md`, `.claude/rules/testing.md` (table des cliquets), `.claude/rules/governance.md`.
+- Règles de dépôt : `.claude/rules/meta.md`, `.claude/rules/coverage.md` (table des cliquets), `.claude/rules/governance.md`.
 - Conventions de rédaction OpenSpec : [`../OPENSPEC_SCHEMA.md`](../OPENSPEC_SCHEMA.md).
 - Pages liées : [`dependency-version-management.md`](dependency-version-management.md),
   [`module-package-correspondence.md`](module-package-correspondence.md).

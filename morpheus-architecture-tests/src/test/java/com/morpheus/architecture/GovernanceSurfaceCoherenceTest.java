@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Guards the AI governance surfaces -- {@code .claude/CLAUDE.md}, {@code .github/AI_GOVERNANCE.md}, the rules,
+ * Guards the AI governance surfaces -- {@code AGENTS.md}, {@code .claude/CLAUDE.md}, {@code .github/AI_GOVERNANCE.md}, the rules,
  * commands, agents and skills -- against stating a perishable fact: a SQLite schema version, an ADR or module
  * total. A fact that has a source a test can read is compared to it instead: a version written as a root POM
  * property, a ratchet copied under its key, the current product version stated in prose. The surfaces are declared, and a declared surface that is missing fails
@@ -49,10 +49,10 @@ class GovernanceSurfaceCoherenceTest {
             "(?i)(?:sch[eé]ma|schema)\\s+(?:supported\\s+|support[eé]e?\\s+)?V?\\d+"
                     + "|SUPPORTED_SCHEMA_VERSION[^\\n]{0,40}?\\bV?\\d+");
     /**
-     * The AI governance surfaces the checks below scan. {@code .claude/CLAUDE.md} is the always-loaded entry point,
-     * so a stale fact on it propagates furthest; {@code .github/AI_GOVERNANCE.md} maps what is loaded and by what.
+     * The AI governance surfaces the checks below scan. {@code AGENTS.md} is the page every agent loads and
+     * {@code .claude/CLAUDE.md} the one that imports it, so a stale fact on them propagates furthest; {@code .github/AI_GOVERNANCE.md} maps what is loaded and by what.
      */
-    private static final List<String> GOVERNANCE_PAGES = List.of(".claude/CLAUDE.md", ".github/AI_GOVERNANCE.md");
+    private static final List<String> GOVERNANCE_PAGES = List.of("AGENTS.md", ".claude/CLAUDE.md", ".github/AI_GOVERNANCE.md");
     private static final List<String> GOVERNANCE_DIRECTORIES =
             List.of(".claude/commands", ".claude/agents", ".claude/rules");
     /**
@@ -434,7 +434,7 @@ class GovernanceSurfaceCoherenceTest {
      * A current product version a governance page states equals the version the root POM builds, which is the one
      * {@link ProductMetadata#version()} reports.
      *
-     * <p>{@code .claude/CLAUDE.md} and {@code .claude/rules/governance.md} name the product version in prose so that
+     * <p>{@code AGENTS.md} and {@code .claude/rules/governance.md} name the product version in prose so that
      * an agent knows which baseline it works on; a version bump touches the POM, and nothing compared these pages to
      * it. Only a statement shaped by {@link #CURRENT_PRODUCT_VERSION_CLAIM} is read: a dated record keeps the release
      * it belongs to.</p>
@@ -494,8 +494,8 @@ class GovernanceSurfaceCoherenceTest {
      * A ratchet a rule page copies in a table row, under the name of its key, equals the key.
      *
      * <p>The validators read {@code config/m21-quality-ratchets.properties} and nothing else; the copy in
-     * {@code .claude/rules/testing.md} is what an agent reads first. Only a table row whose first cell is a key in a
-     * code span is compared: the dated paragraphs of the same page report past qualifications and stay as written.</p>
+     * {@code .claude/rules/coverage.md} is what an agent reads first. Only a table row whose first cell is a key in a
+     * code span is compared: a dated paragraph reports a past qualification and stays as written.</p>
      */
     @Test
     void everyRatchetARulePageCopiesUnderItsKeyEqualsTheKey() throws Exception {

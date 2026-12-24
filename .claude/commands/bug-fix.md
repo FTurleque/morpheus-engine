@@ -10,7 +10,7 @@ Workflow structuré de correction de bug pour Morpheus Engine.
 
 ### Étape 1 — Triage
 - Identifier le module affecté (domain / application / provider / store / api / mcp / cli)
-- Déterminer si le bug touche un gate milestone (lire les gates actifs dans `.claude/CLAUDE.md`, ne pas
+- Déterminer si le bug touche un gate milestone (lire les gates actifs dans `AGENTS.md`, ne pas
   les supposer)
 - Classifier la sévérité : critique (régression gate) / majeure (comportement incorrect) / mineure (edge case)
 

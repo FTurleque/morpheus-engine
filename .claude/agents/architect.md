@@ -88,7 +88,7 @@ Si conforme :
 ```
 ✅ CONFORME
    Modules touchés:  morpheus-api, morpheus-application
-   Gates concernés:  <milestones lus en live dans .claude/CLAUDE.md, ex. M26/M28/D2>
+   Gates concernés:  <milestones lus en live dans AGENTS.md, ex. M26/M28/D2>
    Contrats:         inchangés / à mettre à jour → contracts/public-surfaces.tsv
    Vérification:     ./mvnw test -pl morpheus-architecture-tests
 ```

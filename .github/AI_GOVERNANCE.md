@@ -6,14 +6,36 @@ réel, suivre les renvois.
 
 ## Principe fondamental
 
-**Une seule surface IA : `.claude/`.** Les règles détaillées (exemples réels, invariants
-complets) vivent dans `.claude/rules/*.md` et nulle part ailleurs. Une règle se modifie
-à un seul endroit.
+**Chaque texte existe une fois.** Ce que tout agent doit savoir est dans `AGENTS.md`, à la racine ; ce qui n'a de sens
+que pour Claude Code est dans `.claude/CLAUDE.md`, qui importe `AGENTS.md` ; les règles détaillées (exemples réels,
+invariants complets) sont dans `.claude/rules/*.md` et nulle part ailleurs. Une règle se modifie à un seul endroit.
 
 **Aucun chiffre périssable n'est recopié tel quel** dans un artefact IA — seuils de
 coverage, nombre de tests, nombre d'ADR, version produit. Chaque artefact renvoie vers sa
 source vivante (`config/m21-quality-ratchets.properties`, `pom.xml`, `docs/architecture/adr/` compté
 par `glob`, les tests sous `morpheus-architecture-tests/`). Voir `.claude/rules/meta.md`.
+
+## Pourquoi deux fichiers d'entrée
+
+`AGENTS.md` est la convention que lisent Codex, Copilot, Cursor et d'autres agents. Claude Code lit `CLAUDE.md`, et ne
+lit `AGENTS.md` de lui-même que dans un dépôt sans `CLAUDE.md`. Les deux fichiers servent donc deux lecteurs :
+
+- `AGENTS.md` porte le texte commun : identité, principe directeur, architecture, interdits permanents, commandes, et la
+  table qui dit quelle page de `.claude/rules/` lire avant de toucher à un domaine ;
+- `.claude/CLAUDE.md` l'importe (`@../AGENTS.md`) et n'ajoute que Claude Code : règles à la demande, skills, hooks.
+
+Un import, pas un lien symbolique : Windows n'en crée pas sans privilège, et Git l'y extrait en fichier texte.
+
+`AiConfigurationLoadingTest` refuse une page d'entrée de plus (un second `AGENTS.md` ou `CLAUDE.md`, un
+`copilot-instructions.md`), un `CLAUDE.md` qui n'importe pas `AGENTS.md`, et une ligne écrite dans les deux.
+
+## Ce qui est chargé, et quand
+
+Une session ne charge au démarrage que ces deux pages, chacune sous la longueur que recommande Claude Code et que le test
+borne. Chaque page de `.claude/rules/` porte un en-tête `paths` et se charge quand un fichier de son domaine est lu ou
+édité. Trois erreurs annulent ce tri sans rien signaler, et le test les refuse : une page sans en-tête, une page importée
+par `@`, un motif qui ne désigne aucun fichier suivi par Git. Il refuse aussi une page que la table d'`AGENTS.md` ne nomme
+pas : un agent qui ne connaît pas `paths` ne la trouverait jamais.
 
 ## Le dépôt n'a plus de configuration Copilot — ne pas la reconstruire
 
@@ -37,9 +59,8 @@ n'ont pas été reportées : un commentaire de code qui cite un ticket. Ce qui j
 et la consolidation d'une décision en un seul ADR actif, sont dans `.claude/rules/adr.md`.
 
 **Ne pas réintroduire** de miroir `.github/instructions/`, `.github/prompts/`, ni de
-`copilot-instructions.md`. Si un second outil IA doit un jour lire les règles, il lit
-`.claude/rules/`, ou un test vérifie la convergence des deux copies — jamais une copie
-maintenue à la main.
+`copilot-instructions.md`. Un second outil IA lit `AGENTS.md`, qui le renvoie à `.claude/rules/`. `AGENTS.md` n'est pas le
+retour de ce miroir : son texte n'a pas d'autre exemplaire, et un test refuse d'en créer un.
 
 L'intégration MCP de MORPHEUS avec Copilot (M28 : `integration/configure-mcp-clients.ps1`,
 installeur, `docs/user/MCP_CLIENTS.md`) est une **fonctionnalité produit**, sans rapport avec
@@ -49,7 +70,9 @@ ce paramétrage : elle reste entière.
 
 | Type | Emplacement | Chargé par | Versionné | Rôle |
 |---|---|---|---|---|
-| Règles | `.claude/CLAUDE.md` + `.claude/rules/*.md` | Claude Code, automatiquement | ✅ | Source détaillée unique |
+| Consignes communes | `AGENTS.md` | Codex et les agents qui suivent cette convention, directement ; Claude Code, par l'import de `.claude/CLAUDE.md` | ✅ | Source unique de ce que tout agent sait avant d'agir |
+| Entrée de Claude Code | `.claude/CLAUDE.md` | Claude Code, à chaque session | ✅ | Importe `AGENTS.md`, ajoute ce qui est propre à Claude Code |
+| Règles | `.claude/rules/*.md` | Claude Code, quand un fichier de leur en-tête `paths` est lu ou édité ; un autre agent, par la table d'`AGENTS.md` | ✅ | Source détaillée unique, une page par domaine |
 | Skills | `.claude/skills/<nom>/SKILL.md` | Claude Code, à la demande quand la description correspond à la tâche | ✅ | Procédures (« comment faire »), là où une règle dit « ce qui est interdit » |
 | Agents | `.claude/agents/*.md` | Invocables comme sub-agents (`architect`, `bug-investigator`, `contract-guardian`, `security-reviewer`) | ✅ | Revue spécialisée avec procédure et format de réponse stricts |
 | Mémoire d'agent | `.claude/agent-memory/<agent>/` (`MEMORY.md` et une fiche par constat) | l'agent `archgate:developer` du plugin Archgate, qui lit son index à chaque invocation | ✅ | Pièges et procédures que l'agent a constatés sur ce dépôt ; une fiche ne porte ni règle ni chiffre périssable : une contrainte qui doit tenir pour tous va dans `.claude/rules/` ou un test |
@@ -62,7 +85,11 @@ ce paramétrage : elle reste entière.
 
 ## Ce que les tests vérifient
 
-`GovernanceSurfaceCoherenceTest` scanne `.claude/CLAUDE.md`, ce document,
+`AiConfigurationLoadingTest` tient le chargement décrit ci-dessus. `ClaudeHooksContractTest` tient les hooks : le lanceur que
+nomme `.claude/settings.json`, la lecture de l'entrée là où Claude Code la place (`tool_input`), l'ASCII des scripts, et sous
+Windows leur verdict réel sur des commandes à bloquer et des commandes à laisser passer.
+
+`GovernanceSurfaceCoherenceTest` scanne `AGENTS.md`, `.claude/CLAUDE.md`, ce document,
 `.claude/commands/`, `.claude/agents/`, `.claude/rules/` et `.claude/skills/` à la recherche
 de chiffres périssables (version de schéma SQLite, totaux d'ADR ou de modules). La liste de ces
 surfaces **refuse** une surface absente au lieu de scanner moins : une surface se retire en
@@ -97,14 +124,16 @@ d'origine.
 
 ## Procédure de changement
 
-Toute modification d'un artefact de gouvernance IA (`.claude/rules/`, `.claude/skills/`,
+Toute modification d'un artefact de gouvernance IA (`AGENTS.md`, `.claude/CLAUDE.md`, `.claude/rules/`, `.claude/skills/`,
 `.claude/agents/`, `.claude/commands/`, `.claude/hooks/`, `.claude/settings.json`,
 ce document) doit :
 
 1. Éviter tout chiffre périssable — renvoyer vers la source vivante
 2. Être mentionnée dans la description de la PR (ce sont des fichiers de gouvernance, pas
    de simples fichiers de config)
-3. Si elle touche un `.ps1` : rester ASCII et être **exécutée une fois** avant de conclure —
+3. Écrire un texte commun dans `AGENTS.md`, un détail dans la page de son domaine, et donner à une nouvelle page son
+   en-tête `paths` et sa ligne dans la table d'`AGENTS.md`
+4. Si elle touche un `.ps1` : rester ASCII et être **exécutée une fois** avant de conclure —
    une erreur d'analyse rend un hook muet sans rien casser de visible (`.claude/rules/tooling.md`)
-4. Si elle touche le filtre local `.rtk/filters.toml` (non versionné) : rejouer ses tests inline,
+5. Si elle touche le filtre local `.rtk/filters.toml` (non versionné) : rejouer ses tests inline,
    puis réaccorder la confiance locale

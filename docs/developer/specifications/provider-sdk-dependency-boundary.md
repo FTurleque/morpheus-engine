@@ -257,7 +257,7 @@ l'application, `SpecificationProvider` et `SpecificationContentReader` : il ne c
 | R1 | The rule judges at least one class | « Comment la suite garde-t-elle ses sujets… » | idem | `AdapterSiblingArchitectureTest#everyPackageTheseRulesNameResolvesToImportedClasses` ; `failOnEmptyShould` prouvé par [`AnEmptyArchitectureRuleFailsTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AnEmptyArchitectureRuleFailsTest.java)`#aRuleThatSelectsNoClassFailsForHavingCheckedNone` |
 | R2 | A subject is declared and no rule has it | idem | idem | `AdapterSiblingArchitectureTest#everyDeclaredSubjectIsTheSubjectOfARuleAndNoOther` (comparaison des constantes `SUBJECTS` et `RULES` de la classe) |
 | R2 | The documentation of the class does not restate the list | — | idem | revue seule (Javadoc de `AdapterSiblingArchitectureTest`) ; preuve automatique manquante |
-| R3 | The misspelled package is gone | — | idem | revue seule : `.claude/rules/architecture.md` ; preuve automatique manquante |
+| R3 | The misspelled package is gone | — | idem | revue seule : `.claude/rules/architecture-provider-sdk.md` ; preuve automatique manquante |
 | R4 | Une dépendance du serveur MCP vers une intégration fait échouer le build | — | `forbid-the-mcp-server-from-reaching-an-integration-or-the-plugin-host` (D1) | `AdapterSiblingArchitectureTest#mcpAdapterDoesNotDependOnTheHttpAdapterTheCliTheIntegrationsOrTheProviderSdk` et `#noMcpSourceNamesAnIntegrationOrSdkPackage` ; violation plantée consignée dans le Javadoc de la classe |
 | R4 | La règle juge au moins une classe | — | idem | `AdapterSiblingArchitectureTest#everyPackageTheseRulesNameResolvesToImportedClasses`, `failOnEmptyShould` |
 | R5 | Le serveur MCP sans dépendance au SDK | paquets, SPI et hôte | idem (D2) | même règle, passe après `remove-the-unserved-provider-plugin-mcp-tool` |
@@ -278,6 +278,6 @@ l'application, `SpecificationProvider` et `SpecificationContentReader` : il ne c
 
 - ADR : [SEC-0173](../../architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md) (SDK publié, plugins
   hors processus).
-- Règles du dépôt : `.claude/rules/architecture.md`, sections « `com.morpheus.sdk..` (le SDK provider) ne dépend d'aucun
-  adaptateur » et « `domain` et `application` ignorent le SDK plugin ».
+- Règles du dépôt : `.claude/rules/architecture-provider-sdk.md`, section « `com.morpheus.sdk..` (le SDK provider) ne
+  dépend d'aucun adaptateur », et `.claude/rules/architecture.md`, section « `domain` et `application` ignorent le SDK plugin ».
 - Pages liées : [`../PROVIDER_SDK.md`](../PROVIDER_SDK.md), [`module-package-correspondence.md`](module-package-correspondence.md).

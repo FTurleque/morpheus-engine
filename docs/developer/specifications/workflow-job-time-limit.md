@@ -83,5 +83,5 @@ Toutes les fautes sont rendues en un seul échec. Le niveau se lit à l'indentat
 
 ## Sources
 
-- Règle de dépôt : `.claude/rules/architecture.md` (assertion textuelle sur un `.yml`).
+- Règle de dépôt : `.claude/rules/architecture-enforcement.md` (assertion textuelle sur un `.yml`).
 - Pages liées : [`single-integration-branch.md`](single-integration-branch.md), [`vulnerability-feed-freshness.md`](vulnerability-feed-freshness.md).

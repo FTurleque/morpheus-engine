@@ -24,7 +24,8 @@ try {
     $json = $Input | Out-String | ConvertFrom-Json -ErrorAction SilentlyContinue
     if (-not $json) { exit 0 }
 
-    $filePath = $json.file_path
+    # Claude Code wraps the tool arguments in `tool_input`: a field read at the root is always null.
+    $filePath = $json.tool_input.file_path
     if (-not $filePath) { exit 0 }
 
     $notes = New-Object System.Collections.ArrayList
@@ -68,7 +69,7 @@ try {
         } catch { }
 
         if ($filePath -match '\.claude[\\/]hooks[\\/]') {
-            Note "[GOVERNANCE] Hook Claude modifie. Le tester avant de conclure: echo '{\"command\":\"git status\"}' | powershell -NoProfile -File $filePath - une erreur de parsing rend le garde-fou muet sans rien casser de visible."
+            Note "[GOVERNANCE] Hook Claude modifie. Le tester avant de conclure par ClaudeHooksContractTest ou les commandes de rules/tooling.md - une erreur de parsing rend le garde-fou muet sans rien casser de visible."
         }
     }
 
@@ -94,8 +95,8 @@ try {
         Note "[GOVERNANCE] ADR ajoutee ou modifiee. AdrIndexCoherenceTest exige une ligne d'index et une seule dans docs/architecture/adr/README.md, un verdict identique des deux cotes, et un numero non deja attribue (registre et archive). Lancer archgate check --base HEAD sur un arbre propre pour la regle d'ADR-0190 (format Archgate, titre, sections, statut en tete de Decision)."
     }
 
-    if ($filePath -match '\.claude[\\/](rules|skills)[\\/]') {
-        Note "[GOVERNANCE] Surface IA modifiee: $filePath. Si un chiffre (coverage, nombre de tests, nombre d'ADR, version) y est cite, le revalider contre sa source vivante avant de committer (cf. .claude/rules/meta.md). Ces pages sont scannees par RepositoryDocumentationCoherenceTest."
+    if ($filePath -match '(\.claude[\\/](rules|skills|agents|commands)[\\/]|(AGENTS|CLAUDE)\.md$)') {
+        Note "[GOVERNANCE] Surface IA modifiee: $filePath. Si un chiffre (coverage, nombre de tests, nombre d'ADR, version) y est cite, le revalider contre sa source vivante avant de committer (cf. .claude/rules/meta.md). Ces pages sont scannees par GovernanceSurfaceCoherenceTest et AiConfigurationLoadingTest."
     }
 
     if ($filePath -match '\.rtk[\\/]filters\.toml$') {

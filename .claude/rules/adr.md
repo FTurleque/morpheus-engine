@@ -1,3 +1,11 @@
+---
+paths:
+  - "docs/architecture/adr/**"
+  - "docs/architecture/arc42/09-decisions.md"
+  - "docs/project/history/adr/**"
+  - "openspec/changes/**"
+---
+
 # Règles — Quand écrire un ADR (et quand ne pas en écrire)
 
 Le registre `docs/architecture/adr/` ne garde que des **décisions d'architecture durables, en vigueur et coûteuses à
@@ -68,7 +76,7 @@ Avant de créer un ADR, répondre aux trois. Un seul « non » suffit : ce n'est
   titre `##` suivant, sous-sections `###` comprises, mesurée sans les blancs de bord. `Decision` garde toutes les
   règles ; les raisons, les options, les diagrammes et les exemples vont dans `Context`.
 - Il porte des **Do's and Don'ts vérifiables**. Une contrainte qui se lit dans le code ou les fichiers a sa règle
-  exécutable — un test sous `morpheus-architecture-tests/` (le mécanisme du dépôt, cf. `rules/architecture.md`) ou une
+  exécutable — un test sous `morpheus-architecture-tests/` (le mécanisme du dépôt, cf. `rules/architecture-enforcement.md`) ou une
   règle Archgate compagnon ; sinon, la section de conformité dit comment elle est tenue (test, revue, gate de CI).
 - Un ADR sans contrainte vérifiable ni conséquence sur le code est **suspect** : c'est probablement une étude ou une
   documentation, à ranger selon le tableau ci-dessus.

@@ -166,4 +166,4 @@ Il ne couvre que les outils du catalogue ; l'unicité des autres outils est tenu
 
 - Décisions : [ARCH-0149](../../architecture/adr/ARCH-0149-une-commande-et-un-outil-sont-servis-par-une-classe-de-capacite.md),
   [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md).
-- Règle du dépôt : `.claude/rules/architecture.md`, section « `morpheus-cli` et `morpheus-mcp` ».
+- Règle du dépôt : `.claude/rules/architecture-cli-mcp.md`, section « `morpheus-cli` et `morpheus-mcp` ».

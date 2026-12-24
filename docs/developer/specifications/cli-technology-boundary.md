@@ -219,6 +219,6 @@ démarre un fil lit le manifeste de mise à jour, derrière le port décrit par
 
 - ADR : [ARCH-0150](../../architecture/adr/ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md) (décision 1 : le
   transport de la découverte de mise à jour dans `morpheus-cli`) ; [ARCH-0162](../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md).
-- Règles du dépôt : `.claude/rules/architecture.md`, section « Ce que l'application touche (ADR-0150) ».
+- Règles du dépôt : `.claude/rules/architecture-cli-mcp.md`, section « Familles technologiques de la CLI (ADR-0150) ».
 - Pages liées : [`application-technology-boundary.md`](application-technology-boundary.md),
   [`reflection-boundary.md`](reflection-boundary.md).

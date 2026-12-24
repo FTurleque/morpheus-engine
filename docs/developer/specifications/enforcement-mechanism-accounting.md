@@ -17,7 +17,7 @@ compte les interdits textuels de type qui attendent une règle sur le bytecode.
 - **Inclus** : le plafond de la famille « sans intention », l'obligation d'un message pour tout nouvel interdit textuel de
   type, la publication de la composition, le marquage des contrôles de cohérence, le verdict qui sépare un échec de
   cohérence d'une violation d'architecture.
-- **Exclus** : le choix entre règle ArchUnit et assertion textuelle (voir `.claude/rules/architecture.md` et le skill
+- **Exclus** : le choix entre règle ArchUnit et assertion textuelle (voir `.claude/rules/architecture-enforcement.md` et le skill
   `enforcement-choice`) ; la part textuelle globale, volontairement non plafonnée.
 
 ## Exigences
@@ -309,7 +309,7 @@ la modification du fichier de gouvernance.
 ## Écarts et questions ouvertes
 
 1. **« No document of the repository restates the ceiling's value ».** `[EXISTANT VÉRIFIÉ]` La spec l'interdit, et
-   `.claude/rules/architecture.md` ne recopie la valeur d'aucun des deux plafonds. Aucun test ne scrute les documents à la
+   `.claude/rules/architecture-enforcement.md` ne recopie la valeur d'aucun des deux plafonds. Aucun test ne scrute les documents à la
    recherche de ces valeurs : l'exigence est tenue par la discipline.
 2. **Découpage « autres artefacts ».** `[EXISTANT VÉRIFIÉ]` La spec demande « the textual assertions over another artefact ».
    Le code publie trois comptes d'assertions textuelles (`inClassesReadingAProductionSource`, `inCoherenceClasses`,
@@ -385,7 +385,7 @@ et [`CoherenceCheckMarkerTest`](../../../morpheus-architecture-tests/src/test/ja
 
 ## Sources
 
-- Règles du dépôt : `.claude/rules/architecture.md` (« Règle ArchUnit ou assertion textuelle », « Un interdit textuel de type
+- Règles du dépôt : `.claude/rules/architecture-enforcement.md` (« Règle ArchUnit ou assertion textuelle », « Un interdit textuel de type
   écrit son intention »), `.claude/rules/testing.md` (`architectureTestsMinimum`), skill `enforcement-choice`.
 - Pages liées : [`architecture-rule-vacuity-guard.md`](architecture-rule-vacuity-guard.md),
   [`refusal-test-evidence.md`](refusal-test-evidence.md).

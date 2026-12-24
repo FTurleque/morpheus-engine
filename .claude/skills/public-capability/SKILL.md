@@ -6,8 +6,8 @@ description: Ajouter, modifier ou retirer une capacité publique MORPHEUS (comma
 # Livrer une capacité publique
 
 Le manifeste `contracts/public-surfaces.tsv` et les specs `docs/developer/reference/openapi/morpheus-v1-*.yaml` sont
-comparés **caractère par caractère** par les gates. Modifier une signature sans mettre à jour les
-deux casse le build. Ce qui suit est l'ordre qui évite d'y revenir trois fois.
+comparés par les gates à ce que chaque transport sert, dans les deux sens. Modifier une signature sans
+mettre à jour les deux casse le build. Ce qui suit est l'ordre qui évite d'y revenir trois fois.
 
 ## 1. Placer la capacité : port dans `application`, implémentation dans un adaptateur
 
