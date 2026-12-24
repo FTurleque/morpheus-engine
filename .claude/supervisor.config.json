@@ -21,6 +21,11 @@
       "path": "morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/CoverageQualificationVerifier.java",
       "symbol": "CoverageQualificationVerifier.windowProblem",
       "reason": "La division par total n'est atteinte que si headroom > 9 * spread, avec spread >= 1 ; or headroom <= lowest <= total, donc total > 9. La division ceilDiv par population ne peut valoir zéro que si total l'est aussi, et lève alors ArithmeticException au lieu de rendre un résultat faux."
+    },
+    {
+      "rule": "SEC.SQL_CONCAT",
+      "path": "morpheus-store-sqlite/src/main/java/com/morpheus/store/sqlite/runtime/SqliteDatabaseSecurity.java",
+      "reason": "Seule requête SQL concaténée du fichier : PRAGMA busy_timeout suivi de busyTimeoutMillis, un int que openPhysical refuse hors de 1 à 60000 ; un int ne peut porter aucun SQL, et un PRAGMA SQLite n'accepte pas de paramètre lié. La règle ne donne pas de symbole, l'entrée couvre donc le fichier : toute autre concaténation ajoutée ici se relit à la main."
     }
   ]
 }
