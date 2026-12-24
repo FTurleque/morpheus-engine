@@ -27,9 +27,9 @@ publie telle quelle une lecture complète, et laisse au module du fournisseur le
 | R3 | A complete read SHALL be published as the port returned it | lecture complète publiée avec exactement le contenu rendu ; un re-synchronisation identique ne montre aucune différence | `[EXIGENCE]` |
 | R4 | The scanned directories SHALL be stated by the provider module | les répertoires scannés sont énoncés une fois, dans le module du fournisseur ; un transport ne les nomme pas | `[EXIGENCE]` |
 | R5 | A refused read SHALL carry the error diagnostics of the provider | le refus porte chaque diagnostic `ERROR` distinct du fournisseur, avec son code, ses détails et sa source ; son texte ne relaie que les messages | `[EXIGENCE]` |
-| R6 | A publication SHALL read a project through the reader of its registered provider | une synchronisation et l'analyse d'un changement lisent par le lecteur du provider du projet, de la CLI comme de HTTP ; un provider non embarqué est refusé par son nom avant toute lecture | `[EXIGENCE]` (changement en cours) |
-| R7 | A sync SHALL scan the directories its registered provider states | l'inventaire se scanne sous les répertoires du provider du projet, et sous aucun autre | `[EXIGENCE]` (changement en cours) |
-| R8 | No transport class SHALL construct a specification provider | aucune classe de `api`, `cli`, `mcp` ne construit un type de provider, hors le câblage nommé `PackagedProviders` | `[EXIGENCE]` (changement en cours) |
+| R6 | A publication SHALL read a project through the reader of its registered provider | une synchronisation et l'analyse d'un changement lisent par le lecteur du provider du projet, de la CLI comme de HTTP ; un provider non embarqué est refusé par son nom avant toute lecture | `[EXIGENCE]` |
+| R7 | A sync SHALL scan the directories its registered provider states | l'inventaire se scanne sous les répertoires du provider du projet, et sous aucun autre | `[EXIGENCE]` |
+| R8 | No transport class SHALL construct a specification provider | aucune classe de `api`, `cli`, `mcp` ne construit un type de provider, hors le câblage nommé `PackagedProviders` | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
