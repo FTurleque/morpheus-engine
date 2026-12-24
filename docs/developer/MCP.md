@@ -301,9 +301,18 @@ obsolètes de l’ancienne version). Voir `distribution/windows/update-installat
 `docs/architecture` pour le détail du protocole (marqueur de propriété, refus des points de jonction,
 récupération après crash au lancement suivant).
 
-Le moteur attend, au plus `-ReleaseWaitSeconds` par passe, qu'un fichier tenu ouvert soit libéré. Son journal distingue
-`setting-aside` (les fichiers en place sont encore ceux de la version installée : un retour arrière les garde) de
-`activating` (la version installée est entièrement mise de côté : les fichiers en place sont le nouveau payload).
+Le moteur attend, au plus `-ReleaseWaitSeconds` par passe, qu'un fichier tenu ouvert soit libéré. Son journal, remplacé
+en une étape, dit ce que sont les fichiers en place, pour qu'un retour arrière n'efface jamais la version installée :
+
+| Phase | Fichiers en place | Reprise |
+|---|---|---|
+| `setting-aside` | version installée, le reste est dans le rollback | remettre le rollback |
+| `activating-payload` | noms du payload listés au journal | les retirer, passer à `restoring` |
+| `restoring` | version installée, en cours de remise | remettre le reste du rollback |
+| `committed` | nouvelle version entière | écrire le marqueur, supprimer le rollback |
+
+Une restauration qui échoue garde le journal et le rollback ; le lancement suivant la reprend. Un journal illisible, ou
+écrit par 1.2.1 (`activating`), ne prouve rien : seuls les fichiers en place, le staging et le rollback décident.
 Un refus écrit sa raison dans `%LOCALAPPDATA%\MORPHEUS\install.log`, seule trace que Setup laisse du moteur, lancé masqué.
 
 Une installation silencieuse (`/VERYSILENT`) ne rend jamais la page « Clients IA » — aucune case n'est donc

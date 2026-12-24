@@ -43,7 +43,9 @@ $OwnershipMarker = Join-Path $InstallRoot '.morpheus-install.json'
 $StagingDir = Join-Path $InstallRoot '.install-staging'
 $RollbackDir = Join-Path $InstallRoot '.install-rollback'
 $JournalPath = Join-Path $InstallRoot '.install-journal.json'
-$ReservedNames = @('.morpheus-install.json', '.install-staging', '.install-rollback', '.install-journal.json')
+$JournalDraftPath = Join-Path $InstallRoot '.install-journal.json.new'
+$ReservedNames = @('.morpheus-install.json', '.install-staging', '.install-rollback', '.install-journal.json',
+    '.install-journal.json.new')
 
 function Test-ReparsePointOnPath([string] $Path) {
     $Current = $Path
@@ -65,17 +67,74 @@ function Get-FileSha256([string] $Path) {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
+# An antivirus or an indexer opens files just after they are written, and Windows refuses to move or delete a file, or
+# the directory above it, while a handle is open on it. Such a handle is released within seconds; a program in use is
+# not, and the wait is bounded for it.
+function Get-ReleaseDeadline {
+    return [DateTime]::UtcNow.AddSeconds($ReleaseWaitSeconds)
+}
+
+function Invoke-WhenReleased([scriptblock] $FileOperation, [string] $HeldPath, [DateTime] $GiveUpAt) {
+    while ($true) {
+        try {
+            & $FileOperation
+            return
+        }
+        catch {
+            if ([DateTime]::UtcNow -ge $GiveUpAt) {
+                throw ("MORPHEUS could not replace $HeldPath within $ReleaseWaitSeconds s; " +
+                    "close the programs that use it and retry: $($_.Exception.Message)")
+            }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+}
+
+function Remove-WhenReleased([string] $Path, [DateTime] $Deadline) {
+    Invoke-WhenReleased -HeldPath $Path -GiveUpAt $Deadline -FileOperation {
+        if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force }
+    }
+}
+
+# .NET moves refuse an existing target; Move-Item would move a directory inside it.
+function Move-EntriesWhenReleased([object[]] $Entries, [string] $Destination) {
+    $Deadline = Get-ReleaseDeadline
+    foreach ($Entry in $Entries) {
+        $Source = $Entry.FullName
+        $Target = Join-Path $Destination $Entry.Name
+        Invoke-WhenReleased -HeldPath $Source -GiveUpAt $Deadline -FileOperation {
+            if ([System.IO.Directory]::Exists($Source)) { [System.IO.Directory]::Move($Source, $Target) }
+            else { [System.IO.File]::Move($Source, $Target) }
+        }
+    }
+}
+
+# Leftovers that hold nothing of the installed version: the next run removes what stays.
+function Remove-Leftover([string] $Path) {
+    try { Remove-WhenReleased -Path $Path -Deadline (Get-ReleaseDeadline) }
+    catch { Write-Warning $_.Exception.Message }
+}
+
+function Get-Entries([string] $Directory) {
+    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) { return }
+    Get-ChildItem -LiteralPath $Directory -Force
+}
+
+function Get-LiveEntries {
+    Get-Entries -Directory $InstallRoot | Where-Object { $ReservedNames -notcontains $_.Name }
+}
+
+function Assert-NoReparsePoint {
+    if (Test-ReparsePointOnPath -Path $InstallRoot) {
+        throw "MORPHEUS installation root contains a reparse point/symlink; refusing to install: $InstallRoot"
+    }
+}
+
 # A transactional upgrade must never silently take over a directory it did not create: an unrelated non-empty
 # folder the user pointed the installer at is refused, not adopted. The ownership marker is the only proof
 # that a non-empty {app} belongs to MORPHEUS. The engine's own staging, rollback and journal are not foreign
 # content: a fresh install that failed leaves them without a marker, and the next attempt must be possible.
-function Assert-SafeInstallRoot {
-    if (Test-ReparsePointOnPath -Path $InstallRoot) {
-        throw "MORPHEUS installation root contains a reparse point/symlink; refusing to install: $InstallRoot"
-    }
-    if (-not (Test-Path -LiteralPath $InstallRoot -PathType Container)) {
-        return
-    }
+function Assert-OwnedOrEmptyInstallRoot {
     if (@(Get-LiveEntries).Count -eq 0) {
         return
     }
@@ -84,81 +143,121 @@ function Assert-SafeInstallRoot {
     }
 }
 
-function Write-JournalPhase([string] $Phase) {
+# The journal says what the files in place are, so that rolling back never deletes one of the installed version:
+#   setting-aside       every file in place belongs to the installed version; the others are in the rollback
+#   activating-payload  the installed version is entirely in the rollback; the payload names in place are the payload's
+#   restoring           the payload is entirely removed; every file in place belongs to the installed version again
+#   committed           the payload is entirely in place; the rollback is obsolete
+# It is replaced in one step: a crash leaves the previous phase or the new one, never half a file.
+function Write-Journal([string] $Phase) {
     $Journal = [ordered]@{
         phase = $Phase
+        version = $Version
+        payload = @($script:PayloadNames)
         updatedAt = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-        installRoot = $InstallRoot
-        payloadZip = $PayloadZip
     }
-    ($Journal | ConvertTo-Json -Depth 8) | Set-Content -LiteralPath $JournalPath -Encoding UTF8
-}
-
-function Remove-JournalIfPresent {
-    Remove-Item -LiteralPath $JournalPath -Force -ErrorAction SilentlyContinue
-}
-
-function Get-LiveEntries {
-    return @(Get-ChildItem -LiteralPath $InstallRoot -Force -ErrorAction SilentlyContinue |
-        Where-Object { $ReservedNames -notcontains $_.Name })
-}
-
-# An antivirus or an indexer opens files just after they are written, and Windows refuses to move a file, or the
-# directory above it, while a handle is open on it. Such a handle is released within seconds; a program in use is
-# not, and the wait is bounded for it.
-function Move-EntriesWhenReleased([object[]] $Entries, [string] $Destination) {
-    $Deadline = [DateTime]::UtcNow.AddSeconds($ReleaseWaitSeconds)
-    foreach ($Entry in $Entries) {
-        while ($true) {
-            try {
-                Move-Item -LiteralPath $Entry.FullName -Destination (Join-Path $Destination $Entry.Name) -Force
-                break
-            }
-            catch {
-                if ([DateTime]::UtcNow -ge $Deadline) {
-                    throw "MORPHEUS could not move $($Entry.FullName) within $ReleaseWaitSeconds s; close the programs that use it and retry: $($_.Exception.Message)"
-                }
-                Start-Sleep -Milliseconds 250
-            }
+    Invoke-WhenReleased -HeldPath $JournalPath -GiveUpAt (Get-ReleaseDeadline) -FileOperation {
+        ($Journal | ConvertTo-Json -Depth 8) | Set-Content -LiteralPath $JournalDraftPath -Encoding UTF8
+        if ([System.IO.File]::Exists($JournalPath)) {
+            [System.IO.File]::Replace($JournalDraftPath, $JournalPath, [NullString]::Value)
         }
+        else { [System.IO.File]::Move($JournalDraftPath, $JournalPath) }
     }
 }
 
-# The live entries are the payload being activated only once the installed version is entirely set aside
-# (phase 'activating'). Before that they are files of the installed version, and rolling back must keep them.
-function Restore-InstalledVersion([bool] $InstalledVersionIsSetAside) {
-    if ($InstalledVersionIsSetAside) {
-        foreach ($Entry in (Get-LiveEntries)) {
-            Remove-Item -LiteralPath $Entry.FullName -Recurse -Force -ErrorAction SilentlyContinue
+function Remove-Journal {
+    Remove-Leftover -Path $JournalDraftPath
+    Remove-Leftover -Path $JournalPath
+}
+
+function Restore-FromRollback {
+    Move-EntriesWhenReleased -Entries @(Get-Entries -Directory $RollbackDir) -Destination $InstallRoot
+    Remove-Leftover -Path $RollbackDir
+    Remove-Leftover -Path $StagingDir
+    Remove-Journal
+}
+
+# A failure here keeps the journal and the rollback: the next run takes the restoration up where it stopped.
+function Restore-InstalledVersion([string] $Phase) {
+    if ($Phase -eq 'activating-payload') {
+        $Deadline = Get-ReleaseDeadline
+        foreach ($Name in $script:PayloadNames) {
+            Remove-WhenReleased -Path (Join-Path $InstallRoot $Name) -Deadline $Deadline
         }
+        Write-Journal -Phase 'restoring'
     }
-    if (Test-Path -LiteralPath $RollbackDir -PathType Container) {
-        Move-EntriesWhenReleased -Entries @(Get-ChildItem -LiteralPath $RollbackDir -Force) -Destination $InstallRoot
-        Remove-Item -LiteralPath $RollbackDir -Recurse -Force -ErrorAction SilentlyContinue
-    }
-    Remove-Item -LiteralPath $StagingDir -Recurse -Force -ErrorAction SilentlyContinue
+    Restore-FromRollback
 }
 
-# If a previous run crashed after it started to touch the installation, its journal is still there: the safest
-# recovery is always to roll back that interrupted transaction rather than guess whether it finished, then proceed
-# with the fresh request.
+function Complete-CommittedTransaction([string] $CommittedVersion) {
+    $Marker = [ordered]@{
+        ownedBy = 'MORPHEUS'
+        version = $CommittedVersion
+        installedAt = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
+    }
+    Invoke-WhenReleased -HeldPath $OwnershipMarker -GiveUpAt (Get-ReleaseDeadline) -FileOperation {
+        ($Marker | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $OwnershipMarker -Encoding UTF8
+    }
+    Remove-Leftover -Path $RollbackDir
+    Remove-Leftover -Path $StagingDir
+    if (-not (Test-Path -LiteralPath $RollbackDir)) { Remove-Journal }
+}
+
+# MORPHEUS 1.2.1 and older write 'activating' before they set the installed version aside and keep it until the end;
+# a damaged journal says nothing at all. The files then decide: a name still staged was not activated, so the file in
+# place under that name is the installed one, and a file in place that the rollback does not hold is never deleted.
+function Restore-FromUnknownPhase {
+    $InstalledExe = Join-Path $InstallRoot 'morpheus.exe'
+    if (@(Get-Entries -Directory $StagingDir).Count -eq 0 -and (Test-Path -LiteralPath $InstalledExe -PathType Leaf)) {
+        Remove-WhenReleased -Path $RollbackDir -Deadline (Get-ReleaseDeadline)
+        Remove-Journal
+        return
+    }
+    $Deadline = Get-ReleaseDeadline
+    foreach ($Saved in @(Get-Entries -Directory $RollbackDir)) {
+        $InPlace = Join-Path $InstallRoot $Saved.Name
+        if (-not (Test-Path -LiteralPath $InPlace)) { continue }
+        if (Test-Path -LiteralPath (Join-Path $StagingDir $Saved.Name)) {
+            Remove-WhenReleased -Path $Saved.FullName -Deadline $Deadline
+        }
+        else { Remove-WhenReleased -Path $InPlace -Deadline $Deadline }
+    }
+    Restore-FromRollback
+}
+
+# If a previous run stopped after it started to touch the installation, its journal is still there: a committed
+# transaction is completed, any other is rolled back, then the fresh request proceeds.
 function Resume-InterruptedTransaction {
     if (-not (Test-Path -LiteralPath $JournalPath -PathType Leaf)) {
         return
     }
-    Write-Warning 'Found an interrupted MORPHEUS installation transaction; rolling it back before continuing.'
-    # A journal the crash truncated names no phase: nothing proves the live files are not the installed version's.
-    $InterruptedPhase = ''
-    try { $InterruptedPhase = [string](Get-Content -Raw -LiteralPath $JournalPath | ConvertFrom-Json).phase }
-    catch { Write-Warning 'The interrupted transaction left an unreadable journal; keeping the files in place.' }
-    Restore-InstalledVersion -InstalledVersionIsSetAside ($InterruptedPhase -eq 'activating')
-    Remove-JournalIfPresent
+    Write-Warning 'Found an interrupted MORPHEUS installation transaction; settling it before continuing.'
+    $Phase = ''
+    $JournalVersion = ''
+    try {
+        $Journal = Get-Content -Raw -LiteralPath $JournalPath | ConvertFrom-Json
+        $Phase = [string]$Journal.phase
+        if (@('activating-payload', 'committed') -contains $Phase) {
+            $JournalVersion = [string]$Journal.version
+            $script:PayloadNames = @($Journal.payload | Where-Object {
+                    $_ -and $ReservedNames -notcontains $_ -and $_ -eq [System.IO.Path]::GetFileName($_) -and $_ -notin '.', '..' })
+        }
+    }
+    catch {
+        Write-Warning 'The interrupted transaction left an unreadable journal; the files in place decide.'
+        $Phase = ''
+    }
+    switch ($Phase) {
+        'committed' { Complete-CommittedTransaction -CommittedVersion $JournalVersion }
+        { @('setting-aside', 'activating-payload', 'restoring') -contains $_ } { Restore-InstalledVersion -Phase $Phase }
+        # Written by 1.2.1 before it touches anything.
+        'staged' { Remove-Journal }
+        default { Restore-FromUnknownPhase }
+    }
 }
 
 function Expand-Payload {
-    if (Test-Path -LiteralPath $StagingDir) {
-        Remove-Item -LiteralPath $StagingDir -Recurse -Force
-    }
+    Remove-WhenReleased -Path $StagingDir -Deadline (Get-ReleaseDeadline)
     New-Item -ItemType Directory -Force -Path $StagingDir | Out-Null
     Expand-Archive -LiteralPath $PayloadZip -DestinationPath $StagingDir -Force
 }
@@ -168,6 +267,10 @@ function Test-StagedPayload {
     if (-not (Test-Path -LiteralPath $Exe -PathType Leaf)) {
         throw "Staged MORPHEUS payload is missing morpheus.exe: $StagingDir"
     }
+    $Reserved = @(Get-Entries -Directory $StagingDir | Where-Object { $ReservedNames -contains $_.Name })
+    if ($Reserved.Count -ne 0) {
+        throw "Staged MORPHEUS payload uses a name the installation engine reserves: $($Reserved[0].Name)"
+    }
     if (-not [string]::IsNullOrWhiteSpace($ExpectedPayloadSha256)) {
         $Actual = Get-FileSha256 -Path $PayloadZip
         if (-not $Actual.Equals($ExpectedPayloadSha256, [StringComparison]::OrdinalIgnoreCase)) {
@@ -176,52 +279,41 @@ function Test-StagedPayload {
     }
 }
 
-function Move-LiveEntriesToRollback {
-    if (Test-Path -LiteralPath $RollbackDir) {
-        Remove-Item -LiteralPath $RollbackDir -Recurse -Force
-    }
-    New-Item -ItemType Directory -Force -Path $RollbackDir | Out-Null
-    Move-EntriesWhenReleased -Entries (Get-LiveEntries) -Destination $RollbackDir
-}
-
-# Anything present in the previous version but absent from the new payload simply never comes back here --
-# this is the obsolete-file cleanup an upgrade requires, without a separate deletion pass.
-function Move-StagedEntriesToLive {
-    Move-EntriesWhenReleased -Entries @(Get-ChildItem -LiteralPath $StagingDir -Force) -Destination $InstallRoot
-}
-
+$script:PayloadNames = @()
 New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
+Assert-NoReparsePoint
 Resume-InterruptedTransaction
-Assert-SafeInstallRoot
+Assert-OwnedOrEmptyInstallRoot
 
 Expand-Payload
 Test-StagedPayload
-Write-JournalPhase -Phase 'staged'
+$script:PayloadNames = @(Get-Entries -Directory $StagingDir | ForEach-Object { $_.Name })
 
-$InstalledVersionIsSetAside = $false
-Write-JournalPhase -Phase 'setting-aside'
+# A rollback no journal speaks of is obsolete. It goes before the transaction starts: rolling back would restore it.
+Remove-WhenReleased -Path $RollbackDir -Deadline (Get-ReleaseDeadline)
+New-Item -ItemType Directory -Force -Path $RollbackDir | Out-Null
+
+$Phase = 'setting-aside'
+Write-Journal -Phase $Phase
 try {
-    Move-LiveEntriesToRollback
-    Write-JournalPhase -Phase 'activating'
-    $InstalledVersionIsSetAside = $true
-    Move-StagedEntriesToLive
+    Move-EntriesWhenReleased -Entries @(Get-LiveEntries) -Destination $RollbackDir
+    Write-Journal -Phase 'activating-payload'
+    $Phase = 'activating-payload'
+    # Anything present in the previous version but absent from the new payload simply never comes back here --
+    # this is the obsolete-file cleanup an upgrade requires, without a separate deletion pass.
+    Move-EntriesWhenReleased -Entries @(Get-Entries -Directory $StagingDir) -Destination $InstallRoot
+    Write-Journal -Phase 'committed'
 }
 catch {
-    Write-Warning "MORPHEUS installation activation failed; rolling back: $($_.Exception.Message)"
-    Restore-InstalledVersion -InstalledVersionIsSetAside $InstalledVersionIsSetAside
-    Remove-JournalIfPresent
-    throw
+    $Cause = $_.Exception.Message
+    Write-Warning "MORPHEUS installation activation failed; rolling back: $Cause"
+    try { Restore-InstalledVersion -Phase $Phase }
+    catch {
+        throw ("$Cause -- the previous version is kept in $RollbackDir but is not fully restored; " +
+            "running the installer again restores it: $($_.Exception.Message)")
+    }
+    throw $Cause
 }
-
-$Marker = [ordered]@{
-    ownedBy = 'MORPHEUS'
-    version = $Version
-    installedAt = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-}
-($Marker | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $OwnershipMarker -Encoding UTF8
-
-Remove-Item -LiteralPath $RollbackDir -Recurse -Force -ErrorAction SilentlyContinue
-Remove-Item -LiteralPath $StagingDir -Recurse -Force -ErrorAction SilentlyContinue
-Remove-JournalIfPresent
+Complete-CommittedTransaction -CommittedVersion $Version
 
 Write-Host "MORPHEUS installation activated: $InstallRoot"

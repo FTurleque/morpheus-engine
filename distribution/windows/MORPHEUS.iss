@@ -493,8 +493,8 @@ begin
   if (not Exec(PowerShell, Parameters, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
     Result :=
       'MORPHEUS n''a pas pu installer ses fichiers de programme (code ' + IntToStr(ResultCode) + ').' + #13#10 +
-      'Une installation précédente reste en place. Si MORPHEUS est utilisé (client IA, terminal, serveur), ' +
-      'fermez ces programmes puis relancez l''installation.' + #13#10 +
+      'Une installation précédente est conservée. Si MORPHEUS est utilisé (client IA, terminal, serveur), ' +
+      'fermez ces programmes puis relancez l''installation : elle rétablit d''abord la version précédente si besoin.' + #13#10 +
       'Diagnostic : %LOCALAPPDATA%\MORPHEUS\install.log';
 end;
 

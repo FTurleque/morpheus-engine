@@ -185,8 +185,8 @@ MORPHEUS) soit libéré. En 1.2.1, il échouait aussitôt :
 - une mise à jour refusée pouvait supprimer des fichiers de la version en place, dont son désinstalleur ;
 - une première installation refusée laissait un dossier que l'installeur refusait ensuite de réutiliser.
 
-Une mise à jour refusée laisse maintenant la version en place entière, et l'installation peut être relancée. La raison
-du refus est écrite dans `%LOCALAPPDATA%\MORPHEUS\install.log`. Si un client IA ou un serveur MORPHEUS est ouvert,
+Une mise à jour refusée ou interrompue ne supprime plus aucun fichier de la version en place. Si l'un d'eux est encore
+ouvert au moment de la rétablir, l'installation suivante termine la remise en état avant de commencer. La raison du refus est écrite dans `%LOCALAPPDATA%\MORPHEUS\install.log`. Si un client IA ou un serveur MORPHEUS est ouvert,
 fermez-le avant de mettre à jour.
 
 ### Installation Windows : l'intégration Claude Code est configurée
