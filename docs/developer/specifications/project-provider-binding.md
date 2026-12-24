@@ -1,6 +1,6 @@
 # Provider d'un projet enregistré (`project-provider-binding`)
 
-Spec de référence : changement `publish-a-project-through-the-provider-it-was-registered-with` (non archivé)
+Spec de référence : [`openspec/specs/project-provider-binding/spec.md`](../../../openspec/specs/project-provider-binding/spec.md)
 · Relevé du 2026-12-18.
 
 ## Objet et périmètre
@@ -129,6 +129,6 @@ flowchart TD
 
 ## Sources
 
-- Changement : `openspec/changes/publish-a-project-through-the-provider-it-was-registered-with/` (conception D1 à D8).
+- Changement : `openspec/changes/archive/2026-12-24-publish-a-project-through-the-provider-it-was-registered-with/` (conception D1 à D8).
 - Décision : ADR-0178 ; ADR-0169 reste le choix du provider de référence.
 - Pages liées : [`project-ingestion-port.md`](project-ingestion-port.md), [`../OPENSPEC_PROVIDER.md`](../OPENSPEC_PROVIDER.md).
