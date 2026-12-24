@@ -98,16 +98,22 @@ class ClaudeHooksContractTest {
     private static Verdict run(String hook, String input) throws IOException, InterruptedException {
         Path powershell = Path.of(System.getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0",
                 "powershell.exe");
+        Path output = Files.createTempFile("claude-hook", ".txt");
         Process process = new ProcessBuilder(powershell.toString(), "-NoProfile", "-NonInteractive",
                 "-ExecutionPolicy", "Bypass", "-File", RepositoryRoot.locate().resolve(hook).toString())
                 .redirectErrorStream(true)
+                .redirectOutput(output.toFile())
                 .start();
         try (var stdin = process.getOutputStream()) {
             stdin.write(input.getBytes(StandardCharsets.UTF_8));
         }
-        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        assertTrue(process.waitFor(60, TimeUnit.SECONDS), () -> hook + " did not end");
-        return new Verdict(process.exitValue(), output);
+        try {
+            assertTrue(process.waitFor(60, TimeUnit.SECONDS), () -> hook + " did not end");
+            return new Verdict(process.exitValue(), new String(Files.readAllBytes(output), StandardCharsets.UTF_8));
+        } finally {
+            process.destroyForcibly().waitFor();
+            Files.delete(output);
+        }
     }
 
     private record Verdict(int exit, String output) {

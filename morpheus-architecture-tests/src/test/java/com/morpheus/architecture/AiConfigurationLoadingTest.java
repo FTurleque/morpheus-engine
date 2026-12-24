@@ -139,16 +139,27 @@ class AiConfigurationLoadingTest {
                 return List.of(page + " is missing");
             }
         }
+        String common = read(root, COMMON_PAGE);
         List<String> problems = new ArrayList<>();
+        problems.addAll(secondPageProblems(tracked));
+        problems.addAll(importProblems(common, read(root, CLAUDE_PAGE)));
+        problems.addAll(copyProblems(common, read(root, CLAUDE_PAGE)));
+        problems.addAll(lengthProblems(root));
+        problems.addAll(ruleProblems(root, common, tracked));
+        return problems;
+    }
+
+    private static List<String> secondPageProblems(List<String> tracked) {
         Set<String> second = tracked.stream()
                 .filter(path -> path.matches("(.*/)?(AGENTS|AGENT|CLAUDE|copilot-instructions)\\.md"))
                 .filter(path -> !path.equals(COMMON_PAGE) && !path.equals(CLAUDE_PAGE))
                 .collect(Collectors.toCollection(TreeSet::new));
-        if (!second.isEmpty()) {
-            problems.add("a second instruction page would be a second copy: " + String.join(", ", second));
-        }
-        String common = read(root, COMMON_PAGE);
-        String claude = read(root, CLAUDE_PAGE);
+        return second.isEmpty() ? List.of()
+                : List.of("a second instruction page would be a second copy: " + String.join(", ", second));
+    }
+
+    private static List<String> importProblems(String common, String claude) {
+        List<String> problems = new ArrayList<>();
         List<String> commonImports = imports(common);
         if (!commonImports.isEmpty()) {
             problems.add(COMMON_PAGE + " is itself imported: it must import nothing, it imports " + commonImports);
@@ -157,16 +168,30 @@ class AiConfigurationLoadingTest {
         if (!imports.equals(List.of(COMMON_IMPORT))) {
             problems.add(CLAUDE_PAGE + " must import " + COMMON_IMPORT + " and nothing else, it imports " + imports);
         }
+        return problems;
+    }
+
+    private static List<String> copyProblems(String common, String claude) {
         Set<String> commonLines = common.lines().map(String::strip).collect(Collectors.toSet());
-        claude.lines().map(String::strip)
+        return claude.lines().map(String::strip)
                 .filter(line -> line.length() >= COPIED_LINE_LENGTH && commonLines.contains(line))
-                .forEach(line -> problems.add(CLAUDE_PAGE + " copies a line of " + COMMON_PAGE + ": " + line));
+                .map(line -> CLAUDE_PAGE + " copies a line of " + COMMON_PAGE + ": " + line)
+                .toList();
+    }
+
+    private static List<String> lengthProblems(Path root) throws IOException {
+        List<String> problems = new ArrayList<>();
         for (String page : List.of(COMMON_PAGE, CLAUDE_PAGE)) {
             long lines = read(root, page).lines().count();
             if (lines >= ALWAYS_LOADED_LINES) {
                 problems.add(page + " has " + lines + " lines, an always-loaded page stays under " + ALWAYS_LOADED_LINES);
             }
         }
+        return problems;
+    }
+
+    private static List<String> ruleProblems(Path root, String common, List<String> tracked) throws IOException {
+        List<String> problems = new ArrayList<>();
         Set<String> rules = new TreeSet<>();
         for (Path rule : rulePages(root)) {
             String name = rule.getFileName().toString();
