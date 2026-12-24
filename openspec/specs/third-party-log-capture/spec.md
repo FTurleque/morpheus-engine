@@ -15,16 +15,19 @@ written.
 
 #### Scenario: A failed MCP handshake is heard
 
+- **GIVEN** the MCP client library embedded in the product, which logs through SLF4J
 - **WHEN** the operational log mode is active and the MCP client reports a failure through its logger
 - **THEN** one event carries the logger name, the level and the redacted message
 
 #### Scenario: Off stays silent
 
+- **GIVEN** an embedded library that logs a record at warning level or above
 - **WHEN** the operational log mode is off
 - **THEN** no third-party record is written anywhere, as before this change
 
 #### Scenario: The protocol stream stays clean
 
+- **GIVEN** an embedded library that logs a record at warning level or above while the server runs
 - **WHEN** the product runs as an MCP STDIO server with logs active
 - **THEN** standard output carries protocol frames only
 

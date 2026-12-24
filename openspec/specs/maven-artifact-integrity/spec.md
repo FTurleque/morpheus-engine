@@ -6,6 +6,8 @@ Garantir que tout artefact que Maven résout pour construire MORPHEUS est vérif
 build qui produit une release ne réutilise pas un cache rempli par d'autres exécutions. Page durable à créer :
 `docs/developer/specifications/maven-artifact-integrity.md`.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/maven-artifact-integrity.md](../../../docs/developer/specifications/maven-artifact-integrity.md).
+
 ## Requirements
 
 ### Requirement: Toute résolution Maven du dépôt DOIT échouer sur une somme de contrôle absente ou fausse
@@ -23,6 +25,7 @@ nommant le fichier et l'option.
 
 #### Scenario: Le réglage retiré fait échouer le build
 
+- **GIVEN** `.mvn/maven.config` qui porte `--strict-checksums` sur une ligne
 - **WHEN** `--strict-checksums` est retiré de `.mvn/maven.config`, ou le fichier supprimé
 - **THEN** la suite d'architecture échoue et nomme `.mvn/maven.config` et l'option
 - **AND** aucun fichier n'est réécrit par le test
@@ -48,5 +51,6 @@ nommant le job.
 
 #### Scenario: Un cache réintroduit fait échouer le build
 
+- **GIVEN** un job de `release.yml` qui lance `./mvnw` ou un script de construction sans cache Maven
 - **WHEN** `cache: maven` est ajouté à l'étape `actions/setup-java` d'un job de release
 - **THEN** la suite d'architecture échoue et nomme le job

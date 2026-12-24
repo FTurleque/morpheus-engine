@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/repository-root-location/spec.md`](../../../openspec/specs/repository-root-location/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -50,9 +51,18 @@ dériver les modules ; le gate refuse maintenant la copie.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Comment un test trouve-t-il la racine, et quand échoue-t-il ? | Gates et preuves | R1, R2 | [ci-dessous](#comment-un-test-trouve-t-il-la-racine-et-quand-échoue-t-il-) |
+| Composants | flowchart (composants, adaptation UML) | Que lit un validateur ? | Gates et preuves | R6 | [ci-dessous](#que-lit-un-validateur-) |
+| Composants | flowchart (composants, adaptation UML) | Qui garde quoi ? | Gates et preuves | R3, R4, R5 | [ci-dessous](#qui-garde-quoi-) |
+| Activité | flowchart (activité, adaptation UML) | Quelle entrée de l'arbre `RepositoryTree` rend-il ? | Gates et preuves | R5 | [ci-dessous](#quelle-entrée-de-larbre-repositorytree-rend-il-) |
+
+Non applicables : séquence (aucun dialogue entre composants : des fonctions statiques lues par les tests) ; classes (deux classes utilitaires sans état ni relation) ; états (aucun cycle de vie) ; persistance (aucune table) ; paquets (les copies de `RepositoryRoot` évitent justement toute arête entre modules de test ; leur liste est la constante `OWNERS`) ; cas d'utilisation (aucune surface publique) ; déploiement (aucun processus) ; contexte (aucun système externe).
+
 ### Comment un test trouve-t-il la racine, et quand échoue-t-il ?
 
-Existant vérifié (`RepositoryRoot.from`). Exigences R1 et R2.
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`RepositoryRoot.from`) · Exigences R1, R2.
 
 ```mermaid
 flowchart TD
@@ -63,9 +73,12 @@ flowchart TD
     C -- "non" --> E["IllegalStateException :<br/>no ancestor of départ has ancre"]
 ```
 
+La remontée s'arrête au premier POM qui déclare des modules : un POM de module ne suffit pas, et un worktree imbriqué est trouvé
+avant le checkout qui le contient.
+
 ### Que lit un validateur ?
 
-Question : que lit un validateur de `scripts/`, du dépôt ou d'une copie de travail ?
+Type : flowchart (composants, adaptation UML) · Existant vérifié (`scripts/lib/surefire-totals.sh`, `scripts/lib/Get-SurefireTotals.ps1`) · Exigence R6.
 
 ```mermaid
 flowchart LR
@@ -75,9 +88,12 @@ flowchart LR
     W[.claude/worktrees/x/.../TEST-*.xml] -.jamais lu.-> L
 ```
 
+Le POM racine donne la liste des répertoires lus : une copie de travail n'est pas écartée par un filtre, elle n'est jamais
+cherchée. Le trait pointillé marque ce chemin absent.
+
 ### Qui garde quoi ?
 
-Existant vérifié. Quel test empêche quelle dérive ? Exigences R3, R4 et R5.
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R3, R4, R5.
 
 ```mermaid
 flowchart LR
@@ -86,6 +102,33 @@ flowchart LR
     O3["RepositoryTreeOwnershipTest<br/>noTestSourceWalksTheRepositoryRootOutsideTheOwner"] -->|"refuse un parcours de la racine (R5)"| S
     T["RepositoryTree.files"] -->|"écarte copies et sorties générées (R5)"| W["Arbre du dépôt"]
 ```
+
+Chaque test garde une dérive : une remontée privée, une copie modifiée seule, un parcours privé de la racine. Les trois lisent la
+source des tests, pas leur exécution.
+
+### Quelle entrée de l'arbre `RepositoryTree` rend-il ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`RepositoryTree.files`) · Exigence R5.
+
+```mermaid
+flowchart TD
+    A["Entrée rencontrée par<br/>Files.walkFileTree(racine)"] --> D{"Répertoire ?"}
+    D -- "oui" --> R{"Est la racine ?"}
+    R -- "oui" --> E["Parcouru"]
+    R -- "non" --> G{"Nom dans GENERATED<br/>(target, dist, validation-output…) ?"}
+    G -- "oui" --> X["Sous-arbre écarté"]
+    G -- "non" --> W{".claude/worktrees ?"}
+    W -- "oui" --> X
+    W -- "non" --> C{"Porte son propre .git,<br/>fichier ou répertoire ?"}
+    C -- "oui" --> X
+    C -- "non" --> E
+    D -- "non" --> F{"Fichier régulier,<br/>autre que .git ?"}
+    F -- "non" --> N["Non rendu<br/>(lien symbolique compris)"]
+    F -- "oui" --> L["Rendu dans la liste triée"]
+```
+
+La racine échappe aux trois exclusions : la suite tourne donc aussi dans un worktree, dont le `.git` est un fichier. Le reste de
+`.claude` (hooks, règles) est lu, seul `.claude/worktrees` est écarté.
 
 ## Écarts et questions ouvertes
 
@@ -112,14 +155,15 @@ Tests : [`RepositoryRootTest`](../../../morpheus-architecture-tests/src/test/jav
 | R1 | A suite run from the repository root | idem | idem | `RepositoryRootTest#theRootIsFoundFromItself` ; `#theRootIsFoundFromADirectoryNestedBelowAModule` |
 | R1 | A nested checkout | idem | idem | `RepositoryRootTest#aWorktreeNestedInAnotherCheckoutIsItsOwnRoot` ; `#theRepositoryTheseTestsRunInIsTheNearestReactorAboveTheWorkingDirectory` |
 | R2 | A test run outside the repository | idem | idem | `RepositoryRootTest#aDirectoryWithNoRepositoryAboveItIsRefusedNamingTheStartAndTheAnchor` ; la clause `throws` : **preuve manquante** |
-| R3 | A new suite pastes the locator | second organigramme | idem | `RepositoryRootOwnershipTest#noTestSourceLocatesTheRepositoryOnItsOwn` ; `#everyNamedOtherPurposeClimbStillClimbs` |
+| R3 | A new suite pastes the locator | « Qui garde quoi ? » | idem | `RepositoryRootOwnershipTest#noTestSourceLocatesTheRepositoryOnItsOwn` ; `#everyNamedOtherPurposeClimbStillClimbs` |
 | R3 | A renamed copy | idem | idem | `RepositoryRootOwnershipTest#theShapeIsFoundWhateverTheMethodIsCalled` ; `#neitherAStartWithoutAClimbNorAClimbInACommentOrAStringIsALocator` |
 | R3 | A fixture locator | idem | idem | `RepositoryRootOwnershipTest#theShapeIsFoundWhateverTheMethodIsCalled` (cas du climb borné vers les fixtures) ; `RepositoryRootTest#aFixtureIsResolvedUnderTheRootAndAMissingOneIsRefusedByItsPath` pour la résolution |
 | R4 | One owner is edited alone | idem | idem | `RepositoryRootOwnershipTest#theOwnersStayInStep` ; `#theScanCoversEveryTestModuleAndReachesEachOwner` |
-| R5 | A workspace copy sits under the root | idem | archive `2026-11-04-record-the-sprint-15-medium-decisions` | `RepositoryTreeOwnershipTest#theWalkLeavesOutAWorkspaceCopyUnderClaudeWorktrees` |
+| R5 | A workspace copy sits under the root | « Quelle entrée de l'arbre… » | archive `2026-11-04-record-the-sprint-15-medium-decisions` | `RepositoryTreeOwnershipTest#theWalkLeavesOutAWorkspaceCopyUnderClaudeWorktrees` |
 | R5 | A nested checkout elsewhere in the tree | idem | idem | `RepositoryTreeOwnershipTest#theWalkLeavesOutANestedCheckoutWhereverItIsAndTheGeneratedTrees` ; `#aRootThatIsItselfAWorktreeIsWalked` |
-| R5 | A test walks the root itself | idem | idem | `RepositoryTreeOwnershipTest#noTestSourceWalksTheRepositoryRootOutsideTheOwner` ; `#aWalkOfTheRootIsFoundWhateverItsShape` ; `#aWalkBelowTheRootOrOfAnotherTreeIsNotAWalkOfTheRoot` ; `#theScanSeesTheOwnerAndEveryTestModule`. Liens symboliques : **preuve manquante** |
-| R6 | A workspace copy does not fail D2 | diagramme « Que lit un validateur ? » | `count-presence-once-from-the-declared-modules` | `test_validator_verdicts.py#test_a_copy_of_the_repository_under_claude_worktrees_is_not_counted` (`validate-d2` et `validate-m21`, `.sh` et `.ps1` ; rouge sur les quatre anciens validateurs, vert ensuite) ; `test_validator_entry_refusals.py#test_a_copy_of_the_repository_under_claude_worktrees_adds_no_pom_to_the_count` (`r2`, `r3`) |
+| R5 | Generated output is left out and the rest of `.claude` is read | idem | idem | `RepositoryTreeOwnershipTest#theWalkLeavesOutANestedCheckoutWhereverItIsAndTheGeneratedTrees` (sorties générées) ; `#theWalkLeavesOutAWorkspaceCopyUnderClaudeWorktrees` (`.claude/hooks` rendu) |
+| R5 | A test walks the root itself | « Qui garde quoi ? » | idem | `RepositoryTreeOwnershipTest#noTestSourceWalksTheRepositoryRootOutsideTheOwner` ; `#aWalkOfTheRootIsFoundWhateverItsShape` ; `#aWalkBelowTheRootOrOfAnotherTreeIsNotAWalkOfTheRoot` ; `#theScanSeesTheOwnerAndEveryTestModule`. Liens symboliques : **preuve manquante** |
+| R6 | A workspace copy does not fail D2 | diagramme « Que lit un validateur ? » | archive `2026-12-16-count-presence-once-from-the-declared-modules` | `test_validator_verdicts.py#test_a_copy_of_the_repository_under_claude_worktrees_is_not_counted` (`validate-d2` et `validate-m21`, `.sh` et `.ps1` ; rouge sur les quatre anciens validateurs, vert ensuite) ; `test_validator_entry_refusals.py#test_a_copy_of_the_repository_under_claude_worktrees_adds_no_pom_to_the_count` (`r2`, `r3`) |
 | R6 | The executions of a copy do not hide a drop | idem | idem | même méthode de verdicts, copie qui porte un échec |
 | R6 | A module that produced no report is not filled from elsewhere | idem | idem | `test_surefire_totals.py` (cas « module sans rapports », « répertoire non déclaré », « répertoire imbriqué ») |
 | R6 | A recursive walk of the root in a script is refused | idem | idem | `RepositoryTreeOwnershipTest#noScriptWalksTheRepositoryRootToFindItsReports` ; violation plantée (`root.rglob(` dans `validate-m22.sh`, `Get-ChildItem -Recurse` dans `validate-d2.ps1`), refus qui nomme script et ligne, puis retour arrière |

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/provider-ingestion-budget/spec.md`](../../../openspec/specs/provider-ingestion-budget/spec.md)
 · Relevé du 2026-11-16 sur `968431af`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -13,12 +14,12 @@ d'évidence par défaut sur des corpus mesurés, et fixe la manière dont un lec
 plusieurs fois.
 
 - **Acteurs** : `ProviderIngestionBudget` et sa `Session` (une par tentative d'ingestion), les lecteurs des providers
-  OpenSpec et Markdown structuré, qui l'ouvrent et la chargent.
+  OpenSpec, Markdown structuré et synthétique, qui l'ouvrent et la chargent.
 - **Inclus** : les deux familles de grandeurs, les deux formes de refus, le refus d'une lecture bornée qui s'arrête
   avant de connaître la taille du document, la borne d'évidence par défaut et le comptage des lignes citées.
 - **Exclus** : le refus de budget du lecteur OpenSpec, qui garde son diagnostic propre (voir Écarts) ; la valeur des autres bornes de `ProviderIngestionBudget.DEFAULT` ; un budget réglable par l'opérateur ;
   une publication partielle ; la traduction du refus en diagnostic
-  `INVALID_SOURCE` de source `ingestion-budget`, qui relève de chaque provider (voir
+  `INVALID_SOURCE` de groupe `ingestion-budget` par le lecteur OpenSpec, qui relève de ce provider (voir
   [`openspec-provider-reading`](openspec-provider-reading.md)).
 
 ## Exigences
@@ -27,7 +28,7 @@ plusieurs fois.
 |---|---|---|---|
 | R1 | A cumulative budget refusal names the whole read, not the file being read | un total de session dépassé se dit « pour toute la lecture » et nomme le fichier comme l'endroit de l'arrêt ; une grandeur d'un seul document nomme ce document comme la cause | `[EXIGENCE]` |
 | R2 | The default evidence budget is qualified on measured corpora | la borne d'évidence par défaut admet les corpus de qualification avec la marge déclarée et refuse toujours au-delà, sans rien publier | `[EXIGENCE]` |
-| R3 | The synthetic and structured Markdown providers word a refusal of a whole read the same way | un refus de budget et un refus de source illisible portent le même code, les mêmes clés de détail et la même raison de catégorie chez les deux providers ; seuls le provider, le groupe et la cause relayée changent | `[EXIGENCE]` (change `share-whole-read-refusals-and-openspec-evidence-between-readers`, non archivé) |
+| R3 | The synthetic and structured Markdown providers word a refusal of a whole read the same way | un refus de budget et un refus de source illisible portent le même code, les mêmes clés de détail et la même raison de catégorie chez les deux providers ; seuls le provider, le groupe et la cause relayée changent | `[EXIGENCE]` (archive `2026-12-18-share-whole-read-refusals-and-openspec-evidence-between-readers`) |
 
 ## Comportement détaillé
 
@@ -104,9 +105,102 @@ plusieurs fois.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | composants (flowchart) | Quels providers lisent sous le budget, et qui écrit le refus ? | Ingestion et publication, Providers et plugins | R1, R3 | [ci-dessous](#quels-providers-lisent-sous-le-budget-et-qui-écrit-le-refus-) |
+| Classes | classes (classDiagram) | Où vivent les bornes, les compteurs et le refus ? | Ingestion et publication | R1, R2, R3 | [ci-dessous](#où-vivent-les-bornes-les-compteurs-et-le-refus-) |
+| Séquence | séquence (sequenceDiagram) | Que se passe-t-il quand une lecture atteint une borne ? | Ingestion et publication, Providers et plugins | R1, R3 | [ci-dessous](#que-se-passe-t-il-quand-une-lecture-atteint-une-borne-) |
+| Activité | activité (flowchart) | Quelle forme prend un refus ? | Ingestion et publication | R1 | [ci-dessous](#quelle-forme-prend-un-refus-) |
+| Activité | activité (flowchart) | Combien coûte au budget un passage cité plusieurs fois ? | Ingestion et publication, Providers et plugins | R2 | [ci-dessous](#combien-coûte-au-budget-un-passage-cité-plusieurs-fois-) |
+
+Non applicables : états (une session ne fait qu'avancer ses compteurs, un refus la termine) ; persistance (aucune table, un
+refus ne publie rien) ; paquets (aucune arête nouvelle entre modules) ; cas d'utilisation (le budget n'est pas réglable) ;
+déploiement (un seul processus) ; contexte (aucun système externe).
+
+### Quels providers lisent sous le budget, et qui écrit le refus ?
+
+Type : composants · Existant vérifié (appels de `ProviderIngestionBudget.open` et de `WholeReadRefusal`) · Exigences R1, R3.
+
+```mermaid
+flowchart LR
+    subgraph PRV["Providers et plugins"]
+        OS["OpenSpecSpecificationContentReader<br/>OpenSpecIngestionBudgets"]
+        MD["StructuredMarkdownSpecificationContentReader"]
+        SY["SyntheticSpecificationContentReader"]
+    end
+    subgraph ING["Ingestion et publication"]
+        P{{"port SpecificationContentReader"}}
+        B["ProviderIngestionBudget"]
+        W["WholeReadRefusal"]
+        F["SafeWorkspaceFileResolver"]
+    end
+    FS[("espace de travail")]
+    OS & MD & SY -. "réalise" .-> P
+    OS -->|"ouvre une session"| B
+    MD -->|"ouvre une session"| B
+    SY -->|"ouvre une session"| B
+    B -->|"lecture bornée"| F
+    F --> FS
+    MD -->|"refus"| W
+    SY -->|"refus"| W
+```
+
+Les trois providers partagent les mêmes bornes. Le Markdown structuré et le synthétique écrivent leur refus par
+`WholeReadRefusal` ; aucun trait n'y mène depuis le lecteur OpenSpec, qui garde son propre diagnostic (voir Écarts).
+
+### Où vivent les bornes, les compteurs et le refus ?
+
+Type : classes · Existant vérifié (`ProviderIngestionBudget`, `Session`, `WholeReadRefusal`) · Exigences R1, R2, R3.
+
+```mermaid
+classDiagram
+    class ProviderIngestionBudget {
+        <<record>>
+        +DEFAULT ProviderIngestionBudget
+        +maxDocumentBytes long
+        +maxFiles int
+        +maxAggregateBytes long
+        +maxLines int
+        +maxBlocks int
+        +maxEntities int
+        +maxEvidenceBytes int
+        +open(SafeWorkspaceFileResolver) Session
+    }
+    class Session {
+        +readDocument(Path) String
+        +readEvidence(Path) String
+        +addBlocks(long, String)
+        +addEntities(long, String)
+        +addEvidenceLines(List, int, int)
+        +addEvidenceFragment(String, String)
+        +requireAdditionalFiles(long, String)
+    }
+    class Scope {
+        <<enumeration>>
+        DOCUMENT
+        WHOLE_READ
+    }
+    class ProviderIngestionLimitException
+    class WholeReadRefusal {
+        +budgetExceeded(ProviderId, String, ProviderReadRequest, ProviderIngestionLimitException) ProviderReadResult
+        +unreadableSource(ProviderId, String, String, ProviderReadRequest, Exception) ProviderReadResult
+    }
+    class ProviderReadResult
+    ProviderIngestionBudget ..> Session : ouvre une par lecture
+    Session --> "1" ProviderIngestionBudget : bornes
+    ProviderIngestionBudget ..> Scope : choisit la phrase
+    ProviderIngestionBudget ..> ProviderIngestionLimitException : lève
+    WholeReadRefusal ..> ProviderIngestionLimitException : relaie la cause
+    WholeReadRefusal ..> ProviderReadResult : construit
+```
+
+Le record porte des bornes immuables et refuse une borne nulle ou un document plus grand que l'agrégat. Les compteurs
+vivent dans la session, ouverte pour une seule lecture. `Scope`, privé, décide si le fichier nommé est la cause du refus ou
+l'endroit de l'arrêt.
+
 ### Quelle forme prend un refus ?
 
-Existant vérifié dans `ProviderIngestionBudget`. Organigramme, pas UML. Exigence R1.
+Type : activité · Existant vérifié (`ProviderIngestionBudget.refusal`) · Exigence R1.
 
 ```mermaid
 flowchart TD
@@ -123,8 +217,7 @@ La famille de la grandeur choisit le sujet de la phrase ; la lecture, mesurée o
 
 ### Combien coûte au budget un passage cité plusieurs fois ?
 
-Existant vérifié dans les lecteurs OpenSpec et `ProviderIngestionBudget.Session#addEvidenceLines`. Organigramme, pas
-UML. Exigence R2.
+Type : activité · Existant vérifié (lecteurs OpenSpec, `ProviderIngestionBudget.Session#addEvidenceLines`) · Exigence R2.
 
 ```mermaid
 flowchart TD
@@ -144,6 +237,37 @@ flowchart TD
 Une ligne de scénario, citée trois fois, coûte une fois ses octets : la borne mesure le texte cité, pas la profondeur
 d'imbrication des citations.
 
+### Que se passe-t-il quand une lecture atteint une borne ?
+
+Type : séquence · Existant vérifié (`Session.read`, `StructuredMarkdownSpecificationContentReader.read`) · Exigences R1, R3.
+
+```mermaid
+sequenceDiagram
+    participant A as Appelant du port
+    participant L as Lecteur Markdown structuré
+    participant S as Session
+    participant F as SafeWorkspaceFileResolver
+    participant W as WholeReadRefusal
+    A->>L: read(demande, identités)
+    L->>S: readDocument(fichier)
+    S->>F: readUtf8Document(fichier, plus petite borne restante)
+    alt le document tient dans la borne
+        F-->>S: texte, octets, lignes
+        S->>S: contrôle chaque total, puis avance les compteurs
+        S-->>L: texte
+        L-->>A: contenu et catégories lues
+    else lecture arrêtée à la borne
+        F-->>S: WorkspaceFileTooLargeException
+        S-->>L: ProviderIngestionLimitException, « more than »
+        L->>W: budgetExceeded(provider, libellé, demande, limite)
+        W-->>A: toutes les catégories FAILED, aucun contenu
+    end
+```
+
+Le refus précède l'avancée des compteurs. Une lecture arrêtée à sa borne ne connaît pas la taille du fichier, d'où le texte
+sans valeur mesurée. Le provider synthétique suit le même chemin ; un total dépassé après la lecture (blocs, entités,
+évidence) rejoint le même refus, avec sa valeur.
+
 ## Écarts et questions ouvertes
 
 - `[QUESTION]` Le refus de budget du lecteur OpenSpec (`OpenSpecSpecificationContentReader`, diagnostic
@@ -159,13 +283,13 @@ d'imbrication des citations.
 |---|---|---|---|---|
 | R1 | Evidence accumulated over many small files | organigramme | archive `2026-11-15-name-a-cumulative-budget-refusal-as-a-session-total` | [`OpenSpecRefusedFileNameTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecRefusedFileNameTest.java)`#anEvidenceTotalReachedOnASmallFileDoesNotAccuseIt` |
 | R1 | One document larger than the per-document budget | organigramme | idem | [`ProviderIngestionBudgetPrecisionTest`](../../../morpheus-application/src/test/java/com/morpheus/application/read/ProviderIngestionBudgetPrecisionTest.java)`#aDocumentReadIsNeverAttributedToTheEvidenceBudget`, `#aWholeDocumentIsCheckedForItsEncodedBytesAndItsLines` |
-| R1 | A bounded read that stops before the total is known | organigramme | idem | `ProviderIngestionBudgetPrecisionTest#aBoundedReadThatStopsEarlySaysMoreThanTheMaximum` |
+| R1 | A bounded read that stops before the total is known | organigramme, séquence | idem | `ProviderIngestionBudgetPrecisionTest#aBoundedReadThatStopsEarlySaysMoreThanTheMaximum` |
 | R1 | (les six grandeurs cumulatives) | organigramme | idem | [`ProviderIngestionBudgetTest`](../../../morpheus-application/src/test/java/com/morpheus/application/read/ProviderIngestionBudgetTest.java)`#everyCumulativeQuantityIsRefusedForTheWholeRead` |
 | R2 | The qualification corpus larger than the largest measured project | organigramme du comptage | archive `2026-11-16-qualify-the-evidence-budget-on-real-corpora` | [`OpenSpecEvidenceBudgetQualificationTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecEvidenceBudgetQualificationTest.java)`#aCorpusLargerThanTheLargestMeasuredProjectIsRead` ; `ProviderIngestionBudgetTest#aLineCitedSeveralTimesFromTheSameDocumentIsCountedOnce` |
 | R2 | A corpus beyond the limit | organigramme du comptage | idem | `OpenSpecEvidenceBudgetQualificationTest#aCorpusBeyondTheLimitIsRefusedAndPublishesNothing` |
 | R2 | The specification corpus of this repository | — | idem | [`RepositorySpecificationCorpusFitsTheDefaultBudgetTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/RepositorySpecificationCorpusFitsTheDefaultBudgetTest.java)`#theOpenSpecCorpusOfThisRepositoryIsProbedAndReadWithinTheDefaultBudget` |
-| R3 | A budget exceeded by either provider | texte de R3 | `share-whole-read-refusals-and-openspec-evidence-between-readers`, tâches 2.1, 2.2 | [`WholeReadRefusalTest`](../../../morpheus-application/src/test/java/com/morpheus/application/read/WholeReadRefusalTest.java) ; les cas « budget » de [`SyntheticSpecificationContentReaderTest`](../../../morpheus-provider-synthetic/src/test/java/com/morpheus/provider/synthetic/SyntheticSpecificationContentReaderTest.java) et de [`StructuredMarkdownSpecificationContentReaderTest`](../../../morpheus-provider-markdown/src/test/java/com/morpheus/provider/markdown/StructuredMarkdownSpecificationContentReaderTest.java) |
-| R3 | A source that cannot be read by either provider | texte de R3 | idem | `WholeReadRefusalTest` ; `SyntheticSpecificationContentReaderTest` et `StructuredMarkdownSpecificationContentReaderTest#aMalformedSourceFailsEveryCategoryAsAnInvalidSourceWithTheReasonTheSyntheticProviderGives` |
+| R3 | A budget exceeded by either provider | séquence, classes, composants | archive `2026-12-18-share-whole-read-refusals-and-openspec-evidence-between-readers`, tâches 2.1, 2.2 | [`WholeReadRefusalTest`](../../../morpheus-application/src/test/java/com/morpheus/application/read/WholeReadRefusalTest.java) ; les cas « budget » de [`SyntheticSpecificationContentReaderTest`](../../../morpheus-provider-synthetic/src/test/java/com/morpheus/provider/synthetic/SyntheticSpecificationContentReaderTest.java) et de [`StructuredMarkdownSpecificationContentReaderTest`](../../../morpheus-provider-markdown/src/test/java/com/morpheus/provider/markdown/StructuredMarkdownSpecificationContentReaderTest.java) |
+| R3 | A source that cannot be read by either provider | classes, composants | idem | `WholeReadRefusalTest` ; `SyntheticSpecificationContentReaderTest` et `StructuredMarkdownSpecificationContentReaderTest#aMalformedSourceFailsEveryCategoryAsAnInvalidSourceWithTheReasonTheSyntheticProviderGives` |
 
 ## Sources
 

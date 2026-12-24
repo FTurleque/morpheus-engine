@@ -21,6 +21,11 @@ Un chemin de fichier du dépôt écrit en span de code dans un ADR de `docs/arch
 - **THEN** elle échoue en nommant l'ADR, la ligne et le chemin
 - **AND** aucun fichier n'est modifié
 
+#### Scenario: Un chemin de relevé daté n'est pas jugé
+- **GIVEN** un ADR qui cite un chemin sous `docs/project/` qui n'existe pas
+- **WHEN** la suite d'architecture lit le registre
+- **THEN** ce chemin n'est pas compté parmi les citations et ne fait pas échouer le contrôle
+
 ### Requirement: Un test cité par un ADR en vigueur existe avec la méthode nommée
 Un nom de classe de test écrit en span de code dans un ADR de `docs/architecture/adr/` DOIT (MUST) être celui d'une classe de test du dépôt, et la méthode ou la constante qui le suit DOIT être déclarée dans cette classe. Un écart DOIT faire échouer la suite d'architecture en nommant l'ADR, la ligne et la citation.
 

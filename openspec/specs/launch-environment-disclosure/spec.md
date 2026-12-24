@@ -27,6 +27,7 @@ environment variable; and the build MUST fail otherwise.
 
 #### Scenario: A mention outside the operator documentation does not count
 
+- **GIVEN** a main source that mentions the variable as a string literal
 - **WHEN** a variable is named only in an ADR, an audit report, a release note or an OpenSpec artifact
 - **THEN** the test fails for that variable
 

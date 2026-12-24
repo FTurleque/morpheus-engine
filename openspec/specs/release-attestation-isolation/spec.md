@@ -6,6 +6,8 @@ Garantir que seul un job de release qui n'exécute aucun code du dépôt détien
 release, et qu'il atteste les octets produits par le build. Page durable :
 `docs/developer/specifications/release-attestation-isolation.md`.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/release-attestation-isolation.md](../../../docs/developer/specifications/release-attestation-isolation.md).
+
 ## Requirements
 
 ### Requirement: Seul un job qui n'exécute aucun code du dépôt DOIT porter les permissions d'attestation
@@ -31,6 +33,7 @@ global. Le build DOIT échouer sinon, en nommant le job et l'étape.
 
 #### Scenario: Une permission déclarée au niveau du workflow fait échouer le build
 
+- **GIVEN** un workflow de release dont seul le job d'attestation porte `id-token: write`
 - **WHEN** `id-token: write` est ajouté au bloc `permissions` de premier niveau de `release.yml`
 - **THEN** la suite d'architecture échoue et nomme le bloc de premier niveau
 
@@ -61,5 +64,6 @@ paquet d'attestation qu'il produit DOIT être publié avec la release.
 
 #### Scenario: Un téléchargement sans contrôle de digest fait échouer le build
 
+- **GIVEN** un job qui porte `attestations: write` et télécharge les artefacts des jobs de construction
 - **WHEN** l'étape `actions/download-artifact` d'un job d'attestation ne porte pas `digest-mismatch: error`
 - **THEN** la suite d'architecture échoue et nomme le job

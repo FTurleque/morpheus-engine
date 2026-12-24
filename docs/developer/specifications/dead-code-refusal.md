@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/dead-code-refusal/spec.md`](../../../openspec/specs/dead-code-refusal/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -87,8 +88,20 @@ retirer ne laisserait aucune classe pour tenir ce point.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Que garantit chaque porte, et à quel niveau ? | Gates et preuves | R1, R2, R3, R4 | [ci-dessous](#que-garantit-chaque-porte-et-à-quel-niveau-) |
+| Activité | flowchart (activité, adaptation UML) | Comment le lancement d'un pair MCP se décide-t-il ? | Intégrations MINOS et NEXUS, Socle applicatif | R2 | [ci-dessous](#comment-le-lancement-dun-pair-mcp-se-décide-t-il-) |
+| Activité | flowchart (activité, adaptation UML) | Quand un nom public sans appelant fait-il échouer le build ? | Gates et preuves | R3, R4 | [ci-dessous](#quand-un-nom-public-sans-appelant-fait-il-échouer-le-build-) |
+
+Non applicables : séquence (le seul comportement à l'exécution, le lancement d'un pair, est montré en activité ; ses échanges sont dans
+[`mcp-peer-launch-command.md`](mcp-peer-launch-command.md)) ; classes (aucun type du domaine ni port ne porte la règle) ;
+états (aucun cycle de vie) ; persistance (aucune table) ; paquets (la règle nomme des modules exclus, pas un ordre de
+paquets) ; cas d'utilisation, déploiement et contexte (aucun acteur ni système externe).
+
 ### Que garantit chaque porte, et à quel niveau ?
 
+Type : flowchart (composants, adaptation UML).
 Existant vérifié. Il répond à R1, R2, R3 et R4 : deux portes textuelles ciblées sur la sécurité, une porte par nom sur toute la
 surface publique des méthodes et une sur celle des types.
 
@@ -112,6 +125,7 @@ flowchart TD
 
 ### Comment le lancement d'un pair MCP se décide-t-il ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié (R2). Il n'existe pas de branche vers le JAR d'origine.
 
 ```mermaid
@@ -121,6 +135,40 @@ flowchart TD
     V -->|"intégrité refusée"| E["copie supprimée ; MinosIntegrationException"]
     V -->|"copie vérifiée"| L["staged.orElseThrow() : lancement de la copie"]
 ```
+
+### Quand un nom public sans appelant fait-il échouer le build ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigences R3, R4.
+
+```mermaid
+flowchart TD
+    start["Méthode ou type public<br/>sous src/main/java"]
+    judged{"Module ou paquet jugé ?"}
+    skip["Non jugé<br/>ses sources comptent comme appelants"]
+    ref{"Nommé par le code d'une source principale,<br/>hors de sa propre déclaration ?"}
+    excused{"Entrée de PUBLIC_AND_NAMED_NOWHERE_ELSE ?"}
+    reason{"Raison non vide ?"}
+    ko1["Échec : aucun appelant de production"]
+    ko2["Échec : une excuse exige sa raison"]
+    stale{"Une excuse le nomme-t-elle encore ?"}
+    ko3["Échec : excuse périmée"]
+    ok["Accepté"]
+    start --> judged
+    judged -- non --> skip
+    judged -- oui --> ref
+    ref -- non --> excused
+    excused -- non --> ko1
+    excused -- oui --> reason
+    reason -- non --> ko2
+    reason -- oui --> ok
+    ref -- oui --> stale
+    stale -- oui --> ko3
+    stale -- non --> ok
+```
+
+Les deux portes suivent la même décision. Une mention dans un commentaire, une chaîne ou un test ne compte pas. Pour un
+type, un appelant est une autre source principale, ou un fichier `META-INF/services` d'un module jugé. Du module du SDK,
+seul le paquet `com.morpheus.sdk.provider.host` est jugé.
 
 ## Écarts et questions ouvertes
 

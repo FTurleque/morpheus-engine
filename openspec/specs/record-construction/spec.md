@@ -16,11 +16,13 @@ when a listed record no longer declares one.
 
 #### Scenario: A second public constructor fails the build
 
+- **GIVEN** a record that the exception list does not name
 - **WHEN** a record gains a public constructor that takes fewer arguments than it has components
 - **THEN** the architecture suite fails and names the record and the constructor
 
 #### Scenario: Removing a comment changes nothing
 
+- **GIVEN** a record with a second public constructor that the exception list does not name
 - **WHEN** the Javadoc of a secondary constructor no longer says "compatibility"
 - **THEN** the suite still fails for that constructor
 

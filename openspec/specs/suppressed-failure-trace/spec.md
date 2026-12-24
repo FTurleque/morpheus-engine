@@ -25,6 +25,7 @@ and emit an event when a sink is active - or appear in a closed list with the re
 
 #### Scenario: A new silent catch fails the build
 
+- **GIVEN** a closed list that names each `catch` allowed to stay silent, with its reason
 - **WHEN** a `catch` that neither rethrows nor records is added outside the closed list
 - **THEN** the architecture suite fails and names the file and the line
 
@@ -35,6 +36,7 @@ failure's message.
 
 #### Scenario: A message that names a location stays out
 
+- **GIVEN** an operational log whose sink is active
 - **WHEN** a swallowed failure has a message naming a server path
 - **THEN** the emitted event contains the family and the type, and the path appears nowhere in it
 
@@ -45,6 +47,7 @@ a new route.
 
 #### Scenario: An operator reads them
 
+- **GIVEN** a local or remote server whose process has swallowed a failure of a named family
 - **WHEN** the metrics are requested after a swallowed failure
 - **THEN** the response contains the counter of that family with its value
 
@@ -108,5 +111,6 @@ mise en quarantaine. La mutation validée DOIT rester rapportée comme réussie.
 
 #### Scenario: Une transaction dont le nettoyage réussit n'est pas comptée
 
+- **GIVEN** une connexion ouverte avec un recorder
 - **WHEN** une transaction est validée et la remise en auto-commit réussit du premier coup
 - **THEN** le compteur de la famille n'a pas bougé

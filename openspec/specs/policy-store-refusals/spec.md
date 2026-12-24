@@ -48,6 +48,14 @@ version, by exactly one, with the same invalid-argument refusal and message in b
 
 #### Scenario: An update that skips a revision
 
+- **GIVEN** a stored policy pack whose current revision is the expected revision of the write
 - **WHEN** a pack definition is replaced with a revision two steps above the current one
+- **THEN** both stores refuse it with the same invalid-argument message, and the stored definition, its versions and
+  its audit are unchanged
+
+#### Scenario: An update that skips the latest version
+
+- **GIVEN** a stored policy pack whose current revision is the expected revision of the write
+- **WHEN** the pack definition is replaced with the next revision but a latest version two steps above the current one
 - **THEN** both stores refuse it with the same invalid-argument message, and the stored definition, its versions and
   its audit are unchanged

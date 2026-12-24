@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/constraint-blocking-decision/spec.md`](../../../openspec/specs/constraint-blocking-decision/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -61,8 +62,20 @@ inconnue, là où `hasKnownBlocking()` reste faux : les deux questions sont dist
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Qui décide, et qui l'interroge ? | Domaine, Requêtes et analyse, Gates et preuves | R1, R3, R4 | [ci-dessous](#qui-décide-et-qui-linterroge-) |
+| Activité | flowchart (activité, adaptation UML) | Dans quel ordre la décision se prend-elle ? | Domaine | R1, R2 | [ci-dessous](#dans-quel-ordre-la-décision-se-prend-elle-) |
+| Séquence | sequenceDiagram (UML) | Que devient la décision d'une contrainte dans une évaluation de transition ? | Requêtes et analyse, Domaine | R1, R2 | [ci-dessous](#que-devient-la-décision-dune-contrainte-dans-une-évaluation-de-transition-) |
+| Classes | classDiagram (UML) | Quels types portent la décision et ses entrées ? | Domaine | R1, R2, R3 | [ci-dessous](#quels-types-portent-la-décision-et-ses-entrées-) |
+
+Non applicables : états (la décision est une fonction de ses entrées, pas un cycle de vie) ; persistance (la décision n'est pas enregistrée) ;
+paquets (la frontière application vers domaine est dans les composants) ; cas d'utilisation, déploiement et contexte
+(aucun acteur ni système externe propre à la règle).
+
 ### Qui décide, et qui l'interroge ?
 
+Type : flowchart (composants, adaptation UML).
 Existant vérifié. Il répond à R1, R3 et R4 : les appelants de l'application n'ont qu'une flèche vers le domaine.
 
 ```mermaid
@@ -90,6 +103,7 @@ flowchart LR
 
 ### Dans quel ordre la décision se prend-elle ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié (R1, R2). Un résultat `UNKNOWN` n'aboutit jamais à `BLOCKING`.
 
 ```mermaid
@@ -106,6 +120,104 @@ flowchart TD
     S -->|"SATISFIED"| NB3["NON_BLOCKING"]
     S -->|"VIOLATED"| B["BLOCKING"]
 ```
+
+### Que devient la décision d'une contrainte dans une évaluation de transition ?
+
+Type : sequenceDiagram (UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+sequenceDiagram
+    participant S as SnapshotTransitionEvaluations
+    participant T as ChangeTransitionEvaluationService
+    participant Q as ChangeLifecycleQualityService
+    participant C as Constraint (domaine)
+    participant D as ChangeLifecycleTransitionDecision (domaine)
+    S->>T: evaluate(instantané, contenu, complétude, source, état visé)
+    T->>Q: assessDerived(instantané, complétude, source, état visé)
+    Q-->>T: décision de cycle de vie, ou faits indisponibles
+    loop chaque contrainte du changement, triée par identité
+        T->>C: evaluateFor(état visé)
+        C-->>T: ConstraintEvaluation (état et raison)
+    end
+    alt au moins une évaluation BLOCKING
+        T->>D: blockedByAConstraint(décision)
+        D-->>T: Blocked, BLOCKING_CONSTRAINT une fois
+        T-->>S: BLOCKED, identités des contraintes bloquantes
+    else cycle de vie permis, au moins une évaluation UNKNOWN
+        T-->>S: UNKNOWN, blockingConstraints indisponible
+    else cycle de vie permis, aucune évaluation inconnue
+        T-->>S: ALLOWED
+    end
+```
+
+Le service ne fait que trier et filtrer des états que le domaine a décidés. Une évaluation inconnue empêche `ALLOWED`
+sans jamais produire `BLOCKED`. Les issues propres au cycle de vie (faits indisponibles, transition refusée, raison
+d'abandon attendue) précèdent la deuxième branche et sont décrites dans
+[`domain-value-decisions.md`](domain-value-decisions.md).
+
+### Quels types portent la décision et ses entrées ?
+
+Type : classDiagram (UML) · Existant vérifié · Exigences R1, R2, R3.
+
+```mermaid
+classDiagram
+    direction LR
+    class Constraint {
+        <<record>>
+        +applicability
+        +satisfaction
+        +blockingPolicy
+        +evaluateFor(ChangeLifecycleState) ConstraintEvaluation
+        +hasKnownBlocking() boolean
+        +isViolatedExplicitBlockingPolicy() boolean
+    }
+    class ConstraintBlockingPolicy {
+        <<record>>
+        +mode
+        +targetStates
+        +targets(ChangeLifecycleState) boolean
+    }
+    class ConstraintEvaluation {
+        <<record>>
+        +state
+        +reason
+    }
+    class ConstraintApplicability {
+        <<enumeration>>
+        APPLICABLE
+        NOT_APPLICABLE
+        UNKNOWN
+    }
+    class ConstraintBlockingMode {
+        <<enumeration>>
+        NON_BLOCKING
+        BLOCK_WHEN_VIOLATED
+        UNKNOWN
+    }
+    class ConstraintSatisfaction {
+        <<enumeration>>
+        SATISFIED
+        VIOLATED
+        UNKNOWN
+    }
+    class ConstraintEvaluationState {
+        <<enumeration>>
+        NOT_APPLICABLE
+        NON_BLOCKING
+        BLOCKING
+        UNKNOWN
+    }
+    Constraint --> ConstraintApplicability
+    Constraint --> ConstraintSatisfaction
+    Constraint --> ConstraintBlockingPolicy
+    ConstraintBlockingPolicy --> ConstraintBlockingMode
+    Constraint ..> ConstraintEvaluation : produit
+    ConstraintEvaluation --> ConstraintEvaluationState
+```
+
+Chaque entrée de la décision a sa valeur `UNKNOWN`, et l'évaluation aussi. Les constructeurs refusent les combinaisons
+incohérentes : une contrainte `NOT_APPLICABLE` ne porte pas de politique bloquante, `BLOCK_WHEN_VIOLATED` exige au moins un
+état visé, et une satisfaction connue exige une preuve.
 
 ## Écarts et questions ouvertes
 

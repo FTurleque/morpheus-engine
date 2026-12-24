@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/http-response-headers/spec.md`](../../../openspec/specs/http-response-headers/spec.md)
 · Relevé du 2026-11-03 sur `836fffa5`.
+ · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -39,16 +40,25 @@ l'opérateur expose (commentaire de `MorpheusRemoteResponseWriter.applySecurityH
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | `flowchart` (composants, adaptation UML) | Par quel point chaque réponse reçoit-elle ses en-têtes ? | API HTTP locale et distante | R1, R2, R3 | [ci-dessous](#par-quel-point-chaque-réponse-reçoit-elle-ses-en-têtes-) |
+| Séquence (local) | `sequenceDiagram` (UML) | À quelle étape du serveur local chaque réponse est-elle écrite ? | API HTTP locale et distante | R1, R3 | [ci-dessous](#à-quelle-étape-du-serveur-local-chaque-réponse-est-elle-écrite-) |
+| Séquence (distant) | `sequenceDiagram` (UML) | Dans quel ordre la façade pose-t-elle ses en-têtes et refuse-t-elle ? | API HTTP locale et distante | R2 | [journal d'accès](remote-access-journal.md#séquence-de-la-façade-distante) |
+
+Non applicables : activité (aucune décision : les en-têtes sont posés sans condition) ; classes (deux fonctions, aucun type ne porte la règle) ; états et persistance (une réponse n'est ni suivie ni enregistrée) ; paquets (les écrivains et leurs points d'application sont dans `morpheus-api`) ; cas d'utilisation (aucun choix de l'acteur) ; déploiement et contexte (aucun composant réseau ajouté).
+
 ### Par quel point chaque réponse reçoit-elle ses en-têtes ?
 
-Existant vérifié par recherche des appels à `applySecurityHeaders` dans `morpheus-api`. Organigramme, pas UML.
+Type : flowchart (composants, adaptation UML) · Existant vérifié par recherche des appels à `applySecurityHeaders` dans
+`morpheus-api` · Exigences R1, R2, R3.
 
 ```mermaid
 flowchart LR
     subgraph local["serveur local"]
         W["MorpheusHttpResponseWriter<br/>(succès, erreurs, 404, 405)"]
         O["LoopbackRequestProtectedHttpServer<br/>(origine refusée)"]
-        I["MorpheusInternalCapability<br/>(capacité interne refusée)"]
+        I["MorpheusInternalCapability<br/>(capacité interne ou locale refusée)"]
         A["DatabaseWorkOffloadingHttpServer<br/>(LOCAL_SERVER_BUSY)"]
     end
     LH(["MorpheusHttpResponseWriter.applySecurityHeaders<br/>jeu local : 5 en-têtes"])
@@ -66,6 +76,42 @@ flowchart LR
 Quatre écrivains locaux, un seul point d'application local (R1, R3). La façade pose ses en-têtes au début de
 `serve`, avant l'authentification : un refus 401, 403 ou 429 les porte donc aussi (R2).
 
+### À quelle étape du serveur local chaque réponse est-elle écrite ?
+
+Type : sequenceDiagram (UML) · Existant vérifié · Exigences R1, R3.
+
+```mermaid
+sequenceDiagram
+    actor C as Client local
+    participant O as LoopbackRequestProtectedHttpServer
+    participant K as CapabilityProtectedHttpServer
+    participant A as DatabaseWorkOffloadingHttpServer
+    participant H as MorpheusHttpServer.handle
+    participant W as MorpheusHttpResponseWriter
+    C->>O: requête
+    alt origine refusée
+        O->>W: applySecurityHeaders
+        O-->>C: 403 LOCAL_REQUEST_ORIGIN_REJECTED
+    else capacité absente ou fausse
+        O->>K: requête
+        K->>W: applySecurityHeaders
+        K-->>C: 401
+    else aucun travailleur libre à temps
+        K->>A: requête
+        A->>W: applySecurityHeaders
+        A-->>C: 429 LOCAL_SERVER_BUSY
+    else requête traitée
+        A->>H: requête sur un travailleur
+        H->>W: réponse ou erreur
+        W->>W: applySecurityHeaders
+        W-->>C: 200, 400, 404, 405, 409 ou 500
+    end
+```
+
+Trois gardes répondent sans passer par le gestionnaire de routes. Chacune appelle la même fonction avant d'écrire son refus,
+donc aucune n'a sa propre liste d'en-têtes. La garde de capacité n'existe que si le serveur en a une ; `health`, `metrics` et
+`version` atteignent `MorpheusHttpServer.handle` sans l'étape des travailleurs.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` La façade distante déclare sa propre copie des cinq en-têtes locaux au lieu d'appeler la
@@ -73,19 +119,23 @@ Quatre écrivains locaux, un seul point d'application local (R1, R3). La façade
   toutefois diverger. `MorpheusRemoteResponseWriterTest#securityHeadersRemainStrictRequestScopedAndCorsFree` fixe les
   valeurs distantes, `LocalResponseSecurityHeadersTest` les valeurs locales ; aucun test ne compare les deux jeux.
   `[QUESTION]` Faut-il exiger l'égalité des deux jeux ?
-- `[EXISTANT VÉRIFIÉ]` Le refus d'admission `LOCAL_SERVER_BUSY` et le refus de capacité interne passent par le même
-  point d'application, mais aucun test comportemental ne lit leurs en-têtes : `LocalResponseSecurityHeadersTest`
-  exerce 200, 400, 403, 404, 405 et 409. Preuve manquante pour ces deux réponses. Le titre de R1 vise toute réponse
-  du serveur local, mais l'énumération de sa description ne nomme pas ces deux refus.
+- `[EXISTANT VÉRIFIÉ]` Le titre de R1 vise toute réponse du serveur local, mais l'énumération de sa description ne nomme ni
+  le refus d'admission `LOCAL_SERVER_BUSY` ni le refus de capacité (`401`). Les deux passent par le même point d'application.
+  `CapabilityProtectedHttpServerTest` lit les cinq en-têtes du refus de capacité ; `LocalAdmissionTest` ne lit que
+  `X-Content-Type-Options` sur le refus d'admission : preuve partielle pour cette réponse.
+- `[EXISTANT VÉRIFIÉ]` Le scénario « A refusal of the facade carries it too » nomme 401, 403 et 429 ; les autres refus de la
+  façade (404, 405, 500, 502, 503, 504) portent aussi les en-têtes, posés avant toute décision.
 
 ## Traçabilité
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
 | R1 | A success and a refusal are protected alike | organigramme ci-dessus | archive `2026-10-30-set-the-same-security-headers-on-every-response` | [`LocalResponseSecurityHeadersTest`](../../../morpheus-api/src/test/java/com/morpheus/api/local/LocalResponseSecurityHeadersTest.java)`#aSuccessAnErrorAndARefusedOriginCarryTheSameSecurityHeaders` |
-| R1 | An error is protected like a success | idem | idem | même test : 400, 404, 405 et 409 sur un serveur démarré ; **preuve manquante** pour `LOCAL_SERVER_BUSY` et le refus de capacité interne |
+| R1 | An error is protected like a success | idem | idem | même test : 400, 404, 405 et 409 sur un serveur démarré ; refus de capacité : [`CapabilityProtectedHttpServerTest`](../../../morpheus-api/src/test/java/com/morpheus/api/local/CapabilityProtectedHttpServerTest.java)`#protectsRootAndMoreSpecificContextsIncludingLateHandlerAssignment` ; `LOCAL_SERVER_BUSY` : **preuve partielle**, `LocalAdmissionTest#aRequestThatWaitedItsBoundWithoutAWorkerIsRefusedByNameWithARetryAfter` |
+| R1 | A local response claims neither CORS nor HTTPS | séquence | scénario ajouté sur un interdit déjà énoncé par R1 | `LocalResponseSecurityHeadersTest#aSuccessAnErrorAndARefusedOriginCarryTheSameSecurityHeaders` |
 | R2 | A proxied response carries HSTS | idem | idem | [`MorpheusRemoteResponseWriterTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/MorpheusRemoteResponseWriterTest.java)`#securityHeadersRemainStrictRequestScopedAndCorsFree` ; `MorpheusRemoteHttpServerTest#remoteFacadeRequiresBearerEnforcesRolesAndBoundsConcurrency` |
 | R2 | A refusal of the facade carries it too | idem | idem | `MorpheusRemoteHttpServerTest#remoteFacadeRequiresBearerEnforcesRolesAndBoundsConcurrency` (assertion `assertFacadeSecurityHeaders`) |
+| R2 | A remote response opens no cross-origin access | organigramme | scénario ajouté sur un interdit déjà énoncé par R2 | `MorpheusRemoteResponseWriterTest#securityHeadersRemainStrictRequestScopedAndCorsFree` ; même assertion du serveur démarré |
 | R3 | The origin refusal uses the shared set | idem | idem | [`LocalHttpResponseWriterArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/LocalHttpResponseWriterArchitectureTest.java)`#localHttpResponseWritingStaysExtractedCanonicalAndHardened` |
 | R3 | A new response path is caught | — | idem | `LocalResponseSecurityHeadersTest` (lecture de vraies réponses) |
 

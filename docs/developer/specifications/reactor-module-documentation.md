@@ -1,8 +1,9 @@
 # Modules du reactor dans la documentation courante (`reactor-module-documentation`)
 
 Spec de référence : [`openspec/specs/reactor-module-documentation/spec.md`](../../../openspec/specs/reactor-module-documentation/spec.md)
-· Relevé du 2026-11-04 sur `2913fc30` ; R3 et R4 ajoutées par le change
-`draw-the-block-view-from-the-compile-dependencies-of-the-poms`, pas encore archivé.
+· Relevé du 2026-11-04 sur `2913fc30` ; R3 et R4 ajoutées par l'archive
+`2026-12-18-draw-the-block-view-from-the-compile-dependencies-of-the-poms`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -22,7 +23,6 @@ compte : un total est la copie que le prochain module rend fausse, même exacte 
 |---|---|---|---|
 | R1 | A current page that lists the reactor's modules SHALL list every module the root POM declares | une page qui nomme plus de la moitié des modules les nomme tous ; un module retiré du POM et resté dans une liste échoue aussi | `[EXIGENCE]` |
 | R2 | A current page SHALL NOT state how many modules or Maven projects the reactor has | aucun total présent de modules, projets ou POM, même juste ; une mesure datée est un relevé | `[EXIGENCE]` |
-
 | R3 | Une arête dessinée entre deux modules de la vue en blocs DOIT être une dépendance de compilation | chaque arête d'un diagramme `flowchart` de `05-vue-blocs.md` entre deux nœuds qui désignent des modules du réacteur est une dépendance directe `compile` ou `runtime` du POM de sa source ; une dépendance `test` n'en autorise pas | `[EXIGENCE]` |
 | R4 | Un module de la vue en blocs DOIT atteindre par ses arêtes tout ce que ses POM lui font atteindre | pour chaque module dessiné, les modules dessinés qu'il atteint par les arêtes du diagramme égalent ceux qu'il atteint par les POM | `[EXIGENCE]` |
 
@@ -75,9 +75,17 @@ texte, puisque les cibles sont du Markdown et un POM.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Comment une page est-elle jugée par les deux règles ? | Gates et preuves | R1, R2 | [ci-dessous](#comment-une-page-est-elle-jugée-par-les-deux-règles-) |
+| Activité | flowchart (activité, adaptation UML) | Comment une arête de la vue en blocs est-elle jugée ? | Gates et preuves | R3, R4 | [ci-dessous](#comment-une-arête-de-la-vue-en-blocs-est-elle-jugée-) |
+| Paquets | flowchart (paquets, adaptation UML) | Quels modules dépendent de quels modules ? | toutes | R3, R4 | [arc42 §5.2](../../architecture/arc42/05-vue-blocs.md#52-reactor-maven) |
+
+Non applicables : composants (deux classes de test et des pages Markdown) ; séquence (gates statiques, remplacée par les vues d'activité) ; classes (aucun type de production) ; états (aucun cycle de vie) ; persistance (aucune table) ; cas d'utilisation (aucune surface publique) ; déploiement (aucun processus) ; contexte (aucun système externe).
+
 ### Comment une page est-elle jugée par les deux règles ?
 
-Existant vérifié, lu dans `ReactorModuleDocumentationTest`. Organigramme, pas UML. Exigences R1 et R2.
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`ReactorModuleDocumentationTest`) · Exigences R1, R2.
 
 ```mermaid
 flowchart TD
@@ -93,6 +101,30 @@ flowchart TD
 ```
 
 R1 compare une liste au POM ; R2 ne compare rien, il refuse l'énoncé d'un total. Une section datée échappe aux deux.
+
+### Comment une arête de la vue en blocs est-elle jugée ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`BlockViewDependenciesCoherenceTest`) · Exigences R3, R4.
+
+```mermaid
+flowchart TD
+    P["Blocs mermaid de 05-vue-blocs.md"] --> F{"Au moins un flowchart ou graph ?"}
+    F -- "non" --> X0["Échec : the page holds no flowchart"]
+    F -- "oui" --> N{"Libellé de chaque nœud"}
+    N -- "deux modules" --> X1["Refus : names two modules"]
+    N -- "module non déclaré" --> X2["Refus : which is not a module of the reactor"]
+    N -- "aucun module" --> I["Nœud gardé, arêtes non comparées"]
+    N -- "un module déclaré" --> E{"Arête A vers B en portée compile<br/>ou runtime dans le POM de A ?"}
+    E -- "non" --> X3["Refus R3 : the edge A -> B is not<br/>a compile dependency of the POM of A"]
+    E -- "oui" --> R{"A atteint par les arêtes tout module<br/>dessiné qu'il atteint par les POM ?"}
+    R -- "non" --> X4["Refus R4 : A does not reach B"]
+    R -- "oui" --> OK["Diagramme fidèle aux POM"]
+    I -. "aucun nœud de la page<br/>ne nomme un module" .-> X5["Échec : rien à comparer"]
+```
+
+Chaque refus porte le numéro du diagramme (`diagram N`). R4 ne rapporte que les modules **manquants** ; un module atteint en
+trop suppose une arête que R3 refuse déjà, donc les deux règles ensemble tiennent l'égalité que la spec énonce. Une arête omise
+qu'un autre chemin porte est acceptée.
 
 ## Écarts et questions ouvertes
 
@@ -124,12 +156,11 @@ Tests dans [`ReactorModuleDocumentationTest`](../../../morpheus-architecture-tes
 | R2 | The four pages of the finding no longer carry a total | idem | idem | indirecte : `#noCurrentPageStatesHowManyModulesOrProjectsTheReactorHas` |
 | R2 | A dated measurement is left as it is | idem | idem | `#aMeasurementThatCarriesItsDateOrCommitIsARecordAndIsLeftAlone` (et `#aListInASectionThatCarriesItsDateIsARecordOfThatRunAndIsLeftAlone` pour R1) |
 | R2 | A dated record is not scanned | idem | idem | `#decisionRecordsStepsAndTheUserGuideAreNotRead` ; `#theTotalRuleFailsInsteadOfPassingWhenTheScannedSetIsEmpty` pour le garde contre le vide |
-
-| R3 | Une arête provider vers SDK que le POM ne déclare pas | — | `draw-the-block-view-from-the-compile-dependencies-of-the-poms` (D1, D2) | `BlockViewDependenciesCoherenceTest#anEdgeFromABuiltInProviderToTheSdkThatThePomDoesNotDeclareIsRefusedByName` ; sur la page réelle `#theBlockViewEdgesAreTheCompileDependenciesOfThePoms`, rouge avant le correctif sur les trois arêtes des providers intégrés |
-| R3 | Une dépendance de test n'autorise pas une arête | — | idem | `#aTestDependencyDoesNotAuthoriseAnEdge` ; `#aDependencyDeclaredInABuildOrAManagementSectionIsNotACompileDependency` |
-| R4 | Le câblage de la CLI absent du diagramme | — | idem (D3) | `#theWiringOfTheCliThatTheDiagramHidesIsRefusedByName` ; page réelle, rouge avant le correctif sur treize atteignabilités manquantes (api, cli, mcp) |
-| R4 | Une exception d'ARCH-0162 cachée | — | idem | `#anExceptionOfTheAdaptersThatTheDiagramHidesIsRefusedByName` |
-| R4 | Le contrôle a quelque chose à comparer | — | idem | `#aPageWithoutADiagramOrWithoutAModuleNodeFailsInsteadOfPassing` ; `#aDiagramThatNamesNoModuleIsLeftAloneWhenAnotherOneDoes`, `#aLabelThatNamesTwoModulesOrAnUndeclaredOneIsRefused`, `#anOmittedEdgeThatAnotherPathCarriesIsAccepted`, `#theNodesThatAreNotModulesKeepTheirEdgesWithoutBeingCompared` |
+| R3 | Une arête provider vers SDK que le POM ne déclare pas | organigramme des arêtes | archive `2026-12-18-draw-the-block-view-from-the-compile-dependencies-of-the-poms` (D1, D2) | `BlockViewDependenciesCoherenceTest#anEdgeFromABuiltInProviderToTheSdkThatThePomDoesNotDeclareIsRefusedByName` ; sur la page réelle `#theBlockViewEdgesAreTheCompileDependenciesOfThePoms`, rouge avant le correctif sur les trois arêtes des providers intégrés |
+| R3 | Une dépendance de test n'autorise pas une arête | idem | idem | `#aTestDependencyDoesNotAuthoriseAnEdge` ; `#aDependencyDeclaredInABuildOrAManagementSectionIsNotACompileDependency` |
+| R4 | Le câblage de la CLI absent du diagramme | idem | idem (D3) | `#theWiringOfTheCliThatTheDiagramHidesIsRefusedByName` ; page réelle, rouge avant le correctif sur treize atteignabilités manquantes (api, cli, mcp) |
+| R4 | Une exception d'ARCH-0162 cachée | idem | idem | `#anExceptionOfTheAdaptersThatTheDiagramHidesIsRefusedByName` |
+| R4 | Le contrôle a quelque chose à comparer | idem | idem | `#aPageWithoutADiagramOrWithoutAModuleNodeFailsInsteadOfPassing` ; `#aDiagramThatNamesNoModuleIsLeftAloneWhenAnotherOneDoes`, `#aLabelThatNamesTwoModulesOrAnUndeclaredOneIsRefused`, `#anOmittedEdgeThatAnotherPathCarriesIsAccepted`, `#theNodesThatAreNotModulesKeepTheirEdgesWithoutBeingCompared` |
 
 ## Sources
 

@@ -1,8 +1,9 @@
 # Actualité d'un fait recopié par un document vivant (`stated-fact-currency`)
 
-Spec de référence : `openspec/specs/stated-fact-currency/spec.md` à l'archivage du changement
-`compare-every-document-that-states-a-fact-to-its-source`, qui porte la capacité jusque-là · Relevé du 2026-11-06 sur
-`8c038add`.
+Spec de référence : [`openspec/specs/stated-fact-currency/spec.md`](../../../openspec/specs/stated-fact-currency/spec.md)
+· Changement : archive `2026-11-06-compare-every-document-that-states-a-fact-to-its-source`.
+· Relevé du 2026-11-06 sur `8c038add`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -57,9 +58,17 @@ par une page de gouvernance IA, et un nom de paquet `com.morpheus` cité par un 
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Quelle copie est comparée à quelle source ? | Gates et preuves | R1 à R4 | [ci-dessous](#quelle-copie-est-comparée-à-quelle-source-) |
+| Activité | flowchart (activité, adaptation UML) | Quand une valeur recopiée est-elle refusée ? | Gates et preuves | R1, R4 | [ci-dessous](#quand-une-valeur-recopiée-est-elle-refusée-) |
+| Activité | flowchart (activité, adaptation UML) | Quelle mention d'un paquet est admise dans un changement actif ? | Gates et preuves | R2, R3 | [ci-dessous](#quelle-mention-dun-paquet-est-admise-dans-un-changement-actif-) |
+
+Non applicables : séquence (gates statiques, remplacée par les vues d'activité) ; classes (aucun type de production) ; états (la vie d'une marque « (à créer) » tient en deux branches de la dernière vue) ; persistance (aucune table) ; paquets (la règle lit des noms, elle ne pose aucune arête ; voir [`module-package-correspondence`](module-package-correspondence.md)) ; cas d'utilisation (aucune surface publique) ; déploiement (aucun processus) ; contexte (aucun système externe).
+
 ### Quelle copie est comparée à quelle source ?
 
-Existant. Exigences R1 à R4.
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1 à R4.
 
 ```mermaid
 flowchart LR
@@ -72,6 +81,48 @@ flowchart LR
     O -. "marque (ancien nom) / (à créer)" .-> A[admis si absent]
 ```
 
+À gauche les sources, au centre les deux classes de test, à droite les copies. Aucune copie ne sert de source à une autre.
+
+### Quand une valeur recopiée est-elle refusée ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`GovernanceSurfaceCoherenceTest`) · Exigences R1, R4.
+
+```mermaid
+flowchart TD
+    P["Page de gouvernance IA"] --> K{"Que porte le texte ?"}
+    K -- "ligne de table .claude/rules :<br/>clé Minimum ou Maximum, puis valeur" --> C{"Clé déclarée dans<br/>m21-quality-ratchets.properties ?"}
+    K -- "marque, puis X.Y.Z<br/>en gras ou en code" --> V{"Égale la version<br/>du POM racine ?"}
+    K -- "paragraphe daté,<br/>version sans emphase" --> I["Non lu"]
+    C -- "non" --> X1["Refus : page et clé retirée"]
+    C -- "oui" --> E{"Même valeur décimale ?"}
+    E -- "non" --> X2["Refus : page, clé, deux valeurs"]
+    E -- "oui" --> OK["Accord"]
+    V -- "non" --> X3["Refus : page, deux versions"]
+    V -- "oui" --> OK
+    P -. "aucune valeur lue" .-> X4["Échec : rien à comparer"]
+```
+
+Tous les désaccords d'une lecture sont rendus ensemble. C'est la **forme** qui fait d'un nombre une affirmation courante : un
+relevé daté écrit en prose reste vrai à sa date et n'est pas touché. La comparaison décimale admet un zéro final de plus.
+
+### Quelle mention d'un paquet est admise dans un changement actif ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`OpenSpecChangePackageCitationTest#refusals`) · Exigences R2, R3.
+
+```mermaid
+flowchart TD
+    M["Mention com.morpheus… dans un .md<br/>de openspec/changes, hors archive"] --> D{"Paquet ou préfixe d'un paquet<br/>déclaré dans les sources ?"}
+    D -- "oui" --> C{"Suivi de « (à créer) » ?"}
+    C -- "non" --> OK["Admise"]
+    C -- "oui" --> X1["Refus : exists,<br/>remove the mark"]
+    D -- "non" --> A{"Suivi de « (ancien nom) »<br/>ou « (à créer) » ?"}
+    A -- "oui" --> OK
+    A -- "non" --> X2["Refus : is no package<br/>of the reactor sources"]
+```
+
+Un refus nomme le fichier, la ligne et le paquet. « (à créer) » expire donc d'elle-même : le changement qui crée le paquet doit
+retirer la marque. Sans changement actif rien n'est lu, et le test sur corpus prouve que le refus existe.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` **Version courante sans emphase** : une phrase qui énoncerait la version courante sans gras ni
@@ -83,15 +134,15 @@ flowchart LR
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Un cliquet relevé sans la page de règles | organigramme | `compare-every-document-that-states-a-fact-to-its-source` | `GovernanceSurfaceCoherenceTest#everyRatchetARulePageCopiesUnderItsKeyEqualsTheKey` ; `#aRatchetRowIsComparedByValueAndARetiredKeyIsRefusedWhileADatedParagraphIsNotRead` |
+| R1 | Un cliquet relevé sans la page de règles | « Quand une valeur… » | archive `2026-11-06-compare-every-document-that-states-a-fact-to-its-source` | `GovernanceSurfaceCoherenceTest#everyRatchetARulePageCopiesUnderItsKeyEqualsTheKey` ; `#aRatchetRowIsComparedByValueAndARetiredKeyIsRefusedWhileADatedParagraphIsNotRead` |
 | R1 | Une clé retirée du fichier | idem | idem | `GovernanceSurfaceCoherenceTest#aRatchetRowIsComparedByValueAndARetiredKeyIsRefusedWhileADatedParagraphIsNotRead` |
 | R1 | Une mesure datée n'est pas comparée | idem | idem | idem |
 | R1 | Le contrôle a trouvé des valeurs à comparer | idem | idem | idem (scan vide refusé) |
-| R4 | Un passage de version qui ne touche que le POM | organigramme | idem | `GovernanceSurfaceCoherenceTest#everyCurrentProductVersionAGovernancePageStatesEqualsTheRootPom` ; `#aCurrentVersionStatementIsComparedWhileADatedReleaseAndADependencyVersionAreNot` |
+| R4 | Un passage de version qui ne touche que le POM | « Quand une valeur… » | idem | `GovernanceSurfaceCoherenceTest#everyCurrentProductVersionAGovernancePageStatesEqualsTheRootPom` ; `#aCurrentVersionStatementIsComparedWhileADatedReleaseAndADependencyVersionAreNot` |
 | R4 | La forme d'un énoncé courant | idem | idem | `GovernanceSurfaceCoherenceTest#aCurrentVersionStatementIsComparedWhileADatedReleaseAndADependencyVersionAreNot` |
 | R4 | Une release datée n'est pas comparée | idem | idem | `GovernanceSurfaceCoherenceTest#aCurrentVersionStatementIsComparedWhileADatedReleaseAndADependencyVersionAreNot` |
 | R4 | Le contrôle a trouvé une version courante à comparer | idem | idem | idem (scan vide refusé) |
-| R2 | Le paquet supprimé par un renommage | idem | idem | `OpenSpecChangePackageCitationTest#everyPackageAnActiveChangeCitesExistsInTheReactorSources` ; `#anAbsentPackageIsRefusedWhereverItIsCitedAndAnExistingOneUnderEveryForm` |
+| R2 | Le paquet supprimé par un renommage | « Quelle mention… » | idem | `OpenSpecChangePackageCitationTest#everyPackageAnActiveChangeCitesExistsInTheReactorSources` ; `#anAbsentPackageIsRefusedWhereverItIsCitedAndAnExistingOneUnderEveryForm` |
 | R2 | Un paquet existant cité sous plusieurs formes | idem | idem | `OpenSpecChangePackageCitationTest#anAbsentPackageIsRefusedWhereverItIsCitedAndAnExistingOneUnderEveryForm` |
 | R2 | Une archive cite un ancien nom | idem | idem | idem |
 | R2 | Aucun changement actif | idem | idem | `OpenSpecChangePackageCitationTest#noActiveChangeIsReadAsNoCitationWhileTheCorpusProvesTheRefusal` |

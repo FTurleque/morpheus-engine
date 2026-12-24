@@ -3,6 +3,8 @@
 ## Purpose
 Define what the servers still do while the database makes its callers wait.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/scheduler-availability.md](../../../docs/developer/specifications/scheduler-availability.md).
+
 ## Requirements
 
 ### Requirement: A waiting database SHALL NOT stop the server from answering what does not need it
@@ -12,12 +14,14 @@ both servers.
 
 #### Scenario: Health answers while a writer holds the database
 
+- **GIVEN** a started server whose database is shared with a writer
 - **WHEN** a writer holds the database for longer than the busy timeout and more reads are in flight than there are
   processors
 - **THEN** a health request is answered within the stated bound
 
 #### Scenario: The reads end
 
+- **GIVEN** reads in flight that wait on a database held by a writer
 - **WHEN** the writer releases the database
 - **THEN** every read in flight completes or is refused with a named refusal, and none is left waiting
 

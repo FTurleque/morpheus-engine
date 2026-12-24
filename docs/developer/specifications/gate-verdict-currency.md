@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/gate-verdict-currency/spec.md`](../../../openspec/specs/gate-verdict-currency/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -74,9 +75,17 @@ générateur.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Rapport périmé | activité (`flowchart`, adaptation UML) | Que fait un gate de couverture d'un rapport qu'il ne peut pas croire ? | Gates et preuves | R2, R3 | ci-dessous |
+| Source des minimums | composants (`flowchart`, adaptation UML) | D'où vient chaque minimum qu'un validateur applique ? | Gates et preuves | R1, R4, R5, R7 | ci-dessous |
+| Verdict de présence | activité (`flowchart`, adaptation UML) | Comment `validate-d2` arrive-t-il à un verdict de présence ? | Gates et preuves ; Distribution et CI | R1, R4, R5 | ci-dessous |
+
+Non applicables : séquence (le validateur enchaîne des étapes, montrées en activité) ; classes (aucun type du produit) ; états (un rapport est cru ou refusé, sans cycle) ; persistance (fichiers de preuve, aucune table) ; paquets (aucune frontière de module) ; cas d'utilisation, déploiement et contexte (un appelant, un script). R6 tient en une assertion par fabrique, sans vue.
+
 ### Que fait un gate de couverture d'un rapport qu'il ne peut pas croire ?
 
-Existant vérifié (`CoverageQualityGateTest` et `AggregateCoverageGateTest`). Organigramme. Exigences R2, R3.
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `CoverageQualityGateTest` et `AggregateCoverageGateTest` · Exigences R2, R3.
 
 ```mermaid
 flowchart TD
@@ -102,7 +111,7 @@ sources, jamais celle de `target/classes` (R3).
 
 ### D'où vient chaque minimum qu'un validateur applique ?
 
-Existant vérifié (`validate-d2.*`, `validate-m21.*`, `read-quality-ratchet.sh`). Organigramme. Exigences R1, R4, R5.
+Type : composants (`flowchart`, adaptation UML) · Existant vérifié, lu dans `validate-d2.*`, `validate-m21.*` et `scripts/lib/` · Exigences R1, R4, R5, R7.
 
 ```mermaid
 flowchart LR
@@ -110,6 +119,7 @@ flowchart LR
     L["lecteurs de ratchets<br/>read-quality-ratchet.sh · Read-QualityRatchets.ps1"]
     V["validate-d2 · validate-m21"]
     S["rapports Surefire"]
+    B["compteurs partagés<br/>surefire-totals.sh · Get-SurefireTotals.ps1"]
     W["compte écrit"]
     G["compte généré"]
     A["compte architecture"]
@@ -117,15 +127,54 @@ flowchart LR
     L -- "testsMinimum" --> V
     L -- "generatedTestsMinimum" --> V
     L -- "architectureTestsMinimum" --> V
-    S --> W
-    S --> G
-    S --> A
+    S --> B
+    B --> W
+    B --> G
+    B --> A
     W -- "comparé à sa clé" --> V
     G -- "comparé à sa clé" --> V
     A -- "comparé à sa clé" --> V
 ```
 
 Aucun compte n'est comparé à l'autre clé ni à la somme ; une clé absente ou invalide arrête le validateur avant le build.
+
+### Comment `validate-d2` arrive-t-il à un verdict de présence ?
+
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `scripts/validate-d2.sh` · Exigences R1, R4, R5.
+
+```mermaid
+flowchart TD
+    A["retirer validation-summary.txt<br/>du run précédent"]
+    K{"trois minimums lisibles<br/>dans le fichier de ratchets ?"}
+    T{"arbre de travail propre ?"}
+    B["./mvnw clean verify"]
+    S["surefire_totals : écrit, généré,<br/>échecs, erreurs, sautés"]
+    F{"échec ou erreur ?"}
+    W{"écrit au moins égal<br/>à testsMinimum ?"}
+    G{"généré au moins égal<br/>à generatedTestsMinimum ?"}
+    R{"architecture au moins égale<br/>à architectureTestsMinimum ?"}
+    N["contrôles suivants du validateur,<br/>puis validation-summary.txt"]
+    X0["refus avant le build,<br/>fichier, clé ou arbre nommé"]
+    X1["refus nommant le compte et sa clé"]
+    A --> K
+    K -- "non" --> X0
+    K -- "oui" --> T
+    T -- "non" --> X0
+    T -- "oui" --> B --> S --> F
+    F -- "oui" --> X1
+    F -- "non" --> W
+    W -- "non" --> X1
+    W -- "oui" --> G
+    G -- "non" --> X1
+    G -- "oui" --> R
+    R -- "non" --> X1
+    R -- "oui" --> N
+```
+
+Le relevé d'un run précédent est retiré en premier : un refus n'en laisse donc aucun. Les minimums sont lus avant le
+build, si bien qu'une configuration illisible ne coûte pas un `clean verify`. Chaque compte a son propre refus. Le
+validateur contrôle aussi, avant le build, la base du diff, les workflows et les POM : la vue les omet, aucune exigence de
+cette capacité ne les porte.
 
 ## Écarts et questions ouvertes
 
@@ -154,36 +203,38 @@ Aucun compte n'est comparé à l'autre clé ni à la somme ; une clé absente ou
 ## Traçabilité
 
 Les scénarios sont nommés par leur titre exact. Archives : `2026-10-10-make-gate-verdicts-follow-living-sources` (R1, R2,
-R3) et `2026-10-21-count-written-tests-apart-from-generated-ones` (R4, R5, R6).
+R3), `2026-10-21-count-written-tests-apart-from-generated-ones` (R4, R5, R6) et
+`2026-12-16-count-presence-once-from-the-declared-modules` (R7).
 
 | Exigence | Scénario | Conception ou diagramme | Preuve |
 |---|---|---|---|
-| R1 | D2 refuses a repository that lost most of its tests | organigramme 2 | [`test_validator_verdicts.py`](../../../scripts/tests/test_validator_verdicts.py)`#test_a_test_count_below_the_minimum_is_refused_with_both_counts` (cible `d2` incluse) |
+| R1 | D2 refuses a repository that lost most of its tests | activité « Verdict de présence » | [`test_validator_verdicts.py`](../../../scripts/tests/test_validator_verdicts.py)`#test_a_test_count_below_the_minimum_is_refused_with_both_counts` (cible `d2` incluse) |
 | R1 | A raised ratchet is followed without editing the script | idem | `#test_raising_the_tests_minimum_in_the_file_turns_the_passing_build_into_a_refusal`, `#test_raising_the_architecture_minimum_in_the_file_turns_the_passing_build_into_a_refusal`, `#test_lowering_the_minimums_in_the_file_lets_a_build_it_refused_pass` |
-| R1 | A missing or invalid key is not replaced by a default | idem | `#test_a_missing_minimum_is_refused_by_its_key_before_the_build`, `#test_a_missing_ratchet_file_is_refused_before_the_build`, `#test_a_minimum_that_is_not_a_count_is_refused_by_its_key_before_the_build` |
+| R1 | A missing or invalid key is not replaced by a default | idem | `#test_a_missing_minimum_is_refused_by_its_key_before_the_build`, `#test_a_minimum_that_is_not_a_count_is_refused_by_its_key_before_the_build` |
 | R1 | A properties file with Windows line endings is read correctly | idem | [`test_read_quality_ratchet.py`](../../../scripts/tests/test_read_quality_ratchet.py)`#test_every_shared_case` (cas « windows line endings … », exécuté contre le `.sh` et le `.ps1`) |
 | R1 | A literal minimum is refused by the architecture suite | idem | [`D2RepositoryHardeningArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/d2/D2RepositoryHardeningArchitectureTest.java)`#d2ScriptsReadThePresenceMinimumsFromTheLivingRatchetsAndKeepTheProductVersion` ; refus joué : **preuve manquante** (Écart 5) |
 | R1 | A literal updated to the correct value is still refused | idem | même méthode (l'opérande est refusé par sa forme) ; refus joué : **preuve manquante** |
-| R1 | The version assertion survives the replacement | idem | même méthode (`script.contains("1.2.2")`, voir Écart 4) |
+| R1 | The version assertion survives the replacement | idem | même méthode (littéral de la version courante, voir Écart 4) |
 | R1 | The source and the keys must be present | idem | même méthode (chemin du fichier, `testsMinimum`, `generatedTestsMinimum`, `architectureTestsMinimum`) |
-| R2 | A source edited after the report is refused | organigramme 1 | [`CoverageQualityGateTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/CoverageQualityGateTest.java)`#aReportOlderThanTheSourcesItMeasuresIsRefusedUnderItsOwnCause` (module `stale-main`) |
+| R1 | A missing ratchet file is refused before the build | idem | `test_validator_verdicts.py#test_a_missing_ratchet_file_is_refused_before_the_build` |
+| R2 | A source edited after the report is refused | activité « Rapport périmé » | [`CoverageQualityGateTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/CoverageQualityGateTest.java)`#aReportOlderThanTheSourcesItMeasuresIsRefusedUnderItsOwnCause` (module `stale-main`) |
 | R2 | A removed or edited test also makes the report stale | idem | même méthode (module `stale-test`, édition seule ; **preuve manquante** pour la suppression, Écart 1) |
 | R2 | A fresh report is accepted | idem | même méthode (module `fresh`, puis retour à quatre rapports sommés) |
 | R2 | A stale aggregate report is refused | idem | [`AggregateCoverageGateTest`](../../../morpheus-coverage-report/src/test/java/com/morpheus/coverage/AggregateCoverageGateTest.java)`#anAggregateReportOlderThanTheSourcesItMeasuresIsRefused` ; l'ordre « avant d'écrire le résumé » tient par l'ordre des appels de `aggregateCoverageIncludesCrossModuleExecutionAndMeetsRatchets`, aucun test ne l'affirme |
 | R2 | The tests set the times explicitly | idem | écriture des deux tests ci-dessus (`Files.setLastModifiedTime`) ; aucune règle ne l'impose (Écart 3) |
-| R3 | A nested edit is detected although the class directory did not move | organigramme 1 | `CoverageQualityGateTest#aReportOlderThanTheSourcesItMeasuresIsRefusedUnderItsOwnCause` (module `stale-nested`, `target/classes` plus ancien que le rapport) |
+| R3 | A nested edit is detected although the class directory did not move | activité « Rapport périmé » | `CoverageQualityGateTest#aReportOlderThanTheSourcesItMeasuresIsRefusedUnderItsOwnCause` (module `stale-nested`, `target/classes` plus ancien que le rapport) |
 | R3 | The three causes stay distinguishable | idem | même méthode (`never built`, `built but emitted no report`, `older than the sources it measures` dans un même message) |
-| R4 | The summary carries both counts | organigramme 2 | `test_validator_verdicts.py#test_the_summary_states_both_counts_and_their_sum_is_the_total` |
+| R4 | The summary carries both counts | composants « Source des minimums » et activité « Verdict de présence » | `test_validator_verdicts.py#test_the_summary_states_both_counts_and_their_sum_is_the_total` |
 | R4 | A parameterised test introduced later is counted as generated | idem | `#test_a_parameterised_test_added_later_counts_as_generated_without_a_change_to_the_validators` |
 | R4 | Both platforms agree on the split | idem | contrat de verdicts joué contre le `.sh` et le `.ps1` de chaque cible ; **preuve partielle** (Écart 6) |
-| R5 | Removing an option is refused under the generated minimum only | organigramme 2 | `#test_a_shrunk_option_matrix_is_refused_under_the_generated_minimum_alone` |
+| R5 | Removing an option is refused under the generated minimum only | composants « Source des minimums » et activité « Verdict de présence » | `#test_a_shrunk_option_matrix_is_refused_under_the_generated_minimum_alone` |
 | R5 | Deleting written tests is refused under the written minimum | idem | `#test_a_test_count_below_the_minimum_is_refused_with_both_counts` |
 | R5 | Generated executions cannot make up for written ones | idem | `#test_generated_executions_do_not_make_up_for_written_ones` |
 | R5 | A missing generated key is not replaced by a default | idem | `#test_a_generated_minimum_that_is_not_above_zero_is_refused_by_its_key_before_the_build` |
 | R5 | The architecture minimum counts written executions | idem | `#test_the_architecture_minimum_counts_written_executions_and_a_factory_there_counts_as_generated`, `#test_a_factory_in_the_architecture_module_raises_the_generated_count_only` |
 | R6 | A factory whose source returns nothing | sans diagramme | [`GeneratedCasesTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/GeneratedCasesTest.java)`#aFactoryThatBuiltNoTestFailsAndNamesItself` |
 | R6 | A new factory without the assertion is refused | idem | [`TestFactoryAssertsItsSourceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TestFactoryAssertsItsSourceTest.java)`#everyTestFactoryOfTheRepositoryAssertsItsSourceIsNotEmpty`, `#aFactoryThatDoesNotAssertItsSourceIsReportedByName`, `#noGeneratingTestAllowsZeroInvocations` |
-| R7 | Every validator delegates its count | diagramme de la page `repository-root-location.md` | `RepositoryTreeOwnershipTest#onlyTheTwoCountersNameTheSuffixOfAGeneratedExecution` ; `#theScriptScansSeeTheCountersAndTheValidators` |
+| R7 | Every validator delegates its count | composants « Source des minimums » | `RepositoryTreeOwnershipTest#onlyTheTwoCountersNameTheSuffixOfAGeneratedExecution` ; `#theScriptScansSeeTheCountersAndTheValidators` |
 | R7 | A copy of the rule in a validator is refused | idem | même méthode ; violation plantée dans `validate-m22.sh` et `validate-d2.ps1`, refus qui nomme le script et la ligne, puis retour arrière |
 | R7 | Both libraries agree on one list of cases | idem | [`test_surefire_totals.py`](../../../scripts/tests/test_surefire_totals.py) (`ShellCounterTest`, `PowerShellCounterTest`) |
 | R7 | The summary carries the same counts as before | idem | `test_validator_verdicts.py` (cas existants, attentes inchangées) ; relevé réel d'un `validate-*` sur Windows : **preuve manquante** avant un run de CI |
@@ -197,4 +248,5 @@ R3) et `2026-10-21-count-written-tests-apart-from-generated-ones` (R4, R5, R6).
 - Pages liées : [`validator-self-test.md`](validator-self-test.md), [`gate-reachability.md`](gate-reachability.md),
   [`coverage-qualification-evidence.md`](coverage-qualification-evidence.md).
 - Archives OpenSpec : `2026-10-10-make-gate-verdicts-follow-living-sources`,
-  `2026-10-21-count-written-tests-apart-from-generated-ones`.
+  `2026-10-21-count-written-tests-apart-from-generated-ones`,
+  `2026-12-16-count-presence-once-from-the-declared-modules`.

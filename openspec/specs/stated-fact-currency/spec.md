@@ -22,6 +22,7 @@ la page, la clé et les deux valeurs ; une clé écrite que le fichier ne décla
 
 #### Scenario: Une clé retirée du fichier
 
+- **GIVEN** une table de `.claude/rules/` qui recopie une clé et sa valeur
 - **WHEN** une page de règles recopie une clé que `config/m21-quality-ratchets.properties` ne déclare plus
 - **THEN** la suite d'architecture échoue et nomme la page et la clé
 
@@ -54,6 +55,8 @@ sur son paquet.
 
 #### Scenario: Un paquet existant cité sous plusieurs formes
 
+- **GIVEN** les sources du réacteur, qui déclarent les paquets `com.morpheus.api`, `com.morpheus.application.security`
+  et `com.morpheus.transport.mcp`
 - **WHEN** un changement actif cite `com.morpheus.api..`, `com.morpheus.application.security.PeerLaunchSettingsResolver`
   ou `com.morpheus.transport.mcp`
 - **THEN** aucune de ces mentions n'est refusée
@@ -81,16 +84,19 @@ admettre une mention.
 
 #### Scenario: Un paquet qu'un changement propose de créer
 
+- **GIVEN** un paquet qu'aucune source du réacteur ne déclare
 - **WHEN** un changement actif écrit le nom d'un paquet qui n'existe pas encore suivi de « (à créer) »
 - **THEN** la mention est admise tant que le paquet n'existe pas
 
 #### Scenario: Une marque restée après la création
 
+- **GIVEN** un changement actif qui cite un paquet suivi de « (à créer) »
 - **WHEN** un paquet marqué « (à créer) » existe désormais dans les sources
 - **THEN** la suite d'architecture échoue et demande de retirer la marque
 
 #### Scenario: Une autre formulation n'est pas une marque
 
+- **GIVEN** un changement actif qui cite un paquet absent des sources
 - **WHEN** la ligne dit « renommé depuis » ou « formerly » sans la marque
 - **THEN** la mention est refusée comme un paquet inexistant
 

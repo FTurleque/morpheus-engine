@@ -5,6 +5,8 @@
 Guarantee that no job of the repository's GitHub Actions workflows can hold a runner, or a required check, until the
 platform default expires. Durable page: `docs/developer/specifications/workflow-job-time-limit.md`.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/workflow-job-time-limit.md](../../../docs/developer/specifications/workflow-job-time-limit.md).
+
 ## Requirements
 
 ### Requirement: Every job of a workflow SHALL declare its own time limit

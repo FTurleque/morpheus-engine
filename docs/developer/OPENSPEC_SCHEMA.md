@@ -8,7 +8,7 @@ comment le comparer au schéma officiel dont il dérive. Il s'adresse à quiconq
 
 | Élément | Emplacement | Rôle |
 |---|---|---|
-| Sélection du schéma, contexte, règles courtes | [`openspec/config.yaml`](../../openspec/config.yaml) | injectés dans chaque instruction d'artefact |
+| Sélection du schéma, contexte, carte des parties, vues UML exigées, règles de preuve | [`openspec/config.yaml`](../../openspec/config.yaml) | contexte injecté dans chaque instruction d'artefact, règles dans celle de leur artefact, consignes d'implémentation et d'archivage |
 | Workflow et instructions détaillées | [`openspec/schemas/detailed-uml/schema.yaml`](../../openspec/schemas/detailed-uml/schema.yaml) | artefacts, dépendances, consignes de rédaction |
 | Structure des documents | [`openspec/schemas/detailed-uml/templates/`](../../openspec/schemas/detailed-uml/templates/proposal.md) | `proposal.md`, `spec.md`, `design.md`, `tasks.md` |
 | Documentation durable par capacité | [`docs/developer/specifications/`](specifications/README.md) | vue consolidée, diagrammes, traçabilité |
@@ -26,10 +26,22 @@ flowchart LR
     tasks --> apply
 ```
 
-`design.md` est toujours produit. Pour une évolution fonctionnelle, transverse, de sécurité, de persistance ou de
-surface publique, il est complet ; pour un changement documentaire ou local, il se réduit à quatre rubriques et une
-ligne « Sans objet : raison » pour les autres. Un changement sans comportement spécifié pose `skip_specs: true` dans
+`design.md` est toujours produit, sous un profil nommé en tête. `complet` vaut pour tout changement d'un comportement
+exécutable ou d'une frontière, gates, scripts, hooks et workflows compris. `court` vaut quand ni l'un ni l'autre ne
+change : quatre rubriques, et une ligne « Sans objet : raison » pour les autres. Un changement sans comportement spécifié pose `skip_specs: true` dans
 son `.openspec.yaml` : OpenSpec marque alors les specs « skipped » et débloque la conception.
+
+## Vues et diagrammes
+
+Les règles `design` de `openspec/config.yaml` fixent les vues qu'un changement exige selon les parties de l'application
+qu'il touche, et la carte des parties du même fichier donne les noms à employer. Le modèle de conception porte :
+
+- le tableau « Vues du changement », une ligne par vue : dessinée, avec ses exigences et sa destination durable, ou
+  « Non applicable : fait qui le prouve » ;
+- un squelette Mermaid par type de vue, à remplir avec des noms réels ou à supprimer.
+
+Un diagramme naît dans le `design.md` du changement, puis une tâche le reporte dans la page durable de la capacité ou
+dans arc42. Une spec n'en porte jamais.
 
 ## Répartition des contenus
 
@@ -71,20 +83,21 @@ mis à jour par OpenSpec : le modèle de tâches le prévoit explicitement dans 
   admis que suivi, sur la même ligne, de la marque « (ancien nom) » pour un renommage raconté, ou « (à créer) » pour
   un paquet que le changement propose ; cette seconde marque est refusée dès que le paquet existe.
 
-## Comportements d'OpenSpec 1.14.3 vérifiés
+## Comportements d'OpenSpec vérifiés
 
-Constatés le 2026-11-03 sur des copies isolées, avec la version installée (`openspec --version`). Une version
+Constatés le 2026-12-24 sur une copie isolée, avec OpenSpec 2.4.1 (`openspec --version`), sauf les deux lignes marquées
+« 1.14.3 », constatées le 2026-11-03. Une version
 ultérieure peut les changer : les rejouer avant de s'y fier (voir « Rejouer les vérifications »).
 
 | Comportement | Conséquence pour le schéma |
 |---|---|
 | Une section `##` autre que les sections de delta, dans une spec delta, n'est pas reportée par l'archivage ; `validate --strict` échoue | les diagrammes et annexes d'un changement vont dans `design.md` ou dans la page durable |
-| Une section finale ajoutée à une spec **principale** (après les exigences) survit à l'archivage, qui insère les exigences ajoutées avant elle | possible, mais le projet garde les specs principales réduites à `## Purpose` et `## Requirements`, et renvoie à la page durable depuis `## Purpose` |
+| (1.14.3) Une section finale ajoutée à une spec **principale** (après les exigences) survit à l'archivage, qui insère les exigences ajoutées avant elle | possible, mais le projet garde les specs principales réduites à `## Purpose` et `## Requirements`, et renvoie à la page durable depuis `## Purpose` |
 | Le texte d'une exigence est recopié tel quel ; un lien relatif écrit depuis `openspec/changes/<c>/specs/<cap>/` ne résout plus dans `openspec/specs/<cap>/` | liens écrits depuis la racine (`/docs/...`), que `RepositoryDocumentationCoherenceTest` résout depuis la racine du dépôt |
 | Une exigence sans `SHALL` ni `MUST` produit un avertissement, bloquant en `--strict` | convention « DOIT (MUST) » |
 | Une description d'exigence de plus de 500 caractères produit un avertissement, bloquant en `--strict` | exigences atomiques, exemples dans les scénarios |
 | L'archivage avertit si la proposition n'a pas exactement `## Why` et `## What Changes` | ces deux titres restent en anglais |
-| Un bloc Mermaid placé dans la description d'une exigence est conservé, mais compte dans les 500 caractères | pas de diagramme dans une exigence |
+| (1.14.3) Un bloc Mermaid placé dans la description d'une exigence est conservé, mais compte dans les 500 caractères | pas de diagramme dans une exigence |
 | `openspec new change <nom>` lit `schema:` dans `config.yaml` ; un changement existant garde le schéma de son `.openspec.yaml` | les changements créés avant ce schéma restent en `spec-driven` |
 | `skip_specs: true` marque les specs « skipped » et débloque `design` | un changement documentaire passe par une conception allégée |
 | Un bloc MODIFIED qui omet un scénario de l'exigence en vigueur est une erreur de validation | un scénario ne disparaît pas par MODIFIED : on le garde sous son titre en réécrivant son contenu, ou on retire l'exigence entière (REMOVED) |
@@ -142,8 +155,11 @@ contrôle au rendu (aperçu GitHub, ou un validateur Mermaid) : aucun outil du d
 
 - Éditer `schema.yaml` et les modèles dans `openspec/schemas/detailed-uml/`, jamais le paquet installé.
   `openspec update` ne touche pas `openspec/schemas/`.
-- Garder les règles de `config.yaml` courtes : elles entrent dans chaque prompt. Les structures vont dans les
-  modèles, les consignes détaillées dans `schema.yaml`.
+- `config.yaml` porte ce qui est propre à MORPHEUS, `schema.yaml` la manière de remplir un artefact, les modèles la
+  structure. Une règle ne vit que dans un des trois. Le contexte est injecté dans chaque instruction, dans la limite
+  de 50 Ko : il renvoie aux sources au lieu de les recopier.
+- Écrire chaque règle de `config.yaml` en bloc `>-`. Dans un scalaire nu, un deux-points suivi d'une espace crée une
+  clé, et OpenSpec ignore les règles de l'artefact avec un simple avertissement.
 - Après chaque édition : `openspec schema validate detailed-uml`, puis `openspec instructions <artefact> --change
   <un changement detailed-uml>` pour relire ce que l'agent reçoit réellement. Un champ YAML mal orthographié est
   ignoré sans erreur.
@@ -153,10 +169,11 @@ contrôle au rendu (aperçu GitHub, ou un validateur Mermaid) : aucun outil du d
 ## Comparer avec le schéma officiel
 
 Le schéma a été dérivé de `spec-driven` livré par OpenSpec **1.14.3**, par `openspec schema fork spec-driven
-detailed-uml`. Empreintes SHA-256 des fichiers d'origine :
+detailed-uml`. Le schéma officiel d'OpenSpec **2.4.1** n'ajoute aucune consigne qui manque à `detailed-uml`. Empreintes
+SHA-256 de ses fichiers, dont les quatre modèles sont identiques à ceux de la 1.14.3 :
 
 ```text
-b6f28f305ab7f33b061949251bba82c79de66c82424cfed60582327db3f888f2  schema.yaml
+70ddfd2cd0d08a3f929f5cee7f5c45d9a7e67b9d1e7d878e5f231a0fe91e7aa3  schema.yaml
 0dd70e35db5c696ba8ac3cc3a53e2d6561865c1e4e7d49db5a1eaa3e4a6ad86e  templates/proposal.md
 1cccfb573f031c6352bed2a879b7035ff710bc909112fc23d10bdcfcdd8d4318  templates/spec.md
 6ccc87f5017fb190e69e8759dd4e20d5ac3320cc4dabf152708bf8f2aa5205f8  templates/design.md

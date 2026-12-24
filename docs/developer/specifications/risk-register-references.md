@@ -1,6 +1,8 @@
 # Renvois des workflows vers le registre des risques (`risk-register-references`)
 
-Spec de référence : `openspec/specs/risk-register-references/spec.md` · Relevé du 2026-11-06 sur `8c038add`.
+Spec de référence : [`openspec/specs/risk-register-references/spec.md`](../../../openspec/specs/risk-register-references/spec.md)
+· Relevé du 2026-11-06 sur `8c038add`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -49,9 +51,16 @@ La dérive s'est produite une fois (constat `AUD-DEP-26` de l'audit du 2026-10-0
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Quel état la règle attribue-t-elle à un identifiant cité, et quand échoue-t-elle ? | Gates et preuves ; Distribution et CI | R1, R2, R3 | [ci-dessous](#quel-état-la-règle-attribue-t-elle-à-un-identifiant-cité-et-quand-échoue-t-elle-) |
+| États | stateDiagram-v2 (UML, états) | Que devient une entrée citée quand le registre change ? | Gates et preuves | R1, R2, R3 | [ci-dessous](#que-devient-une-entrée-citée-quand-le-registre-change-) |
+
+Non applicables : composants (une classe de test lit un registre et des workflows) ; séquence (gate statique, remplacée par l'activité) ; classes (l'état est calculé dans une fonction du test, sans type de production) ; persistance (le registre est un fichier Markdown) ; paquets (aucune frontière de module) ; cas d'utilisation (aucune surface publique) ; déploiement (aucun processus) ; contexte (aucun système externe).
+
 ### Quel état la règle attribue-t-elle à un identifiant cité, et quand échoue-t-elle ?
 
-Existant vérifié. Exigences R1, R2, R3 ; R4 est vérifiée avant ce classement.
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`RiskRegisterReferencesTest#problems`) · Exigences R1, R2, R3.
 
 ```mermaid
 flowchart TD
@@ -65,6 +74,40 @@ flowchart TD
     M -- "oui" --> XF["Échec : fichier, ligne, ID, close"]
     M -- "non" --> XU["Échec : fichier, ligne, ID, inconnue"]
 ```
+
+R4 encadre ce classement : une section active sans ligne de tableau est signalée avant lui, un ensemble de workflows sans aucun
+identifiant après lui. Tous les problèmes sont rendus ensemble.
+
+### Que devient une entrée citée quand le registre change ?
+
+Type : stateDiagram-v2 (UML, états) · Existant vérifié (états calculés par `problems`) · Exigences R1, R2, R3.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Inconnue
+    Inconnue --> Ouverte : ligne ajoutée au tableau actif
+    Ouverte --> Position : ligne retirée, en-tête « position »
+    Ouverte --> Close : ligne retirée, mention gardée
+    Ouverte --> Contredite : en-tête de détail « clos », ligne gardée
+    Contredite --> Close : ligne retirée
+    Contredite --> Ouverte : mot « clos » retiré de l'en-tête
+    note right of Ouverte
+        Renvoi admis
+    end note
+    note right of Position
+        Renvoi admis
+    end note
+    note right of Contredite
+        Registre et renvois refusés
+    end note
+    note right of Close
+        Renvoi refusé
+    end note
+```
+
+L'état n'est écrit nulle part : il se déduit de la place de l'entrée dans le registre, donc chaque transition est une édition du
+registre. Un renvoi vers une entrée inconnue est refusé comme un renvoi vers une entrée close. Clore une entrée citée oblige à
+retirer sa ligne **et** à corriger les workflows dans le même changement.
 
 ## Écarts et questions ouvertes
 
@@ -80,7 +123,7 @@ flowchart TD
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
-| R1 | Les renvois actuels sont admis | organigramme | `refuse-a-workflow-that-points-at-a-closed-risk`, 1.1 | `RiskRegisterReferencesTest#theWorkflowsOfTheRepositoryPointOnlyAtEntriesThatAreNotClosed` |
+| R1 | Les renvois actuels sont admis | organigramme | archive `2026-11-06-refuse-a-workflow-that-points-at-a-closed-risk`, 1.1 | `RiskRegisterReferencesTest#theWorkflowsOfTheRepositoryPointOnlyAtEntriesThatAreNotClosed` |
 | R1 | Une entrée close et toujours citée | organigramme, branche « close » | idem, 1.2 et 1.3 | `RiskRegisterReferencesTest#anEntryClosedAndStillCitedIsRefusedWithItsFileLineAndState` ; rupture jouée sur le vrai registre (tâche 1.3) |
 | R1 | Un identifiant inconnu | organigramme, branche « inconnue » | idem, 1.2 | `RiskRegisterReferencesTest#anUnknownIdentifierIsRefusedAsUnknown` |
 | R1 | Un renvoi au registre sans identifiant | — | idem, 1.2 | `RiskRegisterReferencesTest#aPathToTheRegisterWithoutAnIdentifierIsNotJudged` |
@@ -88,7 +131,8 @@ flowchart TD
 | R2 | Une position est citable | organigramme, branche « position » | idem, 1.2 | `RiskRegisterReferencesTest#aPositionNamedByARequalificationHeadingIsCitable` |
 | R2 | Une dette retirée du tableau est close | organigramme, branche « close » | idem, 1.2 | `RiskRegisterReferencesTest#aDebtRemovedFromTheTableIsClosed`, `#aRowOutsideTheFirstTableOfAnActiveSectionIsNotActive` |
 | R3 | Une clôture écrite à moitié | organigramme, branche « se contredit » | idem, 1.2 et 1.3 | `RiskRegisterReferencesTest#aClosureWrittenHalfwayIsRefusedAsARegisterThatContradictsItself` ; rupture jouée sur le vrai registre (tâche 1.3) |
-| R4 | Un registre réorganisé | — | idem, 1.2 | `RiskRegisterReferencesTest#aRenamedSectionReadsNoActiveRowAndFails`, `#workflowsWithoutAnyIdentifierFail` |
+| R4 | Un registre réorganisé | — | idem, 1.2 | `RiskRegisterReferencesTest#aRenamedSectionReadsNoActiveRowAndFails` |
+| R4 | Aucun identifiant dans les workflows | — | idem, 1.2 | `RiskRegisterReferencesTest#workflowsWithoutAnyIdentifierFail` |
 
 ## Sources
 

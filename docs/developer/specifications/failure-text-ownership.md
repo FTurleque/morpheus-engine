@@ -1,6 +1,7 @@
 # Texte d'un échec formé par un seul propriétaire (`failure-text-ownership`)
 
 Spec de référence : `openspec/specs/failure-text-ownership/spec.md` · Relevé du 2026-11-06 sur `8c038add`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -42,16 +43,27 @@ copie de cette conversion.
   (`LocalSourceInventoryScanner`), le SDK de provider (`ProviderPluginService`, `ProviderPluginDiscovery`), le store
   SQLite (`SqliteSavedViewStore`, raison d'une vue illisible) ; pour la forme relayée, l'adaptateur HTTP
   (`BoundaryFailureMessage.safe`, réduit à un appel) et le provider OpenSpec (`OpenSpecSourceAttribution`,
-  `OpenSpecSourceText`, `OpenSpecSpecificationContentReader`).
+  `OpenSpecSourceText`, `OpenSpecSpecificationContentReader`), et `WholeReadRefusal` (`application.read`), qui forme le refus
+  d'une lecture entière des providers Markdown et synthétique.
 - **Textes inchangés**, sauf un : la raison d'une vue enregistrée illisible dont l'échec porte un message blanc est le
   nom du type, là où la copie en ligne de `SqliteSavedViewStore` gardait des espaces.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Paquets | flowchart (paquets, adaptation UML) | Où vit chaque conversion, et par quelle dépendance chaque module l'atteint-il ? | Socle applicatif et tous les modules qui forment un texte d'échec | R1, R2 | [ci-dessous](#où-vit-chaque-conversion-et-par-quelle-dépendance-chaque-module-latteint-il-) |
+| Séquence | sequenceDiagram (UML) | Quel chemin suit le texte d'un échec selon qu'il reste local ou sort de la machine ? | Socle applicatif | R1, R2 | [ci-dessous](#quel-chemin-suit-le-texte-dun-échec-selon-quil-reste-local-ou-sort-de-la-machine-) |
+| Activité | flowchart (activité, adaptation UML) | Que décide le contrôle d'architecture devant une méthode ou une source ? | Gates et preuves | R3, R4 | [ci-dessous](#que-décide-le-contrôle-darchitecture-devant-une-méthode-ou-une-source-) |
+
+Non applicables : composants (la vue par modules les porte déjà) ; classes (deux méthodes statiques, sans type porteur) ; états et
+persistance (rien n'est gardé) ; cas d'utilisation, déploiement et contexte (aucun acteur ni nœud nouveau).
+
 ### Où vit chaque conversion, et par quelle dépendance chaque module l'atteint-il ?
 
-Existant vérifié. Organigramme des dépendances de modules ; chaque flèche est une dépendance déjà déclarée dans le
-`pom.xml` du module. Exigences : R1, R2.
+Type : paquets et modules (organigramme, adaptation UML) · Existant vérifié · Exigences R1, R2.
+
+Chaque flèche est une dépendance déjà déclarée dans le `pom.xml` du module.
 
 ```mermaid
 flowchart TB
@@ -60,7 +72,9 @@ flowchart TB
         SLD["security.ServerLocationDisclosure.relayableText"]
         RS["ReasoningService"]
         LSI["LocalSourceInventoryScanner"]
+        WRR["read.WholeReadRefusal"]
     end
+    MDS["morpheus-provider-markdown<br/>morpheus-provider-synthetic"]
     SDK["morpheus-provider-sdk"]
     MCP["morpheus-mcp"]
     MIN["morpheus-integration-minos"]
@@ -81,6 +95,8 @@ flowchart TB
     SQL --> FT
     API --> SLD
     OSP --> SLD
+    WRR --> SLD
+    MDS --> WRR
 ```
 
 `morpheus-mcp-transport` reste à l'écart : il ne dépend d'aucun autre paquet MORPHEUS, et son `describe` forme un autre
@@ -88,7 +104,7 @@ texte.
 
 ### Quel chemin suit le texte d'un échec selon qu'il reste local ou sort de la machine ?
 
-Existant vérifié. Séquence UML. Exigences : R1, R2.
+Type : séquence UML · Existant vérifié · Exigences R1, R2.
 
 ```mermaid
 sequenceDiagram
@@ -99,7 +115,7 @@ sequenceDiagram
     alt texte local (CLI, MCP, intégration, raisonnement, scan, plugin, vue illisible)
         S->>F: of(échec)
         F-->>S: message, ou nom simple du type si absent ou blanc
-    else texte relayé hors de la machine (HTTP, attribution OpenSpec)
+    else texte relayé hors de la machine (HTTP, providers)
         S->>D: relayableText(échec)
         D->>F: of(échec)
         F-->>D: texte
@@ -110,6 +126,30 @@ sequenceDiagram
         end
     end
 ```
+
+### Que décide le contrôle d'architecture devant une méthode ou une source ?
+
+Type : activité (organigramme, adaptation UML) · Existant vérifié (`FailureTextOwnershipArchitectureTest`) · Exigences R3, R4.
+
+```mermaid
+flowchart TD
+    A["classes de production<br/>com.morpheus.."] --> B{"un seul paramètre Throwable,<br/>une String rendue ?"}
+    B -- non --> OK["admis"]
+    B -- oui --> C{"propriétaire, ou méthode<br/>nommée dans OTHER_PURPOSES ?"}
+    C -- oui --> OK
+    C -- non --> X["échec : classe et méthode nommées"]
+    L["OTHER_PURPOSES"] --> M{"chaque méthode nommée<br/>a encore cette signature ?"}
+    M -- oui --> OK
+    M -- non --> Y["échec : entrée à retirer"]
+    S["tout src/main/java<br/>sans commentaires"] --> T{"un membre lit le message<br/>et le nom simple du type ?"}
+    T -- non --> OK
+    T -- oui --> U{"propriétaire, ou fichier<br/>de OTHER_SPELLINGS ?"}
+    U -- oui --> OK
+    U -- non --> Z["échec : fichier nommé"]
+```
+
+La règle par signature lit le bytecode des modules importés ; le scan lit aussi les modules que la suite n'importe pas,
+et voit une copie écrite dans une lambda. Les deux se complètent. Aucune réponse ne réécrit un fichier.
 
 ## Écarts et questions ouvertes
 
@@ -131,11 +171,11 @@ sequenceDiagram
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
-| R1 | Un échec qui porte un message ; Un échec sans message ou à message blanc | séquence | `turn-every-failure-into-text-through-one-owner`, 2.1 à 2.5 | [`FailureTextTest`](../../../morpheus-application/src/test/java/com/morpheus/application/foundation/FailureTextTest.java) ; [`CliErrorLineTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/CliErrorLineTest.java) |
+| R1 | Un échec qui porte un message ; Un échec sans message ou à message blanc | séquence | archive `2026-11-06-turn-every-failure-into-text-through-one-owner`, 2.1 à 2.5 | [`FailureTextTest`](../../../morpheus-application/src/test/java/com/morpheus/application/foundation/FailureTextTest.java) ; [`CliErrorLineTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/CliErrorLineTest.java) |
 | R1 | Aucun filtre ajouté ni retiré | séquence | idem, 1.4 | `FailureTextTest#aMessageThatNamesAServerLocationIsKeptAsItIs` |
 | R2 | Un message qui nomme un emplacement du serveur ; Un message écrit par MORPHEUS | séquence | idem, 2.4 | [`ServerLocationDisclosureTest`](../../../morpheus-application/src/test/java/com/morpheus/application/security/ServerLocationDisclosureTest.java)`#theRelayedText…` ; `ExtensionRoutesFailureDisclosureTest`, `HttpFailureDisclosureArchitectureTest` |
-| R3 | Une copie sous un autre nom ; Une méthode d'autre usage ; Une exception devenue sans objet | organigramme | idem, 1.1, 2.6, 2.7 | [`FailureTextOwnershipArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/FailureTextOwnershipArchitectureTest.java)`#noProductionMethodButTheTwoOwnersTurnsAFailureIntoText`, `#everyMethodNamedForAnotherPurposeStillTakesOneFailureAndReturnsAString` |
-| R4 | Une copie écrite dans une lambda ou en ligne ; Un module hors du classpath | — | idem, 1.2, 2.7 | `FailureTextOwnershipArchitectureTest#noMainSourceButTheOwnersSpellsTheConversion`, `#aCopyInALambdaOrInLineIsASpellingAndACommentOrAMessageAloneIsNot` |
+| R3 | Une copie sous un autre nom ; Une méthode d'autre usage ; Une exception devenue sans objet | activité | idem, 1.1, 2.6, 2.7 | [`FailureTextOwnershipArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/FailureTextOwnershipArchitectureTest.java)`#noProductionMethodButTheTwoOwnersTurnsAFailureIntoText`, `#everyMethodNamedForAnotherPurposeStillTakesOneFailureAndReturnsAString` |
+| R4 | Une copie écrite dans une lambda ou en ligne ; Un module hors du classpath | activité | idem, 1.2, 2.7 | `FailureTextOwnershipArchitectureTest#noMainSourceButTheOwnersSpellsTheConversion`, `#aCopyInALambdaOrInLineIsASpellingAndACommentOrAMessageAloneIsNot` |
 
 ## Sources
 

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/launch-environment-disclosure/spec.md`](../../../openspec/specs/launch-environment-disclosure/spec.md)
 · Relevé du 2026-11-03 sur `ef006fb7`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -36,9 +37,18 @@ autre source peut fixer la même valeur ; le build refuse une variable non docum
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Que fait le build d'un nom de variable trouvé dans les sources ? | Gates et preuves | R1 | [ci-dessous](#que-fait-le-build-dun-nom-de-variable-trouvé-dans-les-sources-) |
+| Activité | flowchart (activité, adaptation UML) | D'où vient le répertoire des plugins du serveur distant ? | CLI et câblage | R2 | [ci-dessous](#doù-vient-le-répertoire-des-plugins-du-serveur-distant-) |
+
+Non applicables : composants (un test, des sources et des pages, déjà montrés par l'activité) ; séquence (remplacée par l'activité du
+contrôle) ; classes, états et persistance (aucun type ni état ne porte la règle) ; paquets (aucune frontière de module) ; cas d'utilisation, déploiement et
+contexte (aucun acteur ni nœud nouveau).
+
 ### D'où vient le répertoire des plugins du serveur distant ?
 
-Existant vérifié (`RemoteApiLaunchOptions.parse`). Organigramme (pas UML).
+Type : activité (organigramme, adaptation UML) · Existant vérifié (`RemoteApiLaunchOptions.parse`) · Exigence R2.
 
 ```mermaid
 flowchart TD
@@ -50,14 +60,38 @@ flowchart TD
     C -- non --> R4["répertoire de configuration / provider-plugins"]
 ```
 
-Le client distant ne choisit jamais ce répertoire : il vient de la configuration de lancement du serveur. Exigence :
-R2, scénario « The stated precedence is the implemented one ».
+Le client distant ne choisit jamais ce répertoire : il vient de la configuration de lancement du serveur. Scénario
+illustré : « The stated precedence is the implemented one ».
+
+### Que fait le build d'un nom de variable trouvé dans les sources ?
+
+Type : activité (organigramme, adaptation UML) · Existant vérifié (`LaunchEnvironmentDisclosureTest`) · Exigence R1.
+
+```mermaid
+flowchart TD
+    A["sources principales<br/>de chaque module"] --> B{"plus de noms MORPHEUS_NOM<br/>trouvés que d'exceptions ?"}
+    B -- non --> X0["échec : balayage vide"]
+    B -- oui --> C{"nom listé dans<br/>NOT_AN_ENVIRONMENT_VARIABLE ?"}
+    C -- oui --> OK["admis"]
+    C -- non --> D{"mot entier présent<br/>dans une page de docs/user ?"}
+    D -- oui --> OK
+    D -- non --> X1["échec : nom et fichier source"]
+    L["chaque exception listée"] --> M{"raison écrite, et littéral<br/>encore dans une source ?"}
+    M -- oui --> OK
+    M -- non --> X2["échec : exception nommée"]
+```
+
+Une page développeur ne suffit pas au test, alors que la spec l'admet (voir les écarts). Un nom plus long ne documente
+pas un nom plus court, car la recherche porte sur le mot entier.
 
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` **Écart avec R1.** La spec accepte une mention sous `docs/user` ou `docs/developer` ; le test ne
   lit que `docs/user`, choix plus strict documenté dans sa javadoc (une variable n'était nommée que sur une page
   développeur). `[QUESTION]` Aligner la spec sur le test (documentation utilisateur seulement) ?
+- `[EXISTANT VÉRIFIÉ]` **Écart avec R1.** Le scénario « A mention outside the operator documentation does not count » dit
+  qu'une mention dans une note de version ne compte pas ; le test lit toutes les pages de `docs/user`, sous-dossier
+  `release-notes/` compris, et l'accepterait. `[QUESTION]` Exclure les notes de version du balayage ?
 - `[EXISTANT VÉRIFIÉ]` Les scénarios « A new variable without documentation fails the build » et « A mention outside
   the operator documentation does not count » n'ont pas de test à rebours (fixture négative) : ils tiennent par la
   construction du test. Le changement d'origine consigne une vérification manuelle par cassure volontaire.
@@ -69,13 +103,13 @@ R2, scénario « The stated precedence is the implemented one ».
 
 | Exigence | Scénario | Diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | The current variables are all documented | — | archive `2026-10-16-document-every-environment-setting-the-product-reads` | [`LaunchEnvironmentDisclosureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/LaunchEnvironmentDisclosureTest.java)`#everyMorpheusEnvironmentVariableTheMainSourcesMentionIsNamedInTheOperatorDocumentation` |
-| R1 | A new variable without documentation fails the build | — | idem | même méthode (message `<NOM> (mentioned by <fichier>)`) ; **pas de fixture négative** |
-| R1 | A mention outside the operator documentation does not count | — | idem | même méthode, par construction ; **pas de fixture négative** |
-| R1 | A name that is not a variable is excused by name | — | idem | `LaunchEnvironmentDisclosureTest#everyExcusedLiteralStillExistsAndCarriesAReason` |
-| R1 | A longer name does not satisfy a shorter one | — | idem | `LaunchEnvironmentDisclosureTest#aLongerNameDoesNotDocumentAShorterOne` (sur des chaînes, pas sur les pages) |
+| R1 | The current variables are all documented | activité du contrôle | archive `2026-10-16-document-every-environment-setting-the-product-reads` | [`LaunchEnvironmentDisclosureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/LaunchEnvironmentDisclosureTest.java)`#everyMorpheusEnvironmentVariableTheMainSourcesMentionIsNamedInTheOperatorDocumentation` |
+| R1 | A new variable without documentation fails the build | activité du contrôle | idem | même méthode (message `<NOM> (mentioned by <fichier>)`) ; **pas de fixture négative** |
+| R1 | A mention outside the operator documentation does not count | activité du contrôle | idem | même méthode, par construction, sauf pour une note de version (voir les écarts) ; **pas de fixture négative** |
+| R1 | A name that is not a variable is excused by name | activité du contrôle | idem | `LaunchEnvironmentDisclosureTest#everyExcusedLiteralStillExistsAndCarriesAReason` |
+| R1 | A longer name does not satisfy a shorter one | activité du contrôle | idem | `LaunchEnvironmentDisclosureTest#aLongerNameDoesNotDocumentAShorterOne` (sur des chaînes, pas sur les pages) |
 | R2 | The variable is in the table with its alternative | — | idem | **preuve manquante** (texte du guide non testé) |
-| R2 | The stated precedence is the implemented one | organigramme | idem | [`RemoteApiLaunchOptionsTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/launch/RemoteApiLaunchOptionsTest.java)`#remotePluginDirectoryIsTakenFromTheOptionThenTheEnvironmentThenTheJvmProperty`, `#remotePluginDirectoryDefaultsToServerConfigDirectory` |
+| R2 | The stated precedence is the implemented one | activité de la priorité | idem | [`RemoteApiLaunchOptionsTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/launch/RemoteApiLaunchOptionsTest.java)`#remotePluginDirectoryIsTakenFromTheOptionThenTheEnvironmentThenTheJvmProperty`, `#remotePluginDirectoryDefaultsToServerConfigDirectory` |
 | R2 | The guide no longer says the option is the only source | — | idem | **preuve manquante** (texte du guide non testé) |
 
 ## Sources

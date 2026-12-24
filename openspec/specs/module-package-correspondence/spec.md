@@ -52,6 +52,7 @@ The classes of `morpheus-mcp-transport` MUST reside under a root package that is
 
 #### Scenario: A rule about integrations no longer reaches the transport
 
+- **GIVEN** the MCP transport declared under a root package of its own
 - **WHEN** a rule selects `com.morpheus.integration..`
 - **THEN** it selects classes of the MINOS and NEXUS integrations only
 

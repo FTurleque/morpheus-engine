@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/traceability-link-batch-write/spec.md`](../../../openspec/specs/traceability-link-batch-write/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -41,9 +42,20 @@ tranches de `BATCH_SLICE` lignes, dans une transaction. Les deux tailles de tran
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Qui écrit un lot de liens, et par quel port ? | Ingestion et publication ; Persistance | R1, R2 | [ci-dessous](#qui-écrit-un-lot-de-liens-et-par-quel-port-) |
+| Activité | flowchart (activité, adaptation UML) | Quand un lot est-il accepté, joint ou refusé ? | Persistance | R1 | [ci-dessous](#quand-un-lot-est-il-accepté-joint-ou-refusé-) |
+| Séquence | sequenceDiagram | Quels énoncés un lot prépare-t-il sur SQLite ? | Ingestion et publication ; Persistance | R1, R2 | [ci-dessous](#quels-énoncés-un-lot-prépare-t-il-sur-sqlite-) |
+| Persistance | erDiagram | Quelles tables un lot écrit-il ? | Persistance | R1, R2 | [ci-dessous](#quelles-tables-un-lot-écrit-il-) |
+
+Non applicables : classes (une seule méthode de port porte la règle, montrée dans les composants) ; états (le snapshot candidat a son
+cycle de vie dans l'ingestion ; un lien n'en a pas) ; paquets (aucune frontière touchée) ; cas d'utilisation (écriture
+interne à une publication) ; déploiement et contexte (aucun nœud ni système externe).
+
 ### Quand un lot est-il accepté, joint ou refusé ?
 
-Existant. Organigramme, pas UML. Exigence R1.
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigence R1.
 
 ```mermaid
 flowchart TD
@@ -57,6 +69,101 @@ flowchart TD
     J --> OK["lot stocké en entier"]
     W --> OK
 ```
+
+### Qui écrit un lot de liens, et par quel port ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    subgraph application["Application : cas d'usage et ports"]
+        I["ProjectSnapshotImportService"]
+        D["DeterministicTraceabilityDerivationService"]
+        P{{"port TraceabilityStore.putLinks"}}
+        L["SnapshotLifecycleService"]
+    end
+    subgraph persistance["Persistance"]
+        M["MemoryTraceabilityStore"]
+        S["SqliteTraceabilityStore"]
+    end
+    I -->|"1. dérive les liens"| D
+    I -->|"2. écrit le lot"| P
+    I -->|"3. valide puis active"| L
+    M -->|"implémente"| P
+    S -->|"implémente"| P
+```
+
+Le lot est écrit dans un snapshot candidat, avant sa validation. Un lot refusé fait échouer la publication : le candidat est
+marqué en échec et le snapshot publié reste en place.
+
+### Quels énoncés un lot prépare-t-il sur SQLite ?
+
+Type : sequenceDiagram · Existant vérifié (`SqliteTraceabilityStore.putLinks`) · Exigences R1, R2.
+
+```mermaid
+sequenceDiagram
+    participant I as ProjectSnapshotImportService
+    participant S as SqliteTraceabilityStore
+    participant DB as SQLite
+    I->>S: putLinks(snapshot, liens)
+    alt lot vide
+        S-->>I: rien à écrire
+    else lot non vide
+        S->>DB: le snapshot existe-t-il ?
+        alt snapshot inconnu
+            S-->>I: refus « snapshot not found for traceability link »
+        else snapshot connu
+            S->>DB: début de transaction
+            loop par tranche de LOOKUP_SLICE identités
+                S->>DB: définitions, puis preuves déjà stockées
+            end
+            alt une identité porte une autre définition
+                S->>DB: retour arrière
+                S-->>I: refus « traceability link identity collision »
+            else lot cohérent
+                loop par tranche de BATCH_SLICE lignes
+                    S->>DB: nouvelles définitions, preuves, appartenances
+                end
+                S->>DB: validation de la transaction
+                S-->>I: lot stocké en entier
+            end
+        end
+    end
+```
+
+Une tranche réexécute un énoncé déjà préparé : la taille du lot change le nombre d'exécutions, jamais le nombre d'énoncés
+préparés.
+
+### Quelles tables un lot écrit-il ?
+
+Type : erDiagram · Existant vérifié (migration V005) · Exigences R1, R2.
+
+```mermaid
+erDiagram
+    knowledge_snapshots ||--o{ snapshot_traceability_links : "snapshot_id"
+    traceability_links ||--o{ snapshot_traceability_links : "link_id"
+    traceability_links ||--o{ traceability_link_evidence : "link_id"
+    traceability_links {
+        TEXT link_id PK
+        TEXT source_kind
+        TEXT source_identity_id
+        TEXT relation_type
+        TEXT target_kind
+        TEXT target_identity_id
+        TEXT resolution
+    }
+    traceability_link_evidence {
+        TEXT link_id PK, FK
+        TEXT evidence_id PK
+    }
+    snapshot_traceability_links {
+        TEXT snapshot_id PK, FK
+        TEXT link_id PK, FK
+    }
+```
+
+La définition d'un lien est partagée entre les snapshots ; l'appartenance est propre à chacun. C'est pourquoi un lien déjà
+défini à l'identique n'ajoute qu'une appartenance.
 
 ## Écarts et questions ouvertes
 
@@ -81,13 +188,13 @@ Archive : `2026-10-30-write-traceability-links-as-one-batch`.
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | A collision in the middle stores nothing | organigramme | tâches 2.1, 3.1, 3.3 | [`TraceabilityPersistenceContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TraceabilityPersistenceContractTest.java)`#memoryStoreWritesABatchAllOrNothing`, `#sqliteStoreWritesABatchAllOrNothing` ; [`MemoryTraceabilityStoreTest`](../../../morpheus-store-memory/src/test/java/com/morpheus/store/memory/MemoryTraceabilityStoreTest.java)`#aBatchWithAConflictLeavesNothingBehind` |
-| R1 | A link already defined identically joins the snapshot | organigramme | tâche 3.3 | mêmes deux tests de contrat (lien lisible dans les deux snapshots) |
-| R1 | A link listed twice is stored once | organigramme | tâche 2.1 | mêmes tests de contrat ; `MemoryTraceabilityStoreTest#aBatchThatContradictsItselfIsRefusedAndAConsistentRepeatIsAccepted` |
-| R1 | An unknown snapshot refuses the batch | organigramme | — | `MemoryTraceabilityStoreTest#everyOperationOnAnUnknownSnapshotIsRefusedByName` ; [`SqliteTraceabilityStorePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityStorePersistenceTest.java)`#anUnknownSnapshotCannotReceiveALink` (partielle) |
-| R2 | A small and a large batch prepare the same statements | — | tâche 3.2 | [`SqliteTraceabilityBatchWriteCostTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityBatchWriteCostTest.java)`#theNumberOfStatementsOfABatchDoesNotGrowWithItsLinks`, `#aBatchOfLinksAlreadyDefinedCostsNoMoreThanABatchOfNewOnes` |
-| R2 | The count is checked on every build | — | tâche 2.2 | même classe, suite ordinaire de `morpheus-store-sqlite` (voir Écarts) |
-| R2 | The publication stays within its budget | — | tâche 4.3 | [`M19FullPublishPerformanceGate`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m19/M19FullPublishPerformanceGate.java)`#fiveLargePublishedSnapshotsStayWithinFrozenPublicationRetentionAndReopenBudgets` (voie nocturne ; borne `PUBLISH_BUDGET_NANOS`) |
+| R1 | A collision in the middle stores nothing | activité, séquence | tâches 2.1, 3.1, 3.3 | [`TraceabilityPersistenceContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TraceabilityPersistenceContractTest.java)`#memoryStoreWritesABatchAllOrNothing`, `#sqliteStoreWritesABatchAllOrNothing` ; [`MemoryTraceabilityStoreTest`](../../../morpheus-store-memory/src/test/java/com/morpheus/store/memory/MemoryTraceabilityStoreTest.java)`#aBatchWithAConflictLeavesNothingBehind` |
+| R1 | A link already defined identically joins the snapshot | activité, persistance | tâche 3.3 | mêmes deux tests de contrat (lien lisible dans les deux snapshots) |
+| R1 | A link listed twice is stored once | activité | tâche 2.1 | mêmes tests de contrat ; `MemoryTraceabilityStoreTest#aBatchThatContradictsItselfIsRefusedAndAConsistentRepeatIsAccepted` |
+| R1 | An unknown snapshot refuses the batch | activité, séquence | — | `MemoryTraceabilityStoreTest#everyOperationOnAnUnknownSnapshotIsRefusedByName` ; [`SqliteTraceabilityStorePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityStorePersistenceTest.java)`#anUnknownSnapshotCannotReceiveALink` (partielle) |
+| R2 | A small and a large batch prepare the same statements | séquence | tâche 3.2 | [`SqliteTraceabilityBatchWriteCostTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityBatchWriteCostTest.java)`#theNumberOfStatementsOfABatchDoesNotGrowWithItsLinks`, `#aBatchOfLinksAlreadyDefinedCostsNoMoreThanABatchOfNewOnes` |
+| R2 | The count is checked on every build | séquence | tâche 2.2 | même classe, suite ordinaire de `morpheus-store-sqlite` (voir Écarts) |
+| R2 | The publication stays within its budget | composants | tâche 4.3 | [`M19FullPublishPerformanceGate`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m19/M19FullPublishPerformanceGate.java)`#fiveLargePublishedSnapshotsStayWithinFrozenPublicationRetentionAndReopenBudgets` (voie nocturne ; borne `PUBLISH_BUDGET_NANOS`) |
 
 ## Sources
 

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/application-infrastructure-ports/spec.md`](../../../openspec/specs/application-infrastructure-ports/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -65,33 +66,46 @@ virtuel, et ferme le flux avant de relever l'échéance ou l'interruption. `Morp
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Séquence | sequenceDiagram (UML) | Qui appelle qui quand `update-check` lit un manifeste ? | CLI et câblage, Socle applicatif | R1, R2, R3 | [ci-dessous](#qui-appelle-qui-quand-update-check-lit-un-manifeste-) |
+| Classes | classDiagram (UML) | Où vit chaque responsabilité ? | Socle applicatif, CLI et câblage | R1, R4 | [ci-dessous](#où-vit-chaque-responsabilité-) |
+| Composants | flowchart (composants, adaptation UML) | Quelle partie touche le manifeste, et laquelle décide ? | CLI et câblage, Socle applicatif | R1, R2 | [ci-dessous](#quelle-partie-touche-le-manifeste-et-laquelle-décide-) |
+
+Non applicables : activité (le refus avant le port est la branche `alt` de la séquence) ; états (une vérification ne garde aucun état) ;
+persistance (rien n'est enregistré) ; paquets (couvert par
+[`application-package-cycles.md`](application-package-cycles.md)) ; cas d'utilisation (une seule commande) ; déploiement et
+contexte (le seul système externe figure dans les composants).
+
 ### Qui appelle qui quand `update-check` lit un manifeste ?
 
+Type : sequenceDiagram (UML).
 Existant vérifié. Diagramme de séquence ; le garde (`alt`) montre que le refus précède tout appel au port. Exigences :
 R1, R2, R3.
 
 ```mermaid
 sequenceDiagram
-    actor Op as "Opérateur"
-    participant Cli as "MorpheusProductCli"
-    participant Svc as "UpdateDiscoveryService (application)"
-    participant Port as "UpdateManifestSource (port)"
-    participant Fetch as "UpdateManifestFetcher (morpheus-cli)"
-    Op->>Cli: "update-check --manifest <adresse>"
-    Cli->>Svc: "check(adresse)"
-    alt "adresse relative, schéma http ou inconnu"
-        Svc-->>Cli: "IllegalArgumentException nommée (aucun appel au port)"
-    else "schéma file ou https"
-        Svc->>Port: "read(adresse, MAX_MANIFEST_BYTES, délai)"
-        Port->>Fetch: "implémentation câblée par MorpheusProductCli"
-        Fetch-->>Svc: "octets (au plus borne + 1) ou échec nommé"
-        Svc->>Svc: "refuse au-delà de la borne, analyse le manifeste"
-        Svc-->>Cli: "UpdateCheckResult (DISCOVERY_ONLY)"
+    actor Op as Opérateur
+    participant Cli as MorpheusProductCli
+    participant Svc as UpdateDiscoveryService (application)
+    participant Port as UpdateManifestSource (port)
+    participant Fetch as UpdateManifestFetcher (morpheus-cli)
+    Op->>Cli: update-check --manifest ADRESSE
+    Cli->>Svc: check(adresse)
+    alt adresse relative, schéma http ou inconnu
+        Svc-->>Cli: IllegalArgumentException nommée, aucun appel au port
+    else schéma file ou https
+        Svc->>Port: read(adresse, MAX_MANIFEST_BYTES, délai)
+        Port->>Fetch: implémentation câblée par MorpheusProductCli
+        Fetch-->>Svc: octets (au plus borne + 1) ou échec nommé
+        Svc->>Svc: refuse au-delà de la borne, analyse le manifeste
+        Svc-->>Cli: UpdateCheckResult (DISCOVERY_ONLY)
     end
 ```
 
 ### Où vit chaque responsabilité ?
 
+Type : classDiagram (UML).
 Existant vérifié. Diagramme de classes réduit aux types qui portent la frontière. Exigences : R1, R4.
 
 ```mermaid
@@ -109,9 +123,37 @@ classDiagram
         -HttpClient httpClient
         +read(URI, int, Duration) byte[]
     }
-    UpdateDiscoveryService --> UpdateManifestSource : "dépend du port"
-    UpdateManifestFetcher ..|> UpdateManifestSource : "implémente (hors application)"
+    UpdateDiscoveryService --> UpdateManifestSource : dépend du port
+    UpdateManifestFetcher ..|> UpdateManifestSource : implémente (hors application)
 ```
+
+### Quelle partie touche le manifeste, et laquelle décide ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    subgraph cli["CLI et câblage"]
+        product["MorpheusProductCli"]
+        fetcher["UpdateManifestFetcher"]
+    end
+    subgraph app["Socle applicatif"]
+        service["UpdateDiscoveryService"]
+        port{{"port UpdateManifestSource"}}
+    end
+    file[("Manifeste local file:")]
+    https["Serveur de mise à jour https:"]
+    product -->|"construit et appelle check"| service
+    product -->|"construit"| fetcher
+    service -->|"read, adresse déjà acceptée"| port
+    fetcher -->|"implémente"| port
+    fetcher -->|"lecture bornée"| file
+    fetcher -->|"GET sans redirection"| https
+```
+
+Le service décide : adresse absolue, schéma `file` ou `https`, borne de taille, délai, analyse du manifeste. L'adaptateur
+lit des octets, au plus la borne plus un, et n'interprète rien. Le client HTTP et l'accès fichier restent donc hors de
+`com.morpheus.application`, et `MorpheusProductCli` câble les deux explicitement.
 
 ## Écarts et questions ouvertes
 
@@ -142,6 +184,7 @@ classDiagram
 | R1 | The update manifest is fetched over HTTPS | séquence et classes ci-dessus | archive `2026-10-29-move-marked-technology-access-behind-application-ports` | [`UpdateManifestFetcherTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/UpdateManifestFetcherTest.java)`#aPromptNormalResponseSucceedsWellUnderTheDeadline` (vrai serveur TLS) ; absence de client HTTP dans l'application : [`ApplicationTechnologyBoundaryArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ApplicationTechnologyBoundaryArchitectureTest.java)`#aFamilyTheApplicationDoesNotUseIsRefusedInEveryPackage` (famille « outbound network », ArchUnit) ; câblage : [`ProductionIntegrityContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/ProductionIntegrityContractTest.java)`#updateDiscoveryHasNoImplicitStartupEntryPoint` (texte) |
 | R1 | The record marks nothing | — | idem | Preuve manquante (sans objet) |
 | R2 | An insecure manifest address | séquence (branche `alt`) | idem | [`ProductIntegrityTest`](../../../morpheus-application/src/test/java/com/morpheus/application/product/ProductIntegrityTest.java)`#insecureHttpManifestIsRejectedBeforeAnyNetworkIo` (port qui échoue s'il est appelé, `FileManifestSource.refusingDiscovery`) ; aussi `#unsupportedManifestSchemesAreRejectedBeforeAnyIo`, `#aRelativeManifestAddressIsRefusedBeforeAnyIo` |
+| R2 | An unsupported manifest scheme | séquence (branche `alt`) | idem | `ProductIntegrityTest#unsupportedManifestSchemesAreRejectedBeforeAnyIo` (adresse `ftp:`, port qui échoue s'il est appelé) |
 | R3 | A manifest larger than the bound | séquence | idem | `ProductIntegrityTest#oversizedManifestIsRejectedBeforeParsing`, `#theSourceIsHandedTheBoundsTheDiscoveryStates` ; côté adaptateur `UpdateManifestFetcherTest#anOversizedManifestBodyIsStillRejectedThroughTheTimedReader` |
 | R3 | A redirect | — | idem | `UpdateManifestFetcherTest#aRedirectIsNotFollowedAndIsRefusedByItsStatus` |
 | R4 | The invariant is removed at its new place | — | idem | `UpdateTrustBoundaryContractTest#discoveryCarriesProvenanceReferenceButCannotClaimPublisherVerification` ([`UpdateTrustBoundaryContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/UpdateTrustBoundaryContractTest.java), texte sur `UpdateDiscoveryService`) ; [`AuditHardeningWorkflowContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/AuditHardeningWorkflowContractTest.java)`#remoteDiscoveryCannotRegressToChecksumOnlyOrClaimVerifiedTrust` ; le refus de `http:` et la borne de taille sont tenus par `ProductIntegrityTest`, pas par un gate textuel |

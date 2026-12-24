@@ -3,6 +3,7 @@
 Spec de référence : `openspec/specs/api-technology-boundary/spec.md`, issue du changement archivé
 `confine-the-technology-families-the-cli-uses` (delta : `openspec/changes/archive/2026-11-06-confine-the-technology-families-the-cli-uses/specs/api-technology-boundary/spec.md`)
 · Relevé du 2026-11-06 sur `33acc9e0`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -38,7 +39,7 @@ et une famille confinée sans liste.
 | Régime | Familles | Raison |
 |---|---|---|
 | refusée | SQL, exécution de processus, environnement du processus, flux standard | la persistance passe par le runtime d'opération SQLite (ARCH-0162) ; le serveur ne lance aucun processus ; il reçoit sa configuration de la CLI, mot de passe TLS compris ; il écrit dans des échanges HTTP et journalise par le runtime opérationnel |
-| confinée | bibliothèque JSON, réseau sortant, fils d'exécution, accès fichier | le décodeur strict des corps de requête ; la politique de loopback, le TLS de la façade et son proxy vers le serveur local ; les exécuteurs des deux serveurs, les workers de base (BE-0159) et les échéances de lecture et d'écriture ; les répertoires de travail qu'une requête nomme et le fichier d'identités remote |
+| confinée | bibliothèque JSON, réseau sortant, fils d'exécution, accès fichier | le décodeur strict des corps de requête ; la politique de loopback, le TLS de la façade et son proxy vers le serveur local ; les exécuteurs des deux serveurs, les workers de base (BE-0159) et les échéances de lecture et d'écriture ; les répertoires de travail qu'une requête nomme, le fichier de capacité du serveur local et le fichier d'identités remote |
 | libre | horloge murale | l'adaptateur horodate les requêtes qu'il sert et les enregistrements qu'il écrit ; que l'application reçoive une `java.time.Clock` est tenu par le gate de l'application |
 | tenue ailleurs | réflexion et chargement de classes | `ReflectionAndClassLoadingBoundaryArchitectureTest`, sur tout le produit |
 
@@ -80,8 +81,19 @@ rétrécisse. Aucune clé n'est ajoutée à [`config/debt-counter-ratchets.prope
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Classes | classDiagram (UML) | Qui déclare les familles, et qui les juge ? | Gates et preuves | R1, R5 | [ci-dessous](#qui-déclare-les-familles-et-qui-les-juge-) |
+| Composants | flowchart (composants, adaptation UML) | Que reçoit l'adaptateur HTTP au lieu de l'atteindre lui-même ? | CLI et câblage, API HTTP locale et distante, Persistance, Socle applicatif | R2, R3 | [ci-dessous](#que-reçoit-ladaptateur-http-au-lieu-de-latteindre-lui-même-) |
+| Activité | flowchart (activité, adaptation UML) | Quel verdict pour une classe de l'adaptateur qui atteint une famille ? | Gates et preuves | R1, R2, R3, R4 | [ci-dessous](#quel-verdict-pour-une-classe-de-ladaptateur-qui-atteint-une-famille-) |
+
+Non applicables : séquence (les règles se jugent au build) ; états (aucun cycle de vie) ; persistance (aucune table) ; paquets (l'ordre des
+paquets de l'adaptateur est dans [`adapter-internal-boundaries.md`](adapter-internal-boundaries.md)) ; cas d'utilisation,
+déploiement et contexte (aucun acteur ni système externe).
+
 ### Qui déclare les familles, et qui les juge ?
 
+Type : classDiagram (UML).
 Existant vérifié. Diagramme de classes UML des classes de test. Exigences : R1, R5.
 
 ```mermaid
@@ -112,6 +124,70 @@ classDiagram
     ApiTechnologyBoundaryArchitectureTest ..> HttpRoutesTransportBoundaryArchitectureTest : ne répète pas
 ```
 
+### Que reçoit l'adaptateur HTTP au lieu de l'atteindre lui-même ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R2, R3.
+
+```mermaid
+flowchart LR
+    subgraph cli["CLI et câblage"]
+        wiring["MorpheusMain<br/>lit l'environnement du processus"]
+    end
+    subgraph api["API HTTP locale et distante"]
+        remote["remote<br/>réseau sortant, fils, accès fichier"]
+        local["local<br/>réseau sortant, fils, accès fichier"]
+        services["services du paquet parent<br/>accès fichier"]
+        transport["transport<br/>bibliothèque JSON, fils"]
+    end
+    store["Persistance : SqliteOperationRuntime<br/>SQL"]
+    recorder["Socle applicatif : OperationalRecorder<br/>écrit la sortie du journal"]
+    wiring -->|"configuration, mot de passe TLS compris"| remote
+    wiring -->|"configuration"| local
+    services -->|"ApiRuntime"| store
+    local --> transport
+    remote --> transport
+    local -->|"événements"| recorder
+    remote -->|"événements"| recorder
+```
+
+Chaque paquet porte les familles confinées que ses classes nommées atteignent, lues dans
+`ApiTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES`. Les quatre familles refusées restent chez un voisin : la CLI lit
+l'environnement, le store exécute le SQL, le socle applicatif écrit le journal, et l'exécution de processus n'a aucun
+fournisseur ici. Les routeurs n'atteignent aucune famille confinée.
+
+### Quel verdict pour une classe de l'adaptateur qui atteint une famille ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigences R1, R2, R3, R4.
+
+```mermaid
+flowchart TD
+    fam["Famille de TechnologyFamily.VOCABULARY"]
+    known{"A-t-elle un régime dans REGIMES ?"}
+    noregime["Échec : famille sans régime"]
+    regime{"Quel régime ?"}
+    refused{"Une classe l'atteint-elle ?"}
+    ko1["Échec : classe et famille nommées"]
+    named{"Classes qui l'atteignent<br/>== classes nommées ?"}
+    ko2["Échec : classe non nommée"]
+    ko3["Échec : nom périmé"]
+    free["Non jugée ici"]
+    ok["La suite passe"]
+    fam --> known
+    known -- non --> noregime
+    known -- oui --> regime
+    regime -- refusée --> refused
+    refused -- oui --> ko1
+    refused -- non --> ok
+    regime -- confinée --> named
+    named -- une de plus --> ko2
+    named -- une de moins --> ko3
+    named -- oui --> ok
+    regime -- libre ou tenue ailleurs --> free
+```
+
+Le verdict porte sur la classe de premier niveau : une classe imbriquée est rapportée à celle qui la déclare. Une liste
+confinée est exacte dans les deux sens, donc elle grandit seulement si quelqu'un écrit le nom et sa raison.
+
 ## Écarts et questions ouvertes
 
 - `[DÉCISION]` Les listes de l'adaptateur HTTP sont des tables de faits, comme celles de la CLI : elles disent quelles
@@ -120,6 +196,10 @@ classDiagram
 - `[DÉCISION]` L'horloge murale est libre, comme dans la CLI, alors que l'adaptateur la lit
   aussi dans les classes du fichier d'identités remote (expiration d'un jeton). La confiner nommerait ces classes sans
   protéger de frontière. Confirmé par le mainteneur le 6 novembre 2026.
+- **« sans ADR qui les nomme » ne décrit plus le code (R5).** `ProductionClassListsArchitectureTest.KINDS` déclare la liste
+  `tableOfFactsUnder("ARCH-0165")`, et [ARCH-0165](../../architecture/adr/ARCH-0165-une-technologie-sortie-du-coeur-entre-dans-un-module-de-transport-qui-tient-sa-propre-table.md),
+  décision 3, la nomme par `ApiTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES`. Les deux exigences de R5 restent tenues : la liste est une
+  table de faits et n'a aucune clé de cliquet.
 
 ## Traçabilité
 
@@ -127,11 +207,11 @@ classDiagram
 |---|---|---|---|---|
 | R1 | Une famille sans régime | diagramme de classes | `confine-the-technology-families-the-cli-uses` | [`ApiTechnologyBoundaryArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ApiTechnologyBoundaryArchitectureTest.java)`#everyFamilyOfTheVocabularyHasARegimeInTheHttpAdapter` |
 | R1 | Le régime de chaque famille aujourd'hui | tableau des régimes | idem | `ApiTechnologyBoundaryArchitectureTest.REGIMES` (lecture) |
-| R2 | Le serveur lit l'environnement du processus | — | idem | `ApiTechnologyBoundaryArchitectureTest#aFamilyTheHttpAdapterRefusesIsReachedByNoClassOfTheAdapter` (ArchUnit) |
-| R2 | Une classe du serveur acquiert une dépendance SQL | — | idem | idem, famille « SQL » |
-| R3 | Une classe non nommée ouvre une connexion | — | idem | `ApiTechnologyBoundaryArchitectureTest#aConfinedFamilyIsReachedOnlyByTheClassesOfTheHttpAdapterNamedForIt` (ArchUnit) |
+| R2 | Le serveur lit l'environnement du processus | composants ; activité | idem | `ApiTechnologyBoundaryArchitectureTest#aFamilyTheHttpAdapterRefusesIsReachedByNoClassOfTheAdapter` (ArchUnit) |
+| R2 | Une classe du serveur acquiert une dépendance SQL | idem | idem | idem, famille « SQL » |
+| R3 | Une classe non nommée ouvre une connexion | activité | idem | `ApiTechnologyBoundaryArchitectureTest#aConfinedFamilyIsReachedOnlyByTheClassesOfTheHttpAdapterNamedForIt` (ArchUnit) |
 | R3 | Un service construit son propre JsonMapper | tableau des règles plus fines | idem | idem, famille « JSON library » |
-| R4 | Une classe nommée n'atteint plus sa famille | — | idem | `ApiTechnologyBoundaryArchitectureTest#everyClassNamedForAConfinedFamilyOfTheHttpAdapterStillReachesIt` |
+| R4 | Une classe nommée n'atteint plus sa famille | activité | idem | `ApiTechnologyBoundaryArchitectureTest#everyClassNamedForAConfinedFamilyOfTheHttpAdapterStillReachesIt` |
 | R5 | Une liste de l'adaptateur HTTP non déclarée | diagramme de classes | idem | [`ProductionClassListsArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProductionClassListsArchitectureTest.java)`#everyListOfProductionClassesIsADebtCounterOrATableOfFacts` |
 | R5 | Aucun cliquet de dette n'est créé | — | idem | `ProductionClassListsArchitectureTest#everyDebtCounterHoldsExactlyTheSizeItsRatchetAllows` (aucune clé pour une table de faits) |
 

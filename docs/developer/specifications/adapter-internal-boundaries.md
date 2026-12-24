@@ -3,6 +3,7 @@
 Spec de référence : [`openspec/specs/adapter-internal-boundaries/spec.md`](../../../openspec/specs/adapter-internal-boundaries/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`, complété le 2026-11-06 (changement
 `hold-every-class-list-of-a-decision-record-to-its-gate`).
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -139,8 +140,19 @@ la règle (`assertNoRouterSourceMentions("MorpheusRemote")`).
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Paquets | flowchart (paquets, adaptation UML) | Dans quel ordre les paquets de l'adaptateur peuvent-ils dépendre les uns des autres ? | API HTTP locale et distante | R1, R2 | [ci-dessous](#dans-quel-ordre-les-paquets-de-ladaptateur-peuvent-ils-dépendre-les-uns-des-autres-) |
+| Activité | flowchart (activité, adaptation UML) | Une liste de noms de classes : quelle sorte déclarer ? | Gates et preuves | R4, R7, R8, R9 | [ci-dessous](#une-liste-de-noms-de-classes--quelle-sorte-déclarer-) |
+| Composants | flowchart (composants, adaptation UML) | Qui emploie les types d'entrée de l'adaptateur HTTP ? | CLI et câblage, API HTTP locale et distante | R3 | [ci-dessous](#qui-emploie-les-types-dentrée-de-ladaptateur-http-) |
+
+Non applicables : séquence (les règles se jugent au build, aucun échange à l'exécution) ; classes (aucun type du domaine ni port ne porte
+la règle) ; états (aucun cycle de vie) ; persistance (aucune table) ; cas d'utilisation (aucun acteur du produit) ;
+déploiement et contexte (aucun système externe).
+
 ### Dans quel ordre les paquets de l'adaptateur peuvent-ils dépendre les uns des autres ?
 
+Type : flowchart (paquets, adaptation UML).
 Existant vérifié (`ApiPackageCyclesArchitectureTest`, `ApiServicesAndTransportPackagesArchitectureTest`,
 `HttpRoutesFamilyArchitectureTest#noRouterReachesTheLocalServer`). Organigramme : une flèche est une dépendance
 permise ; la remonter ferme un cycle et échoue. Exigences : R1, R2.
@@ -163,6 +175,7 @@ flowchart TD
 
 ### Une liste de noms de classes : quelle sorte déclarer ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié (`ProductionClassListsArchitectureTest`). Organigramme de décision, pas UML. Exigence : R4.
 
 ```mermaid
@@ -189,6 +202,45 @@ flowchart TD
 
 Le dernier choix (R7, R8, R9) s'ajoute aux trois comparaisons d'une liste : au bytecode et à sa taille autorisée, tenues
 par le gate et par le cliquet, et à l'ADR qui l'énumère.
+
+### Qui emploie les types d'entrée de l'adaptateur HTTP ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigence R3.
+
+```mermaid
+flowchart LR
+    subgraph cli["CLI et câblage"]
+        main["MorpheusMain"]
+        alo["launch.ApiLaunchOptions"]
+        ralo["launch.RemoteApiLaunchOptions"]
+        bounds["launch.RemoteServerPreAuthenticationBounds"]
+        srv["command.MorpheusServerCli"]
+    end
+    subgraph api["API HTTP : types d'entrée"]
+        roots["AllowedWorkspaceRoots"]
+        loop["local.LoopbackHostPolicy"]
+        http["local.MorpheusHttpServer"]
+        remote["remote.MorpheusRemoteHttpServer"]
+        idf["remote.MorpheusRemoteIdentityFile"]
+        role["remote.MorpheusRemoteRole"]
+    end
+    other["Tout autre type de com.morpheus.api"]
+    main --> roots
+    main --> http
+    main --> remote
+    alo --> loop
+    alo --> http
+    ralo --> remote
+    bounds --> remote
+    srv --> idf
+    srv --> role
+    cli -. "refusé : bytecode et texte" .-> other
+```
+
+Les six types d'entrée sont `ApiEntryTypesArchitectureTest.ENTRY_TYPES`. Tous leurs utilisateurs vivent dans
+`morpheus-cli` : aucun autre module n'emploie l'adaptateur HTTP. Un type devenu `public` pour les propres paquets de
+l'adaptateur reste refusé aux voisins, par la dépendance compilée et par la mention dans une source. Un type d'entrée que
+plus personne n'emploie est refusé aussi.
 
 ## Écarts et questions ouvertes
 
@@ -232,8 +284,8 @@ par le gate et par le cliquet, et à l'ADR qui l'énumère.
 | R1 | A router declared outside the imported classes | idem | idem | `HttpRoutesFamilyArchitectureTest#theRulesSeeEveryRouterTheSourcesDeclare` (texte + bytecode) et `#theRouterBijectionNamesTheEscapingAndTheSourcelessRouterEachOnItsSide` (rejeu) |
 | R2 | A plumbing class reaches back to a router | organigramme des paquets | idem | [`ApiPackageCyclesArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ApiPackageCyclesArchitectureTest.java)`#thePackagesOfTheHttpAdapterFormNoCycle` (ArchUnit `slices`) ; `ApiServicesAndTransportPackagesArchitectureTest#theTransportPlumbingDependsOnNoOtherPackageOfTheAdapter` |
 | R2 | The rule has something to check | idem | idem | `ApiPackageCyclesArchitectureTest#thePackagesOfTheHttpAdapterFormNoCycle` (`assertTrue(packages.containsAll(LAYERED_PACKAGES))`) |
-| R3 | A neighbouring module uses a class that had to become public | — | idem | [`ApiEntryTypesArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ApiEntryTypesArchitectureTest.java)`#noClassOutsideTheAdapterDependsOnATypeOfTheAdapterBesideTheEntryTypes` (ArchUnit) |
-| R3 | A neighbouring module reads a constant of such a class | — | idem | `ApiEntryTypesArchitectureTest#noMainSourceOutsideTheAdapterNamesATypeOfTheAdapterBesideTheEntryTypes` (texte) |
+| R3 | A neighbouring module uses a class that had to become public | composants des types d'entrée | idem | [`ApiEntryTypesArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ApiEntryTypesArchitectureTest.java)`#noClassOutsideTheAdapterDependsOnATypeOfTheAdapterBesideTheEntryTypes` (ArchUnit) |
+| R3 | A neighbouring module reads a constant of such a class | idem | idem | `ApiEntryTypesArchitectureTest#noMainSourceOutsideTheAdapterNamesATypeOfTheAdapterBesideTheEntryTypes` (texte) |
 | R3 | An entry type moves to a sub-package | — | idem | même règle, qui compare le nom simple de premier niveau ; test de déplacement dédié : preuve manquante |
 | R4 | A list of class names of an undeclared kind | organigramme de décision | idem | [`ProductionClassListsArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProductionClassListsArchitectureTest.java)`#everyListOfProductionClassesIsADebtCounterOrATableOfFacts` (texte) |
 | R4 | A debt counter without its decision record | idem | idem | `ProductionClassListsArchitectureTest#everyListIsNamedByTheAcceptedDecisionRecordItDeclares` (texte) |

@@ -49,5 +49,6 @@ built one after the other on one thread MUST both work.
 
 #### Scenario: Two runtimes in sequence
 
+- **GIVEN** a thread on which no connection scope is open
 - **WHEN** two runtimes of one adapter are built and closed one after the other on one thread
 - **THEN** both operate, each on its own connection

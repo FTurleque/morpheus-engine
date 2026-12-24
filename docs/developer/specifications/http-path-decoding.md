@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/http-path-decoding/spec.md`](../../../openspec/specs/http-path-decoding/spec.md)
 · Relevé du 2026-11-03 sur `836fffa5` ; preuves de R4 à R6 exécutées le 2026-11-04.
+ · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -23,7 +24,7 @@ d'en atteindre une autre.
 | R1 | A path segment SHALL be percent-decoded exactly once and `+` SHALL stay `+` | découpe d'abord, décode chaque segment une fois, `+` reste `+`, segment vide ou échappement mal formé : 404 | `[EXIGENCE]` |
 | R2 | Authorization and routing SHALL see the same segments | la politique de rôles distante et le routeur local obtiennent la même liste de segments, ou refusent tous deux | `[EXIGENCE]` |
 | R3 | The adapter SHALL hold one path parser | aucune autre classe de `com.morpheus.api` ne découpe ni ne décode un chemin ; `URLDecoder` jamais sur un chemin | `[EXIGENCE]` |
-| R4 | Un seul séparateur final est ignoré | un `/` final est ignoré ; deux `/` finaux : 404 `invalid API path` | `[EXIGENCE]` (changement `state-what-the-http-boundary-already-does`) |
+| R4 | Un seul séparateur final est ignoré | un `/` final est ignoré ; deux `/` finaux : 404 `invalid API path` | `[EXIGENCE]` (archive `2026-11-05-state-what-the-http-boundary-already-does`) |
 | R5 | Le préfixe de l'API est reconnu segment par segment | préfixe comparé aux segments décodés, jamais au texte ; sinon 404 `unknown API route: <chemin brut>` | `[EXIGENCE]` (idem) |
 | R6 | Un segment qui n'est pas de l'UTF-8 valide est refusé | UTF-8 strict, aucun octet remplacé ; 404 `invalid API path` | `[EXIGENCE]` (idem) |
 
@@ -48,9 +49,18 @@ Aucun de ces refus ne laisse d'effet persisté : le chemin est lu avant toute op
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | `flowchart` (activité, adaptation UML) | Comment un chemin brut devient-il une liste de segments, et où est-il refusé ? | API HTTP locale et distante (`transport`) | R1, R4, R5, R6 | [ci-dessous](#comment-un-chemin-brut-devient-il-une-liste-de-segments-et-où-est-il-refusé-) |
+| Composants | `flowchart` (composants, adaptation UML) | Qui lit un chemin ? | API HTTP locale et distante ; Gates et preuves | R2, R3 | [ci-dessous](#qui-lit-un-chemin-) |
+| Séquence | `sequenceDiagram` (UML) | Pourquoi la route autorisée est-elle la route servie ? | API HTTP locale et distante | R1, R2 | [ci-dessous](#pourquoi-la-route-autorisée-est-elle-la-route-servie-) |
+
+Non applicables : classes (un seul lecteur, sans hiérarchie ni record) ; états (une lecture sans mémoire) ; persistance (le chemin est lu avant toute opération) ; paquets (le lecteur et ses appelants sont dans `morpheus-api`, l'ordre de ses paquets relève d'ADR-0155) ; cas d'utilisation (aucun choix de l'acteur) ; déploiement et contexte (les deux serveurs sont dans un même processus, montré par la séquence).
+
 ### Comment un chemin brut devient-il une liste de segments, et où est-il refusé ?
 
-Existant vérifié, lu dans `MorpheusHttpPathParser.segments`. Organigramme (pas un diagramme UML).
+Type : flowchart (activité, adaptation UML) · Existant vérifié, lu dans `MorpheusHttpPathParser.segments` · Exigences R1, R4,
+R5, R6.
 
 ```mermaid
 flowchart TD
@@ -68,32 +78,81 @@ flowchart TD
     H -- oui --> I["segments après le préfixe"]
 ```
 
+Les deux contrôles de segment s'appliquent en réalité segment après segment ; le résultat est le même.
 Le découpage précède le décodage : c'est ce qui garde `a%2Fb` en un seul segment (R1). La comparaison du préfixe se
 fait par segments décodés, jamais par texte. Exigences : R1, R4 (séparateur final), R5 (préfixe), R6 (UTF-8 strict).
 
 ### Qui lit un chemin ?
 
-Existant vérifié (`HttpPathReadingArchitectureTest#theLocalServerTheRoutersAndTheRemotePolicyObtainTheirSegmentsFromTheParser`).
-Vue de composants simplifiée, pas un diagramme UML strict.
+Type : flowchart (composants, adaptation UML) · Existant vérifié
+(`HttpPathReadingArchitectureTest#theLocalServerTheRoutersAndTheRemotePolicyObtainTheirSegmentsFromTheParser` et appels de
+`MorpheusHttpPathParser.api()`) · Exigences R2, R3.
 
 ```mermaid
 flowchart LR
-    subgraph distant["serveur distant"]
-        RP["MorpheusRemoteRoutePolicy.authorize"]
-        PT["MorpheusRemoteProxyTargetResolver"]
+    subgraph api["API HTTP locale et distante"]
+        subgraph distant["serveur distant"]
+            RP["MorpheusRemoteRoutePolicy.authorize"]
+            PT["MorpheusRemoteProxyTargetResolver"]
+        end
+        subgraph local["serveur local"]
+            LS["MorpheusHttpServer"]
+            IC["MorpheusInternalCapability<br/>(sondes ouvertes)"]
+        end
+        subgraph transport["transport"]
+            OC["MorpheusHttpRequestDecoder.pathSegments<br/>(routeurs à contexte propre)"]
+            AM["MorpheusHttpAllowedMethods<br/>(en-tête Allow)"]
+            P(["MorpheusHttpPathParser.api()<br/>instance unique"])
+        end
     end
-    subgraph local["serveur local"]
-        LS["MorpheusHttpServer"]
-        OC["routeurs à contexte propre<br/>via MorpheusHttpRequestDecoder"]
+    subgraph gates["Gates et preuves"]
+        G["HttpPathReadingArchitectureTest"]
     end
-    P(["MorpheusHttpPathParser.api()<br/>instance unique"])
     RP --> P
     PT --> P
     LS --> P
+    IC --> P
     OC --> P
+    AM --> P
+    G -.->|"refuse un second découpage"| api
 ```
 
-Les quatre lecteurs partagent l'instance unique ; c'est la condition de R2 et l'objet de R3.
+Tous les lecteurs partagent l'instance unique ; c'est la condition de R2 et l'objet de R3. La garde de capacité locale en
+fait partie : un chemin encodé ou remonté ne devient pas une sonde servie sans capacité.
+
+### Pourquoi la route autorisée est-elle la route servie ?
+
+Type : sequenceDiagram (UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+sequenceDiagram
+    actor C as Client distant
+    participant F as MorpheusRemoteHttpServer
+    participant P as MorpheusRemoteRoutePolicy
+    participant X as MorpheusHttpPathParser.api()
+    participant T as MorpheusRemoteProxyTargetResolver
+    participant L as Serveur local (loopback)
+    C->>F: méthode et chemin brut
+    F->>P: authorize(méthode, chemin brut)
+    P->>X: lecture du chemin brut
+    alt segment vide, échappement mal formé ou route inconnue
+        P-->>F: refus 404
+        F-->>C: 404, rien n'est relayé
+    else route reconnue
+        P-->>F: gabarit et rôle requis
+        F->>T: resolve(URI de la requête)
+        T->>X: segments(même chemin brut)
+        T-->>F: URI loopback, chemin brut inchangé
+        F->>L: requête relayée
+        L->>X: segments(même chemin brut)
+        L-->>F: réponse de la même route
+        F-->>C: réponse relayée
+    end
+```
+
+La façade ne réécrit jamais le chemin : elle relaie celui qu'elle a reçu, et le serveur local le relit par la même fonction.
+Les contrôles d'authentification et de rôle entre ces étapes sont dans la
+[séquence de la façade distante](remote-access-journal.md#séquence-de-la-façade-distante).
 
 ## Écarts et questions ouvertes
 
@@ -115,12 +174,13 @@ Les quatre lecteurs partagent l'instance unique ; c'est la condition de R2 et l'
 | R1 | A doubly encoded dot is not a dot | organigramme ci-dessus | archive `2026-10-30-decode-http-path-segments-once` | [`MorpheusHttpPathParserTest`](../../../morpheus-api/src/test/java/com/morpheus/api/transport/MorpheusHttpPathParserTest.java)`#aDoublyEncodedCharacterIsDecodedOnce` |
 | R1 | An encoded slash does not create a segment | organigramme | idem | `MorpheusHttpPathParserTest#anEncodedSlashStaysInsideItsSegment` |
 | R1 | A plus sign is a plus sign | organigramme | idem | `MorpheusHttpPathParserTest#aPlusSignIsAPlusSign` ; [`HttpPathSegmentDecodingTest`](../../../morpheus-api/src/test/java/com/morpheus/api/HttpPathSegmentDecodingTest.java)`#aPathParameterIsDecodedOnceAndAPlusSignStaysAPlusSign` (serveur démarré) |
-| R1 | A malformed escape is refused | organigramme | idem | `MorpheusHttpPathParserTest#aMalformedEscapeIsRefused`, `#emptySegmentInsidePathIsRejectedWithExistingNotFoundContract` |
+| R1 | A malformed escape is refused | organigramme | idem | `MorpheusHttpPathParserTest#aMalformedEscapeIsRefused` |
+| R1 | An empty segment is refused | organigramme | scénario ajouté sur un refus déjà énoncé par R1 | `MorpheusHttpPathParserTest#emptySegmentInsidePathIsRejectedWithExistingNotFoundContract` |
 | R2 | Hostile encodings are read identically | vue « Qui lit un chemin ? » | idem | [`RemoteAuthorizationLocalRoutingParityTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/RemoteAuthorizationLocalRoutingParityTest.java)`#thePolicyAndTheLocalServerSelectTheSameRouteForEveryEncodingOfAPath` |
-| R2 | A route the policy authorizes is the route that is served | idem | idem | même test (même route, mêmes paramètres) |
+| R2 | A route the policy authorizes is the route that is served | séquence | idem | même test (même route, mêmes paramètres) |
 | R3 | The two copies are gone | idem | idem | [`HttpPathReadingArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/HttpPathReadingArchitectureTest.java)`#onlyTheParserSplitsARequestPath`, `#theAdapterHoldsOneParserInstance` |
 | R3 | A new form decoding of a path fails the build | — | idem | `HttpPathReadingArchitectureTest#noClassOfTheAdapterFormDecodesAnythingButAQuery`, `#everyNamedFormDecoderStillDecodesAForm` |
-| R4 | Un séparateur final ne change pas la route | organigramme | `state-what-the-http-boundary-already-does` | `MorpheusHttpPathParserTest#childPathsPreserveOrderAndIgnoreOneTrailingSlash` |
+| R4 | Un séparateur final ne change pas la route | organigramme | archive `2026-11-05-state-what-the-http-boundary-already-does` | `MorpheusHttpPathParserTest#childPathsPreserveOrderAndIgnoreOneTrailingSlash` |
 | R4 | Deux séparateurs finaux sont refusés | organigramme | idem | `MorpheusHttpPathParserTest#onlyOneTrailingSlashIsIgnored` |
 | R5 | Un préfixe collé au segment suivant n'est pas le préfixe | organigramme | idem | `MorpheusHttpPathParserTest#thePrefixIsMatchedBySegmentNotByText` (`/api/v1health`) |
 | R5 | Un séparateur encodé ne forme pas le préfixe | organigramme | idem | même test (`/api%2Fv1/health`) |

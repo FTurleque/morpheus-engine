@@ -60,6 +60,12 @@ an observed Surefire count with an integer literal is forbidden.
   in the PowerShell script), `testsMinimum` or `architectureTestsMinimum`
 - **THEN** the architecture suite fails and names the script and the missing token
 
+#### Scenario: A missing ratchet file is refused before the build
+
+- **GIVEN** a checkout without `config/m21-quality-ratchets.properties`
+- **WHEN** a validator that reads the presence ratchets runs
+- **THEN** it exits non-zero, names the missing configuration, and launches no build
+
 ### Requirement: A coverage gate SHALL refuse a JaCoCo report older than the sources it measures
 
 `CoverageQualityGateTest` MUST refuse the report of a module when any regular file under that module's `src/main/java` or
@@ -86,6 +92,7 @@ an observed Surefire count with an integer literal is forbidden.
 
 #### Scenario: A stale aggregate report is refused
 
+- **GIVEN** a complete aggregate report of the whole reactor
 - **WHEN** a file under `src/main/java` or `src/test/java` of any module of the aggregate population, or under
   `morpheus-architecture-tests/src/test/java`, is newer than
   `morpheus-coverage-report/target/site/jacoco-aggregate/jacoco.xml`

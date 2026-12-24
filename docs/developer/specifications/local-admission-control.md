@@ -1,0 +1,150 @@
+# Admission des requêtes du serveur local (`local-admission-control`)
+
+Spec de référence : [`openspec/specs/local-admission-control/spec.md`](../../../openspec/specs/local-admission-control/spec.md)
+· Relevé du 2026-12-24 sur `9edf499a`.
+ · Vues relevées le 2026-12-24 sur `9edf499a`.
+
+## Objet et périmètre
+
+Le serveur local ne laisse entrer dans la base qu'un nombre borné de requêtes à la fois. Cette capacité dit ce que devient
+une requête de plus : elle attend, puis elle est servie ou refusée par un code nommé. Elle dit aussi ce qui reste servi
+pendant ce temps.
+
+- **Acteurs** : client du serveur local ; façade distante, qui relaie au serveur local ; sonde de supervision.
+- **Inclus** : la file d'attente, sa borne de temps, le refus `LOCAL_SERVER_BUSY`, les routes servies hors de la file, le
+  rapport entre le plafond local et celui de la façade.
+- **Exclus** : le mécanisme des travailleurs et la sauvegarde distante
+  ([`database-worker-admission`](database-worker-admission.md)) ; l'effet d'une attente SQLite sur l'ordonnanceur
+  ([`scheduler-availability`](scheduler-availability.md)) ; les en-têtes du refus
+  ([`http-response-headers`](http-response-headers.md)).
+
+## Exigences
+
+| Alias | Exigence (titre exact) | En bref | Nature |
+|---|---|---|---|
+| R1 | The local server SHALL admit a bounded number of requests at once | plafond, attente bornée, puis `429` nommé avec `Retry-After` | `[EXIGENCE]` |
+| R2 | The probes SHALL answer under saturation | `health` et `readiness` admises à part du plafond | `[EXIGENCE]`, tenue pour `health` seulement `[ÉCART]` |
+| R3 | The local and remote ceilings SHALL be consistent | plafond local jamais inférieur à celui de la façade | `[EXIGENCE]`, non tenue `[ÉCART]` |
+
+## Comportement détaillé
+
+`[EXISTANT VÉRIFIÉ]` Le plafond est le nombre de travailleurs de base de données, `DatabaseCallWorkers.DATABASE_WORKERS`. Il n'y
+a pas de second compteur : attendre une place et attendre un travailleur sont la même chose.
+
+| Situation | Issue |
+|---|---|
+| un travailleur est libre | la requête est traitée aussitôt, tout entière, sur ce travailleur |
+| tous sont pris, une place se libère avant `ADMISSION_WAIT` | la requête attend dans l'ordre d'arrivée, puis est traitée |
+| tous restent pris pendant `ADMISSION_WAIT` | `429 LOCAL_SERVER_BUSY`, `Retry-After` ; le gestionnaire n'a pas été appelé |
+| le gestionnaire échoue | la réponse d'erreur habituelle ; la place est rendue |
+
+`[EXISTANT VÉRIFIÉ]` Une route entre dans la file par la façon dont elle est enregistrée. `MorpheusHttpServer` enregistre les
+contextes sur `databaseWork`, le serveur décoré, sauf ceux de `MorpheusRootHttpRoutes.ANSWERED_WITHOUT_THE_DATABASE` (`health`,
+`metrics`, `version`), enregistrés sur le serveur nu. `readiness` interroge la base : elle suit donc la file commune.
+
+`[DÉCISION]` ([ADR-0159](../../architecture/adr/BE-0159-database-work-runs-on-a-bounded-pool-of-platform-threads.md)) Le plafond local ne suit pas celui de la façade. La façade admet jusqu'à
+`MorpheusRemoteHttpServer.DEFAULT_MAX_CONCURRENT_REQUESTS` requêtes par défaut, plus que le nombre de travailleurs : une requête
+déjà admise à distance peut attendre une seconde fois, et recevoir le `429` du serveur local.
+
+## Diagrammes
+
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | `flowchart` (composants, adaptation UML) | Quelles routes passent par la file ? | API HTTP locale et distante ; Gates et preuves | R1, R2, R3 | [ci-dessous](#quelles-routes-passent-par-la-file-) |
+| Séquence | `sequenceDiagram` (UML) | Que devient une requête de trop ? | API HTTP locale et distante | R1, R2 | [ci-dessous](#que-devient-une-requête-de-trop-) |
+| Classes | `classDiagram` (UML) | Comment un travail SQLite est-il nommé ? | API HTTP locale et distante | R1 | [admission du travail de base de données](database-worker-admission.md#comment-un-travail-sqlite-est-il-nommé-) |
+| États | `stateDiagram-v2` (UML) | Quand la place d'un appel revient-elle ? | API HTTP locale et distante | R1 | [admission du travail de base de données](database-worker-admission.md#quand-la-place-dun-appel-revient-elle-) |
+
+Non applicables : activité (la seule décision, une place à temps ou non, est dans la séquence) ; persistance (une requête refusée n'atteint pas la base) ; paquets (tout est dans `com.morpheus.api.local`) ; cas d'utilisation (l'acteur ne choisit rien) ; déploiement (mode serveur d'équipe, [arc42 §7.4](../../architecture/arc42/07-vue-deploiement.md#74-mode-serveur-déquipe)) ; contexte (aucun système externe).
+
+### Quelles routes passent par la file ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2, R3.
+
+```mermaid
+flowchart LR
+    CL(["Client local"])
+    subgraph api["API HTTP locale et distante"]
+        F["MorpheusRemoteHttpServer<br/>plafond de la façade"]
+        G1["Gardes d'origine<br/>et de capacité"]
+        subgraph hors["Hors de la file"]
+            P["health, metrics, version<br/>ANSWERED_WITHOUT_THE_DATABASE"]
+        end
+        subgraph file["Dans la file"]
+            O["DatabaseWorkOffloadingHttpServer"]
+            W["DatabaseCallWorkers<br/>DATABASE_WORKERS places"]
+            R["Toutes les autres routes<br/>readiness comprise"]
+        end
+    end
+    T["LocalHttpServerBootstrapArchitectureTest"]
+    CL --> G1
+    F -->|"requête relayée"| G1
+    G1 --> P
+    G1 --> O
+    O --> W
+    W --> R
+    T -.->|"refuse un second enregistrement direct"| hors
+```
+
+Les deux gardes précèdent la file : une requête sans capacité ne prend jamais de place. La façade entre par la même porte qu'un
+client local et suit la même file, ce que R3 voudrait éviter.
+
+### Que devient une requête de trop ?
+
+Type : sequenceDiagram (UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+sequenceDiagram
+    actor C as Client
+    actor S as Sonde
+    participant O as DatabaseWorkOffloadingHttpServer
+    participant D as DatabaseCallWorkers
+    participant H as Gestionnaire (sur un travailleur)
+    Note over D: toutes les places sont prises
+    C->>O: requête qui peut toucher la base
+    O->>D: runToItsEnd(HandlerOnAWorker)
+    S->>H: GET /api/v1/health, sans passer par la file
+    H-->>S: 200, sur le fil de la requête
+    alt une place se libère avant ADMISSION_WAIT
+        D->>H: handle(exchange)
+        H-->>C: réponse écrite par le gestionnaire
+    else aucune place à temps
+        D-->>O: RefusedCall NO_WORKER_IN_TIME
+        O-->>C: 429 LOCAL_SERVER_BUSY et Retry-After
+    end
+```
+
+Le refus est écrit sur le fil de la requête, puisqu'aucun travailleur n'est libre pour le faire. Il est sûr à rejouer : le
+gestionnaire n'a pas commencé. La sonde `health` est le seul échange de cette vue qui ne dépend pas d'une place.
+
+## Écarts et questions ouvertes
+
+- `[ÉCART]` R2 demande que `readiness` soit admise à part. Elle interroge la base et passe par les travailleurs, comme le dit
+  ADR-0159 : sous saturation elle attend, et peut recevoir `429`. La spec contredit la décision en vigueur.
+- `[ÉCART]` R3 et son scénario « An admitted remote request does not queue twice » ne sont pas tenus : le plafond local est
+  fixe, inférieur au plafond par défaut de la façade, et aucun test ne les compare. La tâche correspondante du changement
+  archivé est marquée non faite. `[QUESTION]` Retirer R3, ou aligner les deux plafonds.
+- `[EXISTANT VÉRIFIÉ]` « A peak does not become contention failures » n'est vérifié par aucun test : le changement archivé n'en
+  donne qu'une mesure. Preuve manquante.
+- `[EXISTANT VÉRIFIÉ]` Les documents OpenAPI du serveur local ne déclarent pas la réponse `429 LOCAL_SERVER_BUSY`.
+- `[EXISTANT VÉRIFIÉ]` Les refus locaux ne sont comptés par aucune métrique, ce que `OPERABILITY.md` dit.
+- `[EXISTANT VÉRIFIÉ]` `LocalAdmissionTest` place ses propres gestionnaires derrière le serveur décoré. Que le serveur réel
+  enregistre ses contextes à travers lui est tenu par les tests d'architecture.
+
+## Traçabilité
+
+| Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
+|---|---|---|---|---|
+| R1 | A burst queues | séquence, 1re alternative | archive `2026-11-05-admit-local-requests-before-they-meet-the-database` | [`LocalAdmissionTest`](../../../morpheus-api/src/test/java/com/morpheus/api/local/LocalAdmissionTest.java)`#aBurstBeyondTheWorkersIsAnsweredInFullAndNeverMoreThanTheWorkersAreInsideAtOnce` |
+| R1 | A request that waited too long is refused by name | séquence, 2e alternative | idem | `LocalAdmissionTest#aRequestThatWaitedItsBoundWithoutAWorkerIsRefusedByNameWithARetryAfter` |
+| R1 | A peak does not become contention failures | composants | idem | **preuve manquante** : mesure consignée dans le changement archivé seulement |
+| R1 | (un gestionnaire qui échoue rend sa place) | tableau ci-dessus | idem | `LocalAdmissionTest#aHandlerThatFailsGivesItsPlaceBack` |
+| R2 | Health under a saturated ceiling | séquence, `health` | idem | [`SchedulerAvailabilityUnderSqliteWaitTest`](../../../morpheus-api/src/test/java/com/morpheus/api/SchedulerAvailabilityUnderSqliteWaitTest.java)`#healthIsAnsweredWhileMoreReadsThanCarriersWaitOnABusyDatabase` ; [`LocalHttpServerBootstrapArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/LocalHttpServerBootstrapArchitectureTest.java)`#localServerKeepsDispatchWhileBootstrapOwnsRuntimeStartup` ; **preuve manquante** pour `readiness` |
+| R3 | An admitted remote request does not queue twice | composants | tâche 2.3, non faite | **preuve manquante** : le code fait l'inverse |
+
+## Sources
+
+- Décision : [ADR-0159](../../architecture/adr/BE-0159-database-work-runs-on-a-bounded-pool-of-platform-threads.md).
+- Page développeur : [`../OPERABILITY.md`](../OPERABILITY.md), section « Une base qui fait attendre ne fait pas taire le
+  serveur ».
+- Changement archivé : `2026-11-05-admit-local-requests-before-they-meet-the-database`.

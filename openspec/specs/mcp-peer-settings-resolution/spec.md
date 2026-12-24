@@ -4,6 +4,8 @@
 Define how the launch settings of an MCP peer are resolved from the environment and the JVM properties, for every peer
 alike, and what refuses an integration that resolves them on its own.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/mcp-peer-settings-resolution.md](../../../docs/developer/specifications/mcp-peer-settings-resolution.md).
+
 ## Requirements
 
 ### Requirement: The launch settings of every MCP peer SHALL be resolved by one implementation
@@ -19,6 +21,7 @@ only the peer's name and the names of its settings.
 
 #### Scenario: A hardening is added once
 
+- **GIVEN** two integrations that contribute only their peer's name and the names of its settings
 - **WHEN** a new validation of the pin or of the launcher is added to the resolution
 - **THEN** it applies to both peers without a change to either integration
 
@@ -48,6 +51,11 @@ the JAR is pinned MUST be unchanged. A configuration problem MUST NOT prevent MO
 - **WHEN** the settings and launcher suites of both integrations run after the change
 - **THEN** they pass without a change to an expected setting name, state or status detail
 
+#### Scenario: A time bound at its maximum
+
+- **WHEN** a peer's time bound is set to the maximum
+- **THEN** the configuration carries no error and that bound is the one retained
+
 ### Requirement: The two peers SHALL be compared on the same inputs
 
 The architecture suite MUST resolve the same table of configurations for every peer and fail when two peers differ in
@@ -56,6 +64,7 @@ valid pinned one, each malformed setting and each bound.
 
 #### Scenario: One peer's settings type alters a result
 
+- **GIVEN** the table of configurations resolved for every peer
 - **WHEN** one integration changes what its settings type exposes for a given input
 - **THEN** the architecture suite fails and names the input and the peer
 

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/release-component-disclosure/spec.md`](../../../openspec/specs/release-component-disclosure/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -40,20 +41,69 @@ ce qui est livré.
   celle du runtime embarqué ; un désaccord est refusé.
 - **Preuve de packaging** : les deux scripts copient `LICENSE`, génèrent les notices, refusent un fichier absent ou vide
   à la racine de l'image, et refusent un module du runtime sans notice légale (`legal/<module>`) ; un message `PASS` est
-  imprimé. L'installeur Windows installe le ZIP portable comme payload.
+  imprimé. `build-installer.ps1` compresse la même image Windows en
+  `morpheus-payload.zip`, que l'installeur pose.
 - **SBOM** : `distribution/build-release.sh` invoque `cyclonedx:makeAggregateBom@m21-aggregate-sbom`, refuse l'absence du
   SBOM (`Release SBOM was not produced`), écrit `morpheus-<version>-sbom.cdx.json` et son `.sha256`, et l'inscrit au
-  manifeste Linux. `release.yml` l'atteste avec l'archive, le téléverse, et son job de publication exige la liste
-  `expected` (message `Missing release asset`) avant `gh release create`.
+  manifeste Linux. Dans `release.yml`, le job `linux-release` le téléverse avec l'archive, le job `attest`
+  l'atteste sans extraire le dépôt, et le job `publish` exige la liste `expected` (message `Missing release asset`) avant
+  `gh release create`.
 - **Qualification** (`scripts/verify-release-provenance.sh` et `.ps1`) : liste d'assets attendus, refus d'un asset en
   trop (`release publishes unexpected assets`) ou manquant, vérification des empreintes, `gh attestation verify` sur
   quatre artefacts, SBOM qui décrit la version du tag, et chaque composant attribué dans une archive présent dans le SBOM.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Déploiement | déploiement (flowchart) | Où se trouvent les attributions dans ce que l'utilisateur reçoit ? | Distribution et CI | R1, R3, R4 | [ci-dessous](#où-se-trouvent-les-attributions-dans-ce-que-lutilisateur-reçoit-) |
+| Activité | activité (flowchart) | D'où viennent les notices et quand le packaging refuse-t-il ? | Distribution et CI | R1, R2, R3 | [ci-dessous](#doù-viennent-les-notices-et-quand-le-packaging-refuse-t-il-) |
+| Activité | activité (flowchart) | Comment les trois listes d'assets et le SBOM se rejoignent-ils ? | Distribution et CI, Gates et preuves | R4, R5 | [ci-dessous](#comment-les-trois-listes-dassets-et-le-sbom-se-rejoignent-ils-) |
+| Activité | activité (flowchart) | Que contrôle la qualification, et où échoue-t-elle ? | Distribution et CI, Gates et preuves | R4, R5 | [ci-dessous](#que-contrôle-la-qualification-et-où-échoue-t-elle-) |
+
+Non applicables : composants (aucun composant du produit, seulement des scripts et un workflow) ; séquence (remplacée par les
+vues d'activité) ; classes (aucun type du produit) ; états (une release publiée n'est jamais réécrite) ; persistance
+(aucune table) ; paquets (aucune frontière de module) ; cas d'utilisation (deux commandes de mainteneur, décrites par les
+activités) ; contexte (GitHub Releases est montré par la chaîne d'assets).
+
+### Où se trouvent les attributions dans ce que l'utilisateur reçoit ?
+
+Type : déploiement · Existant vérifié (`build-portable.*`, `build-installer.ps1`, `build-release.sh`, `release.yml`) · Exigences R1, R3, R4.
+
+```mermaid
+flowchart LR
+    subgraph IMG["Image applicative : racine morpheus"]
+        L["LICENSE"]
+        N["THIRD-PARTY-NOTICES"]
+        RT["runtime embarqué<br/>release, legal par module"]
+    end
+    subgraph REL["Release GitHub"]
+        TGZ["archive linux-x64.tar.gz"]
+        ZIP["archive windows-x64.zip"]
+        EXE["windows-x64-setup.exe"]
+        SB["sbom.cdx.json + sha256"]
+        MAN["manifeste Linux"]
+        ATT["attestations linux-x64 et windows-x64"]
+    end
+    PAY["morpheus-payload.zip"]
+    INS["arborescence installée"]
+    IMG -->|"build-portable.sh"| TGZ
+    IMG -->|"build-portable.ps1"| ZIP
+    IMG -->|"build-installer.ps1"| PAY
+    PAY --> EXE
+    EXE --> INS
+    MAN -->|"liste taille et empreinte"| SB
+    MAN --> TGZ
+    ATT -->|"couvre"| SB
+```
+
+Les trois livrables partent d'une image qui porte déjà les attributions. L'installeur n'embarque pas l'archive ZIP
+publiée : il compresse la même image Windows en `morpheus-payload.zip`. Le SBOM reste à côté des archives ; il est unique
+et inscrit au manifeste Linux seulement.
+
 ### D'où viennent les notices et quand le packaging refuse-t-il ?
 
-Existant vérifié (`write-third-party-notices.py`, `build-portable.*`). Exigences : R1, R2, R3.
+Type : activité · Existant vérifié (`write-third-party-notices.py`, `build-portable.*`) · Exigences R1, R2, R3.
 
 ```mermaid
 flowchart TD
@@ -69,24 +119,59 @@ flowchart TD
     P -- "oui" --> Z["archive Linux, ZIP Windows, payload de l'installeur"]
 ```
 
+La population vient de Maven, jamais d'une liste écrite à la main ; `components.tsv` ne fait que l'attribuer. La
+déclaration est comparée dans les deux sens. Les notices et `legal` sont contrôlés avant l'archivage : un packaging refusé
+ne laisse pas d'archive nouvelle.
+
 ### Comment les trois listes d'assets et le SBOM se rejoignent-ils ?
 
-Existant vérifié (`release.yml`, `verify-release-provenance.*`, `ReleaseQualificationContractTest`). Exigences : R4, R5.
+Type : activité · Existant vérifié (`release.yml`, `verify-release-provenance.*`, `ReleaseQualificationContractTest`) · Exigences R4, R5.
 
 ```mermaid
-flowchart LR
-    B["build-release.sh : SBOM + sha256 + manifeste"] --> A["release.yml : attestation et téléversement"]
-    A --> PJ["job publish : liste expected, Missing release asset"]
-    PJ --> REL["release GitHub"]
-    REL --> Q["verify-release-provenance .sh et .ps1 : listes attendues"]
-    PJ -. "test d'égalité des trois listes" .- Q
+flowchart TD
+    LX["job linux-release : build-release.sh<br/>archive, SBOM, sha256, manifeste"] --> AT["job attest : télécharge et atteste<br/>empreinte différente = échec"]
+    WN["job windows-release : build-release.ps1<br/>ZIP, installeur, sha256, manifeste"] --> AT
+    AT --> G{"job publish : la release existe déjà ?"}
+    G -- "oui" --> X1["refus d'écraser"]
+    G -- "non" --> E{"chaque asset de la liste expected<br/>présent et non vide ?"}
+    E -- "non" --> X2["Missing release asset"]
+    E -- "oui" --> REL["gh release create"]
+    REL --> Q["qualification .sh et .ps1<br/>avec leurs propres listes"]
+    T["ReleaseQualificationContractTest"] -. "égalité des trois listes" .-> E
+    T -. "égalité des trois listes" .-> Q
 ```
+
+Seul le job `attest` obtient un jeton OIDC, et il n'exécute aucun code du dépôt. Le SBOM suit l'archive Linux de bout en
+bout. Le build refuse des listes différentes avant tout tag ; la publication refuse un asset absent.
+
+### Que contrôle la qualification, et où échoue-t-elle ?
+
+Type : activité · Existant vérifié (`verify-release-provenance.sh`, `verify-release-provenance.ps1`) · Exigences R4, R5.
+
+```mermaid
+flowchart TD
+    T["tag vX.Y.Z"] --> A{"commit atteignable depuis main ?"}
+    A -- "oui" --> B{"assets publiés égaux à la liste attendue ?"}
+    B -- "oui" --> C{"empreintes et manifestes concordent ?"}
+    C -- "oui" --> D{"gh attestation verify réussit<br/>archives, installeur, SBOM ?"}
+    D -- "oui" --> E{"SBOM à la version du tag, et chaque<br/>composant attribué y figure ?"}
+    E -- "oui" --> S{"variante"}
+    S -- "Windows" --> W{"signature Authenticode jugée"}
+    W -- "admise" --> P["RELEASE QUALIFICATION PASS"]
+    S -- "Linux" --> I["RELEASE QUALIFICATION INCOMPLETE<br/>signature non vérifiée"]
+    A & B & C & D & E -- "non" --> X["échec nommé"]
+    W -- "refusée" --> X
+```
+
+Les contrôles s'enchaînent et le premier échec arrête la qualification. Un asset en trop échoue comme un asset manquant.
+La variante Linux ne sait pas juger une signature Windows et le dit ; la signature elle-même relève d'une autre
+capacité.
 
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` « The Windows archive and the installed tree hold both files » : aucun test ni validateur ne
   liste les fichiers de l'arborescence installée par l'installeur en mode smoke. La preuve est indirecte (le payload
-  est le ZIP portable, dont le packaging prouve la présence). Preuve manquante pour l'arborescence installée.
+  est compressé depuis l'image dont le packaging prouve le contenu). Preuve manquante pour l'arborescence installée.
 - `[EXISTANT VÉRIFIÉ]` « The Linux archive holds both files... `LICENSE` identical to the repository's » : le packaging
   copie `LICENSE` mais ne prouve que sa présence non vide, pas l'identité octet pour octet.
 - `[EXISTANT VÉRIFIÉ]` « A component that is not shipped is not attributed » : le test Python vérifie l'exclusion des
@@ -121,12 +206,12 @@ flowchart LR
 | R3 | A stripped runtime is refused | idem | idem | même test (`the embedded runtime carries no legal notice for`) ; rupture manuelle consignée dans les tâches de l'archive, variante `.sh` non rompue |
 | R3 | The notices name the JDK that was used | idem | idem | `test_write_third_party_notices.py#test_a_runtime_that_is_not_the_one_of_the_jdk_given_is_refused` ; égalité avec le `release` du runtime : par le générateur |
 | R4 | The SBOM is among the published assets | second organigramme | idem | `ReleaseQualificationContractTest#theReleaseWorkflowAndBothQualificationScriptsExpectTheSameAssets` ; `#everyDistributionCarriesItsAttributionsAndTheReleaseBuildWritesTheInventory` |
-| R4 | The SBOM describes the tagged commit | idem | idem | `ReleaseQualificationContractTest#bothVariantsPerformTheSameVerifications` (texte : `published SBOM describes version`, `attributes components the published SBOM does not list`) |
-| R4 | The SBOM's provenance verifies publicly | idem | idem | `bothVariantsPerformTheSameVerifications` (`expected four attested artifacts`) ; exécution réelle : preuve manquante avant une release |
-| R4 | A release without the SBOM does not publish | idem | idem | liste `expected` de `release.yml` couverte par le test d'égalité ; chaîne `Missing release asset` : preuve manquante |
-| R5 | The three lists agree | idem | idem | `theReleaseWorkflowAndBothQualificationScriptsExpectTheSameAssets` |
+| R4 | The SBOM describes the tagged commit | activité de la qualification | idem | `ReleaseQualificationContractTest#bothVariantsPerformTheSameVerifications` (texte : `published SBOM describes version`, `attributes components the published SBOM does not list`) |
+| R4 | The SBOM's provenance verifies publicly | activité de la qualification | idem | `bothVariantsPerformTheSameVerifications` (`expected four attested artifacts`) ; exécution réelle : preuve manquante avant une release |
+| R4 | A release without the SBOM does not publish | second organigramme | idem | liste `expected` de `release.yml` couverte par le test d'égalité ; chaîne `Missing release asset` : preuve manquante |
+| R5 | The three lists agree | second organigramme | idem | `theReleaseWorkflowAndBothQualificationScriptsExpectTheSameAssets` |
 | R5 | An asset added to one list only fails the build | idem | idem | même test (message : fichier, assets manquants et en trop) |
-| R5 | The qualification still refuses anything else | idem | idem | `bothVariantsPerformTheSameVerifications` (`release publishes unexpected assets`) |
+| R5 | The qualification still refuses anything else | activité de la qualification | idem | `bothVariantsPerformTheSameVerifications` (`release publishes unexpected assets`) |
 
 ## Sources
 

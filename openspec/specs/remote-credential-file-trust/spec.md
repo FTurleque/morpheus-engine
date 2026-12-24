@@ -31,6 +31,11 @@ Before reading the remote identity file, at start and at every reload, the serve
 - **WHEN** the remote server starts
 - **THEN** the start is refused by name
 
+#### Scenario: An identity path that is a symbolic link
+- **GIVEN** an identity path that is a symbolic link to a readable file
+- **WHEN** the remote server reads its identity file
+- **THEN** the read is refused by name and no identity is authenticated
+
 ### Requirement: The TLS keystore is read only when no other account can write it
 Before reading the TLS keystore, the remote server MUST apply the same verification as for the identity file, and MUST refuse to start by name when another principal can write the keystore, without reading it.
 

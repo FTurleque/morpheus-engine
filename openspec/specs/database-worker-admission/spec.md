@@ -4,6 +4,8 @@
 Define how the HTTP adapter admits database work onto its bounded workers, how long a caller waits, and how it is
 refused, for the local server and for the backup the remote facade serves (ADR-0159).
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/database-worker-admission.md](../../../docs/developer/specifications/database-worker-admission.md).
+
 ## Requirements
 
 ### Requirement: Database work SHALL wait for a worker only within a bounded admission
@@ -14,8 +16,15 @@ runs: `429 LOCAL_SERVER_BUSY` on the local server, `429 DATABASE_WORKERS_BUSY` o
 
 #### Scenario: Every worker stays taken
 
+- **GIVEN** a remote facade whose database workers are all running a call
 - **WHEN** every worker is held beyond the admission wait and another backup is requested on the remote facade
 - **THEN** it is answered `429 DATABASE_WORKERS_BUSY` and its work never reaches a worker
+
+#### Scenario: A local request without a worker is refused by name
+
+- **GIVEN** a local server whose workers are all held beyond the admission wait
+- **WHEN** another request that needs the database arrives
+- **THEN** it is answered `429 LOCAL_SERVER_BUSY` and its handler never runs
 
 ### Requirement: The remote backup SHALL run on a worker after authorization and within its own deadline
 
@@ -25,12 +34,14 @@ answered `504 BACKUP_TIMEOUT`, its outcome unknown, and its worker MUST keep its
 
 #### Scenario: A backup outlives its deadline
 
+- **GIVEN** an authorized backup that a database worker is running
 - **WHEN** a remote backup is still running at its deadline
 - **THEN** the caller receives `504 BACKUP_TIMEOUT`, and the next database call waits for that worker until the backup
   has returned
 
 #### Scenario: The server keeps answering while backups wait on the database
 
+- **GIVEN** a writer that holds the database exclusively
 - **WHEN** twenty backups wait on a busy database
 - **THEN** a status probe of the remote facade is still answered
 
@@ -44,3 +55,9 @@ platform threads.
 
 - **WHEN** the remote facade calls the backup directly instead of handing it to a worker
 - **THEN** the architecture suite fails and names the calling method
+
+#### Scenario: A second pool of platform threads is refused
+
+- **GIVEN** a class of the HTTP adapter, other than the workers, that builds a pool of platform threads
+- **WHEN** the architecture suite runs
+- **THEN** it fails and names that class

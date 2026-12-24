@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/validator-self-test/spec.md`](../../../openspec/specs/validator-self-test/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -62,9 +63,18 @@ la jambe Linux et `python -B -m unittest discover -s scripts/tests -v` sur la ja
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Test de verdict | activité (`flowchart`, adaptation UML) | Que prouve un test de verdict ? | Gates et preuves | R1, R2 | ci-dessous |
+| Inventaire | activité (`flowchart`, adaptation UML) | Comment un script de `scripts/` est-il classé par l'inventaire ? | Gates et preuves ; Distribution et CI | R5 | ci-dessous |
+| Répartiteur | activité (`flowchart`, adaptation UML) | Comment le répartiteur traite-t-il une cible ? | Gates et preuves | R3 | ci-dessous |
+| Outil manquant | activité (`flowchart`, adaptation UML) | Que devient un cas dont l'outil manque ? | Gates et preuves ; Distribution et CI | R4 | ci-dessous |
+
+Non applicables : séquence (chaque script est un processus lancé une fois) ; composants et paquets (les scripts et leurs tests sont nommés dans les vues d'activité) ; classes (aides Python sans modèle) ; états (aucun cycle de vie) ; persistance (aucune table) ; déploiement (les deux jambes de CI, citées sous « Outil manquant ») ; cas d'utilisation et contexte (un mainteneur ou un workflow lance un script).
+
 ### Que prouve un test de verdict ?
 
-Existant vérifié, lu dans `VerdictContract.refused`. Organigramme. Exigences R1, R2.
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `VerdictContract.refused` · Exigences R1, R2.
 
 ```mermaid
 flowchart LR
@@ -85,9 +95,12 @@ flowchart LR
     M --> A5
 ```
 
+Le vrai validateur s'exécute ; seul le build est remplacé. Un refus d'entrée se prouve par un journal vide du substitut :
+aucune commande de build n'a été reçue.
+
 ### Comment un script de `scripts/` est-il classé par l'inventaire ?
 
-Existant vérifié (`ScriptInventoryTest`). Organigramme. Exigence R5.
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `ScriptInventoryTest` · Exigence R5.
 
 ```mermaid
 flowchart TD
@@ -115,6 +128,64 @@ flowchart TD
 Une page de documentation n'est jamais un lanceur ; elle sert seulement à exiger qu'un point d'entrée lancé à la main soit
 documenté. Une entrée d'excuse devenue inutile (script lancé, testé ou disparu) fait échouer le test.
 
+### Comment le répartiteur traite-t-il une cible ?
+
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `scripts/validate.ps1` · Exigence R3.
+
+```mermaid
+flowchart TD
+    A["scripts/validate.ps1, arguments reçus"]
+    N{"une cible donnée ?"}
+    L{"cible list ?"}
+    F{"forme c, d, m ou r<br/>suivie d'un nombre ?"}
+    P{"validate-cible.ps1 existe ?"}
+    R["lancer le validateur<br/>avec les arguments restants"]
+    V{"validateur en échec ?"}
+    X["refus qui liste les cibles disponibles,<br/>aucun validateur lancé"]
+    O["liste des cibles, code 0"]
+    K["code non nul"]
+    OK["code 0"]
+    A --> N
+    N -- "non" --> X
+    N -- "oui" --> L
+    L -- "oui" --> O
+    L -- "non" --> F
+    F -- "non" --> X
+    F -- "oui" --> P
+    P -- "non" --> X
+    P -- "oui" --> R --> V
+    V -- "oui" --> K
+    V -- "non" --> OK
+```
+
+La forme est jugée avant qu'un chemin soit construit : une cible comme `..\validate-m1` n'atteint jamais le système de
+fichiers. Les arguments restants passent au validateur comme paramètres nommés, et son échec devient celui du répartiteur.
+
+### Que devient un cas dont l'outil manque ?
+
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `scripts/tests/validator_harness.py` · Exigence R4.
+
+```mermaid
+flowchart TD
+    C["cas d'un script .ps1 ou .sh"]
+    W{"cas PowerShell<br/>hors de Windows ?"}
+    T{"outil trouvé ?"}
+    I{"CI ou GITHUB_ACTIONS défini ?"}
+    S["cas sauté"]
+    X["AssertionError : la CI échoue"]
+    OK["cas joué"]
+    C --> W
+    W -- "oui" --> S
+    W -- "non" --> T
+    T -- "oui" --> OK
+    T -- "non" --> I
+    I -- "oui" --> X
+    I -- "non" --> S
+```
+
+En CI, un outil absent est un échec : la jambe ne passe pas en ne jouant rien. Les cas PowerShell sautent hors de Windows,
+même en CI, parce que la jambe Windows les joue.
+
 ## Écarts et questions ouvertes
 
 1. **Excuse par script ou par partie.** `[EXISTANT VÉRIFIÉ]` R1 dit que **tout** validateur « not excused by name » voit
@@ -134,6 +205,10 @@ documenté. Une entrée d'excuse devenue inutile (script lancé, testé ou dispa
    [`GateReachabilityArchitectureTest#theScriptTestsRunOnEachLegOfTheContinuousIntegrationWorkflow`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/GateReachabilityArchitectureTest.java).
    Elle n'est pas dans la spec `gate-reachability`.
 
+6. **PowerShell saute hors de Windows, même en CI.** `[ÉCART]` La spec dit qu'un outil manquant est un échec en CI et cite
+   `powershell`. `require_powershell` saute sur la jambe Linux sans regarder `CI` ; les cas `.ps1` ne sont donc joués que
+   par la jambe Windows. L'intention est tenue tant que cette jambe existe, ce que tient la règle citée à l'Écart 5.
+
 ## Traçabilité
 
 Tous les scénarios sont nommés. Archive : `2026-10-21-test-the-validators-that-give-a-verdict`. Les méthodes Python citées
@@ -141,7 +216,7 @@ sont définies une fois et jouées par classes générées pour chaque cible et 
 
 | Exigence | Scénario | Conception ou diagramme | Preuve |
 |---|---|---|---|
-| R1 | A tracked change in the tree is refused | organigramme 1 | [`test_validator_verdicts.py`](../../../scripts/tests/test_validator_verdicts.py)`#test_a_tracked_change_is_refused_before_the_build` |
+| R1 | A tracked change in the tree is refused | activité « Test de verdict » | [`test_validator_verdicts.py`](../../../scripts/tests/test_validator_verdicts.py)`#test_a_tracked_change_is_refused_before_the_build` |
 | R1 | A missing supply-chain file is refused | idem | `#test_a_missing_sbom_is_refused_by_name` |
 | R1 | A failing Surefire report is refused | idem | `#test_a_surefire_report_with_a_failure_is_refused`, `#test_a_surefire_report_with_an_error_is_refused` |
 | R1 | A count below the living minimum is refused with the key | idem | `#test_a_test_count_below_the_minimum_is_refused_with_both_counts` ; la clé nommée : `#test_a_missing_minimum_is_refused_by_its_key_before_the_build` |
@@ -149,15 +224,16 @@ sont définies une fois et jouées par classes générées pour chaque cible et 
 | R1 | A complete fabricated checkout passes | idem | `#test_a_complete_checkout_passes_and_the_summary_names_the_commit_it_validated` |
 | R1 | The build the validator asked for is the one expected | idem | `#test_the_build_the_validator_asks_for_is_one_clean_verify_and_it_comes_first` |
 | R1 | A validator that stops refusing is noticed | idem | preuve indirecte (Écart 2) |
-| R2 | The PowerShell ratchet reader refuses what the shell reader refuses | sans diagramme | [`test_read_quality_ratchet.py`](../../../scripts/tests/test_read_quality_ratchet.py)`#test_every_shared_case` (`ShellReaderTest` et `PowerShellReaderTest`) ; garde de preuve de couverture agrégée : [`test_require_aggregate_coverage_evidence.py`](../../../scripts/tests/test_require_aggregate_coverage_evidence.py)`#test_every_shared_case` |
+| R2 | The PowerShell ratchet reader refuses what the shell reader refuses | activité « Test de verdict » | [`test_read_quality_ratchet.py`](../../../scripts/tests/test_read_quality_ratchet.py)`#test_every_shared_case` (`ShellReaderTest` et `PowerShellReaderTest`) ; garde de preuve de couverture agrégée : [`test_require_aggregate_coverage_evidence.py`](../../../scripts/tests/test_require_aggregate_coverage_evidence.py)`#test_every_shared_case` |
 | R2 | A case added for one implementation runs against the other | idem | par construction de `SharedReaderCases` (Écart 4) |
-| R3 | An unknown target is refused with the list | sans diagramme | [`test_validate_dispatcher.py`](../../../scripts/tests/test_validate_dispatcher.py)`#test_a_target_without_a_validator_is_refused_with_the_available_ones`, `#test_no_target_is_refused_with_the_available_ones`, `#test_a_malformed_target_is_refused_before_any_path_is_built_from_it` |
+| R3 | An unknown target is refused with the list | activité « Répartiteur » | [`test_validate_dispatcher.py`](../../../scripts/tests/test_validate_dispatcher.py)`#test_a_target_without_a_validator_is_refused_with_the_available_ones`, `#test_no_target_is_refused_with_the_available_ones` |
 | R3 | A failing validator fails the dispatcher | idem | `#test_a_validator_that_exits_non_zero_fails_the_dispatcher`, `#test_a_validator_that_throws_fails_the_dispatcher` ; liste exacte : `#test_list_prints_exactly_the_targets_that_have_a_validator` ; transmission : `#test_the_remaining_arguments_reach_the_validator_as_named_parameters` |
-| R4 | The Windows leg runs the PowerShell cases | sans diagramme | [`ci.yml`](../../../.github/workflows/ci.yml) (pas `python -B -m unittest discover -s scripts/tests`, jambe Windows) ; `validator_harness.require_powershell` |
+| R3 | A malformed target is refused before any path is built from it | idem | `#test_a_malformed_target_is_refused_before_any_path_is_built_from_it` |
+| R4 | The Windows leg runs the PowerShell cases | activité « Outil manquant » | [`ci.yml`](../../../.github/workflows/ci.yml) (pas `python -B -m unittest discover -s scripts/tests`, jambe Windows) ; `validator_harness.require_powershell` |
 | R4 | A missing tool is a failure in CI | idem | [`validator_harness.py`](../../../scripts/tests/validator_harness.py) (`require_tool`) ; **preuve manquante** : aucun test ne joue la branche (Écart 3) |
 | R4 | A developer without the tool is not blocked | idem | idem ; **preuve manquante** |
 | R4 | A leg that stops running the tests is refused | idem | [`GateReachabilityArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/GateReachabilityArchitectureTest.java)`#theScriptTestsRunOnEachLegOfTheContinuousIntegrationWorkflow` |
-| R5 | A new script without a test is refused | organigramme 2 | `test_script_inventory.py#test_every_script_is_run_by_a_test_or_excused_with_its_reason` |
+| R5 | A new script without a test is refused | activité « Inventaire » | `test_script_inventory.py#test_every_script_is_run_by_a_test_or_excused_with_its_reason` |
 | R5 | A script that nothing launches is refused | idem | `#test_every_script_is_launched_by_something_or_named_with_the_reason_it_is_kept` |
 | R5 | A page is not a launch | idem | même test (les racines sont les workflows et les scripts lancés, jamais une page) |
 | R5 | A mention in a comment is not a launch | idem | même test (`executable_text` retire les commentaires) |

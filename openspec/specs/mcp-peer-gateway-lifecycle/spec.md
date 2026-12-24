@@ -29,6 +29,18 @@ et la suppression de la copie vérifiée du JAR DOIVENT (MUST) être implément�
   d'exception
 - **AND** le client est fermé et la copie vérifiée du JAR est supprimée
 
+#### Scenario: Une réponse au-delà de la borne
+
+- **GIVEN** un pair dont la réponse dépasse la borne de sa passerelle, en caractères ou en octets UTF-8
+- **WHEN** le socle lit cette réponse
+- **THEN** il échoue avec `<PAIR> MCP response exceeds <borne> bytes: <outil>`, dans le type d'exception de la passerelle
+
+#### Scenario: Une réponse sans contenu texte unique
+
+- **GIVEN** un pair dont l'outil rend plus d'un contenu
+- **WHEN** la passerelle l'appelle
+- **THEN** elle échoue avec `<PAIR> MCP response must contain exactly one TextContent item`, dans son type d'exception
+
 ### Requirement: Le socle du cycle de vie ne connaît aucun type MORPHEUS
 
 Le socle NE DOIT PAS (MUST NOT) dépendre d'un autre paquet MORPHEUS que `com.morpheus.transport.mcp` : la passerelle

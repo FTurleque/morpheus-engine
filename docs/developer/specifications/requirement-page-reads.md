@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/requirement-page-reads/spec.md`](../../../openspec/specs/requirement-page-reads/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -71,9 +72,21 @@ total, et de façon identique sur les deux stores livrés.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Qui coupe la page, et où la population entière est-elle encore lue ? | Requêtes et analyse ; Ingestion et publication ; Socle applicatif ; Persistance | R1, R4, R6 | [ci-dessous](#qui-coupe-la-page-et-où-la-population-entière-est-elle-encore-lue-) |
+| Séquence | sequenceDiagram | Que fait un appel de page sur le store SQLite ? | Requêtes et analyse ; Persistance | R2, R3, R5, R9 | [ci-dessous](#que-fait-un-appel-de-page-sur-le-store-sqlite-) |
+| Séquence | sequenceDiagram | Où une recherche refusée s'arrête-t-elle ? | Requêtes et analyse ; Persistance ; transports | R5, R8 | [ci-dessous](#où-une-recherche-refusée-sarrête-t-elle-) |
+| Classes | classDiagram | Quels types portent la page, le critère et l'ordre ? | Socle applicatif ; Requêtes et analyse ; Persistance | R1, R2, R3, R5, R8 | [ci-dessous](#quels-types-portent-la-page-le-critère-et-lordre-) |
+| Persistance | erDiagram | Quelles colonnes et quels index servent une page ? | Persistance | R3, R7 | [ci-dessous](#quelles-colonnes-et-quels-index-servent-une-page-) |
+
+Non applicables : activité (le gate R6 est une liste exacte, décrite plus haut) ; états (une lecture ne change aucun état) ; paquets
+(aucune frontière touchée) ; cas d'utilisation (un seul besoin) ; déploiement et contexte (aucun nœud ni système externe).
+
 ### Qui coupe la page, et où la population entière est-elle encore lue ?
 
-Existant, vérifié par les appels de `VersionedRequirementStore`. Exigences R1, R4, R6.
+Type : flowchart (composants, adaptation UML) · Existant vérifié par les appels de `VersionedRequirementStore` · Exigences
+R1, R4, R6.
 
 ```mermaid
 flowchart LR
@@ -84,39 +97,159 @@ flowchart LR
         MC["get_current_specification"]
         WH["cinq lecteurs de toute la population<br/>comparaison, complétude, qualité"]
     end
-    subgraph port["VersionedRequirementStore"]
-        P["pageCurrentRequirementVersions"]
-        C["countCurrentRequirementVersions"]
-        L["listCurrentRequirementVersions (non borné)"]
+    subgraph port["port VersionedRequirementStore"]
+        P{{"pageCurrentRequirementVersions"}}
+        C{{"countCurrentRequirementVersions"}}
+        L{{"listCurrentRequirementVersions (non borné)"}}
     end
     RQ --> P
     SC --> P
     HQ --> P
     MC --> C
     WH --> L
-    P --> M["MemorySpecificationKnowledgeStore"]
-    P --> Q["SqliteVersionedRequirementStore"]
+    M["MemorySpecificationKnowledgeStore"] -->|"implémente"| port
+    Q["SqliteVersionedRequirementStore"] -->|"implémente"| port
 ```
 
 ### Que fait un appel de page sur le store SQLite ?
 
-Existant. Exigences R2, R3, R5.
+Type : sequenceDiagram · Existant vérifié · Exigences R2, R3, R5, R9.
 
 ```mermaid
 sequenceDiagram
-    participant S as "service"
-    participant D as "SqliteVersionedRequirementStore"
-    participant F as "morpheus_requirement_matches"
-    participant B as "base SQLite"
-    S->>D: "pageCurrentRequirementVersions(snapshot, criteria, order, offset, limit)"
-    D->>D: "valider offset et limit (refus nommés)"
-    D->>B: "enregistrer la fonction sur la connexion"
-    D->>B: "un énoncé : total + page, ORDER BY clé nommée puis identité"
-    B->>F: "une fois par exigence CURRENT, tous les termes en un paramètre"
-    F-->>B: "1 si le corpus normalisé tient chaque terme"
-    B-->>D: "lignes de la page et total du même état"
-    D-->>S: "RequirementPage(items, totalMatches)"
+    participant S as Service
+    participant D as SqliteVersionedRequirementStore
+    participant F as morpheus_requirement_matches
+    participant B as Base SQLite
+    S->>D: pageCurrentRequirementVersions(snapshot, criteria, order, offset, limit)
+    alt décalage négatif ou limite nulle
+        D-->>S: IllegalArgumentException « requirement page offset / limit … »
+    else bornes valides
+        D->>B: enregistrer la fonction sur la connexion
+        D->>B: un énoncé (total et page, ORDER BY clé nommée puis identité de version)
+        opt la recherche a des termes
+            B->>F: une fois par exigence CURRENT, tous les termes en un paramètre
+            F-->>B: 1 si le corpus normalisé tient chaque terme
+        end
+        B-->>D: lignes de la page et total du même état
+        D-->>S: RequirementPage(items, totalMatches)
+    end
 ```
+
+Le total et la page viennent d'un seul énoncé : ils décrivent le même état. Une recherche sans terme est servie sans appel
+de fonction.
+
+### Où une recherche refusée s'arrête-t-elle ?
+
+Type : sequenceDiagram · Existant vérifié · Exigences R5, R8.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant T as Transport
+    participant K as RequirementSearchQuery
+    participant S as RequirementQueryService
+    participant St as VersionedRequirementStore
+    C->>T: recherche (texte, offset, limit)
+    opt HTTP et MCP
+        T->>T: ouvrir le runtime, et lire le projet en HTTP
+    end
+    T->>K: normaliser et compter les termes distincts
+    alt plus de MAX_TERMS termes
+        K-->>T: refus « a requirement search accepts at most … distinct terms »
+        T-->>C: 400 en HTTP, usage en CLI, erreur d'outil en MCP
+    else nombre admis
+        T->>S: findActive ou findSnapshot
+        alt snapshot nommé, ni ACTIVE ni RETIRED
+            S-->>T: refus qui nomme le snapshot et son état
+        else snapshot publié
+            S->>St: pageCurrentRequirementVersions
+            St-->>S: RequirementPage
+            S-->>T: RequirementSearchPage
+            T-->>C: page et total
+        end
+    end
+```
+
+La borne de termes vit dans le constructeur du record : aucune exigence n'est lue quand elle est dépassée. La CLI la contrôle
+avant d'ouvrir la base ; HTTP et MCP ont déjà ouvert leur runtime (voir les écarts).
+
+### Quels types portent la page, le critère et l'ordre ?
+
+Type : classDiagram · Existant vérifié · Exigences R1, R2, R3, R5, R8.
+
+```mermaid
+classDiagram
+    class VersionedRequirementStore {
+        <<interface>>
+        +pageCurrentRequirementVersions(...) RequirementPage
+        +countCurrentRequirementVersions(snapshotId) int
+        +listCurrentRequirementVersions(snapshotId) List
+        +requireValidPage(offset, limit)$
+    }
+    class RequirementPage {
+        <<record>>
+        +List~RequirementVersionRecord~ items
+        +int totalMatches
+        +hasMoreAfter(offset) boolean
+    }
+    class RequirementPageCriteria {
+        <<record>>
+        +Optional~SpecificationId~ specificationId
+        +terms
+        +matches(requirement) boolean
+        +corpusHoldsEveryTerm(...)$ boolean
+    }
+    class RequirementPageOrder {
+        <<enumeration>>
+        REQUIREMENT_ID
+        ENTITY_IDENTITY
+    }
+    class RequirementSearchQuery {
+        <<record>>
+        +String text
+        +int MAX_TERMS$
+        +terms()
+    }
+    class RequirementQueryService
+    class MemorySpecificationKnowledgeStore
+    class SqliteVersionedRequirementStore
+    VersionedRequirementStore <|.. MemorySpecificationKnowledgeStore
+    VersionedRequirementStore <|.. SqliteVersionedRequirementStore
+    VersionedRequirementStore ..> RequirementPage
+    VersionedRequirementStore ..> RequirementPageCriteria
+    VersionedRequirementStore ..> RequirementPageOrder
+    RequirementQueryService --> VersionedRequirementStore
+    RequirementQueryService ..> RequirementSearchQuery
+```
+
+`RequirementPage` refuse un total inférieur au nombre d'éléments. `RequirementPageCriteria` définit une seule fois ce qu'est
+une correspondance ; la fonction SQLite l'appelle. Chaque ordre se départage par l'identité de version, donc aucun n'est
+partiel.
+
+### Quelles colonnes et quels index servent une page ?
+
+Type : erDiagram · Existant vérifié (migrations V004, V024) · Exigences R3, R7.
+
+```mermaid
+erDiagram
+    knowledge_snapshots ||--o{ requirement_versions : "snapshot_id, par la version de spécification"
+    requirement_versions {
+        TEXT entity_version_id PK
+        TEXT snapshot_id FK
+        TEXT entity_identity_id
+        TEXT requirement_id
+        TEXT specification_id
+        TEXT temporal_state "seul CURRENT est paginé"
+        TEXT requirement_order_key "virtuelle, ordre REQUIREMENT_ID"
+        TEXT identity_order_key "virtuelle, ordre ENTITY_IDENTITY"
+        TEXT version_order_key "virtuelle, départage"
+    }
+```
+
+`idx_requirement_versions_current_by_requirement` et `idx_requirement_versions_current_by_identity` sont partiels sur
+`temporal_state = 'CURRENT'` : une page suit l'index de son ordre et ne trie rien. Les clés virtuelles reproduisent l'ordre
+signé de `UUID.compareTo`.
 
 ## Écarts et questions ouvertes
 
@@ -136,6 +269,13 @@ sequenceDiagram
   le nombre de lignes lues.
 - Le gate de performance n'est pas exécuté par `clean verify` : sa classe ne correspond à aucun motif Surefire (voie nocturne
   décrite dans `.claude/rules/testing.md`). Il mesure sur le store SQLite.
+- `[EXISTANT VÉRIFIÉ]` **Le refus HTTP de la borne de termes suit une lecture.** Le scénario R8 « A search beyond the bound
+  over HTTP » exige qu'aucune lecture de base ne soit faite. `MorpheusRequirementQueryApiService.requirements` ouvre un
+  `ApiRuntime` et appelle `requireProject` avant de construire `RequirementSearchQuery` : le projet est lu avant le refus, et
+  un projet inconnu l'emporte sur la borne. Aucune exigence n'est lue. Le test HTTP vérifie le code et le message, pas
+  l'absence de lecture.
+- `[EXISTANT VÉRIFIÉ]` L'outil MCP `find_requirements` construit aussi la recherche après l'ouverture de son runtime ; seule la
+  CLI la construit avant d'ouvrir la base.
 
 ## Traçabilité
 
@@ -144,29 +284,29 @@ Archive : `2026-10-30-page-requirement-reads-in-the-store`. Tests d'architecture
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | A search page is not built from the whole snapshot | schéma 1 | tâches 3.1 à 3.4 | `RequirementPageReadsCharacterisationTest#theSearchPagesPartitionTheMatchesInRequirementIdentityOrder` (pages) ; **preuve manquante** sur le nombre de lignes remises |
-| R1 | The requirements of one published version are paged by the application | schéma 1 | tâche 3.4 | [`RequirementPageReadsCharacterisationTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/RequirementPageReadsCharacterisationTest.java)`#theRequirementsOfOnePublishedVersionArePagedInEntityIdentityOrder` ; [`MorpheusHistoryApiServiceContractTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusHistoryApiServiceContractTest.java)`#preservesPublishedLineagePaginationComparisonAndProjectIsolation` |
-| R1 | A count is asked as a count | schéma 1 | tâche 3.4 | [`CatalogueToolsAnswerTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/CatalogueToolsAnswerTest.java)`#aBoundedSliceOfSpecificationsIsReturnedForAnOffsetAndALimit` (valeur de `requirementCount`) ; [`RequirementPagePortTest`](../../../morpheus-application/src/test/java/com/morpheus/application/store/RequirementPagePortTest.java)`#theDefaultPageKeepsTheCurrentVersionsOfTheSnapshotThatMatchInTheDeclaredOrder` |
-| R2 | An accented upper-case term | schéma 2 | tâche 3.7 (a) | `RequirementPageReadsCharacterisationTest#theLexicalSearchFoldsEveryLetterTheApplicationFoldsAndOnlyThose` ; [`SqliteRequirementPageTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteRequirementPageTest.java)`#theMatchFunctionDecidesWithTheApplicationsCorpusAndItsDefinitionOfAMatch` |
-| R2 | A percent sign is a percent sign | schéma 2 | — | `RequirementPageReadsCharacterisationTest#aSqlWildcardOrABackslashMatchesOnlyItself` |
-| R2 | An offset beyond the total | schéma 2 | — | `RequirementPageReadsCharacterisationTest#theRequirementsOfOnePublishedVersionArePagedInEntityIdentityOrder` (offset 9 sur 9) et `#theRequirementsOfOneSpecificationArePagedWithTheChangesThatAffectAnyOfThem` (offset 5 sur 5) |
+| R1 | A search page is not built from the whole snapshot | composants, classes | tâches 3.1 à 3.4 | `RequirementPageReadsCharacterisationTest#theSearchPagesPartitionTheMatchesInRequirementIdentityOrder` (pages) ; **preuve manquante** sur le nombre de lignes remises |
+| R1 | The requirements of one published version are paged by the application | composants | tâche 3.4 | [`RequirementPageReadsCharacterisationTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/RequirementPageReadsCharacterisationTest.java)`#theRequirementsOfOnePublishedVersionArePagedInEntityIdentityOrder` ; [`MorpheusHistoryApiServiceContractTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusHistoryApiServiceContractTest.java)`#preservesPublishedLineagePaginationComparisonAndProjectIsolation` |
+| R1 | A count is asked as a count | composants, classes | tâche 3.4 | [`CatalogueToolsAnswerTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/CatalogueToolsAnswerTest.java)`#aBoundedSliceOfSpecificationsIsReturnedForAnOffsetAndALimit` (valeur de `requirementCount`) ; [`RequirementPagePortTest`](../../../morpheus-application/src/test/java/com/morpheus/application/store/RequirementPagePortTest.java)`#theDefaultPageKeepsTheCurrentVersionsOfTheSnapshotThatMatchInTheDeclaredOrder` |
+| R2 | An accented upper-case term | séquence de page | tâche 3.7 (a) | `RequirementPageReadsCharacterisationTest#theLexicalSearchFoldsEveryLetterTheApplicationFoldsAndOnlyThose` ; [`SqliteRequirementPageTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteRequirementPageTest.java)`#theMatchFunctionDecidesWithTheApplicationsCorpusAndItsDefinitionOfAMatch` |
+| R2 | A percent sign is a percent sign | séquence de page | — | `RequirementPageReadsCharacterisationTest#aSqlWildcardOrABackslashMatchesOnlyItself` |
+| R2 | An offset beyond the total | séquence de page | — | `RequirementPageReadsCharacterisationTest#theRequirementsOfOnePublishedVersionArePagedInEntityIdentityOrder` (offset 9 sur 9) et `#theRequirementsOfOneSpecificationArePagedWithTheChangesThatAffectAnyOfThem` (offset 5 sur 5) |
 | R2 | (exigence : « every term MUST be found ») | — | — | `RequirementPageReadsCharacterisationTest#everyTermMustBeFoundAndATermNeverSpansTwoFields` |
 | R2 | The public contract is untouched | — | tâche 4.2 | [`PublicHttpRouteConvergenceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/api/PublicHttpRouteConvergenceTest.java), [`PublicSurfaceManifestCoversEveryServedToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/PublicSurfaceManifestCoversEveryServedToolTest.java) (aucun diff du manifeste ni de l'OpenAPI) |
-| R3 | The pages of a read partition its matches | schéma 2 | tâche 2.3 | [`RequirementPagePersistenceParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/RequirementPagePersistenceParityTest.java)`#everyPageOfEveryReadIsTheSameOnBothStores` ; `RequirementPagePortTest#eachOrderComparesIdentitiesOnTheirSignedHalvesLikeTheDomain` |
-| R3 | The store's order is the application's order | schéma 2 | tâche 3.3 | `RequirementPagePersistenceParityTest#theFixtureHoldsWhatTellsTheOrdersApart` ; `SqliteRequirementPageTest#theStoreMatchesWithTheApplicationsFoldingAndOrdersIdentitiesLikeTheDomain` |
-| R4 | Parity over the difficult fixture | schéma 2 | tâche 2.3 | `RequirementPagePersistenceParityTest#everyPageOfEveryReadIsTheSameOnBothStores` ; [`MemoryRequirementPageTest`](../../../morpheus-store-memory/src/test/java/com/morpheus/store/memory/MemoryRequirementPageTest.java)`#theStorePagesTheCurrentVersionsThatMatchInTheDeclaredOrder` |
-| R4 | A shipped store without its own paged read is refused | schéma 1 | tâche 3.5 | [`ShippedRequirementStoresPageThemselvesArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ShippedRequirementStoresPageThemselvesArchitectureTest.java)`#everyShippedRequirementStoreDeclaresThePageAndTheCountItself`, `#theListOfShippedStoresIsEveryProductionImplementationOfThePort` |
-| R5 | The total agrees with the pages | schéma 2 | tâche 3.3 | `RequirementPagePersistenceParityTest` (total constant sur toutes les pages, concaténation = ensemble) ; `RequirementPagePortTest#aPageCountsAtLeastItsItemsAndSaysWhetherMoreFollow` |
-| R5 | A snapshot that is not published | — | — | `RequirementPageReadsCharacterisationTest#theSearchOfASnapshotThatIsNotPublishedKeepsItsNamedRefusal` |
-| R6 | A new unbounded reader is refused | schéma 1 | tâche 2.2 | [`CurrentRequirementReaderArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CurrentRequirementReaderArchitectureTest.java)`#onlyTheNamedReadersLoadEveryCurrentRequirementOfASnapshot`, `#everyNamedWholeCurrentReaderStillReadsTheWholePopulation` |
-| R6 | The paged services are not in the list | schéma 1 | tâche 2.2 | même classe, indirectement (voir Écarts) |
-| R7 | The last page is measured | — | tâche 3.6 | [`M19QueryPerformanceGate`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m19/M19QueryPerformanceGate.java)`#tenThousandRequirementSqliteQueryStaysWithinFrozenBudgetAndOrderingIsStable` (voie nocturne) |
+| R3 | The pages of a read partition its matches | classes, persistance | tâche 2.3 | [`RequirementPagePersistenceParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/RequirementPagePersistenceParityTest.java)`#everyPageOfEveryReadIsTheSameOnBothStores` ; `RequirementPagePortTest#eachOrderComparesIdentitiesOnTheirSignedHalvesLikeTheDomain` |
+| R3 | The store's order is the application's order | classes, persistance | tâche 3.3 | `RequirementPagePersistenceParityTest#theFixtureHoldsWhatTellsTheOrdersApart` ; `SqliteRequirementPageTest#theStoreMatchesWithTheApplicationsFoldingAndOrdersIdentitiesLikeTheDomain` |
+| R4 | Parity over the difficult fixture | classes | tâche 2.3 | `RequirementPagePersistenceParityTest#everyPageOfEveryReadIsTheSameOnBothStores` ; [`MemoryRequirementPageTest`](../../../morpheus-store-memory/src/test/java/com/morpheus/store/memory/MemoryRequirementPageTest.java)`#theStorePagesTheCurrentVersionsThatMatchInTheDeclaredOrder` |
+| R4 | A shipped store without its own paged read is refused | composants | tâche 3.5 | [`ShippedRequirementStoresPageThemselvesArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ShippedRequirementStoresPageThemselvesArchitectureTest.java)`#everyShippedRequirementStoreDeclaresThePageAndTheCountItself`, `#theListOfShippedStoresIsEveryProductionImplementationOfThePort` |
+| R5 | The total agrees with the pages | séquence de page | tâche 3.3 | `RequirementPagePersistenceParityTest` (total constant sur toutes les pages, concaténation = ensemble) ; `RequirementPagePortTest#aPageCountsAtLeastItsItemsAndSaysWhetherMoreFollow` |
+| R5 | A snapshot that is not published | séquence de refus | — | `RequirementPageReadsCharacterisationTest#theSearchOfASnapshotThatIsNotPublishedKeepsItsNamedRefusal` |
+| R6 | A new unbounded reader is refused | composants | tâche 2.2 | [`CurrentRequirementReaderArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CurrentRequirementReaderArchitectureTest.java)`#onlyTheNamedReadersLoadEveryCurrentRequirementOfASnapshot`, `#everyNamedWholeCurrentReaderStillReadsTheWholePopulation` |
+| R6 | The paged services are not in the list | composants | tâche 2.2 | même classe, indirectement (voir Écarts) |
+| R7 | The last page is measured | persistance | tâche 3.6 | [`M19QueryPerformanceGate`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m19/M19QueryPerformanceGate.java)`#tenThousandRequirementSqliteQueryStaysWithinFrozenBudgetAndOrderingIsStable` (voie nocturne) |
 | R7 | The budget is not weakened | — | tâche 3.6 | **Preuve manquante** (revue) |
-| R8 | A search at the bound | schéma 2 | changement `bound-the-search-terms-of-a-requirement-page`, tâches 2.1 à 2.3 | [`RequirementQueryServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/query/RequirementQueryServiceTest.java)`#aSearchAtTheBoundIsAccepted` ; [`MorpheusRequirementSearchBoundIntegrationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusRequirementSearchBoundIntegrationTest.java)`#aSearchBeyondTheBoundIsRefusedWith400AndNamesTheBound` |
-| R8 | Repeated terms count once | schéma 2 | changement `bound-the-search-terms-of-a-requirement-page`, tâche 2.1 | `RequirementQueryServiceTest#repeatedTermsCountOnceAndKeepTheOrderOfTheirFirstAppearance` ; `MorpheusRequirementSearchBoundIntegrationTest#aTermRepeatedManyTimesCountsOnceAndAnswersLikeTheTermAlone` |
-| R8 | A search beyond the bound over HTTP | schéma 2 | même changement, tâches 2.2, 2.3 | `MorpheusRequirementSearchBoundIntegrationTest#aSearchBeyondTheBoundIsRefusedWith400AndNamesTheBound` |
-| R8 | A search beyond the bound through the CLI and MCP | schéma 2 | même changement, tâche 2.2 | `RequirementQueryServiceTest#aSearchBeyondTheBoundIsRefusedByNameBeforeAnyStoreIsRead` ; [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#aRequirementSearchBeyondTheTermBoundIsRefusedByNameBeforeAnyRead` ; [`CatalogueToolsAnswerTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/CatalogueToolsAnswerTest.java)`#aRequirementSearchBeyondTheTermBoundIsRefusedByNameAndOneAtTheBoundIsNot` |
-| R9 | A search of many terms on the SQLite store | schéma 2 | même changement, tâches 3.1, 3.2 | [`SqliteRequirementPageTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteRequirementPageTest.java)`#theStatementCallsTheMatchFunctionOncePerRowWhateverTheNumberOfTerms` (un appel par ligne, structure de l'énoncé), `#aSearchOfTheMaximumNumberOfTermsReadsTheSamePageAsTheDefinitionOfAMatch`, `#theMatchFunctionDecidesWithTheApplicationsCorpusAndItsDefinitionOfAMatch` ; parité mémoire et SQLite : `RequirementPageReadsCharacterisationTest` |
+| R8 | A search at the bound | séquence de refus | changement `bound-the-search-terms-of-a-requirement-page`, tâches 2.1 à 2.3 | [`RequirementQueryServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/query/RequirementQueryServiceTest.java)`#aSearchAtTheBoundIsAccepted` ; [`MorpheusRequirementSearchBoundIntegrationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusRequirementSearchBoundIntegrationTest.java)`#aSearchBeyondTheBoundIsRefusedWith400AndNamesTheBound` |
+| R8 | Repeated terms count once | séquence de refus | changement `bound-the-search-terms-of-a-requirement-page`, tâche 2.1 | `RequirementQueryServiceTest#repeatedTermsCountOnceAndKeepTheOrderOfTheirFirstAppearance` ; `MorpheusRequirementSearchBoundIntegrationTest#aTermRepeatedManyTimesCountsOnceAndAnswersLikeTheTermAlone` |
+| R8 | A search beyond the bound over HTTP | séquence de refus | même changement, tâches 2.2, 2.3 | `MorpheusRequirementSearchBoundIntegrationTest#aSearchBeyondTheBoundIsRefusedWith400AndNamesTheBound` |
+| R8 | A search beyond the bound through the CLI and MCP | séquence de refus | même changement, tâche 2.2 | `RequirementQueryServiceTest#aSearchBeyondTheBoundIsRefusedByNameBeforeAnyStoreIsRead` ; [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#aRequirementSearchBeyondTheTermBoundIsRefusedByNameBeforeAnyRead` ; [`CatalogueToolsAnswerTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/CatalogueToolsAnswerTest.java)`#aRequirementSearchBeyondTheTermBoundIsRefusedByNameAndOneAtTheBoundIsNot` |
+| R9 | A search of many terms on the SQLite store | séquence de page | même changement, tâches 3.1, 3.2 | [`SqliteRequirementPageTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteRequirementPageTest.java)`#theStatementCallsTheMatchFunctionOncePerRowWhateverTheNumberOfTerms` (un appel par ligne, structure de l'énoncé), `#aSearchOfTheMaximumNumberOfTermsReadsTheSamePageAsTheDefinitionOfAMatch`, `#theMatchFunctionDecidesWithTheApplicationsCorpusAndItsDefinitionOfAMatch` ; parité mémoire et SQLite : `RequirementPageReadsCharacterisationTest` |
 
 Compléments non rattachés à un scénario : `SqliteQueryPlanGuardTest#everyGuardedStatementIsServedByAnIndexOnAMigratedDatabase`
 ([source](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteQueryPlanGuardTest.java)) garde

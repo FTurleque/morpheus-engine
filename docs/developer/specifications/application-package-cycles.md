@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/application-package-cycles/spec.md`](../../../openspec/specs/application-package-cycles/spec.md)
 · Relevé du 2026-11-06 sur `8c038add`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -69,8 +70,20 @@ cycle de R1 appliquée à la tranche `store`.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Paquets | flowchart (paquets, adaptation UML) | Un port de store peut-il parler le vocabulaire d'une capacité ? | Socle applicatif, Requêtes et analyse, Gouvernance et portefeuille, Domaine | R1, R2 | [ci-dessous](#un-port-de-store-peut-il-parler-le-vocabulaire-dune-capacité-) |
+| Paquets | flowchart (paquets, adaptation UML) | Quelles dépendances existent entre les paquets de la requête ? | Requêtes et analyse | R4, R5 | [ci-dessous](#quelles-dépendances-existent-entre-les-paquets-de-la-requête-) |
+| Activité | flowchart (activité, adaptation UML) | Que se passe-t-il quand une dépendance est ajoutée sous `query` ? | Gates et preuves | R4, R5, R6 | [ci-dessous](#que-se-passe-t-il-quand-une-dépendance-est-ajoutée-sous-query-) |
+| Activité | flowchart (activité, adaptation UML) | Que fait la règle de premier niveau d'une nouvelle dépendance ? | Gates et preuves | R1 | [ci-dessous](#que-fait-la-règle-de-premier-niveau-dune-nouvelle-dépendance-) |
+
+Non applicables : composants (la frontière est celle des paquets, déjà montrée) ; séquence (la règle se juge au build) ; classes (aucun type
+ne porte la règle, les ports cités sont dans la vue des paquets) ; états (aucun cycle de vie) ; persistance (aucune table) ;
+cas d'utilisation, déploiement et contexte (aucun acteur ni système externe).
+
 ### Un port de store peut-il parler le vocabulaire d'une capacité ?
 
+Type : flowchart (paquets, adaptation UML).
 Existant vérifié (imports de `morpheus-application` relus le 2026-11-04 : `store` n'importe que le domaine ; `policy` et
 `query.saved` importent `store` ; `sync` n'importe pas `store`). Organigramme (pas UML) : les flèches pleines sont
 permises ; la flèche barrée de `store` vers une capacité ferme un cycle dès que la capacité utilise `store`. Exigences : R1, R2.
@@ -90,6 +103,7 @@ flowchart LR
 
 ### Quelles dépendances existent entre les paquets de la requête ?
 
+Type : flowchart (paquets, adaptation UML).
 Existant vérifié (`jdeps` et ArchUnit, 2026-11-06). Organigramme (pas UML) ; l'étiquette dit ce que la règle de deuxième
 niveau en fait. La racine ne dépend d'aucun sous-paquet et reste une tranche jugée. Exigences : R4, R5.
 
@@ -108,6 +122,7 @@ flowchart LR
 
 ### Que se passe-t-il quand une dépendance est ajoutée sous `query` ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié (`ApplicationPackageCyclesArchitectureTest`). Organigramme de décision. Une arête `dsl → saved` non
 listée échoue deux fois (règle de tranches et liste), une arête `saved → dsl` non listée une fois (liste) ; une arête
 listée qui disparaît échoue par la liste jusqu'à ce que l'entrée et la clé baissent. Exigences : R4, R5, R6.
@@ -132,17 +147,18 @@ flowchart TD
 
 ### Que fait la règle de premier niveau d'une nouvelle dépendance ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié (`ApplicationPackageCyclesArchitectureTest`). Organigramme de décision. Exigence : R1.
 
 ```mermaid
 flowchart TD
     dep["Nouvelle dépendance entre deux paquets de premier niveau"]
-    graph{"Le graphe des tranches<br/>reste-t-il acyclique ?"}
+    acyclique{"Le graphe des tranches<br/>reste-t-il acyclique ?"}
     pass["La suite passe"]
     fail["La suite échoue et nomme le cycle,<br/>paquet par paquet"]
-    dep --> graph
-    graph -- oui --> pass
-    graph -- non --> fail
+    dep --> acyclique
+    acyclique -- oui --> pass
+    acyclique -- non --> fail
 ```
 
 ## Écarts et questions ouvertes

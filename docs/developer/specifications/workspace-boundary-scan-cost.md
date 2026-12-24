@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/workspace-boundary-scan-cost/spec.md`](../../../openspec/specs/workspace-boundary-scan-cost/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -69,10 +70,57 @@ Messages : `workspace root must not be a symbolic link`, `source path crosses a 
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | composants (flowchart) | Qui lance un scan, et qui décide de la frontière ? | API HTTP locale et distante, CLI et câblage, Ingestion et publication | R1, R5 | [ci-dessous](#qui-lance-un-scan-et-qui-décide-de-la-frontière-) |
+| Activité | activité (flowchart) | Que contrôle la frontière avant de lire une entrée ? | Ingestion et publication | R1, R2, R4 | [ci-dessous](#que-contrôle-la-frontière-avant-de-lire-une-entrée-) |
+| Séquence | séquence (sequenceDiagram) | Dans quel ordre un fichier est-il contrôlé pendant un scan ? | Ingestion et publication | R2, R3, R4 | [ci-dessous](#dans-quel-ordre-un-fichier-est-il-contrôlé-pendant-un-scan-) |
+| États | états (stateDiagram-v2) | Que retient un scan d'un répertoire, et jusqu'à quand ? | Ingestion et publication | R2, R4, R5 | [ci-dessous](#que-retient-un-scan-dun-répertoire-et-jusquà-quand-) |
+
+Non applicables : classes (`ScanWorkspaceBoundary` est non publique et ses états sont dessinés) ; persistance (le scan rend un
+inventaire en mémoire, aucune table) ; paquets (tout est dans `com.morpheus.application.sync`) ; cas d'utilisation (aucune
+action propre, le scan sert la synchronisation) ; déploiement (un seul processus, un disque local) ; contexte (aucun
+système externe).
+
+### Qui lance un scan, et qui décide de la frontière ?
+
+Type : composants · Existant vérifié (`LocalSourceInventoryScanner.scan`, `scanInternal`, et ses deux appelants) · Exigences R1, R5.
+
+```mermaid
+flowchart LR
+    subgraph API["API HTTP locale et distante"]
+        AS["MorpheusProjectSyncApiService"]
+    end
+    subgraph CLI["CLI et câblage"]
+        PC["MorpheusProjectCli"]
+    end
+    subgraph ING["Ingestion et publication : sync"]
+        SC["LocalSourceInventoryScanner"]
+        W["SourceRootWalk"]
+        B["ScanWorkspaceBoundary<br/>une instance par scan"]
+        BU["ScanBudget"]
+        FP["SourceFingerprint"]
+        R["SourceInventoryScanResult"]
+    end
+    FS[("espace de travail local")]
+    AS -->|"scan"| SC
+    PC -->|"scan"| SC
+    SC -->|"une marche par racine"| W
+    W -->|"avant et après lecture"| B
+    W -->|"réserve, épuise"| BU
+    W -->|"empreinte"| FP
+    B -->|"tests de lien, résolutions"| FS
+    FP -->|"lit le contenu"| FS
+    SC -->|"complete ou incomplete"| R
+```
+
+La CLI et l'API emploient le même scanner : la frontière ne dépend pas du transport. Seule `ScanWorkspaceBoundary` décide
+qu'un chemin sort de l'espace, et seule `SourceFingerprint` lit un contenu. Un refus rend un résultat `incomplete`, jamais
+un inventaire partiel présenté comme complet.
+
 ### Que contrôle la frontière avant de lire une entrée ?
 
-Existant vérifié par lecture de `ScanWorkspaceBoundary.requireContainedBeforeReading`. Exigences R1, R2 et R4.
-Organigramme, pas UML.
+Type : activité · Existant vérifié (`ScanWorkspaceBoundary.requireContainedBeforeReading`) · Exigences R1, R2, R4.
 
 ```mermaid
 flowchart TD
@@ -95,7 +143,7 @@ Un répertoire validé épargne la résolution des segments au-dessus de l'entr�
 
 ### Dans quel ordre un fichier est-il contrôlé pendant un scan ?
 
-Existant vérifié par lecture de `LocalSourceInventoryScanner.scanRoot`. Exigences R2, R3 et R4.
+Type : séquence · Existant vérifié (`SourceRootWalk.visitFile`, `inventory`) · Exigences R2, R3, R4.
 
 ```mermaid
 sequenceDiagram
@@ -114,6 +162,33 @@ sequenceDiagram
         S->>S: "entrée ajoutée à l'inventaire"
     end
 ```
+
+La frontière est interrogée deux fois par fichier : avant la lecture, puis après l'empreinte. La seconde marche ne doit
+rien à la mémoire du scan (R3). Une entrée n'entre dans l'inventaire qu'après les deux.
+
+### Que retient un scan d'un répertoire, et jusqu'à quand ?
+
+Type : états · Existant vérifié (`ScanWorkspaceBoundary.markEntered`, `enterSourceRoot`, `requireNoSegmentBecameALink`) · Exigences R2, R4, R5.
+
+```mermaid
+stateDiagram-v2
+    state "Inconnu" as Inconnu
+    state "Validé et entré" as Valide
+    state "Oublié" as Oublie
+    state "Refusé" as Refuse
+    [*] --> Inconnu : scan créé
+    Inconnu --> Valide : contrôle complet réussi, markEntered
+    Inconnu --> Refuse : lien ou résolution hors de l'espace
+    Valide --> Valide : entrée en dessous, test de lien refait sans résolution
+    Valide --> Refuse : segment devenu un lien
+    Valide --> Oublie : racine de sources suivante, ou fin du scan
+    Refuse --> [*] : WORKSPACE_BOUNDARY_ESCAPED, scan arrêté
+    Oublie --> [*]
+```
+
+La validation épargne la résolution du répertoire, jamais le test de lien. Un répertoire validé peut donc encore être
+refusé quand l'entrée suivante est lue. L'ensemble des répertoires validés se vide à chaque racine de sources et
+disparaît avec l'instance, à la fin du scan.
 
 ## Écarts et questions ouvertes
 
@@ -158,14 +233,14 @@ sequenceDiagram
 | R1 | An ordinary tree is scanned completely | organigramme | idem | `ScanWorkspaceBoundaryTest#anOrdinaryTreeProducesTheInventoryOfItsFiles` |
 | R1 | The refusal says nothing more than before | — | idem | messages : `ScanWorkspaceBoundaryTest` (deux assertions de message) ; code et arrêt : [`WorkspaceBoundaryRefusalArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/WorkspaceBoundaryRefusalArchitectureTest.java)`#theScannerReportsAnEscapeAfterReadingAsAnEscapeAndStops`, `#theScanBoundaryRefusesOnlyThroughItsNamedException` ; code, chemin affiché, texte et arrêt aux quatre sites : [`LocalSourceInventoryScanBoundaryRefusalTest`](../../../morpheus-application/src/test/java/com/morpheus/application/sync/LocalSourceInventoryScanBoundaryRefusalTest.java) |
 | R2 | Deepening a tree adds one link test per segment and no resolution per file | organigramme | idem | `ScanWorkspaceBoundaryTest#deepeningATreeAddsOneResolutionPerDirectoryAndOneLinkTestPerSegmentAboveEachEntry` |
-| R2 | A directory is resolved once per scan | organigramme | idem | `ScanWorkspaceBoundaryTest#aFileIsResolvedOnceAndOnlyLinkTestedAboveWhateverNumberOfFilesItsDirectoryHolds` |
+| R2 | A directory is resolved once per scan | activité, états | idem | `ScanWorkspaceBoundaryTest#aFileIsResolvedOnceAndOnlyLinkTestedAboveWhateverNumberOfFilesItsDirectoryHolds` |
 | R2 | The source root still takes the full walk | organigramme | idem | `ScanWorkspaceBoundaryTest#theSourceRootTakesTheFullWalkBeforeAnyEntryIsVisited` |
 | R2 | The proof holds no duration | — | idem | `ScanWorkspaceBoundaryTest` : assertions sur `boundaryQueriesOfLastScan()` ; aucune horloge |
 | R3 | An ancestor is replaced while a file is being fingerprinted | séquence | idem | `ScanWorkspaceBoundaryTest#anAncestorReplacedByALinkInsideTheWorkspaceWhileAFileIsReadIsRefused`, `#anAncestorReplacedByALinkOutsideTheWorkspaceWhileAFileIsReadIsRefused` (Linux seulement) ; revalidation complète : `#theRevalidationAfterFingerprintingStaysAWalkOfTheWholePath` |
 | R3 | The file itself is replaced by a link | séquence | idem | `LocalSourceInventorySecurityTest#replacementBySymbolicLinkDuringScanProducesNoInventoryWhenLinksAreSupported` |
-| R4 | A validated ancestor becomes a link resolving inside the workspace | organigramme, séquence | idem | `ScanWorkspaceBoundaryTest#aValidatedAncestorReplacedByALinkInsideTheWorkspaceIsRefusedBeforeTheNextEntryIsRead`, `#anAncestorReplacedByALinkInsideTheWorkspaceLeavesEveryOtherFileOfTheScanUnread` (Linux seulement) |
+| R4 | A validated ancestor becomes a link resolving inside the workspace | activité, séquence, états | idem | `ScanWorkspaceBoundaryTest#aValidatedAncestorReplacedByALinkInsideTheWorkspaceIsRefusedBeforeTheNextEntryIsRead`, `#anAncestorReplacedByALinkInsideTheWorkspaceLeavesEveryOtherFileOfTheScanUnread` (Linux seulement) |
 | R4 | The workspace root becomes a link during a scan | organigramme | idem | `ScanWorkspaceBoundaryTest#aWorkspaceRootReplacedByALinkDuringAScanIsRefusedBeforeTheNextEntryIsRead` |
-| R5 | A second scan validates again | — | idem | `ScanWorkspaceBoundaryTest#aDirectoryReplacedByALinkBetweenTwoScansOfTheSameScannerIsRefusedByTheSecond` |
+| R5 | A second scan validates again | états, composants | idem | `ScanWorkspaceBoundaryTest#aDirectoryReplacedByALinkBetweenTwoScansOfTheSameScannerIsRefusedByTheSecond` |
 
 ## Sources
 

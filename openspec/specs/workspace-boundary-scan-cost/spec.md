@@ -27,6 +27,7 @@ the refused entry and everything after it out of the inventory.
 
 #### Scenario: A link inside the tree is not followed
 
+- **GIVEN** a source root contained in the workspace and reached through no link
 - **WHEN** a directory or a file of the tree is a symbolic link, wherever it points
 - **THEN** the scan does not enter or read it, and it does not appear in the inventory
 
@@ -78,6 +79,7 @@ for every segment between the workspace root and the file, and MUST NOT be answe
 
 #### Scenario: An ancestor is replaced while a file is being fingerprinted
 
+- **GIVEN** a scan in progress, and a file at least one directory below the workspace root
 - **WHEN** a directory above a file is replaced by a symbolic link, pointing inside or outside the workspace, after the
   file has been validated and before its fingerprint is accepted
 - **THEN** the scan reports the file as crossing a symbolic link under `WORKSPACE_BOUNDARY_ESCAPED`, never
@@ -95,12 +97,14 @@ earlier in the same scan, has since been replaced by a symbolic link, wherever t
 
 #### Scenario: A validated ancestor becomes a link resolving inside the workspace
 
+- **GIVEN** a scan that has validated and entered a directory with entries left to read beneath it
 - **WHEN** a directory the scan has validated and entered is replaced by a symbolic link to another directory of the
   workspace, before the next entry beneath it is read
 - **THEN** that entry is refused as crossing a symbolic link before it is read, and no other file of the scan is read
 
 #### Scenario: The workspace root becomes a link during a scan
 
+- **GIVEN** a scan with entries left to read below the workspace root
 - **WHEN** the workspace root is replaced by a symbolic link after the scan has validated it
 - **THEN** the next entry is refused, before it is read, because the workspace root is a symbolic link
 
@@ -110,5 +114,6 @@ The directories a scan has validated MUST be forgotten when the scan ends.
 
 #### Scenario: A second scan validates again
 
+- **GIVEN** a first scan that validated a directory of the workspace and has ended
 - **WHEN** a directory of the workspace is replaced by a symbolic link between two scans made by the same scanner
 - **THEN** the second scan refuses it

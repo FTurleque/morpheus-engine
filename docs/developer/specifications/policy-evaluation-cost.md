@@ -1,6 +1,7 @@
 # Coût d'une évaluation de gouvernance (`policy-evaluation-cost`)
 
 Spec de référence : [`spec.md`](../../../openspec/specs/policy-evaluation-cost/spec.md) · Relevé du 2026-12-17 sur `7da873b2`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -51,9 +52,21 @@ observée ni une preuve.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Quels services une évaluation de policy fait-elle travailler ? | Gouvernance et portefeuille ; Requêtes et analyse ; Ingestion et publication | R1, R2 | [ci-dessous](#quels-services-une-évaluation-de-policy-fait-elle-travailler-) |
+| Séquence | sequenceDiagram | Que lit une évaluation d'un pack de règles de qualité et de cycle de vie ? | Gouvernance et portefeuille ; Requêtes et analyse | R1, R2 | [ci-dessous](#que-lit-une-évaluation-dun-pack-de-règles-de-qualité-et-de-cycle-de-vie-) |
+| Classes | classDiagram | Quel objet garde ce qu'une évaluation a déjà lu ? | Gouvernance et portefeuille | R1, R2 | [ci-dessous](#quel-objet-garde-ce-quune-évaluation-a-déjà-lu-) |
+
+Non applicables : activité (l'ordre des lectures est dans la séquence) ; états (une évaluation ne persiste rien) ; persistance (aucune
+table propre ; celles des policies sont dans
+[`policy-store-refusals.md`](policy-store-refusals.md#diagrammes)) ; paquets (aucune frontière touchée) ; cas
+d'utilisation (deux lectures, `policy.evaluate` et `policy.dry-run`, sans parcours propre) ; déploiement et contexte (aucun
+nœud ni système externe).
+
 ### Que lit une évaluation d'un pack de règles de qualité et de cycle de vie ?
 
-Existant (avant) puis cible livrée. Exigences : R1, R2.
+Type : sequenceDiagram · Existant vérifié pour la partie « Après » · Exigences R1, R2.
 
 ```mermaid
 sequenceDiagram
@@ -87,6 +100,84 @@ sequenceDiagram
 La session vit le temps d'un appel public. Les règles de contrainte et de requête passent par leurs services, qui
 relisent le snapshot actif chacun.
 
+### Quels services une évaluation de policy fait-elle travailler ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié (`PolicyRuntimeServices.from`) · Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    T["surfaces policy evaluate et dry-run<br/>API, CLI, MCP"]
+    subgraph gouvernance["Gouvernance et portefeuille"]
+        E["PolicyEvaluationService"]
+        PS{{"port PolicyPackStore"}}
+        PF{{"PolicyFactResolver"}}
+        D["DefaultPolicyFactResolver"]
+        CT["ChangeTransitionEvaluationService"]
+    end
+    subgraph analyse["Requêtes et analyse"]
+        CE["ConstraintEvaluationQueryService"]
+        QR["QualityReportService"]
+        QE["QueryExecutionService"]
+    end
+    subgraph ingestion["Ingestion et publication"]
+        CQ["CompositionQueryService"]
+    end
+    T --> E
+    E -->|"activations, versions, overrides"| PS
+    E --> PF
+    D -->|"implémente"| PF
+    D -->|"QUALITY_THRESHOLD"| QR
+    D -->|"QUALITY_THRESHOLD, population"| CQ
+    D -->|"LIFECYCLE_GUARD"| CT
+    D -->|"CONSTRAINT_GUARD"| CE
+    D -->|"QUERY_ASSERTION"| QE
+```
+
+Le moteur ne connaît que le port des packs et le résolveur de faits. Seules les règles de qualité et de cycle de vie
+partagent leurs lectures ; les deux autres genres passent chacun par leur service.
+
+### Quel objet garde ce qu'une évaluation a déjà lu ?
+
+Type : classDiagram · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+classDiagram
+    class PolicyFactResolver {
+        <<interface>>
+        +resolve(scope, rule) Fact
+        +forOneEvaluation() PolicyFactResolver
+    }
+    class DefaultPolicyFactResolver {
+        +forOneEvaluation() PolicyFactResolver
+    }
+    class SessionDeFaits["Evaluation (DefaultPolicyFactResolver)"] {
+        -Map~ProjectSpecificationId, Optional~ activeSnapshots
+    }
+    class ActiveSnapshot {
+        -QualityReport report
+        -Optional~CompositionStateView~ composition
+        -SnapshotTransitionEvaluations transitions
+    }
+    class PolicyEvaluationService {
+        +evaluate(scope) GovernanceReport
+        +evaluatePack(scope, packId) Report
+        +dryRun(scope, packId, versionId) Report
+    }
+    class SessionDAppel["Evaluation (PolicyEvaluationService)"] {
+        -PolicyFactResolver facts
+        -Map overrides
+    }
+    PolicyFactResolver <|.. DefaultPolicyFactResolver
+    PolicyFactResolver <|.. SessionDeFaits
+    DefaultPolicyFactResolver ..> SessionDeFaits : "crée par forOneEvaluation"
+    SessionDeFaits *-- ActiveSnapshot : "un par projet"
+    PolicyEvaluationService ..> SessionDAppel : "une par appel public"
+    SessionDAppel --> PolicyFactResolver : "session de faits"
+```
+
+Les deux classes privées `Evaluation` naissent et meurent avec l'appel public : rien n'est gardé d'un appel au suivant. Dans
+`ActiveSnapshot`, chaque valeur est calculée au premier besoin puis relue. Les overrides sont lus à la première règle.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` **Cohérence d'ensemble non promise.** Les règles `CONSTRAINT_GUARD` et `QUERY_ASSERTION`
@@ -107,10 +198,10 @@ relisent le snapshot actif chacun.
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Many rules, one override read | séquence | `resolve-each-governance-report-once-per-evaluation` | [`PolicyEvaluationCostTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/PolicyEvaluationCostTest.java)`#manyRulesReadTheOverridesOfTheScopeOnce` (évaluation de la portée, d'un pack et essai à blanc ; rien n'est écrit) |
-| R1 | Each rule receives its own override | séquence | idem | `PolicyEvaluationCostTest#eachRuleReceivesItsOwnOverride` ; [`PolicyEvaluationServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/policy/PolicyEvaluationServiceTest.java)`#aRuleOfTheSameIdentityInTwoPacksReceivesTheOverrideOfItsOwnPack` et `#anOverrideOfAnotherScopeIsNotApplied` |
-| R2 | A pack of quality rules computes one report | séquence | idem | `PolicyEvaluationCostTest#aPackOfQualityRulesComputesOneReport` et `#manyPacksOfQualityRulesComputeOneReport` ; égalité règle par règle : `#everyRuleOfASharedPackReportsWhatItReportsAlone` |
-| R2 | Lifecycle guards on one change share their inputs | séquence | idem | `PolicyEvaluationCostTest#lifecycleGuardsOnOneChangeShareTheirInputs` et `#lifecycleGuardsOnTwoChangesReadTheContentAndTheRequirementsOnce` |
+| R1 | Many rules, one override read | séquence, classes | `resolve-each-governance-report-once-per-evaluation` | [`PolicyEvaluationCostTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/PolicyEvaluationCostTest.java)`#manyRulesReadTheOverridesOfTheScopeOnce` (évaluation de la portée, d'un pack et essai à blanc ; rien n'est écrit) |
+| R1 | Each rule receives its own override | classes | idem | `PolicyEvaluationCostTest#eachRuleReceivesItsOwnOverride` ; [`PolicyEvaluationServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/policy/PolicyEvaluationServiceTest.java)`#aRuleOfTheSameIdentityInTwoPacksReceivesTheOverrideOfItsOwnPack` et `#anOverrideOfAnotherScopeIsNotApplied` |
+| R2 | A pack of quality rules computes one report | séquence, classes, composants | idem | `PolicyEvaluationCostTest#aPackOfQualityRulesComputesOneReport` et `#manyPacksOfQualityRulesComputeOneReport` ; égalité règle par règle : `#everyRuleOfASharedPackReportsWhatItReportsAlone` |
+| R2 | Lifecycle guards on one change share their inputs | séquence, classes | idem | `PolicyEvaluationCostTest#lifecycleGuardsOnOneChangeShareTheirInputs` et `#lifecycleGuardsOnTwoChangesReadTheContentAndTheRequirementsOnce` |
 | R2 | No active snapshot stays unknown | séquence | idem | `PolicyEvaluationCostTest#aProjectWithoutAnActiveSnapshotStaysUnknownForQualityAndLifecycleRules` ; [`QualityThresholdFactTest`](../../../morpheus-application/src/test/java/com/morpheus/application/policy/QualityThresholdFactTest.java)`#aProjectWithoutAnActiveSnapshotIsUnknownAndAPortfolioDoesNotApply` ; portefeuille : `PolicyEvaluationCostTest#aPortfolioScopeStillDoesNotApplyToQualityAndLifecycleRules` |
 | R2 | The count is checked on every build | séquence | idem | les tests de comptage ci-dessus, rouges quand `findOverride` revient dans la boucle, quand le rapport qualité est refait par règle et quand les évaluations de transition sont rouvertes par règle (violations plantées, Javadoc du test) |
 

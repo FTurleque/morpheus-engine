@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/remote-access-journal/spec.md`](../../../openspec/specs/remote-access-journal/spec.md)
 · Relevé du 2026-11-03 sur `836fffa5` ; preuves de R6 à R8 exécutées le 2026-11-04.
+ · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -23,7 +24,7 @@ arrive aux identifiants ; ce journal dit à quoi ils servent. Les deux restent s
 | R3 | A record SHALL carry no secret and no caller-chosen text | ni jeton, ni empreinte, ni paramètre de chemin, ni requête, ni en-tête, ni corps | `[EXIGENCE]` |
 | R4 | The journal SHALL be bounded, private and separate from the identity file | fichier à part, borné en taille et en générations, permissions privées | `[EXIGENCE]` |
 | R5 | A record that cannot be written SHALL have a decided outcome | appliquer la politique de l'ADR, compter la perte, ne pas continuer comme si l'enregistrement existait | `[EXIGENCE]`, précisée par `[DÉCISION]` SEC-0188 §6 |
-| R6 | Une écriture est consignée avant d'être servie | `accepted` avant de servir une écriture ou une administration hors `GET`/`HEAD`, puis `completed` ; une lecture ne laisse que `completed` | `[EXIGENCE]` (changement `state-what-the-http-boundary-already-does`), `[DÉCISION]` SEC-0188 §4 |
+| R6 | Une écriture est consignée avant d'être servie | `accepted` avant de servir une écriture ou une administration hors `GET`/`HEAD`, puis `completed` ; une lecture ne laisse que `completed` | `[EXIGENCE]` (archive `2026-11-05-state-what-the-http-boundary-already-does`), `[DÉCISION]` SEC-0188 §4 |
 | R7 | Une écriture dont l'acceptation ne peut être consignée est refusée | 503 `ACCESS_JOURNAL_UNAVAILABLE` sans servir ; lecture servie ; compteur `remote.access.journal.lost` | `[EXIGENCE]` (idem), `[DÉCISION]` SEC-0188 §6 |
 | R8 | Le serveur distant ne démarre pas sans son journal | refus commençant par `ACCESS_JOURNAL_UNAVAILABLE`, sans chemin | `[EXIGENCE]` (idem), `[DÉCISION]` SEC-0188 §6 |
 | R9 | Un flot de lectures ne chasse pas l'enregistrement d'une écriture | les deux phases d'une écriture autorisée vont dans leur propre fichier, qui tourne à part ; un refus de rôle et une lecture vont dans l'autre | `[EXIGENCE]`, `[DÉCISION]` SEC-0188 §1 |
@@ -40,11 +41,13 @@ qui remplace SEC-0113.
 | Situation | Lignes écrites | Réponse |
 |---|---|---|
 | échec d'authentification (401), ou sémaphore d'authentification plein (429) | aucune | 401 `UNAUTHENTICATED` / 429 `AUTHENTICATION_BUSY` |
+| fichier d'identités illisible ou refusé pendant l'authentification | aucune : aucun principal n'est établi | 503 `AUTH_STORE_UNAVAILABLE` |
 | authentifié, route inconnue (404) ou méthode refusée (405) | aucune : la requête n'est pas autorisée | 404 / 405 avec `Allow` |
 | rôle insuffisant | `completed` avec `status=403`, niveau `WARNING`, dans le fichier des lectures | 403 `FORBIDDEN` |
 | lecture (route `READ`, ou `ADMIN` en `GET`/`HEAD`) | `completed` seulement, dans le fichier des lectures | réponse servie |
 | écriture ou administration (`WRITE`, ou `ADMIN` hors `GET`/`HEAD`) | `accepted` avant d'être servie, puis `completed`, dans le fichier des écritures | réponse servie |
 | écriture ou administration dont `accepted` ne s'écrit pas | `completed` avec `status=503` si l'écriture réussit alors | 503 `ACCESS_JOURNAL_UNAVAILABLE` ; compteur `remote.access.journal.lost` +1 |
+| écriture acceptée au journal, puis refusée faute de place (`PRIVILEGED_CONCURRENCY_LIMIT`, `TOO_MANY_REQUESTS`) | `accepted`, puis `completed` avec `status=429`, dans le fichier des écritures | 429, rien n'est relayé |
 | réponse jamais envoyée | `completed` avec `status=unsent` | — |
 | un des deux fichiers impossible à ouvrir au démarrage | — | le serveur distant ne démarre pas (`IllegalStateException` qui commence par `ACCESS_JOURNAL_UNAVAILABLE`) |
 
@@ -57,11 +60,23 @@ HTTP ni d'un jeton, seulement du rôle détenu, du rôle exigé et de la méthod
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Séquence | `sequenceDiagram` (UML) | Dans quel ordre la façade authentifie-t-elle, autorise-t-elle, consigne-t-elle et relaie-t-elle ? | API HTTP locale et distante | R1, R2, R5, R6, R7 | [ci-dessous](#séquence-de-la-façade-distante) |
+| États | `stateDiagram-v2` (UML) | Quelles lignes une requête attribuée laisse-t-elle ? | API HTTP locale et distante | R1, R2, R6, R7, R9 | [ci-dessous](#quelles-lignes-une-requête-attribuée-laisse-t-elle-) |
+| Composants | `flowchart` (composants, adaptation UML) | Qui écrit le journal, et dans quels fichiers ? | API HTTP locale et distante ; Socle applicatif ; Ingestion et publication (`files`) ; Gates et preuves | R3, R4, R8 | [ci-dessous](#qui-écrit-le-journal-et-dans-quels-fichiers-) |
+| Classes | `classDiagram` (UML) | Que contient une requête attribuée ? | API HTTP locale et distante | R1, R3 | [ci-dessous](#que-contient-une-requête-attribuée-) |
+| Activité | `flowchart` (activité, adaptation UML) | Dans quel fichier une ligne est-elle écrite ? | API HTTP locale et distante | R5, R6, R9 | [ci-dessous](#dans-quel-fichier-une-ligne-est-elle-écrite-) |
+
+Non applicables : persistance au sens d'un schéma de tables (le journal est fait de fichiers JSON Lines, montrés par la vue des composants) ; paquets (tout est dans `com.morpheus.api.remote`) ; cas d'utilisation (la lecture du journal se fait hors du produit) ; déploiement (le mode serveur d'équipe est dans [arc42 §7.4](../../architecture/arc42/07-vue-deploiement.md#74-mode-serveur-déquipe)) ; contexte (aucun système externe ajouté).
+
 ### Séquence de la façade distante
 
+Type : sequenceDiagram (UML) · Existant vérifié · Exigences R1, R2, R5, R6, R7.
+
 Question : dans quel ordre la façade authentifie, autorise, consigne et relaie une requête, et que reçoit le client à
-chaque refus ? Existant vérifié, lu dans `MorpheusRemoteHttpServer.serve` (simplifié : les sémaphores de requête et
-d'écriture, et les routes `server/status` et `server/backups` servies par la façade elle-même, sont omis). Séquence UML.
+chaque refus ? Lu dans `MorpheusRemoteHttpServer.serve` (simplifié : les sémaphores de requête et d'écriture, et les routes
+`server/status` et `server/backups` servies par la façade elle-même, sont omis).
 
 ```mermaid
 sequenceDiagram
@@ -77,8 +92,10 @@ sequenceDiagram
         F-->>C: 429 AUTHENTICATION_BUSY
     else jeton absent ou invalide
         F-->>C: 401 UNAUTHENTICATED + WWW-Authenticate
-        Note over F,J: aucun principal : aucun enregistrement
+    else fichier d'identités illisible ou refusé
+        F-->>C: 503 AUTH_STORE_UNAVAILABLE
     end
+    Note over F,J: sans principal, aucun de ces refus n'est consigné
     F->>P: authorize(méthode, chemin brut)
     alt chemin ou méthode refusés
         P-->>F: RoutePolicyException (404 / 405)
@@ -109,7 +126,8 @@ fois, dans le `finally` de `serve`, après la fermeture de l'échange. Exigences
 
 ### Quelles lignes une requête attribuée laisse-t-elle ?
 
-Existant vérifié. Diagramme d'états UML d'une requête, du point de vue du journal.
+Type : stateDiagram-v2 (UML) · Existant vérifié · Exigences R1, R2, R6, R7, R9. États d'une requête, du point de vue du
+journal.
 
 ```mermaid
 stateDiagram-v2
@@ -119,8 +137,10 @@ stateDiagram-v2
     Attribuée --> Acceptée: écriture ou administration, ligne accepted écrite dans le fichier des écritures
     Attribuée --> Refusée503: ligne accepted impossible, perte comptée
     Acceptée --> Servie
+    Acceptée --> Refusée429: aucune place libre, fichier des écritures
     Refusée403 --> Consignée
     Refusée503 --> Consignée
+    Refusée429 --> Consignée
     Servie --> Consignée: ligne completed (statut ou unsent)
     Consignée --> [*]
 ```
@@ -128,6 +148,104 @@ stateDiagram-v2
 Une requête non attribuée (401, 404, 405) n'entre pas dans ce diagramme : elle ne laisse aucune ligne (R2).
 L'écriture de la ligne `completed` peut elle-même échouer : la perte est alors comptée et la réponse déjà envoyée
 reste inchangée.
+
+### Qui écrit le journal, et dans quels fichiers ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R3, R4, R8.
+
+```mermaid
+flowchart LR
+    subgraph api["API HTTP locale et distante"]
+        S["MorpheusRemoteHttpServer.serve"]
+        P["MorpheusRemoteRoutePolicy.authorize"]
+        J["RemoteAccessJournal"]
+        I["MorpheusRemoteIdentityFile<br/>audit des identifiants"]
+    end
+    subgraph socle["Socle applicatif"]
+        R["RotatingOperationalLogFile"]
+        M["Compteur remote.access.journal.lost"]
+    end
+    subgraph fic["Ingestion et publication (files)"]
+        H["LocalWritePermissionHardener"]
+    end
+    subgraph rep["Répertoire du fichier d'identités"]
+        FR[("FILE_NAME<br/>lectures et refus de rôle")]
+        FW[("WRITES_FILE_NAME<br/>écritures et administration")]
+        FI[("fichier d'identités et son audit")]
+    end
+    G["RemoteAccessJournalArchitectureTest"]
+    S -->|"gabarit et rôle requis"| P
+    S -->|"accepted, completed"| J
+    J --> R
+    J -->|"perte"| M
+    R --> H
+    R --> FR
+    R --> FW
+    I --> FI
+    G -.->|"ni chemin, ni jeton"| J
+```
+
+Le journal et l'audit des identifiants sont deux écrivains sans lien : aucun n'écrit dans le fichier de l'autre. Le
+constructeur du serveur ouvre les deux fichiers du journal ; si l'un ne s'ouvre pas, aucun serveur n'est rendu (R8).
+
+### Que contient une requête attribuée ?
+
+Type : classDiagram (UML) · Existant vérifié · Exigences R1, R3.
+
+```mermaid
+classDiagram
+    class RemoteAccessJournal {
+        +String FILE_NAME$
+        +String WRITES_FILE_NAME$
+        +accepted(Request) boolean
+        +completed(Request, int status) void
+    }
+    class Request {
+        <<record>>
+        String requestId
+        String principal
+        MorpheusRemoteRole held
+        MorpheusRemoteRole required
+        String method
+        String template
+    }
+    class MorpheusRemoteRole {
+        <<enumeration>>
+        READ
+        WRITE
+        ADMIN
+        +allows(MorpheusRemoteRole) boolean
+    }
+    RemoteAccessJournal ..> Request : consigne
+    Request --> "2" MorpheusRemoteRole : détenu et exigé
+```
+
+Le record n'a ni chemin, ni jeton, ni en-tête : ce qu'il ne porte pas ne peut pas être écrit (R3). `template` est le gabarit de
+la route lu dans l'autorisation, jamais le chemin reçu. L'instant et la phase sont ajoutés par le journal, le statut par
+`completed`.
+
+### Dans quel fichier une ligne est-elle écrite ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigences R5, R6, R9.
+
+```mermaid
+flowchart TD
+    A["Ligne à écrire"] --> B{"Route WRITE, ou ADMIN<br/>hors GET et HEAD ?"}
+    B -- non --> R["Fichier des lectures"]
+    B -- oui --> C{"Le rôle détenu<br/>autorise-t-il la route ?"}
+    C -- non --> R
+    C -- oui --> W["Fichier des écritures"]
+    R --> E{"Écriture réussie ?"}
+    W --> E
+    E -- oui --> OK["Ligne consignée,<br/>rotation propre à ce fichier"]
+    E -- non --> L["Compteur de pertes +1"]
+    L --> P{"Phase accepted ?"}
+    P -- oui --> X["503 ACCESS_JOURNAL_UNAVAILABLE"]
+    P -- non --> S["Réponse déjà envoyée, inchangée"]
+```
+
+Un refus de rôle va dans le fichier des lectures : un principal `READ` ne peut donc pas remplir celui des écritures en
+essayant d'écrire. Les deux fichiers ont les mêmes bornes, appliquées séparément.
 
 ## Écarts et questions ouvertes
 
@@ -144,6 +262,11 @@ reste inchangée.
   répertoire à la place du fichier n'empêche pas l'ouverture ; seul un refus de durcissement peut échouer, ce qu'un
   test portable ne reproduit pas. Preuve : refus au niveau du journal et épingle textuelle du câblage (décision du
   2026-11-04, `design.md` du changement).
+- `[EXISTANT VÉRIFIÉ]` Une écriture refusée faute de place laisse `accepted` puis `completed` (429) dans le fichier des
+  écritures : la ligne `accepted` précède les sémaphores. Elle dit que la requête était autorisée, pas qu'elle a été servie ;
+  seule la ligne `completed` porte l'issue. Aucun scénario ne le dit.
+- `[EXISTANT VÉRIFIÉ]` Un `503 AUTH_STORE_UNAVAILABLE` ne laisse aucune ligne, comme un 401. R2 ne nomme que l'échec
+  d'authentification.
 - `[QUESTION]` La spec ne dit pas qu'une requête authentifiée vers une route inconnue (404) ou avec une méthode
   refusée (405) n'est pas consignée ; SEC-0188 §3 le décide, et `RemoteAccessJournalHttpTest` le vérifie pour le 404
   (aucune ligne après `GET /api/v1/nowhere` d'un lecteur authentifié). Faut-il l'écrire en exigence ?
@@ -156,20 +279,20 @@ reste inchangée.
 | R1 | The request identifier joins the two sides | séquence | idem | même test |
 | R2 | A reader who tries to write is recorded | états | idem | même test |
 | R2 | An unauthenticated caller cannot fill the journal | séquence | idem | même test |
-| R3 | The template, not the path | — | idem | [`RemoteAccessJournalArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m26/RemoteAccessJournalArchitectureTest.java)`#aRecordIsBuiltFromTheRouteTemplateAndNeverFromThePath` |
-| R3 | No token in any form | — | idem | [`RemoteAccessJournalTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/RemoteAccessJournalTest.java)`#aPrincipalNamedLikeASecretIsRedactedLikeAnyOtherValue` ; `RemoteAccessJournalArchitectureTest` |
-| R4 | Rotation at the bound | — | idem | `RemoteAccessJournalTest#theJournalIsRotatedAtItsBoundAndKeepsNoMoreThanItsGenerations` ; permissions privées : **preuve indirecte** (tests de `RotatingOperationalLogFile`, non relus dans ce relevé) |
+| R3 | The template, not the path | classes | idem | [`RemoteAccessJournalArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m26/RemoteAccessJournalArchitectureTest.java)`#aRecordIsBuiltFromTheRouteTemplateAndNeverFromThePath` |
+| R3 | No token in any form | classes | idem | [`RemoteAccessJournalTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/RemoteAccessJournalTest.java)`#aPrincipalNamedLikeASecretIsRedactedLikeAnyOtherValue` ; `RemoteAccessJournalArchitectureTest` |
+| R4 | Rotation at the bound | composants | idem | `RemoteAccessJournalTest#theJournalIsRotatedAtItsBoundAndKeepsNoMoreThanItsGenerations` ; permissions privées : **preuve indirecte** (tests de `RotatingOperationalLogFile`, non relus dans ce relevé) |
 | R5 | The loss is visible | séquence, états | idem | `RemoteAccessJournalTest#aRecordThatCannotBeWrittenIsCountedRefusesAWriteAndLetsAReadThrough` ; `RemoteAccessJournalHttpTest#whenTheJournalCannotBeWrittenAWriteIsRefusedByNameAndAReadIsStillServed` |
 | — | (issue écrite une fois, dans le `finally`) | séquence | idem | `RemoteAccessJournalArchitectureTest#theOutcomeIsRecordedOnceInTheFinallyOfServeAndTheAcceptanceBeforeAnythingIsServed` |
 | — | (journal impossible à ouvrir) | tableau ci-dessus | — | `RemoteAccessJournalTest#aJournalThatCannotBeOpenedIsARefusalThatNamesNoLocation` |
-| R6 | Une écriture laisse deux enregistrements | séquence, états | `state-what-the-http-boundary-already-does` | `RemoteAccessJournalTest#aReadLeavesOneRecordAndAWriteOrAnAdministrationTwo` ; `RemoteAccessJournalHttpTest#anAuthorizedRequestIsAttributedARefusedOneTooAndAnUnauthenticatedOneLeavesNothing` |
+| R6 | Une écriture laisse deux enregistrements | séquence, états | archive `2026-11-05-state-what-the-http-boundary-already-does` | `RemoteAccessJournalTest#aReadLeavesOneRecordAndAWriteOrAnAdministrationTwo` ; `RemoteAccessJournalHttpTest#anAuthorizedRequestIsAttributedARefusedOneTooAndAnUnauthenticatedOneLeavesNothing` |
 | R6 | Une lecture laisse un seul enregistrement | séquence, états | idem | mêmes tests |
 | R6 | La consultation d'une route d'administration est une lecture | états | idem | `RemoteAccessJournalTest#aRecordThatCannotBeWrittenIsCountedRefusesAWriteAndLetsAReadThrough` (`GET` `ADMIN` accepté sans écriture) : **preuve indirecte** |
 | R7 | Une écriture n'est pas servie sans son enregistrement | séquence, états | idem | `RemoteAccessJournalHttpTest#whenTheJournalCannotBeWrittenAWriteIsRefusedByNameAndAReadIsStillServed` ; compteur et non-relais : **preuve partielle** (compteur asserté au niveau du journal, relais non asserté) |
 | R7 | Une lecture reste servie | séquence | idem | même test HTTP ; compteur : `RemoteAccessJournalTest#aRecordThatCannotBeWrittenIsCountedRefusesAWriteAndLetsAReadThrough` |
-| R8 | Un répertoire inutilisable empêche le démarrage | tableau ci-dessus | idem | `RemoteAccessJournalTest#aJournalThatCannotBeOpenedIsARefusalThatNamesNoLocation` (niveau journal) ; câblage : [`RemoteAccessJournalArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m26/RemoteAccessJournalArchitectureTest.java)`#theRemoteServerOpensItsJournalBesideTheIdentityFileWhenItIsConstructed` ; pas de test du serveur entier (décision 2.2) |
-| R9 | Des lectures en masse après une écriture | séquence, états | `keep-the-access-journal-attribution-from-being-rotated-away` | `RemoteAccessJournalTest#aFloodOfReadsDoesNotRotateAWayAWriteRecord` ; à travers un serveur : `RemoteAccessJournalHttpTest#anAuthorizedRequestIsAttributedARefusedOneTooAndAnUnauthenticatedOneLeavesNothing` (un refus de rôle n'entre pas dans le fichier des écritures) |
-| R9 | La rétention des écritures reste bornée | — | idem | `RemoteAccessJournalTest#theWriteRetentionRotatesWithinItsBound` ; fichier des écritures inécrivable : `RemoteAccessJournalTest#aWriteFileThatCannotBeWrittenRefusesTheWriteAndLeavesTheReadsRecorded` |
+| R8 | Un répertoire inutilisable empêche le démarrage | composants, tableau ci-dessus | idem | `RemoteAccessJournalTest#aJournalThatCannotBeOpenedIsARefusalThatNamesNoLocation` (niveau journal) ; câblage : [`RemoteAccessJournalArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m26/RemoteAccessJournalArchitectureTest.java)`#theRemoteServerOpensItsJournalBesideTheIdentityFileWhenItIsConstructed` ; pas de test du serveur entier (décision 2.2) |
+| R9 | Des lectures en masse après une écriture | séquence, états | archive `2026-12-15-keep-the-access-journal-attribution-from-being-rotated-away` | `RemoteAccessJournalTest#aFloodOfReadsDoesNotRotateAWayAWriteRecord` ; à travers un serveur : `RemoteAccessJournalHttpTest#anAuthorizedRequestIsAttributedARefusedOneTooAndAnUnauthenticatedOneLeavesNothing` (un refus de rôle n'entre pas dans le fichier des écritures) |
+| R9 | La rétention des écritures reste bornée | activité, composants | idem | `RemoteAccessJournalTest#theWriteRetentionRotatesWithinItsBound` ; fichier des écritures inécrivable : `RemoteAccessJournalTest#aWriteFileThatCannotBeWrittenRefusesTheWriteAndLeavesTheReadsRecorded` |
 | R10 | L'opérateur lit la politique de sécurité | — | idem | relecture de `SECURITY.md` et du guide ; règle Archgate de SEC-0188 (`operator-guide-names-both-journal-files`) ; `UserDocumentationSpeaksOfTheInstalledProductTest` |
 
 ## Sources

@@ -20,6 +20,7 @@ selection retains no class, and that passes only when the evaluation fails for t
 
 #### Scenario: The guard is disabled globally
 
+- **GIVEN** a rule of the suite whose selection retains no class
 - **WHEN** a configuration file on the test classpath, or a system property of the test run, makes ArchUnit accept a
   rule that checks no class
 - **THEN** the test fails and says that a rule selecting nothing now passes

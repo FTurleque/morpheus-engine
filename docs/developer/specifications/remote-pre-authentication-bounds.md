@@ -1,7 +1,9 @@
 # Bornes avant authentification du serveur remote (`remote-pre-authentication-bounds`)
 
 Spec de référence : [`openspec/specs/remote-pre-authentication-bounds/spec.md`](../../../openspec/specs/remote-pre-authentication-bounds/spec.md)
-(changement non archivé) · décision : [ADR-0170](../../architecture/adr/SEC-0170-the-remote-server-bounds-a-connection-before-and-after-its-request.md), proposée.
+(archive `2026-12-15-close-a-remote-connection-that-stalls-before-authentication`) · décision :
+[ADR-0170](../../architecture/adr/SEC-0170-the-remote-server-bounds-a-connection-before-and-after-its-request.md), acceptée le 2026-12-15.
+ · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -45,9 +47,18 @@ d'usage. Les valeurs sont relues après la pose.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Séquence | `sequenceDiagram` (UML) | À quelle étape une connexion reçoit-elle une échéance ? | CLI et câblage ; API HTTP locale et distante | R1, R2, R3 | [ci-dessous](#à-quelle-étape-une-connexion-reçoit-elle-une-échéance-) |
+| Composants | `flowchart` (composants, adaptation UML) | Qui pose les bornes, et qui les applique ? | CLI et câblage ; API HTTP locale et distante ; Gates et preuves | R1, R2 | [ci-dessous](#qui-pose-les-bornes-et-qui-les-applique-) |
+| Activité | `flowchart` (activité, adaptation UML) | Comment une borne est-elle posée ou refusée ? | CLI et câblage | R1, R2, R3 | [ci-dessous](#comment-une-borne-est-elle-posée-ou-refusée-) |
+| États | `stateDiagram-v2` (UML) | Quels états une connexion traverse-t-elle avant sa requête ? | API HTTP locale et distante | R1, R2 | [ci-dessous](#quels-états-une-connexion-traverse-t-elle-avant-sa-requête-) |
+
+Non applicables : classes (`Limit` est un record privé de deux champs, propriété et maximum) ; persistance (rien n'est écrit) ; paquets (`morpheus-cli` appelle `morpheus-api` dans le sens permis) ; cas d'utilisation (un seul geste de l'opérateur, lancer le serveur) ; déploiement (mode serveur d'équipe, [arc42 §7.4](../../architecture/arc42/07-vue-deploiement.md#74-mode-serveur-déquipe)) ; contexte (aucun système externe).
+
 ### À quelle étape une connexion reçoit-elle une échéance ?
 
-Séquence UML, état cible.
+Type : sequenceDiagram (UML) · Existant vérifié · Exigences R1, R2, R3.
 
 ```mermaid
 sequenceDiagram
@@ -72,6 +83,81 @@ sequenceDiagram
 
 Exigences : R1 et R2 pour les deux premières alternatives, R3 pour le refus nommé et la documentation.
 
+### Qui pose les bornes, et qui les applique ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    subgraph cli["CLI et câblage"]
+        M["MorpheusMain.runRemoteApi"]
+        O["RemoteApiLaunchOptions.parse"]
+        B["RemoteServerPreAuthenticationBounds.putInPlace"]
+    end
+    subgraph api["API HTTP locale et distante"]
+        S["MorpheusRemoteHttpServer<br/>PRE_REQUEST_TIMEOUT, maxOpenConnections"]
+    end
+    subgraph jdk["JDK"]
+        P[("Propriétés du processus")]
+        J["jdk.httpserver<br/>HttpsServer"]
+    end
+    G["RemoteHttpServerBootstrapArchitectureTest"]
+    M -->|"1"| O
+    M -->|"2"| B
+    M -->|"3"| S
+    B -->|"lit les valeurs du produit"| S
+    B -->|"pose puis relit"| P
+    J -->|"lit une fois"| P
+    S --> J
+    G -.->|"tient l'ordre des appels"| M
+```
+
+`morpheus-api` déclare les valeurs, la CLI les pose, le JDK les applique. L'ordre des appels porte la garantie : une propriété
+posée après le premier serveur du processus n'aurait aucun effet, sans erreur visible.
+
+### Comment une borne est-elle posée ou refusée ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigences R1, R2, R3.
+
+```mermaid
+flowchart TD
+    A["Pour chacune des quatre propriétés"] --> B{"Valeur absente ou vide ?"}
+    B -- oui --> S["Poser la valeur du produit"]
+    B -- non --> K["Garder la valeur donnée"]
+    S --> R["Relire la propriété"]
+    K --> R
+    R --> N{"Nombre entre 1 et<br/>la valeur du produit ?"}
+    N -- oui --> OK["Borne en place"]
+    N -- non --> X["IllegalArgumentException<br/>qui nomme la propriété"]
+    X --> U["Erreur d'usage, aucun serveur démarré"]
+```
+
+L'opérateur peut resserrer une borne, jamais l'élargir. La relecture traite de la même façon une valeur posée et une valeur
+donnée, donc une pose sans effet est refusée elle aussi.
+
+### Quels états une connexion traverse-t-elle avant sa requête ?
+
+Type : stateDiagram-v2 (UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+stateDiagram-v2
+    state "Poignée TLS" as Poignee
+    state "Lecture des en-têtes" as Entetes
+    state "Requête remise à la façade" as Remise
+    state "Fermée" as Fermee
+    [*] --> Fermee: au-delà de maxConnections
+    [*] --> Poignee: connexion acceptée
+    Poignee --> Entetes: poignée complète
+    Poignee --> Fermee: PRE_REQUEST_TIMEOUT atteint
+    Entetes --> Remise: ligne vide reçue
+    Entetes --> Fermee: PRE_REQUEST_TIMEOUT atteint
+    Remise --> [*]
+    Fermee --> [*]
+```
+
+Les deux premiers états ne connaissent ni identité ni route : c'est pourquoi la borne ne peut pas dépendre d'un rôle. Après la
+remise, les budgets de [`remote-proxy-upstream-bounds`](remote-proxy-upstream-bounds.md) prennent le relais.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` Les bornes sont celles du processus : un client peut occuper la limite de connexions pendant
@@ -86,16 +172,16 @@ Exigences : R1 et R2 pour les deux premières alternatives, R3 pour le refus nom
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
-| R1 | A partial TLS handshake | séquence, 2e alternative | tâches 2.1, 3.1 | [`MorpheusRemotePreAuthenticationBoundsIntegrationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/MorpheusRemotePreAuthenticationBoundsIntegrationTest.java)`#aPartialTlsHandshakeIsClosedWithinTheBound` et `#aConnectionThatSendsNothingIsClosedWithinTheBound` |
+| R1 | A partial TLS handshake | séquence, 2e alternative ; états | tâches 2.1, 3.1 | [`MorpheusRemotePreAuthenticationBoundsIntegrationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/MorpheusRemotePreAuthenticationBoundsIntegrationTest.java)`#aPartialTlsHandshakeIsClosedWithinTheBound` et `#aConnectionThatSendsNothingIsClosedWithinTheBound` |
 | R1 | Partial request headers over an established TLS session | idem | idem | même classe : `#partialHeadersAreClosedWithinTheBound` |
 | R1 | A client that completes its request in time is served | séquence, 3e alternative | idem | même classe : `#aClientThatCompletesItsRequestInTimeIsServed` |
-| R2 | Connections beyond the bound | séquence, 1re alternative | idem | même classe : `#aConnectionBeyondTheBoundIsNotHeldAndTheServerServesAgainOnceTheStalledOnesAreClosed` |
-| R1, R2 | Les bornes sont posées avant tout serveur | séquence, `putInPlace` | tâche 3.1 | [`RemoteServerPreAuthenticationBoundsTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/launch/RemoteServerPreAuthenticationBoundsTest.java) ; `RemoteHttpServerBootstrapArchitectureTest#theRemoteLaunchPutsThePreAuthenticationBoundsInPlaceBeforeItStartsAnyServer` |
+| R2 | Connections beyond the bound | séquence, 1re alternative ; états | idem | même classe : `#aConnectionBeyondTheBoundIsNotHeldAndTheServerServesAgainOnceTheStalledOnesAreClosed` |
+| R1, R2 | Les bornes sont posées avant tout serveur | composants, activité | tâche 3.1 | [`RemoteServerPreAuthenticationBoundsTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/launch/RemoteServerPreAuthenticationBoundsTest.java) ; `RemoteHttpServerBootstrapArchitectureTest#theRemoteLaunchPutsThePreAuthenticationBoundsInPlaceBeforeItStartsAnyServer` |
 | R3 | The operator reads the remote server guide | — | tâche 4.1 | relecture de [`SECURITY.md`](../../../SECURITY.md) et du [guide du serveur d'équipe](../../user/TEAM_REMOTE_SERVER.md) ; `UserDocumentationSpeaksOfTheInstalledProductTest` |
 
 ## Sources
 
-- ADR-0170, qui remplace ADR-0099 ; [ADR-0099](../../project/history/adr/0099-bounded-response-lifetime-on-the-remote-facade.md)
-  reste en vigueur tant que le premier n'est pas accepté.
+- ADR-0170, accepté, qui remplace [ADR-0099](../../project/history/adr/0099-bounded-response-lifetime-on-the-remote-facade.md),
+  archivé.
 - Page développeur : [`../REMOTE_SERVER_PLATFORM.md`](../REMOTE_SERVER_PLATFORM.md), section « Bornes avant la requête ».
 - Risque A-10 de [`../../architecture/risks/register.md`](../../architecture/risks/register.md).

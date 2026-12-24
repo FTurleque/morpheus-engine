@@ -62,11 +62,13 @@ test written and passing before the move MUST prove it without being edited by t
 
 #### Scenario: A moved command prints what it printed
 
+- **GIVEN** the text and JSON outputs recorded while the dispatch class still served the command
 - **WHEN** a command served by a capability class is run on a fixture, in text and in JSON
 - **THEN** both outputs are byte-identical to those recorded when the dispatch class served it
 
 #### Scenario: A moved command refuses as it refused
 
+- **GIVEN** the exit codes and messages of its refusals recorded before the move
 - **WHEN** that command is given an unknown option, and when it is given a project that does not exist
 - **THEN** the exit code and the message are those recorded before the move
 

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/record-construction/spec.md`](../../../openspec/specs/record-construction/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -64,8 +65,18 @@ décision du manifeste de convergence (l'outil MCP `check_product_update`, ligne
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Comment un appelant obtient-il un record avec des valeurs par défaut ? | Providers et plugins, Domaine, Gates et preuves | R1, R2 | [ci-dessous](#comment-un-appelant-obtient-il-un-record-avec-des-valeurs-par-défaut-) |
+| Activité | flowchart (activité, adaptation UML) | Que juge le test sur un record ? | Gates et preuves | R1 | [ci-dessous](#que-juge-le-test-sur-un-record-) |
+| Classes | classDiagram (UML) | Quelles fabriques nommées disent leur hypothèse ? | Domaine, Ingestion et publication, Providers et plugins | R1, R2 | [ci-dessous](#quelles-fabriques-nommées-disent-leur-hypothèse-) |
+
+Non applicables : séquence (un seul appel de fabrique) ; états (un record est immuable) ; persistance (aucune table) ; paquets (aucune
+frontière de module en jeu) ; cas d'utilisation, déploiement et contexte (aucun acteur ni système externe).
+
 ### Comment un appelant obtient-il un record avec des valeurs par défaut ?
 
+Type : flowchart (composants, adaptation UML).
 Existant vérifié. Il répond à R1 et R2 : le chemin qui reste ouvert est la fabrique nommée.
 
 ```mermaid
@@ -79,6 +90,7 @@ flowchart LR
 
 ### Que juge le test sur un record ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié, organigramme de la décision du test.
 
 ```mermaid
@@ -89,6 +101,39 @@ flowchart TD
     N -->|"non"| KO["échec : nom du record et signature"]
     N -->|"oui"| OK2["toléré, et vérifié à chaque build"]
 ```
+
+### Quelles fabriques nommées disent leur hypothèse ?
+
+Type : classDiagram (UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+classDiagram
+    direction LR
+    class Constraint {
+        <<record>>
+        +Constraint(neuf composantes)
+        +withUnknownSemantics(ConstraintId, ChangeId, String, Provenance)$ Constraint
+    }
+    class NormalizedProjectContent {
+        <<record>>
+        +NormalizedProjectContent(douze composantes)
+        +currentSpecificationsOnly()$ NormalizedProjectContent
+        +withoutAcceptanceCriteria()$ NormalizedProjectContent
+    }
+    class OpenSpecChangeMetadataReader
+    class OpenSpecCurrentSpecificationReader
+    class OpenSpecSpecificationContentReader
+    class StructuredMarkdownSpecificationContentReader
+    OpenSpecChangeMetadataReader ..> Constraint : withUnknownSemantics
+    OpenSpecChangeMetadataReader ..> NormalizedProjectContent : withoutAcceptanceCriteria
+    OpenSpecCurrentSpecificationReader ..> NormalizedProjectContent : currentSpecificationsOnly
+    StructuredMarkdownSpecificationContentReader ..> Constraint : withUnknownSemantics
+    OpenSpecSpecificationContentReader ..> NormalizedProjectContent : withoutAcceptanceCriteria
+```
+
+Chaque fabrique appelle le constructeur canonique et remplit les composantes que l'appelant ne connaît pas :
+`withUnknownSemantics` pose `UNKNOWN` et aucune preuve. Le nom de l'hypothèse se lit donc au point d'appel. Les paramètres
+des deux fabriques de `NormalizedProjectContent` sont omis du dessin.
 
 ## Écarts et questions ouvertes
 
@@ -124,7 +169,7 @@ flowchart TD
 | R1 | Removing a comment changes nothing | idem (mesure sur le bytecode) | idem | même test : le verdict ne lit aucun commentaire ; aucun test ne retire un commentaire pour le montrer |
 | R1 | A listed record is cleaned up | idem | idem | `RecordSingleConstructorArchitectureTest#everyListedRecordStillDeclaresASecondPublicConstructor` (liste vide : preuve par construction, cassée une fois à la main selon la tâche 3.3 archivée) |
 | R2 | A constraint whose semantics are not known | organigramme des appelants | idem | [`ConstraintSemanticsTest`](../../../morpheus-domain/src/test/java/com/morpheus/domain/constraint/ConstraintSemanticsTest.java)`#aConstraintWithUnknownSemanticsIsUnknownOnEveryAxisAndCarriesWhatItWasGiven` ; [`NormalizedProjectContentTest`](../../../morpheus-application/src/test/java/com/morpheus/application/read/NormalizedProjectContentTest.java)`#contentOfCurrentSpecificationsOnlyCarriesNoChangeArtefactAndNoAcceptanceCriterion` et `#contentWithoutAcceptanceCriteriaKeepsEveryOtherListItWasGiven` |
-| R2 | No entry exists for tests alone | — | `count-only-production-sources-as-callers-of-a-public-method` | `UnreferencedPublicMethodArchitectureTest#aRecordFactoryCalledOnlyByATestIsReported` (fabriques ; un constructeur n'est pas lu, voir Écarts) |
+| R2 | No entry exists for tests alone | classes | `count-only-production-sources-as-callers-of-a-public-method` | `UnreferencedPublicMethodArchitectureTest#aRecordFactoryCalledOnlyByATestIsReported` (fabriques ; un constructeur n'est pas lu, voir Écarts) |
 | R3 | No source claims compatibility for an element the rule allows | — | idem | **Preuve manquante** (voir Écarts) ; texte de la règle : [`.claude/rules/code-style.md`](../../../.claude/rules/code-style.md) |
 
 ## Sources

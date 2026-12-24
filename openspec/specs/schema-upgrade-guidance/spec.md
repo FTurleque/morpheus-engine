@@ -66,6 +66,7 @@ itself.
 
 #### Scenario: A reworded refusal fails the build
 
+- **GIVEN** a latest guide that quotes the refusal as the code writes it
 - **WHEN** the refusal message of `SqliteSchemaManager` is reworded and the guide is not
 - **THEN** the test fails and names the sentence the guide still quotes
 
@@ -123,3 +124,9 @@ guide MUST be the guide of the reactor's version.
 
 - **WHEN** the latest upgrade guide describes 1.2.2 and the reactor carries 1.2.1
 - **THEN** the build fails and says that the guide describes a version the reactor has not opened
+
+#### Scenario: The version is opened without its guide
+
+- **GIVEN** a last released version 1.2.1 at schema level 20, and a code that supports schema 24
+- **WHEN** the reactor carries 1.2.2 and the latest upgrade guide is still the one of 1.2.1
+- **THEN** the build fails, names that guide and asks for the guide of 1.2.2

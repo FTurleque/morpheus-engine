@@ -91,6 +91,13 @@ MORPHEUS. Un écart DOIT faire échouer la suite d'architecture en nommant la r�
 - **WHEN** la suite d'architecture lit le fichier
 - **THEN** elle échoue en nommant la règle et la valeur trouvée
 
+#### Scenario: Un chemin qui manque les bibliothèques extraites
+
+- **GIVEN** une règle de vulnérabilité nommée dont le `<filePath>` ne reconnaît pas les bibliothèques natives extraites du
+  pilote sous Windows et sous Linux
+- **WHEN** la suite d'architecture lit le fichier
+- **THEN** elle échoue en nommant la règle et la bibliothèque extraite qu'elle ne reconnaît pas
+
 ### Requirement: Chaque règle de suppression porte sa justification
 
 Chaque `<suppress>` DOIT (MUST) porter un `<notes>` dont le texte n'est pas vide une fois les blancs retirés, et les

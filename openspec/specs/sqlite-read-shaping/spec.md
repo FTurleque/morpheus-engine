@@ -21,11 +21,13 @@ order to discard them. An empty set MUST keep meaning every type.
 
 #### Scenario: The empty filter returns every link
 
+- **GIVEN** an endpoint that has outgoing links of three relation types in a snapshot
 - **WHEN** the same endpoint is read with an empty set of relation types
 - **THEN** every link of the endpoint in that snapshot is returned, ordered by link id
 
 #### Scenario: A type the endpoint has no link of
 
+- **GIVEN** an endpoint that has links of other relation types in the snapshot
 - **WHEN** the read names only a relation type no link of the endpoint carries
 - **THEN** the result is empty and no failure is raised
 

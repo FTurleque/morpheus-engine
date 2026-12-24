@@ -38,6 +38,7 @@ The orchestration state SHALL expose, for one change, exactly these fields: `sna
 
 #### Scenario: Every lifecycle fact is reported
 
+- **GIVEN** an `ACTIVE` snapshot that contains the change
 - **WHEN** the orchestration state of a change is read
 - **THEN** `observableFacts` reports `requirementsIdentified`, `criticalConstraintsKnown`,
   `acceptanceCriteriaDefined`, `designRequired`, `designDecisionsAvailable`, `planPresent`, `knownBlocker`,
@@ -139,6 +140,7 @@ retain only the target states whose evaluation is `ALLOWED`.
 
 #### Scenario: An unknown evaluation is not an allowed transition
 
+- **GIVEN** a lifecycle state supplied by the caller
 - **WHEN** the evaluation of a transition is `UNKNOWN` because a required fact is unavailable
 - **THEN** the target state appears in `transitionEvaluations` and not in `nextAllowedTransitions`
 

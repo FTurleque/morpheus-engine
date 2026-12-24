@@ -25,6 +25,12 @@ carry `Access-Control-Allow-Origin` or `Strict-Transport-Security`.
 - **WHEN** the local server answers 400, 404, 405 and 409
 - **THEN** each response carries the five headers
 
+#### Scenario: A local response claims neither CORS nor HTTPS
+
+- **GIVEN** a started local server, which speaks plain HTTP on the loopback interface
+- **WHEN** it answers a success, an application error, an unknown route, a refused method or a refused origin
+- **THEN** no response carries `Access-Control-Allow-Origin` or `Strict-Transport-Security`
+
 ### Requirement: Every response of the remote facade SHALL add transport security
 
 A response of the remote facade MUST carry the local set, `X-Request-Id` and
@@ -39,6 +45,12 @@ A response of the remote facade MUST carry the local set, `X-Request-Id` and
 
 - **WHEN** the remote facade answers 401, 403 or 429 by itself
 - **THEN** the response carries the same headers
+
+#### Scenario: A remote response opens no cross-origin access
+
+- **GIVEN** a started remote facade
+- **WHEN** it relays an upstream response or refuses a request by itself
+- **THEN** the response carries no `Access-Control-Allow-Origin`
 
 ### Requirement: The header set SHALL be declared once per server
 

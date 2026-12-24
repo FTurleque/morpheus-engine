@@ -1,7 +1,7 @@
 # Couverture des index SQLite (`sqlite-index-coverage`)
 
 Spec de référence : [`openspec/specs/sqlite-index-coverage/spec.md`](../../../openspec/specs/sqlite-index-coverage/spec.md)
-· Relevé du 2026-11-04 sur `2913fc30`.
+· Relevé du 2026-11-04 sur `2913fc30` · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -25,7 +25,7 @@ dans l'ordre qu'elles rendent, et comment le build le prouve.
 | R3 | The CURRENT requirement reads SHALL be served in entity-version order by an index | lectures bornée et non bornée des versions CURRENT, sans tri temporaire | `[EXIGENCE]` |
 | R4 | The saved-view listing of a scope SHALL be served in its order by an index | nom sans casse ASCII puis identifiant, ordre fourni par l'index de portée | `[EXIGENCE]` |
 | R5 | A guarded read MUST fail the build when its plan gains a table scan or a temporary sort | `EXPLAIN QUERY PLAN` par le pilote du produit sur une base migrée, texte réellement exécuté, excuses motivées | `[EXIGENCE]` |
-| R6 | Le journal d'audit des policies n'est indexé que par sa clé d'ordre | `idx_policy_audit_pack` absent, page et compte servis par `idx_policy_audit_pack_order`, enregistrements, ordre et comptes inchangés (ajoutée par le changement `drop-the-policy-audit-index-no-statement-reads`, non archivé) | `[EXIGENCE]` |
+| R6 | Le journal d'audit des policies n'est indexé que par sa clé d'ordre | `idx_policy_audit_pack` absent, page et compte servis par `idx_policy_audit_pack_order`, enregistrements, ordre et comptes inchangés (ajoutée par le changement archivé `2026-12-18-drop-the-policy-audit-index-no-statement-reads`) | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -59,36 +59,139 @@ de plusieurs stores sont construites à l'exécution et un index peut ne servir 
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart | Quelles pièces tiennent les index, et lesquelles les prouvent ? | Persistance ; Gates et preuves | R1 à R6 | ci-dessous |
+| Activité | flowchart | Comment la garde décide-t-elle qu'une lecture est acceptable ? | Gates et preuves | R5 | ci-dessous |
+| Activité | flowchart | Quand un index est-il dit répété ? | Gates et preuves | R1 | ci-dessous |
+| Persistance | erDiagram | Quelles colonnes portent les ordres servis ? | Persistance | R3, R4, R6 | ci-dessous |
+| Correspondance | flowchart | Quels index servent les lectures de la spec ? | Persistance | R3, R4, R6 | ci-dessous |
+
+Non applicables : séquence (l'exigence porte sur un schéma et sur deux gardes de build, les vues d'activité la remplacent) ; classes
+(aucun type du domaine ni port ne porte la règle) ; états (un index n'a pas de cycle de vie, une migration le crée ou le
+retire) ; paquets, cas d'utilisation, contexte et déploiement (aucune frontière de module, aucun acteur externe, aucun
+nœud en jeu).
+
+### Quelles pièces tiennent les index, et lesquelles les prouvent ?
+
+Type : diagramme de composants (flowchart) · Existant vérifié dans les migrations et les tests de `morpheus-store-sqlite`
+· Exigences R1 à R6.
+
+```mermaid
+flowchart LR
+    subgraph produit["Persistance : sources principales"]
+        migrations["migrations V001 et suivantes"]
+        requirements["SqliteVersionedRequirementStore"]
+        views["SqliteSavedViewStore"]
+        policies["SqlitePolicyPackStore"]
+        manager["SqliteSchemaManager"]
+    end
+    db[("base migrée")]
+    subgraph preuves["Gates et preuves : sources de test"]
+        redundancy["SqliteIndexRedundancyTest"]
+        repetitions["SqliteIndexRepetitions"]
+        literal["SqliteEveryReadStatementPlanGuardTest"]
+        built["SqliteQueryPlanGuardTest"]
+        upgrade["SqliteIndexRemovalUpgradeTest"]
+    end
+    manager -->|"applique"| migrations
+    manager --> db
+    redundancy --> repetitions
+    repetitions -->|"lit les index"| db
+    literal -->|"lit les SELECT en littéral"| produit
+    built -->|"appelle les constantes et constructeurs"| requirements
+    built --> views
+    built --> policies
+    literal -->|"EXPLAIN QUERY PLAN"| db
+    built -->|"EXPLAIN QUERY PLAN"| db
+    upgrade -->|"migre depuis un niveau publié"| db
+```
+
+Aucune garde ne recopie un texte SQL : l'une lit les sources des stores, l'autre appelle leurs constantes et leurs
+constructeurs. Toutes jugent la base que les migrations réelles produisent.
+
 ### Comment la garde décide-t-elle qu'une lecture est acceptable ?
 
-Existant vérifié dans `SqliteQueryPlanGuardTest.problems`. Exigence R5.
+Type : diagramme d'activité (flowchart) · Existant vérifié dans `SqliteQueryPlanGuardTest.problems` · Exigence R5.
 
 ```mermaid
 flowchart TD
     S["Texte SQL réellement exécuté par le store"] --> E["EXPLAIN QUERY PLAN par le pilote du produit, base migrée"]
-    E --> L{"Une ligne SCAN d'une table ou USE TEMP B-TREE ?"}
-    L -->|"non"| P{"Une excuse est-elle déclarée ?"}
-    P -->|"oui"| F3["Échec : excuse périmée, à retirer"]
-    P -->|"non"| T{"Un terme de recherche est-il exigé ?"}
-    T -->|"absent des lignes SEARCH"| F1["Échec : aucune ligne ne cherche sur ce terme"]
-    T -->|"vu ou non exigé"| OK["Accepté"]
-    L -->|"oui"| X{"Instruction excusée avec une raison ?"}
-    X -->|"non"| F2["Échec : nom de l'instruction et ligne du plan"]
-    X -->|"oui"| OK2["Accepté"]
+    E --> T{"Terme de recherche exigé et absent des lignes SEARCH ?"}
+    T -->|"oui"| F1["Échec : aucune ligne ne cherche sur ce terme"]
+    T -->|"non"| X{"Une excuse est-elle déclarée ?"}
+    X -->|"non"| L{"Une ligne SCAN d'une table ou USE TEMP B-TREE ?"}
+    L -->|"oui"| F2["Échec : nom de l'instruction et ligne du plan"]
+    L -->|"non"| OK["Accepté"]
+    X -->|"oui"| L2{"Une ligne SCAN d'une table ou USE TEMP B-TREE ?"}
+    L2 -->|"oui"| OK2["Accepté, la raison est écrite"]
+    L2 -->|"non"| F3["Échec : excuse périmée, à retirer"]
 ```
 
-Le terme de recherche est contrôlé avant l'excuse dans le code (`problems`) ; le diagramme regroupe les issues par
-cause. La forme du plan, non son texte, décide.
+Le terme de recherche est contrôlé avant l'excuse : une instruction excusée d'un tri doit tout de même chercher là où
+elle le déclare. La forme du plan, non son texte, décide.
+
+### Quand un index est-il dit répété ?
+
+Type : diagramme d'activité (flowchart) · Existant vérifié dans `SqliteIndexRepetitions.find` · Exigence R1.
+
+```mermaid
+flowchart TD
+    A["Chaque index de chaque table de la base migrée"] --> B{"Créé par CREATE INDEX, ni unique ni partiel ?"}
+    B -->|"non"| OK["Non jugé"]
+    B -->|"oui"| C{"Un autre index non partiel de la table commence par les mêmes colonnes, collations et sens ?"}
+    C -->|"non"| OK2["Conservé"]
+    C -->|"oui"| E["Échec : l'index, sa table et l'index qu'il répète"]
+```
+
+L'autre index peut venir d'une instruction ou d'une contrainte `PRIMARY KEY` ou `UNIQUE`. Un index partiel ne sert pas les
+lignes hors de son prédicat : il ne rend donc aucun autre index superflu.
+
+### Quelles colonnes portent les ordres servis ?
+
+Type : diagramme entité-association · Existant vérifié dans les migrations V004, V014, V015, V021 et V022 ; seules les colonnes utiles sont montrées · Exigences R3, R4, R6.
+
+```mermaid
+erDiagram
+    requirement_versions {
+        text entity_version_id PK "ordre des lectures CURRENT"
+        text snapshot_id FK "filtre"
+        text temporal_state "prédicat partiel CURRENT"
+    }
+    saved_views {
+        text id PK "second critère d'ordre"
+        text scope_kind "filtre"
+        text scope_id "filtre"
+        text name "premier critère, NOCASE"
+    }
+    policy_packs {
+        text id PK
+    }
+    policy_audit {
+        text id PK "second critère d'ordre"
+        text pack_id FK "filtre"
+        text at "instant en texte, non indexé"
+        text at_key "premier critère, largeur fixe"
+    }
+    policy_packs ||--o{ policy_audit : "pack_id"
+```
+
+Dans les trois cas l'index commence par les colonnes du filtre et continue par celles de l'ordre : la lecture suit
+l'index et s'arrête à sa limite.
 
 ### Quels index servent les lectures de la spec ?
 
-Existant vérifié dans la migration V022 et les constantes SQL. Exigences R3 et R4.
+Type : correspondance lecture-index (flowchart) · Existant vérifié dans les migrations V021 et V022 et les constantes SQL. Exigences R3, R4 et R6.
 
 ```mermaid
 flowchart LR
     C1["LIST_CURRENT_SQL, LIST_CURRENT_BOUNDED_SQL"] --> I1["idx_requirement_versions_current_order : snapshot_id, entity_version_id, partiel CURRENT"]
     V1["LIST_BY_SCOPE_SQL, comptage du budget par portée"] --> I2["idx_saved_views_scope : scope_kind, scope_id, name NOCASE, id"]
+    P1["AUDIT_PAGE_SQL, AUDIT_COUNT_SQL"] --> I3["idx_policy_audit_pack_order : pack_id, at_key, id"]
 ```
+
+Chaque lecture a un seul index ; la colonne partielle `CURRENT` du premier l'écarte des versions proposées et
+historiques.
 
 ## Écarts et questions ouvertes
 
@@ -120,10 +223,10 @@ flowchart LR
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | A new database holds no repeated index | — | archive `2026-10-21-serve-ordered-store-reads-from-an-index` | [`SqliteIndexRedundancyTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteIndexRedundancyTest.java)`#aMigratedDatabaseHoldsNoRepeatedIndex` |
+| R1 | A new database holds no repeated index | activité « index répété » | archive `2026-10-21-serve-ordered-store-reads-from-an-index` | [`SqliteIndexRedundancyTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteIndexRedundancyTest.java)`#aMigratedDatabaseHoldsNoRepeatedIndex` |
 | R1 | An upgraded database loses the repeated indexes and nothing else | — | idem | [`SqliteIndexRemovalUpgradeTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteIndexRemovalUpgradeTest.java)`#aDatabaseAtThePublishedSchemaLosesTheRepeatedIndexesAndNothingElse` |
-| R1 | A later migration that adds a repeated index fails the build | — | idem | `SqliteIndexRedundancyTest#aMigratedDatabaseHoldsNoRepeatedIndex` (échec de la base migrée) ; format du message : `#anIndexThatRepeatsThePrimaryKeyIsNamedWithItsTableAndTheIndexItRepeats`, `#anIndexThatRepeatsAUniqueConstraintExactlyIsNamed` |
-| R1 | An index that shares its leading column with a partial index is not reported | — | idem | `SqliteIndexRedundancyTest#anIndexThatSharesItsLeadingColumnWithAPartialIndexOnlyIsNotReported` (table synthétique) ; `idx_requirement_versions_snapshot` conservé : `SqliteIndexRemovalUpgradeTest#aDatabaseAtThePublishedSchemaLosesTheRepeatedIndexesAndNothingElse` |
+| R1 | A later migration that adds a repeated index fails the build | activité « index répété » | idem | `SqliteIndexRedundancyTest#aMigratedDatabaseHoldsNoRepeatedIndex` (échec de la base migrée) ; format du message : `#anIndexThatRepeatsThePrimaryKeyIsNamedWithItsTableAndTheIndexItRepeats`, `#anIndexThatRepeatsAUniqueConstraintExactlyIsNamed` |
+| R1 | An index that shares its leading column with a partial index is not reported | activité « index répété » | idem | `SqliteIndexRedundancyTest#anIndexThatSharesItsLeadingColumnWithAPartialIndexOnlyIsNotReported` (table synthétique) ; `idx_requirement_versions_snapshot` conservé : `SqliteIndexRemovalUpgradeTest#aDatabaseAtThePublishedSchemaLosesTheRepeatedIndexesAndNothingElse` |
 | R1 | The rule holds no count | — | idem | **Preuve manquante** comme assertion ; lecture de `SqliteIndexRedundancyTest` |
 | R2 | Uniqueness is still refused | — | idem | `SqliteIndexRemovalUpgradeTest#uniquenessAndForeignKeysAreStillEnforcedOnATableThatLostAnIndex` |
 | R2 | A child row without its parent is still refused | — | idem | même test (clé étrangère de `saved_view_versions`) |
@@ -140,7 +243,7 @@ flowchart LR
 | R5 | An excused sort carries its reason | idem | idem | `SqliteQueryPlanGuardTest#anExcuseWithoutAReasonIsRefused`, `#anExcusedSortCarriesItsReasonAndPasses` |
 | R5 | A stale excuse fails the build | idem | idem | `SqliteQueryPlanGuardTest#anExcuseForAStatementThatNoLongerSortsIsReportedAsStale` |
 | R5 | The guard does not compare plan texts | idem | idem | **Preuve manquante** : aucun test ne simule un libellé de plan reformulé ; propriété de construction de `problems` |
-| R6 | Une base neuve ne porte pas l'index retiré | D1 | `drop-the-policy-audit-index-no-statement-reads` (non archivé), tâche 1.2 | `SqliteSchemaMigrationTest#migrationsCreateVersionedNormalizedFoundationWithoutGenericJsonPayload` (`idx_policy_audit_pack` absent, `idx_policy_audit_pack_order` présent) ; `#migrationReplayIsIdempotentAndLedgerContainsOneEntryPerSupportedMigration` (une ligne de registre par version supportée) ; [`SqliteMigrationChecksumGoldenTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteMigrationChecksumGoldenTest.java)`#aNewDatabaseRecordsTheCanonicalChecksumOfEveryMigration` (empreinte de `V027`) |
+| R6 | Une base neuve ne porte pas l'index retiré | D1 | archive `2026-12-18-drop-the-policy-audit-index-no-statement-reads`, tâche 1.2 | `SqliteSchemaMigrationTest#migrationsCreateVersionedNormalizedFoundationWithoutGenericJsonPayload` (`idx_policy_audit_pack` absent, `idx_policy_audit_pack_order` présent) ; `#migrationReplayIsIdempotentAndLedgerContainsOneEntryPerSupportedMigration` (une ligne de registre par version supportée) ; [`SqliteMigrationChecksumGoldenTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteMigrationChecksumGoldenTest.java)`#aNewDatabaseRecordsTheCanonicalChecksumOfEveryMigration` (empreinte de `V027`) |
 | R6 | Une base mise à niveau perd l'index et garde son journal | D1 | idem, tâches 1.3 et 2.1 | `SqlitePolicyAuditPageTest#anUpgradedDatabaseLosesTheUnreadIndexAndKeepsEveryPageAndCount` (base ramenée au niveau précédent, deux packs, pages et comptes comparés avant et après) ; `ReleasedSchemaUpgradeTest` (base publiée avec données) |
 | R6 | La page et le compte restent servis par l'index de la clé d'ordre | D2 | idem, tâche 1.1 | `SqliteQueryPlanGuardTest#everyGuardedStatementIsServedByAnIndexOnAMigratedDatabase` (`policy-audit.page`, `policy-audit.count`) ; violation plantée : index d'ordre renommé dans `V021`, échec nommant les deux entrées, puis retrait |
 | R6 | Un enregistrement sans pack reste refusé | D1 | idem, tâche 1.4 | `SqlitePolicyAuditPageTest#anAuditRecordOfAPackThatDoesNotExistIsStillRefused` |
@@ -149,5 +252,6 @@ flowchart LR
 
 - Migrations : `morpheus-store-sqlite/src/main/resources/db/migration/V022__serve_ordered_reads_from_an_index.sql`, et
   `V027__drop_unread_policy_audit_index.sql` pour R6.
-- Archive OpenSpec : `openspec/changes/archive/2026-10-21-serve-ordered-store-reads-from-an-index/`.
+- Archives OpenSpec : `openspec/changes/archive/2026-10-21-serve-ordered-store-reads-from-an-index/` et, pour R6,
+  `openspec/changes/archive/2026-12-18-drop-the-policy-audit-index-no-statement-reads/`.
 - Pages liées : [`sqlite-read-shaping.md`](sqlite-read-shaping.md), [`released-schema-upgrade.md`](released-schema-upgrade.md).

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/mcp-tool-failure-contract/spec.md`](../../../openspec/specs/mcp-tool-failure-contract/spec.md)
 · Relevé du 2026-11-03 sur `ef006fb7`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -26,8 +27,10 @@ d'outil ne peut plus durer.
 `[EXISTANT VÉRIFIÉ]` :
 
 - **Échec → résultat d'outil** : `McpCatalogTool.answer(...)` (`morpheus-mcp/src/main/java/com/morpheus/mcp/`) attrape
-  `IllegalArgumentException` et `KnowledgeStoreException` et rend `McpToolFailure.result(e)` ; quatre classes
-  d'outils portent la même capture. `McpToolFailure.refusal` est le seul endroit qui pose `isError: true` ; un message
+  `IllegalArgumentException` et `KnowledgeStoreException` et rend `McpToolFailure.result(e)`. Les classes d'outils hors du
+  catalogue portent leur propre capture : la même, ou élargie à `IllegalStateException` (`MorpheusQueryMcpTools`,
+  `MorpheusPolicyMcpManagementTools`, `MorpheusPolicyMcpTools`, qui attrape aussi `PolicyConflictException`).
+  `MorpheusReasoningMcpTools`, sans store, attrape `IllegalArgumentException` et `IllegalStateException`. `McpToolFailure.refusal` est le seul endroit qui pose `isError: true` ; un message
   absent ou blanc devient le nom simple de l'exception.
 - **Texte d'un store indisponible** : commence par `Cannot initialize SQLite ` (base réservée par une maintenance
   hors ligne, ou fichier illisible), sans chaîne `Caused by` ni chemin du répertoire de données.
@@ -44,9 +47,19 @@ d'outil ne peut plus durer.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Quelles classes transforment un échec en résultat d'outil, et où sont les bornes ? | Serveur MCP, Socle applicatif, Intégrations MINOS et NEXUS | R1, R2 | [ci-dessous](#quelles-classes-transforment-un-échec-en-résultat-doutil-et-où-sont-les-bornes-) |
+| Séquence | sequenceDiagram (UML) | Que reçoit le client quand un outil échoue, et quand la session se ferme-t-elle ? | Serveur MCP, Persistance, Intégrations MINOS et NEXUS | R1, R2 | [ci-dessous](#que-reçoit-le-client-quand-un-outil-échoue-et-quand-la-session-se-ferme-t-elle-) |
+| États | stateDiagram-v2 (UML) | Par quels états passe une session, et comment se termine-t-elle ? | Serveur MCP (`morpheus-mcp-transport`) | R2 | [`mcp-peer-gateway-lifecycle`](mcp-peer-gateway-lifecycle.md#par-quels-états-passe-une-session-et-comment-se-termine-t-elle-) |
+
+Non applicables : activité (le comportement d'exécution est montré par la séquence) ; classes (deux méthodes statiques et des
+constantes, sans type porteur) ; persistance (aucune table) ; paquets (aucune frontière nouvelle) ; cas d'utilisation, déploiement et contexte (le client MCP est
+le seul acteur).
+
 ### Que reçoit le client quand un outil échoue, et quand la session se ferme-t-elle ?
 
-Existant vérifié. Séquence UML.
+Type : séquence UML · Existant vérifié · Exigences R1, R2.
 
 ```mermaid
 sequenceDiagram
@@ -62,19 +75,52 @@ sequenceDiagram
         S-->>O: KnowledgeStoreException
         O-->>T: résultat isError: true, « Cannot initialize SQLite … »
     else outil délégué à un pair
-        O->>P: au plus REQUESTS_PER_OPERATION requêtes, chacune bornée
+        O->>P: passerelle, au plus REQUESTS_PER_OPERATION requêtes, chacune bornée
         alt chaque réponse dans son délai
             P-->>O: résultat
         else échéance de l'opération dépassée
-            O-->>O: erreur bornée « … exceeded its … deadline »
+            O->>O: erreur bornée convertie en état UNAVAILABLE
         end
-        O-->>T: résultat de l'outil, isError selon l'issue
+        O-->>T: résultat de l'outil, isError: false
     end
     T-->>C: résultat d'outil, la session reste ouverte
     Note over T,C: au-delà de DEFAULT_HANDLER_DEADLINE seulement,<br/>la session est fermée
 ```
 
-Exigences : R1 pour la branche du store, R2 pour la branche du pair et la note finale.
+R1 est la branche du store, R2 la branche du pair et la note finale. Un pair injoignable ou trop lent ne rend pas
+`isError: true` : `get_augmented_*_context` et `resolve_external_reference` aboutissent, et leur contenu porte l'état
+`UNAVAILABLE`.
+
+### Quelles classes transforment un échec en résultat d'outil, et où sont les bornes ?
+
+Type : composants (organigramme, adaptation UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    T["BoundedStdioServerTransportProvider<br/>DEFAULT_HANDLER_DEADLINE"]
+    C["outils du catalogue<br/>McpCatalogTool.answer"]
+    H["autres classes d'outils<br/>capture propre"]
+    F["McpToolFailure<br/>seul isError: true"]
+    X["FailureText<br/>(morpheus-application)"]
+    R["MorpheusMcpRuntime<br/>stores de l'appel"]
+    P{{"ports TechnicalContextProvider<br/>et résolveur de références"}}
+    I["adaptateurs MINOS et NEXUS"]
+    D["PeerOperationDeadline<br/>LONGEST_OPERATION"]
+    T --> C
+    T --> H
+    C --> R
+    H --> R
+    C -->|"échec attrapé"| F
+    H -->|"échec attrapé"| F
+    F --> X
+    H --> P
+    I -.->|"implémente"| P
+    I --> D
+    T -->|"borne plus longue que"| D
+```
+
+Le serveur MCP n'atteint un pair que par un port de l'application. La borne du gestionnaire est calculée depuis
+`PeerOperationDeadline`, pas recopiée : allonger une opération de pair allonge la borne.
 
 ## Écarts et questions ouvertes
 
@@ -85,6 +131,14 @@ Exigences : R1 pour la branche du store, R2 pour la branche du pair et la note f
   [`McpToolFailureTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/McpToolFailureTest.java)`#aRefusalThatNamesAPathReachesTheClientUnfiltered` ;
   `ServerLocationDisclosure.relayableText` reste le filtre du seul transport distant. Décidé par le mainteneur le
   6 novembre 2026.
+- `[EXISTANT VÉRIFIÉ]` Un échec hors des familles attrapées par la classe d'outil (par exemple un `NullPointerException`,
+  ou un `IllegalStateException` dans un outil du catalogue) traverse le gestionnaire : `McpToolFailure` ne le voit pas.
+  `[QUESTION]` Est-ce « un échec atteignable » au sens de R1 ? Ce que le SDK en rend au client n'est tenu par aucun test
+  relevé ici.
+- `[EXISTANT VÉRIFIÉ]` R2 parle de « l'erreur bornée du pair » ; elle arrive au client dans un résultat réussi dont
+  l'observation est `UNAVAILABLE`, pas dans un résultat `isError`. La spec ne dit pas laquelle des deux formes est due.
+- `[EXISTANT VÉRIFIÉ]` `McpStoreFailureInjectionTest.STORELESS_CLASSES` nomme encore `ProviderPlugin`, alors qu'aucune
+  classe d'outil de plugin n'existe plus (voir [`public-surface-convergence`](public-surface-convergence.md), R6).
 - `[EXISTANT VÉRIFIÉ]` Le scénario « The database is reserved by an offline maintenance » attend un message disant que
   le store est indisponible ; le code et le test ne garantissent que le préfixe `Cannot initialize SQLite `.
 - `[EXISTANT VÉRIFIÉ]` « Names no server path » est vérifié pour le répertoire temporaire du test (deux séparateurs) et
@@ -106,6 +160,7 @@ Exigences : R1 pour la branche du store, R2 pour la branche du pair et la note f
 | R1 | A refusal names the path the caller supplied | — | décision du 6 novembre 2026 | [`McpToolFailureTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/McpToolFailureTest.java)`#aRefusalThatNamesAPathReachesTheClientUnfiltered` |
 | R1 | (liste d'outils couverte) | — | idem | `McpStoreFailureInjectionTest#theInjectedClassesAreExactlyTheServedOnes` |
 | R2 | A slow peer at its maximum timeout | séquence | idem | **composée** : [`ProductionIntegrityContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/ProductionIntegrityContractTest.java)`#theHandlerSafetyBoundOutlastsTheLongestPeerOperation` ; `MinosMcpOperationDeadlineTest` et `NexusMcpOperationDeadlineTest#aPeerAnsweringEachCallJustUnderItsTimeoutCompletesTheOperation` ; [`BoundedStdioServerTransportProviderHandlerDeadlineTest`](../../../morpheus-mcp-transport/src/test/java/com/morpheus/transport/mcp/BoundedStdioServerTransportProviderHandlerDeadlineTest.java)`#aHandlerWithinItsDeadlineIsServedNormally`, `#aHandlerThatNeverCompletesDoesNotBlockTheReaderForever` |
+| R2 | The handler safety bound outlasts the longest peer operation | composants | idem | `ProductionIntegrityContractTest#theHandlerSafetyBoundOutlastsTheLongestPeerOperation` |
 
 ## Sources
 

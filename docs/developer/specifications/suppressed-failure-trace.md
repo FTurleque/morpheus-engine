@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/suppressed-failure-trace/spec.md`](../../../openspec/specs/suppressed-failure-trace/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -23,8 +24,8 @@ un puits écoute, jamais le message de l'échec.
 | R1 | A deliberately swallowed failure SHALL be counted under a named family | chaque `catch` sans relance enregistre l'échec (compteur, événement) ou figure dans une liste fermée avec sa raison | `[EXIGENCE]` |
 | R2 | The trace SHALL name the family and the type and SHALL NOT carry the message | l'événement porte la famille et le nom simple du type, jamais le message | `[EXIGENCE]` |
 | R3 | The counters SHALL be served with the metrics the product already exposes | compteurs servis par les métriques locales et distantes, sans nouvelle route | `[EXIGENCE]` |
-| R4 | L'échec de nettoyage après commit d'une transaction SQLite est compté | la remise en auto-commit qui échoue après un commit est comptée une fois par transaction (`sqlite-post-commit-cleanup`), reprise, remplacement ou quarantaine | `[EXIGENCE]` (changement non archivé) |
-| R5 | Un échec imprévu d'une commande CLI est compté sous une famille nommée | une commande qui répond le code `10` compte l'échec sous `cli-internal-error` ; un refus d'un autre code n'est pas compté | `[EXIGENCE]` (changement non archivé) |
+| R4 | L'échec de nettoyage après commit d'une transaction SQLite est compté | la remise en auto-commit qui échoue après un commit est comptée une fois par transaction (`sqlite-post-commit-cleanup`), reprise, remplacement ou quarantaine | `[EXIGENCE]` |
+| R5 | Un échec imprévu d'une commande CLI est compté sous une famille nommée | une commande qui répond le code `10` compte l'échec sous `cli-internal-error` ; un refus d'un autre code n'est pas compté | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -50,9 +51,61 @@ un puits écoute, jamais le message de l'échec.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | composants (flowchart) | Quelles parties comptent un échec écarté, et où le compteur est-il servi ? | toutes les parties qui comptent, Socle applicatif, API HTTP locale et distante | R1, R3 | [ci-dessous](#quelles-parties-comptent-un-échec-écarté-et-où-le-compteur-est-il-servi-) |
+| Activité | activité (flowchart) | Que devient un échec écarté ? | Socle applicatif, API HTTP locale et distante, Gates et preuves | R1, R2, R3 | [ci-dessous](#que-devient-un-échec-écarté-) |
+| Séquence | séquence (sequenceDiagram) | Comment une commande CLI répond-elle à un échec imprévu ? | CLI et câblage, Socle applicatif | R5, R2 | [ci-dessous](#comment-une-commande-cli-répond-elle-à-un-échec-imprévu-) |
+| États | états (stateDiagram-v2) | Que devient une connexion SQLite dont le nettoyage échoue après le commit ? | Persistance | R4 | [ci-dessous](#que-devient-une-connexion-sqlite-dont-le-nettoyage-échoue-après-le-commit-) |
+
+Non applicables : classes (une énumération fermée et une méthode, décrites en texte) ; persistance (les compteurs vivent en
+mémoire du processus, aucune table) ; paquets (aucune frontière de module propre) ; cas d'utilisation (aucune action
+d'utilisateur, seulement une lecture de métriques) ; déploiement (un seul processus) ; contexte (aucun système externe).
+
+### Quelles parties comptent un échec écarté, et où le compteur est-il servi ?
+
+Type : composants · Existant vérifié (appels de `OperationalRecorder.suppressed` et `suppressing` dans les sources principales) · Exigences R1, R3.
+
+```mermaid
+flowchart LR
+    subgraph EM["Parties qui écartent un échec"]
+        CLI["CLI et câblage<br/>CliCommandRun, MorpheusReasoningCli"]
+        MCP["Serveur MCP<br/>MorpheusReasoningMcpTools"]
+        HTTP["API HTTP<br/>UnforeseenFailureTrace, MorpheusReasoningApiService"]
+        APP["Ingestion et socle<br/>IncrementalSyncService, ExternalJarIntegrity"]
+        SQL["Persistance<br/>SqliteTransactionRunner, SqliteDatabaseLease"]
+        INT["Intégrations MINOS et NEXUS<br/>passerelles MCP"]
+        PLG["Providers et plugins<br/>ProviderPluginProbeProcess"]
+    end
+    TR["BoundedStdioClientTransport"]
+    subgraph SOC["Socle applicatif : operability"]
+        REC["OperationalRecorder"]
+        MET["OperationalMetrics"]
+        SK{{"port OperationalEventSink"}}
+    end
+    subgraph API["API HTTP locale et distante"]
+        OP["MorpheusOperabilityApiService.metrics()"]
+    end
+    CLI --> REC
+    MCP --> REC
+    HTTP --> REC
+    APP --> REC
+    SQL --> REC
+    INT --> REC
+    PLG --> REC
+    TR -. "observateur reçu" .-> INT
+    REC -->|"compteur, toujours"| MET
+    REC -->|"FAILURE_SUPPRESSED"| SK
+    OP -->|"instantané"| MET
+```
+
+Toutes les parties passent par un seul type, `OperationalRecorder`, qui leur est remis. Le transport MCP partagé ne
+le connaît pas : la passerelle qui le construit lui remet un observateur. La route des métriques lit l'instantané et n'a
+aucune liste de familles.
+
 ### Que devient un échec écarté ?
 
-Existant vérifié (`OperationalRecorder.suppressed`, `MorpheusOperabilityApiService`). Exigences : R1, R2, R3.
+Type : activité · Existant vérifié (`OperationalRecorder.suppressed`, `MorpheusOperabilityApiService`) · Exigences R1, R2, R3.
 
 ```mermaid
 flowchart TD
@@ -67,8 +120,74 @@ flowchart TD
     K --> M["GET /api/v1/metrics : local, ou façade distante ADMIN"]
 ```
 
+Le compteur ne dépend pas du puits : il avance journal éteint. L'événement ne porte que la famille et le type. Le test de
+build ne voit que les `catch` de forme silencieuse, ce que la section des écarts précise.
+
+### Comment une commande CLI répond-elle à un échec imprévu ?
+
+Type : séquence · Existant vérifié (`CliCommandRun.run`, `refuse`, `internalError`) · Exigences R5, R2.
+
+```mermaid
+sequenceDiagram
+    participant O as Opérateur
+    participant R as CliCommandRun
+    participant C as Command
+    participant Rec as OperationalRecorder
+    participant E as CliErrorLine
+    O->>R: run(args)
+    R->>C: run(tokens, run)
+    alt refus classé, usage ou état
+        C-->>R: CliFailure, IllegalArgumentException, KnowledgeStoreException...
+        R->>E: write(code de la classe)
+        E-->>O: ligne d'erreur, aucun compteur
+    else échec imprévu
+        C-->>R: autre RuntimeException
+        R->>Rec: suppressed(CLI_INTERNAL_ERROR, échec)
+        Rec->>Rec: compteur +1, puis événement si un puits écoute
+        opt le recorder échoue
+            Rec-->>R: exception ajoutée en suppressed à l'échec
+        end
+        R->>E: write(INTERNAL_ERROR)
+        E-->>O: ligne d'erreur, sortie 10
+    end
+```
+
+Le comptage précède la ligne d'erreur, donc l'événement est écrit avant la fin du processus. Un recorder défaillant ne
+cache pas la ligne. L'événement ne porte que la famille et le type ; la ligne d'erreur, elle, porte le message, comme pour
+tout refus de la CLI.
+
+### Que devient une connexion SQLite dont le nettoyage échoue après le commit ?
+
+Type : états · Existant vérifié (`SqliteTransactionRunner.restoreAfterSuccessfulCommit`, `rejectQuarantined`) · Exigence R4.
+
+```mermaid
+stateDiagram-v2
+    state "Transaction validée" as Validee
+    state "Échec compté" as Compte
+    state "Connexion utilisable" as Utilisable
+    state "Connexion de la portée remplacée" as Remplacee
+    state "Connexion en quarantaine" as Quarantaine
+    [*] --> Validee : commit réussi
+    Validee --> Utilisable : auto-commit remis du premier coup, rien compté
+    Validee --> Compte : première remise en échec, sqlite-post-commit-cleanup +1
+    Compte --> Utilisable : reprise réussie
+    Compte --> Remplacee : reprise en échec, connexion d'une portée
+    Compte --> Quarantaine : reprise en échec, connexion directe fermée
+    Remplacee --> Utilisable : les proxys de la portée continuent
+    Quarantaine --> Quarantaine : transaction suivante refusée par nom
+    Utilisable --> [*]
+    Quarantaine --> [*]
+```
+
+Dans tous les cas la mutation est validée et la transaction rend son résultat. Le compteur avance une seule fois, avant
+la reprise, quelle que soit l'issue. Seule une connexion directe finit en quarantaine ; celle d'une
+`SqliteConnectionScope` est remplacée.
+
 ## Écarts et questions ouvertes
 
+- `[EXISTANT VÉRIFIÉ]` **Famille sans émetteur.** `SuppressedFailureFamily.SOURCE_WATCH` (`source-watch`) est déclarée, et
+  [`../OPERABILITY.md`](../OPERABILITY.md) la décrit, mais aucune source principale ne l'enregistre : son compteur ne peut
+  pas avancer. `[QUESTION]` Retirer la famille, ou compter l'échec qu'elle décrit.
 - `[EXISTANT VÉRIFIÉ]` **Écart de portée (R1).** La spec vise « every `catch` of the product that does not rethrow ».
   `SilentCatchArchitectureTest` ne voit que les `catch` dont le corps ne contient aucune instruction ou dont la
   variable est nommée `ignored`/`ignore`/`unused` ; sa javadoc reconnaît qu'un `catch` qui rend une valeur par défaut
@@ -83,8 +202,8 @@ flowchart TD
 - `[EXISTANT VÉRIFIÉ]` Scénario « A message that names a location stays out » : le test sur le puits JSON vérifie
   l'absence du mot `plugins` et non celle du chemin entier ; l'attribut `Map.of("family", ..., "failureType", ...)`
   est lui vérifié exactement (`theEventNamesTheFamilyAndTheTypeAndNeverTheMessage`).
-- `[EXISTANT VÉRIFIÉ]` Deux modules ne comptent pas par eux-mêmes (transport MCP, SDK plugin) et reçoivent un
-  observateur de celui qui les construit ; `theModulesThatCannotCountAreHandedWhatDoes` tient ce câblage par texte.
+- `[EXISTANT VÉRIFIÉ]` Le transport MCP ne compte pas par lui-même et reçoit un observateur de la passerelle
+  qui le construit ; l'hôte de plugins du SDK reçoit un `OperationalRecorder` (`ProviderPluginService`) et compte ; `theModulesThatCannotCountAreHandedWhatDoes` tient ce câblage par texte.
 - `[EXISTANT VÉRIFIÉ]` Comportement absent de la spec : un descendant vu par le seul worker de sonde de plugin ne
   laisse aucune trace ; c'est une entrée de `EXPLAINED` (`ProviderPluginDescendantTermination.java`).
 - `[QUESTION]` Figer les noms de compteurs dans l'OpenAPI serait une décision de contrat (réservée au mainteneur).
@@ -93,17 +212,17 @@ flowchart TD
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | A broken optional adapter is visible | organigramme | archive `2026-10-16-leave-a-trace-when-a-failure-is-swallowed` | [`ReasoningAdapterRegistryTest`](../../../morpheus-application/src/test/java/com/morpheus/application/reasoning/ReasoningAdapterRegistryTest.java)`#anInstalledAdapterThatCannotBeBuiltIsLeftOutAndReported` ; [`SuppressedFailureTraceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/operability/SuppressedFailureTraceTest.java)`#theCounterOfTheFamilyMovesWhenNoSinkListens` ; chaîne de câblage : preuve manquante |
+| R1 | A broken optional adapter is visible | activité, composants | archive `2026-10-16-leave-a-trace-when-a-failure-is-swallowed` | [`ReasoningAdapterRegistryTest`](../../../morpheus-application/src/test/java/com/morpheus/application/reasoning/ReasoningAdapterRegistryTest.java)`#anInstalledAdapterThatCannotBeBuiltIsLeftOutAndReported` ; [`SuppressedFailureTraceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/operability/SuppressedFailureTraceTest.java)`#theCounterOfTheFamilyMovesWhenNoSinkListens` ; chaîne de câblage : preuve manquante |
 | R1 | The counter moves with logs off | idem | idem | `SuppressedFailureTraceTest#theCounterOfTheFamilyMovesWhenNoSinkListens` |
 | R1 | A new silent catch fails the build | idem | idem | [`SilentCatchArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SilentCatchArchitectureTest.java)`#everySilentCatchOfTheProductIsNamedWithItsReason` (nomme fichier et types, pas la ligne) ; `#theShapeOfASilentCatchIsRecognised` |
 | R2 | A message that names a location stays out | idem | idem | `SuppressedFailureTraceTest#theEventNamesTheFamilyAndTheTypeAndNeverTheMessage` ; `#theStructuredSinkWritesTheEventWithoutTheLocationTheFailureNamed` |
 | R3 | An operator reads them | idem | idem | [`SuppressedFailureCountersServedTest`](../../../morpheus-api/src/test/java/com/morpheus/api/SuppressedFailureCountersServedTest.java)`#aFamilyThatNeverMovedIsAbsentAndEveryFamilyThatMovedIsServedUnderItsOwnName` ; [`UnforeseenFailureTraceTest`](../../../morpheus-api/src/test/java/com/morpheus/api/transport/UnforeseenFailureTraceTest.java)`#anUnforeseenFailureIsAnsweredGenericallyAndCountedInTheMetricsTheServerServes` ; [`RemoteSuppressedFailureCountersServedTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/RemoteSuppressedFailureCountersServedTest.java)`#aFailureSetAsideBehindTheFacadeIsCountedInTheMetricsTheFacadeServesToAnAdministrator` |
-| R4 | Une connexion mise en quarantaine est visible | `SqliteTransactionRunner.restoreAfterSuccessfulCommit` compte avant l'issue | changement `count-a-post-commit-cleanup-failure-of-a-sqlite-transaction` | [`SqliteTransactionRunnerTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteTransactionRunnerTest.java)`#aQuarantinedConnectionIsCountedOnTheRecorderItWasOpenedWith` |
+| R4 | Une connexion mise en quarantaine est visible | états ; `SqliteTransactionRunner.restoreAfterSuccessfulCommit` compte avant l'issue | archive `2026-12-15-count-a-post-commit-cleanup-failure-of-a-sqlite-transaction` | [`SqliteTransactionRunnerTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteTransactionRunnerTest.java)`#aQuarantinedConnectionIsCountedOnTheRecorderItWasOpenedWith` |
 | R4 | Une reprise réussie est comptée aussi | idem | idem | `SqliteTransactionRunnerTest#aCleanupThatSucceedsOnRetryIsCountedOnceAndTheConnectionStaysUsable` |
 | R4 | Une transaction dont le nettoyage réussit n'est pas comptée | idem | idem | `SqliteTransactionRunnerTest#aTransactionWhoseCleanupSucceedsIsNotCounted` |
 | R4 | Le compteur est servi par la route existante | route `metrics` inchangée (R3) | idem | `SuppressedFailureCountersServedTest` (parcourt `values()`) |
 | R4 | (R2 appliquée à la famille) | idem | idem | `SqliteTransactionRunnerTest#theCountCarriesTheFamilyAndTheTypeAndNeverTheMessage` |
-| R5 | Un défaut interne avec le journal JSON sur la sortie d'erreur | `CliCommandRun.refuse` compte avant d'écrire la ligne `10` | changement `answer-an-unforeseen-cli-failure-as-an-internal-error` | `CliInternalErrorCountTest` (`morpheus-cli`) |
+| R5 | Un défaut interne avec le journal JSON sur la sortie d'erreur | séquence ; `CliCommandRun.refuse` compte avant d'écrire la ligne `10` | archive `2026-12-15-answer-an-unforeseen-cli-failure-as-an-internal-error` | `CliInternalErrorCountTest` (`morpheus-cli`) |
 | R5 | Le compteur bouge journal éteint | idem | idem | `CliInternalErrorCountTest` |
 | R5 | Un refus d'état n'est pas compté | idem | idem | `CliInternalErrorCountTest` |
 

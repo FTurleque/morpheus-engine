@@ -15,6 +15,7 @@ blockers. An application service MUST obtain the decision from the domain and MU
 
 #### Scenario: A transition blocked by a violated constraint
 
+- **GIVEN** a transition that the lifecycle rules may already have blocked
 - **WHEN** a transition is blocked by a violated blocking constraint
 - **THEN** the domain returns the lifecycle blockers followed by the constraint blocker, once
 

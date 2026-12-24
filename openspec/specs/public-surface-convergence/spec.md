@@ -98,6 +98,7 @@ exclusion that states its reason; and the build MUST fail otherwise.
 
 #### Scenario: A cell that carries an option is compared on its path
 
+- **GIVEN** a declaration that holds the command path `server restore`
 - **WHEN** a cell reads `server restore --confirm`
 - **THEN** it is compared as the command path `server restore`
 

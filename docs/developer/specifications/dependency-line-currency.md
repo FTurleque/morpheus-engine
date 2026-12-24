@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/dependency-line-currency/spec.md`](../../../openspec/specs/dependency-line-currency/spec.md)
 · Relevé du 2026-12-15 sur `6d062450`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -56,9 +57,16 @@ résolue, donc la ligne tenue est un choix du dépôt, déclaré dans le test, e
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Que décident le POM, le test et le robot ensemble ? | Gates et preuves ; Distribution et CI | R1, R2, R3 | [ci-dessous](#que-décident-le-pom-le-test-et-le-robot-ensemble-) |
+| Composants | flowchart (composants, adaptation UML) | Quel code s'exécute sur la ligne tenue ? | Serveur MCP ; Intégrations MINOS et NEXUS ; Gates et preuves | R1, R3 | [ci-dessous](#quel-code-sexécute-sur-la-ligne-tenue-) |
+
+Non applicables : séquence (gate statique, remplacée par l'activité) ; classes (la règle vit dans deux constantes d'un test, sans type de production) ; états (une ligne est tenue ou libérée, deux branches de la vue d'activité) ; persistance (aucune table) ; paquets (aucune frontière entre modules MORPHEUS en jeu) ; cas d'utilisation (aucune surface publique) ; déploiement (aucun processus) ; contexte (le build est hors ligne ; Dependabot n'est lu que par sa configuration).
+
 ### Que décident le POM, le test et le robot ensemble ?
 
-Existant vérifié. Exigences R1, R2 et R3.
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`DependencyLineCurrencyTest`) · Exigences R1, R2, R3.
 
 ```mermaid
 flowchart TD
@@ -70,6 +78,45 @@ flowchart TD
     C --> E["Le robot peut proposer une autre ligne"]
     S -->|"version absente ou autre ligne"| F["le build échoue et nomme version, table et ligne"]
 ```
+
+Une seule phrase du commentaire du POM fait basculer les deux contrôles : présente, la ligne est tenue et l'entrée `ignore` est
+obligatoire ; absente, l'entrée devient un défaut. R3 s'ajoute à R1 : une ligne maintenue ne suffit pas, le SDK MCP doit y être
+qualifié.
+
+### Quel code s'exécute sur la ligne tenue ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié (POM racine et POM des modules) · Exigences R1, R3.
+
+```mermaid
+flowchart LR
+    subgraph POM["pom.xml racine"]
+        SV["mcp-sdk.version<br/>(mcp-bom)"]
+        RV["reactor-bom.version<br/>(reactor-bom)"]
+        RS["reactive-streams.version"]
+    end
+    subgraph MOD["Modules MORPHEUS"]
+        T["morpheus-mcp-transport"]
+        M["morpheus-mcp"]
+        I["morpheus-integration-minos<br/>morpheus-integration-nexus"]
+    end
+    C["mcp-core"]
+    R["reactor-core"]
+    A["reactive-streams"]
+    M --> C
+    I --> C
+    T --> C
+    T --> R
+    T --> A
+    C -->|"dépendance transitive"| R
+    SV -.->|"décide la version"| C
+    RV -.->|"décide la version, y compris transitive"| R
+    RS -.->|"décide la version"| A
+```
+
+Trait plein : dépendance déclarée. Trait pointillé : version décidée par le POM racine. Seul `morpheus-mcp-transport`
+déclare `reactor-core` ; le serveur MCP et les deux clients le reçoivent par `mcp-core`. L'import de `reactor-bom` l'emporte
+sur la ligne avec laquelle le SDK est construit : c'est ce que qualifient les tests du transport (R1) et ce que la table de R3
+lie à la version du SDK.
 
 ## Écarts et questions ouvertes
 
@@ -91,14 +138,14 @@ flowchart TD
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | The shipped Reactor is a patched one | organigramme | archive `2026-10-30-keep-reactor-on-its-patched-line` ; `decide-the-reactor-line-the-mcp-transport-runs-on` | [`DependencyLineCurrencyTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/d2/DependencyLineCurrencyTest.java)`#reactorIsOnAPatchedReleaseOfTheLineThePomHolds` |
-| R1 | The transport still works on it | — | idem | **Preuve manquante** par test nommé ; voir Écarts |
-| R1 | The shipped reactor-core is outside the ranges of the two known advisories | D1 | `decide-the-reactor-line-the-mcp-transport-runs-on` | `./mvnw dependency:tree -pl morpheus-mcp-transport` (manuel) |
-| R1 | A line without open-source fixes fails the build | D2 | idem | `DependencyLineCurrencyTest#theLineThePomHoldsStillReceivesOpenSourceFixes` |
+| R1 | The shipped Reactor is a patched one | organigramme | archive `2026-10-30-keep-reactor-on-its-patched-line` ; `2026-12-15-decide-the-reactor-line-the-mcp-transport-runs-on` | [`DependencyLineCurrencyTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/d2/DependencyLineCurrencyTest.java)`#reactorIsOnAPatchedReleaseOfTheLineThePomHolds` |
+| R1 | The transport still works on it | vue de composants | idem | **Preuve manquante** par test nommé ; voir Écarts |
+| R1 | The shipped reactor-core is outside the ranges of the two known advisories | vue de composants ; D1 | archive `2026-12-15-decide-the-reactor-line-the-mcp-transport-runs-on` | `./mvnw dependency:tree -pl morpheus-mcp-transport` (manuel) |
+| R1 | A line without open-source fixes fails the build | organigramme ; D2 | idem | `DependencyLineCurrencyTest#theLineThePomHoldsStillReceivesOpenSourceFixes` |
 | R2 | The ignore entry exists with both update types | organigramme | archive `2026-10-30-keep-reactor-on-its-patched-line` | `DependencyLineCurrencyTest#theUpdateBotProposesThePatchesOfTheHeldLineAndNothingElse` |
 | R2 | Removing the entry while the line is held fails the build | idem | idem | `DependencyLineCurrencyTest#theUpdateBotProposesThePatchesOfTheHeldLineAndNothingElse` (rupture jouée dans la tâche archivée 3.4) |
 | R2 | Releasing the line removes the entry | idem | idem | `DependencyLineCurrencyTest#theUpdateBotProposesThePatchesOfTheHeldLineAndNothingElse` (branche « ligne libérée », non exercée tant que la phrase est présente) |
-| R3 | La version courante du SDK est liée à la ligne tenue | organigramme | `tie-the-mcp-sdk-version-to-the-reactor-line-it-is-qualified-on` | `DependencyLineCurrencyTest#theMcpSdkVersionIsQualifiedOnTheReactorLineThePomHolds` |
+| R3 | La version courante du SDK est liée à la ligne tenue | organigramme | archive `2026-12-15-tie-the-mcp-sdk-version-to-the-reactor-line-it-is-qualified-on` | `DependencyLineCurrencyTest#theMcpSdkVersionIsQualifiedOnTheReactorLineThePomHolds` |
 | R3 | Une montée du SDK proposée seule fait échouer le build | idem | idem | idem (violation plantée consignée dans la Javadoc) |
 | R3 | Une version déclarée sur une autre ligne fait échouer le build | idem | idem | idem |
 | R3 | Le contrôle a trouvé la propriété à lire | idem | idem | idem (`assertTrue(sdk.find())`) |

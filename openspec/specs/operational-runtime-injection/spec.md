@@ -19,6 +19,7 @@ that record or observe, and a component MUST NOT require the static default to w
 
 #### Scenario: The served metrics are the process's
 
+- **GIVEN** a server started with the runtime its process entry point built
 - **WHEN** a transaction runs in a started server and the metrics are requested
 - **THEN** the response contains that transaction's counters
 

@@ -20,6 +20,7 @@ principal, the role held and the role required, the method, the route template a
 
 #### Scenario: The request identifier joins the two sides
 
+- **GIVEN** an access journal that holds the records of several requests
 - **WHEN** a client reports the `X-Request-Id` of a response
 - **THEN** exactly the records of that request carry it
 
@@ -35,6 +36,7 @@ create a record.
 
 #### Scenario: An unauthenticated caller cannot fill the journal
 
+- **GIVEN** a running remote server and the number of records its access journal holds
 - **WHEN** requests arrive without a valid token
 - **THEN** the journal does not grow
 
@@ -44,6 +46,7 @@ A record MUST NOT contain a token, a token fingerprint, a path parameter, a quer
 
 #### Scenario: The template, not the path
 
+- **GIVEN** an authorized principal and a route whose template has a path parameter
 - **WHEN** a request is made on a path containing identifiers
 - **THEN** the record contains the route template and none of the identifiers
 
@@ -59,6 +62,7 @@ private file, and MUST NOT be written into the identity file or its credential a
 
 #### Scenario: Rotation at the bound
 
+- **GIVEN** a journal that already keeps as many generations as its bound allows
 - **WHEN** the journal reaches its size bound
 - **THEN** it is rotated and the number of generations kept does not exceed its bound
 
@@ -69,6 +73,7 @@ record, and MUST NOT continue as if it had been written.
 
 #### Scenario: The loss is visible
 
+- **GIVEN** a running remote server whose journal was opened at start and can no longer be written
 - **WHEN** the journal cannot be written
 - **THEN** the counter of lost records moves, and the request is refused or served as the policy says
 

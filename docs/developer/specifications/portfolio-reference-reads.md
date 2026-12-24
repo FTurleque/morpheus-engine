@@ -1,6 +1,7 @@
 # Lecture des références d'un portfolio (`portfolio-reference-reads`)
 
 Spec de référence : [`spec.md`](../../../openspec/specs/portfolio-reference-reads/spec.md) · Relevé du 2026-12-18 sur `24421f0e`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -65,9 +66,20 @@ page, à un compte ou à un ajout.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Quels services lisent les références d'un portfolio, et par quelle lecture du port ? | Gouvernance et portefeuille ; Requêtes et analyse ; Persistance ; transports | R1, R3, R4, R5, R6 | [ci-dessous](#quels-services-lisent-les-références-dun-portfolio-et-par-quelle-lecture-du-port-) |
+| Séquence | sequenceDiagram | Que fait la page d'un projet, avant et après ? | Gouvernance et portefeuille ; Persistance | R1, R2 | [ci-dessous](#que-fait-la-page-dun-projet-avant-et-après-) |
+| Séquence | sequenceDiagram | Quand un ajout écrit-il une nouvelle référence ? | Gouvernance et portefeuille ; Persistance | R4 | [ci-dessous](#quand-un-ajout-écrit-il-une-nouvelle-référence-) |
+| Persistance | erDiagram | Quelles lectures la table sert-elle, et par quel index ? | Persistance | R1, R3, R4 | [ci-dessous](#quelles-lectures-la-table-sert-elle-et-par-quel-index-) |
+
+Non applicables : activité (les refus sont dans les séquences) ; classes (la règle porte sur les lectures du port, listées dans la vue
+de composants) ; états (une référence n'est ni modifiée ni retirée) ; paquets (aucune frontière touchée) ; cas
+d'utilisation (aucun parcours propre) ; déploiement et contexte (aucun nœud ni système externe).
+
 ### Que fait la page d'un projet, avant et après ?
 
-Exigences R1, R2.
+Type : sequenceDiagram · Existant vérifié, seul l'état après correction est dessiné · Exigences R1, R2.
 
 ```mermaid
 sequenceDiagram
@@ -88,11 +100,20 @@ sequenceDiagram
 
 ### Quelles lectures la table sert-elle, et par quel index ?
 
-Exigences R1, R3, R4.
+Type : erDiagram · Existant vérifié (migrations V013, V026) · Exigences R1, R3, R4.
 
 ```mermaid
 erDiagram
+    portfolios ||--o{ portfolio_memberships : "portfolio_id"
     portfolios ||--o{ portfolio_cross_project_references : "portfolio_id"
+    portfolio_memberships ||--o{ portfolio_cross_project_references : "projet source"
+    portfolio_memberships ||--o{ portfolio_cross_project_references : "projet cible"
+    portfolio_memberships {
+        TEXT portfolio_id PK, FK
+        TEXT project_id PK
+        TEXT provider_ids "identifiants joints par saut de ligne"
+        TEXT status
+    }
     portfolio_cross_project_references {
         TEXT id PK
         TEXT portfolio_id
@@ -111,6 +132,74 @@ erDiagram
 | conflits | groupes `(source…, relation)` à plusieurs cibles, puis leurs références | `idx_portfolio_reference_source` (groupes dans un arbre temporaire) |
 | dédoublonnage | égalité sur toute l'observation, `IS ?` pour les colonnes facultatives | `idx_portfolio_reference_source` |
 
+### Quels services lisent les références d'un portfolio, et par quelle lecture du port ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R3, R4, R5, R6.
+
+```mermaid
+flowchart LR
+    T["MorpheusPortfolioApiService<br/>MorpheusPortfolioCli<br/>MorpheusPortfolioMcpTools"]
+    TQ["surfaces du langage de requête<br/>API, CLI, MCP"]
+    subgraph application["Application : cas d'usage et ports"]
+        Q["PortfolioQueryService"]
+        R["PortfolioRegistryService"]
+        X["QueryExecutionService"]
+        PP{{"PortfolioStore : referencePage,<br/>projectReferencePage"}}
+        PC{{"PortfolioStore : countReferences,<br/>conflictingReferences"}}
+        PF{{"PortfolioStore : findObservation"}}
+    end
+    subgraph persistance["Persistance"]
+        M["MemoryPortfolioStore"]
+        S["SqlitePortfolioStore"]
+    end
+    T --> Q
+    T --> R
+    TQ --> X
+    Q -->|"page"| PP
+    Q -->|"vue d'ensemble, conflits"| PC
+    X -->|"décalage 0, budget + 1"| PP
+    R -->|"ajout"| PF
+    M -->|"implémente"| PP
+    M -->|"implémente"| PC
+    M -->|"implémente"| PF
+    S -->|"implémente"| PP
+    S -->|"implémente"| PC
+    S -->|"implémente"| PF
+```
+
+Les trois hexagones sont des groupes de méthodes d'un même port, `PortfolioStore`. Chaque besoin a sa lecture ciblée :
+aucun de ces chemins ne charge toutes les références pour en garder quelques-unes.
+
+### Quand un ajout écrit-il une nouvelle référence ?
+
+Type : sequenceDiagram · Existant vérifié (`PortfolioRegistryService.addReference`) · Exigence R4.
+
+```mermaid
+sequenceDiagram
+    participant A as Transport
+    participant R as PortfolioRegistryService
+    participant S as PortfolioStore
+    A->>R: addReference(portfolio, source, cible, relation, provider, preuve)
+    R->>S: findPortfolio, findMembership pour la source puis la cible
+    alt portfolio inconnu
+        R-->>A: EntityNotFoundException « unknown portfolio »
+    else projet non membre
+        R-->>A: EntityStateException « project is not a portfolio member »
+    else les deux projets sont membres
+        R->>S: findObservation(candidate)
+        alt même observation, preuve comprise
+            S-->>R: référence existante
+            R-->>A: référence existante, rien n'est écrit
+        else aucune
+            R->>S: putReference(candidate)
+            R-->>A: nouvelle référence
+        end
+    end
+```
+
+La recherche compare toute l'observation sauf son identité et son instant. La recherche et l'écriture sont deux appels : deux
+ajouts concurrents peuvent chacun ne rien trouver puis écrire (voir la question ouverte sur les doublons).
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` Le design du changement tenait que le store SQLite rendait déjà l'ordre d'identité en portée
@@ -128,6 +217,9 @@ erDiagram
   propre changement ? Ils n'affectent pas celui-ci.
 - Preuve manquante : le budget M19 de la page de références est déclaré et mesuré par un autre changement
   (`budget-orchestration-quality-policy-and-portfolio-reads`) ; la voie nocturne n'a pas été relancée pour celui-ci.
+- `[EXISTANT VÉRIFIÉ]` Le refus d'une limite hors bornes vient après la lecture du portfolio, et de l'appartenance en portée
+  projet (`PortfolioQueryService.references`) : une limite fausse sur un portfolio inconnu est refusée comme portfolio
+  inconnu quand l'appelant n'a pas déjà borné la limite. Le scénario « Une limite hors bornes » ne dit pas cet ordre.
 
 ## Traçabilité
 
@@ -135,20 +227,20 @@ Tests d'architecture sous `morpheus-architecture-tests/src/test/java/com/morpheu
 
 | Exigence | Scénario | Conception ou diagramme | Tâche | Preuve |
 |---|---|---|---|---|
-| R1 | Une page d'un grand portfolio | schéma 2 | 3.1, 3.2 | [`PortfolioQueryServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/portfolio/PortfolioQueryServiceTest.java)`#aPageOfAPortfolioIsCutByTheStoreAndNeverLoadsEveryReference` |
-| R1 | Une page restreinte à un projet | schéma 1 | 3.1, 3.2 | `PortfolioQueryServiceTest#aPageOfAProjectIsCutByTheStoreAndNeverLoadsEveryReference`, `#aProjectSeesTheReferencesItIsAnEndOfAndOnlyThose` ; [`SqlitePortfolioStorePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqlitePortfolioStorePersistenceTest.java)`#theReferencesOfAProjectAreItsOwnOnesOnceEachInIdentityOrder` |
-| R1 | Un projet qui n'est pas membre | schéma 1 | existant | `PortfolioQueryServiceTest#aProjectSeesTheReferencesItIsAnEndOfAndOnlyThose` |
+| R1 | Une page d'un grand portfolio | composants, persistance | 3.1, 3.2 | [`PortfolioQueryServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/portfolio/PortfolioQueryServiceTest.java)`#aPageOfAPortfolioIsCutByTheStoreAndNeverLoadsEveryReference` |
+| R1 | Une page restreinte à un projet | séquence de page | 3.1, 3.2 | `PortfolioQueryServiceTest#aPageOfAProjectIsCutByTheStoreAndNeverLoadsEveryReference`, `#aProjectSeesTheReferencesItIsAnEndOfAndOnlyThose` ; [`SqlitePortfolioStorePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqlitePortfolioStorePersistenceTest.java)`#theReferencesOfAProjectAreItsOwnOnesOnceEachInIdentityOrder` |
+| R1 | Un projet qui n'est pas membre | séquence de page | existant | `PortfolioQueryServiceTest#aProjectSeesTheReferencesItIsAnEndOfAndOnlyThose` |
 | R1 | Une limite hors bornes | — | existant | `PortfolioQueryServiceTest#anOffsetOrLimitOutsideTheBoundsIsRefusedByName` |
-| R1 | Le plan de la page SQLite | schéma 2 | 4.2 | [`SqliteQueryPlanGuardTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteQueryPlanGuardTest.java)`#everyGuardedStatementIsServedByAnIndexOnAMigratedDatabase` (entrées `portfolio-references.*`) |
-| R2 | Les pages d'une lecture partitionnent ses références | schéma 1 | 2.4 | [`PortfolioReferenceReadParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m23/PortfolioReferenceReadParityTest.java)`#thePagesOfAPortfolioAreTheSameInBothStoresAndPartitionItsReferences`, `#thePagesOfAProjectAreTheSameInBothStoresAndKeepOnlyTheReferencesItIsAnEndOf` |
+| R1 | Le plan de la page SQLite | persistance | 4.2 | [`SqliteQueryPlanGuardTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteQueryPlanGuardTest.java)`#everyGuardedStatementIsServedByAnIndexOnAMigratedDatabase` (entrées `portfolio-references.*`) |
+| R2 | Les pages d'une lecture partitionnent ses références | séquence de page, persistance | 2.4 | [`PortfolioReferenceReadParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m23/PortfolioReferenceReadParityTest.java)`#thePagesOfAPortfolioAreTheSameInBothStoresAndPartitionItsReferences`, `#thePagesOfAProjectAreTheSameInBothStoresAndKeepOnlyTheReferencesItIsAnEndOf` |
 | R2 | Un décalage au-delà du total | — | 2.4 | `PortfolioReferenceReadParityTest#theLastPageIsPartialAndAnOffsetBeyondTheTotalIsEmptyInBothStores` |
-| R3 | La vue d'ensemble d'un grand portfolio sans conflit | schéma 2 | 3.2 | `PortfolioQueryServiceTest#theOverviewOfAPortfolioWithoutConflictCountsItsReferencesWithoutLoadingThem` |
-| R3 | Deux observations contradictoires | — | 3.2 | `PortfolioQueryServiceTest#theConflictsAreBuiltFromTheReferencesOfTheConflictingGroupsOnly` ; `PortfolioReferenceReadParityTest#theConflictingReferencesAreTheSameInBothStoresAndAreOnlyThoseOfASourceThatPointsAtTwoTargets` ; [`PortfolioIntelligenceContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m23/PortfolioIntelligenceContractTest.java) |
-| R4 | Une observation déjà enregistrée | — | 2.2, 3.3 | [`PortfolioRegistryServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/portfolio/PortfolioRegistryServiceTest.java)`#anObservationAlreadyRecordedIsFoundByASearchAndNeverByReadingThePortfolio` |
-| R4 | Une observation qui diffère par sa preuve | — | 2.2, 3.3 | `PortfolioRegistryServiceTest#anObservationOfAnotherProofIsRecordedBesideTheFirstWithoutReadingThePortfolio` ; `PortfolioReferenceReadParityTest#anIdenticalObservationIsFoundInBothStoresAndOneThatDiffersByItsProofIsNot` |
-| R5 | Un portfolio au-delà du budget | — | 2.3, 3.4 | [`QuerySourceBudgetTest`](../../../morpheus-application/src/test/java/com/morpheus/application/query/dsl/QuerySourceBudgetTest.java)`#portfolioReferencesAreReadForNoMoreThanTheBudgetPlusOneRow`, `#portfolioReferencesAboveTheSourceBudgetAreRefusedAtTheirOwnPath` |
-| R5 | Un portfolio sous le budget | — | 3.4 | `QuerySourceBudgetTest#everyPortfolioReferenceWithinTheBudgetIsReturned` ; [`QueryExecutionContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m24/QueryExecutionContractTest.java) |
-| R6 | Parité sur un portfolio difficile | — | 2.4, 3.1 | `PortfolioReferenceReadParityTest` (sept méthodes) ; [`MemoryPortfolioStoreTest`](../../../morpheus-store-memory/src/test/java/com/morpheus/store/memory/MemoryPortfolioStoreTest.java)`#thePagesOfAPortfolioAreInIdentityOrderAndEveryReferenceIsInExactlyOne` |
+| R3 | La vue d'ensemble d'un grand portfolio sans conflit | composants, persistance | 3.2 | `PortfolioQueryServiceTest#theOverviewOfAPortfolioWithoutConflictCountsItsReferencesWithoutLoadingThem` |
+| R3 | Deux observations contradictoires | composants | 3.2 | `PortfolioQueryServiceTest#theConflictsAreBuiltFromTheReferencesOfTheConflictingGroupsOnly` ; `PortfolioReferenceReadParityTest#theConflictingReferencesAreTheSameInBothStoresAndAreOnlyThoseOfASourceThatPointsAtTwoTargets` ; [`PortfolioIntelligenceContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m23/PortfolioIntelligenceContractTest.java) |
+| R4 | Une observation déjà enregistrée | séquence d'ajout | 2.2, 3.3 | [`PortfolioRegistryServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/portfolio/PortfolioRegistryServiceTest.java)`#anObservationAlreadyRecordedIsFoundByASearchAndNeverByReadingThePortfolio` |
+| R4 | Une observation qui diffère par sa preuve | séquence d'ajout | 2.2, 3.3 | `PortfolioRegistryServiceTest#anObservationOfAnotherProofIsRecordedBesideTheFirstWithoutReadingThePortfolio` ; `PortfolioReferenceReadParityTest#anIdenticalObservationIsFoundInBothStoresAndOneThatDiffersByItsProofIsNot` |
+| R5 | Un portfolio au-delà du budget | composants | 2.3, 3.4 | [`QuerySourceBudgetTest`](../../../morpheus-application/src/test/java/com/morpheus/application/query/dsl/QuerySourceBudgetTest.java)`#portfolioReferencesAreReadForNoMoreThanTheBudgetPlusOneRow`, `#portfolioReferencesAboveTheSourceBudgetAreRefusedAtTheirOwnPath` |
+| R5 | Un portfolio sous le budget | composants | 3.4 | `QuerySourceBudgetTest#everyPortfolioReferenceWithinTheBudgetIsReturned` ; [`QueryExecutionContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m24/QueryExecutionContractTest.java) |
+| R6 | Parité sur un portfolio difficile | composants | 2.4, 3.1 | `PortfolioReferenceReadParityTest` (sept méthodes) ; [`MemoryPortfolioStoreTest`](../../../morpheus-store-memory/src/test/java/com/morpheus/store/memory/MemoryPortfolioStoreTest.java)`#thePagesOfAPortfolioAreInIdentityOrderAndEveryReferenceIsInExactlyOne` |
 
 ## Sources
 

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/mcp-peer-gateway-lifecycle/spec.md`](../../../openspec/specs/mcp-peer-gateway-lifecycle/spec.md)
 · Relevé du 2026-11-06 sur `8c038add`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -65,7 +66,20 @@ charges, son `JsonMapper`, ses constructeurs, ses opérations et records de char
 
 ## Diagrammes
 
-Quelles classes portent le cycle de vie, et quelles dépendances chacune garde-t-elle ? (existant ; R1, R2)
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Quelles classes portent le cycle de vie, et quelles dépendances chacune garde-t-elle ? | Serveur MCP (`morpheus-mcp-transport`), Intégrations MINOS et NEXUS, Socle applicatif | R1, R2, R5 | [ci-dessous](#quelles-classes-portent-le-cycle-de-vie-et-quelles-dépendances-chacune-garde-t-elle-) |
+| Séquence | sequenceDiagram (UML) | Comment une opération traverse-t-elle la session, et qui compte quoi ? | Serveur MCP (`morpheus-mcp-transport`), Intégrations MINOS et NEXUS | R1, R2, R3, R5 | [ci-dessous](#comment-une-opération-traverse-t-elle-la-session-et-qui-compte-quoi-) |
+| États | stateDiagram-v2 (UML) | Par quels états passe une session, et comment se termine-t-elle ? | Serveur MCP (`morpheus-mcp-transport`) | R1, R3, R5 | [ci-dessous](#par-quels-états-passe-une-session-et-comment-se-termine-t-elle-) |
+| Classes | classDiagram (UML) | Que remet la passerelle au socle, et quel type porte chaque règle ? | Serveur MCP (`morpheus-mcp-transport`) | R1, R2, R5 | [ci-dessous](#que-remet-la-passerelle-au-socle-et-quel-type-porte-chaque-règle-) |
+
+Non applicables : activité (R4 est une règle d'architecture sans étape, lue dans la traçabilité) ; persistance (seule une copie
+temporaire du JAR est écrite) ; paquets (la vue de composants montre la frontière du transport) ; cas d'utilisation, déploiement et contexte (portés par les
+pages des intégrations, aucun acteur ni nœud nouveau).
+
+### Quelles classes portent le cycle de vie, et quelles dépendances chacune garde-t-elle ?
+
+Type : composants (organigramme, adaptation UML) · Existant vérifié · Exigences R1, R2, R5.
 
 ```mermaid
 flowchart LR
@@ -80,7 +94,9 @@ flowchart LR
 
 La session ne dépend que du transport et du SDK MCP ; seules les passerelles voient l'application.
 
-Comment une opération traverse-t-elle la session, et qui compte quoi ? (existant ; R1, R2, R3)
+### Comment une opération traverse-t-elle la session, et qui compte quoi ?
+
+Type : séquence UML · Existant vérifié · Exigences R1, R2, R3, R5.
 
 ```mermaid
 sequenceDiagram
@@ -113,6 +129,102 @@ sequenceDiagram
     S->>A: rendre la place
 ```
 
+### Par quels états passe une session, et comment se termine-t-elle ?
+
+Type : états UML · Existant vérifié (`McpPeerSession`, `McpPeerAdmission.Permit`, `PeerOperationDeadline`) · Exigences
+R1, R3, R5.
+
+```mermaid
+stateDiagram-v2
+    state "Refusée" as Refusee
+    state "Place prise" as Place
+    state "Client démarré" as Client
+    state "Échéance armée" as Armee
+    state "Ouverte" as Ouverte
+    state "Échéance expirée" as Expiree
+    state "Fermée" as Fermee
+    [*] --> Place : admit, place libre
+    [*] --> Refusee : admit, pair saturé
+    Refusee --> [*] : rien copié ni lancé
+    Place --> Client : client borné construit
+    Client --> Armee : arm
+    Armee --> Ouverte : initialize et outils requis présents
+    Ouverte --> Ouverte : call, réponse ou exception de la passerelle
+    Ouverte --> Expiree : échéance passée, client interrompu
+    Ouverte --> Fermee : close, ou Error pendant un appel
+    Expiree --> Fermee : close
+    Place --> Fermee : lancement ou démarrage refusé
+    Client --> Fermee : échéance impossible à armer
+    Armee --> Fermee : échec, outil manquant ou échéance
+    Fermee --> [*] : copie supprimée, place rendue
+```
+
+Ces états sont ceux d'une opération, pas d'un champ : la session ne garde que le drapeau `closed`. Une exception
+ordinaire d'un appel laisse la session ouverte ; un `Error` la ferme aussitôt. Tout chemin vers `Fermée` rend la place
+une seule fois. Une copie qui ne peut être supprimée reste sur le disque et est comptée.
+
+### Que remet la passerelle au socle, et quel type porte chaque règle ?
+
+Type : classes UML · Existant vérifié (`com.morpheus.transport.mcp`) · Exigences R1, R2, R5.
+
+```mermaid
+classDiagram
+    class McpPeerSession {
+        +open(Peer, Launch, Observers, Permit)$ McpPeerSession
+        +call(String, Map) String
+        +close()
+    }
+    class Peer {
+        <<record>>
+        String name
+        Set~String~ requiredTools
+        int maxResponseBytes
+        BiFunction failure
+    }
+    class Launch {
+        <<record>>
+        Duration requestTimeout
+        Duration operationDeadline
+        Optional~Path~ stagedJar
+    }
+    class Observers {
+        <<record>>
+        Consumer~Throwable~ shutdownFailures
+        Consumer~Throwable~ stagedCopyResidues
+        Consumer~Throwable~ processTreeFailures
+    }
+    class McpPeerLaunch {
+        <<record>>
+        String command
+        List~String~ arguments
+        Map explicitEnvironment
+    }
+    class McpPeerAdmission {
+        +int SESSIONS_PER_PEER$
+        +admit(Peer) Permit
+        +openSessions() int
+    }
+    class Permit {
+        +close()
+    }
+    class PeerOperationDeadline {
+        +arm(Duration, Runnable)$ PeerOperationDeadline
+        +expired() boolean
+        +close()
+    }
+    McpPeerSession --> Peer
+    McpPeerSession --> Observers
+    McpPeerSession --> PeerOperationDeadline
+    McpPeerSession --> Permit
+    McpPeerSession ..> Launch
+    Launch --> McpPeerLaunch
+    McpPeerAdmission ..> Peer
+    McpPeerAdmission ..> Permit
+```
+
+`Peer`, `Launch` et `Observers` sont des records imbriqués de `McpPeerSession` : aucun ne nomme un type d'un autre
+paquet MORPHEUS. `Peer.failure` construit toute exception levée, et `Permit.close` ne rend la place qu'une fois.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` La préparation de la copie vérifiée (une dizaine de lignes) reste écrite dans chaque
@@ -139,9 +251,11 @@ sequenceDiagram
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
-| R1 | Les deux passerelles ouvrent leur pair par le même socle | D1, D3, diagramme des classes | `share-one-lifecycle-between-the-two-mcp-gateways` 2.1, 2.2 | `McpPeerGatewayLifecycleArchitectureTest#everyClassThatDescribesAPeerLaunchOpensItThroughTheSession` ; `McpPeerSessionTest#aSessionCallsAToolAndDeletesItsVerifiedCopyWhenItCloses` ; `MinosMcpTransportIntegrationTest`, `NexusMcpTransportIntegrationTest` |
+| R1 | Les deux passerelles ouvrent leur pair par le même socle | D1, D3, diagramme des classes | archive `2026-11-10-share-one-lifecycle-between-the-two-mcp-gateways` 2.1, 2.2 | `McpPeerGatewayLifecycleArchitectureTest#everyClassThatDescribesAPeerLaunchOpensItThroughTheSession` ; `McpPeerSessionTest#aSessionCallsAToolAndDeletesItsVerifiedCopyWhenItCloses` ; `MinosMcpTransportIntegrationTest`, `NexusMcpTransportIntegrationTest` |
 | R1 | Un pair auquel il manque un outil requis | D1, séquence | 1.3, 2.1 | `McpPeerSessionTest#aPeerWithoutARequiredToolIsRefusedInThePeersTypeAndItsCopyIsDeleted` |
-| R1 | Un `Error` qui traverse l'ouverture ou un appel | D1, séquence | 2.7 | `McpPeerSessionTest#anErrorThatCrossesTheOpeningClosesThePeerAndDeletesItsCopy` ; `McpPeerSessionTest#anErrorThatCrossesACallEndsTheSessionAtOnceAndItsCloseIsThenANoOp` |
+| R1 | Un `Error` qui traverse l'ouverture ou un appel | D1, séquence, états | 2.7 | `McpPeerSessionTest#anErrorThatCrossesTheOpeningClosesThePeerAndDeletesItsCopy` ; `McpPeerSessionTest#anErrorThatCrossesACallEndsTheSessionAtOnceAndItsCloseIsThenANoOp` |
+| R1 | Une réponse au-delà de la borne | D1, séquence | 2.1 | `McpPeerSessionTest#anAnswerPastTheBoundIsRefusedInCharactersOrInUtf8Bytes` |
+| R1 | Une réponse sans contenu texte unique | D1, séquence | 1.3, 2.1 | `McpPeerSessionTest#anErrorResultAnEmptyPayloadAndMoreThanOneContentAreRefusedWithTheirMessage` (deux contenus) |
 | R1 | Une passerelle à qui l'on remet une commande nulle | D3 | 2.2 | `MinosMcpTransportIntegrationTest#aGatewayGivenNoCommandIsRefusedByNameBeforeAnyProcessStarts` et son jumeau NEXUS ; `BoundedStdioClientTransportTest#aPeerLaunchNeedsACommandAndCopiesWhatItIsGiven` |
 | R2 | Un abandon qui échoue est compté par la passerelle qui l'a remis | D2 | 2.1, 2.3 | `McpPeerSessionTest#anAbortThatFailsIsToldToItsObserverAndStillFails` ; `MinosSuppressedFailureTraceTest#anAbortThatFailsIsCountedAndStillFailsForTheDeadlineThatAskedForIt` et son jumeau NEXUS ; `AdapterCompositionRootArchitectureTest#theMcpTransportDependsOnNoOtherMorpheusPackage` |
 | R2 | Une copie vérifiée qui ne peut être supprimée | D2 | 2.1, 2.3 | `McpPeerSessionTest#aCopyThatCannotBeDeletedIsToldToItsObserverAndOneThatCanIsNot` ; `MinosSuppressedFailureTraceTest#aVerifiedCopyThatCannotBeDeletedIsCountedAndOneThatCanIsNot` et son jumeau NEXUS |
@@ -149,7 +263,7 @@ sequenceDiagram
 | R3 | Un outil qui rend une erreur ou une charge vide | D2, D4 | 1.3, 2.2 | `McpPeerSessionTest#anErrorResultAnEmptyPayloadAndMoreThanOneContentAreRefusedWithTheirMessage` |
 | R4 | Une passerelle qui reconstruit son client | D5 | 1.2, 2.5 | `McpPeerGatewayLifecycleArchitectureTest#noIntegrationBuildsItsOwnPeerClientArmsItsDeadlineOrCleansItsCopy` |
 | R4 | Une passerelle qui nettoie sa copie elle-même | D5 | 1.2, 2.5 | idem ; `McpPeerGatewayLifecycleArchitectureTest#noGatewayAttachesACleanUpFailureToThePrimaryOneItself` |
-| R5 | Une ouverture au-delà de la borne | D1, D2, séquence | changement `bound-concurrent-calls-to-each-mcp-peer` 1.1, 1.2, 2.1, 2.2 | `McpPeerSessionAdmissionTest#anOpeningBeyondTheBoundLaunchesNothingAndNamesTheSaturation` ; `NexusMcpTechnicalContextProviderTest#aSaturatedPeerIsAnUnavailableObservationThatNamesItBeforeAnythingIsCopied` ; `MinosMcpExternalReferenceResolverTest#aSaturatedPeerIsUnavailableBeforeItsJarIsCopiedAndAFreedPlaceServesAgain` |
+| R5 | Une ouverture au-delà de la borne | D1, D2, séquence | archive `2026-12-15-bound-concurrent-calls-to-each-mcp-peer` 1.1, 1.2, 2.1, 2.2 | `McpPeerSessionAdmissionTest#anOpeningBeyondTheBoundLaunchesNothingAndNamesTheSaturation` ; `NexusMcpTechnicalContextProviderTest#aSaturatedPeerIsAnUnavailableObservationThatNamesItBeforeAnythingIsCopied` ; `MinosMcpExternalReferenceResolverTest#aSaturatedPeerIsUnavailableBeforeItsJarIsCopiedAndAFreedPlaceServesAgain` |
 | R5 | Une session libérée rend sa place | D1 | idem | `McpPeerSessionAdmissionTest#aClosedSessionReturnsItsPlaceAndItsPermitIsReturnedOnce`, `#aSessionThatFailsToOpenReturnsItsPlace`, `#anErrorThatCrossesAnOpeningOrACallReturnsThePlace` ; `NexusMcpTechnicalContextProviderTest#aProviderWhoseGatewayCannotBeBuiltReturnsItsPlace` |
 | R5 | Les deux pairs ont des bornes séparées | D1 | idem | chaque runtime crée sa propre `McpPeerAdmission` (`MinosIntegrationRuntime`, `NexusIntegrationRuntime`) ; `McpPeerSessionAdmissionTest` prouve qu'une admission saturée ne touche pas une autre (`#twoPeersHaveSeparateAdmissions`) |
 | R5 | La borne tient sous une rafale de lecteurs | D1, D2 | 2.3 (au niveau de la passerelle : `morpheus-api` ne dépend d'aucune intégration) | `NexusPeerBurstAdmissionIntegrationTest#aBurstOfReadersHoldsNoMoreSessionsThanTheBoundAndTheOthersAreRefusedAtOnce` |

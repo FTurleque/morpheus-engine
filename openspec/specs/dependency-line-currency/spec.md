@@ -22,6 +22,7 @@ MUST NOT be the first release of that line while later ones exist.
 
 #### Scenario: The transport still works on it
 
+- **GIVEN** the versions of the MCP SDK and of the Reactor BOM that the root POM declares
 - **WHEN** the real-process tests of the bounded STDIO transport and the MCP client timeout tests run
 - **THEN** they pass unmodified
 
@@ -46,17 +47,20 @@ MUST NOT ignore its patch updates, and the build MUST fail when one exists witho
 
 #### Scenario: The ignore entry exists with both update types
 
+- **GIVEN** a root POM whose comment keeps the transport on a Reactor line
 - **WHEN** the bot configuration is read
 - **THEN** the Maven ecosystem carries an `ignore` entry for `io.projectreactor:reactor-bom` listing
   `version-update:semver-major` and `version-update:semver-minor`, and not `version-update:semver-patch`
 
 #### Scenario: Removing the entry while the line is held fails the build
 
+- **GIVEN** a bot configuration that ignores the major and minor updates of the Reactor BOM
 - **WHEN** the entry is deleted and the POM still states the Reactor line
 - **THEN** the test fails and says the bot would propose a change of line
 
 #### Scenario: Releasing the line removes the entry
 
+- **GIVEN** a bot configuration that still ignores the major and minor updates of the Reactor BOM
 - **WHEN** the POM no longer states that the transport stays on a Reactor line
 - **THEN** the test fails until the ignore entry is removed, and names it
 
@@ -87,5 +91,6 @@ refus DOIT nommer la version du SDK, la ligne attendue et la ligne tenue.
 
 #### Scenario: Le contrôle a trouvé la propriété à lire
 
+- **GIVEN** le test de ligne, qui cherche dans sa table la valeur de `mcp-sdk.version`
 - **WHEN** le POM racine ne déclare plus `mcp-sdk.version`
 - **THEN** le test échoue au lieu de passer

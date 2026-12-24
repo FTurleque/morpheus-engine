@@ -1,8 +1,9 @@
 # Seuil de couverture propre à chaque module (`per-module-coverage-floor`)
 
-Spec de référence : `openspec/specs/per-module-coverage-floor/spec.md`, issue du changement archivé
+Spec de référence : [`openspec/specs/per-module-coverage-floor/spec.md`](../../../openspec/specs/per-module-coverage-floor/spec.md), issue du changement archivé
 `thresh-every-module-coverage-on-its-own-floor` (`openspec/changes/archive/2026-11-07-thresh-every-module-coverage-on-its-own-floor/`)
 · Relevé du 2026-11-06 sur `a7bc8571`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -100,9 +101,17 @@ ne le nomment pas.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Jugement du réacteur | séquence UML (`sequenceDiagram`) | Que fait le gate d'un réacteur dont un module a cessé de se tester ? | Gates et preuves | R1, R2, R5, R7 | ci-dessous |
+| Vie d'un seuil | états UML (`stateDiagram-v2`) | Comment un module entre dans le fichier des seuils, y monte et en sort ? | Gates et preuves | R2, R3, R4 | ci-dessous |
+| Fenêtre d'un seuil | activité (`flowchart`, adaptation UML) | Dans quelle fenêtre un seuil est-il admis ? | Gates et preuves | R3, R4 | ci-dessous |
+
+Non applicables : composants et paquets (un gate, deux fichiers de configuration, déjà dans la séquence ; la séparation des grandeurs de R6 est montrée par [`coverage-attribution-gap.md`](coverage-attribution-gap.md)) ; classes (aucun type du produit) ; persistance (fichiers versionnés, aucune table) ; cas d'utilisation, déploiement et contexte (aucun acteur hors du mainteneur et de la CI).
+
 ### Que fait le gate d'un réacteur dont un module a cessé de se tester ?
 
-Existant vérifié à `a7bc8571` (`CoverageQualityGateTest`). Diagramme de séquence UML. Exigences R1, R2, R5, R7.
+Type : séquence UML (`sequenceDiagram`) · Existant vérifié, lu dans `CoverageQualityGateTest` · Exigences R1, R2, R5, R7.
 
 ```mermaid
 sequenceDiagram
@@ -132,8 +141,8 @@ qu'elles lisent la même population et les mêmes rapports.
 
 ### Comment un module entre dans le fichier des seuils, y monte et en sort ?
 
-Existant vérifié à `a7bc8571` pour les refus ; l'état `Qualifie` n'est atteint par aucun module tant que la preuve
-conservée ne porte pas de compteurs par module (voir Écarts). Diagramme d'états UML. Exigences R2, R3, R4.
+Type : états UML (`stateDiagram-v2`) · Existant vérifié, lu dans `CoverageQualityGateTest` et `CoverageQualificationEvidenceTest`
+· Exigences R2, R3, R4.
 
 ```mermaid
 stateDiagram-v2
@@ -148,18 +157,51 @@ stateDiagram-v2
 ```
 
 La population reste dérivée du POM ; le fichier des seuils la suit, et toute divergence échoue en se nommant. Un module
-renommé est un retrait plus un ajout.
+renommé est un retrait plus un ajout. La preuve conservée porte aujourd'hui tous les modules de la population : un module
+n'est dans l'état `AuPlancher` faute de preuve qu'entre son ajout et la requalification suivante.
+
+### Dans quelle fenêtre un seuil est-il admis ?
+
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `CoverageQualificationVerifier` · Exigences R3, R4.
+
+```mermaid
+flowchart TD
+    S["seuil d'un module, lignes ou branches"]
+    D{"sous le plancher D2 ?"}
+    E{"module porté par<br/>la preuve conservée ?"}
+    P{"égal au plancher D2 ?"}
+    M["écart : plus basse mesure<br/>moins l'exigence du seuil"]
+    B{"écart sous trois dispersions<br/>et seuil au-dessus du plancher ?"}
+    H{"écart au-dessus<br/>de neuf dispersions ?"}
+    X1["refus : la clé, sa valeur<br/>et la marge exigée"]
+    X2["refus : le plus petit seuil admis"]
+    OK["seuil admis"]
+    S --> D
+    D -- "oui" --> X1
+    D -- "non" --> E
+    E -- "non" --> P
+    P -- "non" --> X1
+    P -- "oui" --> OK
+    E -- "oui" --> M --> B
+    B -- "oui" --> X1
+    B -- "non" --> H
+    H -- "non" --> OK
+    H -- "oui" --> X2
+```
+
+La borne basse protège un build d'une variation ordinaire ; la borne haute refuse un seuil oublié loin sous la mesure. Le
+plancher D2 échappe à la borne basse seule : un module mesuré près du plancher garde ainsi une configuration possible. Un
+seuil au plancher ne dépasse neuf dispersions que si un seuil plus haut tient dans la bande : le refus est donc toujours
+réparable.
 
 ## Écarts et questions ouvertes
 
-1. **Seuils posés sur la qualification du 2026-11-07.** `[EXISTANT VÉRIFIÉ]` La preuve conservée sous
+1. **Seuils jugés sur la qualification en vigueur.** `[EXISTANT VÉRIFIÉ]` La preuve conservée sous
    `config/coverage-qualification/per-module/` porte les compteurs de chaque module, mesurés par deux runs CI par
-   plateforme à `dbd65062`. Chaque seuil est dans sa bande, lignes et branches séparément ; ceux de
-   `morpheus-provider-testkit`, des lignes de `morpheus-provider-reference` et des branches de
-   `morpheus-integration-minos` et `morpheus-integration-nexus` sont au plus haut millième de leur fenêtre, les
-   autres au plus petit millième de leur bande, et peuvent monter par la procédure de la skill `coverage-ratchet`. Seules
-   les branches de `morpheus-provider-reference` (6 couvertes sur 10) restent au plancher : leur fenêtre s'ouvre à
-   partir de 7 branches couvertes, ce qui demande un test dans ce module puis une requalification.
+   plateforme à une seule tête, lue dans `evidence.tsv` (`e9f6ea9f`). Chaque seuil se lit dans le fichier des seuils et
+   peut monter par la procédure de la skill `coverage-ratchet`. Seules les branches de `morpheus-provider-reference`
+   (6 couvertes sur 10 dans les quatre résumés conservés) restent au plancher : leur fenêtre s'ouvre à partir de
+   7 branches couvertes, ce qui demande un test dans ce module puis une requalification.
 2. **Un seuil au plancher admis sous la marge.** `[DÉCISION]` Un seuil égal au plancher D2 passe même quand la mesure
    du module est à moins de trois fois sa dispersion au-dessus : le refuser rendrait la configuration impossible pour
    un module mesuré près du plancher. La borne haute de R4 s'applique au-dessus du plancher ; la borne basse s'applique
@@ -171,12 +213,14 @@ renommé est un retrait plus un ajout.
    un nom construit par concaténation y échapperait. La revue le tient.
 5. **Dispersion de référence proportionnelle.** `[DÉCISION]` La référence d'un module est celle de l'échelle rapportée
    à sa part de la population ([`docs/developer/QUALITY_BUDGETS.md`](../QUALITY_BUDGETS.md),
-   changement `scale-the-module-floor-margin-to-the-module-size`), et le seuil tient dans une bande de trois à neuf
-   dispersions (changement `bound-the-slack-under-every-module-floor`, constat AUD-TST-26).
+   changement archivé `2026-11-11-scale-the-module-floor-margin-to-the-module-size`), et le seuil tient dans une bande de trois à neuf
+   dispersions (changement archivé `2026-11-12-bound-the-slack-under-every-module-floor`, constat AUD-TST-26).
 
 ## Traçabilité
 
-Changements : `thresh-every-module-coverage-on-its-own-floor`, `bound-the-slack-under-every-module-floor`. Fichiers de test, sous
+Changements archivés : `2026-11-07-thresh-every-module-coverage-on-its-own-floor`,
+`2026-11-11-scale-the-module-floor-margin-to-the-module-size`,
+`2026-11-12-bound-the-slack-under-every-module-floor`. Fichiers de test, sous
 `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/` :
 [`CoverageQualityGateTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/CoverageQualityGateTest.java),
 [`CoverageQualificationEvidenceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/CoverageQualificationEvidenceTest.java),
@@ -191,16 +235,16 @@ Changements : `thresh-every-module-coverage-on-its-own-floor`, `bound-the-slack-
 | R2 | Un module retiré du réacteur dont la clé reste | états ; design D6 | 2.1, 2.4 | `CoverageQualityGateTest#theFloorFileMustNameEveryModuleOfThePopulationAndNoOther` |
 | R2 | Un module sans classe principale n'a pas de seuil | états ; design D6 | 2.1 | même méthode (module `without-main-classes`) |
 | R3 | Un nouveau module déclare un seuil sans qualification | états ; design D5, D6 | 3.1, 3.2 | `CoverageQualificationEvidenceTest#aModuleTheEvidenceDoesNotCarryMayDeclareTheD2FloorAndNothingAbove` |
-| R3 | Un nouveau module au plancher | états | 3.1, 3.2 | même méthode |
-| R4 | Un seuil posé sur la mesure | design D3, D4 | 3.1, 3.2 | `CoverageQualificationEvidenceTest#aModuleLessStableThanTheReferenceIsSizedAgainstItsOwnSpread`, `#aStableModuleIsSizedAgainstItsShareOfTheReferenceSpreadNeverAgainstZero`, `#aSmallStableModuleKeepsAMarginOfThreeUnitsAndARefusalNamesItsShare` (preuve synthétique) ; sur la preuve réelle : **preuve manquante** jusqu'à la requalification (3.4, 3.5) |
-| R4 | Un seuil abandonné loin sous la mesure | design D1 (`bound-the-slack-under-every-module-floor`) | 2.1, 2.2 | `CoverageQualificationEvidenceTest#aFloorAbandonedFarUnderItsMeasurementIsRefusedAndNamesTheLowestAdmittedFloor` ; sur la vraie configuration, `morpheus-integration-nexus` en lignes à 0,473 est refusé (« raise it to at least 0.839 ») |
-| R4 | Un seuil au plancher D2 dont la fenêtre est vide | design D2 (`bound-the-slack-under-every-module-floor`) | 2.1, 2.2 | `CoverageQualificationEvidenceTest#aFloorAtTheD2FloorIsRefusedWhenTheBandLiesAboveItAndAdmittedWhenTheWindowIsEmpty` ; branches de `morpheus-provider-reference` sur la vraie configuration |
-| R4 | Un seuil au plancher D2 alors que la bande est au-dessus | design D2 (`bound-the-slack-under-every-module-floor`) | 2.1, 2.2 | même méthode |
-| R4 | Un seuil sous le plancher D2 | design D3 | 3.1, 3.2 | `CoverageQualificationEvidenceTest#aModuleFloorUnderTheD2FloorIsRefusedAndNamesTheModuleAndTheKey` |
-| R4 | Un seuil dans la fenêtre | design D3 | 3.2, 3.5 | `CoverageQualificationEvidenceTest#everyModuleFloorStaysInsideItsQualifiedWindow` (vraie configuration, seuils posés dans leur fenêtre) ; un millième de plus sur `morpheus-provider-testkit` en lignes est refusé (2 lignes de marge pour 3 exigées) |
+| R3 | Un nouveau module au plancher | états ; activité « Fenêtre d'un seuil » | 3.1, 3.2 | même méthode |
+| R4 | Un seuil posé sur la mesure | activité « Fenêtre d'un seuil » ; design D3, D4 | 3.1, 3.2 | `CoverageQualificationEvidenceTest#aModuleLessStableThanTheReferenceIsSizedAgainstItsOwnSpread`, `#aStableModuleIsSizedAgainstItsShareOfTheReferenceSpreadNeverAgainstZero`, `#aSmallStableModuleKeepsAMarginOfThreeUnitsAndARefusalNamesItsShare` (preuve synthétique) ; sur la preuve réelle : `#everyModuleFloorStaysInsideItsQualifiedWindow` |
+| R4 | Un seuil abandonné loin sous la mesure | activité « Fenêtre d'un seuil » ; design D1 (`bound-the-slack-under-every-module-floor`) | 2.1, 2.2 | `CoverageQualificationEvidenceTest#aFloorAbandonedFarUnderItsMeasurementIsRefusedAndNamesTheLowestAdmittedFloor` ; sur la vraie configuration, `morpheus-integration-nexus` en lignes à 0,473 est refusé (« raise it to at least 0.839 ») |
+| R4 | Un seuil au plancher D2 dont la fenêtre est vide | activité « Fenêtre d'un seuil » ; design D2 (`bound-the-slack-under-every-module-floor`) | 2.1, 2.2 | `CoverageQualificationEvidenceTest#aFloorAtTheD2FloorIsRefusedWhenTheBandLiesAboveItAndAdmittedWhenTheWindowIsEmpty` ; branches de `morpheus-provider-reference` sur la vraie configuration |
+| R4 | Un seuil au plancher D2 alors que la bande est au-dessus | activité « Fenêtre d'un seuil » ; design D2 (`bound-the-slack-under-every-module-floor`) | 2.1, 2.2 | même méthode |
+| R4 | Un seuil sous le plancher D2 | activité « Fenêtre d'un seuil » ; design D3 | 3.1, 3.2 | `CoverageQualificationEvidenceTest#aModuleFloorUnderTheD2FloorIsRefusedAndNamesTheModuleAndTheKey` |
+| R4 | Un seuil dans la fenêtre | activité « Fenêtre d'un seuil » ; design D3 | 3.2, 3.5 | `CoverageQualificationEvidenceTest#everyModuleFloorStaysInsideItsQualifiedWindow` (vraie configuration, seuils posés dans leur fenêtre) ; un millième de plus sur `morpheus-provider-testkit` en lignes est refusé (2 lignes de marge pour 3 exigées) |
 | R5 | Le message nomme le remède | séquence ; design D2 | 2.2 | `CoverageQualityGateTest#aModuleUnderItsOwnFloorIsRefusedWhileTheTotalStillHolds` (« write tests in … ») |
 | R5 | Une baisse de seuil se justifie | Écart 3 ; design D3 | — | revue de PR (`.claude/rules/governance.md`) ; pas de preuve exécutable |
-| R6 | Le gate agrégé lit les seuils par module | design D9 | 2.5 | `CoverageScaleSeparationTest#neitherCoverageGateReadsTheOtherScaleKeysReportOrEvidence`, `#theBorrowedCreditGateReadsNoCoverageKeyAndNeitherCoverageGateReadsIt` (violation plantée une fois, tâche 2.5) |
+| R6 | Le gate agrégé lit les seuils par module | sans vue ici ; design D9 | 2.5 | `CoverageScaleSeparationTest#neitherCoverageGateReadsTheOtherScaleKeysReportOrEvidence`, `#theBorrowedCreditGateReadsNoCoverageKeyAndNeitherCoverageGateReadsIt` (violation plantée une fois, tâche 2.5) |
 | R6 | Le gate par module ne lit que son échelle | design D9 | 2.5 | `CoverageScaleSeparationTest#neitherCoverageGateReadsTheOtherScaleKeysReportOrEvidence` |
 | R7 | Le total passe sous son cliquet alors que chaque module tient son seuil | séquence ; design D8 | 2.6 | `CoverageQualityGateTest#ratchetRejectsARegressionThatTheOldD2FloorWouldHaveAccepted`, `#perModuleRatchetWindowRejectsAnUnqualifiedRaiseAndAReturnToTheD2Floor` |
 

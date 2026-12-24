@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/policy-audit-order/spec.md`](../../../openspec/specs/policy-audit-order/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -39,9 +40,19 @@ d'un même instant l'étant par identité, de sorte que l'ordre est le même à 
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Comment l'ordre chronologique est-il obtenu sur chaque store ? | Gouvernance et portefeuille ; Persistance | R1 | [ci-dessous](#comment-lordre-chronologique-est-il-obtenu-sur-chaque-store-) |
+| Classes | classDiagram | Quel type décide de l'ordre de l'audit ? | Gouvernance et portefeuille ; Persistance | R1 | [ci-dessous](#quel-type-décide-de-lordre-de-laudit-) |
+| Composants, séquence | flowchart (composants, adaptation UML) ; sequenceDiagram | Qui lit l'audit, et comment une page traverse-t-elle les couches ? | Gouvernance et portefeuille ; Persistance ; transports | R1 | [`append-only-journal-reads.md`](append-only-journal-reads.md#diagrammes) |
+| Persistance | erDiagram | Quelles tables tiennent les journaux, et quelle clé les ordonne ? | Persistance | R1 | [`append-only-journal-reads.md`](append-only-journal-reads.md#diagrammes) |
+
+Non applicables : états (un enregistrement d'audit ne change pas) ; paquets (aucune frontière touchée) ; cas d'utilisation (un ordre
+de lecture, pas un parcours) ; déploiement et contexte (aucun nœud ni système externe).
+
 ### Comment l'ordre chronologique est-il obtenu sur chaque store ?
 
-Existant. Exigence R1.
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigence R1.
 
 ```mermaid
 flowchart LR
@@ -53,6 +64,47 @@ flowchart LR
     QS --> R
     V021["migration V021 sur une base existante"] -. "calcule at_key, laisse at inchangé" .-> Q
 ```
+
+### Quel type décide de l'ordre de l'audit ?
+
+Type : classDiagram · Existant vérifié · Exigence R1.
+
+```mermaid
+classDiagram
+    class AuditRecord {
+        <<record>>
+        +DomainIdentity id
+        +AuditAction action
+        +PackId packId
+        +Instant at
+        +compareTo(other) int
+    }
+    class PolicyAuditPage {
+        <<record>>
+        +List~AuditRecord~ items
+        +of(ordered, pageRequest) PolicyAuditPage
+    }
+    class PolicyPackStore {
+        <<interface>>
+        +listAudit(packId, pageRequest) PolicyAuditPage
+    }
+    class MemoryPolicyPackStore
+    class SqlitePolicyPackStore
+    class PolicyPackService {
+        +audit(packId, pageRequest) PolicyAuditPage
+    }
+    PolicyPackStore <|.. MemoryPolicyPackStore
+    PolicyPackStore <|.. SqlitePolicyPackStore
+    PolicyPackStore ..> PolicyAuditPage
+    PolicyAuditPage o-- AuditRecord
+    PolicyPackService --> PolicyPackStore
+    MemoryPolicyPackStore ..> AuditRecord : "trie par compareTo"
+    SqlitePolicyPackStore ..> AuditRecord : "trie par at_key puis id"
+```
+
+`AuditRecord` (`PolicyConfiguration.AuditRecord`) définit l'ordre : `at`, puis `id`. Le store mémoire l'applique ; le
+store SQLite le reproduit par une clé stockée. `PolicyPackService` rend la page telle que le store la donne, sans la
+retrier : l'ordre public est donc celui du store.
 
 ## Écarts et questions ouvertes
 
@@ -70,10 +122,10 @@ Archive : `2026-10-09-close-pit-survivor-gaps`. Preuves complémentaires de la m
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Timestamps whose text forms sort differently from time | organigramme | archive citée | [`PolicyAuditOrderTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m25/PolicyAuditOrderTest.java)`#bothStoresListTheAuditByInstantThenIdentity` ; [`SqlitePolicyAuditPageTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqlitePolicyAuditPageTest.java)`#theTextOfTheInstantDoesNotGiveTheOrderTheKeyDoes` |
-| R1 | Records sharing one instant | organigramme | idem | `PolicyAuditOrderTest#bothStoresListTheAuditByInstantThenIdentity` (huit écritures au même instant, lues par pages de quatre) |
+| R1 | Timestamps whose text forms sort differently from time | activité, classes | archive citée | [`PolicyAuditOrderTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m25/PolicyAuditOrderTest.java)`#bothStoresListTheAuditByInstantThenIdentity` ; [`SqlitePolicyAuditPageTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqlitePolicyAuditPageTest.java)`#theTextOfTheInstantDoesNotGiveTheOrderTheKeyDoes` |
+| R1 | Records sharing one instant | activité, classes | idem | `PolicyAuditOrderTest#bothStoresListTheAuditByInstantThenIdentity` (huit écritures au même instant, lues par pages de quatre) |
 | R1 | (partie « the public audit SHALL return the order the store returns ») | organigramme | idem | `PolicyAuditOrderTest#thePublicAuditIsListedByInstantThenIdentity` ; [`GrowingCollectionToolsPagingTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/GrowingCollectionToolsPagingTest.java)`#theAuditJournalIsPagedInChronologicalOrderNotInTextOrder` |
-| R1 | An existing database keeps its history | V021 | idem | [`SqlitePolicyAuditOrderKeyMigrationTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqlitePolicyAuditOrderKeyMigrationTest.java)`#theKeyOfARecordThatExistedBeforeTheMigrationIsTheKeyThisVersionWouldHaveWritten`, `#theKeysSortAsTheInstantsDo` (le texte `at` est relu par ce test : chaque instant d'origine retrouve sa clé) |
+| R1 | An existing database keeps its history | activité (V021) | idem | [`SqlitePolicyAuditOrderKeyMigrationTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqlitePolicyAuditOrderKeyMigrationTest.java)`#theKeyOfARecordThatExistedBeforeTheMigrationIsTheKeyThisVersionWouldHaveWritten`, `#theKeysSortAsTheInstantsDo` (le texte `at` est relu par ce test : chaque instant d'origine retrouve sa clé) |
 
 Complément : `SqlitePolicyAuditPageTest#theQueryFollowsTheOrderIndexAndSortsNothing` garde le plan de la requête ;
 `SqliteQueryPlanGuardTest` garde celui de la page et du compte (voir [`sqlite-index-coverage.md`](sqlite-index-coverage.md), R6).

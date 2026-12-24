@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/portfolio-provider-identity/spec.md`](../../../openspec/specs/portfolio-provider-identity/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -44,9 +45,22 @@ séparateur ne puisse jamais se lire comme deux fournisseurs.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Où un identifiant à saut de ligne est-il arrêté, et que voit le store ? | Domaine ; Gouvernance et portefeuille ; Persistance ; transports | R1 | [ci-dessous](#où-un-identifiant-à-saut-de-ligne-est-il-arrêté-et-que-voit-le-store-) |
+| Classes | classDiagram | Quel type garantit l'aller-retour des fournisseurs ? | Domaine ; Gouvernance et portefeuille ; Persistance | R1 | [ci-dessous](#quel-type-garantit-laller-retour-des-fournisseurs-) |
+| Séquence | sequenceDiagram | Que se passe-t-il quand un projet est enregistré avec ses fournisseurs ? | Domaine ; Gouvernance et portefeuille ; Persistance ; transports | R1 | [ci-dessous](#que-se-passe-t-il-quand-un-projet-est-enregistré-avec-ses-fournisseurs-) |
+| Persistance | erDiagram | Quelles lectures la table sert-elle, et par quel index ? | Persistance | R1 | [`portfolio-reference-reads.md`](portfolio-reference-reads.md#diagrammes), table `portfolio_memberships` |
+
+Non applicables : composants (les services et le port du portefeuille sont dans
+[`portfolio-reference-reads.md`](portfolio-reference-reads.md#diagrammes)) ; états (le statut d'une appartenance n'intervient
+pas dans cette règle) ; paquets (aucune frontière touchée) ; cas d'utilisation (un seul besoin) ; déploiement et contexte
+(aucun nœud ni système externe).
+
 ### Où un identifiant à saut de ligne est-il arrêté, et que voit le store ?
 
-Existant vérifié par lecture du type, des trois transports et du store SQLite. Exigence R1.
+Type : flowchart (activité, adaptation UML) · Existant vérifié par lecture du type, des trois transports et du store SQLite ·
+Exigence R1.
 
 ```mermaid
 flowchart LR
@@ -63,6 +77,72 @@ flowchart LR
 Le séparateur de l'encodage SQLite est exclu du vocabulaire des identifiants par le type, ce qui rend l'aller-retour
 fidèle sans que le store ait à se défendre.
 
+### Quel type garantit l'aller-retour des fournisseurs ?
+
+Type : classDiagram · Existant vérifié · Exigence R1.
+
+```mermaid
+classDiagram
+    class ProviderId {
+        <<record>>
+        +String value
+    }
+    class PortfolioMembership {
+        <<record>>
+        +PortfolioId portfolioId
+        +ProjectSpecificationId projectId
+        +Set~ProviderId~ providers
+        +observe(...) PortfolioMembership
+    }
+    class PortfolioStore {
+        <<interface>>
+        +putMembership(membership)
+        +findMembership(portfolioId, projectId) Optional~PortfolioMembership~
+    }
+    class MemoryPortfolioStore
+    class SqlitePortfolioStore {
+        -encodeProviders(...)
+        -decodeProviders(...)
+    }
+    PortfolioMembership o-- ProviderId
+    PortfolioStore <|.. MemoryPortfolioStore
+    PortfolioStore <|.. SqlitePortfolioStore
+    PortfolioStore ..> PortfolioMembership
+```
+
+`ProviderId` retire les blancs de bord, refuse une valeur vide et tout caractère de contrôle. Le séparateur que
+`encodeProviders` écrit ne peut donc pas figurer dans un identifiant, et `decodeProviders` retrouve l'ensemble. Le store
+mémoire garde le record tel quel.
+
+### Que se passe-t-il quand un projet est enregistré avec ses fournisseurs ?
+
+Type : sequenceDiagram · Existant vérifié (`PortfolioRegistryService.registerProject`) · Exigence R1.
+
+```mermaid
+sequenceDiagram
+    participant T as Transport
+    participant I as ProviderId
+    participant R as PortfolioRegistryService
+    participant S as PortfolioStore
+    T->>I: un identifiant par segment du champ providers
+    alt vide ou caractère de contrôle
+        I-->>T: IllegalArgumentException, contrôles échappés
+        Note over T,S: aucune appartenance n'est écrite
+    else identifiants valides
+        T->>R: registerProject(portfolio, projet, providers)
+        R->>S: findPortfolio, findMembership
+        alt portfolio inconnu
+            R-->>T: EntityNotFoundException « unknown portfolio »
+        else portfolio connu
+            R->>S: putMembership(nouvelle ou observée de nouveau)
+            R-->>T: PortfolioMembership
+        end
+    end
+```
+
+Un projet déjà membre est observé de nouveau : ses fournisseurs sont remplacés par ceux de l'appel, et sa date de premier
+enregistrement est conservée.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` **Le scénario « An identifier carrying a separator » est tenu par le domaine, pas par les
@@ -78,9 +158,9 @@ fidèle sans que le store ait à se défendre.
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | A membership with several providers round-trips through SQLite | organigramme | aucun changement archivé nommé (commits `803103d50`, `ea8a23e75`) | [`PortfolioPersistenceParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m23/PortfolioPersistenceParityTest.java)`#severalProvidersRoundTripInBothStores` |
-| R1 | An identifier carrying a separator cannot become two providers | organigramme | idem | domaine : [`ProviderIdTest`](../../../morpheus-domain/src/test/java/com/morpheus/domain/provider/ProviderIdTest.java)`#anEmbeddedLineBreakIsRefusedAndNamedEscaped`, `#everyControlCharacterIsRefusedWhereverTrimmingDoesNotRemoveIt` ; stores : `PortfolioPersistenceParityTest#anIdentifierCarryingALineBreakIsNeverReadBackAsTwoProviders`, `#anIdentifierCarryingABlankLineIsNeverReadBackAsTwoProviders`, `#anIdentifierThatContainsAnotherOneDoesNotSwallowIt` ; HTTP : [`MorpheusPortfolioApiContractTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusPortfolioApiContractTest.java)`#aProviderIdentifierCarryingALineBreakIsARequestErrorAndPersistsNothing` ; MCP : [`MorpheusPortfolioMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusPortfolioMcpToolsTest.java)`#aProviderIdentifierCarryingALineBreakIsAToolErrorAndPersistsNothing` ; CLI : [`MorpheusPortfolioCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/MorpheusPortfolioCliTest.java)`#aProviderIdentifierCarryingALineBreakIsAUsageErrorAndPersistsNothing` ; relecture : [`SqlitePortfolioStorePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqlitePortfolioStorePersistenceTest.java)`#aStoredProviderSetWithAnEmptySegmentIsRefusedRatherThanRecomposed` |
-| R1 | The two stores agree | organigramme | idem | `PortfolioPersistenceParityTest` (méthode privée `assertSameFaithfulOutcome`, appelée par chacun des quatre cas) |
+| R1 | A membership with several providers round-trips through SQLite | activité, classes, séquence | aucun changement archivé nommé (commits `803103d50`, `ea8a23e75`) | [`PortfolioPersistenceParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m23/PortfolioPersistenceParityTest.java)`#severalProvidersRoundTripInBothStores` |
+| R1 | An identifier carrying a separator cannot become two providers | activité, séquence | idem | domaine : [`ProviderIdTest`](../../../morpheus-domain/src/test/java/com/morpheus/domain/provider/ProviderIdTest.java)`#anEmbeddedLineBreakIsRefusedAndNamedEscaped`, `#everyControlCharacterIsRefusedWhereverTrimmingDoesNotRemoveIt` ; stores : `PortfolioPersistenceParityTest#anIdentifierCarryingALineBreakIsNeverReadBackAsTwoProviders`, `#anIdentifierCarryingABlankLineIsNeverReadBackAsTwoProviders`, `#anIdentifierThatContainsAnotherOneDoesNotSwallowIt` ; HTTP : [`MorpheusPortfolioApiContractTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusPortfolioApiContractTest.java)`#aProviderIdentifierCarryingALineBreakIsARequestErrorAndPersistsNothing` ; MCP : [`MorpheusPortfolioMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusPortfolioMcpToolsTest.java)`#aProviderIdentifierCarryingALineBreakIsAToolErrorAndPersistsNothing` ; CLI : [`MorpheusPortfolioCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/MorpheusPortfolioCliTest.java)`#aProviderIdentifierCarryingALineBreakIsAUsageErrorAndPersistsNothing` ; relecture : [`SqlitePortfolioStorePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqlitePortfolioStorePersistenceTest.java)`#aStoredProviderSetWithAnEmptySegmentIsRefusedRatherThanRecomposed` |
+| R1 | The two stores agree | classes | idem | `PortfolioPersistenceParityTest` (méthode privée `assertSameFaithfulOutcome`, appelée par chacun des quatre cas) |
 
 ## Sources
 
