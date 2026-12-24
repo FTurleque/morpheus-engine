@@ -49,6 +49,15 @@ function Invoke-SilentSetup([string] $InstallDirValue, [string] $LogPath) {
     $InstallArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOICONS',
         '/TASKS=', '/MORPHEUSMCPCLIENTS=', ('/DIR="' + $InstallDirValue + '"'), ('/LOG="' + $LogPath + '"'))
     $Process = Start-Process -FilePath $SetupExePath -ArgumentList $InstallArgs -Wait -PassThru -NoNewWindow
+    # The sandbox that holds the log is removed when this script ends: a refused run prints its reasons first.
+    if ($Process.ExitCode -ne 0) {
+        foreach ($Diagnostic in @($LogPath, (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MORPHEUS\install.log'))) {
+            if (Test-Path -LiteralPath $Diagnostic -PathType Leaf) {
+                Write-Host "--- last lines of $Diagnostic"
+                Get-Content -LiteralPath $Diagnostic -Tail 40 | ForEach-Object { Write-Host $_ }
+            }
+        }
+    }
     return $Process.ExitCode
 }
 

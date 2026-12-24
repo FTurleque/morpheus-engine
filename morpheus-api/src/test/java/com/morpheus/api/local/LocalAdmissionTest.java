@@ -3,7 +3,6 @@ package com.morpheus.api.local;
 import com.morpheus.api.BoundedWait;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -36,7 +35,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class LocalAdmissionTest {
     private static final int WORKERS = 2;
+    /** Short enough for a test to wait it out: only for a request that is meant to be refused. */
     private static final Duration WAIT = Duration.ofMillis(400);
+    /** Beyond any pause of a loaded machine: for the requests that are meant to be served. */
+    private static final Duration UNHURRIED_WAIT = Duration.ofSeconds(20);
 
     private final CountDownLatch release = new CountDownLatch(1);
     private final AtomicInteger inside = new AtomicInteger();
@@ -46,12 +48,11 @@ class LocalAdmissionTest {
     private HttpClient client;
     private URI base;
 
-    @BeforeEach
-    void start() throws IOException {
+    private void start(Duration admissionWait) throws IOException {
         HttpServer delegate = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         requestThreads = Executors.newVirtualThreadPerTaskExecutor();
         delegate.setExecutor(requestThreads);
-        server = DatabaseWorkOffloadingHttpServer.over(delegate, WORKERS, WAIT);
+        server = DatabaseWorkOffloadingHttpServer.over(delegate, WORKERS, admissionWait);
         server.createContext("/held", exchange -> {
             entered();
             try {
@@ -85,6 +86,7 @@ class LocalAdmissionTest {
 
     @Test
     void aBurstBeyondTheWorkersIsAnsweredInFullAndNeverMoreThanTheWorkersAreInsideAtOnce() throws Exception {
+        start(UNHURRIED_WAIT);
         List<CompletableFuture<HttpResponse<String>>> burst = new ArrayList<>();
         for (int number = 0; number < 12 * WORKERS; number++) {
             burst.add(send("/quick"));
@@ -98,6 +100,7 @@ class LocalAdmissionTest {
 
     @Test
     void aRequestThatWaitedItsBoundWithoutAWorkerIsRefusedByNameWithARetryAfter() throws Exception {
+        start(WAIT);
         List<CompletableFuture<HttpResponse<String>>> holding = List.of(send("/held"), send("/held"));
         awaitInside(WORKERS);
 
@@ -123,6 +126,7 @@ class LocalAdmissionTest {
 
     @Test
     void aHandlerThatFailsGivesItsPlaceBack() throws Exception {
+        start(UNHURRIED_WAIT);
         for (int number = 0; number < 3 * WORKERS; number++) {
             send("/failing").handle((response, failure) -> null).get(30, TimeUnit.SECONDS);
         }

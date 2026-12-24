@@ -301,6 +301,11 @@ obsolètes de l’ancienne version). Voir `distribution/windows/update-installat
 `docs/architecture` pour le détail du protocole (marqueur de propriété, refus des points de jonction,
 récupération après crash au lancement suivant).
 
+Le moteur attend, au plus `-ReleaseWaitSeconds` par passe, qu'un fichier tenu ouvert soit libéré. Son journal distingue
+`setting-aside` (les fichiers en place sont encore ceux de la version installée : un retour arrière les garde) de
+`activating` (la version installée est entièrement mise de côté : les fichiers en place sont le nouveau payload).
+Un refus écrit sa raison dans `%LOCALAPPDATA%\MORPHEUS\install.log`, seule trace que Setup laisse du moteur, lancé masqué.
+
 Une installation silencieuse (`/VERYSILENT`) ne rend jamais la page « Clients IA » — aucune case n'est donc
 jamais cochée par un clic. En revanche, Inno exécute quand même `CurPageChanged` en interne pour cette page
 même sans l'afficher (constaté empiriquement) : la détection tourne donc dans les deux modes. C'est pour
@@ -382,7 +387,7 @@ Les builders vérifient explicitement la présence de la couche M28 avant de pro
 Windows :
 
 ```powershell
-scripts\validate.cmd m28 -Version 1.2.2 -BaseRef origin/main
+scripts\validate.cmd m28 -Version 1.2.3 -BaseRef origin/main
 ```
 
 Le gate couvre notamment :
@@ -405,7 +410,7 @@ setup Windows
 Linux/WSL :
 
 ```bash
-MORPHEUS_M28_BASE_REF=origin/main bash ./scripts/validate-m28.sh 1.2.2
+MORPHEUS_M28_BASE_REF=origin/main bash ./scripts/validate-m28.sh 1.2.3
 ```
 
 Le gate Linux couvre les contrats statiques, la non-régression reactor et le packaging Linux. Les écritures de profils Windows ne sont pas simulées comme une preuve Linux équivalente.
