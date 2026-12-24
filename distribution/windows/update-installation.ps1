@@ -189,35 +189,44 @@ function Restore-InstalledVersion([string] $Phase) {
     Restore-FromRollback
 }
 
+# The new version is in place: a marker that cannot be written yet is a warning, and the journal stays for the next run
+# to write it.
 function Complete-CommittedTransaction([string] $CommittedVersion) {
     $Marker = [ordered]@{
         ownedBy = 'MORPHEUS'
         version = $CommittedVersion
         installedAt = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
     }
-    Invoke-WhenReleased -HeldPath $OwnershipMarker -GiveUpAt (Get-ReleaseDeadline) -FileOperation {
-        ($Marker | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $OwnershipMarker -Encoding UTF8
+    $MarkerIsWritten = $true
+    try {
+        Invoke-WhenReleased -HeldPath $OwnershipMarker -GiveUpAt (Get-ReleaseDeadline) -FileOperation {
+            ($Marker | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $OwnershipMarker -Encoding UTF8
+        }
+    }
+    catch {
+        Write-Warning $_.Exception.Message
+        $MarkerIsWritten = $false
     }
     Remove-Leftover -Path $RollbackDir
     Remove-Leftover -Path $StagingDir
-    if (-not (Test-Path -LiteralPath $RollbackDir)) { Remove-Journal }
+    if ($MarkerIsWritten -and -not (Test-Path -LiteralPath $RollbackDir)) { Remove-Journal }
 }
 
 # MORPHEUS 1.2.1 and older write 'activating' before they set the installed version aside and keep it until the end;
-# a damaged journal says nothing at all. The files then decide: a name still staged was not activated, so the file in
-# place under that name is the installed one, and a file in place that the rollback does not hold is never deleted.
+# a damaged journal says nothing at all. The files then decide. A saved entry whose name is free always goes back. When
+# the name is taken, the file in place is the one to keep if the payload under that name was not activated (it is still
+# staged) or if every activation was (nothing is staged and morpheus.exe is in place); otherwise it is the payload's.
+function Test-InstalledExe {
+    return Test-Path -LiteralPath (Join-Path $InstallRoot 'morpheus.exe') -PathType Leaf
+}
+
 function Restore-FromUnknownPhase {
-    $InstalledExe = Join-Path $InstallRoot 'morpheus.exe'
-    if (@(Get-Entries -Directory $StagingDir).Count -eq 0 -and (Test-Path -LiteralPath $InstalledExe -PathType Leaf)) {
-        Remove-WhenReleased -Path $RollbackDir -Deadline (Get-ReleaseDeadline)
-        Remove-Journal
-        return
-    }
+    $NothingLeftToActivate = @(Get-Entries -Directory $StagingDir).Count -eq 0 -and (Test-InstalledExe)
     $Deadline = Get-ReleaseDeadline
     foreach ($Saved in @(Get-Entries -Directory $RollbackDir)) {
         $InPlace = Join-Path $InstallRoot $Saved.Name
         if (-not (Test-Path -LiteralPath $InPlace)) { continue }
-        if (Test-Path -LiteralPath (Join-Path $StagingDir $Saved.Name)) {
+        if ($NothingLeftToActivate -or (Test-Path -LiteralPath (Join-Path $StagingDir $Saved.Name))) {
             Remove-WhenReleased -Path $Saved.FullName -Deadline $Deadline
         }
         else { Remove-WhenReleased -Path $InPlace -Deadline $Deadline }
@@ -229,13 +238,18 @@ function Restore-FromUnknownPhase {
 # transaction is completed, any other is rolled back, then the fresh request proceeds.
 function Resume-InterruptedTransaction {
     if (-not (Test-Path -LiteralPath $JournalPath -PathType Leaf)) {
+        if (@(Get-Entries -Directory $RollbackDir).Count -ne 0 -and -not (Test-InstalledExe)) { Restore-FromUnknownPhase }
         return
     }
     Write-Warning 'Found an interrupted MORPHEUS installation transaction; settling it before continuing.'
     $Phase = ''
     $JournalVersion = ''
+    # A journal another process holds is not a damaged one: it refuses the run and keeps what it says.
+    $JournalText = Invoke-WhenReleased -HeldPath $JournalPath -GiveUpAt (Get-ReleaseDeadline) -FileOperation {
+        [System.IO.File]::ReadAllText($JournalPath)
+    }
     try {
-        $Journal = Get-Content -Raw -LiteralPath $JournalPath | ConvertFrom-Json
+        $Journal = $JournalText | ConvertFrom-Json
         $Phase = [string]$Journal.phase
         if (@('activating-payload', 'committed') -contains $Phase) {
             $JournalVersion = [string]$Journal.version
@@ -256,6 +270,16 @@ function Resume-InterruptedTransaction {
     }
 }
 
+# Before the extraction: a payload that is not the expected one never reaches the installation directory.
+function Assert-PayloadChecksum {
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedPayloadSha256)) {
+        $Actual = Get-FileSha256 -Path $PayloadZip
+        if (-not $Actual.Equals($ExpectedPayloadSha256, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "MORPHEUS installation payload checksum mismatch: expected=$ExpectedPayloadSha256 actual=$Actual"
+        }
+    }
+}
+
 function Expand-Payload {
     Remove-WhenReleased -Path $StagingDir -Deadline (Get-ReleaseDeadline)
     New-Item -ItemType Directory -Force -Path $StagingDir | Out-Null
@@ -271,12 +295,6 @@ function Test-StagedPayload {
     if ($Reserved.Count -ne 0) {
         throw "Staged MORPHEUS payload uses a name the installation engine reserves: $($Reserved[0].Name)"
     }
-    if (-not [string]::IsNullOrWhiteSpace($ExpectedPayloadSha256)) {
-        $Actual = Get-FileSha256 -Path $PayloadZip
-        if (-not $Actual.Equals($ExpectedPayloadSha256, [StringComparison]::OrdinalIgnoreCase)) {
-            throw "MORPHEUS installation payload checksum mismatch: expected=$ExpectedPayloadSha256 actual=$Actual"
-        }
-    }
 }
 
 $script:PayloadNames = @()
@@ -285,6 +303,7 @@ Assert-NoReparsePoint
 Resume-InterruptedTransaction
 Assert-OwnedOrEmptyInstallRoot
 
+Assert-PayloadChecksum
 Expand-Payload
 Test-StagedPayload
 $script:PayloadNames = @(Get-Entries -Directory $StagingDir | ForEach-Object { $_.Name })

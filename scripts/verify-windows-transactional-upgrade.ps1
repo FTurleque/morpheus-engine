@@ -139,6 +139,7 @@ try {
     try { & $Engine -InstallRoot $InstallRoot6 -PayloadZip $PayloadZip1 -Version '1.0.0' -ExpectedPayloadSha256 '0000000000000000000000000000000000000000000000000000000000000000' }
     catch { $Failed = $true }
     Assert-True $Failed 'Engine accepted a payload with a mismatched checksum.'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $InstallRoot6 '.install-staging\fileA.txt'))) 'A payload with a mismatched checksum was extracted.'
 
     # Scenario 8: crash recovery. Simulate a previous run that crashed mid-activation (journal phase
     # 'activating', old files already moved into .install-rollback, live directory left partial) and confirm
@@ -254,7 +255,7 @@ try {
         try {
             Set-Content -LiteralPath $Signal -Value 'held' -Encoding ascii
             while ($null -eq $Staged -and [DateTime]::UtcNow -lt $Deadline) {
-                try { $Staged = [System.IO.File]::Open((Join-Path $Install '.install-staging\zz.txt'), 'Open', 'Read', 'Read') }
+                try { $Staged = [System.IO.File]::Open((Join-Path $Install '.install-staging\zz.txt'), 'Open', 'Read', 'ReadWrite') }
                 catch { Start-Sleep -Milliseconds 20 }
             }
             $Installed.Close()
@@ -328,6 +329,33 @@ try {
             }
         }
     }
+
+    # The same holds for a restoration that stopped after morpheus.exe, with nothing staged any more.
+    foreach ($Json in @('{"phase":"activating"}', '')) {
+        $InstallRoot16 = Join-Path $Root 'install16'
+        New-Payload -Directory $InstallRoot16 -Files @{
+            '.morpheus-install.json' = $OwnedMarker; 'morpheus.exe' = 'old'; '.install-rollback\unins000.exe' = 'old'
+        }
+        Set-Journal -InstallRoot $InstallRoot16 -Json $Json
+        $Handle = [System.IO.File]::Open((Join-Path $InstallRoot16 '.install-rollback\unins000.exe'), 'Open', 'Read', 'Read')
+        try { Assert-Refused -InstallRoot $InstallRoot16 -PayloadZip $PayloadZip1 -Message 'Engine went on although a saved file was held.' }
+        finally { $Handle.Close() }
+        Assert-Refused -InstallRoot $InstallRoot16 -PayloadZip $CorruptZip -Message 'Engine accepted a payload without morpheus.exe.'
+        foreach ($Name in @('morpheus.exe', 'unins000.exe')) {
+            Assert-Content -Path (Join-Path $InstallRoot16 $Name) -Expected 'old' -Message "Recovery lost a saved file ('$Json')."
+        }
+    }
+
+    # A journal another process holds is not a damaged one.
+    $InstallRoot16 = Join-Path $Root 'install16'
+    New-Payload -Directory $InstallRoot16 -Files @{
+        '.morpheus-install.json' = $OwnedMarker; 'app\x.jar' = 'old'; '.install-rollback\morpheus.exe' = 'old'
+    }
+    Set-Journal -InstallRoot $InstallRoot16 -Json '{"phase":"restoring"}'
+    $Handle = [System.IO.File]::Open((Join-Path $InstallRoot16 '.install-journal.json'), 'Open', 'Read', 'None')
+    try { Assert-Refused -InstallRoot $InstallRoot16 -PayloadZip $PayloadZip1 -Message 'Engine went on without reading its journal.' }
+    finally { $Handle.Close() }
+    Assert-Content -Path (Join-Path $InstallRoot16 '.install-rollback\morpheus.exe') -Expected 'old' -Message 'A held journal lost a saved file.'
 
     # Scenario 17: a rollback without a journal is obsolete; a refused upgrade does not bring it back.
     $InstallRoot17 = Join-Path $Root 'install17'
