@@ -247,4 +247,4 @@ Tests d'architecture sous `morpheus-architecture-tests/src/test/java/com/morpheu
 - Changement OpenSpec : `page-portfolio-references-in-the-store` (constat `AUD-PRF-25` de l'audit du 17/11/2026).
 - Précédent : [`requirement-page-reads.md`](requirement-page-reads.md) (page découpée par le port, ordre total, parité, garde de plan).
 - Index et garde de plan : [`sqlite-index-coverage.md`](sqlite-index-coverage.md).
-- Mise à niveau : [`UPGRADE_1_2_2.md`](../../user/UPGRADE_1_2_2.md) (migration V026).
+- Mise à niveau : [`UPGRADE_1_2_3.md`](../../user/UPGRADE_1_2_3.md) (migration V026).

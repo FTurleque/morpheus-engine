@@ -15,7 +15,7 @@ il accepte à l'ouverture et à la restauration, ce qu'il refuse, et la copie qu
   version attendue dans les tests de store, la copie avant migration, le coût de la vérification d'une opération
   (une lecture du registre, aucune relecture des migrations) et son refus à chaque opération.
 - **Exclus** : la preuve de mise à niveau depuis chaque niveau publié ([`released-schema-upgrade.md`](released-schema-upgrade.md)),
-  le guide de mise à niveau utilisateur (`docs/user/UPGRADE_1_2_2.md`).
+  le guide de mise à niveau utilisateur (`docs/user/UPGRADE_1_2_3.md`).
 
 ## Exigences
 
@@ -369,6 +369,6 @@ celle du texte en CRLF.
 - Archives OpenSpec : `openspec/changes/archive/2026-10-09-fix-sqlite-migration-checksum-portability/`,
   `openspec/changes/archive/2026-10-10-derive-schema-replay-expectations-from-the-constant/`,
   `openspec/changes/archive/2026-10-16-back-up-before-a-schema-migration/`.
-- Guide utilisateur de la mise à niveau : `docs/user/UPGRADE_1_2_2.md` ; cohérence code et guide :
+- Guide utilisateur de la mise à niveau : `docs/user/UPGRADE_1_2_3.md` ; cohérence code et guide :
   `UpgradeGuideCoherenceTest` (module `morpheus-architecture-tests`).
 - Page liée : [`released-schema-upgrade.md`](released-schema-upgrade.md).

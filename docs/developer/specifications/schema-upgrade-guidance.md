@@ -120,7 +120,7 @@ niveau de schéma.
 
 ### Que vit l'opérateur qui met à niveau, puis revient en arrière ?
 
-Type : diagramme de séquence · Existant vérifié dans `docs/user/UPGRADE_1_2_2.md`, `SqliteSchemaManager` et
+Type : diagramme de séquence · Existant vérifié dans `docs/user/UPGRADE_1_2_3.md`, `SqliteSchemaManager` et
 `SqliteServerMaintenance` · Exigences R2, R3.
 
 ```mermaid
@@ -162,7 +162,7 @@ la sauvegarde avant l'installation. La version 1.2.0 fait exception : elle ne re
   test ; seul le lien du bandeau l'est.
 - Preuve manquante : la sortie `backup schema version <N> is newer than supported 15` attribuée au programme 1.2.0 publié
   (scénario R4) ne peut pas être produite par ce dépôt ; le test ne vérifie que la présence de `backup schema version`.
-- Preuve manquante : l'exemple de refus de 1.2.1 dans `UPGRADE_1_2_2.md` (`SQLite schema version 28 …`) n'est comparé
+- Preuve manquante : l'exemple de refus de 1.2.1 dans `UPGRADE_1_2_3.md` (`SQLite schema version 28 …`) n'est comparé
   par aucun test.
 - Les « Scenario » de R2 (« contains no wording that makes the backup conditional ») sont tenus par un seul motif
   (`sauvegarde[^.\n]*souhait`) : une autre formulation de conditionnalité passerait.
@@ -193,7 +193,7 @@ sauf mention contraire.
 
 ## Sources
 
-- Guides : `docs/user/UPGRADE_1_1.md`, `UPGRADE_1_2.md`, `UPGRADE_1_2_1.md`, `UPGRADE_1_2_2.md`.
+- Guides : `docs/user/UPGRADE_1_1.md`, `UPGRADE_1_2.md`, `UPGRADE_1_2_1.md`, `UPGRADE_1_2_3.md`.
 - Test complémentaire : [`ReleasedSchemaLevelsDeclarationTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ReleasedSchemaLevelsDeclarationTest.java).
 - Archives OpenSpec : `2026-10-16-state-the-schema-upgrade-and-its-way-back`, `2026-10-16-back-up-before-a-schema-migration`,
   `2026-11-04-record-the-sprint-15-medium-decisions`.

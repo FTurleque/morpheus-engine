@@ -18,7 +18,7 @@
 
 ## Identité
 
-`io.github.fturleque:morpheus-engine` **1.2.2** — Specification & Intent Intelligence Engine
+`io.github.fturleque:morpheus-engine` **1.2.3** — Specification & Intent Intelligence Engine
 Java 21 · Maven 3.10.3 · multi-module Maven (compter les `<module>` de `pom.xml` — ne jamais citer un total de mémoire) · local-first · **sans framework** · **sans Docker**
 
 ## Principe directeur
@@ -120,7 +120,7 @@ Dispatcher : `scripts/validate.cmd` → `scripts/validate.ps1`
 ## Milestones
 
 Dernier milestone livré : **M28** (intégration client MCP native, livré dans 1.2.0). Aucun
-milestone n'est actuellement en cours — la baseline **1.2.2**, qui porte un schéma SQLite
+milestone n'est actuellement en cours — la baseline **1.2.3**, qui porte un schéma SQLite
 plus récent que la 1.2.1 publiée, est une passe corrective et de durcissement (audit,
 sécurité, dette de gouvernance), pas un nouveau milestone.
 Gates actifs : **M19** (perf, lane nocturne — pas dans `clean verify`) · **M20** (release, répétition en lane nocturne — pas dans `clean verify`) · **M21** (coverage + intégrité) · **M22** (plugins)
