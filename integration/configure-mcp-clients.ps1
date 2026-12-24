@@ -31,6 +31,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# Started from a PowerShell 7 terminal, Windows PowerShell inherits that edition's module path and would load modules
+# it cannot run (Expand-Archive, Get-FileHash): the modules of the running edition come first.
+$env:PSModulePath = (Join-Path $PSHOME 'Modules') + ';' + $env:PSModulePath
+
 if ($env:OS -ne 'Windows_NT') {
     throw 'MORPHEUS native MCP client integration currently targets Windows hosts. See docs/user/MCP_CLIENTS.md for Linux manual configuration.'
 }

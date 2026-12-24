@@ -315,6 +315,9 @@ Une restauration qui échoue garde le journal et le rollback ; le lancement suiv
 écrit par 1.2.1 (`activating`), ne prouve rien : seuls les fichiers en place, le staging et le rollback décident.
 Un refus écrit sa raison dans `%LOCALAPPDATA%\MORPHEUS\install.log`, seule trace que Setup laisse du moteur, lancé masqué.
 
+Setup lance ses scripts par Windows PowerShell 5.1, qui hérite du `PSModulePath` du terminal d'origine. Chaque script
+place d'abord les modules de sa propre édition (`$PSHOME\Modules`) : ceux de PowerShell 7 n'y fonctionnent pas.
+
 Une installation silencieuse (`/VERYSILENT`) ne rend jamais la page « Clients IA » — aucune case n'est donc
 jamais cochée par un clic. En revanche, Inno exécute quand même `CurPageChanged` en interne pour cette page
 même sans l'afficher (constaté empiriquement) : la détection tourne donc dans les deux modes. C'est pour
@@ -396,7 +399,7 @@ Les builders vérifient explicitement la présence de la couche M28 avant de pro
 Windows :
 
 ```powershell
-scripts\validate.cmd m28 -Version 1.2.3 -BaseRef origin/main
+scripts\validate.cmd m28 -Version 1.2.4 -BaseRef origin/main
 ```
 
 Le gate couvre notamment :
@@ -419,7 +422,7 @@ setup Windows
 Linux/WSL :
 
 ```bash
-MORPHEUS_M28_BASE_REF=origin/main bash ./scripts/validate-m28.sh 1.2.3
+MORPHEUS_M28_BASE_REF=origin/main bash ./scripts/validate-m28.sh 1.2.4
 ```
 
 Le gate Linux couvre les contrats statiques, la non-régression reactor et le packaging Linux. Les écritures de profils Windows ne sont pas simulées comme une preuve Linux équivalente.

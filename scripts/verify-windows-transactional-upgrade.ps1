@@ -387,10 +387,40 @@ try {
     Assert-True ($Process.ExitCode -ne 0) 'A refusal did not reach the exit code Setup reads.'
     Assert-True ((Get-Content -Raw -LiteralPath $FailureLog19) -match 'was not created by MORPHEUS') 'The refusal was not logged.'
 
+    # Scenario 20: Setup started from a PowerShell 7 terminal hands its module path to Windows PowerShell. Modules of
+    # that other edition come first there and do not work in this one; each script Setup runs must use its own.
+    $OtherEdition = Join-Path $Root 'other-edition-modules'
+    New-Payload -Directory $OtherEdition -Files @{
+        'Microsoft.PowerShell.Archive\Microsoft.PowerShell.Archive.psm1' = 'function Expand-Archive { throw "module of another PowerShell edition" }'
+        'Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psm1' = 'function Get-FileHash { throw "module of another PowerShell edition" }'
+    }
+    $InstallRoot20 = Join-Path $Root 'install20'
+    $FailureLog20 = Join-Path $Root 'logs20\install.log'
+    $PayloadHash = [System.Security.Cryptography.SHA256]::Create()
+    try { $PayloadSha256 = [BitConverter]::ToString($PayloadHash.ComputeHash([System.IO.File]::ReadAllBytes($PayloadZip1))).Replace('-', '') }
+    finally { $PayloadHash.Dispose() }
+    $Arguments20 = "-NoProfile -ExecutionPolicy Bypass -File `"$Engine`" -InstallRoot `"$InstallRoot20`" " +
+        "-PayloadZip `"$PayloadZip1`" -ExpectedPayloadSha256 $PayloadSha256 -Version 1.0.0 -FailureLogPath `"$FailureLog20`""
+    $ModulePathBefore = $env:PSModulePath
+    try {
+        $env:PSModulePath = $OtherEdition + ';' + $ModulePathBefore
+        $Process = Start-Process -FilePath $PowerShellExe -ArgumentList $Arguments20 -Wait -PassThru -WindowStyle Hidden
+    }
+    finally { $env:PSModulePath = $ModulePathBefore }
+    $Reason20 = if (Test-Path -LiteralPath $FailureLog20) { Get-Content -Raw -LiteralPath $FailureLog20 } else { 'no reason logged' }
+    Assert-True ($Process.ExitCode -eq 0) "The engine used the modules of another PowerShell edition: $Reason20"
+    Assert-Content -Path (Join-Path $InstallRoot20 'morpheus.exe') -Expected 'v1-exe' -Message 'Install under a foreign module path.'
+    foreach ($Script in @('distribution\windows\update-installation.ps1', 'integration\configure-mcp-clients.ps1',
+            'integration\configure-mcp-clients-setup.ps1')) {
+        Assert-True ((Get-Content -Raw -LiteralPath (Join-Path $RepoRoot $Script)).Contains(
+                '$env:PSModulePath = (Join-Path $PSHOME ''Modules'') + '';'' + $env:PSModulePath')) `
+            "$Script does not put the modules of its own PowerShell edition first."
+    }
+
     Write-Host 'MORPHEUS transactional upgrade verification: PASS' -ForegroundColor Green
     Write-Host ('fresh-install=PASS idempotent=PASS upgrade-obsolete-cleanup=PASS foreign-refusal=PASS reparse-refusal=PASS verify-before-activate=PASS checksum-mismatch=PASS crash-recovery=PASS held-briefly=PASS held-refusal-keeps-installed=PASS retry-after-failure=PASS crash-while-setting-aside=PASS ' +
         'failed-activation=PASS failed-restoration=PASS crash-after-activation=PASS unknown-journal=PASS ' +
-        'obsolete-rollback=PASS foreign-with-journal=PASS exit-code=PASS')
+        'obsolete-rollback=PASS foreign-with-journal=PASS exit-code=PASS foreign-module-path=PASS')
 }
 finally {
     Remove-Item -LiteralPath $Root -Recurse -Force -ErrorAction SilentlyContinue

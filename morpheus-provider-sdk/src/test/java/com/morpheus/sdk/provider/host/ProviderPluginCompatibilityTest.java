@@ -17,7 +17,7 @@ class ProviderPluginCompatibilityTest {
     void acceptsRuntimeInsideDeclaredRange() {
         var metadata = metadata("1.0.0", Optional.of("1.4.0"));
 
-        assertTrue(compatibility.evaluate(metadata, "1.2.3").compatible());
+        assertTrue(compatibility.evaluate(metadata, "1.2.4").compatible());
     }
 
     @Test

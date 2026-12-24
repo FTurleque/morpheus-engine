@@ -102,7 +102,7 @@ class ValidateDispatcherTest(unittest.TestCase):
         self.assertSays(result, "Available targets: m1, r9")
 
     def test_a_target_without_a_validator_is_refused_with_the_available_ones(self) -> None:
-        result = self.dispatch("m99", "-Version", "1.2.3")
+        result = self.dispatch("m99", "-Version", "1.2.4")
 
         self.assertNotEqual(0, result.returncode)
         self.assertSays(result, "Validation target 'm99' does not exist. Available targets: m1, r9")
@@ -138,10 +138,10 @@ class ValidateDispatcherTest(unittest.TestCase):
         self.assertEqual("SkipPackaging=False", self.received())
 
     def test_the_remaining_arguments_reach_the_validator_as_named_parameters(self) -> None:
-        result = self.dispatch("m1", "-Version", "1.2.3", "-BaseRef", "origin/main", "-SkipPortable")
+        result = self.dispatch("m1", "-Version", "1.2.4", "-BaseRef", "origin/main", "-SkipPortable")
 
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertEqual("Version=1.2.3;BaseRef=origin/main;SkipPortable=True;Rest=", self.received())
+        self.assertEqual("Version=1.2.4;BaseRef=origin/main;SkipPortable=True;Rest=", self.received())
 
     def test_a_validator_that_exits_non_zero_fails_the_dispatcher(self) -> None:
         result = self.dispatch("m1", STUB_EXIT="3")
@@ -159,9 +159,9 @@ class ValidateDispatcherTest(unittest.TestCase):
         self.assertTrue(WINDOWS)
         wrapper = [os.environ.get("ComSpec", "cmd.exe"), "/d", "/c", str(self.scripts / "validate.cmd")]
 
-        passed = self.run_command([*wrapper, "m1", "-Version", "1.2.3", "-SkipPortable"])
+        passed = self.run_command([*wrapper, "m1", "-Version", "1.2.4", "-SkipPortable"])
         self.assertEqual(0, passed.returncode, passed.stdout + passed.stderr)
-        self.assertEqual("Version=1.2.3;BaseRef=none;SkipPortable=True;Rest=", self.received())
+        self.assertEqual("Version=1.2.4;BaseRef=none;SkipPortable=True;Rest=", self.received())
 
         failed = self.run_command([*wrapper, "m1"], STUB_EXIT="3")
         self.assertNotEqual(0, failed.returncode)

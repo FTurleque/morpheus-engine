@@ -1,5 +1,6 @@
 package com.morpheus.architecture.m20;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -206,6 +207,19 @@ class ReleaseQualificationContractTest {
                 "the procedure must name the last release that actually happened and the record that qualified it");
         assertFalse(procedure.contains("RELEASE QUALIFICATION PASS: v"),
                 "a recorded pass belongs in a dated validation record, never in the procedure that produces it");
+    }
+
+    @Test
+    void theReleaseRunsTheWindowsGateInTheShellEveryPullRequestRanItIn() throws IOException {
+        Pattern gate = Pattern.compile("- name: Run full M28 gate[^\\n]*\\n(?:(?!\\s*- name:)[^\\n]*\\n)*?\\s*shell: (\\S+)");
+        Map<String, String> shells = new TreeMap<>();
+        for (String workflow : List.of(".github/workflows/ci.yml", ".github/workflows/release.yml")) {
+            Matcher matcher = gate.matcher(read(workflow).replace("\r\n", "\n"));
+            assertTrue(matcher.find(), () -> workflow + " must run the full M28 gate and name its shell");
+            shells.put(workflow, matcher.group(1));
+        }
+        assertEquals(Set.of("powershell"), Set.copyOf(shells.values()),
+                () -> "a tag must not meet a shell no pull request exercised: " + shells);
     }
 
     private static String read(String relative) throws IOException {

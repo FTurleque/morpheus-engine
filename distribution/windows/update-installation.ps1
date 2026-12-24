@@ -22,6 +22,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# Started from a PowerShell 7 terminal, Windows PowerShell inherits that edition's module path and would load modules
+# it cannot run (Expand-Archive, Get-FileHash): the modules of the running edition come first.
+$env:PSModulePath = (Join-Path $PSHOME 'Modules') + ';' + $env:PSModulePath
+
 trap {
     if (-not [string]::IsNullOrWhiteSpace($FailureLogPath)) {
         try {

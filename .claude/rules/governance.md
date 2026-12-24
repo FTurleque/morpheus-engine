@@ -108,7 +108,7 @@ servie qui manque à `MorpheusHttpRouteTable` n'est vue par aucun des deux (elle
 
 ## Version produit — source unique
 
-`ProductMetadata` est la **seule** source de vérité (actuellement `1.2.3`).
+`ProductMetadata` est la **seule** source de vérité (actuellement `1.2.4`).
 Toute version courante qu'une page de gouvernance énonce (gras ou span de code après « actuellement », « baseline »,
 « version courante », « version produit » ou les coordonnées `morpheus-engine`) est comparée à la version du POM racine
 par `GovernanceSurfaceCoherenceTest` (`CURRENT_PRODUCT_VERSION_CLAIM`) ; une release datée (« livré dans … ») ne l'est pas.
@@ -149,7 +149,7 @@ Toute spec `docs/developer/reference/openapi/*.yaml` doit porter :
 `config/m21-quality-ratchets.properties`. `scripts/validate-m21.*` lisent ce fichier et
 assertent le nombre de tests déclarés et le nombre de tests générés (deux clés, deux
 comptes : `rules/testing.md`), le nombre de tests d'architecture, la couverture ligne/branche
-et la version courante (`1.2.3`). `scripts/validate-d2.*` lisent aussi `testsMinimum`,
+et la version courante (`1.2.4`). `scripts/validate-d2.*` lisent aussi `testsMinimum`,
 `generatedTestsMinimum` et `architectureTestsMinimum` (aucun littéral : `D2RepositoryHardeningArchitectureTest` le refuse),
 et gardent la version courante et deux planchers absolus de couverture, nommés comme tels ;
 la couverture elle-même est conclue par les gates Java que D2 exécute dans son `clean verify`.

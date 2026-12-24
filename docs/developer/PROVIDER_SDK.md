@@ -36,7 +36,7 @@ plugin failure != core crash
 
 **Paquet supporté.** Le SPI publié aux auteurs de plugins tient en trois types du paquet `com.morpheus.sdk.provider` : `MorpheusProviderPlugin` (le contrat), `ProviderPluginMetadata` (les métadonnées) et `ProviderSdk` (la version d’API et le chemin du manifeste). Le paquet `com.morpheus.sdk.provider.host` est l’hôte de plugins de MORPHEUS : découverte, compatibilité, activation, probe, worker, service et projections des transports. Il voyage dans le même artefact, mais un plugin ne l’importe pas et n’en dépend pas ; il n’est pas une API supportée. `ProviderPluginSpiArchitectureTest` refuse un type de plus dans le paquet du SPI et une dépendance d’un plugin vers l’hôte.
 
-**BREAKING (1.2.3).** Un plugin tiers qui importe un type de l’hôte (`ProviderPluginDiscovery`, `ProviderPluginService`, `ProviderPluginActivator`, `ProviderPluginCompatibility` ou tout autre type de `com.morpheus.sdk.provider.host`) ne compile plus : ces types ont quitté `com.morpheus.sdk.provider`. Le SPI, lui, ne change pas, et un plugin déjà compilé qui n’emploie que le SPI se charge sans recompilation.
+**BREAKING (1.2.4).** Un plugin tiers qui importe un type de l’hôte (`ProviderPluginDiscovery`, `ProviderPluginService`, `ProviderPluginActivator`, `ProviderPluginCompatibility` ou tout autre type de `com.morpheus.sdk.provider.host`) ne compile plus : ces types ont quitté `com.morpheus.sdk.provider`. Le SPI, lui, ne change pas, et un plugin déjà compilé qui n’emploie que le SPI se charge sans recompilation.
 
 ## 1. Dépendance Maven
 

@@ -1,18 +1,18 @@
-# Mise à niveau vers MORPHEUS 1.2.3
+# Mise à niveau vers MORPHEUS 1.2.4
 
-Statut : **ACTIVE — MORPHEUS 1.2.3 EN PRÉPARATION**
+Statut : **ACTIVE — MORPHEUS 1.2.4 EN PRÉPARATION**
 
-Ce guide couvre la mise à niveau depuis MORPHEUS 1.2.1 vers MORPHEUS 1.2.3, qui n'est pas encore publiée. Il décrit ce
+Ce guide couvre la mise à niveau depuis MORPHEUS 1.2.1 vers MORPHEUS 1.2.4, qui n'est pas encore publiée. Il décrit ce
 que fait la version en préparation de la base ; les dates et les fichiers à télécharger seront ceux de sa publication.
 
 **À lire avant d'installer.** Comme 1.2.1, cette version fait avancer le schéma SQLite. La première ouverture de la base
-par 1.2.3 la migre, et un programme plus ancien refuse ensuite de l'ouvrir. Le seul retour supporté passe par une
+par 1.2.4 la migre, et un programme plus ancien refuse ensuite de l'ouvrir. Le seul retour supporté passe par une
 sauvegarde prise **avant** cette première ouverture.
 
 ## Résumé
 
 ```text
-1.2.1 program files  -> remplacés par 1.2.3
+1.2.1 program files  -> remplacés par 1.2.4
 persistent data      -> conservées, base migrée à la première ouverture
 configuration        -> conservée
 SQLite schema        -> V020 (1.2.1) vers V028
@@ -118,11 +118,11 @@ La sauvegarde n'est pas une précaution : c'est la seule façon de revenir à 1.
    une seconde copie hors du répertoire d'installation, sur un autre support si possible.
 
 **Pourquoi il ne faut pas attendre.** `server backup create` ouvre la base avant de la copier, et l'ouvrir la migre :
-une sauvegarde est toujours amenée au schéma du programme qui l'exécute. Créée avec 1.2.3, elle est déjà en V028, et
-`server restore` de 1.2.1 la refuse. Une sauvegarde prise après le premier démarrage de 1.2.3 protège les données ;
+une sauvegarde est toujours amenée au schéma du programme qui l'exécute. Créée avec 1.2.4, elle est déjà en V028, et
+`server restore` de 1.2.1 la refuse. Une sauvegarde prise après le premier démarrage de 1.2.4 protège les données ;
 elle ne permet pas de revenir en arrière.
 
-**Le filet.** À sa première ouverture d'une base plus ancienne que lui, 1.2.3 en écrit lui-même une copie avant de la
+**Le filet.** À sa première ouverture d'une base plus ancienne que lui, 1.2.4 en écrit lui-même une copie avant de la
 migrer, à côté de la base :
 
 ```text
@@ -130,7 +130,7 @@ morpheus.db.pre-migration-v020-<horodatage UTC>-<8 caractères>.db
 ```
 
 C'est la base telle qu'elle était, à son schéma d'origine : elle se vérifie et se restaure comme une sauvegarde
-(`server backup verify`, `server restore`). S'il ne peut pas l'écrire, 1.2.3 refuse de migrer
+(`server backup verify`, `server restore`). S'il ne peut pas l'écrire, 1.2.4 refuse de migrer
 (`PRE_MIGRATION_BACKUP_FAILED`) et la base reste intacte. Il y en a une par tentative de migration, elle n'est jamais
 supprimée automatiquement, et elle est sur le même disque que la base : elle ne remplace pas l'étape ci-dessus, elle
 rattrape celui qui l'a oubliée.
@@ -163,7 +163,7 @@ SQLite schema version 28 is newer than supported 20
 
 Il n'existe pas de migration descendante. Le retour se fait ainsi :
 
-1. arrêter tous les processus MORPHEUS 1.2.3 ;
+1. arrêter tous les processus MORPHEUS 1.2.4 ;
 2. mettre de côté une copie de la base V028, pour diagnostic ;
 3. remettre le programme 1.2.1 ;
 4. restaurer, avec 1.2.1, la sauvegarde prise avant la mise à niveau :
@@ -173,12 +173,12 @@ Il n'existe pas de migration descendante. Le retour se fait ainsi :
    ```
 
 5. démarrer 1.2.1 et vérifier projets, snapshots actifs et historique ;
-6. retirer ou adapter les intégrations MCP qui pointent vers le binaire 1.2.3.
+6. retirer ou adapter les intégrations MCP qui pointent vers le binaire 1.2.4.
 
 La restauration est hors ligne : elle échoue tant qu'un serveur tient la base, et ne doit jamais être tentée par-dessus
 une base utilisée par une instance active.
 
-**Ce qui est perdu.** Tout ce qui a été enregistré par 1.2.3 après la sauvegarde — publications, changements,
+**Ce qui est perdu.** Tout ce qui a été enregistré par 1.2.4 après la sauvegarde — publications, changements,
 politiques, vues — n'existe pas dans la sauvegarde et ne revient pas.
 
 Sans sauvegarde antérieure à la mise à niveau, il n'y a pas de retour à 1.2.1 avec les données.
