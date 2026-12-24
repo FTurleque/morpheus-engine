@@ -1,8 +1,7 @@
 # Statut et code de chaque échec HTTP rendus par une seule table (`http-failure-status-mapping`)
 
-Spec de référence : `openspec/specs/http-failure-status-mapping/spec.md` après l'archivage du changement
-`map-every-http-failure-to-its-status-through-one-table` (non archivé) · Relevé du 2026-12-17 sur `87bc7296` et ce
-changement.
+Spec de référence : [`openspec/specs/http-failure-status-mapping/spec.md`](../../../openspec/specs/http-failure-status-mapping/spec.md)
+· Relevé du 2026-12-17 sur `87bc7296` et le changement archivé `2026-12-24-map-every-http-failure-to-its-status-through-one-table`.
 
 ## Objet et périmètre
 
@@ -24,9 +23,9 @@ rend pour chaque échec, la même sur chaque gestionnaire, et la tient à un seu
 
 | Alias | Exigence (titre exact) | En bref | Nature |
 |---|---|---|---|
-| R1 | Every handler of the local HTTP adapter SHALL answer a failure of the common family with the same status and code | refus nommé : son statut et son code (405 avec `Allow`) ; entrée invalide : 400 `BAD_REQUEST` ; conflit de stockage, d'historique publié ou d'état : 409 `STATE_CONFLICT` ; tout autre échec : 500 `INTERNAL_ERROR` sans texte de l'échec, compté une fois | `[EXIGENCE]` (changement non archivé) |
-| R2 | A router SHALL name its own failures before the common family, and only there | un routeur déclare ses correspondances propres (code, statut), examinées avant la famille commune ; une correspondance ne change pas la réponse d'un échec qu'elle ne nomme pas | `[EXIGENCE]` (changement non archivé) |
-| R3 | The build SHALL refuse a handler of the HTTP adapter that maps a failure to a status by itself | la suite d'architecture échoue, en nommant la classe, quand un gestionnaire attrape un échec de la famille commune ou trace un échec imprévu hors de la table ; l'exemption du serveur distant est nommée avec sa raison | `[EXIGENCE]` (changement non archivé) |
+| R1 | Every handler of the local HTTP adapter SHALL answer a failure of the common family with the same status and code | refus nommé : son statut et son code (405 avec `Allow`) ; entrée invalide : 400 `BAD_REQUEST` ; conflit de stockage, d'historique publié ou d'état : 409 `STATE_CONFLICT` ; tout autre échec : 500 `INTERNAL_ERROR` sans texte de l'échec, compté une fois | `[EXIGENCE]` |
+| R2 | A router SHALL name its own failures before the common family, and only there | un routeur déclare ses correspondances propres (code, statut), examinées avant la famille commune ; une correspondance ne change pas la réponse d'un échec qu'elle ne nomme pas | `[EXIGENCE]` |
+| R3 | The build SHALL refuse a handler of the HTTP adapter that maps a failure to a status by itself | la suite d'architecture échoue, en nommant la classe, quand un gestionnaire attrape un échec de la famille commune ou trace un échec imprévu hors de la table ; l'exemption du serveur distant est nommée avec sa raison | `[EXIGENCE]` |
 
 ## Comportement détaillé
 

@@ -1,8 +1,6 @@
 # Propriété des invariants de persistance (`persistence-invariant-ownership`)
 
-Spec de référence : changement `decide-each-persistence-invariant-once-outside-the-stores` (spec principale à
-l'archivage ;
-[`openspec/changes/decide-each-persistence-invariant-once-outside-the-stores/specs/persistence-invariant-ownership/spec.md`](../../../openspec/changes/decide-each-persistence-invariant-once-outside-the-stores/specs/persistence-invariant-ownership/spec.md))
+Spec de référence : [`openspec/specs/persistence-invariant-ownership/spec.md`](../../../openspec/specs/persistence-invariant-ownership/spec.md)
 · Relevé du 2026-12-18.
 
 ## Objet et périmètre
@@ -104,7 +102,7 @@ Tests sous `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/
 
 ## Sources
 
-- Changement OpenSpec : `decide-each-persistence-invariant-once-outside-the-stores` (constat `AUD-QUA-33` de l'audit du
+- Changement OpenSpec : archive `2026-12-24-decide-each-persistence-invariant-once-outside-the-stores` (constat `AUD-QUA-33` de l'audit du
   17/11/2026).
 - Précédent : [`policy-store-refusals.md`](policy-store-refusals.md) (ordre des contrôles d'un store) et
   [`requirement-page-reads.md`](requirement-page-reads.md) (validation portée par le port).

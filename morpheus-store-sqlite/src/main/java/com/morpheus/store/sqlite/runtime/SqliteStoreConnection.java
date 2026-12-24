@@ -93,16 +93,21 @@ public final class SqliteStoreConnection {
         }
         SqliteSchemaManager schema = new SqliteSchemaManager();
         SqliteInitializationGate gate = SqliteDatabaseLease.initializationGate(databasePath);
-        try (SqliteInitializationGate.Turn verifying = gate.toVerify()) {
-            if (SqlitePreMigrationCopy.recordedVersion(connection) == SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION) {
-                schema.migrate(connection);
-                return;
+        boolean alreadySupported = gate.verify(() -> {
+            if (SqlitePreMigrationCopy.recordedVersion(connection) != SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION) {
+                return false;
             }
+            schema.migrate(connection);
+            return true;
+        });
+        if (alreadySupported) {
+            return;
         }
-        try (SqliteInitializationGate.Turn preparing = gate.toPrepare()) {
+        gate.prepare(() -> {
             new SqlitePreMigrationCopy().keepIfTheSchemaWillAdvance(connection, databasePath);
             schema.migrate(connection);
-        }
+            return null;
+        });
     }
 
     @FunctionalInterface

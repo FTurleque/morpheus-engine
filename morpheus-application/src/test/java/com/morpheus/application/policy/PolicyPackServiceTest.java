@@ -132,6 +132,60 @@ class PolicyPackServiceTest {
     }
 
     @Test
+    void aScopeAtItsActivePackBudgetStillReplacesAnActivation() {
+        PolicyPack.Definition created = service.create("pack", List.of(rule), "actor", "reason");
+        PolicyIds.VersionId versionId = service.versions(created.id()).getFirst().versionId();
+        for (int index = 1; index < PolicyBudgets.MAX_ACTIVE_PACKS_PER_SCOPE; index++) {
+            store.putActivation(new PolicyConfiguration.Activation(
+                    scope, PolicyIds.PackId.generate(), PolicyIds.VersionId.generate(), 1, "actor", AT));
+        }
+        service.activate(scope, created.id(), versionId, 0, "actor", "last place");
+
+        PolicyConfiguration.Activation replaced = service.activate(scope, created.id(), versionId, 1, "actor", "again");
+
+        assertEquals(2, replaced.revision());
+        assertEquals(PolicyBudgets.MAX_ACTIVE_PACKS_PER_SCOPE, service.activations(scope).size());
+    }
+
+    @Test
+    void aStaleRevisionIsRefusedBeforeAnExceededBudget() {
+        PolicyPack.Definition created = service.create("pack", List.of(rule), "actor", "reason");
+        PolicyIds.VersionId versionId = service.versions(created.id()).getFirst().versionId();
+        for (int index = 0; index < PolicyBudgets.MAX_ACTIVE_PACKS_PER_SCOPE; index++) {
+            store.putActivation(new PolicyConfiguration.Activation(
+                    scope, PolicyIds.PackId.generate(), PolicyIds.VersionId.generate(), 1, "actor", AT));
+        }
+        PolicyConflictException staleActivation = assertThrows(PolicyConflictException.class,
+                () -> service.activate(scope, created.id(), versionId, 1, "actor", "on"));
+        store.putActivation(new PolicyConfiguration.Activation(scope, created.id(), versionId, 1, "actor", AT));
+        for (int index = 0; index < PolicyBudgets.MAX_OVERRIDES_PER_SCOPE; index++) {
+            store.putOverride(new PolicyConfiguration.Override(scope, PolicyIds.PackId.generate(),
+                    PolicyIds.RuleId.generate(), PolicyConfiguration.OverrideMode.DISABLE, "why", "actor", 1, AT));
+        }
+        PolicyConflictException staleOverride = assertThrows(PolicyConflictException.class, () -> service.putOverride(
+                scope, created.id(), rule.id(), PolicyConfiguration.OverrideMode.DISABLE, 1, "actor", "why"));
+
+        assertEquals("stale policy activation revision: expected 1 but current is 0", staleActivation.getMessage());
+        assertEquals("stale policy override revision: expected 1 but current is 0", staleOverride.getMessage());
+    }
+
+    @Test
+    void onlyANewActivationOrOverrideListsItsScope() {
+        PolicyPack.Definition created = service.create("pack", List.of(rule), "actor", "reason");
+        PolicyIds.VersionId versionId = service.versions(created.id()).getFirst().versionId();
+
+        service.activate(scope, created.id(), versionId, 0, "actor", "on");
+        service.putOverride(scope, created.id(), rule.id(), PolicyConfiguration.OverrideMode.DISABLE, 0, "actor", "why");
+        assertEquals(1, store.activationListings);
+        assertEquals(1, store.overrideListings);
+
+        service.activate(scope, created.id(), versionId, 1, "actor", "again");
+        service.putOverride(scope, created.id(), rule.id(), PolicyConfiguration.OverrideMode.FORCE_WARN, 1, "actor", "why");
+        assertEquals(1, store.activationListings);
+        assertEquals(1, store.overrideListings);
+    }
+
+    @Test
     void deactivationNeedsAnActivePackAndItsCurrentRevision() {
         PolicyPack.Definition created = service.create("pack", List.of(rule), "actor", "reason");
         PolicyIds.VersionId versionId = service.versions(created.id()).getFirst().versionId();

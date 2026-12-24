@@ -33,21 +33,24 @@ final class SqliteInitializationGate {
         this.wait = Objects.requireNonNull(wait, "wait");
     }
 
-    /** Waits until no connection is preparing the database; several verifications run together. */
-    Turn toVerify() throws SQLException {
-        return enter(turns.readLock());
+    /**
+     * Runs {@code work} once no connection is preparing the database; several verifications run together. A
+     * verification never asks for a preparation from inside its own work: it would wait for itself to end.
+     */
+    <T> T verify(Work<T> work) throws SQLException {
+        return passThrough(turns.readLock(), work);
     }
 
-    /** Waits until no other connection is preparing or verifying the database. */
-    Turn toPrepare() throws SQLException {
-        return enter(turns.writeLock());
+    /** Runs {@code work} once no other connection is preparing or verifying the database. */
+    <T> T prepare(Work<T> work) throws SQLException {
+        return passThrough(turns.writeLock(), work);
     }
 
     /**
      * A free gate is entered whatever the interruption state of the thread, which had nothing to wait for; the timed
      * attempt alone would refuse an interrupted thread before looking at the gate.
      */
-    private Turn enter(Lock lock) throws SQLException {
+    private <T> T passThrough(Lock lock, Work<T> work) throws SQLException {
         try {
             if (!lock.tryLock() && !lock.tryLock(wait.toNanos(), TimeUnit.NANOSECONDS)) {
                 throw refused("is still being prepared by another operation after " + wait.toMillis() + " ms", null);
@@ -56,7 +59,11 @@ final class SqliteInitializationGate {
             Thread.currentThread().interrupt();
             throw refused("was being prepared by another operation when this one was interrupted", interrupted);
         }
-        return lock::unlock;
+        try {
+            return work.run();
+        } finally {
+            lock.unlock();
+        }
     }
 
     /** Carries the code of a busy database, so that the refusal is classified as the contention it is. */
@@ -64,10 +71,9 @@ final class SqliteInitializationGate {
         return new SQLException("SQLite database " + reason, null, SqliteFailureClassifier.SQLITE_BUSY, cause);
     }
 
-    /** The passage of one thread through the gate, ended by the thread that obtained it. */
+    /** What a connection does with the database while it holds its turn. */
     @FunctionalInterface
-    interface Turn extends AutoCloseable {
-        @Override
-        void close();
+    interface Work<T> {
+        T run() throws SQLException;
     }
 }

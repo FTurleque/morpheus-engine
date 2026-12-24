@@ -20,9 +20,10 @@ liste de dette du gate. Aucun message de refus, aucun type d'exception ni aucun 
   in a store, › The refusals awaiting their move SHALL only decrease ; justification de PR (test d'architecture) ;
   vérification : violation plantée (un message nouveau copié dans un store mémoire et son jumeau) constatée rouge puis
   retirée, trace dans la Javadoc ; liste et plafond égaux à la mesure
-- [ ] 2.2 Si Q2 le retient, ajouter la clé du plafond à `config/debt-counter-ratchets.properties` — justification de PR
-  (gouvernance) ; vérification : le test lit la clé et échoue si la liste la dépasse
-  Note : Non faite : la clé fait échouer `ProductionClassListsArchitectureTest` (clés = compteurs de `KINDS`, chacun nommé par un ADR accepté, or Q4 écarte l'ADR) ; le plafond est une constante du test, valant 0 (design.md D2).
+- [x] 2.2 Tenir le plafond de la liste de dette par la constante `AWAITING_A_MOVE_CEILING` du test, à 0, sans clé dans
+  `config/debt-counter-ratchets.properties` (D2 : ce fichier n'admet que les compteurs qu'un ADR accepté nomme, et Q4
+  écarte l'ADR) — vérification : `PersistenceInvariantOwnershipTest` compare la taille de la liste à la constante
+  Preuve du 24/12/2026 : `PersistenceInvariantOwnershipTest`, 7 exécutions vertes.
 - [x] 2.3 Marquer le test `@CoherenceCheck` seulement s'il ne lit aucune source de production (il en lit : ne pas le
   marquer) — vérification : `CoherenceCheckMarkerTest`
 - [x] 2.4 Ajouter la règle à `.claude/rules/architecture.md` (une ligne, le nom du test) et créer

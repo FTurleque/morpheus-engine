@@ -19,11 +19,12 @@
 
 ## 3. Gestionnaires
 
-- [ ] 3.1 Ajouter à `ExtensionRoutesResponseWritingParityTest` le cas d'un conflit d'historique publié sous un routeur
-  (409 attendu) — exigence : `http-failure-status-mapping` › Every handler of the local HTTP adapter SHALL answer a
-  failure of the common family with the same status and code, scénario « Un conflit d'historique publié sous un
-  routeur » ; vérification : rouge avant 3.2 (500 rendu)
-  Non fait : aucune requête n'atteint une `PublishedHistoryException` sous un routeur, donc le cas ne peut pas être rouge avant 3.2 ; il est couvert sur la table (`MorpheusHttpFailureResponsesTest`) et sur la liste de chaque routeur (`OwnContextFailureMappingTest`).
+- [x] 3.1 Prouver qu'un conflit d'historique publié sous un routeur rend un 409, sur la table commune et sur la liste de
+  correspondances de chaque routeur : aucune requête ne provoque une `PublishedHistoryException` sous un routeur, donc
+  aucun test ne peut passer par une requête — exigence : `http-failure-status-mapping` › Every handler of the local HTTP
+  adapter SHALL answer a failure of the common family with the same status and code, scénario « Un conflit d'historique
+  publié sous un routeur » ; vérification : `MorpheusHttpFailureResponsesTest`, `OwnContextFailureMappingTest`
+  Preuve du 24/12/2026 : 15 et 4 exécutions vertes.
 - [x] 3.2 Faire rendre tout échec par la table à `MorpheusHttpServer.handle` et aux quatre routeurs de
   `com.morpheus.api.routes.owncontext`, chacun déclarant ses correspondances propres — vérification : 2.1 et 3.1 verts,
   `ExtensionRoutesResponseWritingParityTest` et `ExtensionRoutesRequestBoundaryParityTest` verts sans autre
