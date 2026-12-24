@@ -51,5 +51,6 @@ undocumented environment variable MUST see a variable read through a constant.
 
 #### Scenario: The gate sees it
 
+- **GIVEN** a main source that reads the variable through a constant, not through a literal at the call
 - **WHEN** the architecture suite lists the environment variables the product reads
 - **THEN** `MORPHEUS_OPERATIONAL_LOGS` is among them and its absence from the user documentation fails the build

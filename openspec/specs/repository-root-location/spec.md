@@ -49,6 +49,7 @@ the method. A climb that serves another purpose MUST be listed by name with its 
 
 #### Scenario: A new suite pastes the locator
 
+- **GIVEN** a test module that already has its named owner
 - **WHEN** a test class is added with its own `repositoryRoot()` climbing from the working directory
 - **THEN** the architecture suite fails and names the file and the method
 
@@ -70,6 +71,7 @@ wording differ.
 
 #### Scenario: One owner is edited alone
 
+- **GIVEN** two test modules whose owners declare the same anchor and the same failure wording
 - **WHEN** the anchor of one module's owner is changed and the other is not
 - **THEN** the architecture suite fails and names both owners
 
@@ -94,6 +96,13 @@ carries its own `.git`, file or directory; it MUST NOT follow symbolic links, an
 
 - **WHEN** a test source walks the repository root without going through the owner
 - **THEN** the architecture suite fails and names the source and the line
+
+#### Scenario: Generated output is left out and the rest of `.claude` is read
+
+- **GIVEN** a repository root that holds files under `target`, `dist`, `validation-output` and `.claude/hooks`
+- **WHEN** the owner walks the repository
+- **THEN** no file of the generated directories is returned
+- **AND** the files under `.claude/hooks` are returned
 
 ### Requirement: A validator SHALL read only the POMs and the Surefire reports of the modules the root POM declares
 

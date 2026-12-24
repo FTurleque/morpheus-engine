@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/adapter-capability-decomposition/spec.md`](../../../openspec/specs/adapter-capability-decomposition/spec.md)
 · Relevé du 2026-11-03 sur `ef006fb7`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -41,9 +42,19 @@ et ce qu'une extraction hors d'un distributeur doit laisser intact.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Comment un chemin de commande trouve-t-il la classe qui le sert ? | CLI et câblage | R1, R2, R5 | [ci-dessous](#comment-un-chemin-de-commande-trouve-t-il-la-classe-qui-le-sert-) |
+| Composants | flowchart (composants, adaptation UML) | Que peut atteindre chaque catégorie de classe ? | CLI et câblage, Serveur MCP, Socle applicatif, Persistance, Providers et plugins | R1, R4 | [ci-dessous](#que-peut-atteindre-chaque-catégorie-de-classe-) |
+| Séquence | sequenceDiagram (UML) | Comment le serveur MCP vérifie-t-il que chaque outil du catalogue a une seule classe ? | Serveur MCP | R2 | [ci-dessous](#comment-le-serveur-mcp-vérifie-t-il-que-chaque-outil-du-catalogue-a-une-seule-classe-) |
+| Séquence | sequenceDiagram (UML) | Comment une invocation de la CLI est-elle lue, et par où passe un refus ? | CLI et câblage | R1, R2 | [`cli-argument-base`](cli-argument-base.md#comment-une-invocation-est-elle-lue-et-par-où-passe-un-refus-) |
+
+Non applicables : classes (la règle porte sur les dépendances des classes, pas sur la forme d'un type) ; états et persistance (aucun état ni table) ; paquets (la vue de
+composants est déjà découpée par paquets) ; cas d'utilisation, déploiement et contexte (aucun acteur ni nœud nouveau).
+
 ### Comment un chemin de commande trouve-t-il la classe qui le sert ?
 
-Existant vérifié (`MorpheusMain.run`). Organigramme (pas UML).
+Type : activité (organigramme, adaptation UML) · Existant vérifié (`MorpheusMain.run`) · Exigences R1, R2, R5.
 
 ```mermaid
 flowchart TD
@@ -61,8 +72,9 @@ par exactement une classe, quel que soit l'ordre de la liste). Le refus d'un che
 
 ### Que peut atteindre chaque catégorie de classe ?
 
-Existant vérifié. Vue de composants, pas UML strict ; les flèches pleines sont permises, les pointillées refusées par
-le build.
+Type : composants (organigramme, adaptation UML) · Existant vérifié · Exigences R1, R4.
+
+Les flèches pleines sont permises, les pointillées refusées par le build.
 
 ```mermaid
 flowchart LR
@@ -79,7 +91,40 @@ flowchart LR
     D -.->|"refusé"| S
 ```
 
-Exigences : R1 et R4.
+La CLI atteint un provider par le port de lecture seulement. Côté MCP, une classe de capacité reçoit ses stores par
+`MorpheusMcpRuntime`, qui rend des ports.
+
+### Comment le serveur MCP vérifie-t-il que chaque outil du catalogue a une seule classe ?
+
+Type : séquence UML · Existant vérifié (`MorpheusMcpServer.toolSpecifications`, `catalogueTools`, `byName`) · Exigence R2.
+
+```mermaid
+sequenceDiagram
+    participant M as MorpheusMcpServer
+    participant K as Classes de capacité du catalogue
+    participant C as MorpheusMcpToolCatalog
+    participant A as Autres classes de capacité
+    M->>K: specifications()
+    K-->>M: outils servis
+    M->>M: byName(outils)
+    alt même nom servi deux fois
+        M--xM: IllegalStateException « served by two capability classes »
+    end
+    M->>C: tools()
+    C-->>M: définitions, dans l'ordre du catalogue
+    alt définition sans classe
+        M--xM: IllegalStateException « served by no capability class »
+    else outil servi mais absent du catalogue
+        M--xM: IllegalStateException « absent from the catalogue »
+    else correspondance exacte
+        M->>A: specifications()
+        A-->>M: outils hors catalogue
+        M->>M: liste complète des outils servis
+    end
+```
+
+Le contrôle s'exécute à la construction du serveur : un refus empêche tout service, aucun outil n'est servi à moitié.
+Il ne couvre que les outils du catalogue ; l'unicité des autres outils est tenue par `ServedToolsAreClaimedOnceTest`.
 
 ## Écarts et questions ouvertes
 
@@ -104,14 +149,14 @@ Exigences : R1 et R4.
 | R1 | A tool is added to the server class | les deux | idem | mêmes méthodes (partie MCP) |
 | R1 | An allowance that is no longer used | — | idem | `DispatchersHoldNoUseCaseArchitectureTest#everyNameOfEachListIsStillUsed` |
 | R2 | A command documented by the help and claimed by no class | distribution | idem | [`CliCommandDispatchIsExhaustiveTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CliCommandDispatchIsExhaustiveTest.java)`#everyDeclaredPathIsClaimedByExactlyOneClassOfTheDispatch` ; lien aide ↔ déclaration : `CliCommandPathsTest#everyDeclaredPathIsInAUsageLineOfTheEmbeddedHelp` |
-| R2 | Two classes claim the same word | distribution | idem | même méthode (CLI) ; [`ServedToolsAreClaimedOnceTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/ServedToolsAreClaimedOnceTest.java)`#everyPublishedToolIsServedByExactlyOneClass` ; [`MorpheusMcpServerContractTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/server/MorpheusMcpServerContractTest.java)`#aCatalogueToolServedByTwoClassesStopsTheServerFromBeingBuilt` |
+| R2 | Two classes claim the same word | distribution, séquence MCP | idem | même méthode (CLI) ; [`ServedToolsAreClaimedOnceTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/ServedToolsAreClaimedOnceTest.java)`#everyPublishedToolIsServedByExactlyOneClass` ; [`MorpheusMcpServerContractTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/server/MorpheusMcpServerContractTest.java)`#aCatalogueToolServedByTwoClassesStopsTheServerFromBeingBuilt` |
 | R2 | An unknown command | distribution | idem | [`CliCommandPathsTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/CliCommandPathsTest.java)`#anUnknownFirstWordAndAnUnknownOptionAreRefusedAsUnknownCommands` ; outil inconnu : [`MorpheusMcpToolCatalogTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusMcpToolCatalogTest.java)`#rejectsUnknownToolName` |
 | R3 | A moved command prints what it printed | — | idem | [`CliCommandTranscriptTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/CliCommandTranscriptTest.java)`#eachCommandPrintsAndRefusesAsItsTranscriptSays` ; [`McpToolTranscriptTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/McpToolTranscriptTest.java)`#eachToolAnswersAndRefusesAsItsTranscriptSays` (sorties normalisées) |
 | R3 | A moved command refuses as it refused | — | idem | mêmes transcriptions (refus, projet absent, option inconnue) |
 | R3 | The contracts did not move | — | idem | **preuve manquante** comme test permanent ; indirecte : transcriptions de l'aide et du catalogue, gates du manifeste |
 | R4 | A tool class reads a store of a concrete type | composants | archive `2026-10-09-decide-adapter-composition-roots` | [`AdapterCompositionRootArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AdapterCompositionRootArchitectureTest.java)`#onlyTheNamedCompositionRootsReachAConcreteStoreOrProvider` |
 | R4 | A root that no longer reaches a concrete adapter | composants | idem | `AdapterCompositionRootArchitectureTest#everyNamedCompositionRootStillReachesAConcreteStoreOrProvider` |
-| R5 | L'aide complète est imprimée par une seule classe | distribution | `serve-the-whole-cli-help-from-the-help-branch` | [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#theHelpBranchWritesTheWholeHelpForEveryFormOfTheHelpRequest` ; [`CliCommandTranscriptTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/CliCommandTranscriptTest.java) (transcription `help`, inchangée) |
+| R5 | L'aide complète est imprimée par une seule classe | distribution | archive `2026-12-18-serve-the-whole-cli-help-from-the-help-branch` | [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#theHelpBranchWritesTheWholeHelpForEveryFormOfTheHelpRequest` ; [`CliCommandTranscriptTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/CliCommandTranscriptTest.java) (transcription `help`, inchangée) |
 | R5 | Une option globale devant la commande | distribution | idem | [`MorpheusMainTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusMainTest.java)`#helpIsDetectedAfterSkippingAValueConsumingGlobalFlag` |
 | R5 | Le lanceur écrit une ligne d'aide | distribution | idem | `DispatchersHoldNoUseCaseArchitectureTest#theLauncherWritesNothingOnTheStandardOutput`, `#theStandardOutputRuleSeesAWriteAndNotAnErrorLine` |
 | R5 | Une demande d'aide refusée | — | idem | [`CliOptionRefusalTableTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/CliOptionRefusalTableTest.java) |

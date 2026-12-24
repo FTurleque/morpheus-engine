@@ -15,11 +15,13 @@ parent and `${project.version}` on a module of the same reactor, and the build M
 
 #### Scenario: A literal version in a module fails the build
 
+- **GIVEN** a module declared in the `<modules>` of the root POM
 - **WHEN** a module POM declares a third-party dependency with a literal version
 - **THEN** the architecture suite fails and names the POM and the line
 
 #### Scenario: A property-backed version in a module fails the build
 
+- **GIVEN** a module declared in the `<modules>` of the root POM
 - **WHEN** a module POM declares a dependency or a plugin with a `${...}` version other than `${project.version}`
 - **THEN** the suite fails in the same way
 
@@ -30,6 +32,7 @@ parent and `${project.version}` on a module of the same reactor, and the build M
 
 #### Scenario: A newly declared module is judged
 
+- **GIVEN** a test that reads the list of modules from the root POM and keeps none of its own
 - **WHEN** a module is added to the `<modules>` of the root POM
 - **THEN** its POM is read by the same test without any other change
 
@@ -109,12 +112,14 @@ sur la page, la propriété et les deux valeurs. Une clé que le POM ne déclare
 
 #### Scenario: Un relevé daté n'est pas lu
 
+- **GIVEN** une propriété dont la valeur a changé dans `pom.xml` depuis la date du document
 - **WHEN** une page de `docs/project/audits/` ou de `docs/user/release-notes/` écrit une propriété du POM à la valeur
   de sa date
 - **THEN** elle n'est pas comparée
 
 #### Scenario: Une transcription dans un bloc de code clôturé
 
+- **GIVEN** une propriété que `pom.xml` déclare à une autre valeur que la transcription
 - **WHEN** une page vivante de `docs/` reproduit, dans un bloc de code clôturé, une sortie de console ou un fichier
   d'exemple qui écrit une version sous forme de propriété
 - **THEN** cette occurrence n'est pas comparée
@@ -127,6 +132,7 @@ sur la page, la propriété et les deux valeurs. Une clé que le POM ne déclare
 
 #### Scenario: Un fichier local non suivi
 
+- **GIVEN** une copie de travail où `docs/project/rapport-supervisor/` reste hors de Git
 - **WHEN** `docs/project/rapport-supervisor/` porte un rapport non suivi par Git qui écrit une ancienne version
 - **THEN** il n'est pas lu
 
@@ -186,6 +192,7 @@ le POM déclare. Le build DOIT échouer sinon, en nommant le fichier, l'appel et
 
 #### Scenario: Un appel avec la version gérée est admis
 
+- **GIVEN** un POM racine dont les profils déclarent `dependency-check-maven` avec sa version
 - **WHEN** `security.yml` appelle `dependency-check-maven` à la version que déclarent les profils du POM racine
 - **THEN** l'appel n'est pas refusé
 

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/project-provider-binding/spec.md`](../../../openspec/specs/project-provider-binding/spec.md)
 · Relevé du 2026-12-18.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -73,34 +74,244 @@ provider ne le lit à sa place.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Qui construit un provider, et qui le reçoit ? | CLI et câblage ; API HTTP locale et distante ; Serveur MCP ; Ingestion et publication ; Gouvernance et portefeuille ; Providers et plugins ; Persistance | R1, R2, R3, R5 | [ci-dessous](#qui-construit-un-provider-et-qui-le-reçoit-) |
+| Activité | flowchart (activité, adaptation UML) | Que devient un répertoire à l'enregistrement ? | Ingestion et publication | R1, R2, R3 | [ci-dessous](#que-devient-un-répertoire-à-lenregistrement-) |
+| Séquence | sequenceDiagram | Dans quel ordre l'enregistrement lit-il, sonde-t-il et écrit-il ? | CLI et câblage ; API HTTP locale et distante ; Ingestion et publication ; Persistance | R1, R2, R3 | [ci-dessous](#dans-quel-ordre-lenregistrement-lit-il-sonde-t-il-et-écrit-il-) |
+| Séquence | sequenceDiagram | Comment la capacité d'écriture d'un projet est-elle décidée ? | Gouvernance et portefeuille ; Ingestion et publication ; Providers et plugins ; Persistance | R5 | [ci-dessous](#comment-la-capacité-décriture-dun-projet-est-elle-décidée-) |
+| Classes | classDiagram | Quels types relient un projet à son provider ? | Ingestion et publication ; Socle applicatif ; Gouvernance et portefeuille | R1, R3, R5 | [ci-dessous](#quels-types-relient-un-projet-à-son-provider-) |
+| Persistance | erDiagram | Où le provider d'un projet est-il écrit ? | Persistance | R1, R4 | [ci-dessous](#où-le-provider-dun-projet-est-il-écrit-) |
+
+Non applicables : états (le provider est fixé à l'enregistrement et ne change plus) ; paquets (aucune frontière propre ; la règle
+sur la construction d'un provider appartient à [`project-ingestion-port`](project-ingestion-port.md)) ; cas d'utilisation (les
+commandes et les routes existaient) ; déploiement et contexte (aucun nœud ni système externe).
+
 ### Qui construit un provider, et qui le reçoit ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2, R3, R5.
 
 ```mermaid
 flowchart LR
-    MM[MorpheusMain] -->|PackagedProviders.catalog| CAT[PublishableProviderCatalog]
-    CAT --> CLI[commandes CLI : projects, sync, analyze-change, composition, lifecycle]
-    CAT --> HTTP[serveur HTTP local et façade remote]
-    CLI --> REG[ProjectRegistration]
+    subgraph CAB["CLI et câblage"]
+        MM["MorpheusMain<br/>PackagedProviders.catalog"]
+        CLI["commandes projects, sync,<br/>analyze-change, composition"]
+        LCL["MorpheusControlledLifecycleCli"]
+        CWR["CliProjectWriteCapabilityResolver"]
+    end
+    HTTP["MorpheusHttpServer et<br/>MorpheusRemoteHttpServer"]
+    MCP["MorpheusMcpServer"]
+    subgraph APP["Application"]
+        CAT["PublishableProviderCatalog"]
+        REG["ProjectRegistration"]
+        WCR["RegisteredProjectWriteCapabilityResolver"]
+        PPR(["port SpecificationProvider"])
+        PST(["port SpecificationKnowledgeStore"])
+    end
+    PRO["OpenSpecSpecificationProvider<br/>StructuredMarkdownSpecificationProvider"]
+    STO[("stores mémoire et SQLite")]
+    MM -->|catalogue| CLI
+    MM -->|catalogue| LCL
+    MM -->|catalogue et résolveur| HTTP
+    MM -->|résolveur seul| MCP
+    MM --> CWR
+    CLI --> REG
     HTTP --> REG
-    REG -->|sonde chaque provider| CAT
-    REG -->|putProject avec providerId| ST[(store mémoire ou SQLite)]
-    CLI -->|providerOf| ST
-    HTTP -->|providerOf| ST
+    LCL --> WCR
+    CWR --> WCR
+    REG -->|probeAll| CAT
+    WCR -->|find| CAT
+    CAT --> PPR
+    REG -->|putProject| PST
+    WCR -->|findProject| PST
+    PRO -.->|implémente| PPR
+    STO -.->|implémente| PST
 ```
+
+- `PackagedProviders` est le seul à construire un provider ; les commandes et les serveurs reçoivent le catalogue.
+- Le serveur MCP n'enregistre ni ne publie : il ne reçoit que le résolveur de `WRITE_CHANGE`.
+- Les deux chemins de l'écriture, la commande locale et les serveurs, finissent dans le même
+  `RegisteredProjectWriteCapabilityResolver`.
+- `sync` et `analyze-change` lisent aussi le provider d'un projet dans le catalogue, par `providerOf` ; cette lecture est
+  décrite par [`project-ingestion-port`](project-ingestion-port.md).
 
 ### Que devient un répertoire à l'enregistrement ?
 
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigences R1, R2, R3.
+
 ```mermaid
 flowchart TD
-    W[workspace] --> E{racine déjà enregistrée ?}
+    W[workspace] --> P[chaque provider du catalogue sonde]
+    P --> E{racine déjà enregistrée ?}
     E -->|oui| X[projet existant, provider inchangé, otherProviders recalculé]
-    E -->|non| P[chaque provider du catalogue sonde]
-    P --> S{providers qui supportent}
+    E -->|non| S{providers qui supportent}
     S -->|aucun| N[NO_PROVIDER_FOUND, rien persisté]
     S -->|un ou plusieurs| H{une seule plus haute priorité ?}
     H -->|non| M[MULTIPLE_PROVIDER_MATCHES, rien persisté]
     H -->|oui| R[enregistré avec ce provider, les autres nommés]
 ```
+
+- La sonde a lieu dans tous les cas : pour une racine déjà enregistrée, elle ne sert qu'à recalculer `otherProviders`.
+- Une racine déjà enregistrée n'est jamais refusée, même si plus aucun provider ne supporte le répertoire.
+
+### Dans quel ordre l'enregistrement lit-il, sonde-t-il et écrit-il ?
+
+Type : sequenceDiagram · Existant vérifié · Exigences R1, R2, R3.
+
+```mermaid
+sequenceDiagram
+    participant T as projects add ou POST /api/v1/projects
+    participant R as ProjectRegistration
+    participant S as SpecificationKnowledgeStore
+    participant C as PublishableProviderCatalog
+    T->>R: register(workspace)
+    R->>S: findProjectByRoot(root)
+    S-->>R: entrée existante ou absente
+    R->>C: probeAll(workspace)
+    C-->>R: une réponse de sonde par provider
+    alt racine déjà enregistrée
+        R-->>T: Registered(projet existant, created faux, otherProviders)
+    else aucun provider ne supporte
+        R-->>T: ProviderRegistrationRefusedException NO_PROVIDER_FOUND
+        Note over T: HTTP 400, CLI STATE_ERROR
+    else plus haute priorité partagée
+        R-->>T: ProviderRegistrationRefusedException MULTIPLE_PROVIDER_MATCHES
+        Note over T: HTTP 400, CLI STATE_ERROR
+    else un provider l'emporte
+        R->>S: putProject(id, racine, providerId)
+        R-->>T: Registered(nouveau projet, created vrai, otherProviders)
+    end
+```
+
+- `putProject` n'est appelé que dans la dernière branche : un refus ne laisse aucune ligne.
+- Les deux surfaces appellent la même classe et ne diffèrent que par la forme du refus et de la réponse.
+- Sur HTTP, le texte du refus passe par `BoundaryFailureMessage.safe` avant d'être relayé.
+
+### Comment la capacité d'écriture d'un projet est-elle décidée ?
+
+Type : sequenceDiagram · Existant vérifié · Exigence R5.
+
+```mermaid
+sequenceDiagram
+    participant M as ControlledChangeLifecycleMutationService
+    participant W as RegisteredProjectWriteCapabilityResolver
+    participant S as SpecificationKnowledgeStore
+    participant C as PublishableProviderCatalog
+    participant P as provider enregistré du projet
+    M->>W: resolve(projectId)
+    W->>S: findProject(projectId)
+    alt projet absent, ou racine qui n'est pas un fichier
+        W-->>M: denied(raison)
+    else projet lu
+        W->>C: find(project.providerId)
+        alt provider non embarqué
+            W-->>M: denied, le provider est nommé
+        else provider embarqué
+            W->>P: probe(racine)
+            alt répertoire non supporté, ou WRITE_CHANGE non déclaré
+                W-->>M: denied, le provider est nommé
+            else WRITE_CHANGE déclaré
+                W-->>M: allowed(providerId, raison)
+            end
+        end
+    end
+    alt denied
+        M-->>M: résultat NOT_AUTHORIZED, rien écrit
+    else allowed
+        M->>M: confirmation, révision attendue, puis transition
+    end
+```
+
+- Seul le provider enregistré est sondé : la présence d'un autre provider sur la même racine ne change pas la réponse.
+- Une capacité accordée n'écrit rien par elle-même : la confirmation et la révision attendue sont contrôlées ensuite.
+- Une commande déjà appliquée sous la même clé d'idempotence est rendue avant toute résolution.
+
+### Quels types relient un projet à son provider ?
+
+Type : classDiagram · Existant vérifié · Exigences R1, R3, R5.
+
+```mermaid
+classDiagram
+    class ProjectStoreEntry {
+        <<record>>
+        ProjectSpecificationId id
+        SourceLocator rootLocator
+        ProviderId providerId
+    }
+    class ProjectRegistration {
+        +register(Path workspace) Registered
+    }
+    class Registered {
+        <<record>>
+        ProjectStoreEntry project
+        boolean created
+        List~ProviderId~ otherProviders
+    }
+    class PublishableProviderCatalog {
+        +find(ProviderId) Optional~PublishableProvider~
+        +providerOf(ProjectStoreEntry) PublishableProvider
+        +probeAll(Path) List~ProviderProbeResult~
+    }
+    class PublishableProvider {
+        <<record>>
+        List~Path~ sourceDirectories
+        int priority
+    }
+    class SpecificationProvider {
+        <<interface>>
+        +id() ProviderId
+        +probe(Path) ProviderProbeResult
+    }
+    class SpecificationContentReader {
+        <<interface>>
+        +providerId() ProviderId
+    }
+    class ChangeWriteCapabilityResolver {
+        <<interface>>
+        +resolve(ProjectSpecificationId) ChangeWriteCapabilityObservation
+    }
+    class RegisteredProjectWriteCapabilityResolver
+    ProjectRegistration ..> Registered : rend
+    Registered *-- ProjectStoreEntry
+    ProjectRegistration --> PublishableProviderCatalog
+    PublishableProviderCatalog "1" o-- "0..*" PublishableProvider
+    PublishableProvider *-- SpecificationProvider
+    PublishableProvider *-- SpecificationContentReader
+    ProjectStoreEntry ..> PublishableProvider : providerId, résolu par le catalogue
+    ChangeWriteCapabilityResolver <|.. RegisteredProjectWriteCapabilityResolver
+    RegisteredProjectWriteCapabilityResolver --> PublishableProviderCatalog
+```
+
+- L'entrée persistée ne garde qu'un identifiant : le catalogue du launcher en cours le résout, et `providerOf` lève
+  `ProviderNotPackagedException` quand il ne l'embarque pas.
+- `PublishableProvider` refuse un lecteur dont l'identifiant diffère de celui du provider, et une priorité négative.
+- `PublishableProviderCatalog.none()` ne contient aucun provider : tout enregistrement y est refusé.
+
+### Où le provider d'un projet est-il écrit ?
+
+Type : erDiagram · Existant vérifié · Exigences R1, R4.
+
+```mermaid
+erDiagram
+    projects {
+        TEXT id PK
+        TEXT root_scheme UK "unique avec root_value"
+        TEXT root_value UK "uq_projects_root"
+        TEXT provider_id "NOT NULL DEFAULT 'openspec' (V028)"
+    }
+    knowledge_snapshots {
+        TEXT id PK
+        TEXT project_id FK
+        TEXT state "un seul ACTIVE par projet"
+    }
+    projects ||--o{ knowledge_snapshots : "publie, ON DELETE CASCADE"
+```
+
+- La migration `V028__project_provider.sql` ajoute la colonne par `ALTER TABLE` : aucune table n'est reconstruite, donc
+  l'identité, la racine et les snapshots d'un projet existant restent tels quels.
+- La valeur par défaut ne sert qu'aux lignes antérieures ; `SqliteSpecificationKnowledgeStore.putProject` écrit toujours la
+  colonne.
+- D'autres tables référencent `projects(id)` ; elles ne sont pas dessinées, la colonne ne les touche pas.
 
 ## Écarts et questions ouvertes
 
@@ -117,15 +328,15 @@ flowchart TD
 
 | Exigence | Scénario | Conception | Preuve |
 |---|---|---|---|
-| R1 | A Structured Markdown workspace is registered | D1, D2, D6 | [`ProjectRegistrationTest`](../../../morpheus-application/src/test/java/com/morpheus/application/provider/ProjectRegistrationTest.java)`#aWorkspaceOnlyOneProviderSupportsIsRegisteredWithThatProvider` ; [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#aStructuredMarkdownWorkspaceIsRegisteredAndSyncedThroughItsOwnProvider` ; [`MorpheusProjectProviderBindingApiServiceContractTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusProjectProviderBindingApiServiceContractTest.java)`#aStructuredMarkdownWorkspaceIsRegisteredAndPublishedThroughTheMarkdownProvider` |
-| R1 | The two stores agree | D2, D4 | [`ProjectRegistrationPersistenceParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProjectRegistrationPersistenceParityTest.java)`#bothStoresKeepTheRegisteredProviderAndReadItBackByIdentityByRootAndInTheList` |
-| R1 | The same root is registered again | D4 | `ProjectRegistrationTest#aRootThatIsAlreadyRegisteredAnswersItsProjectAndItsProviderWhateverTheCatalogSaysNow` ; `ProjectRegistrationPersistenceParityTest#bothStoresLeaveTheProviderAsItWasWhenTheSameProjectIsPutAgainWithAnother` ; [`ProjectSnapshotImportContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProjectSnapshotImportContractTest.java)`#aPublicationKeepsTheProviderAProjectWasRegisteredWithAndNamesTheOneOfAProjectItRegisters` |
-| R2 | A directory without any specification source | D6 | `ProjectRegistrationTest#aWorkspaceNoProviderSupportsIsRefusedUnderItsCodeAndNothingIsPersisted` ; `MorpheusCliTest#aRegistrationRefusedForAnUnsupportedWorkspaceNamesTheCodeAndWhyAndPersistsNothing` ; `MorpheusProjectProviderBindingApiServiceContractTest#aDirectoryWithoutAnySpecificationSourceIsRefusedUnderItsCodeAndNothingIsPersisted` |
-| R3 | A workspace with an OpenSpec tree and a Structured Markdown source | D6 | `ProjectRegistrationTest#severalSupportingProvidersRegisterTheOneOfHighestPriorityAndNameTheOthers` ; `MorpheusProjectProviderBindingApiServiceContractTest#aWorkspaceThatTwoProvidersSupportIsRegisteredWithTheOneOfHighestPriorityAndTheOtherIsNamed` |
-| R3 | Two supporting providers with the same declared priority | D6 | `ProjectRegistrationTest#providersOfTheSameHighestPriorityAreRefusedNamedAndNothingIsPersisted` ; `#theHighestPriorityDecidesNotTheOrderOfTheIdentifiers` |
-| R4 | A database written by the last released schema is upgraded | D3 | [`ReleasedSchemaUpgradeTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/ReleasedSchemaUpgradeTest.java) (provider relu `openspec` après la migration) |
-| R5 | The registered provider does not declare the capability | D7 | [`RegisteredProjectWriteCapabilityResolverTest`](../../../morpheus-application/src/test/java/com/morpheus/application/lifecycle/mutation/RegisteredProjectWriteCapabilityResolverTest.java)`#aRegisteredProviderThatDeclaresNoWriteCapabilityMeansNoWriteCapability` |
-| R5 | Another provider supports the same root | D7 | `RegisteredProjectWriteCapabilityResolverTest#anotherWriterPackagedBesideTheRegisteredProviderIsNeitherProbedNorAnAmbiguity` |
+| R1 | A Structured Markdown workspace is registered | D1, D2, D6 ; vue d'activité, séquence de l'enregistrement | [`ProjectRegistrationTest`](../../../morpheus-application/src/test/java/com/morpheus/application/provider/ProjectRegistrationTest.java)`#aWorkspaceOnlyOneProviderSupportsIsRegisteredWithThatProvider` ; [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#aStructuredMarkdownWorkspaceIsRegisteredAndSyncedThroughItsOwnProvider` ; [`MorpheusProjectProviderBindingApiServiceContractTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusProjectProviderBindingApiServiceContractTest.java)`#aStructuredMarkdownWorkspaceIsRegisteredAndPublishedThroughTheMarkdownProvider` |
+| R1 | The two stores agree | D2, D4 ; vue de persistance | [`ProjectRegistrationPersistenceParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProjectRegistrationPersistenceParityTest.java)`#bothStoresKeepTheRegisteredProviderAndReadItBackByIdentityByRootAndInTheList` |
+| R1 | The same root is registered again | D4 ; vue d'activité, séquence de l'enregistrement | `ProjectRegistrationTest#aRootThatIsAlreadyRegisteredAnswersItsProjectAndItsProviderWhateverTheCatalogSaysNow` ; `ProjectRegistrationPersistenceParityTest#bothStoresLeaveTheProviderAsItWasWhenTheSameProjectIsPutAgainWithAnother` ; [`ProjectSnapshotImportContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProjectSnapshotImportContractTest.java)`#aPublicationKeepsTheProviderAProjectWasRegisteredWithAndNamesTheOneOfAProjectItRegisters` |
+| R2 | A directory without any specification source | D6 ; vue d'activité, séquence de l'enregistrement | `ProjectRegistrationTest#aWorkspaceNoProviderSupportsIsRefusedUnderItsCodeAndNothingIsPersisted` ; `MorpheusCliTest#aRegistrationRefusedForAnUnsupportedWorkspaceNamesTheCodeAndWhyAndPersistsNothing` ; `MorpheusProjectProviderBindingApiServiceContractTest#aDirectoryWithoutAnySpecificationSourceIsRefusedUnderItsCodeAndNothingIsPersisted` |
+| R3 | A workspace with an OpenSpec tree and a Structured Markdown source | D6 ; vue d'activité, séquence de l'enregistrement | `ProjectRegistrationTest#severalSupportingProvidersRegisterTheOneOfHighestPriorityAndNameTheOthers` ; `MorpheusProjectProviderBindingApiServiceContractTest#aWorkspaceThatTwoProvidersSupportIsRegisteredWithTheOneOfHighestPriorityAndTheOtherIsNamed` |
+| R3 | Two supporting providers with the same declared priority | D6 ; vue d'activité, séquence de l'enregistrement | `ProjectRegistrationTest#providersOfTheSameHighestPriorityAreRefusedNamedAndNothingIsPersisted` ; `#theHighestPriorityDecidesNotTheOrderOfTheIdentifiers` |
+| R4 | A database written by the last released schema is upgraded | D3 ; vue de persistance | [`ReleasedSchemaUpgradeTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/ReleasedSchemaUpgradeTest.java) (provider relu `openspec` après la migration) |
+| R5 | The registered provider does not declare the capability | D7 ; séquence de la capacité d'écriture | [`RegisteredProjectWriteCapabilityResolverTest`](../../../morpheus-application/src/test/java/com/morpheus/application/lifecycle/mutation/RegisteredProjectWriteCapabilityResolverTest.java)`#aRegisteredProviderThatDeclaresNoWriteCapabilityMeansNoWriteCapability` |
+| R5 | Another provider supports the same root | D7 ; séquence de la capacité d'écriture | `RegisteredProjectWriteCapabilityResolverTest#anotherWriterPackagedBesideTheRegisteredProviderIsNeitherProbedNorAnAmbiguity` |
 
 ## Sources
 

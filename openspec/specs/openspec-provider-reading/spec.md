@@ -34,6 +34,7 @@ reads.
 
 #### Scenario: A requirement duplicated in a delta
 
+- **GIVEN** a workspace whose schema the probe reports as SUPPORTED
 - **WHEN** a change delta declares the same requirement twice under ADDED Requirements
 - **THEN** REQUIREMENT_DELTAS is FAILED, the diagnostic names the delta file relative to the workspace, and no
   exception escapes the read
@@ -56,6 +57,7 @@ quoted YAML scalar.
 
 #### Scenario: A BOM before a specification title
 
+- **GIVEN** a workspace whose schema the probe reports as SUPPORTED
 - **WHEN** a `spec.md` starts with a UTF-8 BOM followed by its title
 - **THEN** CURRENT_SPECIFICATIONS is READ
 

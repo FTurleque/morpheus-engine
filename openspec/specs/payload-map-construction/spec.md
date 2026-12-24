@@ -38,6 +38,7 @@ the adapter the call is written in.
 
 #### Scenario: An answer that carries an absent side
 
+- **GIVEN** a construction that states, at the call, that it admits an absent value
 - **WHEN** the HTTP history answer is built for a difference that has no source
 - **THEN** the answer carries `null` for the source, as it does today
 
@@ -54,6 +55,11 @@ The map returned MUST refuse modification and MUST iterate its entries in the or
 
 - **WHEN** the same payload map is built in two separate runs and iterated
 - **THEN** the entries come in the same order both times
+
+#### Scenario: A built map is modified
+
+- **WHEN** an entry is added to a payload map after it is built
+- **THEN** the map refuses the modification
 
 ### Requirement: The public answers SHALL NOT change
 

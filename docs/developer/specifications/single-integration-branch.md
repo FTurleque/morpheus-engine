@@ -1,6 +1,7 @@
 # Une seule branche longue (`single-integration-branch`)
 
-Spec de référence : `openspec/specs/single-integration-branch/spec.md`.
+Spec de référence : [`openspec/specs/single-integration-branch/spec.md`](../../../openspec/specs/single-integration-branch/spec.md)
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -30,7 +31,7 @@ analyse statique, et une release est un tag `v*` posé sur un commit atteignable
 
 ## Comportement détaillé
 
-- **Pull request.** `ci.yml`, `codeql.yml` et `security.yml` s'exécutent sur toute pull request vers `main`. La voie
+- **Pull request.** `codeql.yml` et `security.yml` s'exécutent sur toute pull request vers `main`, `ci.yml` sur toute pull request. La voie
   Linux de `ci.yml` passe `git diff origin/main...HEAD` à `scripts/check-diff-coverage.py`. Une base autre que `main`
   arrête l'étape sur `Unsupported pull-request base branch` (code 2).
 - **Concurrence.** Le groupe de concurrence de `ci.yml` et de `codeql.yml` est, pour une pull request, sa référence et, pour tout autre
@@ -48,37 +49,84 @@ analyse statique, et une release est un tag `v*` posé sur un commit atteignable
 
 ## Diagrammes
 
-Question : par quels événements passe une modification, de sa branche jusqu'à une release ?
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Par quels événements passe une modification, de sa branche jusqu'à une release ? | Distribution et CI | R1, R2, R3 | [ci-dessous](#par-quels-événements-passe-une-modification-de-sa-branche-jusquà-une-release-) |
+| Séquence | sequenceDiagram (UML, séquence) | Que deviennent les runs de deux fusions rapprochées dans `main` ? | Distribution et CI | R6 | [ci-dessous](#que-deviennent-les-runs-de-deux-fusions-rapprochées-dans-main-) |
+| Activité | flowchart (activité, adaptation UML) | Quelle base est comparée, et quand est-elle refusée ? | Distribution et CI ; Gates et preuves | R2, R5 | [ci-dessous](#quelle-base-est-comparée-et-quand-est-elle-refusée-) |
+
+Non applicables : composants (les workflows sont les nœuds de la première vue) ; classes (aucun type de production) ; états (le cycle d'une modification est la première vue) ; persistance (aucune table) ; paquets (aucune frontière de module) ; cas d'utilisation (aucune commande, aucun outil, aucune route de MORPHEUS) ; déploiement (des runners hébergés, sans processus MORPHEUS) ; contexte (GitHub, SonarQube Cloud et Dependabot sont nommés dans « Acteurs » ; aucun n'est un pair du produit).
+
+### Par quels événements passe une modification, de sa branche jusqu'à une release ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`.github/workflows/`) · Exigences R1, R2, R3.
 
 ```mermaid
 flowchart LR
-    F[branche de travail] -->|pull request| PR{checks requis\n+ couverture origin/main...HEAD}
+    F[branche de travail] -->|pull request| PR{"checks requis<br/>+ couverture origin/main...HEAD"}
     PR -->|refus| F
     PR -->|fusion| M[(main)]
-    M -->|push| CI[ci.yml dont sonar\ncodeql.yml\nsecurity.yml]
-    M -->|schedule quotidien| N[security.yml\nnightly.yml]
-    M -->|tag v*| R[release.yml\ntag atteignable depuis main]
+    M -->|push| CI["ci.yml dont sonar<br/>codeql.yml<br/>security.yml"]
+    M -->|schedule quotidien| N["security.yml<br/>nightly.yml"]
+    M -->|tag v*| R["release.yml<br/>tag atteignable depuis main"]
 ```
 
 Le diagramme couvre R2 et R3 (pull request, fusion), et le comportement que R1, R4 et R5 rendent possible : aucun
 autre nœud n'existe à côté de `main`.
 
-Question : que deviennent les runs de deux fusions rapprochées dans `main` ?
+### Que deviennent les runs de deux fusions rapprochées dans `main` ?
+
+Type : sequenceDiagram (UML, séquence) · Existant vérifié (`concurrency` de `ci.yml`) · Exigence R6.
 
 ```mermaid
 sequenceDiagram
     participant A as fusion A (SHA a)
     participant G as groupes de concurrence
     participant B as fusion B (SHA b)
-    A->>G: groupe morpheus-ci-ci-a
-    B->>G: groupe morpheus-ci-ci-b
+    A->>G: groupe morpheus-ci-MORPHEUS CI-a
+    B->>G: groupe morpheus-ci-MORPHEUS CI-b
     Note over G: deux groupes distincts : rien à annuler, rien à abandonner
     G-->>A: run termine, verdicts exact-head et sonar de a
     G-->>B: run termine, verdicts exact-head et sonar de b
 ```
 
+Le groupe se termine par le SHA de la fusion, donc deux fusions n'en partagent jamais un. `codeql.yml` suit la même règle avec le
+préfixe `morpheus-codeql-`. Une pull request garde sa référence comme groupe : son run périmé est annulé.
+
+### Quelle base est comparée, et quand est-elle refusée ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`ci.yml` ; `scripts/validate-{d2,m25,m26,m27}.{ps1,sh}`) · Exigences R2, R5.
+
+```mermaid
+flowchart TD
+    subgraph CIL["Voie Linux de ci.yml, sur une pull request"]
+        B{"Base de la pull request = main ?"} -- "non" --> X1["Unsupported pull-request base branch,<br/>code 2"]
+        B -- "oui" --> D["git diff origin/main...HEAD<br/>vers check-diff-coverage.py"]
+        D --> M{"Minima de lignes et<br/>de branches tenus ?"}
+        M -- "non" --> X2["Étape en échec"]
+        M -- "oui" --> OK1["Garde tenue"]
+    end
+    subgraph VAL["Validateur qui prend une base"]
+        A["Base demandée,<br/>origin/main par défaut"] --> R{"Référence trouvée ?"}
+        R -- "oui" --> OK2["Comparaison à cette base"]
+        R -- "non" --> F{"main trouvée ?"}
+        F -- "oui" --> OK3["Comparaison à main"]
+        F -- "non" --> X3["base ref not found,<br/>fallback main also missing"]
+    end
+```
+
+Les deux moitiés n'ont pas la même politique : la CI refuse toute autre base, le validateur accepte celle qu'on lui demande et se
+replie sur `main` quand elle n'existe pas. Les minima passés à `check-diff-coverage.py` se lisent dans `ci.yml`.
+
 ## Écarts et questions ouvertes
 
+- `[EXISTANT VÉRIFIÉ]` **Base refusée tard** : `ci.yml` n'a pas de filtre de base sur `pull_request` ; une pull request vers une
+  autre branche lance donc la CI, et seule l'étape de couverture de la voie Linux la refuse. La voie Windows n'en dit rien.
+- `[EXISTANT VÉRIFIÉ]` **Base demandée absente (R5)** : un validateur à qui l'on nomme une base introuvable se replie aussi sur
+  `main` ; la spec ne décrit le repli que pour la base par défaut.
+- **Écart (R5, `validate-r3`)** : `scripts/validate-r3.sh` et `scripts/validate-r3.ps1` lancent `git diff --check <base>...HEAD`
+  sur la base demandée sans la chercher d'abord. Sans `origin/main`, ils échouent sur l'erreur de Git, sans repli sur `main` ni
+  message qui nomme les deux. `validate-r2` et `validate-m28` transmettent leur base jusqu'à `validate-m27`, qui porte le repli.
 - Corriger une version publiée sans livrer `main` demanderait une branche de maintenance et un assouplissement de la
   garde de `release.yml`. Aucun correctif de ce type n'a été nécessaire ; la question reste au mainteneur.
 - Les checks requis restent en mode strict : une pull request doit être à jour avec `main` avant fusion.

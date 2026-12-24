@@ -4,6 +4,8 @@
 
 Define that the composition state of a project (providers, provenance and explicit conflicts) exists only for a snapshot that exists, in the memory store and in the SQLite store, and what the migration that enforces it keeps and removes. Durable page: `/docs/developer/specifications/composition-state-snapshot-integrity.md`.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/composition-state-snapshot-integrity.md](../../../docs/developer/specifications/composition-state-snapshot-integrity.md).
+
 ## Requirements
 
 ### Requirement: A composition state SHALL be saved only for a snapshot that exists

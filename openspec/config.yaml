@@ -1,37 +1,284 @@
 schema: detailed-uml
 
-# Contraintes non déductibles du code. Les structures détaillées vivent dans les
-# modèles de openspec/schemas/detailed-uml/ ; le mode d'emploi dans
-# docs/developer/OPENSPEC_SCHEMA.md.
+# Le schéma dit comment remplir chaque artefact (openspec/schemas/detailed-uml/) ; ce fichier porte
+# ce qui est propre à MORPHEUS : contexte, carte des parties, vues UML exigées, règles de preuve.
+# Mode d'emploi : docs/developer/OPENSPEC_SCHEMA.md.
+#
+# Écriture : chaque règle est un bloc `>-`. Dans un scalaire nu, un deux-points suivi d'un espace
+# crée une clé et un astérisque en tête crée un alias ; OpenSpec ignore alors les règles de
+# l'artefact, ou le fichier entier, avec un simple avertissement.
 context: |
-  Rédiger tous les artefacts en français ; garder en anglais les marqueurs OpenSpec
-  (titres de section imposés, Requirement, Scenario, GIVEN/WHEN/THEN/AND, SHALL/MUST).
-  MORPHEUS : Java 21, Maven multi-module, sans framework, hexagonal (application définit les ports,
-  les adaptateurs sont frères). Les règles sont exécutables : lire le test d'architecture concerné
-  avant toute affirmation structurelle.
-  Ne jamais recopier un chiffre périssable (couverture, nombre de tests, d'ADR, version, schéma SQLite) :
-  citer sa source vivante (.claude/skills/live-numbers).
-  Une surface publique qui bouge entraîne dans le même changement contracts/public-surfaces.tsv
-  et l'OpenAPI borné (.claude/rules/governance.md).
-  Une décision durable, transverse et coûteuse à inverser relève d'un ADR (.claude/rules/adr.md) ; les autres n'en ont pas.
-  Ranger toute page de docs/ selon .claude/rules/documentation.md. Diagrammes en Mermaid.
+  MORPHEUS ENGINE est un moteur local-first d'intelligence des spécifications et de l'intention. Il lit
+  les spécifications d'un projet par des providers, en publie des snapshots versionnés et répond, par
+  la CLI, MCP et HTTP, sur les exigences, les changements, la traçabilité et la gouvernance. Il
+  n'exécute pas de LLM, n'analyse pas le code (MINOS) et ne sélectionne pas de contexte (NEXUS).
+
+  Mainteneur unique : à chaque arbitrage, la question est « une seule personne peut-elle construire ET
+  maintenir ça ? ».
+
+  Socle : Java 21, réacteur Maven, sans framework, sans Docker, SQLite, distribution native Windows et
+  Linux. Tout changement tient sur les deux systèmes.
+
+  SOURCES OPPOSABLES, à lire et à citer sans les recopier (une copie divergerait) :
+  - règles : .claude/CLAUDE.md et .claude/rules/ ;
+  - règles exécutables : morpheus-architecture-tests ; lire le test concerné avant toute affirmation
+    structurelle ;
+  - décisions : docs/architecture/adr/ (index README.md) ;
+  - surfaces publiques : contracts/public-surfaces.tsv et docs/developer/reference/openapi/ ;
+  - comportement exigé : openspec/specs/ ; vues, preuves et écarts : docs/developer/specifications/ ;
+  - constats : le dernier audit sous docs/project/audits/ (findings.md, puis la dernière revérification).
+  Une proposition qui enfreint un ADR accepté est fausse, sauf si elle propose explicitement l'ADR
+  consolidé qui le remplace (.claude/rules/adr.md). En cas de désaccord, le code et les tests tranchent
+  sur ce qui existe, jamais sur ce qui est voulu.
+
+  Aucun chiffre périssable (couverture, nombre de tests, de modules ou d'ADR, version, niveau de schéma) :
+  citer sa source vivante (.claude/rules/meta.md, skill live-numbers).
+
+  CARTE DES PARTIES. Tout changement nomme les parties qu'il touche avec ces noms ; les diagrammes les
+  reprennent.
+  | Partie | Code | Documentation et vues existantes |
+  |---|---|---|
+  | Domaine | morpheus-domain | docs/developer/reference/domain/ |
+  | Ingestion et publication | morpheus-application (provider, read, ingestion, identity, snapshot, sync, composition, history, files) | arc42 §6.1, docs/developer/OPENSPEC_PROVIDER.md |
+  | Requêtes et analyse | morpheus-application (query, analysis, traceability, quality, context, reasoning, reference) | docs/developer/QUERY_PLATFORM.md, CHANGE_ANALYSIS.md, ASSISTED_REASONING.md |
+  | Gouvernance et portefeuille | morpheus-application (policy, lifecycle, orchestration, portfolio) | arc42 §6.4 et §6.5, docs/developer/POLICY_PLATFORM.md, PORTFOLIO_INTELLIGENCE.md |
+  | Socle applicatif | morpheus-application (store, foundation, payload, operability, product, security) | docs/developer/OPERABILITY.md, PRODUCT_VERSION.md |
+  | Providers et plugins | morpheus-provider-* (openspec, markdown, synthetic, sdk, testkit, reference) | arc42 §5.4, docs/developer/PROVIDER_SDK.md |
+  | Persistance | morpheus-store-sqlite (adapter, runtime), morpheus-store-memory | arc42 §5.5, docs/developer/COLD_START_RECOVERY.md |
+  | CLI et câblage | morpheus-cli | docs/developer/ARCHITECTURE.md, docs/user/CLI.md |
+  | Serveur MCP | morpheus-mcp, morpheus-mcp-transport | arc42 §6.3, docs/developer/MCP.md |
+  | API HTTP locale et distante | morpheus-api (transport, services, routes, local, remote) | arc42 §7.4, docs/developer/API.md, REMOTE_SERVER_PLATFORM.md |
+  | Intégrations MINOS et NEXUS | morpheus-integration-minos, morpheus-integration-nexus | arc42 §6.2, docs/developer/INTEGRATIONS.md |
+  | Gates et preuves | morpheus-architecture-tests, morpheus-coverage-report, config, scripts | docs/developer/BUILD_AND_TEST.md, QUALITY_BUDGETS.md |
+  | Distribution et CI | distribution, .github | arc42 §7, distribution/README.md |
+  Vues d'ensemble : docs/architecture/arc42/ (03 contexte, 05 blocs, 06 exécution, 07 déploiement).
+  Chaque capacité doit avoir sa page durable, docs/developer/specifications/<capacité>.md, indexée par le README
+  de ce dossier.
+
+  INVARIANTS NON NÉGOCIABLES. Un changement qui en touche un le dit dès la proposition.
+  - Hexagonal : application définit les ports, les adaptateurs dépendent vers l'intérieur et ne
+    s'appellent pas entre eux ; les exceptions sont des listes nommées par un test
+    (.claude/rules/architecture.md).
+  - Une lecture métier ne voit que des snapshots publiés (ARCH-0137) ; une publication est complète et
+    s'active atomiquement, l'état publié restant en place après un échec (DATA-0143, DATA-0144).
+  - Lire n'écrit jamais ; une écriture a son intention explicite, sa révision attendue (CAS) et son refus
+    nommé (SEC-0187). Pas de last-write-wins.
+  - UNKNOWN n'est jamais converti en BLOCKED ni en PASS (ARCH-0124, BE-0119).
+  - Neutralité provider : un consommateur de port fonctionne avec chaque provider ; les identités sont
+    propres à leur provider.
+  - Déterminisme : ordre explicite, JSON canonique, traversée bornée avec sa raison de troncature
+    (.claude/rules/code-style.md).
+  - Local-first : loopback par défaut, mode distant explicite sous TLS et rôles, intégrations
+    optionnelles, aucun secret réutilisable stocké (SEC-0189, SEC-0105, .claude/rules/security.md).
+  - Le contenu d'un workspace et le JAR d'un plugin sont non fiables (SEC-0157, SEC-0173).
+
+  EFFETS EN CHAÎNE, souvent oubliés dans une proposition :
+  - surface publique (commande, outil MCP, route) : skill public-capability, ligne du manifeste, OpenAPI
+    borné, docs/user/ ;
+  - table ou colonne SQLite : nouvelle migration, jamais une migration publiée modifiée, parité
+    store-memory et store-sqlite, version de produit et guide UPGRADE (DATA-0184, .claude/rules/governance.md) ;
+  - nouveau module ou paquet : ModulePackageCorrespondenceTest, vue en blocs arc42 §5.1 ;
+  - classe nommée par une liste d'architecture : compteur de dette et ADR qui la nomme (ARCH-0155) ;
+  - seuil, plafond ou ratchet : .claude/rules/testing.md, skill coverage-ratchet ;
+  - page de docs/ déplacée ou renommée : .claude/rules/documentation.md ;
+  - script de validation : versions .ps1 et .sh.
+
+  FAITS CONSTATÉS (audit du 17 novembre 2026, état au 23 décembre 2026). Ils sont datés ; les relire
+  avant de s'appuyer dessus.
+  - Demander des diagrammes sans dire lesquels ne suffit pas : une partie des changements archivés sous ce
+    schéma n'en porte aucun, et les vues de classes, d'états et entité-relation sont rares. D'où les
+    vues exigées par les règles « design ».
+  - Deux lecteurs du même texte OpenSpec ne traitaient pas les blocs de code de la même façon
+    (AUD-QUA-29) : une règle de lecture se spécifie une fois, pour toutes les voies.
+  - La neutralité provider était prouvée au port et contredite dans les transports (AUD-ARC-25) : une
+    propriété se prouve là où l'appelant la constate.
+  - Un diagramme arc42 affirmait des dépendances qu'un test interdit (AUD-ARC-24) : confronter une vue de
+    paquets aux POM et aux règles, pas au souvenir.
+  - Des assertions d'ordre passaient à vide quand leur ancre disparaissait (AUD-TST-34).
+  - Un fichier secret créé puis rendu privé restait lisible entre les deux (AUD-SEC-26) : un scénario
+    de sécurité porte aussi sur l'état intermédiaire.
+
+  LIMITES ASSUMÉES, à ne pas présenter comme des défauts ni promettre de lever en passant : un plugin
+  est du code de confiance épinglé, pas un code confiné (SEC-0173) ; la terminaison des descendants d'un
+  pair MCP est faite au mieux (SECURITY.md) ; un seul backend persistant (DATA-0182) ; pas de
+  publication incrémentale (DATA-0144) ; pas d'IAM d'entreprise (arc42 §3.4).
+
+  Langue : artefacts en français. Restent en anglais les marqueurs OpenSpec (Requirement, Scenario,
+  GIVEN/WHEN/THEN/AND, SHALL/MUST, ADDED/MODIFIED/REMOVED/RENAMED, Why, What Changes, Capabilities,
+  Purpose), les identifiants de code, les commandes et les chemins. Une exigence existante en anglais
+  garde sa langue et son titre ; la traduire est un changement à part.
+
+  Étiqueter chaque information : [EXIGENCE], [EXISTANT VÉRIFIÉ] (avec sa preuve), [DÉCISION],
+  [PROPOSITION], [QUESTION]. Un écart entre code, tests, specs et documentation se documente, il ne se
+  masque pas.
+
+  OÙ VIVENT LES DIAGRAMMES (Mermaid seulement) :
+  - spec, delta ou principale : aucun ; elle ne contient que des exigences ;
+  - proposition : aucun ; elle nomme les parties de la carte ;
+  - design.md : les vues du changement, existant et cible ;
+  - page durable de la capacité : les vues en vigueur du comportement ;
+  - arc42 : les vues d'ensemble, quand une frontière, un flux transverse ou le déploiement change.
 
 rules:
   proposal:
-    - Citer la preuve de l'état constaté (fichier, test, audit daté) ; aucun seuil inventé.
+    - >-
+      Déclarer le type de changement (fonctionnel, architectural, documentaire, outillage), les parties
+      touchées selon la carte des parties, et toujours ce qui est hors périmètre.
+    - >-
+      Citer la preuve de l'état constaté (fichier, test, mesure, constat AUD-…) ; aucun seuil inventé.
+    - >-
+      Énumérer les surfaces concernées (CLI, MCP, HTTP local, HTTP distant). Une règle valable sur l'une
+      vaut sur ses voisines, ou l'écart est justifié et porte son sentinelle dans
+      contracts/public-surfaces.tsv.
+    - >-
+      Signaler dès la proposition tout effet coûteux à inverser, à savoir migration SQLite, contrat public,
+      format persisté, modèle de confiance, toolchain ou nouvelle dépendance, et l'ADR à écrire ou à
+      remplacer s'il passe le filtre de .claude/rules/adr.md.
+
   specs:
-    - Une exigence, un comportement ; chaque scénario dit l'effet persisté ou son absence, et l'erreur attendue s'il y en a une.
-    - Ne pas réécrire une exigence pour la rendre conforme au code ; signaler l'écart dans design.md.
+    - >-
+      Une exigence énonce un comportement atomique et observable, en 500 caractères ou moins. Une exigence
+      dont on ne sait pas écrire le scénario d'échec n'est pas une exigence.
+    - >-
+      Couvrir le refus en plus du cas nominal. Chaque scénario donne la situation initiale, l'événement, le
+      résultat observable, l'erreur attendue s'il y en a une, et l'effet persisté ou son absence.
+    - >-
+      Les scénarios décrivent un comportement, pas des classes, sauf quand le nom est lui-même le contrat
+      (port, gate, liste d'architecture, code de refus).
+    - >-
+      Aucun seuil, règle métier ou performance sans source ; poser une [QUESTION] dans la proposition à la
+      place. Une borne sourcée a un scénario à la borne exacte et un autre juste au-delà.
+    - >-
+      Un comportement qui diffère entre Windows et Linux, ou entre store-memory et store-sqlite, a un
+      scénario par cas.
+    - >-
+      Avant d'écrire un ADDED, chercher les termes centraux du comportement dans openspec/specs/ et dans les
+      deltas des changements actifs. Un cas ajouté à un comportement déjà décrit MODIFIE son exigence. Une
+      exigence qui dit « un seul », « only » ou « liste exacte » serait contredite par un ADDED voisin, sans
+      qu'aucune validation ne le voie.
+    - >-
+      Un MODIFIED reprend le bloc entier et garde le nom de chaque scénario. Un scénario dont le sens change
+      garde son titre et voit son contenu réécrit ; à défaut, REMOVED puis ADDED sous un autre nom. Ne jamais
+      renommer une exigence hors d'un RENAMED.
+    - >-
+      Ne pas réécrire une exigence pour la rendre conforme au code ; signaler l'écart dans design.md.
+
   design:
-    - Chaque décision cite l'exigence qu'elle sert et ses alternatives écartées.
-    - Chaque diagramme répond à une question écrite et distingue l'existant de la cible.
+    - >-
+      Nommer le profil en tête. Le profil court est réservé à un changement qui ne modifie aucun comportement
+      exécutable ni aucune frontière (prose, liens, archivage, refactorisation interne sous skip_specs). Tout
+      le reste est au profil complet, gates, scripts, hooks et workflows compris.
+    - >-
+      Au profil complet, remplir le tableau « Vues du changement ». Chaque vue exigée ci-dessous y a sa ligne,
+      dessinée ou marquée « Non applicable » avec le fait qui le justifie. Aucun squelette du modèle ni aucun
+      nom commençant par « Exemple » ne reste.
+    - >-
+      Vues toujours exigées au profil complet. (1) Une vue de composants qui situe le changement parmi les
+      parties de la carte, ports et adaptateurs distingués. (2) Un sequenceDiagram UML par scénario principal,
+      de la surface d'entrée (CLI, MCP ou HTTP) jusqu'au store ou à la sortie, avec ses refus en alt. Pour un
+      gate, un script, un hook ou un workflow, la vue d'activité de sa décision remplace la séquence.
+    - >-
+      Vues exigées selon ce qui change. Modèle de domaine, port ou record public, un classDiagram UML. Cycle de
+      vie ou statut, un stateDiagram-v2 UML avec les transitions d'échec et les transitions interdites. Schéma
+      SQLite ou format persisté, un erDiagram. Dépendance entre modules ou paquets, une vue de paquets
+      confrontée au test d'architecture qui la borne. Règle de décision ou pipeline à embranchements, une vue
+      d'activité. Nouvel acteur, commande, outil MCP ou route, une vue de cas d'utilisation. Processus, port
+      réseau, plugin ou installeur, une vue de déploiement. Système externe, une vue de contexte.
+    - >-
+      Vues inutiles, à ne pas dessiner. Un diagramme qui répète une liste ou une table, un classDiagram sans
+      relation ni invariant, un stateDiagram à deux états sans refus, une copie d'une vue arc42 inchangée. Le
+      dire dans la ligne du tableau suffit.
+    - >-
+      Notation. classDiagram, sequenceDiagram et stateDiagram-v2 sont de l'UML. Composants, paquets, activité,
+      cas d'utilisation et déploiement se dessinent en flowchart à sous-graphes, le contexte en C4Context,
+      comme dans arc42 ; écrire l'adaptation dans la ligne « Type ». Pas de PlantUML.
+    - >-
+      Chaque diagramme répond à une seule question, reprend les noms réels du code, distingue l'existant de la
+      cible (trait plein, trait pointillé), cite les exigences couvertes et s'accompagne d'une explication.
+      Au-delà d'une quinzaine de nœuds ou de participants, le scinder par partie.
+    - >-
+      Partir des diagrammes existants (page durable de la capacité, arc42, pages de la carte des parties) et les
+      faire évoluer ; ne pas en dessiner une seconde version concurrente.
+    - >-
+      Chaque décision cite l'exigence qu'elle sert et ses alternatives écartées. Une décision qui passe le filtre
+      de .claude/rules/adr.md nomme l'ADR à écrire ou l'ADR consolidé qui remplace l'actuel ; ne jamais ajouter
+      d'amendement à un ADR accepté.
+    - >-
+      Avant de concevoir un mécanisme à la main, chercher dans le JDK, les dépendances déjà déclarées et les
+      propriétaires existants de MORPHEUS (com.morpheus.application.foundation, SqliteOperationRuntime,
+      MorpheusHttpPathParser, CommandOptions, PublicPayloads…). Écrire ce qui a été cherché, dans quelle version, et
+      ce qui n'y a pas été trouvé. Si la solution vit dans une dépendance absente, le signaler et s'arrêter ;
+      l'ajout est l'arbitrage du mainteneur.
+    - >-
+      N'introduire un port que pour une entrée-sortie de l'application ou un remplacement réel ou probable ; nommer
+      les ports existants examinés.
+    - >-
+      Pour une contrainte de structure, dire si elle se tient par une règle ArchUnit ou par une assertion textuelle,
+      et l'intention en une phrase (skill enforcement-choice).
+
   tasks:
-    - Chaque tâche nomme son exigence et sa preuve ; mettre à jour la page docs/developer/specifications/ de chaque capacité touchée.
+    - >-
+      Chaque tâche nomme son exigence, le constat AUD-… s'il existe, les modules touchés et sa preuve, un test ou
+      une commande identifiable. « Ça compile » et « aucune exception » ne sont pas des preuves.
+    - >-
+      Le test de reproduction précède le correctif, et les tests restent dans le groupe du code qu'ils prouvent. Un
+      test vit dans le module qui porte la ligne ; vérifier que ce module sait porter la preuve demandée en citant un
+      test existant de même nature.
+    - >-
+      Toute assertion négative est appariée à une assertion positive qui prouve que le mécanisme existe et que
+      l'ensemble examiné n'est pas vide. Une règle d'architecture nouvelle est livrée avec sa violation plantée, vue en
+      échec puis retirée. Un test sauté n'est pas une preuve ; dire sur quel système il s'exécute.
+    - >-
+      La vérification ciblée couvre l'union des modules touchés depuis le début du changement, pas seulement ceux du
+      groupe courant. Ajouter un composant à un record ou à un contrat partagé impose de lister les modules qui le
+      construisent, tests compris, par une recherche sur son constructeur.
+    - >-
+      Reporter chaque ligne dessinée de « Vues du changement » à sa destination durable par une tâche du groupe qui
+      livre le comportement, et mettre à jour la page docs/developer/specifications/ de chaque capacité touchée.
+    - >-
+      Une tâche dont la preuve revient à deux acteurs (agent et mainteneur, local et CI, Windows et Linux) porte une
+      case par preuve.
+    - >-
+      Terminer par `./mvnw clean verify`, `archgate check` et les validateurs concernés, une case par commande
+      (.claude/rules/testing.md et tooling.md). Les tâches intermédiaires n'emploient que des tests ciblés.
+    - >-
+      Au-delà d'une quarantaine de fichiers touchés, le signaler et proposer un découpage par partie ; la revue devient
+      un échantillonnage. Un contrôle mécanique reste avec le travail qu'il gouverne. Le nombre de pull requests reste
+      la décision du mainteneur.
 
 operations:
   apply:
     guidance:
-      - Écrire le test de reproduction avant le correctif ; ne jamais affaiblir un gate ni baisser un ratchet.
+      - >-
+        Écrire le test de reproduction avant le correctif ; ne jamais affaiblir un gate ni baisser un ratchet.
+      - >-
+        Une divergence ou une décision découverte en implémentant s'écrit d'abord dans les artefacts (design et tasks,
+        specs si l'exigence change), puis dans le code. Relire alors les quatre artefacts et les diagrammes, y compris
+        ceux qu'on croit à jour.
+      - >-
+        Ne cocher une tâche qu'avec sa preuve ; écrire « test non écrit » ou « preuve manquante » sinon. Une preuve de
+        construction porte dans la tâche la commande, le commit ou l'état de l'arbre, la date et les décomptes de tests,
+        sautés compris. Une modification postérieure la périme.
+      - >-
+        « Vérifié » et « écarté » nomment l'observation qui les fonde. Une cause attribuée à l'environnement n'est
+        recevable qu'après reproduction hors de cet environnement.
+      - >-
+        Ne modifier aucune source pendant un `./mvnw clean verify` ; les gates de couverture refusent un rapport plus
+        ancien que les sources.
+      - >-
+        Ne commiter et ne pousser que sur demande explicite ou dans le mandat d'une campagne FURY approuvée ; sinon
+        laisser l'arbre modifié pour relecture.
   archive:
     guidance:
-      - N'archiver que sur demande explicite, une fois la page durable et ses diagrammes conformes au comportement livré.
+      - >-
+        N'archiver que sur demande explicite, et ne jamais synchroniser comme livré un comportement seulement proposé.
+      - >-
+        Vérifier d'abord que la page durable de chaque capacité est conforme au comportement livré et que chaque ligne
+        dessinée de « Vues du changement » a atteint sa destination.
+      - >-
+        Vérifier que toute décision prise en cours de route figure dans le design, ou dans un ADR si elle passe le
+        filtre de .claude/rules/adr.md.
+      - >-
+        Après l'archivage, recalculer les liens relatifs du changement, descendu d'un niveau, et remplacer dans l'index
+        et les pages durables son nom par le lien vers la spec principale ; vérifier par
+        RepositoryDocumentationCoherenceTest.

@@ -3,6 +3,8 @@
 ## Purpose
 Define what the local server does with more simultaneous requests than the database can serve.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/local-admission-control.md](../../../docs/developer/specifications/local-admission-control.md).
+
 ## Requirements
 
 ### Requirement: The local server SHALL admit a bounded number of requests at once
@@ -12,11 +14,13 @@ wait for at most a stated time before refusing it.
 
 #### Scenario: A burst queues
 
+- **GIVEN** a started local server whose workers are all free
 - **WHEN** more requests arrive at once than the ceiling and each completes quickly
 - **THEN** all of them are answered, none with a database contention failure
 
 #### Scenario: A request that waited too long is refused by name
 
+- **GIVEN** a local server whose workers are all held for longer than the stated bound
 - **WHEN** a request has waited for the stated bound without being admitted
 - **THEN** it is answered `429` with a named code and a `Retry-After`
 

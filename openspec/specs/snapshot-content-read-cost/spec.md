@@ -3,6 +3,8 @@
 ## Purpose
 Define what reading the business content of a snapshot costs, and what it returns.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/snapshot-content-read-cost.md](../../../docs/developer/specifications/snapshot-content-read-cost.md).
+
 ## Requirements
 
 ### Requirement: Reading a snapshot's content SHALL cost a number of statements that does not depend on its size
@@ -18,6 +20,7 @@ is the same for a snapshot holding one element of each kind and for a snapshot h
 
 #### Scenario: The count is checked on every build
 
+- **GIVEN** a read that issues one statement per child table
 - **WHEN** a child value is again read by a query issued per parent row
 - **THEN** a test of the ordinary suite fails, on both platforms, and states the two counts it compared
 
@@ -45,5 +48,6 @@ order of their ordinal, and the memory and SQLite stores MUST return equal value
 
 #### Scenario: A snapshot without content is still absent
 
+- **GIVEN** a stored snapshot that has no content projection
 - **WHEN** the content of a snapshot that has no content projection is read
 - **THEN** the store answers that there is none, without reading any child table

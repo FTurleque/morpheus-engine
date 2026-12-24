@@ -3,7 +3,7 @@
 Spec de référence : [`openspec/specs/sqlite-store-packages/spec.md`](../../../openspec/specs/sqlite-store-packages/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30` ; R7 et R8 ajoutées le 2026-12-18 par le changement
 [`bound-the-runtime-to-adapter-edges-of-the-sqlite-store`](../../../openspec/changes/archive/2026-12-24-bound-the-runtime-to-adapter-edges-of-the-sqlite-store/proposal.md)
-(AUD-ARC-28).
+(AUD-ARC-28) · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -70,9 +70,20 @@ l'adaptateur (`RUNTIME_TO_ADAPTER_EDGES`).
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Paquets | flowchart | Qui peut dépendre de quel paquet du store ? | Persistance ; Socle applicatif ; les trois transports | R1, R2, R5, R7, R8 | ci-dessous |
+| Activité | flowchart | Comment le build juge-t-il une dépendance vers ou depuis le runtime ? | Gates et preuves | R2, R3, R4, R7, R8 | ci-dessous |
+| Composants | flowchart | Qui a le droit de construire un store, et sous quelle portée ? | Persistance | R2 | [`sqlite-connection-policy`](sqlite-connection-policy.md) |
+
+Non applicables : séquence (la capacité est une structure de paquets et ses gates : aucun échange à l'exécution ne lui est propre, R6
+interdit même d'en changer un) ; classes (les listes de types sont tenues par le test et reprises plus haut) ; états et
+persistance (aucun cycle de vie ni table : le déplacement ne change pas le schéma) ; cas d'utilisation, contexte et
+déploiement (aucun acteur externe ni nœud).
+
 ### Qui peut dépendre de quel paquet du store ?
 
-Existant vérifié par les règles de `SqliteStorePackagesArchitectureTest` et de `AdapterSiblingArchitectureTest`.
+Type : diagramme de paquets (flowchart) · Existant vérifié par les règles de `SqliteStorePackagesArchitectureTest` et de `AdapterSiblingArchitectureTest`.
 Exigences R1, R2, R5, R7 et R8.
 
 ```mermaid
@@ -93,6 +104,35 @@ flowchart LR
 
 Une flèche pointillée est un interdit. L'adaptateur voit le runtime ; le runtime ne voit l'adaptateur que par les arêtes
 listées ; les autres modules n'en voient que deux classes ; ni l'un ni l'autre ne dépend d'un autre store ou d'un provider.
+
+### Comment le build juge-t-il une dépendance vers ou depuis le runtime ?
+
+Type : diagramme d'activité (flowchart) · Existant vérifié dans `SqliteStorePackagesArchitectureTest` et
+`ProductionClassListsArchitectureTest` · Exigences R2, R3, R4, R7, R8.
+
+```mermaid
+flowchart TD
+    A["Dépendance mesurée, sur le bytecode et dans le texte des sources"] --> D{"Dans quel sens ?"}
+    D -->|"un autre module vers le runtime"| E{"Cible nommée dans RUNTIME_ENTRY_POINTS ?"}
+    D -->|"le runtime vers l'adaptateur"| F{"Arête nommée dans RUNTIME_TO_ADAPTER_EDGES ?"}
+    D -->|"l'adaptateur vers le runtime"| G{"Type du runtime public ?"}
+    E -->|"non"| X["Échec : la dépendance est nommée"]
+    F -->|"non"| X
+    G -->|"oui"| H{"Nommé dans RUNTIME_PUBLIC_TYPES ?"}
+    G -->|"non"| Y["Refusé par le compilateur"]
+    H -->|"non"| X
+    E -->|"oui"| L{"Chaque entrée des trois listes encore mesurée ?"}
+    F -->|"oui"| L
+    H -->|"oui"| L
+    L -->|"non"| W["Échec : entrée périmée, à retirer"]
+    L -->|"oui"| K{"Taille de la liste égale à sa clé de ratchet ?"}
+    K -->|"non"| Z["Échec : la clé suit la liste et ne fait que baisser"]
+    K -->|"oui"| OK["Accepté"]
+```
+
+Les trois listes sont des compteurs de dette : une dépendance nouvelle échoue faute d'être nommée, et une entrée devenue
+inutile échoue tant qu'elle n'est pas retirée avec sa clé. Le texte voit ce que `javac` inline, le bytecode ce que le texte
+n'épelle pas.
 
 ## Écarts et questions ouvertes
 
@@ -120,11 +160,11 @@ listées ; les autres modules n'en voient que deux classes ; ni l'un ni l'autre 
 | R2 | A transport adapter uses the transaction runner | idem | idem | même classe, `#onlyTheStoreDependsOnItsRuntimeBesideTheTwoNamedEntryPoints` |
 | R2 | A transport adapter reads a constant of the runtime | idem | idem | même classe, `#noMainSourceOutsideTheStoreNamesARuntimeClassBesideTheTwoNamedEntryPoints` |
 | R2 | The named exceptions keep working | idem | idem | mêmes tests (la règle passe) ; `#everyNamedEntryPointIsStillReachedFromOutsideTheStore` |
-| R3 | An entry point is no longer used | idem | idem | même classe, `#everyNamedEntryPointIsStillReachedFromOutsideTheStore` ; [`ProductionClassListsArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProductionClassListsArchitectureTest.java)`#everyDebtCounterHoldsExactlyTheSizeItsRatchetAllows` |
+| R3 | An entry point is no longer used | activité du gate | idem | même classe, `#everyNamedEntryPointIsStillReachedFromOutsideTheStore` ; [`ProductionClassListsArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProductionClassListsArchitectureTest.java)`#everyDebtCounterHoldsExactlyTheSizeItsRatchetAllows` |
 | R3 | An entry point is added | idem | idem | `ProductionClassListsArchitectureTest#everyDebtCounterHoldsExactlyTheSizeItsRatchetAllows`, `#everyListIsNamedByTheAcceptedDecisionRecordItDeclares` |
-| R4 | A runtime type becomes public | idem | idem | `SqliteStorePackagesArchitectureTest#theRuntimeDeclaresExactlyTheNamedPublicTypes` (ajout) |
+| R4 | A runtime type becomes public | activité du gate | idem | `SqliteStorePackagesArchitectureTest#theRuntimeDeclaresExactlyTheNamedPublicTypes` (ajout) |
 | R4 | A runtime type is no longer public | idem | idem | même test (retrait), plus `ProductionClassListsArchitectureTest#everyDebtCounterHoldsExactlyTheSizeItsRatchetAllows` |
-| R5 | A store borrows from the memory store | idem | idem | [`AdapterSiblingArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AdapterSiblingArchitectureTest.java)`#storesDoNotDependOnEachOther` |
+| R5 | A store borrows from the memory store | diagramme de paquets | idem | [`AdapterSiblingArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AdapterSiblingArchitectureTest.java)`#storesDoNotDependOnEachOther` |
 | R5 | The runtime borrows from a provider | idem | idem | `AdapterSiblingArchitectureTest#storesDoNotDependOnProvidersTransportsOrIntegrations` |
 | R6 | The suites after the move | — | idem | **Preuve manquante** comme test : constat de `./mvnw clean verify` à la livraison |
 | R7 | Une classe du runtime emploie un store | organigramme ci-dessus ; D2, D3 du changement | archive `2026-12-24-bound-the-runtime-to-adapter-edges-of-the-sqlite-store` | `SqliteStorePackagesArchitectureTest#theRuntimeDependsOnItsAdapterOnlyThroughTheListedEdges` ; `#theRuleRefusesAnEdgeOfTheRuntimeToTheAdapterThatTheListDoesNotName` |

@@ -6,6 +6,8 @@ Guarantee that a test of the reactor is skipped only for a reason its build can 
 test off on every CI platform, and that the skips of a build are published. Durable page:
 `docs/developer/specifications/skipped-test-justification.md`.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/skipped-test-justification.md](../../../docs/developer/specifications/skipped-test-justification.md).
+
 ## Requirements
 
 ### Requirement: A test of the reactor SHALL be skipped only by an operating-system condition

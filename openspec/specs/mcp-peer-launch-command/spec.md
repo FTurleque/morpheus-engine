@@ -57,5 +57,6 @@ relays.
 
 #### Scenario: The remote view gains nothing
 
+- **GIVEN** an integration whose launcher is resolved and shown by the local status view
 - **WHEN** the remote status of an integration is read after this change
 - **THEN** it carries no launcher path, and the allowlist of remote-safe detail keys is unchanged

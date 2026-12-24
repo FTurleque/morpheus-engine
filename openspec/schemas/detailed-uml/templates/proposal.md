@@ -15,6 +15,11 @@
      Marquer une rupture par **BREAKING**. -->
 -
 
+## Type et parties touchées
+
+<!-- Type : fonctionnel, architectural, documentaire ou outillage. Parties : noms de la carte des
+     parties de openspec/config.yaml. Pas de diagramme ici : il vit dans design.md. -->
+
 ## Capabilities
 
 ### New Capabilities

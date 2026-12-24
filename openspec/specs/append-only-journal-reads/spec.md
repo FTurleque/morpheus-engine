@@ -81,6 +81,7 @@ question.
 
 #### Scenario: A purge slipped into a store is refused
 
+- **GIVEN** the tables `policy_audit`, `change_lifecycle_mutation_audit` and `sync_source_archives`, which hold the three journals
 - **WHEN** a `DELETE` on one of the three tables is added to the main sources
 - **THEN** the architecture suite fails and names the file and the table
 

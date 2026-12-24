@@ -1,7 +1,9 @@
 # Réponses typées des services de l'adaptateur HTTP (`http-service-answer-types`)
 
-Spec de référence : `openspec/specs/http-service-answer-types/spec.md` après l'archivage du changement
-`type-the-answers-of-the-http-adapter-services` (non archivé) · Relevé du 2026-12-17 sur `6a3250d6` et ce changement.
+Spec de référence : [`openspec/specs/http-service-answer-types/spec.md`](../../../openspec/specs/http-service-answer-types/spec.md),
+issue de l'archive `2026-12-18-type-the-answers-of-the-http-adapter-services` · Relevé du 2026-12-17 sur `6a3250d6` et ce
+changement.
+ · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -54,22 +56,109 @@ n'a pas de jumelle textuelle : l'interdit ne porte sur aucune constante, et un t
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | `flowchart` (composants, adaptation UML) | Où le type de la réponse est-il déclaré ? | Socle applicatif ; Gouvernance et portefeuille ; Requêtes et analyse ; API HTTP locale et distante ; Gates et preuves | R1, R2 | [ci-dessous](#où-le-type-de-la-réponse-est-il-déclaré-) |
+| Classes | `classDiagram` (UML) | Comment un service rend-il deux formes sous un seul type ? | Gouvernance et portefeuille ; Requêtes et analyse | R1, R2 | [ci-dessous](#comment-un-service-rend-il-deux-formes-sous-un-seul-type-) |
+| Activité | `flowchart` (activité, adaptation UML) | Que juge la règle, et quand échoue-t-elle ? | Gates et preuves | R1 | [ci-dessous](#que-juge-la-règle-et-quand-échoue-t-elle-) |
+
+Non applicables : séquence (le typage est vérifié à la compilation et ne change aucun échange HTTP) ; états (une réponse n'a pas de cycle de vie) ; persistance (aucune donnée n'est écrite) ; paquets (la règle choisit le seul paquet des services, la frontière des paquets relève d'ADR-0155) ; cas d'utilisation (le client n'observe rien) ; déploiement et contexte (aucun processus ni système externe concerné).
+
 ### Où le type de la réponse est-il déclaré ?
 
-Cible, devenue l'existant avec ce changement. Flux ; chaque flèche porte un type vérifié par le compilateur. Exigences :
-R1, R2.
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2.
 
 ```mermaid
 flowchart LR
-    A[Application : vues publiques, PayloadMap, PagedEnvelope] -->|type statique| S[Service *ApiService<br/>méthode publique typée]
-    S -->|même type| F[MorpheusApiService<br/>façade typée]
-    S --> R[Routeur]
+    subgraph app["Socle applicatif, Gouvernance et portefeuille, Requêtes et analyse"]
+        V["Vues publiques<br/>PolicyPublicViews, QueryPublicViews, PortfolioPublicViews"]
+        M["PayloadMap, PagedEnvelope"]
+        J["CanonicalJsonSerializer"]
+    end
+    subgraph api["API HTTP locale et distante"]
+        S["Services ApiService<br/>méthodes publiques typées"]
+        F["MorpheusApiService<br/>façade typée"]
+        R["Routeurs"]
+        E["ApiSuccess (data : Object)"]
+        W["MorpheusHttpResponseWriter"]
+    end
+    subgraph gates["Gates et preuves"]
+        G["HttpServiceAnswerTypesArchitectureTest"]
+    end
+    V -->|"type statique"| S
+    M -->|"type statique"| S
+    S -->|"même type"| F
+    S --> R
     F --> R
-    R -->|Object data| E[ApiSuccess]
-    E --> W[MorpheusHttpResponseWriter<br/>CanonicalJsonSerializer]
+    R --> E
+    E --> W
+    W --> J
+    G -.->|"refuse un retour Object"| S
 ```
 
-Le serveur sérialise par le type dynamique : l'enveloppe garde un `Object` et le type déclaré en amont n'y change rien.
+Chaque flèche entre une vue, un service et un routeur porte un type vérifié par le compilateur. Le serveur sérialise par le
+type dynamique : l'enveloppe garde un `Object` et le type déclaré en amont n'y change rien.
+
+### Comment un service rend-il deux formes sous un seul type ?
+
+Type : classDiagram (UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+classDiagram
+    class EvaluationView {
+        <<sealed interface>>
+    }
+    class ReportView {
+        <<record>>
+        boolean dryRun
+        String decision
+        List~RuleResultView~ rules
+    }
+    class GovernanceReportView {
+        <<record>>
+        ScopeView scope
+        String decision
+        List~ReportView~ packs
+    }
+    class SavedViewEntryView {
+        <<sealed interface>>
+    }
+    class SavedViewView {
+        <<record>>
+    }
+    class UnreadableSavedViewView {
+        <<record>>
+        String unreadableReason
+    }
+    EvaluationView <|.. ReportView
+    EvaluationView <|.. GovernanceReportView
+    GovernanceReportView o-- ReportView : packs
+    SavedViewEntryView <|.. SavedViewView
+    SavedViewEntryView <|.. UnreadableSavedViewView
+```
+
+La première famille est imbriquée dans `PolicyPublicViews`, la seconde dans `QueryPublicViews` ; seuls les champs utiles à la
+question sont montrés. Les deux interfaces n'ont aucun membre : elles nomment l'alternative pour le compilateur, et le JSON
+rendu reste celui du record concret.
+
+### Que juge la règle, et quand échoue-t-elle ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigence R1.
+
+```mermaid
+flowchart TD
+    A["Importer les classes de production<br/>de com.morpheus.api"] --> B{"Une méthode publique de service<br/>est-elle sélectionnée ?"}
+    B -- non --> X1["Échec : la règle passerait sur rien"]
+    B -- oui --> C["Pour chaque méthode d'une classe<br/>dont le nom finit par ApiService"]
+    C --> D{"Méthode publique ?"}
+    D -- non --> I["Non jugée"]
+    D -- oui --> E{"Type de retour brut = Object ?"}
+    E -- non --> OK["Conforme"]
+    E -- oui --> X2["Échec : classe et méthode nommées,<br/>remède indiqué"]
+```
+
+Le type brut couvre aussi une méthode générique `<T> T`, effacée en `Object`. La règle ne réécrit aucun fichier et n'a aucune
+liste d'exceptions.
 
 ## Écarts et questions ouvertes
 
@@ -85,10 +174,10 @@ Le serveur sérialise par le type dynamique : l'enveloppe garde un `Object` et l
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
-| R1 | Un service ajouté rend Object | D1, D3 | tâche 2.1 | [`HttpServiceAnswerTypesArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/HttpServiceAnswerTypesArchitectureTest.java)`#aServiceThatReturnsObjectIsRefusedByNameWithTheRemedy`, `#aPublicServiceMethodDeclaresTheTypeOfItsAnswer` |
-| R1 | Une méthode non publique | D3 | tâche 2.1 | `HttpServiceAnswerTypesArchitectureTest#aMethodThatIsNotPublicIsNotJudged` |
-| R1 | La règle a quelque chose à juger | D3 | tâche 2.1 | `HttpServiceAnswerTypesArchitectureTest#theRuleHasServicesToJudge` ; [`AnEmptyArchitectureRuleFailsTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AnEmptyArchitectureRuleFailsTest.java) |
-| R2 | Les réponses figées restent identiques | D2 | tâche 2.2 | [`ExtensionRoutesResponseWritingParityTest`](../../../morpheus-api/src/test/java/com/morpheus/api/routes/owncontext/ExtensionRoutesResponseWritingParityTest.java) ; les tests `MorpheusApi*IntegrationTest` et `Morpheus*ApiContractTest` de `morpheus-api`, valeurs attendues inchangées |
+| R1 | Un service ajouté rend Object | activité ; D1, D3 | tâche 2.1 | [`HttpServiceAnswerTypesArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/HttpServiceAnswerTypesArchitectureTest.java)`#aServiceThatReturnsObjectIsRefusedByNameWithTheRemedy`, `#aPublicServiceMethodDeclaresTheTypeOfItsAnswer` |
+| R1 | Une méthode non publique | activité ; D3 | tâche 2.1 | `HttpServiceAnswerTypesArchitectureTest#aMethodThatIsNotPublicIsNotJudged` |
+| R1 | La règle a quelque chose à juger | activité ; D3 | tâche 2.1 | `HttpServiceAnswerTypesArchitectureTest#theRuleHasServicesToJudge` ; [`AnEmptyArchitectureRuleFailsTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AnEmptyArchitectureRuleFailsTest.java) |
+| R2 | Les réponses figées restent identiques | composants, classes ; D2 | tâche 2.2 | [`ExtensionRoutesResponseWritingParityTest`](../../../morpheus-api/src/test/java/com/morpheus/api/routes/owncontext/ExtensionRoutesResponseWritingParityTest.java) ; les tests `MorpheusApi*IntegrationTest` et `Morpheus*ApiContractTest` de `morpheus-api`, valeurs attendues inchangées |
 | R2 | Le contenu partagé reste convergent | D2 | tâche 2.2 | [`PublicPayloadConvergenceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/PublicPayloadConvergenceTest.java) ; `SharedDomainProjectionArchitectureTest` |
 
 ## Sources

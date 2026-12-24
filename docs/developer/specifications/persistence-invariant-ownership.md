@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/persistence-invariant-ownership/spec.md`](../../../openspec/specs/persistence-invariant-ownership/spec.md)
 · Relevé du 2026-12-18.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -57,19 +58,174 @@ donnée, il la passe en argument (la ligne courante en `Optional`, le compte d'u
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Qui décide une règle, et qui la demande ? | Domaine ; Gouvernance et portefeuille ; Requêtes et analyse ; Ingestion et publication ; Socle applicatif ; Persistance ; Gates et preuves | R1, R2 | [ci-dessous](#qui-décide-une-règle-et-qui-la-demande-) |
+| Séquence | sequenceDiagram | Que répond le store SQLite au remplacement d'une vue enregistrée ? | Requêtes et analyse ; Persistance | R1 | [ci-dessous](#que-répond-le-store-sqlite-au-remplacement-dune-vue-enregistrée-) |
+| Classes | classDiagram | Quelle valeur lue le store remet-il au type qui décide ? | Domaine ; Gouvernance et portefeuille ; Requêtes et analyse ; Ingestion et publication ; Persistance | R1 | [ci-dessous](#quelle-valeur-lue-le-store-remet-il-au-type-qui-décide-) |
+| Activité | flowchart (activité, adaptation UML) | Quand le gate refuse-t-il un message de refus ? | Gates et preuves ; Persistance | R2, R3 | [ci-dessous](#quand-le-gate-refuse-t-il-un-message-de-refus-) |
+
+Non applicables : états (la règle porte sur une écriture, aucun cycle de vie n'est défini ici) ; persistance (aucune table ni
+colonne ne porte la règle) ; paquets (les stores dépendent déjà de l'application et du domaine, `LayerDependencyTest` le
+tient) ; cas d'utilisation (aucune surface publique) ; déploiement et contexte (aucun nœud ni système externe).
+
 ### Qui décide une règle, et qui la demande ?
 
-Exigences R1, R2.
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2.
 
 ```mermaid
 flowchart LR
-    T[type qui porte la donnée<br/>décide la règle] --> MS[store mémoire<br/>appelle]
-    T --> SS[store SQLite<br/>appelle]
-    MS --> E1[existence, révision, collision<br/>propres au stockage]
-    SS --> E2[existence, révision, collision<br/>propres au stockage]
-    G[PersistenceInvariantOwnershipTest] -.lit les littéraux des deux.-> MS
-    G -.-> SS
+    subgraph STO["Persistance (adaptateurs)"]
+        MS["stores com.morpheus.store.memory"]
+        SS["stores com.morpheus.store.sqlite.adapter"]
+    end
+    subgraph DOM["Domaine"]
+        PF["PortfolioFreshness"]
+    end
+    subgraph APP["Application"]
+        POL["PolicyPack.Definition, PolicyBudgets,<br/>PolicyConfiguration"]
+        VUE["SavedViewDefinition, QueryBudgets"]
+        SYN["ProjectSyncState, SourceArchiveRecord"]
+        SBC["SnapshotBusinessContent,<br/>SnapshotSpecificationVersionBinding"]
+        PRT["ports SpecificationKnowledgeStore,<br/>VersionedRequirementStore<br/>(méthodes statiques)"]
+        LIF["ChangeLifecycleMutationPersistenceResult"]
+    end
+    G["PersistenceInvariantOwnershipTest"]
+    MS -->|demande la règle| DOM
+    MS -->|demande la règle| APP
+    SS -->|demande la règle| DOM
+    SS -->|demande la règle| APP
+    G -.->|lit les littéraux| MS
+    G -.->|lit les littéraux| SS
 ```
+
+- Un trait plein est un appel de production : les deux stores demandent la même méthode au même type, qui lève
+  l'exception et porte le message.
+- Un trait pointillé est une lecture de source par le gate, qui ne dépend pas des stores.
+- Chaque store garde la ligne absente, la révision périmée, la collision et la séquence épuisée : ces refus restent écrits
+  des deux côtés et sont déclarés dans `STORAGE_OWNED`.
+
+### Que répond le store SQLite au remplacement d'une vue enregistrée ?
+
+Type : sequenceDiagram · Existant vérifié · Exigence R1.
+
+```mermaid
+sequenceDiagram
+    participant A as SavedViewService
+    participant S as SqliteSavedViewStore
+    participant D as SavedViewDefinition
+    participant B as saved_views, saved_view_versions
+    A->>S: compareAndSet(id, expectedRevision, replacement, version)
+    S->>D: replacement.requireReplacementOf(id, version)
+    S->>D: replacement.requireNextRevision(expectedRevision, version)
+    alt identité différente, ou révision qui n'avance pas d'un
+        D-->>A: IllegalArgumentException, rien écrit
+    else remplacement cohérent
+        S->>B: find(id)
+        alt ligne absente
+            S-->>A: EntityNotFoundException (propre au stockage)
+        else ligne lue
+            S->>D: before.requireSameScopeAs(replacement)
+            alt portée changée
+                D-->>A: IllegalArgumentException, rien écrit
+            else même portée
+                S->>B: UPDATE ... WHERE id = ? AND revision = ?
+                alt aucune ligne modifiée
+                    S-->>A: SavedViewConflictException (propre au stockage)
+                else une ligne modifiée
+                    S->>B: INSERT de la version, même transaction
+                    S-->>A: replacement
+                end
+            end
+        end
+    end
+```
+
+- Les trois refus `IllegalArgumentException` viennent de `SavedViewDefinition` ; les deux autres ne peuvent venir que du
+  stockage.
+- `MemorySavedViewStore` demande les mêmes trois méthodes, mais après avoir contrôlé la présence de la ligne et sa
+  révision : une écriture qui enfreint plusieurs règles à la fois peut donc recevoir un refus différent des deux stores.
+- `SavedViewService` construit lui-même la révision suivante : ces refus protègent le port contre un autre appelant.
+
+### Quelle valeur lue le store remet-il au type qui décide ?
+
+Type : classDiagram · Existant vérifié · Exigence R1.
+
+```mermaid
+classDiagram
+    class PortfolioFreshness {
+        <<record>>
+        +requireNotBefore(Optional~PortfolioFreshness~ previous)
+    }
+    class SavedViewDefinition {
+        <<record>>
+        +requireReplacementOf(SavedViewId, SavedViewVersion)
+        +requireNextRevision(long expectedRevision, SavedViewVersion)
+        +requireSameScopeAs(SavedViewDefinition replacement)
+    }
+    class QueryBudgets {
+        +requireRoomForSavedView(long savedViewsInScope)$
+        +savedViewBudgetExceeded()$ IllegalStateException
+    }
+    class PolicyBudgets {
+        +requireRoomForActivation(long activationsInScope)$
+        +requireRoomForOverride(long overridesInScope)$
+        +activePackBudgetExceeded()$ IllegalArgumentException
+        +overrideBudgetExceeded()$ IllegalArgumentException
+    }
+    class ProjectSyncState {
+        <<record>>
+        +requireCompletionBounds(Instant attemptedAt, Instant completedAt, Optional~Instant~ lastObservedChangeAt)$
+    }
+    class MemoryPortfolioStore
+    class SqlitePortfolioStore
+    class MemorySavedViewStore
+    class SqliteSavedViewStore
+    class MemoryPolicyPackStore
+    class SqlitePolicyPackStore
+    class MemorySyncStateStore
+    class SqliteSyncStateStore
+    MemoryPortfolioStore ..> PortfolioFreshness : observation stockée
+    SqlitePortfolioStore ..> PortfolioFreshness : observation stockée
+    MemorySavedViewStore ..> SavedViewDefinition : ligne courante
+    SqliteSavedViewStore ..> SavedViewDefinition : ligne courante
+    MemorySavedViewStore ..> QueryBudgets : compte de la portée
+    SqliteSavedViewStore ..> QueryBudgets : refus constaté après l'INSERT
+    MemoryPolicyPackStore ..> PolicyBudgets : compte de la portée
+    SqlitePolicyPackStore ..> PolicyBudgets : refus constaté après l'écriture
+    MemorySyncStateStore ..> ProjectSyncState : instants reçus
+    SqliteSyncStateStore ..> ProjectSyncState : instants reçus
+```
+
+- La vue montre quatre familles sur sept ; le tableau de « Comportement détaillé » les donne toutes.
+- Une méthode `require…` reçoit la valeur déjà lue et refuse avant l'écriture.
+- Un budget a deux entrées pour un seul message : le store mémoire compte puis demande, le store SQLite borne le compte
+  dans son écriture et demande seulement l'exception à lever.
+
+### Quand le gate refuse-t-il un message de refus ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigences R2, R3.
+
+```mermaid
+flowchart TD
+    A["littéraux d'au moins 25 caractères<br/>des sources des deux stores"] --> B{"écrit des deux côtés ?"}
+    B -- non --> C{"nommé par STORAGE_OWNED<br/>ou AWAITING_A_MOVE ?"}
+    C -- oui --> X1["échec : entrée périmée à retirer"]
+    C -- non --> OK["admis"]
+    B -- oui --> D{"dans STORAGE_OWNED ?"}
+    D -- oui --> E{"aussi dans AWAITING_A_MOVE ?"}
+    E -- oui --> X2["échec : une seule des deux listes"]
+    E -- non --> OK
+    D -- non --> F{"dans AWAITING_A_MOVE ?"}
+    F -- non --> X3["échec : message et fichiers nommés"]
+    F -- oui --> H{"taille de la liste égale<br/>à AWAITING_A_MOVE_CEILING ?"}
+    H -- non --> X4["échec : liste et plafond nommés"]
+    H -- oui --> OK
+```
+
+- La liste `AWAITING_A_MOVE` est vide et son plafond nul : un message commun est donc soit propre au stockage, soit refusé.
+- Le contrôle du plafond est un test à part, qui s'exécute même quand la liste est vide.
+- Une entrée périmée échoue dans les deux listes, avec un message distinct pour chacune.
 
 ## Écarts et questions ouvertes
 
@@ -89,16 +245,16 @@ Tests sous `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/
 
 | Exigence | Scénario | Conception ou diagramme | Tâche | Preuve |
 |---|---|---|---|---|
-| R1 | Une observation de fraîcheur qui recule | D1, D3 | 5.1, 5.2 | [`PortfolioObservationRefusalTest`](../../../morpheus-domain/src/test/java/com/morpheus/domain/portfolio/PortfolioObservationRefusalTest.java)`#anObservationOlderThanThePreviousOneIsRefusedAndAnEqualOrNewerOneIsAccepted` |
-| R1 | Un remplacement de vue qui saute une révision | D1, D3 | 4.1, 4.2 | [`SavedViewPersistenceInvariantsTest`](../../../morpheus-application/src/test/java/com/morpheus/application/query/saved/SavedViewPersistenceInvariantsTest.java), `SavedViewPersistenceParityTest` |
-| R1 | Une complétion de synchronisation avant sa tentative | D1, D3 | 5.1, 5.2 | [`SyncPersistenceInvariantsTest`](../../../morpheus-application/src/test/java/com/morpheus/application/sync/SyncPersistenceInvariantsTest.java), [`SyncStatePersistenceParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SyncStatePersistenceParityTest.java) |
-| R1 | Les contrôles de politiques | D1, D3 | 3.1, 3.2 | [`PolicyPersistenceInvariantsTest`](../../../morpheus-application/src/test/java/com/morpheus/application/policy/PolicyPersistenceInvariantsTest.java), `PolicyPersistenceParityTest` |
-| R1 | Les contrôles de connaissance de spécification | D1, D3 | 7.2, 7.3 | [`KnowledgeStorePersistenceInvariantsTest`](../../../morpheus-application/src/test/java/com/morpheus/application/store/KnowledgeStorePersistenceInvariantsTest.java) |
-| R1 | Les deux textes de résultat de cycle de vie | D3 | 6.1, 6.2 | [`ControlledChangeLifecycleMutationServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/lifecycle/mutation/ControlledChangeLifecycleMutationServiceTest.java)`#theTwoSuccessReasonsOfAPersistenceResultAreWrittenByItsType` |
-| R2 | Une règle copiée dans les deux stores | D2 | 2.1 | `PersistenceInvariantOwnershipTest#everyMessageBothStoresWriteIsStorageOwnedOrAwaitingItsMove`, `#aMessageCopiedIntoAMemoryStoreAndItsTwinIsRefusedByNamingBothFiles` |
-| R2 | Un refus que seul le stockage décide | D2, D3 | 2.1 | `PersistenceInvariantOwnershipTest#everyStorageOwnedRefusalIsStillWrittenByBothStores` |
-| R3 | Un refus remonté sort de la liste | D2 | 2.1 | `PersistenceInvariantOwnershipTest#theRefusalsAwaitingTheirMoveAreExactlyThoseBothStoresStillWrite` |
-| R3 | Une liste plus longue que son plafond | D2 | 2.1 | `PersistenceInvariantOwnershipTest#theListOfRefusalsAwaitingTheirMoveEqualsItsCeiling` |
+| R1 | Une observation de fraîcheur qui recule | D1, D3 ; vue de classes | 5.1, 5.2 | [`PortfolioObservationRefusalTest`](../../../morpheus-domain/src/test/java/com/morpheus/domain/portfolio/PortfolioObservationRefusalTest.java)`#anObservationOlderThanThePreviousOneIsRefusedAndAnEqualOrNewerOneIsAccepted` |
+| R1 | Un remplacement de vue qui saute une révision | D1, D3 ; séquence, vue de classes | 4.1, 4.2 | [`SavedViewPersistenceInvariantsTest`](../../../morpheus-application/src/test/java/com/morpheus/application/query/saved/SavedViewPersistenceInvariantsTest.java), `SavedViewPersistenceParityTest` |
+| R1 | Une complétion de synchronisation avant sa tentative | D1, D3 ; vue de classes | 5.1, 5.2 | [`SyncPersistenceInvariantsTest`](../../../morpheus-application/src/test/java/com/morpheus/application/sync/SyncPersistenceInvariantsTest.java), [`SyncStatePersistenceParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SyncStatePersistenceParityTest.java) |
+| R1 | Les contrôles de politiques | D1, D3 ; vue de classes | 3.1, 3.2 | [`PolicyPersistenceInvariantsTest`](../../../morpheus-application/src/test/java/com/morpheus/application/policy/PolicyPersistenceInvariantsTest.java), `PolicyPersistenceParityTest` |
+| R1 | Les contrôles de connaissance de spécification | D1, D3 ; vue de composants | 7.2, 7.3 | [`KnowledgeStorePersistenceInvariantsTest`](../../../morpheus-application/src/test/java/com/morpheus/application/store/KnowledgeStorePersistenceInvariantsTest.java) |
+| R1 | Les deux textes de résultat de cycle de vie | D3 ; vue de composants | 6.1, 6.2 | [`ControlledChangeLifecycleMutationServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/lifecycle/mutation/ControlledChangeLifecycleMutationServiceTest.java)`#theTwoSuccessReasonsOfAPersistenceResultAreWrittenByItsType` |
+| R2 | Une règle copiée dans les deux stores | D2 ; vue d'activité | 2.1 | `PersistenceInvariantOwnershipTest#everyMessageBothStoresWriteIsStorageOwnedOrAwaitingItsMove`, `#aMessageCopiedIntoAMemoryStoreAndItsTwinIsRefusedByNamingBothFiles` |
+| R2 | Un refus que seul le stockage décide | D2, D3 ; vue d'activité | 2.1 | `PersistenceInvariantOwnershipTest#everyStorageOwnedRefusalIsStillWrittenByBothStores` |
+| R3 | Un refus remonté sort de la liste | D2 ; vue d'activité | 2.1 | `PersistenceInvariantOwnershipTest#theRefusalsAwaitingTheirMoveAreExactlyThoseBothStoresStillWrite` |
+| R3 | Une liste plus longue que son plafond | D2 ; vue d'activité | 2.1 | `PersistenceInvariantOwnershipTest#theListOfRefusalsAwaitingTheirMoveEqualsItsCeiling` |
 
 ## Sources
 

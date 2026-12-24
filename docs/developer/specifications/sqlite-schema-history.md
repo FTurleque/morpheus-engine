@@ -1,7 +1,7 @@
 # Historique des migrations du schéma SQLite (`sqlite-schema-history`)
 
 Spec de référence : [`openspec/specs/sqlite-schema-history/spec.md`](../../../openspec/specs/sqlite-schema-history/spec.md)
-· Relevé du 2026-11-04 sur `2913fc30`.
+· Relevé du 2026-11-04 sur `2913fc30` · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -61,7 +61,8 @@ sauvegarde, puis `rejectUnacceptedLedger` applique `accepts` à chaque ligne du 
 côté de la base vive.
 
 `[EXISTANT VÉRIFIÉ]` **Copie avant migration (R7 à R9).** À l'ouverture d'une connexion qui n'est pas déjà sous une
-portée dont le schéma est prêt, `SqliteStoreConnection` appelle `SqlitePreMigrationCopy.keepIfTheSchemaWillAdvance`
+portée dont le schéma est prêt, et si la base n'est pas à la version supportée, `SqliteStoreConnection` prend le tour
+exclusif de `SqliteInitializationGate` et appelle `SqlitePreMigrationCopy.keepIfTheSchemaWillAdvance`
 avant `SqliteSchemaManager.migrate`. Si la version la plus haute enregistrée est comprise entre 1 et la constante
 exclue, `VACUUM INTO` écrit `<base>.pre-migration-v<NNN>-<horodatage>-<suffixe>.db` (NNN sur trois chiffres), le
 fichier est durci, son `integrity_check` doit répondre `ok` et sa version la plus haute doit être celle d'origine,
@@ -71,35 +72,89 @@ sans chemin. `VACUUM INTO` refuse une cible existante : une copie ne remplace au
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart | Qui vérifie, copie, migre et restaure une base ? | Persistance | R1, R4, R7, R10 | ci-dessous |
+| Activité | flowchart | Que fait l'ouverture d'une base avant d'avancer son schéma ? | Persistance | R1, R2, R7, R8, R9 | ci-dessous |
+| Séquence | sequenceDiagram | Que lit la vérification de schéma d'une opération, et que ne relit-elle plus ? | Persistance | R10, R11 | ci-dessous |
+| Séquence | sequenceDiagram | Dans quel ordre une restauration hors ligne vérifie-t-elle le registre ? | Persistance | R4 | ci-dessous |
+| Classes | classDiagram | Quels types portent l'identité d'une migration ? | Persistance | R1, R2, R3, R10 | ci-dessous |
+| Persistance | erDiagram | Que garde le registre d'une base ? | Persistance | R2, R5 | ci-dessous |
+
+Non applicables : états (une base n'a pas de cycle de vie déclaré : sa version enregistrée est un entier que l'activité compare) ;
+paquets (voir [`sqlite-store-packages`](sqlite-store-packages.md)) ; cas d'utilisation (le parcours de l'opérateur est
+décrit par [`schema-upgrade-guidance`](schema-upgrade-guidance.md)) ; contexte et déploiement (aucun système externe : la
+base, sa copie et sa sauvegarde sont des fichiers locaux).
+
+### Qui vérifie, copie, migre et restaure une base ?
+
+Type : diagramme de composants (flowchart) · Existant vérifié dans `com.morpheus.store.sqlite.runtime` · Exigences R1, R4,
+R7, R10.
+
+```mermaid
+flowchart LR
+    stores["stores Sqlite…Store"]
+    subgraph runtime["Persistance : paquet runtime"]
+        opening["SqliteStoreConnection"]
+        gate["SqliteInitializationGate"]
+        copy["SqlitePreMigrationCopy"]
+        manager["SqliteSchemaManager"]
+        catalog["SqliteSchemaManager.Catalog"]
+        maintenance["SqliteServerMaintenance"]
+    end
+    resources["ressources db/migration"]
+    db[("base vive")]
+    kept[("copie pre-migration")]
+    backup[("sauvegarde")]
+    stores --> opening
+    opening -->|"tour de vérification ou de préparation"| gate
+    opening --> copy
+    opening --> manager
+    copy -->|"VACUUM INTO"| kept
+    manager -->|"une fois par processus"| catalog
+    catalog --> resources
+    manager -->|"registre et migrations"| db
+    maintenance -->|"accepts, LEDGER_READ"| manager
+    maintenance -->|"vérifie"| backup
+    maintenance -->|"remplace"| db
+```
+
+L'ouverture et la restauration partagent la même règle d'acceptation, `SqliteSchemaManager.accepts`, et la même lecture du
+registre. Le portillon ne sépare que les fils d'un même processus.
+
 ### Que fait l'ouverture d'une base avant d'avancer son schéma ?
 
-Existant vérifié dans `SqliteStoreConnection.open`, `SqlitePreMigrationCopy` et `SqliteSchemaManager.migrate`.
-Exigences R1, R2, R7, R8 et R9.
+Type : diagramme d'activité (flowchart) · Existant vérifié dans `SqliteStoreConnection.bringSchemaUpToDate`,
+`SqliteInitializationGate`, `SqlitePreMigrationCopy` et `SqliteSchemaManager.migrate` · Exigences R1, R2, R7, R8, R9.
 
 ```mermaid
 flowchart TD
-    O["Ouverture d'une connexion de store"] --> P{"Portée déjà prête ?"}
-    P -->|"oui"| M["migrate"]
-    P -->|"non"| V{"Version enregistrée entre 1 et la constante exclue ?"}
-    V -->|"non (base neuve, à jour ou plus récente)"| M
-    V -->|"oui"| C["VACUUM INTO : copie nommée d'après la version d'origine"]
-    C --> K{"integrity_check ok et version d'origine ?"}
-    K -->|"non, version différente"| D["copie supprimée"] --> M
-    K -->|"échec d'écriture ou de contrôle"| R["PRE_MIGRATION_BACKUP_FAILED, aucune migration"]
-    K -->|"oui"| M
+    O["Ouverture d'une connexion de store"] --> P{"Portée active dont le schéma est prêt ?"}
+    P -->|"oui"| Z["rien à vérifier"]
+    P -->|"non"| V{"Tour partagé : version enregistrée égale à la version supportée ?"}
+    V -->|"oui"| M["migrate"]
+    V -->|"non"| G["Tour exclusif : préparer seul, version relue"]
+    G --> K{"Version enregistrée entre 1 et la version supportée exclue ?"}
+    K -->|"non : base neuve, déjà migrée ou plus récente"| M
+    K -->|"oui"| C["VACUUM INTO, puis integrity_check et version de la copie"]
+    C -->|"version différente de l'origine : copie supprimée"| M
+    C -->|"échec d'écriture ou de contrôle"| R["Refus PRE_MIGRATION_BACKUP_FAILED, aucune migration"]
+    C -->|"copie valide"| M
     M --> F{"Version enregistrée plus récente ?"}
-    F -->|"oui"| N["refus : is newer than supported"]
-    F -->|"non"| A{"accepts(version, nom, checksum) ?"}
-    A -->|"non"| H["refus : migration history mismatch"]
-    A -->|"oui"| E["migrations manquantes appliquées en une transaction"]
+    F -->|"oui"| N["Refus : is newer than supported"]
+    F -->|"non"| A{"Chaque ligne acceptée par accepts ?"}
+    A -->|"non"| H["Refus : migration history mismatch"]
+    A -->|"oui"| E["Migrations manquantes appliquées en une transaction"]
 ```
 
-La copie est prise avant le contrôle d'historique : une base à l'historique divergent est copiée puis refusée comme
+Des connexions qui ouvrent ensemble une base à jour la vérifient côte à côte ; si elle est neuve ou en retard, une seule la
+prépare et les autres attendent, puis relisent la version. Une attente trop longue ou interrompue est refusée comme une base
+occupée. La copie est prise avant le contrôle d'historique : une base à l'historique divergent est copiée puis refusée comme
 divergente, non comme échec de copie.
 
 ### Que lit la vérification de schéma d'une opération, et que ne relit-elle plus ?
 
-Existant vérifié dans `SqliteSchemaManager.migrate` et `SqliteSchemaManager.Catalog`. Exigences R10 et R11.
+Type : diagramme de séquence · Existant vérifié dans `SqliteSchemaManager.migrate` et `SqliteSchemaManager.Catalog`. Exigences R10 et R11.
 
 ```mermaid
 sequenceDiagram
@@ -122,26 +177,103 @@ sequenceDiagram
     SM-->>Op: "schéma prêt (marqué sur la portée)"
 ```
 
+Le catalogue évite de relire et de rehacher les ressources ; la comparaison au registre, elle, se refait à chaque
+opération, parce que seul le registre peut changer entre deux d'entre elles.
+
 ### Dans quel ordre une restauration hors ligne vérifie-t-elle le registre ?
 
-Existant vérifié dans `SqliteServerMaintenance.restoreOffline`. Exigence R4.
+Type : diagramme de séquence · Existant vérifié dans `SqliteServerMaintenance.restoreOffline` · Exigence R4.
 
 ```mermaid
 sequenceDiagram
-    participant O as "Opérateur"
-    participant M as "SqliteServerMaintenance"
-    participant L as "Base vive"
-    O->>M: "restoreOffline(sauvegarde, base, confirmé)"
-    M->>M: "confirmation, bail exclusif, entrées non liens symboliques"
-    M->>M: "verify(sauvegarde) puis copie de travail et empreinte"
-    M->>M: "rejectUnacceptedLedger (accepts sur chaque ligne)"
-    alt "registre non accepté"
-        M-->>O: "IllegalArgumentException, base vive intacte"
-    else "registre accepté"
-        M->>L: "mise de côté, remplacement atomique, vérification"
-        M-->>O: "base restaurée"
+    participant O as Opérateur
+    participant M as SqliteServerMaintenance
+    participant L as Base vive
+    O->>M: restoreOffline(sauvegarde, base, confirmé)
+    alt non confirmé
+        M-->>O: refus, explicit confirmation
+    else sauvegarde corrompue, plus récente ou registre non accepté
+        M->>M: verify(sauvegarde), accepts sur chaque ligne du registre
+        M-->>O: IllegalArgumentException, base vive intacte
+    else sauvegarde acceptée
+        M->>L: bail serveur et bail exclusif de la base
+        M->>L: refuser un lien ou un fichier annexe inattendu
+        M->>M: copie de travail, verify et même empreinte SHA-256
+        M->>L: mise de côté, puis remplacement atomique
+        opt remplacement en échec
+            M->>L: remettre la base mise de côté
+        end
+        M->>L: durcir les droits, verify(base) sous le bail
+        M-->>O: BackupVerification de la base restaurée
     end
 ```
+
+La sauvegarde et son registre sont vérifiés **avant** tout bail et avant de toucher à la base vive ; la copie de travail et
+la base remplacée le sont à nouveau.
+
+### Quels types portent l'identité d'une migration ?
+
+Type : diagramme de classes · Existant vérifié dans `SqliteSchemaManager` ; membres utiles seulement · Exigences R1, R2, R3,
+R10.
+
+```mermaid
+classDiagram
+    class SqliteSchemaManager {
+        ~int SUPPORTED_SCHEMA_VERSION$
+        ~String LEDGER_READ$
+        ~migrate(Connection) void
+        ~currentVersion(Connection) int
+        ~accepts(int, String, String)$ boolean
+    }
+    class Catalog {
+        ~ofProcess()$ Catalog
+        ~migrations() List~Known~
+        ~find(int) Known
+    }
+    class ScriptLoader {
+        <<interface>>
+        ~load(String) String
+    }
+    class Known {
+        <<record>>
+        int version
+        String name
+        String script
+        String canonicalChecksum
+        String crlfChecksum
+        ~accepts(String, String) boolean
+    }
+    class AppliedMigration {
+        <<record>>
+        String name
+        String checksum
+    }
+    SqliteSchemaManager --> Catalog : catalogue du processus
+    Catalog ..> ScriptLoader : lit chaque ressource
+    Catalog "1" *-- "*" Known
+    SqliteSchemaManager ..> AppliedMigration : ligne lue au registre
+    Known ..> AppliedMigration : comparée à
+```
+
+`Known` porte la règle d'acceptation : même nom et l'une des deux empreintes, celle du texte canonique ou celle du même
+texte en CRLF. Aucun de ces types n'est public.
+
+### Que garde le registre d'une base ?
+
+Type : diagramme entité-association · Existant vérifié dans `SqliteSchemaManager.createMigrationLedger` · Exigences R2, R5.
+
+```mermaid
+erDiagram
+    schema_migrations {
+        integer version PK "une ligne par version supportée"
+        text name "nom de la migration"
+        text checksum "SHA-256, 64 chiffres hexadécimaux"
+        text applied_at "instant d'application"
+    }
+```
+
+Le registre n'est rattaché à aucune autre table. Une ligne acceptée n'est jamais réécrite, même quand son empreinte est
+celle du texte en CRLF.
 
 ## Écarts et questions ouvertes
 
@@ -175,6 +307,16 @@ sequenceDiagram
 - **R9, « no process ends on a history mismatch »** : `#twoConcurrentOpeningsLeaveOnlyTrueCopies` (deux fils) l'exige ;
   `#twoProcessesOpeningOneOutdatedDatabaseLeaveOnlyTrueCopies` (deux processus) accepte la sortie `REFUSED` sans en
   contrôler la cause.
+- **R10, « en une seule requête »** : `SqliteSchemaManager.migrate` lit le registre une fois, mais
+  `SqliteStoreConnection.bringSchemaUpToDate` lit d'abord sa version la plus haute
+  (`SqlitePreMigrationCopy.recordedVersion`), une fois sur une base à jour et de nouveau avant une copie.
+  `SqliteSchemaVerificationCostTest#aCurrentDatabaseIsVerifiedByOneReadOfTheLedger` ne compte que `migrate`. L'ouverture
+  d'une base à jour lit donc le registre deux fois ; aucune ressource de migration n'est relue.
+- **Ouvertures simultanées, absentes de la spec** : `SqliteInitializationGate` ordonne la préparation d'une base entre les
+  connexions d'un même processus, avec une attente bornée refusée comme base occupée (`SqliteConcurrentFirstOpenTest`,
+  `SqliteInitializationGateTest`). Entre deux processus, seul le délai d'occupation de SQLite les départage.
+- **R8, contrôle d'intégrité** : le refus quand la copie échoue à son `integrity_check` n'a ni scénario ni test ; les tests
+  exercent l'échec d'écriture. Scénario de refus non écrit, preuve manquante.
 - **Comportement vérifié absent de la spec** : l'acceptation exige aussi l'égalité du **nom** de la migration ; une
   copie est écrite avant le refus d'un historique divergent (aucun test n'affirme son absence ni sa présence) ;
   `#aServerBackupOfAnOutdatedDatabaseIsAlreadyMigratedAndOnlyTheKeptCopyIsNot` fixe qu'une sauvegarde serveur d'une
@@ -188,11 +330,11 @@ sequenceDiagram
 | R1 | A database created by a Linux build opens with a Windows build | idem | idem | même classe, `#aLedgerWrittenByAnLfCheckoutOpensAndIsLeftAsRecorded` |
 | R1 | A changed migration is still refused | idem | idem | même classe, `#aMigrationWhoseContentChangedIsStillRefused` ; [`SqliteSchemaMigrationTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteSchemaMigrationTest.java)`#modifiedMigrationHistoryIsRejected` |
 | R2 | A legacy Windows ledger is accepted as recorded | idem | idem | `SqliteMigrationLineEndingCompatibilityTest#aLedgerWrittenByACrlfCheckoutOpensAndIsLeftAsRecorded` (registre inchangé après ouverture) |
-| R3 | Editing a released migration fails the build | — | idem | [`SqliteMigrationChecksumGoldenTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteMigrationChecksumGoldenTest.java)`#aNewDatabaseRecordsTheCanonicalChecksumOfEveryMigration`, `#everyMigrationIsPinned` |
+| R3 | Editing a released migration fails the build | classes | idem | [`SqliteMigrationChecksumGoldenTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteMigrationChecksumGoldenTest.java)`#aNewDatabaseRecordsTheCanonicalChecksumOfEveryMigration`, `#everyMigrationIsPinned` |
 | R4 | A backup with an incompatible ledger is refused | séquence de restauration | idem | [`SqliteRestoreLedgerVerificationTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteRestoreLedgerVerificationTest.java)`#aBackupWhoseLedgerTheRuntimeRefusesIsNotRestoredAndTheLiveDatabaseSurvives` |
 | R4 | A backup from the other platform is restored | idem | idem | même classe, `#aBackupWrittenByAnLfCheckoutIsRestoredAndOpens`, `#aBackupWrittenByACrlfCheckoutIsRestoredAndOpens` |
-| R5 | A new database records every supported migration once | — | archive `2026-10-10-derive-schema-replay-expectations-from-the-constant` | `SqliteSchemaMigrationTest#migrationsCreateVersionedNormalizedFoundationWithoutGenericJsonPayload` (`currentVersion`), `#migrationReplayIsIdempotentAndLedgerContainsOneEntryPerSupportedMigration` (compte, 64 chiffres hexadécimaux) |
-| R5 | Reopening is a no-op | — | idem | `SqliteSchemaMigrationTest#migrationReplayIsIdempotentAndLedgerContainsOneEntryPerSupportedMigration` |
+| R5 | A new database records every supported migration once | persistance | archive `2026-10-10-derive-schema-replay-expectations-from-the-constant` | `SqliteSchemaMigrationTest#migrationsCreateVersionedNormalizedFoundationWithoutGenericJsonPayload` (`currentVersion`), `#migrationReplayIsIdempotentAndLedgerContainsOneEntryPerSupportedMigration` (compte, 64 chiffres hexadécimaux) |
+| R5 | Reopening is a no-op | persistance | idem | `SqliteSchemaMigrationTest#migrationReplayIsIdempotentAndLedgerContainsOneEntryPerSupportedMigration` |
 | R6 | The replay test names the invariant and reads the constant | — | idem | même méthode (nom et constante) |
 | R6 | A restated version is refused | — | idem | `SqliteStoreTestsDeriveTheSchemaVersionTest#noStoreTestComparesTheSchemaVersionOrTheLedgerCountWithALiteral`, `#theScannedShapeIsTheLiteralComparisonAndNotTheDerivedOne` |
 | R6 | A frozen historical baseline is excluded by name | — | idem | **Preuve manquante** : `FROZEN_BASELINES` est vide, `R2UpgradeCompatibilityTest` n'existe plus |

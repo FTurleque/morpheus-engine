@@ -3,6 +3,8 @@
 ## Purpose
 Define the order in which a change analysis returns the current and proposed scenarios of a requirement.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/change-analysis-scenario-order.md](../../../docs/developer/specifications/change-analysis-scenario-order.md).
+
 ## Requirements
 
 ### Requirement: The scenarios of an analysis SHALL follow their source key, never their generated identity
@@ -14,11 +16,13 @@ the same source to the next.
 
 #### Scenario: Two scenarios published in the same millisecond
 
+- **GIVEN** a source whose scenarios receive newly generated identities at each publication
 - **WHEN** the same change is analysed after two publications of the same source
 - **THEN** its proposed scenarios come in the same order both times
 
 #### Scenario: Identities opposed to source keys
 
+- **GIVEN** two scenarios of one requirement, each carrying its source key
 - **WHEN** the scenario with the lower identity has the higher source key
 - **THEN** it comes second
 

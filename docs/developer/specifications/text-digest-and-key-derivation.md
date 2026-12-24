@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/text-digest-and-key-derivation/spec.md`](../../../openspec/specs/text-digest-and-key-derivation/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -64,8 +65,19 @@ l'énonce.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Qui a le droit de calculer une empreinte ? | Providers et plugins, Persistance, Socle applicatif, API HTTP locale et distante | R1, R3 | [ci-dessous](#qui-a-le-droit-de-calculer-une-empreinte-) |
+| Activité | flowchart (activité, adaptation UML) | Quelle dérivation de clé, pour quel fournisseur ? | Providers et plugins | R5 | [ci-dessous](#quelle-dérivation-de-clé-pour-quel-fournisseur-) |
+| Activité | flowchart (activité, adaptation UML) | Que refuse le build quand une classe calcule ou dérive elle-même ? | Gates et preuves | R3, R4 | [ci-dessous](#que-refuse-le-build-quand-une-classe-calcule-ou-dérive-elle-même-) |
+
+Non applicables : séquence (un seul appel de fonction) ; classes (deux classes utilitaires sans état, déjà nommées dans les composants) ;
+états (aucun cycle de vie) ; persistance (les empreintes sont enregistrées par d'autres capacités) ; paquets (aucun ordre
+de paquets en jeu) ; cas d'utilisation, déploiement et contexte (aucun acteur ni système externe).
+
 ### Qui a le droit de calculer une empreinte ?
 
+Type : flowchart (composants, adaptation UML).
 Existant vérifié. Il répond à R1 et R3 : un seul calcul de texte, quatre exceptions de flux ou de fichier, une règle qui
 refuse le reste.
 
@@ -82,6 +94,7 @@ flowchart LR
 
 ### Quelle dérivation de clé, pour quel fournisseur ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié. Il répond à R5 : la clé commune replie les accents ; la clé synthétique, nommée à part, ne les replie pas.
 
 ```mermaid
@@ -91,6 +104,38 @@ flowchart TD
     S --> I["identifiant externe"]
     Y --> I
 ```
+
+### Que refuse le build quand une classe calcule ou dérive elle-même ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigences R3, R4.
+
+```mermaid
+flowchart TD
+    src["Source principale d'un module"]
+    digest{"Demande-t-elle un MessageDigest ?"}
+    site{"Classe nommée dans DIGEST_SITES ?"}
+    ko1["Échec : classe ou fichier nommé"]
+    helper{"Déclare-t-elle slug, stableKey, readAllLines,<br/>joinContent ou sha256(String) ?"}
+    owner{"Fichier propriétaire dans HELPER_OWNERS ?"}
+    ko2["Échec : fichier, ligne et aide nommés"]
+    ok["Accepté"]
+    stale["Classe nommée qui ne demande plus d'empreinte"]
+    ko3["Échec : retirer le nom de la liste"]
+    src --> digest
+    digest -- oui --> site
+    site -- non --> ko1
+    site -- oui --> helper
+    digest -- non --> helper
+    helper -- non --> ok
+    helper -- oui --> owner
+    owner -- non --> ko2
+    owner -- oui --> ok
+    stale --> ko3
+```
+
+La demande d'empreinte est vue deux fois : par l'appel compilé à `MessageDigest.getInstance`, et par le texte
+`getInstance("SHA-256")` dans toutes les sources principales, testkit compris. Les aides ne se reconnaissent qu'à leur nom,
+par le texte. `slug` et `stableKey` n'ont pas de propriétaire : nulle classe ne peut les déclarer.
 
 ## Écarts et questions ouvertes
 
@@ -134,7 +179,7 @@ flowchart TD
 | R2 | Two providers on a deficient platform | — | idem | `TextDigestTest#thePlatformWithoutTheDigestIsReportedWithOneWording` (constante seule) ; **preuve manquante** pour l'échec réel |
 | R3 | A reader hashes for itself | flux des empreintes | idem | `TextDigestOwnershipArchitectureTest#onlyTheNamedClassesAskThePlatformForAMessageDigest` et `#noProductSourceOutsideTheNamedListCallsTheDigestByItsAlgorithmName` |
 | R3 | An excused class disappears | idem | idem | `TextDigestOwnershipArchitectureTest#everyNamedClassStillAsksThePlatformForAMessageDigest` |
-| R4 | A fourth reader is added | — | idem | `TextDigestOwnershipArchitectureTest#theKeyLineAndContentHelpersAreDeclaredOnlyByTheirOwner` ; `#theDeclarationPatternIsNotAFamilyPrefix` ; `#theRulesSeeTheOwnersTheyProtect` |
+| R4 | A fourth reader is added | activité du build | idem | `TextDigestOwnershipArchitectureTest#theKeyLineAndContentHelpersAreDeclaredOnlyByTheirOwner` ; `#theDeclarationPatternIsNotAFamilyPrefix` ; `#theRulesSeeTheOwnersTheyProtect` |
 | R4 | An unreadable source | — | idem | partielle : [`OpenSpecRefusedFileNameTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecRefusedFileNameTest.java)`#anEvidenceBudgetRefusalNamesTheFileAsItExistsInEveryReader` |
 | R5 | An accented title in the synthetic provider | choix de dérivation | idem | [`SyntheticSpecificationContentReaderTest`](../../../morpheus-provider-synthetic/src/test/java/com/morpheus/provider/synthetic/SyntheticSpecificationContentReaderTest.java)`#anAccentedScenarioTitleKeepsTheKeyItsPersistedIdentityWasDerivedFrom` ; commune : [`StableKeyTest`](../../../morpheus-application/src/test/java/com/morpheus/application/foundation/StableKeyTest.java)`#anAccentedLetterIsFoldedToItsBaseLetter` |
 | R5 | A title that leaves nothing | choix de dérivation | idem | `StableKeyTest#aTitleThatLeavesNothingIsRefusedByName` ; synthétique : `SyntheticSpecificationContentReaderTest#aScenarioTitleThatLeavesNoKeyKeepsTheIdentityOfItsRequirementPrefix` (voir Écarts) |

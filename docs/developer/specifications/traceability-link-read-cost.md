@@ -1,6 +1,7 @@
 # Coût de la lecture des liens de traçabilité (`traceability-link-read-cost`)
 
 Spec de référence : [`spec.md`](../../../openspec/specs/traceability-link-read-cost/spec.md) · Relevé du 2026-12-17 sur `94cbe9ad`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -50,9 +51,21 @@ mêmes liens, les mêmes preuves et le même ordre sur les deux stores.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Qui lit les liens d'une extrémité ? | Requêtes et analyse ; Gouvernance et portefeuille ; Persistance | R1, R2 | [ci-dessous](#qui-lit-les-liens-dune-extrémité-) |
+| Séquence | sequenceDiagram | Combien d'énoncés prépare la lecture des liens d'une extrémité ? | Persistance | R1, R2 | [ci-dessous](#combien-dénoncés-prépare-la-lecture-des-liens-dune-extrémité-) |
+| Persistance | erDiagram | Quelles tables un lot écrit-il ? | Persistance | R1, R2 | [`traceability-link-batch-write.md`](traceability-link-batch-write.md#diagrammes) |
+
+Non applicables : activité (l'ordre des requêtes et les refus sont dans la séquence) ; classes (deux méthodes d'un port portent la
+règle, montrées dans les composants) ; états (une lecture ne change aucun état) ; paquets (aucune frontière touchée) ; cas
+d'utilisation (aucun parcours propre) ; déploiement et contexte (aucun nœud ni système externe).
+
 ### Combien d'énoncés prépare la lecture des liens d'une extrémité ?
 
-Existant (2 + L énoncés, L liens retournés) puis cible livrée (deux énoncés). Exigences : R1, R2.
+Type : sequenceDiagram · Existant vérifié pour la partie « Après » · Exigences R1, R2.
+
+Avant : 2 + L énoncés pour L liens retournés. Après : deux énoncés.
 
 ```mermaid
 sequenceDiagram
@@ -82,6 +95,41 @@ sequenceDiagram
     end
 ```
 
+### Qui lit les liens d'une extrémité ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    subgraph application["Application : cas d'usage et ports"]
+        TT["TraceabilityTraversalService<br/>une lecture par nœud visité"]
+        CA["ChangeAnalysisService"]
+        TR["TraceRequirementService"]
+        CC["ChangeContextQueryService"]
+        SC["SpecificationContextQueryService"]
+        CO["ChangeCompletenessService<br/>un seul changement"]
+        OR["ChangeOrchestrationStateService"]
+        P{{"port TraceabilityStore<br/>outgoing, incoming"}}
+    end
+    subgraph persistance["Persistance"]
+        M["MemoryTraceabilityStore"]
+        S["SqliteTraceabilityStore"]
+    end
+    CA --> TT
+    TR --> TT
+    CC --> TT
+    TT --> P
+    SC --> P
+    OR --> CO --> P
+    OR --> P
+    M -->|"implémente"| P
+    S -->|"implémente"| P
+```
+
+Une traversée multiplie cette lecture par le nombre de nœuds visités : c'est ce qui rend son coût unitaire important. Le
+rapport qualité n'y passe plus ; il lit la traçabilité par ensembles (voir
+[`quality-report-traceability-cost.md`](quality-report-traceability-cost.md)).
+
 ## Écarts et questions ouvertes
 
 - `[ÉCART]` La conception proposait d'ordonner la requête des preuves par `(link_id, evidence_id)`. Le tri n'est pas
@@ -96,14 +144,16 @@ sequenceDiagram
 - `[EXISTANT VÉRIFIÉ]` `findLink` et la lecture d'une définition lors d'une écriture lisent encore les preuves d'un seul
   lien par un énoncé à part : un énoncé par appel, pas par lien retourné.
 - Pas d'ADR : forme de requête interne au store, retour arrière sans coût (`.claude/rules/adr.md`).
+- `[EXISTANT VÉRIFIÉ]` La section « Objet et périmètre » cite le rapport qualité parmi les acteurs. Il ne lit plus les liens
+  d'une extrémité : il passe par `identitiesWithAnyLink` et `linksBetweenKinds`.
 
 ## Traçabilité
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | A small and a large read prepare the same statements | séquence | `read-traceability-links-in-a-fixed-number-of-statements` | [`SqliteTraceabilityReadCostTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityReadCostTest.java)`#aSmallAndALargeReadPrepareTheSameStatements` (3 liens × 1 preuve contre 300 × 4, sortant et entrant, rien d'écrit) et `#aRelationFilterAndAnEmptyReadCostTheSameWhateverTheSize` |
+| R1 | A small and a large read prepare the same statements | séquence, composants | `read-traceability-links-in-a-fixed-number-of-statements` | [`SqliteTraceabilityReadCostTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityReadCostTest.java)`#aSmallAndALargeReadPrepareTheSameStatements` (3 liens × 1 preuve contre 300 × 4, sortant et entrant, rien d'écrit) et `#aRelationFilterAndAnEmptyReadCostTheSameWhateverTheSize` |
 | R1 | The count is checked on every build | séquence | idem | les mêmes tests, suite ordinaire de `morpheus-store-sqlite` ; rouges quand la lecture des preuves revient dans la boucle (`outgoing: 3 links=5 statements, 300 links=302 statements`, violation plantée, Javadoc du test) ; plan : [`SqliteQueryPlanGuardTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteQueryPlanGuardTest.java)`#everyGuardedStatementIsServedByAnIndexOnAMigratedDatabase` |
-| R2 | Several evidence per link are all returned | séquence | idem | `SqliteTraceabilityReadCostTest#everyLinkReadComesBackWithTheEvidenceItWasStoredWith` ; [`TraceabilityLinkReadParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TraceabilityLinkReadParityTest.java)`#everyLinkIsReadInBothDirectionsWithTheWholeOfItsEvidenceInTheSameOrder` et `#aLinkSharedByTwoSnapshotsIsReadInEachWithItsEvidenceAndNothingElseLeaks` |
+| R2 | Several evidence per link are all returned | persistance | idem | `SqliteTraceabilityReadCostTest#everyLinkReadComesBackWithTheEvidenceItWasStoredWith` ; [`TraceabilityLinkReadParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TraceabilityLinkReadParityTest.java)`#everyLinkIsReadInBothDirectionsWithTheWholeOfItsEvidenceInTheSameOrder` et `#aLinkSharedByTwoSnapshotsIsReadInEachWithItsEvidenceAndNothingElseLeaks` |
 | R2 | An unknown snapshot is still refused | séquence | idem | [`SqliteTraceabilityStorePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityStorePersistenceTest.java)`#readingTheLinksOfAnUnknownSnapshotIsRefusedByNameInBothDirections` ; `TraceabilityLinkReadParityTest#anUnknownSnapshotIsRefusedWithTheSameMessageAndAKnownSnapshotWithoutLinkReadsEmpty` |
 | R2 | A known snapshot without link answers empty | séquence | idem | `SqliteTraceabilityStorePersistenceTest#aKnownSnapshotWithoutLinkAnswersEmptyInBothDirections` ; même test de parité |
 

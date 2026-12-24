@@ -1,7 +1,8 @@
 # Limite de durée de chaque job de workflow (`workflow-job-time-limit`)
 
-Spec de référence : [`openspec/specs/workflow-job-time-limit/spec.md`](../../../openspec/specs/workflow-job-time-limit/spec.md), consolidé dans `openspec/specs/` à l'archivage
-· Changement : `bound-every-workflow-job-in-time`.
+Spec de référence : [`openspec/specs/workflow-job-time-limit/spec.md`](../../../openspec/specs/workflow-job-time-limit/spec.md)
+· Changement : archive `2026-12-15-bound-every-workflow-job-in-time`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -35,7 +36,31 @@ déclare pas.
 
 ## Diagrammes
 
-Aucun : règle statique, sans interaction.
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Quel job de workflow est refusé ? | Gates et preuves ; Distribution et CI | R1 | [ci-dessous](#quel-job-de-workflow-est-refusé-) |
+
+Non applicables : composants (une classe de test lit un dossier) ; séquence (gate statique, remplacée par l'activité) ; classes (aucun type de production) ; états (un job déclare sa limite ou non) ; persistance (aucune table) ; paquets (aucune frontière de module) ; cas d'utilisation (aucune surface publique) ; déploiement (des runners hébergés, sans processus MORPHEUS) ; contexte (GitHub Actions applique la limite, le test ne lit que le texte).
+
+### Quel job de workflow est refusé ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`AuditHardeningWorkflowContractTest`, `WorkflowText`) · Exigence R1.
+
+```mermaid
+flowchart TD
+    F["Chaque *.yml de .github/workflows"] --> J{"Au moins un job lu<br/>sous jobs: ?"}
+    J -- "non" --> X1["Échec : has no job the cut can read"]
+    J -- "oui" --> U{"uses: au niveau du job ?"}
+    U -- "oui" --> I["Hors règle : workflow réutilisable"]
+    U -- "non" --> T{"timeout-minutes: au niveau du job,<br/>pas d'une étape ?"}
+    T -- "oui" --> OK["Job borné"]
+    T -- "non" --> X2["Faute : fichier / job"]
+    F -. "aucun job dans aucun fichier" .-> X3["Échec : the rule is vacuous"]
+```
+
+Toutes les fautes sont rendues en un seul échec. Le niveau se lit à l'indentation : une limite d'étape ne borne ni les autres
+étapes ni l'attente entre elles. L'exemption du workflow réutilisable est prouvée par
+`WorkflowTextTest#aJobThatOnlyCallsAReusableWorkflowIsRecognised`.
 
 ## Écarts et questions ouvertes
 
@@ -51,10 +76,10 @@ Aucun : règle statique, sans interaction.
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | The required verification job is bounded | D1 | `bound-every-workflow-job-in-time` | clé `timeout-minutes` du job `verify` de `ci.yml`, contrôlée par `AuditHardeningWorkflowContractTest#everyJobOfEveryWorkflowDeclaresItsOwnTimeLimit` ; dépassement non provoqué |
-| R1 | A job without a limit is refused | D2 | idem | `AuditHardeningWorkflowContractTest#everyJobOfEveryWorkflowDeclaresItsOwnTimeLimit` (rouge avant la clé, nomme `ci.yml / verify` ; violation plantée sur `security.yml`, nomme `security.yml / dependency-check`) |
-| R1 | A limit declared on a step only is not enough | D2 | idem | [`WorkflowTextTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/WorkflowTextTest.java)`#aTimeLimitCountsOnlyAtTheLevelOfTheJob` |
-| R1 | A new workflow is covered without editing the test | D2 | idem | même méthode de contrat, qui énumère le dossier ; `WorkflowTextTest#aWorkflowWithoutAJobsSectionYieldsNoJobSoTheCallerCanRefuseIt` pour la garde |
+| R1 | The required verification job is bounded | organigramme ; D1 | archive `2026-12-15-bound-every-workflow-job-in-time` | clé `timeout-minutes` du job `verify` de `ci.yml`, contrôlée par `AuditHardeningWorkflowContractTest#everyJobOfEveryWorkflowDeclaresItsOwnTimeLimit` ; dépassement non provoqué |
+| R1 | A job without a limit is refused | organigramme ; D2 | idem | `AuditHardeningWorkflowContractTest#everyJobOfEveryWorkflowDeclaresItsOwnTimeLimit` (rouge avant la clé, nomme `ci.yml / verify` ; violation plantée sur `security.yml`, nomme `security.yml / dependency-check`) |
+| R1 | A limit declared on a step only is not enough | organigramme ; D2 | idem | [`WorkflowTextTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/WorkflowTextTest.java)`#aTimeLimitCountsOnlyAtTheLevelOfTheJob` |
+| R1 | A new workflow is covered without editing the test | organigramme ; D2 | idem | même méthode de contrat, qui énumère le dossier ; `WorkflowTextTest#aWorkflowWithoutAJobsSectionYieldsNoJobSoTheCallerCanRefuseIt` pour la garde |
 
 ## Sources
 

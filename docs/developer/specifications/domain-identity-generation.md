@@ -3,6 +3,7 @@
 Spec de référence : [`openspec/specs/domain-identity-generation/spec.md`](../../../openspec/specs/domain-identity-generation/spec.md),
 issue du changement archivé `generate-domain-identities-in-order`
 (`openspec/changes/archive/2026-11-14-generate-domain-identities-in-order/`).
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -37,8 +38,19 @@ la même milliseconde. Toute liste triée par identité rend donc le même ordre
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Que rend la séquence selon l'horloge ? | Domaine | R1 | [ci-dessous](#que-rend-la-séquence-selon-lhorloge-) |
+| Classes | classDiagram (UML) | Quels types produisent et gardent l'ordre ? | Domaine | R1 | [ci-dessous](#quels-types-produisent-et-gardent-lordre-) |
+| Séquence | sequenceDiagram (UML) | Que se passe-t-il quand une identité est générée ou lue ? | Domaine | R1 | [ci-dessous](#que-se-passe-t-il-quand-une-identité-est-générée-ou-lue-) |
+
+Non applicables : composants (une seule partie, deux classes) ; états (le compteur est décrit par l'activité) ; persistance (la valeur est
+enregistrée par d'autres capacités) ; paquets (aucune frontière de module en jeu) ; cas d'utilisation, déploiement et
+contexte (aucun acteur ni système externe).
+
 ### Que rend la séquence selon l'horloge ?
 
+Type : flowchart (activité, adaptation UML).
 Existant. Exigence R1.
 
 ```mermaid
@@ -53,6 +65,60 @@ flowchart TD
     M --> R
 ```
 
+### Quels types produisent et gardent l'ordre ?
+
+Type : classDiagram (UML) · Existant vérifié · Exigence R1.
+
+```mermaid
+classDiagram
+    direction LR
+    class DomainIdentity {
+        <<record>>
+        +value UUID
+        -SEQUENCE$
+        -RANDOM$
+        +generate()$ DomainIdentity
+        +parse(String)$ DomainIdentity
+        +compareTo(DomainIdentity) int
+    }
+    class MonotonicTimestampSequence {
+        <<final>>
+        COUNTER_BITS$
+        -lastMillis long
+        -counter int
+        ~next(long) long
+    }
+    DomainIdentity --> MonotonicTimestampSequence : une instance par processus
+```
+
+`next` est `synchronized` : deux fils du même processus reçoivent deux valeurs distinctes et ordonnées. La séquence est
+visible du seul paquet `com.morpheus.domain.identity`. Le constructeur compact vérifie la version et la variante, donc
+`generate` et `parse` passent par le même contrôle.
+
+### Que se passe-t-il quand une identité est générée ou lue ?
+
+Type : sequenceDiagram (UML) · Existant vérifié · Exigence R1.
+
+```mermaid
+sequenceDiagram
+    participant A as Appelant
+    participant D as DomainIdentity
+    participant M as MonotonicTimestampSequence
+    A->>D: generate()
+    D->>M: next(System.currentTimeMillis())
+    M-->>D: horodatage et compteur
+    D-->>A: identité UUIDv7, plus grande que la précédente du processus
+    A->>D: parse(texte)
+    alt UUID de version 7 et de variante RFC
+        D-->>A: identité de même valeur
+    else autre UUID
+        D-->>A: IllegalArgumentException (DomainIdentity must be an RFC 9562 UUIDv7)
+    end
+```
+
+La génération ne lit l'horloge qu'une fois et laisse la séquence décider de l'ordre. La lecture d'une identité existante
+n'avance pas la séquence. Un texte qui n'est pas un UUID est refusé plus tôt, par `UUID.fromString`.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` L'ordre de deux identités créées par deux processus dans la même milliseconde n'est pas garanti.
@@ -65,7 +131,7 @@ flowchart TD
 | R1 | Identities generated within one millisecond | organigramme | `generate-domain-identities-in-order` | [`DomainIdentityTest`](../../../morpheus-domain/src/test/java/com/morpheus/domain/identity/DomainIdentityTest.java)`#identitiesGeneratedInOneMillisecondCompareInTheOrderOfGeneration` ; `CliCommandTranscriptTest` (transcription `analyze-change-json`) |
 | R1 | Counter overflow within one millisecond | organigramme | idem | [`MonotonicTimestampSequenceTest`](../../../morpheus-domain/src/test/java/com/morpheus/domain/identity/MonotonicTimestampSequenceTest.java)`#aCounterThatOverflowsMovesToTheNextMillisecondWithAFreshSeed` |
 | R1 | System clock that goes back | organigramme | idem | `MonotonicTimestampSequenceTest#aClockThatGoesBackContinuesOnTheLastTimestamp` |
-| R1 | A value that is not a UUIDv7 is still refused | — | idem | `DomainIdentityTest#rejectsNonUuidV7Values` |
+| R1 | A value that is not a UUIDv7 is still refused | séquence | idem | `DomainIdentityTest#rejectsNonUuidV7Values` |
 
 ## Sources
 

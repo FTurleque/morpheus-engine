@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/remote-proxy-upstream-bounds/spec.md`](../../../openspec/specs/remote-proxy-upstream-bounds/spec.md)
 · Relevé du 2026-11-06 sur `8c038add`, complété par le changement `bound-the-wait-for-a-remote-response-slot`.
+ · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -23,9 +24,9 @@ borne est atteinte.
 | R1 | Every upstream call SHALL have a read timeout | 60 s pour une route READ, 300 s pour une route WRITE ou ADMIN | `[EXIGENCE]` |
 | R2 | Every proxied response SHALL be read within the memory budget | toute réponse prend un créneau et respecte la taille ; une écriture prend le sien après la réponse amont et l'attend au plus jusqu'à l'échéance de son appel | `[EXIGENCE]` |
 | R3 | A timed-out write SHALL be answered as an unknown outcome | `504 UPSTREAM_WRITE_TIMEOUT`, relire avant de rejouer | `[EXIGENCE]` |
-| R4 | Une écriture sans créneau de réponse à son échéance reçoit un refus de résultat inconnu | `504 RESPONSE_BUDGET_WRITE_TIMEOUT`, réponse amont fermée, aucun créneau rendu | `[EXIGENCE]` (changement en cours) |
-| R5 | L'adaptateur HTTP n'attend aucun sémaphore sans délai | aucun `Semaphore.acquire` ni `acquireUninterruptibly` dans `com.morpheus.api..` | `[EXIGENCE]` (changement en cours) |
-| R6 | La réponse à une écriture relayée commence avant l'échéance de son appel | réponse commencée à l'échéance au plus tard, terminée après le délai total d'écriture au plus tard ; borne écrite et calculée | `[EXIGENCE]` (changement en cours) |
+| R4 | Une écriture sans créneau de réponse à son échéance reçoit un refus de résultat inconnu | `504 RESPONSE_BUDGET_WRITE_TIMEOUT`, réponse amont fermée, aucun créneau rendu | `[EXIGENCE]` (archive `2026-11-06-bound-the-wait-for-a-remote-response-slot`) |
+| R5 | L'adaptateur HTTP n'attend aucun sémaphore sans délai | aucun `Semaphore.acquire` ni `acquireUninterruptibly` dans `com.morpheus.api..` | `[EXIGENCE]` (archive `2026-11-06-bound-the-wait-for-a-remote-response-slot`) |
+| R6 | La réponse à une écriture relayée commence avant l'échéance de son appel | réponse commencée à l'échéance au plus tard, terminée après le délai total d'écriture au plus tard ; borne écrite et calculée | `[EXIGENCE]` (archive `2026-11-06-bound-the-wait-for-a-remote-response-slot`) |
 
 ## Comportement détaillé
 
@@ -54,9 +55,19 @@ utilisateur du serveur d'équipe, et `RemoteWriteResponseBoundDocumentationTest`
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Séquence (écriture) | `sequenceDiagram` (UML) | Que se passe-t-il pour une écriture relayée quand tous les créneaux de réponse sont pris ? | API HTTP locale et distante | R2, R3, R4, R6 | [ci-dessous](#que-se-passe-t-il-pour-une-écriture-relayée-quand-tous-les-créneaux-de-réponse-sont-pris-) |
+| Séquence (lecture) | `sequenceDiagram` (UML) | Pourquoi une lecture est-elle refusée avant d'être relayée ? | API HTTP locale et distante | R1, R2 | [ci-dessous](#pourquoi-une-lecture-est-elle-refusée-avant-dêtre-relayée-) |
+| Composants | `flowchart` (composants, adaptation UML) | Quelles classes portent les bornes du relais ? | API HTTP locale et distante ; Gates et preuves | R1, R2, R5 | [ci-dessous](#quelles-classes-portent-les-bornes-du-relais-) |
+| Classes | `classDiagram` (UML) | Quel type porte l'échéance d'un appel ? | API HTTP locale et distante | R1, R3 | [ci-dessous](#quel-type-porte-léchéance-dun-appel-) |
+
+Non applicables : activité (les décisions sont les alternatives des deux séquences) ; états (un créneau est pris ou rendu dans un seul appel, sans état suivi) ; persistance (aucun effet persisté par ces bornes) ; paquets (tout est dans `com.morpheus.api.remote`) ; cas d'utilisation (le client n'a aucun choix à faire) ; déploiement (mode serveur d'équipe, [arc42 §7.4](../../architecture/arc42/07-vue-deploiement.md#74-mode-serveur-déquipe)) ; contexte (aucun système externe).
+
 ### Que se passe-t-il pour une écriture relayée quand tous les créneaux de réponse sont pris ?
 
-Existant vérifié après le changement. Séquence UML ; les alternatives montrent les trois issues d'une écriture.
+Type : sequenceDiagram (UML) · Existant vérifié · Exigences R2, R3, R4, R6. Les alternatives montrent les trois issues d'une
+écriture.
 
 ```mermaid
 sequenceDiagram
@@ -90,10 +101,108 @@ Exigences : R2 et R6 pour l'attente bornée et la borne vue du client, R3 pour l
 dernière. La séquence complète de la façade (authentification, autorisation, journal) est dans
 [`remote-access-journal.md`](remote-access-journal.md#séquence-de-la-façade-distante).
 
+### Pourquoi une lecture est-elle refusée avant d'être relayée ?
+
+Type : sequenceDiagram (UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+sequenceDiagram
+    actor C as Client distant (READ)
+    participant S as MorpheusRemoteHttpServer.serve
+    participant T as MorpheusRemoteProxyTransport
+    participant R as responseSlots
+    participant L as Serveur local (loopback)
+    S->>T: forward(échéance READ)
+    T->>R: tryAcquire sans attente
+    alt aucun créneau libre
+        T-->>S: 429 RESPONSE_BUDGET_EXHAUSTED, rien n'est envoyé
+    else créneau obtenu
+        T->>L: client.send (timeout = échéance)
+        alt pas d'en-têtes à l'échéance
+            T-->>S: 504 UPSTREAM_TIMEOUT
+        else longueur absente ou au-delà de la borne
+            T-->>S: 502 UPSTREAM_LENGTH_REQUIRED ou UPSTREAM_RESPONSE_TOO_LARGE
+        else réponse bornée
+            T->>C: relais borné (TimedBoundedResponseWriter)
+        end
+        T->>R: release
+    end
+    S->>C: refus éventuel (renderFailure)
+```
+
+Une lecture peut être refusée tôt parce que la rejouer ne change rien. Une écriture prend son créneau après la réponse amont :
+la refuser avant serait sûr, la refuser après sans le dire ferait croire à un échec d'une opération peut-être faite.
+
+### Quelles classes portent les bornes du relais ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2, R5.
+
+```mermaid
+flowchart LR
+    subgraph api["API HTTP locale et distante"]
+        S["MorpheusRemoteHttpServer.serve"]
+        P["MorpheusRemoteRoutePolicy<br/>rôle de la route"]
+        U["UpstreamDeadline<br/>READ ou WRITE"]
+        T["MorpheusRemoteProxyTransport"]
+        X["MorpheusRemoteProxyTargetResolver"]
+        R["responseSlots<br/>sémaphore équitable"]
+        W["TimedBoundedResponseWriter"]
+        L["Serveur local<br/>127.0.0.1"]
+    end
+    subgraph gates["Gates et preuves"]
+        G["RemoteServerArchitectureTest"]
+    end
+    S --> P
+    P -->|"upstreamDeadline"| U
+    S --> T
+    U --> T
+    T --> X
+    T --> R
+    T -->|"HTTP loopback, capacité interne"| L
+    T --> W
+    G -.->|"refuse une attente sans délai"| R
+```
+
+L'échéance vient de la route autorisée, donc du rôle, jamais de la méthode HTTP. Le transport ne relaie pas l'en-tête
+`Authorization` ; il ajoute la capacité interne du serveur local.
+
+### Quel type porte l'échéance d'un appel ?
+
+Type : classDiagram (UML) · Existant vérifié · Exigences R1, R3.
+
+```mermaid
+classDiagram
+    class MorpheusRemoteProxyTransport {
+        forward(...)
+        -awaitResponseBudget(...)
+    }
+    class UpstreamDeadline {
+        <<record>>
+        Duration timeout
+        boolean readOnly
+        +UpstreamDeadline READ$
+        +UpstreamDeadline WRITE$
+        -expired() TransportException
+    }
+    class TransportException {
+        <<exception>>
+        int status
+        String code
+    }
+    MorpheusRemoteProxyTransport ..> UpstreamDeadline : reçoit
+    MorpheusRemoteProxyTransport ..> TransportException : lève
+    UpstreamDeadline ..> TransportException : nomme le refus
+```
+
+Le même record porte la durée et le sens du dépassement : une échéance de lecture donne `UPSTREAM_TIMEOUT`, une échéance
+d'écriture `UPSTREAM_WRITE_TIMEOUT` avec un résultat inconnu. Un appel ne peut donc pas recevoir la durée d'un rôle et le
+message de l'autre.
+
 ## Écarts et questions ouvertes
 
-- `[EXISTANT VÉRIFIÉ]` La section `## Purpose` de la spec principale ne renvoie à aucune page durable ; l'ajout de ce
-  renvoi relève d'un changement de spec principale.
+- `[EXISTANT VÉRIFIÉ]` Un commentaire Javadoc de `MorpheusRemoteRuntimeState` dit encore qu'une mutation n'a pas d'échéance
+  amont et peut rester active sans fin. Le code lui donne `UpstreamDeadline.WRITE`, comme R1 le demande : le commentaire est
+  périmé.
 - `[EXISTANT VÉRIFIÉ]` `morpheus-v1-remote-m26.yaml` déclare la réponse `RelayedWriteOutcomeUnknown`
   (`UPSTREAM_WRITE_TIMEOUT`, `RESPONSE_BUDGET_WRITE_TIMEOUT`) sur chaque opération que la façade relaie à l'échéance
   des écritures, `GET /metrics` compris : c'est une route ADMIN, et l'échéance suit le rôle, pas la méthode. Les
@@ -114,16 +223,16 @@ dernière. La séquence complète de la façade (authentification, autorisation,
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
 | R1 | A write that never answers ends | séquence ci-dessus, 1re alternative | — | [`MorpheusRemoteProxyResponseBudgetTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/MorpheusRemoteProxyResponseBudgetTest.java)`#aWriteTheUpstreamNeverAnswersEndsAtItsDeadlineAsAnUnknownOutcome` |
-| R1 | The privileged ceiling recovers | — | — | même classe : `#asManyStuckWritesAsThePrivilegedCeilingEndAndTheCeilingAdmitsTheNext` |
-| R1 | Every role has the deadline of its role | — | — | `MorpheusRemoteRoutePolicyTest#onEveryRouteOfTheTableEveryRoleHasTheUpstreamDeadlineOfItsRole` |
-| R2 | An oversized response to a write is refused | — | — | `MorpheusRemoteProxyResponseBudgetTest#anOversizedResponseToAWriteIsRefusedByNameAndItsSlotComesBack` |
+| R1 | The privileged ceiling recovers | séquence, 1re alternative | — | même classe : `#asManyStuckWritesAsThePrivilegedCeilingEndAndTheCeilingAdmitsTheNext` |
+| R1 | Every role has the deadline of its role | classes | — | `MorpheusRemoteRoutePolicyTest#onEveryRouteOfTheTableEveryRoleHasTheUpstreamDeadlineOfItsRole` |
+| R2 | An oversized response to a write is refused | composants | — | `MorpheusRemoteProxyResponseBudgetTest#anOversizedResponseToAWriteIsRefusedByNameAndItsSlotComesBack` |
 | R2 | A write waits for a slot that frees in time | séquence, « créneau obtenu » | `bound-the-wait-for-a-remote-response-slot`, tâche 2.2 | même classe : `#aMutationWaitsForTheBudgetRatherThanBeingRefusedAfterItsCommit` |
 | R3 | The client is told to read before retrying | séquence, 1re alternative | — | même classe : `#aWriteTheUpstreamNeverAnswersEndsAtItsDeadlineAsAnUnknownOutcome` |
 | R4 | Aucun créneau ne se libère avant l'échéance | séquence, dernière alternative | tâches 1.2, 2.1 | même classe : `#aWriteThatGetsNoSlotBeforeItsDeadlineIsRefusedAsAnUnknownOutcome` |
 | R4 | Le refus n'est pas celui d'un amont lent | idem | tâche 1.2 | même classe : `#aWriteThatGetsNoSlotBeforeItsDeadlineIsRefusedAsAnUnknownOutcome` et `#aWriteTheUpstreamNeverAnswersEndsAtItsDeadlineAsAnUnknownOutcome` |
 | R4 | Le refus est consigné une fois | séquence, `completed` dans le `finally` | tâche 1.3 | [`RemoteAccessJournalHttpTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/RemoteAccessJournalHttpTest.java)`#aWriteRefusedForWantOfAResponseSlotIsRecordedOnceAndGivesBackEverySlotItHeld` |
 | R4 | Le refus est documenté pour les clients distants | — | tâches 1.3, 3.3 | [`RemoteWriteResponseBoundDocumentationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/RemoteWriteResponseBoundDocumentationTest.java)`#theRemoteOpenApiDeclaresTheUnknownOutcomeOnExactlyTheOperationsRelayedOnTheWritesDeadline` sur [`morpheus-v1-remote-m26.yaml`](../reference/openapi/morpheus-v1-remote-m26.yaml) ; `PublicHttpRouteConvergenceTest` |
-| R5 | Une attente non bornée réintroduite | — | tâches 1.1, 2.3 | [`RemoteServerArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m26/RemoteServerArchitectureTest.java)`#noClassOfTheHttpAdapterWaitsOnASemaphoreWithoutADeadline` |
+| R5 | Une attente non bornée réintroduite | composants | tâches 1.1, 2.3 | [`RemoteServerArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m26/RemoteServerArchitectureTest.java)`#noClassOfTheHttpAdapterWaitsOnASemaphoreWithoutADeadline` |
 | R6 | La borne écrite suit les constantes | — | tâche 1.4 | [`RemoteWriteResponseBoundDocumentationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/RemoteWriteResponseBoundDocumentationTest.java) |
 
 ## Sources
@@ -132,4 +241,5 @@ dernière. La séquence complète de la façade (authentification, autorisation,
   nommés.
 - Page développeur : [`../REMOTE_SERVER_PLATFORM.md`](../REMOTE_SERVER_PLATFORM.md), section « Concurrence et timeout
   proxy ».
-- Changement : `openspec/changes/archive/2026-11-06-bound-the-wait-for-a-remote-response-slot/`.
+- Changements archivés : `2026-10-28-bound-every-upstream-call-of-the-remote-proxy`,
+  `2026-11-04-bound-every-write-of-the-remote-proxy`, `2026-11-06-bound-the-wait-for-a-remote-response-slot`.

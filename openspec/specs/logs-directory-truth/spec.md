@@ -14,16 +14,19 @@ the directory MUST NOT be resolved, printed or documented.
 
 #### Scenario: The file mode writes where the layout says
 
+- **GIVEN** a logs directory the product resolves for the arguments of the process
 - **WHEN** the operational log mode is the file mode
 - **THEN** events are appended as JSON-lines to a file under the directory the `paths` command prints
 
 #### Scenario: The file is bounded
 
+- **GIVEN** a log file in the file mode, with the fixed number of older generations already present
 - **WHEN** the file reaches its size bound
 - **THEN** it is rotated, at most a fixed number of generations is kept, and the oldest is removed
 
 #### Scenario: The file is private
 
+- **GIVEN** the file mode and a logs directory that holds no log file yet
 - **WHEN** the file is created
 - **THEN** it has the permissions the product gives a private file it writes
 

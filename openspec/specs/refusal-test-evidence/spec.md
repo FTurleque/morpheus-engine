@@ -21,11 +21,13 @@ architecture suite MUST fail on a call that discards its result or binds it to a
 
 #### Scenario: A captured exception nobody reads is refused
 
+- **GIVEN** a test that expects an exception type the repository does not declare
 - **WHEN** the result is assigned to a variable that does not appear again in the method
 - **THEN** the architecture suite fails in the same way
 
 #### Scenario: A refusal whose message is asserted is accepted
 
+- **GIVEN** a test that expects an exception type the repository does not declare
 - **WHEN** the result is bound and its message or code is compared in the same method
 - **THEN** the architecture suite passes for that call
 

@@ -20,6 +20,7 @@ the warning is wrong or accepted for that code.
 
 #### Scenario: The rule key is not a reason
 
+- **GIVEN** a `@SuppressWarnings("unchecked")` under `src/main/java` with a comment on its line
 - **WHEN** the only comment repeats the key of the suppressed rule
 - **THEN** the suite fails in the same way
 
@@ -30,5 +31,6 @@ that is not MUST be refused with a named refusal that identifies the field.
 
 #### Scenario: A list where an object is expected
 
+- **GIVEN** an MCP tool whose published schema declares the argument as an object of string values
 - **WHEN** an MCP tool receives a list for an argument that must be an object
 - **THEN** the call is refused with a named refusal naming the argument, not a class cast failure

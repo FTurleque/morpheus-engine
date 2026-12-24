@@ -3,7 +3,10 @@
 Spec de référence : [`openspec/specs/local-api-trust-boundary/spec.md`](../../../openspec/specs/local-api-trust-boundary/spec.md)
 · décision : [ADR-0171](../../architecture/adr/SEC-0171-l-api-locale-ne-sert-que-le-compte-qui-la-lance.md) (acceptée) ;
 modèle de menace : [ADR-0065](../../architecture/adr/ARCH-0065-jdk-httpserver-local-api.md) et
-[ADR-0105](../../architecture/adr/SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md), non modifiés.
+[ADR-0105](../../architecture/adr/SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md), non modifiés
+· Archives : `2026-12-15-decide-who-the-local-api-trusts`,
+`2026-12-23-create-the-local-capability-file-private-from-its-creation`.
+ · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -59,7 +62,19 @@ que l'opérateur en lit.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Séquence (requête) | `sequenceDiagram` (UML) | Où le refus intervient-il, par rapport aux défenses existantes ? | API HTTP locale et distante | R2 | [ci-dessous](#où-le-refus-intervient-il-par-rapport-aux-défenses-existantes-) |
+| Séquence (fichier) | `sequenceDiagram` (UML) | Quand un autre compte peut-il ouvrir le fichier de capacité ? | API HTTP locale et distante ; Ingestion et publication (`files`) | R3 | [ci-dessous](#quand-un-autre-compte-peut-il-ouvrir-le-fichier-de-capacité-) |
+| Composants | `flowchart` (composants, adaptation UML) | Quelles classes publient et vérifient la capacité ? | CLI et câblage ; API HTTP locale et distante ; Ingestion et publication (`files`) ; Gates et preuves | R2, R3 | [ci-dessous](#quelles-classes-publient-et-vérifient-la-capacité-) |
+| États | `stateDiagram-v2` (UML) | Quels états le fichier de capacité traverse-t-il ? | API HTTP locale et distante | R2, R3 | [ci-dessous](#quels-états-le-fichier-de-capacité-traverse-t-il-) |
+| Déploiement | `flowchart` (déploiement, adaptation UML) | Quels comptes de l'hôte atteignent quoi ? | API HTTP locale et distante | R1, R2, R3 | [ci-dessous](#quels-comptes-de-lhôte-atteignent-quoi-) |
+
+Non applicables : activité (les décisions sont celles des deux séquences) ; classes (la capacité est un jeton et un nom d'en-tête, sans type du domaine) ; persistance (aucune table : le fichier est décrit par ses états) ; paquets (les classes sont dans `com.morpheus.api.local`, l'ordre des paquets relève d'ADR-0155) ; cas d'utilisation (un seul geste de l'opérateur, lancer `morpheus api`) ; contexte (aucun système externe).
+
 ### Où le refus intervient-il, par rapport aux défenses existantes ?
+
+Type : sequenceDiagram (UML) · Existant vérifié · Exigence R2.
 
 ```mermaid
 sequenceDiagram
@@ -82,7 +97,13 @@ sequenceDiagram
     end
 ```
 
+`LoopbackRequestProtectedHttpServer` enveloppe le serveur du JDK, et `CapabilityProtectedHttpServer` l'enveloppe à son tour :
+le contrôle d'origine s'exécute donc le premier. Une requête refusée n'atteint ni un travailleur de base de données ni un
+routeur. La capacité est comparée par `MessageDigest.isEqual`, et une seule valeur d'en-tête est admise.
+
 ### Quand un autre compte peut-il ouvrir le fichier de capacité ?
+
+Type : sequenceDiagram (UML) · Existant vérifié · Exigence R3.
 
 ```mermaid
 sequenceDiagram
@@ -101,6 +122,95 @@ sequenceDiagram
 
 Aucun état du fichier n'admet l'ouverture par un autre compte (R3).
 
+### Quelles classes publient et vérifient la capacité ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R2, R3.
+
+```mermaid
+flowchart LR
+    subgraph cli["CLI et câblage"]
+        MM["MorpheusMain<br/>morpheus api"]
+    end
+    subgraph api["API HTTP locale et distante"]
+        HS["MorpheusHttpServer.startForLocalClients"]
+        BO["MorpheusLocalHttpServerBootstrap"]
+        IC["MorpheusInternalCapability<br/>generateForLocalClients"]
+        CF["LocalApiCapabilityFile"]
+        LO["LoopbackRequestProtectedHttpServer"]
+        CP["CapabilityProtectedHttpServer"]
+    end
+    subgraph fic["Ingestion et publication (files)"]
+        PH["LocalWritePermissionHardener"]
+    end
+    FI[("local-api-capability")]
+    G["LocalApiTrustBoundaryArchitectureTest"]
+    MM --> HS --> BO
+    BO --> IC
+    BO --> CF
+    BO --> CP
+    CP -->|"enveloppe"| LO
+    CP -->|"protect"| IC
+    CF --> PH
+    PH -->|"crée privé, vérifie"| FI
+    CF -->|"écrit, retire"| FI
+    G -.->|"interdit une surcharge sans capacité"| MM
+```
+
+Aucun port n'est en jeu : la garde est propre à l'adaptateur HTTP et `morpheus-application` ne lui prête que le contrôle des
+droits. `MorpheusInternalCapability` sert aussi le saut privé de la façade distante, avec un autre en-tête et sans fichier.
+
+### Quels états le fichier de capacité traverse-t-il ?
+
+Type : stateDiagram-v2 (UML) · Existant vérifié · Exigences R2, R3.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Absent
+    Absent --> Vide: createPrivateFile, droits définitifs
+    Vide --> Publié: requireWriteProtectedFile puis écriture du jeton
+    Vide --> Absent: droits trop larges ou erreur, démarrage refusé
+    Publié --> Absent: arrêt du serveur ou échec du démarrage, jeton encore le sien
+    Publié --> Remplacé: un autre serveur démarre sur le même répertoire
+    Remplacé --> Remplacé: arrêt du premier serveur, fichier laissé
+    Publié --> Orphelin: processus tué
+    Orphelin --> Absent: démarrage suivant, deleteIfExists
+```
+
+Un démarrage supprime toujours le fichier trouvé avant de créer le sien : un jeton n'est jamais réutilisé. Un fichier orphelin
+porte le jeton d'un processus qui ne sert plus. `Remplacé` se lit du point de vue du premier serveur : le fichier porte le jeton
+du second, et `retire` le laisse en place.
+
+### Quels comptes de l'hôte atteignent quoi ?
+
+Type : flowchart (déploiement, adaptation UML) · Existant vérifié · Exigences R1, R2, R3.
+
+```mermaid
+flowchart LR
+    subgraph hote["Hôte"]
+        subgraph compte["Compte qui exécute MORPHEUS"]
+            P["Processus morpheus api"]
+            CL["Client du même compte"]
+        end
+        subgraph autre["Autre compte, non fiable"]
+            X["Processus d'un autre compte"]
+        end
+        subgraph data["Répertoire de données"]
+            F[("local-api-capability<br/>propriétaire seul")]
+            DB[("Base SQLite")]
+        end
+    end
+    P -->|"publie"| F
+    P --> DB
+    CL -->|"lit le jeton"| F
+    CL -->|"boucle locale, avec capacité : servi"| P
+    X -->|"boucle locale, sans capacité : 401"| P
+    X -.->|"ouverture refusée"| F
+```
+
+La boucle locale n'identifie pas un compte ; la lecture du fichier le fait. L'autre compte peut encore joindre `health` et
+`readiness`, seules routes servies sans capacité. Un administrateur de l'hôte et un processus du même compte restent de
+confiance.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` Les refus de capacité ne sont pas comptés dans les métriques du serveur local : la conception les
@@ -116,17 +226,17 @@ Aucun état du fichier n'admet l'ouverture par un autre compte (R3).
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
-| R1 | The operator reads the security policy | D2 | tâche 4.1 | relecture ; `SECURITY.md` section « Local API », guide `morpheus api` |
+| R1 | The operator reads the security policy | déploiement ; D2 | tâche 4.1 | relecture ; `SECURITY.md` section « Local API », guide `morpheus api` |
 | R2 | A request from another account without the capability | diagramme ci-dessus | tâches 2.1, 3.1 | [`MorpheusLocalApiCapabilityIntegrationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusLocalApiCapabilityIntegrationTest.java)`#aRequestWithoutTheCapabilityChangesNothing` |
 | R2 | A request from the operator's client with the capability | diagramme ci-dessus | tâche 3.1 | même classe : `#aRequestWithTheCapabilityIsServed` |
-| R2 | The capability file is private and renewed | D1 | tâche 3.2 | même classe : `#theCapabilityFileIsPrivateAndRenewedAtEveryStart`, `#aServerThatCannotPublishItsCapabilityDoesNotStart` |
+| R2 | The capability file is private and renewed | composants, états ; D1 | tâche 3.2 | même classe : `#theCapabilityFileIsPrivateAndRenewedAtEveryStart`, `#aServerThatCannotPublishItsCapabilityDoesNotStart` |
 | R2 | The probes stay reachable | diagramme ci-dessus | tâche 3.1 | même classe : `#theProbesAnswerWithoutTheCapability` |
 | R3 | Un répertoire de données existant que les autres comptes peuvent traverser | second diagramme | tâches 1.2, 2.1 | [`LocalWritePermissionHardenerTest`](../../../morpheus-application/src/test/java/com/morpheus/application/files/LocalWritePermissionHardenerTest.java)`#createsAPrivateFileWithItsFinalPosixPermissionsInADirectoryOthersCanTraverse` (Linux, macOS) |
 | R3 | Un répertoire de données Windows dont les droits hérités ouvrent la lecture | second diagramme | tâches 1.3, 2.1 | même classe : `#createsAPrivateFileThatInheritsNoReadRightFromItsDirectory` (Windows) |
 | R3 | Le fichier ne peut pas être créé privé | second diagramme | tâche 2.2 | `LocalWritePermissionHardenerTest#refusesAPrivateFileThatComesOutReadableByOtherAccounts`, `MorpheusLocalApiCapabilityIntegrationTest#aServerRefusedForItsDataDirectoryLeavesNoCapabilityFileBehind` (Linux, macOS) |
-| R2 | (arrêt d'un serveur qui partage son répertoire de données) | comportement détaillé | — | même classe : `#stoppingAServerLeavesTheCapabilityOfTheOneThatReplacedItsFile` |
+| R2 | (arrêt d'un serveur qui partage son répertoire de données) | états | — | même classe : `#stoppingAServerLeavesTheCapabilityOfTheOneThatReplacedItsFile` |
 | R2 | (serveur élevé, client non élevé du même compte) | comportement détaillé | — | `LocalWritePermissionHardenerTest#aPrivateFileStaysOpenToTheRuntimeAccountWhenAnotherTrustedPrincipalOwnsIt` (Windows) |
-| R3 | (compte de domaine et compte local de même nom) | comportement détaillé | — | [`LocalWritePermissionPrincipalIdentityTest`](../../../morpheus-application/src/test/java/com/morpheus/application/files/LocalWritePermissionPrincipalIdentityTest.java)`#theRuntimeAccountOfADomainIsNotTheLocalAccountOfTheSameName` |
+| R3 | (compte de domaine et compte local de même nom) | déploiement | — | [`LocalWritePermissionPrincipalIdentityTest`](../../../morpheus-application/src/test/java/com/morpheus/application/files/LocalWritePermissionPrincipalIdentityTest.java)`#theRuntimeAccountOfADomainIsNotTheLocalAccountOfTheSameName` |
 
 ## Sources
 

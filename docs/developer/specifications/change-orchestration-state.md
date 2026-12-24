@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/change-orchestration-state/spec.md`](../../../openspec/specs/change-orchestration-state/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -68,9 +69,21 @@ snapshot publié : un fait inconnu reste distinct d'une absence réelle, et rien
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Quels ports l'état d'orchestration lit-il ? | Gouvernance et portefeuille ; Requêtes et analyse ; Persistance ; transports | R1, R7, R9 | [ci-dessous](#quels-ports-létat-dorchestration-lit-il-) |
+| Séquence | sequenceDiagram | Combien de fois l'état lit-il chaque store ? | Gouvernance et portefeuille ; Requêtes et analyse ; Persistance | R1, R8, R9 | [ci-dessous](#combien-de-fois-létat-lit-il-chaque-store-) |
+| Activité | flowchart (activité, adaptation UML) | Comment le service classe-t-il un fait ? | Gouvernance et portefeuille | R3, R6 | [ci-dessous](#comment-le-service-classe-t-il-un-fait-) |
+| Classes | classDiagram | Que contient l'état et d'où vient chaque partie ? | Gouvernance et portefeuille ; Requêtes et analyse | R1, R2 | [ci-dessous](#que-contient-létat-et-doù-vient-chaque-partie-) |
+
+Non applicables : états (l'état d'orchestration n'est jamais persisté ; le cycle de vie du changement est décrit par
+[BE-0119](../../architecture/adr/BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md)) ; persistance (aucune table
+propre) ; paquets (aucune frontière touchée) ; cas d'utilisation (un seul besoin, observer un changement) ; déploiement et
+contexte (aucun nœud ni système externe appelé).
+
 ### Combien de fois l'état lit-il chaque store ?
 
-Cible de `assess-the-orchestration-state-of-a-change-once` (AUD-PRF-21). Exigence : R9.
+Type : sequenceDiagram · Existant vérifié pour la partie « Après » · Exigences R1, R8, R9.
 
 ```mermaid
 sequenceDiagram
@@ -95,7 +108,7 @@ sequenceDiagram
         T->>Q: assessDerived(snapshot, complétude, ...)
     end
     alt changement absent du contenu
-        C-->>O: vide, refus "change not found in ACTIVE snapshot"
+        C-->>O: vide, refus « change not found in ACTIVE snapshot »
     end
 ```
 
@@ -104,7 +117,7 @@ demandé et celles de `unresolvedLinks`.
 
 ### Comment le service classe-t-il un fait ?
 
-Existant vérifié (`missingArtifacts`, `unavailableFacts`). Exigences : R3, R6.
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`missingArtifacts`, `unavailableFacts`) · Exigences R3, R6.
 
 ```mermaid
 flowchart TD
@@ -122,11 +135,12 @@ flowchart TD
 
 ### Que contient l'état et d'où vient chaque partie ?
 
-Existant vérifié (`ChangeOrchestrationState`). Exigences : R1, R2.
+Type : classDiagram · Existant vérifié (`ChangeOrchestrationState`) · Exigences R1, R2.
 
 ```mermaid
 classDiagram
     class ChangeOrchestrationState {
+        <<record>>
         snapshot
         change
         lifecycle
@@ -151,6 +165,47 @@ classDiagram
     ChangeOrchestrationStateService ..> ChangeTransitionEvaluationService : "évaluations"
     ChangeOrchestrationState o-- ChangeLifecycleObservation : "fourni par l'appelant"
 ```
+
+Le constructeur du record refuse `persisted=true` : l'état est une projection en direct, jamais une donnée stockée.
+
+### Quels ports l'état d'orchestration lit-il ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R7, R9.
+
+```mermaid
+flowchart LR
+    T["MorpheusJarvisOrchestrationApiService<br/>MorpheusJarvisOrchestrationCli<br/>MorpheusJarvisOrchestrationMcpTools"]
+    subgraph application["Application : cas d'usage et ports"]
+        O["ChangeOrchestrationStateService"]
+        C["ChangeCompletenessService"]
+        E["ChangeTransitionEvaluationService"]
+        P1{{"port SpecificationKnowledgeStore"}}
+        P2{{"port SnapshotBusinessContentStore"}}
+        P3{{"port VersionedRequirementStore"}}
+        P4{{"port TraceabilityStore"}}
+        P5{{"port ExternalReferenceStore"}}
+    end
+    subgraph persistance["Persistance"]
+        A["stores de store-memory<br/>et de store-sqlite"]
+    end
+    T --> O
+    O --> C
+    O -->|"valeurs déjà lues"| E
+    O --> P1
+    O --> P2
+    O -->|"liens du changement"| P4
+    O -->|"références du changement"| P5
+    C --> P3
+    C -->|"liens AFFECTS"| P4
+    A -->|"implémente"| P1
+    A -->|"implémente"| P2
+    A -->|"implémente"| P3
+    A -->|"implémente"| P4
+    A -->|"implémente"| P5
+```
+
+Le service ne dépend d'aucun résolveur de référence externe : l'état d'une référence est celui que porte le snapshot. Les
+évaluations de transition calculent sur le contenu et la complétude déjà lus, sans nouvelle lecture.
 
 ## Écarts et questions ouvertes
 
@@ -183,13 +238,16 @@ classDiagram
 - `[QUESTION]` L'origine de la capacité est le jalon M14 (`docs/project/roadmap/M14_EXECUTION.md`) et l'ADR archivé
   `docs/project/history/adr/0079-nondestructive-change-orchestration-state.md` ; aucun changement OpenSpec archivé
   ne porte cette spec.
+- `[EXISTANT VÉRIFIÉ]` L'exigence R6 énonce le statut `PARTIALLY_AVAILABLE` (une partie des contraintes a une sémantique
+  explicite), mais aucun scénario ne le décrit ; `ChangeOrchestrationStateServiceTest` l'asserte. Ce n'est pas un refus : la
+  spec reste telle quelle.
 
 ## Traçabilité
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | No active snapshot | classes | jalon M14, pas de changement archivé | [`ChangeOrchestrationStateServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/orchestration/ChangeOrchestrationStateServiceTest.java)`#withoutAnActiveSnapshotThereIsNoStateAndAnUnknownChangeIsRefusedByName` |
-| R1 | A change absent from the active snapshot | classes | idem | même test (préfixe du message `change not found in ACTIVE snapshot`) |
+| R1 | No active snapshot | classes, composants | jalon M14, pas de changement archivé | [`ChangeOrchestrationStateServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/orchestration/ChangeOrchestrationStateServiceTest.java)`#withoutAnActiveSnapshotThereIsNoStateAndAnUnknownChangeIsRefusedByName` |
+| R1 | A change absent from the active snapshot | séquence | idem | même test (préfixe du message `change not found in ACTIVE snapshot`) |
 | R1 | A persisted orchestration state is refused | classes | idem | Preuve manquante ; `persisted=false` asserté par `ChangeOrchestrationStateServiceTest#aChangeWithoutConstraintsHasNothingBlockingAndNoTransitionWithoutAnObservedState` |
 | R2 | Every lifecycle fact is reported | classes | idem | [`JarvisOrchestrationContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/JarvisOrchestrationContractTest.java)`#stateNeverInfersLifecycleAndKeepsUnknownConstraintSemanticsExplicit` (preuve partielle) |
 | R3 | An established absence | organigramme des faits | idem | `JarvisOrchestrationContractTest#stateNeverInfersLifecycleAndKeepsUnknownConstraintSemanticsExplicit` pour `acceptanceCriteria` ; `requirements` : preuve manquante |
@@ -200,11 +258,10 @@ classDiagram
 | R6 | No constraint | idem | idem | `ChangeOrchestrationStateServiceTest#aChangeWithoutConstraintsHasNothingBlockingAndNoTransitionWithoutAnObservedState` |
 | R6 | Constraints without semantics | idem | idem | `ChangeOrchestrationStateServiceTest#explicitConstraintsCountTheViolatedBlockingOnesAndUnknownSemanticsAreNeverBlocking` ; `JarvisOrchestrationContractTest#stateNeverInfersLifecycleAndKeepsUnknownConstraintSemanticsExplicit` (`blockingConstraints` dans `unavailableFacts`) |
 | R6 | A violated explicit blocking constraint | idem | idem | `ChangeOrchestrationStateServiceTest#explicitConstraintsCountTheViolatedBlockingOnesAndUnknownSemanticsAreNeverBlocking` |
-| R7 | An unresolved external reference | classes | idem | `JarvisOrchestrationContractTest#stateExposesConstraintPolicySeverityAndEvidence` (types et ordre) ; `ChangeOrchestrationStateServiceTest#anUnresolvedLinkOfTheChangeIsListedAndAResolvedOneIsNot` (liens de traçabilité) ; absence d'appel de résolveur : preuve manquante |
-| R8 | No lifecycle state supplied | classes | idem | `JarvisOrchestrationContractTest#stateNeverInfersLifecycleAndKeepsUnknownConstraintSemanticsExplicit` ; [`MorpheusJarvisOrchestrationApiContractTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusJarvisOrchestrationApiContractTest.java)`#orchestrationStateKeepsLifecycleAndLegacyConstraintPolicyUnavailableUnlessCallerSuppliesLifecycle` ; [`MorpheusJarvisOrchestrationCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/MorpheusJarvisOrchestrationCliTest.java)`#stateCommandKeepsLifecycleAndLegacyConstraintPolicyUnavailableUnlessExplicitlySupplied` |
-| R8 | An unknown evaluation is not an allowed transition | classes | idem | `JarvisOrchestrationContractTest#unknownConstraintNeverBecomesBlockedOrSilentlyAllowed` (service d'évaluation) ; filtrage de l'état : preuve manquante |
-
-| R9 | More changes in the snapshot cost no more reads | séquence | `assess-the-orchestration-state-of-a-change-once` | [`ChangeOrchestrationStateCostTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ChangeOrchestrationStateCostTest.java)`#moreChangesInTheSnapshotCostNoMoreReads` |
+| R7 | An unresolved external reference | composants | idem | `JarvisOrchestrationContractTest#stateExposesConstraintPolicySeverityAndEvidence` (types et ordre) ; `ChangeOrchestrationStateServiceTest#anUnresolvedLinkOfTheChangeIsListedAndAResolvedOneIsNot` (liens de traçabilité) ; absence d'appel de résolveur : preuve manquante |
+| R8 | No lifecycle state supplied | séquence | idem | `JarvisOrchestrationContractTest#stateNeverInfersLifecycleAndKeepsUnknownConstraintSemanticsExplicit` ; [`MorpheusJarvisOrchestrationApiContractTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusJarvisOrchestrationApiContractTest.java)`#orchestrationStateKeepsLifecycleAndLegacyConstraintPolicyUnavailableUnlessCallerSuppliesLifecycle` ; [`MorpheusJarvisOrchestrationCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/MorpheusJarvisOrchestrationCliTest.java)`#stateCommandKeepsLifecycleAndLegacyConstraintPolicyUnavailableUnlessExplicitlySupplied` |
+| R8 | An unknown evaluation is not an allowed transition | séquence | idem | `JarvisOrchestrationContractTest#unknownConstraintNeverBecomesBlockedOrSilentlyAllowed` (service d'évaluation) ; filtrage de l'état : preuve manquante |
+| R9 | More changes in the snapshot cost no more reads | séquence, composants | `assess-the-orchestration-state-of-a-change-once` | [`ChangeOrchestrationStateCostTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ChangeOrchestrationStateCostTest.java)`#moreChangesInTheSnapshotCostNoMoreReads` |
 | R9 | Evaluating every transition reads the content once | séquence | idem | `ChangeOrchestrationStateCostTest#everyTransitionIsEvaluatedOnOneContentRead` |
 | R9 | The state of a change does not depend on its neighbours | séquence | idem | `ChangeOrchestrationStateCostTest#theStateOfAChangeDoesNotDependOnItsNeighbours` |
 | R9 | The count is checked on every build | séquence | idem | les trois tests ci-dessus, rouges quand le rapport du snapshot entier revient dans la boucle des transitions (violation plantée, Javadoc du test) |

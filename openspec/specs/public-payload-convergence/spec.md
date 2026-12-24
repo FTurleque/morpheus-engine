@@ -4,6 +4,8 @@
 Define what a domain value looks like when a transport shows it, who owns that shape, and what proves that two
 transports show the same one.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/public-payload-convergence.md](../../../docs/developer/specifications/public-payload-convergence.md).
+
 ## Requirements
 
 ### Requirement: A domain type shown on more than one transport SHALL have one public shape
@@ -30,6 +32,7 @@ transports. What each transport wraps around the shape MUST be named by the comp
 
 #### Scenario: One transport alters a shape on its way out
 
+- **GIVEN** a published fixture and a shared domain type two transports show
 - **WHEN** an adapter renames or drops a key of a shared shape before answering
 - **THEN** the architecture suite fails and names the domain type, the key and the two transports
 

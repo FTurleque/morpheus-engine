@@ -1,6 +1,6 @@
 # Un état de composition pour un snapshot existant (`composition-state-snapshot-integrity`)
 
-Spec de référence : [`spec.md`](../../../openspec/specs/composition-state-snapshot-integrity/spec.md) · Relevé du 2026-12-16, à partir de `179fcdc2`.
+Spec de référence : [`spec.md`](../../../openspec/specs/composition-state-snapshot-integrity/spec.md) · Relevé du 2026-12-16, à partir de `179fcdc2` · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -43,29 +43,140 @@ ses signatures ne portent pas la règle, chaque store la tient.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart | Qui écrit et qui lit un état de composition ? | CLI et câblage ; Serveur MCP ; API HTTP locale et distante ; Socle applicatif ; Persistance | R1, R2 | ci-dessous |
+| Séquence | sequenceDiagram | Dans quel ordre `save` contrôle-t-il et écrit-il ? | CLI et câblage ; Persistance | R1 | ci-dessous |
+| Classes | classDiagram | De quoi un état de composition est-il fait ? | Socle applicatif | R1, R2, R4 | ci-dessous |
+| Persistance | erDiagram | Que rattache le schéma ? | Persistance | R3 | ci-dessous |
+| Activité | flowchart | Que garde et que retire la migration V025 ? | Persistance | R4, R5 | ci-dessous |
+
+Non applicables : états (un état de composition est remplacé en entier, sans cycle de vie ; celui du snapshot est montré par
+[`interrupted-publication-recovery`](interrupted-publication-recovery.md)) ; paquets (aucune frontière de module n'est
+déplacée) ; cas d'utilisation, contexte et déploiement (aucun acteur externe ni nœud propre à cette règle).
+
+### Qui écrit et qui lit un état de composition ?
+
+Type : diagramme de composants (flowchart) · Existant vérifié dans `MorpheusCompositionCli`, `CompositionQueryService` et les
+deux stores · Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    subgraph transports["Transports"]
+        sync["MorpheusCompositionCli : composition sync"]
+        reads["composition status, et ses jumeaux HTTP et MCP"]
+    end
+    subgraph application["Application"]
+        publisher["ObservedProjectSnapshotPublisher"]
+        query["CompositionQueryService"]
+        states{{"port CompositionStateStore"}}
+        snapshots{{"port SpecificationKnowledgeStore"}}
+    end
+    subgraph persistance["Persistance"]
+        sqlite["SqliteCompositionStateStore"]
+        memory["MemoryCompositionStateStore"]
+    end
+    sync -->|"publie d'abord le snapshot"| publisher
+    publisher --> snapshots
+    sync -->|"puis save"| states
+    reads --> query
+    query -->|"find"| states
+    sqlite -->|"implémente"| states
+    memory -->|"implémente"| states
+    memory -->|"vérifie l'existence"| snapshots
+```
+
+Le store SQLite vérifie l'existence du snapshot dans sa propre base ; le store mémoire la demande au store de snapshots
+qu'il reçoit. L'unique écrivain de production publie toujours le snapshot avant d'enregistrer l'état.
+
 ### Dans quel ordre `save` contrôle-t-il et écrit-il ?
 
-Existant. Exigences R1, R2.
+Type : diagramme de séquence · Existant vérifié dans `SqliteCompositionStateStore.save` et `MemoryCompositionStateStore.save`
+· Exigence R1.
 
 ```mermaid
 sequenceDiagram
-    participant A as "appelant (composition sync)"
-    participant S as "store (mémoire ou SQLite)"
-    participant K as "snapshots"
-    A->>S: "save(state)"
-    S->>S: "refuser un état null"
-    S->>K: "le snapshot de l'état existe-t-il ?"
-    alt "snapshot absent"
-        S-->>A: "KnowledgeStoreException : snapshot not found for composition state"
-    else "snapshot présent"
-        S->>S: "remplacer l'état (une transaction en SQLite)"
-        S-->>A: "succès"
+    participant A as Appelant (composition sync)
+    participant S as Store (mémoire ou SQLite)
+    participant K as Snapshots
+    A->>S: save(state)
+    S->>S: refuser un état null
+    S->>K: le snapshot de l'état existe-t-il ?
+    alt snapshot absent
+        S-->>A: KnowledgeStoreException, snapshot not found for composition state
+        Note over S,K: rien n'est écrit, les autres états sont inchangés
+    else snapshot présent
+        S->>S: remplacer l'état (une transaction en SQLite)
+        S-->>A: succès
     end
 ```
 
+En SQLite, le contrôle est dans la même transaction que la suppression de l'état précédent et l'écriture du nouveau : un
+refus ne peut pas laisser un état à moitié remplacé.
+
+### De quoi un état de composition est-il fait ?
+
+Type : diagramme de classes · Existant vérifié dans `com.morpheus.application.composition` ; membres utiles seulement ·
+Exigences R1, R2, R4.
+
+```mermaid
+classDiagram
+    class CompositionStateStore {
+        <<interface>>
+        +save(CompositionSnapshotState) void
+        +find(KnowledgeSnapshotId) Optional~CompositionSnapshotState~
+    }
+    class CompositionSnapshotState {
+        <<record>>
+        KnowledgeSnapshotId snapshotId
+        primaryProviderId
+        providers
+        conflicts
+    }
+    class CompositionProviderState {
+        <<record>>
+        providerId
+        priority
+        required
+        available
+        diagnosticCount
+    }
+    class CompositionConflict {
+        <<record>>
+        entityType
+        logicalKey
+        field
+        selectedProviderId
+        reason
+    }
+    class CompositionCandidate {
+        <<record>>
+        providerId
+        priority
+        value
+        source
+        evidenceId
+    }
+    class CompositionResolution {
+        <<enumeration>>
+        IDENTICAL
+        PRECEDENCE_RECORDED
+        UNRESOLVED
+    }
+    CompositionStateStore ..> CompositionSnapshotState
+    CompositionSnapshotState "1" *-- "1..*" CompositionProviderState
+    CompositionSnapshotState "1" *-- "*" CompositionConflict
+    CompositionConflict "1" *-- "2..*" CompositionCandidate
+    CompositionConflict --> CompositionResolution
+```
+
+L'état porte l'identité de son snapshot mais ne sait pas s'il existe : seul un store peut le dire, d'où un contrôle tenu par
+chaque implémentation. Le fournisseur principal est l'un des fournisseurs de l'état.
+
 ### Que rattache le schéma ?
 
-Existant. Exigence R3.
+Type : diagramme entité-association · Existant vérifié dans `V025__composition_state_snapshot_key.sql` ; colonnes utiles
+seulement · Exigence R3.
 
 ```mermaid
 erDiagram
@@ -73,7 +184,52 @@ erDiagram
     composition_snapshot_state ||--o{ composition_provider_state : "snapshot_id, cascade"
     composition_snapshot_state ||--o{ composition_conflict : "snapshot_id, cascade"
     composition_conflict ||--o{ composition_conflict_candidate : "conflict_id, cascade"
+    composition_snapshot_state {
+        text snapshot_id PK,FK
+        text primary_provider_id
+    }
+    composition_provider_state {
+        text snapshot_id PK,FK
+        text provider_id PK
+        integer priority
+    }
+    composition_conflict {
+        integer conflict_id PK
+        text snapshot_id FK "unique avec les trois suivantes"
+        text entity_type
+        text logical_key
+        text field_name
+    }
+    composition_conflict_candidate {
+        integer conflict_id PK,FK
+        integer candidate_order PK
+        text provider_id
+    }
 ```
+
+La seule clé vers `knowledge_snapshots` suffit : les trois autres tables descendent de `composition_snapshot_state`, donc la
+cascade emporte l'état entier d'un snapshot supprimé.
+
+### Que garde et que retire la migration V025 ?
+
+Type : diagramme d'activité (flowchart) · Existant vérifié dans `V025__composition_state_snapshot_key.sql` et
+`SqlitePreMigrationCopy` · Exigences R4, R5.
+
+```mermaid
+flowchart TD
+    A["Ouverture d'une base antérieure à V025"] --> B["Copie de pré-migration : garde toutes les lignes"]
+    B --> C["Créer les quatre tables sous un nom provisoire, avec leurs clés étrangères"]
+    C --> D{"Le snapshot de l'état existe-t-il ?"}
+    D -->|"oui"| E["Recopier l'état, ses fournisseurs, ses conflits au même identifiant et leurs candidats"]
+    D -->|"non"| F["Ne rien recopier : état, fournisseurs, conflits et candidats retirés"]
+    E --> G["Supprimer les anciennes tables, filles d'abord"]
+    F --> G
+    G --> H["Renommer les tables et recréer l'index unique des conflits"]
+    H --> I["Suite des migrations dans la même transaction"]
+```
+
+Un état orphelin ne fait pas échouer l'ouverture : il n'est pas recopié, et la copie le conserve. Supprimer le parent
+d'abord ferait cascader la suppression sur les lignes à garder.
 
 ## Écarts et questions ouvertes
 
@@ -90,12 +246,12 @@ erDiagram
 | R1 | refus sur le store SQLite | D3, D4, séquence | 1.2, 3.1 | [`SqliteCompositionStatePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteCompositionStatePersistenceTest.java)`#aStateForAnUnknownSnapshotIsRefusedByNameAndWritesNothing` |
 | R1 | refus sur le store mémoire | D3, séquence | 1.3, 3.2 | [`MemoryCompositionStateStoreTest`](../../../morpheus-store-memory/src/test/java/com/morpheus/store/memory/MemoryCompositionStateStoreTest.java)`#aStateForAnUnknownSnapshotIsRefusedByNameAndNotKept` |
 | R1 | même message, remplacement d'un état | D5 | 1.4 | [`CompositionStatePersistenceParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CompositionStatePersistenceParityTest.java) |
-| R2 | snapshot sans état ou inconnu | D4 | 1.4 | `CompositionStatePersistenceParityTest#aSnapshotWithoutStateAndAnUnknownSnapshotBothReadEmpty` |
+| R2 | snapshot sans état ou inconnu | D4, composants | 1.4 | `CompositionStatePersistenceParityTest#aSnapshotWithoutStateAndAnUnknownSnapshotBothReadEmpty` |
 | R3 | insertion directe refusée | D1, schéma | 2.3 | [`SqliteSchemaMigrationTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteSchemaMigrationTest.java)`#theSchemaTiesEveryCompositionStateToItsSnapshot` |
 | R3 | suppression d'un snapshot | schéma | 2.3 | `SqliteCompositionStatePersistenceTest#deletingASnapshotRemovesItsWholeCompositionStateAndNoOther` |
-| R4 | base du dernier niveau publié, écriture après mise à niveau | D1 | 2.4 | [`ReleasedSchemaUpgradeTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/ReleasedSchemaUpgradeTest.java) et `PublishedDatabaseUpgrade#assertCompositionIsStillWritable` |
-| R5 | état sans snapshot retiré, copie de pré-migration | D2 | 1.5, 2.1 | [`SqliteCompositionStateSnapshotKeyMigrationTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteCompositionStateSnapshotKeyMigrationTest.java)`#theStateWithoutASnapshotIsRemovedAndTheCopyKeepsIt` |
-| R5 | base sans orphelin inchangée | D1 | 1.5 | `SqliteCompositionStateSnapshotKeyMigrationTest#aDatabaseWithoutOrphanIsMigratedUnchanged` |
+| R4 | base du dernier niveau publié, écriture après mise à niveau | D1, activité | 2.4 | [`ReleasedSchemaUpgradeTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/ReleasedSchemaUpgradeTest.java) et `PublishedDatabaseUpgrade#assertCompositionIsStillWritable` |
+| R5 | état sans snapshot retiré, copie de pré-migration | D2, activité | 1.5, 2.1 | [`SqliteCompositionStateSnapshotKeyMigrationTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteCompositionStateSnapshotKeyMigrationTest.java)`#theStateWithoutASnapshotIsRemovedAndTheCopyKeepsIt` |
+| R5 | base sans orphelin inchangée | D1, activité | 1.5 | `SqliteCompositionStateSnapshotKeyMigrationTest#aDatabaseWithoutOrphanIsMigratedUnchanged` |
 
 ## Sources
 

@@ -5,6 +5,7 @@ Spec de référence : [`openspec/specs/openspec-provider-reading/spec.md`](../..
 `2026-11-16-accept-a-declared-derived-openspec-schema`) ; R7 à R9 (archive
 `2026-12-15-read-openspec-deltas-through-code-fences-in-linear-time`) ; R10 (archive
 `2026-12-23-ignore-a-fenced-requirement-example-outside-a-delta-section`).
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -51,8 +52,8 @@ les variantes d'encodage courantes sont acceptées, et les sections Markdown se 
 - `[EXISTANT VÉRIFIÉ]` Le BOM est retiré une seule fois, à la lecture, par `SafeWorkspaceFileResolver` (un second BOM
   est conservé). Tout document passé par la session du budget d'ingestion en bénéficie : configuration, spec courante,
   proposition, deltas, tâches.
-- `[EXISTANT VÉRIFIÉ]` Les trois lecteurs et le lecteur de contenu appellent la sonde avant de lire. Si elle n'est pas
-  `SUPPORTED`, chaque catégorie demandée est `FAILED` avec la raison « provider probe did not support the requested
+- `[EXISTANT VÉRIFIÉ]` Le lecteur de contenu exécute la sonde une fois, avant de lire, et en remet le résultat aux trois
+  lecteurs. Si elle n'est pas `SUPPORTED`, chaque catégorie demandée est `FAILED` avec la raison « provider probe did not support the requested
   source », sans contenu.
 - `[EXISTANT VÉRIFIÉ]` Les catégories `CONSTRAINTS` et `DESIGN_DECISIONS` d'un espace écrit avec les modèles de la CLI
   sont `ABSENT` : ce dialecte ne les structure pas (`OpenSpecSpecificationContentReaderTest#aWorkspaceProducedByTheOpenSpecCliIsRead`).
@@ -99,8 +100,9 @@ les variantes d'encodage courantes sont acceptées, et les sections Markdown se 
   n'est pas attribué et traverse `read` inchangé : aucun fichier innocent n'est accusé
   (`#aFailureThatIsNotTheFilesLeavesTheReadUnchangedAndFailsNoCategory`). R2 vise « le contenu qu'il lit », ce cas
   est hors de sa portée.
-- `[EXISTANT VÉRIFIÉ]` Un dépassement du budget d'ingestion produit un `INVALID_SOURCE` de source `ingestion-budget` et
-  fait échouer toutes les catégories demandées.
+- `[EXISTANT VÉRIFIÉ]` Un dépassement du budget d'ingestion produit un `INVALID_SOURCE` dont le détail `group` vaut
+  `ingestion-budget` et dont la source est vide, car aucun fichier n'en est la cause ; toutes les catégories demandées
+  échouent.
 
 ### Sections (R4, R7, R8, R10)
 
@@ -148,9 +150,62 @@ les variantes d'encodage courantes sont acceptées, et les sections Markdown se 
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | composants (flowchart) | Quels ports le provider réalise-t-il, et avec quels lecteurs ? | Ingestion et publication, Providers et plugins, CLI et câblage | R1, R2 | [ci-dessous](#quels-ports-le-provider-réalise-t-il-et-avec-quels-lecteurs-) |
+| Activité | activité (flowchart) | Que devient un fichier de l'espace de travail entre le disque et le diagnostic ? | Providers et plugins | R1 à R5 | [ci-dessous](#que-devient-un-fichier-de-lespace-de-travail-entre-le-disque-et-le-diagnostic-) |
+| Séquence | séquence (sequenceDiagram) | Comment une lecture se déroule-t-elle, et où peut-elle être refusée ? | Ingestion et publication, Providers et plugins | R1, R2, R5 | [ci-dessous](#comment-une-lecture-se-déroule-t-elle-et-où-peut-elle-être-refusée-) |
+| Activité | activité (flowchart) | Quand un titre d'exigence d'un delta est-il lu, ignoré ou compté comme écarté ? | Providers et plugins | R7, R10 | [ci-dessous](#quand-un-titre-dexigence-dun-delta-est-il-lu-ignoré-ou-compté-comme-écarté-) |
+| États | états (stateDiagram-v2) | Quels statuts une catégorie peut-elle prendre ? | Providers et plugins | R1, R2 | [ci-dessous](#quels-statuts-une-catégorie-peut-elle-prendre-) |
+
+Non applicables : classes (les ports sont ceux du contrat de lecture commun, montrés par les composants) ; persistance (le
+provider ne persiste rien) ; paquets (un seul paquet, `com.morpheus.provider.openspec`) ; cas d'utilisation (aucune action
+propre, la lecture sert la synchronisation) ; déploiement (un seul processus) ; contexte (aucun système externe, l'espace
+de travail est local).
+
+### Quels ports le provider réalise-t-il, et avec quels lecteurs ?
+
+Type : composants · Existant vérifié (`PackagedProviders`, `ProjectContentIngestion`, paquet `com.morpheus.provider.openspec`) · Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    subgraph CLI["CLI et câblage"]
+        PP["PackagedProviders"]
+    end
+    subgraph ING["Ingestion et publication : ports et lecture"]
+        PI["ProjectContentIngestion"]
+        P1{{"port SpecificationProvider"}}
+        P2{{"port SpecificationContentReader"}}
+        BU["ProviderIngestionBudget.Session"]
+    end
+    subgraph PRV["Providers et plugins : morpheus-provider-openspec"]
+        SP["OpenSpecSpecificationProvider"]
+        CR["OpenSpecSpecificationContentReader"]
+        CU["OpenSpecCurrentSpecificationReader"]
+        CH["OpenSpecChangeMetadataReader"]
+        DE["OpenSpecRequirementDeltaReader"]
+        FE["OpenSpecCodeFences"]
+        AT["OpenSpecSourceAttribution"]
+    end
+    PP -->|"construit"| SP
+    PP -->|"construit"| CR
+    PI --> P2
+    SP -. "réalise" .-> P1
+    CR -. "réalise" .-> P2
+    CR -->|"sonde une fois"| SP
+    CR --> CU & CH & DE
+    CU & CH & DE -->|"masque les blocs"| FE
+    CU & CH & DE -->|"impute l'échec"| AT
+    CU & CH & DE -->|"lisent sous budget"| BU
+```
+
+L'application ne voit que les deux ports ; `PackagedProviders` est seul à construire les classes du provider. Le lecteur
+de contenu sonde une fois et remet le résultat à ses trois lecteurs. Le masque des blocs de code et l'imputation d'un échec
+à son fichier sont communs aux trois.
+
 ### Que devient un fichier de l'espace de travail entre le disque et le diagnostic ?
 
-Existant vérifié par lecture des lecteurs. Organigramme, pas UML. Exigences R1 à R5.
+Type : activité · Existant vérifié (sonde et lecteurs) · Exigences R1 à R5.
 
 ```mermaid
 flowchart TD
@@ -171,22 +226,87 @@ La sonde décide avant toute lecture de contenu (R1, R5) ; le BOM et le masque a
 
 ### Quels statuts une catégorie peut-elle prendre ?
 
-Existant vérifié dans `OpenSpecSpecificationContentReader.report` et ses variantes. Exigences R1 et R2.
+Type : états · Existant vérifié (`OpenSpecSpecificationContentReader.report` et ses variantes) · Exigences R1, R2.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> ABSENT : "aucune source dans ce dialecte, ou compte nul"
-    [*] --> READ : "source lue sans écart"
-    [*] --> PARTIAL : "élément écarté, bloc de code non fermé, changement rejeté"
-    [*] --> FAILED : "sonde non SUPPORTED, document mal formé, budget dépassé"
-    READ --> [*]
+    [*] --> UNSUPPORTED : catégorie que le provider ne lit jamais
+    [*] --> ABSENT : capacité non détectée, ou compte nul
+    [*] --> READ : source lue sans écart
+    [*] --> PARTIAL : élément écarté, bloc non fermé, changement rejeté
+    [*] --> FAILED : sonde refusée, groupe en échec, budget dépassé
+    UNSUPPORTED --> [*]
     ABSENT --> [*]
+    READ --> [*]
     PARTIAL --> [*]
     FAILED --> [*]
 ```
 
+Le statut se décide une fois, à la fin de la lecture ; aucune catégorie ne passe d'un statut à l'autre. `UNSUPPORTED`
+vise les critères d'acceptation, les références externes et les archives, avec `OPTIONAL_CAPABILITY_UNAVAILABLE`. Une
+exigence courante sans scénario rend `SCENARIOS` `PARTIAL`. Quand la sonde ou le budget refuse, toutes les catégories
+demandées sont `FAILED`, y compris celles-là.
+
+### Comment une lecture se déroule-t-elle, et où peut-elle être refusée ?
+
+Type : séquence · Existant vérifié (`OpenSpecSpecificationContentReader.read`, `readAvailableGroups`) · Exigences R1, R2, R5.
+
+```mermaid
+sequenceDiagram
+    participant A as ProjectContentIngestion
+    participant R as OpenSpecSpecificationContentReader
+    participant P as OpenSpecSpecificationProvider
+    participant L as Lecteurs courant, changements, deltas
+    participant B as ProviderIngestionBudget.Session
+    A->>R: read(demande, identités)
+    R->>P: probe(espace, session)
+    P->>B: readDocument(openspec/config.yaml)
+    P-->>R: statut, capacités, diagnostics
+    alt sonde non SUPPORTED
+        R-->>A: catégories FAILED, aucun contenu
+    else sonde SUPPORTED
+        R->>L: read(espace, session, résultat de la sonde)
+        L->>B: readDocument(fichier)
+        alt budget dépassé
+            B-->>R: ProviderIngestionLimitException
+            R-->>A: toutes les catégories FAILED, aucun contenu
+        else fichier mal formé
+            L-->>R: échec imputé à son fichier
+            R-->>A: groupe FAILED ou PARTIAL, INVALID_SOURCE, le reste est lu
+        else fichiers bien formés
+            L-->>R: contenu, preuves, diagnostics
+            R-->>A: contenu, statut par catégorie
+        end
+    end
+```
+
+Deux refus vident toute la lecture : la sonde et le budget. Un fichier mal formé ne vide que son groupe. Un échec qui n'est
+imputé à aucun fichier n'est pas dessiné : il traverse `read` inchangé.
+
+### Quand un titre d'exigence d'un delta est-il lu, ignoré ou compté comme écarté ?
+
+Type : activité · Existant vérifié (`OpenSpecRequirementDeltaReader.normalizeDeltaFile`) · Exigences R7, R10.
+
+```mermaid
+flowchart TD
+    H["ligne ### Requirement: d'un delta"] --> F{"dans un bloc de code ?"}
+    F -- "oui, bloc refermé" --> I["ignorée : ni delta, ni diagnostic"]
+    F -- "après un bloc jamais refermé" --> S["comptée comme écartée<br/>PARTIAL_INGESTION avec sa ligne"]
+    F -- "non" --> K{"section de delta ouverte ?"}
+    K -- "non" --> S
+    K -- "oui" --> E["fin cherchée : exigence suivante<br/>ou titre de niveau deux, hors bloc"]
+    E --> D["delta publié, bloc de code compris"]
+    S --> P["REQUIREMENT_DELTAS PARTIAL"]
+```
+
+Le bloc de code est jugé avant la section : un exemple cité hors de toute section ne coûte rien. Après une clôture jamais
+refermée, les titres de section sont masqués eux aussi ; la nature du delta serait une supposition, donc l'exigence est
+nommée au lieu d'être publiée.
+
 ## Écarts et questions ouvertes
 
+- `[EXISTANT VÉRIFIÉ]` R3 accepte un `schema:` écrit en scalaire YAML entre guillemets, mais la spec n'en a pas de
+  scénario ; le test existe (`OpenSpecSpecificationProviderTest#aSchemaWrittenAsAQuotedScalarIsTheSameSchema`).
 - `[EXISTANT VÉRIFIÉ]` **La sonde ne regarde que le schéma.** `OpenSpecSpecificationProvider.probe` ne lit ni
   proposition ni spec : elle répond `SUPPORTED` dès que `config.yaml` déclare `spec-driven`. Le scénario « An
   unreadable dialect is not reported as supported » (propositions dans un dialecte illisible) n'est donc pas tenu par
@@ -206,7 +326,7 @@ stateDiagram-v2
 |---|---|---|---|---|
 | R1 | A workspace produced by the OpenSpec CLI is read | organigramme | archive `2026-10-09-align-openspec-provider-with-upstream-format` | [`OpenSpecSpecificationContentReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSpecificationContentReaderTest.java)`#aWorkspaceProducedByTheOpenSpecCliIsRead` |
 | R1 | An unreadable dialect is not reported as supported | organigramme | idem | **preuve manquante** pour l'énoncé exact (voir Écarts) ; voisins : [`OpenSpecSpecificationProviderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSpecificationProviderTest.java)`#rejectsUnknownOpenSpecSchemaExplicitly`, `OpenSpecSpecificationContentReaderTest#aProposalWithoutIntentIsNamedAsTheFileAtFault` |
-| R2 | A requirement duplicated in a delta | organigramme, statuts | idem | `OpenSpecSpecificationContentReaderTest#aRequirementDuplicatedInADeltaFailsItsCategoryAndNamesTheFileWithoutThrowing` |
+| R2 | A requirement duplicated in a delta | organigramme, séquence, statuts | idem | `OpenSpecSpecificationContentReaderTest#aRequirementDuplicatedInADeltaFailsItsCategoryAndNamesTheFileWithoutThrowing` |
 | R2 | One malformed change among valid ones | statuts | idem | `OpenSpecSpecificationContentReaderTest#oneMalformedChangeNamesItsProposalAndLeavesTheValidChangeReadAsPartial` |
 | R3 | A BOM before the schema declaration | organigramme | idem | `OpenSpecSpecificationContentReaderTest#aByteOrderMarkBeforeTheSchemaIsAccepted` ; `OpenSpecSpecificationProviderTest#aSchemaWrittenAsAQuotedScalarIsTheSameSchema` (volet guillemets) |
 | R3 | A BOM before a specification title | organigramme | idem | `OpenSpecSpecificationContentReaderTest#aByteOrderMarkBeforeASpecificationTitleIsAccepted` |
@@ -221,14 +341,14 @@ stateDiagram-v2
 | R6 | A declared name that is not a schema name, or is too long to repeat | — | idem | `OpenSpecSpecificationProviderTest#aSchemaNameThatIsNotASinglePathSegmentIsRefusedBeforeAnyRead` ; `OpenSpecSchemaRefusalStaysRelayableTest#aNameLongerThanTheBoundIsNotRepeatedAndStaysInTheDetails`, `#aNameThatIsNotASchemaNameIsNotRepeatedAndTheRefusedReadIsRelayable` |
 | R6 | The refused read stays relayable | — | idem | `OpenSpecSchemaRefusalStaysRelayableTest#theRefusedReadOfTheLongestNamedSchemaIsRelayableForEveryReason` ; `MorpheusApiProjectSyncIntegrationTest#aSyncRefusedForAnUnsupportedSchemaSaysWhatWouldMakeItReadable` |
 | R7 | A level-two example inside a code fence of a delta | organigramme | `read-openspec-deltas-through-code-fences-in-linear-time`, tâches 1.1, 1.4 | [`OpenSpecRequirementDeltaReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecRequirementDeltaReaderTest.java)`#aLevelTwoLineInsideACodeFenceNeitherEndsTheSectionNorTheRequirementNorWarns` |
-| R7 | A requirement heading shown as an example inside a delta section | organigramme | idem | même classe : `#aRequirementHeadingInsideACodeFenceOfADeltaSectionIsNotADelta`, `#aRequirementHeadingInAFencedExampleBeforeAnyRequirementOfADeltaSectionIsNotPublished` |
+| R7 | A requirement heading shown as an example inside a delta section | activité des deltas | idem | même classe : `#aRequirementHeadingInsideACodeFenceOfADeltaSectionIsNotADelta`, `#aRequirementHeadingInAFencedExampleBeforeAnyRequirementOfADeltaSectionIsNotPublished` |
 | R7 | The same text read as a delta and as a current specification | organigramme | tâche 1.2 | [`OpenSpecDeltaAndCurrentStatementParityTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecDeltaAndCurrentStatementParityTest.java) |
 | R8 | A scenario shown as an example in a statement | organigramme | tâche 1.3 | `OpenSpecRequirementDeltaReaderTest#aScenarioHeadingInsideACodeFenceIsNotAScenarioOfADelta` ; `OpenSpecCurrentSpecificationReaderTest#aScenarioHeadingInsideACodeFenceIsNotAScenario` |
 | R9 | A requirement heading followed by a long run of spaces | — | tâches 2.1, 2.2 | [`OpenSpecLineReadingCostTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecLineReadingCostTest.java) |
 | R9 | A title with trailing spaces keeps its identity | — | tâche 2.3 | `OpenSpecRequirementDeltaReaderTest#aTitleFollowedByTrailingSpacesKeepsItsTitleAndItsKey` ; les tests de titre existants des trois lecteurs |
-| R10 | An example under a notes section | organigramme | `ignore-a-fenced-requirement-example-outside-a-delta-section`, tâches 1.1, 2.1 | `OpenSpecRequirementDeltaReaderTest#aRequirementHeadingInAFencedExampleUnderANotesSectionIsNotASkippedRequirement` |
-| R10 | An example before the first delta section | organigramme, statuts | idem, tâches 1.1, 1.2, 2.1 | `OpenSpecRequirementDeltaReaderTest#aRequirementHeadingInAFencedExampleBeforeTheFirstDeltaSectionIsNotASkippedRequirement` ; `OpenSpecSpecificationContentReaderTest#aFencedRequirementExampleBeforeTheFirstDeltaSectionLeavesTheCategoryRead` |
-| R10 | A requirement after a fence that never closes | organigramme, statuts | idem | `OpenSpecRequirementDeltaReaderTest#anUnclosedFenceIsNamedAndNoRequirementAfterItInheritsAKind` |
+| R10 | An example under a notes section | activité des deltas | `ignore-a-fenced-requirement-example-outside-a-delta-section`, tâches 1.1, 2.1 | `OpenSpecRequirementDeltaReaderTest#aRequirementHeadingInAFencedExampleUnderANotesSectionIsNotASkippedRequirement` |
+| R10 | An example before the first delta section | activité des deltas, statuts | idem, tâches 1.1, 1.2, 2.1 | `OpenSpecRequirementDeltaReaderTest#aRequirementHeadingInAFencedExampleBeforeTheFirstDeltaSectionIsNotASkippedRequirement` ; `OpenSpecSpecificationContentReaderTest#aFencedRequirementExampleBeforeTheFirstDeltaSectionLeavesTheCategoryRead` |
+| R10 | A requirement after a fence that never closes | activité des deltas, statuts | idem | `OpenSpecRequirementDeltaReaderTest#anUnclosedFenceIsNamedAndNoRequirementAfterItInheritsAKind` |
 | (décisions de `design.md`) | A decision example inside a code fence of a design | texte des composants partagés | `share-whole-read-refusals-and-openspec-evidence-between-readers`, tâche 4.0 | [`OpenSpecChangeMetadataReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecChangeMetadataReaderTest.java)`#aDecisionHeadingInsideAClosedCodeBlockIsNotADecisionAndALevelTwoHeadingInsideItDoesNotEndOne`, `#aDecisionHeadingAfterACodeBlockThatNeverClosesIsNotADecision` |
 | (composants partagés) | — | texte des composants partagés | `share-whole-read-refusals-and-openspec-evidence-between-readers`, tâches 3.1, 3.2 | [`OpenSpecEvidenceTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecEvidenceTest.java) ; [`OpenSpecScenarioStepsTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecScenarioStepsTest.java) ; les tests existants des trois lecteurs, inchangés |
 

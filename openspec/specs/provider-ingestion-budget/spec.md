@@ -4,6 +4,8 @@
 Bound the work a provider does to ingest one workspace, and word each refusal so that the operator can tell which
 quantity was exceeded and where. Durable page: /docs/developer/specifications/provider-ingestion-budget.md.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/provider-ingestion-budget.md](../../../docs/developer/specifications/provider-ingestion-budget.md).
+
 ## Requirements
 
 ### Requirement: A cumulative budget refusal names the whole read, not the file being read

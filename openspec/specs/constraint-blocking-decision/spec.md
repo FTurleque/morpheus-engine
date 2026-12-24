@@ -21,6 +21,7 @@ policy and satisfaction. An application service MUST obtain it from the domain a
 
 #### Scenario: A policy that does not target the state
 
+- **GIVEN** an applicable, violated constraint whose policy blocks when violated
 - **WHEN** the same constraint is evaluated for a state its policy does not target
 - **THEN** the evaluation is non-blocking and its reason says the policy does not target that state
 

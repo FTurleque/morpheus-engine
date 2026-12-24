@@ -1,7 +1,7 @@
 # Filtre et ordre des lectures SQLite (`sqlite-read-shaping`)
 
 Spec de référence : [`openspec/specs/sqlite-read-shaping/spec.md`](../../../openspec/specs/sqlite-read-shaping/spec.md)
-· Relevé du 2026-11-04 sur `2913fc30`.
+· Relevé du 2026-11-04 sur `2913fc30` · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -42,30 +42,110 @@ temps. `SqliteSyncStateStore.archivedKey` a le format de `SqlitePolicyPackStore.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart | Quels ports et quels stores portent ces deux lectures ? | Socle applicatif ; Persistance | R1, R2 | ci-dessous |
+| Séquence | sequenceDiagram | Quel texte SQL une lecture de liens exécute-t-elle, et qu'en tire la base ? | Persistance | R1 | ci-dessous |
+| Séquence | sequenceDiagram | Comment une page d'archives est-elle lue ? | Persistance | R2, R3 | ci-dessous |
+| Correspondance | flowchart | Comment les archives sont-elles ordonnées aujourd'hui ? | Persistance | R2, R3 | ci-dessous |
+| Persistance | erDiagram | Quelles tables filtrent et ordonnent ces lectures ? | Persistance | R1, R2 | ci-dessous |
+
+Non applicables : activité (aucun gate ni script propre ; la garde de plan est décrite par
+[`sqlite-index-coverage`](sqlite-index-coverage.md)) ; classes (`SourceArchiveRecord` porte l'ordre des archives par sa
+seule comparaison, déjà énoncée dans le comportement) ; états (une lecture n'a pas de cycle de vie) ; paquets, cas
+d'utilisation, contexte et déploiement (aucune frontière de module, aucun acteur externe, aucun nœud en jeu).
+
+### Quels ports et quels stores portent ces deux lectures ?
+
+Type : diagramme de composants (flowchart) · Existant vérifié dans les deux ports et leurs quatre implémentations ·
+Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    subgraph application["Socle applicatif : ports"]
+        trace{{"port TraceabilityStore"}}
+        sync{{"port SyncStateStore"}}
+    end
+    subgraph sqlite["Persistance : store-sqlite"]
+        sqliteTrace["SqliteTraceabilityStore"]
+        sqliteSync["SqliteSyncStateStore"]
+    end
+    subgraph memoire["Persistance : store-memory"]
+        memoryTrace["MemoryTraceabilityStore"]
+        memorySync["MemorySyncStateStore"]
+    end
+    db[("SQLite : filtre et ordre dans la requête")]
+    sqliteTrace -->|"implémente"| trace
+    memoryTrace -->|"implémente"| trace
+    sqliteSync -->|"implémente"| sync
+    memorySync -->|"implémente"| sync
+    sqliteTrace --> db
+    sqliteSync --> db
+```
+
+Les stores SQLite délèguent le filtre et l'ordre à la base ; les stores mémoire les appliquent en Java. Les tests de
+parité tiennent les deux au même résultat.
+
 ### Quel texte SQL une lecture de liens exécute-t-elle, et qu'en tire la base ?
 
-Existant vérifié dans `SqliteTraceabilityStore` et `SqliteQueryPlanGuardTest`. Exigence R1.
+Type : diagramme de séquence · Existant vérifié dans `SqliteTraceabilityStore.endpointQuery` et
+`SqliteQueryPlanGuardTest` · Exigence R1.
 
 ```mermaid
 sequenceDiagram
-    participant C as "Appelant"
-    participant S as "SqliteTraceabilityStore"
-    participant D as "SQLite"
-    C->>S: "outgoing(snapshot, source, ensemble de types)"
-    S->>S: "trier le filtre, compter les types"
-    S->>D: "endpointSql(direction, nombre) : même texte pour deux jeux de même taille"
-    S->>D: "lier snapshot, kind, identité, puis les types"
-    Note over D: "plan : SEARCH sur l'index d'extrémité avec relation_type=?"
-    D-->>S: "liens triés par link_id"
-    S-->>C: "liste immuable"
+    participant C as Appelant
+    participant S as SqliteTraceabilityStore
+    participant D as SQLite
+    C->>S: outgoing(snapshot, source, ensemble de types)
+    S->>S: trier le filtre, compter les types
+    S->>D: endpointSql(direction, nombre), types en paramètres liés
+    Note over D: SEARCH sur l'index d'extrémité avec relation_type=?
+    D-->>S: liens des seuls types demandés, triés par link_id
+    alt au moins un lien
+        S->>D: endpointEvidenceSql(direction, nombre), mêmes valeurs
+        D-->>S: preuves de ces liens
+        S-->>C: liste immuable
+    else aucun lien et snapshot connu
+        S-->>C: liste vide
+    else aucun lien et snapshot inconnu
+        S-->>C: KnowledgeStoreException, snapshot not found for traceability link
+    end
 ```
 
 Le filtre est dans la requête : le store ne lit pas les liens des autres types pour les écarter. Un ensemble vide
-donne un texte sans `IN`, donc tous les types.
+donne un texte sans `IN`, donc tous les types. Le nombre d'énoncés est l'objet de
+[`traceability-link-read-cost`](traceability-link-read-cost.md).
+
+### Comment une page d'archives est-elle lue ?
+
+Type : diagramme de séquence · Existant vérifié dans `SqliteSyncStateStore.listArchives` · Exigences R2, R3 ; la vue montre
+l'état du code, qui diffère de R3 (voir Écarts).
+
+```mermaid
+sequenceDiagram
+    participant C as Appelant
+    participant S as SqliteSyncStateStore
+    participant D as SQLite
+    C->>S: listArchives(projet, demande de page)
+    alt store fermé
+        S-->>C: KnowledgeStoreException
+    else store ouvert
+        S->>D: COUNT_ARCHIVES_SQL
+        D-->>S: total du projet
+        S->>D: LIST_ARCHIVES_SQL avec limite et décalage
+        Note over D: ordre fourni par l'index, aucun tri temporaire
+        D-->>S: lignes dans l'ordre de archived_key, chemin, raison, empreinte
+        S->>S: relire l'instant depuis archived_at
+        S-->>C: SourceArchivePage, sans tri en Java
+    end
+```
+
+La base ordonne par la clé à largeur fixe, le store rend l'instant tel qu'il a été écrit. Un projet sans archive donne une
+page vide de total nul.
 
 ### Comment les archives sont-elles ordonnées aujourd'hui ?
 
-Existant vérifié par `SqliteSyncStateStore.LIST_ARCHIVES_SQL`, la migration V023 et `SourceArchiveOrderParityTest`.
+Type : correspondance colonne-index-requête (flowchart) · Existant vérifié par `SqliteSyncStateStore.LIST_ARCHIVES_SQL`, la migration V023 et `SourceArchiveOrderParityTest`.
 Exigences R2 et R3 ; le diagramme montre l'état du code, qui diffère de R3 (voir Écarts).
 
 ```mermaid
@@ -78,6 +158,47 @@ flowchart LR
     K --> I
     I -->|"fournit l'ordre, aucun tri"| Q
 ```
+
+Le texte d'un instant dont la fraction varie en longueur ne se trie pas comme le temps ; la clé dérivée, si.
+
+### Quelles tables filtrent et ordonnent ces lectures ?
+
+Type : diagramme entité-association · Existant vérifié dans les migrations V005, V008 et V023 ; seules les colonnes utiles sont montrées · Exigences R1, R2.
+
+```mermaid
+erDiagram
+    knowledge_snapshots ||--o{ snapshot_traceability_links : "snapshot_id, cascade"
+    traceability_links ||--o{ snapshot_traceability_links : "link_id, cascade"
+    traceability_links ||--o{ traceability_link_evidence : "link_id, cascade"
+    projects ||--o{ sync_source_archives : "project_id, cascade"
+    traceability_links {
+        text link_id PK "ordre rendu"
+        text source_kind "extrémité sortante"
+        text source_identity_id "extrémité sortante"
+        text relation_type "filtre"
+        text target_kind "extrémité entrante"
+        text target_identity_id "extrémité entrante"
+    }
+    snapshot_traceability_links {
+        text snapshot_id PK,FK
+        text link_id PK,FK
+    }
+    traceability_link_evidence {
+        text link_id PK,FK
+        text evidence_id PK
+    }
+    sync_source_archives {
+        text project_id PK,FK "filtre"
+        text source_path PK "deuxième critère"
+        text fingerprint_sha256 PK "quatrième critère"
+        text archived_at PK "Instant.toString()"
+        text reason PK "troisième critère"
+        text archived_key "premier critère, V023"
+    }
+```
+
+Un lien est écrit une fois et rattaché à chaque snapshot par `snapshot_traceability_links` : un lien d'un autre snapshot
+n'est donc jamais rendu.
 
 ## Écarts et questions ouvertes
 
@@ -111,17 +232,17 @@ flowchart LR
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Only the links of the requested types are returned | séquence ci-dessus | archive `2026-10-21-filter-and-order-a-store-read-once` | [`SqliteTraceabilityStorePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityStorePersistenceTest.java)`#aRelationFilterNarrowsBothDirections` (un type) ; [`TraceabilityRelationFilterParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TraceabilityRelationFilterParityTest.java)`#sqliteStoreAppliesEveryShapeOfFilterInBothDirections` (plusieurs types, ordre par identifiant) |
+| R1 | Only the links of the requested types are returned | séquence des liens | archive `2026-10-21-filter-and-order-a-store-read-once` | [`SqliteTraceabilityStorePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityStorePersistenceTest.java)`#aRelationFilterNarrowsBothDirections` (un type) ; [`TraceabilityRelationFilterParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TraceabilityRelationFilterParityTest.java)`#sqliteStoreAppliesEveryShapeOfFilterInBothDirections` (plusieurs types, ordre par identifiant) |
 | R1 | The empty filter returns every link | idem | idem | `SqliteTraceabilityStorePersistenceTest#aRelationFilterNarrowsBothDirections`, `TraceabilityRelationFilterParityTest#sqliteStoreAppliesEveryShapeOfFilterInBothDirections` |
 | R1 | A type the endpoint has no link of | idem | idem | mêmes tests (type `SUPERSEDES` absent) |
 | R1 | Both directions and both stores agree | idem | idem | `TraceabilityRelationFilterParityTest#memoryStoreAppliesEveryShapeOfFilterInBothDirections`, `#sqliteStoreAppliesEveryShapeOfFilterInBothDirections` (propriété commune, voir Écarts) |
 | R1 | A link of another snapshot is not returned | idem | idem | `TraceabilityRelationFilterParityTest#sqliteStoreAppliesEveryShapeOfFilterInBothDirections` ; `SqliteTraceabilityStorePersistenceTest#linksNeverLeakBetweenSnapshots` |
 | R1 | The database searches on the relation type | idem | idem | [`SqliteQueryPlanGuardTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteQueryPlanGuardTest.java)`#everyGuardedStatementIsServedByAnIndexOnAMigratedDatabase` (terme `relation_type=?` exigé pour les statements `traceability.*`) |
 | R1 | The statement does not depend on a value | idem | idem | **Preuve manquante** comme test ; propriété portée par la signature `endpointSql(boolean, int)` |
-| R2 | Timestamps whose text forms sort differently from time | organigramme ci-dessus | idem | [`SourceArchiveOrderParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SourceArchiveOrderParityTest.java)`#bothStoresCutTheSamePagesAcrossInstantsWhoseTextSortsAgainstTime`, `#sqliteStoreReturnsTheArchivesByInstantThenPathThenReason` |
+| R2 | Timestamps whose text forms sort differently from time | séquence des archives, correspondance | idem | [`SourceArchiveOrderParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SourceArchiveOrderParityTest.java)`#bothStoresCutTheSamePagesAcrossInstantsWhoseTextSortsAgainstTime`, `#sqliteStoreReturnsTheArchivesByInstantThenPathThenReason` |
 | R2 | Archives sharing one instant | idem | idem | `SourceArchiveOrderParityTest#memoryStoreReturnsTheArchivesByInstantThenPathThenReason`, `#sqliteStoreReturnsTheArchivesByInstantThenPathThenReason` |
 | R2 | An existing database keeps its archives | idem | idem | [`SqliteSourceArchiveOrderKeyMigrationTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteSourceArchiveOrderKeyMigrationTest.java)`#anArchiveThatExistedBeforeTheMigrationGetsTheKeyAndIsReadInTimeOrder` (écart sur « format inchangé ») |
-| R3 | The archive listing carries no SQL order | — | idem | **Contredit** par `SqliteSourceArchiveListingTest#theArchiveListingStatementOrdersByTheKeyAndBoundsThePage` ; `#theReasonIsWrittenAboveTheStatement` ne vérifie que le commentaire |
+| R3 | The archive listing carries no SQL order | séquence des archives (état du code) | idem | **Contredit** par `SqliteSourceArchiveListingTest#theArchiveListingStatementOrdersByTheKeyAndBoundsThePage` ; `#theReasonIsWrittenAboveTheStatement` ne vérifie que le commentaire |
 | R3 | The other statements of the store are not concerned | — | idem | **Preuve manquante** ; `SqliteSourceArchiveListingTest#otherStatementsOfTheClassMayStillOrder` constate seulement qu'une autre instruction ordonne |
 | R3 | Putting the clause back fails the build | — | idem | **Preuve manquante** : aucune assertion n'interdit un `ORDER BY` sur ce listing |
 

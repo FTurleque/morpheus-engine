@@ -86,8 +86,15 @@ non-zero when the validator it launched fails.
 
 #### Scenario: A failing validator fails the dispatcher
 
+- **GIVEN** a target the dispatcher lists
 - **WHEN** the validator the dispatcher launches exits non-zero
 - **THEN** the dispatcher exits non-zero
+
+#### Scenario: A malformed target is refused before any path is built from it
+
+- **GIVEN** a target whose form is not the one of a validator, such as `..\validate-m1`
+- **WHEN** the dispatcher is run with it
+- **THEN** the dispatcher exits non-zero, names the available targets, and launches no validator
 
 ### Requirement: The script tests SHALL run on Linux and on Windows in CI and MUST NOT pass by skipping
 

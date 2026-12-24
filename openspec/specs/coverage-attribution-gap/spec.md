@@ -59,6 +59,18 @@ aggregate report does.
 - **WHEN** a module of the population has not been built by the invocation
 - **THEN** the build fails, names the module, and says to run the whole reactor
 
+#### Scenario: A stale report is refused
+
+- **GIVEN** a module whose own report is older than one of its sources
+- **WHEN** the borrowed credit is measured
+- **THEN** the build fails, names the module and states the cause `stale`
+
+#### Scenario: Two reports that count different lines are refused
+
+- **GIVEN** a module whose own report and aggregate report hold different numbers of lines
+- **WHEN** the borrowed credit is measured
+- **THEN** the build fails, names the module, and says that the two reports do not count the same lines
+
 ### Requirement: A class credited only by other modules' tests SHALL be named, and the list SHALL only shrink
 
 A class is wholly borrowed when it has executable lines, its module's own report covers none of them and the

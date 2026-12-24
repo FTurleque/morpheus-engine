@@ -1,6 +1,7 @@
 # Coût de la lecture de traçabilité d'un rapport qualité (`quality-report-traceability-cost`)
 
 Spec de référence : [`spec.md`](../../../openspec/specs/quality-report-traceability-cost/spec.md) · Relevé du 2026-12-17 sur `8d6e0997`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -60,25 +61,107 @@ liens, et ce que le rapport établit pour chaque sujet est ce que les liens du s
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Qui demande un rapport qualité, et quels ports lit-il ? | Requêtes et analyse ; Gouvernance et portefeuille ; Persistance ; CLI et câblage ; API HTTP locale et distante | R1, R2 | [ci-dessous](#qui-demande-un-rapport-qualité-et-quels-ports-lit-il-) |
+| Activité | flowchart (activité, adaptation UML) | Comment le rapport sait-il quels sujets sont liés ? | Requêtes et analyse ; Persistance | R1, R2 | [ci-dessous](#comment-le-rapport-sait-il-quels-sujets-sont-liés-) |
+| Séquence | sequenceDiagram | Dans quel ordre un rapport lit-il son snapshot ? | Requêtes et analyse ; Persistance | R1, R2 | [ci-dessous](#dans-quel-ordre-un-rapport-lit-il-son-snapshot-) |
+| Persistance | erDiagram | Quelles tables un lot écrit-il ? | Persistance | R1, R2 | [`traceability-link-batch-write.md`](traceability-link-batch-write.md#diagrammes) |
+
+Non applicables : classes (la règle porte sur deux lectures du port, montrées dans la vue d'activité) ; états (un rapport ne persiste
+rien) ; paquets (aucune frontière touchée) ; cas d'utilisation (un seul besoin) ; déploiement et contexte (aucun nœud ni
+système externe).
+
 ### Comment le rapport sait-il quels sujets sont liés ?
 
-Existant (2R + T + D + C + racines lectures) puis cible livrée (cinq lectures). Exigences : R1, R2.
+Type : flowchart (activité, adaptation UML) · Existant vérifié pour la partie « Après » · Exigences R1, R2.
+
+Avant : 2R + T + D + C + racines lectures. Après : cinq lectures.
 
 ```mermaid
 flowchart LR
-    subgraph Existant
+    subgraph Avant
         R1[RequirementQualityService] -->|2 x R lectures| S1[(TraceabilityStore.outgoing / incoming)]
         T1[TaskQualityService] -->|T lectures| S1
         D1[DecisionReferenceQualityService] -->|D + racines lectures| S1
         C1[ChangeCompletenessService] -->|C lectures| S1
     end
-    subgraph Cible
+    subgraph Après
         R2[RequirementQualityService] -->|1 lecture| I[identitiesWithAnyLink REQUIREMENT]
         T2[TaskQualityService] -->|1 lecture| L[linksBetweenKinds CHANGE, AFFECTS, REQUIREMENT]
         C2[ChangeCompletenessService] -->|1 lecture, même forme| L
         D2[DecisionReferenceQualityService] -->|2 lectures| L2[linksBetweenKinds CHANGE, DECIDED_BY / tous, tous, EXTERNAL_REFERENCE]
     end
 ```
+
+### Qui demande un rapport qualité, et quels ports lit-il ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    H["API : MorpheusDiagnosticsApiService<br/>GET diagnostics"]
+    L["CLI : MorpheusQualityCli"]
+    POL["Gouvernance : DefaultPolicyFactResolver"]
+    subgraph application["Application : cas d'usage et ports"]
+        QR["QualityReportService"]
+        AN["Requirement, Task, Acceptance,<br/>DecisionReference QualityService<br/>et ChangeCompletenessService"]
+        PT{{"port TraceabilityStore"}}
+        PR{{"port VersionedRequirementStore"}}
+        PC{{"port SnapshotBusinessContentStore"}}
+        PE{{"port ExternalReferenceStore"}}
+    end
+    subgraph persistance["Persistance"]
+        ST["stores de store-memory<br/>et de store-sqlite"]
+    end
+    H --> QR
+    L --> QR
+    POL --> QR
+    QR --> AN
+    AN -->|"cinq lectures"| PT
+    AN --> PR
+    AN --> PC
+    AN --> PE
+    ST -->|"implémente"| PT
+    ST -->|"implémente"| PR
+    ST -->|"implémente"| PC
+    ST -->|"implémente"| PE
+```
+
+Trois appelants partagent un seul service. La borne de R1 porte sur le port de traçabilité ; la lecture d'une référence
+externe par lien externe passe par un autre port.
+
+### Dans quel ordre un rapport lit-il son snapshot ?
+
+Type : sequenceDiagram · Existant vérifié (`QualityReportService`) · Exigences R1, R2.
+
+```mermaid
+sequenceDiagram
+    participant A as Appelant
+    participant Q as QualityReportService
+    participant S as SpecificationKnowledgeStore
+    participant D as DecisionReferenceQualityService
+    participant N as Quatre autres analyses
+    participant T as TraceabilityStore
+    A->>Q: assessSnapshot(snapshot)
+    Q->>S: findSnapshot
+    alt snapshot inconnu
+        Q-->>A: KnowledgeStoreException « unknown knowledge snapshot »
+    else snapshot ni ACTIVE ni RETIRED
+        Q-->>A: refus « quality report requires an ACTIVE or RETIRED snapshot »
+    else snapshot publié
+        Q->>D: read(snapshot), contenu et exigences CURRENT une fois
+        D-->>Q: PublishedSnapshotReadings
+        Q->>N: assess(lectures)
+        N->>T: identitiesWithAnyLink(REQUIREMENT), linksBetweenKinds(AFFECTS) deux fois
+        Q->>D: assess(lectures)
+        D->>T: linksBetweenKinds(DECIDED_BY), linksBetweenKinds(vers EXTERNAL_REFERENCE)
+        Q-->>A: QualityReport, constats et métriques
+    end
+```
+
+`assessActive` part du snapshot `ACTIVE` et rend une réponse vide s'il n'y en a pas. Le contenu et les exigences sont lus une
+fois puis remis aux cinq analyses ; les critères d'acceptation ne lisent pas la traçabilité.
 
 ## Écarts et questions ouvertes
 
@@ -94,17 +177,21 @@ flowchart LR
   corrigé » : 8 262 ms de p95 sur Windows et 3 385 ms sur la lane Linux avant les sprints 5 et 6. La mesure après
   correction est dans la section « Rapport qualité : borne encore manquée, puis correction » du même document.
 - Pas d'ADR : méthodes de port internes, aucun format persisté (`.claude/rules/adr.md`).
+- `[EXISTANT VÉRIFIÉ]` **Deux capacités du manifeste, un seul rapport.** `contracts/public-surfaces.tsv` déclare
+  `project.diagnostics` (HTTP) et `quality.report` (CLI) comme distinctes ; `MorpheusDiagnosticsApiService.diagnostics` et
+  `MorpheusQualityCli` rendent pourtant le même rapport de `QualityReportService`, projeté par
+  `CompactQualityReportService`. `[QUESTION]` Le manifeste doit-il les réunir en une capacité à deux surfaces ?
 
 ## Traçabilité
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | A larger snapshot costs the same traceability reads | flowchart | `find-linked-quality-subjects-in-one-traceability-read` | [`QualityReportTraceabilityCostTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/QualityReportTraceabilityCostTest.java)`#aLargerSnapshotCostsTheSameTraceabilityReads` (8 puis 64 de chaque sujet, mémoire, port compté par proxy) ; SQLite : [`SqliteTraceabilityReadCostTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityReadCostTest.java)`#theSetReadsPrepareTheSameStatementsWhateverTheNumberOfLinksAndOfEvidence` |
-| R1 | The count is checked on every build | flowchart | idem | le même test, suite ordinaire ; rouge quand les lectures par exigence reviennent (`9 times {…}` contre `37 times {…}`, violation plantée, Javadoc du test) ; plan : [`SqliteQueryPlanGuardTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteQueryPlanGuardTest.java)`#everyGuardedStatementIsServedByAnIndexOnAMigratedDatabase` |
-| R2 | A requirement linked in one direction only is not orphan | flowchart | idem | `QualityReportTraceabilityCostTest#theFindingsAreThoseTheLinksOfTheSnapshotEstablish` (source seule, cible seule, sans lien) ; [`RequirementQualityContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/RequirementQualityContractTest.java) |
-| R2 | A link of another snapshot does not count | flowchart | idem | [`TraceabilitySetReadParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TraceabilitySetReadParityTest.java)`#aRequirementLinkedInAnEarlierSnapshotIsOrphanInThePublishedOneOnBothStores` ; `SqliteTraceabilityStorePersistenceTest#anIdentityIsListedOnceWhateverTheDirectionAndTheNumberOfItsLinksAndOnlyInTheSnapshotThatHoldsThem` |
-| R2 | Both stores give the same report | flowchart | idem | `TraceabilitySetReadParityTest#theQualityReportIsTheSameOnBothStoresAndIsTheOneTheLinksEstablish` et `#bothStoresAnswerTheSameIdentitiesAndTheSameLinksInTheSameOrder` ; [`AggregateQualityReportContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AggregateQualityReportContractTest.java), [`QualityReportSnapshotCoherenceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/QualityReportSnapshotCoherenceTest.java) |
-| R2 | An unknown snapshot is refused by name | flowchart | idem | [`MemoryTraceabilityStoreTest`](../../../morpheus-store-memory/src/test/java/com/morpheus/store/memory/MemoryTraceabilityStoreTest.java)`#theSetReadsOfAnUnknownSnapshotAreRefusedByName` ; [`SqliteTraceabilityStorePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityStorePersistenceTest.java)`#theSetReadsOfAnUnknownSnapshotAreRefusedByNameAndAKnownSnapshotWithoutLinkAnswersEmpty` ; `TraceabilitySetReadParityTest#anUnknownSnapshotIsRefusedWithTheSameMessageAndAnotherSnapshotsLinksDoNotCount` |
+| R1 | A larger snapshot costs the same traceability reads | activité, séquence | `find-linked-quality-subjects-in-one-traceability-read` | [`QualityReportTraceabilityCostTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/QualityReportTraceabilityCostTest.java)`#aLargerSnapshotCostsTheSameTraceabilityReads` (8 puis 64 de chaque sujet, mémoire, port compté par proxy) ; SQLite : [`SqliteTraceabilityReadCostTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityReadCostTest.java)`#theSetReadsPrepareTheSameStatementsWhateverTheNumberOfLinksAndOfEvidence` |
+| R1 | The count is checked on every build | activité | idem | le même test, suite ordinaire ; rouge quand les lectures par exigence reviennent (`9 times {…}` contre `37 times {…}`, violation plantée, Javadoc du test) ; plan : [`SqliteQueryPlanGuardTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteQueryPlanGuardTest.java)`#everyGuardedStatementIsServedByAnIndexOnAMigratedDatabase` |
+| R2 | A requirement linked in one direction only is not orphan | activité | idem | `QualityReportTraceabilityCostTest#theFindingsAreThoseTheLinksOfTheSnapshotEstablish` (source seule, cible seule, sans lien) ; [`RequirementQualityContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/RequirementQualityContractTest.java) |
+| R2 | A link of another snapshot does not count | activité, séquence | idem | [`TraceabilitySetReadParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TraceabilitySetReadParityTest.java)`#aRequirementLinkedInAnEarlierSnapshotIsOrphanInThePublishedOneOnBothStores` ; `SqliteTraceabilityStorePersistenceTest#anIdentityIsListedOnceWhateverTheDirectionAndTheNumberOfItsLinksAndOnlyInTheSnapshotThatHoldsThem` |
+| R2 | Both stores give the same report | composants | idem | `TraceabilitySetReadParityTest#theQualityReportIsTheSameOnBothStoresAndIsTheOneTheLinksEstablish` et `#bothStoresAnswerTheSameIdentitiesAndTheSameLinksInTheSameOrder` ; [`AggregateQualityReportContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AggregateQualityReportContractTest.java), [`QualityReportSnapshotCoherenceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/QualityReportSnapshotCoherenceTest.java) |
+| R2 | An unknown snapshot is refused by name | activité | idem | [`MemoryTraceabilityStoreTest`](../../../morpheus-store-memory/src/test/java/com/morpheus/store/memory/MemoryTraceabilityStoreTest.java)`#theSetReadsOfAnUnknownSnapshotAreRefusedByName` ; [`SqliteTraceabilityStorePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityStorePersistenceTest.java)`#theSetReadsOfAnUnknownSnapshotAreRefusedByNameAndAKnownSnapshotWithoutLinkAnswersEmpty` ; `TraceabilitySetReadParityTest#anUnknownSnapshotIsRefusedWithTheSameMessageAndAnotherSnapshotsLinksDoNotCount` |
 
 ## Sources
 

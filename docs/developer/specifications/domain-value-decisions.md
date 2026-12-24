@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/domain-value-decisions/spec.md`](../../../openspec/specs/domain-value-decisions/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -54,8 +55,20 @@ cible) : c'est un comportement vérifié, signalé comme tel, pas une exigence.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Classes | classDiagram (UML) | Quels types portent la décision de transition ? | Domaine | R1 | [ci-dessous](#quels-types-portent-la-décision-de-transition-) |
+| États | stateDiagram-v2 (UML) | Comment une référence externe change-t-elle d'état ? | Domaine | R2 | [ci-dessous](#comment-une-référence-externe-change-t-elle-détat-) |
+| Composants | flowchart (composants, adaptation UML) | Quels services demandent une décision au domaine ? | Requêtes et analyse, Domaine, Intégrations MINOS et NEXUS | R1, R2 | [ci-dessous](#quels-services-demandent-une-décision-au-domaine-) |
+| Séquence | sequenceDiagram (UML) | Qui choisit l'état d'une référence dont la cible n'est pas trouvée ? | Requêtes et analyse, Domaine | R2 | [ci-dessous](#qui-choisit-létat-dune-référence-dont-la-cible-nest-pas-trouvée-) |
+
+Non applicables : activité (l'ordre des règles de cycle de vie est dans la section « La décision de transition ») ; persistance (la
+résolution observée n'est pas enregistrée) ; paquets (la frontière application vers domaine est dans les composants) ; cas
+d'utilisation, déploiement et contexte (aucun acteur ni système externe propre à la règle).
+
 ### Quels types portent la décision de transition ?
 
+Type : classDiagram (UML).
 Existant vérifié (domaine). Il répond à R1.
 
 ```mermaid
@@ -76,28 +89,97 @@ classDiagram
     class Blocked {
         +blockers List
     }
-    ChangeLifecycleTransitionRequest ..> ChangeLifecycleTransitionDecision : "décide"
+    ChangeLifecycleTransitionRequest ..> ChangeLifecycleTransitionDecision : décide
     ChangeLifecycleTransitionDecision <|-- Allowed
     ChangeLifecycleTransitionDecision <|-- Blocked
 ```
 
 ### Comment une référence externe change-t-elle d'état ?
 
+Type : stateDiagram-v2 (UML).
 Existant vérifié (`ExternalReference`). Il répond à R2 ; la transition `withoutResolver` figure parce qu'elle est
 vérifiée, pas parce que R2 la demande.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> UNVALIDATED : "créée, jamais tentée"
-    UNVALIDATED --> RESOLVED : "resolvedAs"
-    UNVALIDATED --> UNRESOLVED : "notFound ou withoutResolver"
-    UNRESOLVED --> RESOLVED : "resolvedAs"
-    UNRESOLVED --> UNRESOLVED : "notFound (jamais résolue), raison non résolue"
-    RESOLVED --> STALE : "notFound (résolue une fois), raison périmée"
-    STALE --> STALE : "notFound"
-    STALE --> RESOLVED : "resolvedAs"
-    RESOLVED --> UNRESOLVED : "withoutResolver, NO_RESOLVER"
+    [*] --> UNVALIDATED : créée, jamais tentée
+    UNVALIDATED --> RESOLVED : resolvedAs
+    UNVALIDATED --> UNRESOLVED : notFound ou withoutResolver
+    UNRESOLVED --> RESOLVED : resolvedAs
+    UNRESOLVED --> UNRESOLVED : notFound (jamais résolue) ou withoutResolver
+    UNRESOLVED --> STALE : notFound (résolue une fois dans l'historique)
+    RESOLVED --> RESOLVED : resolvedAs
+    RESOLVED --> STALE : notFound, raison périmée
+    STALE --> STALE : notFound
+    STALE --> RESOLVED : resolvedAs
+    RESOLVED --> UNRESOLVED : withoutResolver, NO_RESOLVER
+    STALE --> UNRESOLVED : withoutResolver, NO_RESOLVER
 ```
+
+### Quels services demandent une décision au domaine ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    subgraph app["application"]
+        quality["ChangeLifecycleQualityService"]
+        transition["ChangeTransitionEvaluationService"]
+        live["LiveExternalReferenceResolutionService"]
+        resolution["ExternalReferenceResolutionService"]
+        port{{"port ExternalReferenceResolver"}}
+    end
+    subgraph dom["Domaine"]
+        request["ChangeLifecycleTransitionRequest<br/>decide()"]
+        decision["ChangeLifecycleTransitionDecision<br/>blockedByAConstraint()"]
+        reference["ExternalReference<br/>resolvedAs, withoutResolver, notFound"]
+    end
+    minos["Intégration MINOS<br/>MinosMcpExternalReferenceResolver"]
+    quality --> request
+    transition --> quality
+    transition --> decision
+    request --> decision
+    live --> resolution
+    resolution --> reference
+    resolution --> port
+    minos -->|"implémente"| port
+```
+
+Chaque flèche de l'application vers le domaine demande une décision ; aucune ne lit une constante de
+`ChangeLifecycleBlocker` ni n'appelle `ExternalReference.transition`. Le résolveur externe rend un statut, jamais un état
+de référence.
+
+### Qui choisit l'état d'une référence dont la cible n'est pas trouvée ?
+
+Type : sequenceDiagram (UML) · Existant vérifié · Exigence R2.
+
+```mermaid
+sequenceDiagram
+    participant L as LiveExternalReferenceResolutionService
+    participant S as ExternalReferenceResolutionService
+    participant R as ExternalReferenceResolver (port)
+    participant E as ExternalReference (domaine)
+    L->>S: resolve(référence enregistrée)
+    alt aucun résolveur pour le système visé
+        S->>E: withoutResolver(instant)
+        E-->>S: UNRESOLVED, NO_RESOLVER
+    else résolveur présent
+        S->>R: resolve(cible)
+        R-->>S: statut
+        alt FOUND
+            S->>E: resolvedAs(cible résolue, instant)
+            E-->>S: RESOLVED
+        else cible non trouvée
+            S->>E: notFound(raison non résolue, raison périmée, instant)
+            E-->>S: STALE si elle a été résolue une fois, sinon UNRESOLVED
+        end
+    end
+    S-->>L: référence observée
+```
+
+Le service traduit le statut du résolveur en deux raisons possibles et laisse la référence choisir. « Non trouvée »
+regroupe `NOT_FOUND`, `UNAVAILABLE`, `AMBIGUOUS`, `REVISION_MISMATCH` et `UNSUPPORTED`. L'observation est rendue à
+l'appelant sans réécrire l'instantané publié.
 
 ## Écarts et questions ouvertes
 

@@ -92,3 +92,9 @@ ou aucun identifiant d'entrée dans les workflows.
 - **GIVEN** une PR qui renomme la section « Risques techniques » du registre
 - **WHEN** la suite d'architecture lit le registre
 - **THEN** elle échoue en disant qu'aucune ligne de tableau actif n'a été lue, au lieu de lire toutes les entrées closes
+
+#### Scenario: Aucun identifiant dans les workflows
+
+- **GIVEN** des workflows qui citent le registre sans aucun identifiant `RT-NN` ou `DT-NN`
+- **WHEN** la suite d'architecture lit les workflows
+- **THEN** elle échoue en disant qu'aucun identifiant n'a été lu dans `.github/workflows`

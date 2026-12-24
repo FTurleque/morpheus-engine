@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/project-ingestion-port/spec.md`](../../../openspec/specs/project-ingestion-port/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -82,8 +83,20 @@ scanné sous les répertoires du fournisseur : l'état de synchronisation n'enre
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Que devient une lecture, catégorie par catégorie ? | Ingestion et publication, Providers et plugins | R2, R3 | [ci-dessous](#que-devient-une-lecture-catégorie-par-catégorie-) |
+| Séquence | sequenceDiagram (UML) | Qui lit un projet, et par quel chemin ? | API HTTP locale et distante, CLI et câblage, Ingestion et publication, Providers et plugins | R1, R2, R4, R6 | [ci-dessous](#qui-lit-un-projet-et-par-quel-chemin-) |
+| Composants | flowchart (composants, adaptation UML) | Quelle partie nomme un fournisseur, et lesquelles n'en connaissent que le port ? | CLI et câblage, API HTTP locale et distante, Ingestion et publication, Providers et plugins | R1, R4, R7, R8 | [ci-dessous](#quelle-partie-nomme-un-fournisseur-et-lesquelles-nen-connaissent-que-le-port-) |
+| Classes | classDiagram (UML) | Que se transmettent le port, l'ingestion et le refus ? | Ingestion et publication | R1, R2, R5, R7 | [ci-dessous](#que-se-transmettent-le-port-lingestion-et-le-refus-) |
+
+Non applicables : états (l'état de synchronisation appartient à une autre capacité) ; persistance (l'ingestion n'écrit rien, la publication
+est ailleurs) ; paquets (la frontière des transports est dans les composants) ; cas d'utilisation (une seule intention,
+publier un projet) ; déploiement et contexte (aucun système externe).
+
 ### Que devient une lecture, catégorie par catégorie ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié. Il répond à R2 et R3.
 
 ```mermaid
@@ -100,27 +113,117 @@ flowchart TD
 
 ### Qui lit un projet, et par quel chemin ?
 
+Type : sequenceDiagram (UML).
 Existant vérifié. Il répond à R1 et R4 : les trois transports qui lisent passent par l'ingestion, jamais par un type
 de fournisseur hors du port.
 
 ```mermaid
 sequenceDiagram
-    participant T as "Transport (api ou cli)"
-    participant I as "ProjectContentIngestion"
-    participant P as "SpecificationContentReader (fournisseur)"
-    participant S as "ProjectSnapshotImportService"
-    T->>P: "reçoit le lecteur et les répertoires du fournisseur inscrit, par le catalogue, et passe les répertoires au scanneur"
-    T->>I: "read(workspace, projectId, résolveur d'identités)"
-    I->>P: "read(requête des huit catégories)"
-    P-->>I: "ProviderReadResult"
-    alt "lecture complète ou publiable"
-        I-->>T: "NormalizedProjectContent"
-        T->>S: "publishFull(contenu)"
-    else "lecture incomplète"
-        I-->>T: "IncompleteProjectReadException (409 / STATE_ERROR)"
-        T->>T: "syncService.fail(plan)"
+    participant T as Transport (api ou cli)
+    participant K as PublishableProviderCatalog
+    participant I as ProjectContentIngestion
+    participant P as SpecificationContentReader (fournisseur)
+    participant S as ProjectSnapshotImportService
+    T->>K: providerOf(projet)
+    K-->>T: lecteur et répertoires du fournisseur inscrit
+    T->>T: scanne ces répertoires
+    T->>I: read(workspace, projectId, résolveur d'identités)
+    I->>P: read(requête des huit catégories)
+    P-->>I: ProviderReadResult
+    alt lecture complète ou publiable
+        I-->>T: NormalizedProjectContent
+        T->>S: publishFull(contenu)
+    else lecture incomplète
+        I-->>T: IncompleteProjectReadException (409 ou STATE_ERROR)
+        T->>T: syncService.fail(plan)
     end
 ```
+
+### Quelle partie nomme un fournisseur, et lesquelles n'en connaissent que le port ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R4, R7, R8.
+
+```mermaid
+flowchart LR
+    subgraph cli["CLI et câblage"]
+        packaged["launch.PackagedProviders"]
+        project["MorpheusProjectCli<br/>MorpheusChangeCli"]
+    end
+    subgraph api["API HTTP locale et distante"]
+        sync["MorpheusProjectSyncApiService"]
+    end
+    subgraph app["Ingestion et publication"]
+        catalog["PublishableProviderCatalog<br/>PublishableProvider"]
+        ingestion["ProjectContentIngestion"]
+        port{{"port SpecificationContentReader"}}
+    end
+    subgraph prov["Providers et plugins"]
+        openspec["OpenSpecSpecificationContentReader"]
+        markdown["StructuredMarkdownSpecificationContentReader"]
+    end
+    packaged -->|"construit"| catalog
+    packaged -->|"construit"| openspec
+    packaged -->|"construit"| markdown
+    project -->|"providerOf(projet)"| catalog
+    sync -->|"providerOf(projet)"| catalog
+    project --> ingestion
+    sync --> ingestion
+    ingestion -->|"read"| port
+    openspec -->|"implémente"| port
+    markdown -->|"implémente"| port
+```
+
+`PackagedProviders` est le seul endroit des transports qui nomme un fournisseur. Les autres classes demandent au catalogue
+le fournisseur inscrit du projet, puis reçoivent son lecteur et ses répertoires. Le lecteur synthétique et celui du plugin
+de référence implémentent le même port sans être embarqués. Le serveur MCP n'ingère aucun projet.
+
+### Que se transmettent le port, l'ingestion et le refus ?
+
+Type : classDiagram (UML) · Existant vérifié · Exigences R1, R2, R5, R7.
+
+```mermaid
+classDiagram
+    direction LR
+    class SpecificationContentReader {
+        <<interface>>
+        +providerId() ProviderId
+        +read(ProviderReadRequest, EntityIdentityResolver) ProviderReadResult
+    }
+    class PublishableProvider {
+        <<record>>
+        +provider
+        +reader
+        +sourceDirectories
+        +priority
+    }
+    class PublishableProviderCatalog {
+        +providerOf(ProjectStoreEntry) PublishableProvider
+        +supporting(Path) List
+    }
+    class ProjectContentIngestion {
+        +PUBLISHED_CATEGORIES$
+        +read(Path, ProjectSpecificationId, EntityIdentityResolver) NormalizedProjectContent
+    }
+    class ProviderReadResult {
+        <<record>>
+        +content
+        +categoryReports
+        +diagnostics
+    }
+    class IncompleteProjectReadException {
+        +unreadCategories() List
+        +providerErrors() List
+    }
+    PublishableProviderCatalog o-- PublishableProvider
+    PublishableProvider --> SpecificationContentReader
+    ProjectContentIngestion --> SpecificationContentReader : lit par le port
+    SpecificationContentReader ..> ProviderReadResult : rend
+    ProjectContentIngestion ..> IncompleteProjectReadException : lève
+```
+
+Le lecteur rend un rapport par catégorie ; l'ingestion seule décide s'il est publiable. Le refus garde les catégories non
+lues et les diagnostics d'erreur du fournisseur, que son message ne relaie qu'en partie. `PublishableProvider` refuse un
+lecteur dont l'identifiant n'est pas celui de son fournisseur.
 
 ## Écarts et questions ouvertes
 
@@ -160,7 +263,7 @@ sequenceDiagram
 | R2 | The refusal over HTTP discloses no server path | séquence | idem | `MorpheusApiProjectSyncIntegrationTest#aSyncRefusedForInvalidContentIsTheDeclaredConflictThatNamesTheFileRelativeToTheWorkspace` (serveur local ; **preuve manquante** pour le serveur remote) |
 | R3 | A project is synced again without any source change | organigramme | idem | **Preuve manquante** pour la comparaison de deux publications (voir Écarts) |
 | R4 | A transport names the directory | séquence | idem | `TransportsReadAProjectThroughTheProviderPortTest#aTransportNamesNoDirectoryAProviderReads` |
-| R5 | A refusal whose provider reported an error with details | — | archive `2026-11-16-relay-provider-error-details-on-a-refused-read` | `ProjectContentIngestionTest#theRefusalCarriesTheErrorDiagnosticsOfTheProviderWithTheirDetailsAndNoWarning` |
+| R5 | A refusal whose provider reported an error with details | classes | archive `2026-11-16-relay-provider-error-details-on-a-refused-read` | `ProjectContentIngestionTest#theRefusalCarriesTheErrorDiagnosticsOfTheProviderWithTheirDetailsAndNoWarning` |
 | R5 | More errors than the text relays | — | idem | `ProjectContentIngestionTest#theRefusalRelaysAtMostFiveDistinctErrorsAndCountsTheRest` |
 | R5 | A refusal without any provider error | — | idem | `ProjectContentIngestionTest#aRefusalWithoutAnyProviderErrorCarriesNoDiagnostic` |
 | R6 | A Structured Markdown project is synced | séquence | archive `2026-12-24-publish-a-project-through-the-provider-it-was-registered-with` | `MorpheusCliTest#aStructuredMarkdownWorkspaceIsRegisteredAndSyncedThroughItsOwnProvider` ; `MorpheusProjectProviderBindingApiServiceContractTest#aStructuredMarkdownWorkspaceIsRegisteredAndPublishedThroughTheMarkdownProvider` |
@@ -168,9 +271,9 @@ sequenceDiagram
 | R6 | A change of a Structured Markdown project is analysed | séquence | idem | **Preuve manquante** : `analyze-change` lit par le lecteur du provider inscrit, mais aucun test ne l'exerce sur un projet Markdown |
 | R6 | The recorded provider is not packaged | séquence | idem | `MorpheusProjectProviderBindingApiServiceContractTest#aProjectWhoseProviderTheServerDoesNotPackageIsRefusedByNameBeforeAnyRead` ; `PublishableProviderCatalogTest#aProjectWhoseProviderTheCatalogDoesNotHoldIsRefusedByNameAndNeverReadByAnotherProvider` ; « l'état de synchronisation enregistre l'échec » : **écart décidé**, voir le comportement détaillé |
 | R7 | An OpenSpec project keeps its scanned directory | séquence | idem | `MorpheusCliTest#firstSyncBootstrapsThenRepeatedSyncsStayIncrementalUntilForceIsRequested` |
-| R7 | A Structured Markdown project changes its source | séquence | idem `MorpheusCliTest#aStructuredMarkdownWorkspaceIsRegisteredAndSyncedThroughItsOwnProvider` (la source modifiée est rapportée et republiée) |
-| R8 | A command constructs a reader | séquence | idem | `TransportsReadAProjectThroughTheProviderPortTest#onlyTheNamedWiringConstructsAProviderTypeInATransport` (violation plantée vue rouge, puis retirée) |
-| R8 | The process wiring builds the catalogue | séquence | idem | `TransportsReadAProjectThroughTheProviderPortTest#theNamedWiringStillConstructsEveryPackagedProvider` |
+| R7 | A Structured Markdown project changes its source | séquence | idem | `MorpheusCliTest#aStructuredMarkdownWorkspaceIsRegisteredAndSyncedThroughItsOwnProvider` (la source modifiée est rapportée et republiée) |
+| R8 | A command constructs a reader | composants | idem | `TransportsReadAProjectThroughTheProviderPortTest#onlyTheNamedWiringConstructsAProviderTypeInATransport` (violation plantée vue rouge, puis retirée) |
+| R8 | The process wiring builds the catalogue | composants | idem | `TransportsReadAProjectThroughTheProviderPortTest#theNamedWiringStillConstructsEveryPackagedProvider` |
 
 Tests unitaires complémentaires de R2 : `ProjectContentIngestionTest` couvre aussi
 `#aCategoryPartialBecauseASourceWasRejectedRefusesThePublicationAndRelaysTheProviderErrors`,

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/repository-credential-hygiene/spec.md`](../../../openspec/specs/repository-credential-hygiene/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -41,9 +42,16 @@ fichiers suivis attrape ce qu'une règle d'ignorance ne voit pas (ajout forcé, 
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Qui arrête un fichier d'identité, et à quel moment ? | Gates et preuves | R1, R2 | [ci-dessous](#qui-arrête-un-fichier-didentité-et-à-quel-moment-) |
+| Activité | flowchart (activité, adaptation UML) | Quand le contrôle des fichiers suivis rend-il un verdict ? | Gates et preuves | R2 | [ci-dessous](#quand-le-contrôle-des-fichiers-suivis-rend-il-un-verdict-) |
+
+Non applicables : composants (un test et `.gitignore`) ; séquence (gate statique, remplacée par l'activité) ; classes (aucun type de production) ; états (un fichier est ignoré ou suivi, dit par la première vue) ; persistance (aucune table) ; paquets (aucune frontière de module) ; cas d'utilisation (aucune surface publique) ; déploiement (le serveur distant qui lit ces fichiers est décrit par [`../REMOTE_SERVER_PLATFORM.md`](../REMOTE_SERVER_PLATFORM.md)) ; contexte (seul programme externe : `git ls-files`, dans la seconde vue).
+
 ### Qui arrête un fichier d'identité, et à quel moment ?
 
-Existant vérifié. Exigences R1 et R2.
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`RepositoryCredentialHygieneTest`) · Exigences R1, R2.
 
 ```mermaid
 flowchart TD
@@ -54,6 +62,30 @@ flowchart TD
     X -- "oui : fichier suivi" --> G2["Échec : noTrackedFileIsAnIdentityFileOrKeyMaterial<br/>nomme le fichier et le motif"]
     X -- "non" --> OK["Rien à signaler"]
 ```
+
+Les deux garde-fous se complètent : la règle d'ignorance agit avant le commit, le contrôle des fichiers suivis rattrape ce
+qu'elle ne voit pas.
+
+### Quand le contrôle des fichiers suivis rend-il un verdict ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`TrackedFiles.list`, `#noTrackedFileIsAnIdentityFileOrKeyMaterial`) · Exigence R2.
+
+```mermaid
+flowchart TD
+    A{".git présent et exécutable Git<br/>trouvé sur le PATH ?"} -- "non" --> C{"Variable CI définie ?"}
+    C -- "oui" --> X1["Échec : a build that is judged<br/>must list the tracked files"]
+    C -- "non" --> S["Test sauté avec sa raison"]
+    A -- "oui" --> G{"git ls-files -z :<br/>code 0 en moins de 60 s ?"}
+    G -- "non" --> X2["Échec : git ls-files failed"]
+    G -- "oui" --> N{"Plus de 100 fichiers lus ?"}
+    N -- "non" --> X3["Échec : the rule would pass on nothing"]
+    N -- "oui" --> M{"Un chemin suit un des six motifs ?"}
+    M -- "oui" --> X4["Échec : fichier et motif"]
+    M -- "non" --> OK["Verdict : aucun fichier d'identité suivi"]
+```
+
+Aucune branche ne passe sans avoir lu la liste : hors CI, l'absence de Git saute le test ; en CI, elle le fait échouer. L'exécutable
+est pris en chemin absolu, jamais laissé à la recherche du système.
 
 ## Écarts et questions ouvertes
 
@@ -81,7 +113,7 @@ Tests : [`RepositoryCredentialHygieneTest`](../../../morpheus-architecture-tests
 | R1 | A removed pattern fails the build | idem | idem | `#theRepositoryIgnoresIdentityFilesAndKeyMaterial` |
 | R2 | Nothing of the kind is tracked today | idem | idem | `#noTrackedFileIsAnIdentityFileOrKeyMaterial` |
 | R2 | A forced addition is refused | idem | idem | indirecte : `#aTrackedPathIsMatchedByItsNameWhereverItSits` |
-| R2 | Outside a checkout the check does not pass by default | idem | idem | `#noTrackedFileIsAnIdentityFileOrKeyMaterial` (saut par `assumeTrue`, échec sous `CI`) ; `#aSearchPathEntryThatIsNotAPathnameIsPassedOver` pour la recherche de Git |
+| R2 | Outside a checkout the check does not pass by default | second organigramme | idem | `#noTrackedFileIsAnIdentityFileOrKeyMaterial` (saut par `assumeTrue`, échec sous `CI`) ; `#aSearchPathEntryThatIsNotAPathnameIsPassedOver` pour la recherche de Git |
 
 ## Sources
 

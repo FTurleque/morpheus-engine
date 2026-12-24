@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/refusal-test-evidence/spec.md`](../../../openspec/specs/refusal-test-evidence/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -45,9 +46,15 @@ La règle n'a pas de liste d'exceptions : le test exige `List.of()` pour l'ensem
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Jugement d'un appel | activité (`flowchart`, adaptation UML) | Comment la règle juge-t-elle un appel `assertThrows` ? | Gates et preuves | R1, R2 | ci-dessous |
+
+Non applicables : séquence (une méthode de test lit des sources) ; composants et paquets (une seule classe de test, aucune frontière de module) ; classes (la règle vise des appels, pas des types) ; états (aucun cycle de vie) ; persistance (aucune table) ; cas d'utilisation, déploiement et contexte (aucun acteur hors de l'auteur d'un test). R3 n'a pas de vue : sa liste est vide.
+
 ### Comment la règle juge-t-elle un appel `assertThrows` ?
 
-Existant vérifié, lu dans `unreadGenericRefusals` et ses aides. Organigramme. Exigences R1, R2.
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `unreadGenericRefusals` et ses aides · Exigences R1, R2.
 
 ```mermaid
 flowchart TD
@@ -100,7 +107,7 @@ Archive : `2026-10-21-assert-the-reason-of-every-refusal-a-test-expects`. Fichie
 
 | Exigence | Scénario | Conception ou diagramme | Preuve |
 |---|---|---|---|
-| R1 | A bare assertion on a generic type is refused | organigramme | `#theRuleRefusesEveryShapeThatDropsTheResultOfTheRefusal` (formes : instruction nue, appel sur deux lignes, `Assertions.` qualifié, `assertThrowsExactly`, corps de lambda) ; dépôt réel : `#noTestExpectsAGenericRefusalWithoutReadingWhyTheProductRefused` |
+| R1 | A bare assertion on a generic type is refused | activité « Jugement d'un appel » | `#theRuleRefusesEveryShapeThatDropsTheResultOfTheRefusal` (formes : instruction nue, appel sur deux lignes, `Assertions.` qualifié, `assertThrowsExactly`, corps de lambda) ; dépôt réel : `#noTestExpectsAGenericRefusalWithoutReadingWhyTheProductRefused` |
 | R1 | A captured exception nobody reads is refused | idem | même méthode de formes (variable jamais lue, variable seulement réaffectée, nom lu seulement dans la méthode suivante) |
 | R1 | A refusal whose message is asserted is accepted | idem | `#theRuleAcceptsEveryShapeThatReadsTheResultOrExpectsATypeOfTheProject` (résultat passé à un appel, retourné d'une aide, variable lue trois lignes plus loin) |
 | R1 | A type of the project is not concerned | idem | même méthode (type du projet, type du projet qualifié) ; `#aJdkTypeThatAppearsNowhereElseInTheRepositoryIsStillGeneric` pour la frontière |
@@ -110,7 +117,7 @@ Archive : `2026-10-21-assert-the-reason-of-every-refusal-a-test-expects`. Fichie
 | R3 | A new site in a listed file fails | sans objet | **sans code** : aucune liste (Écart 1) |
 | R3 | A corrected file must leave the list | sans objet | **sans code** (Écart 1) |
 | R3 | A boundary module cannot be listed | sans objet | **sans code** (Écart 1) |
-| R3 | The list ends | organigramme | `#noTestExpectsAGenericRefusalWithoutReadingWhyTheProductRefused` (`List.of()` attendu) ; `#theLineOfEachRefusalIsReportedWhereTheCallStarts` pour la ligne rapportée |
+| R3 | The list ends | activité « Jugement d'un appel » | `#noTestExpectsAGenericRefusalWithoutReadingWhyTheProductRefused` (`List.of()` attendu) ; `#theLineOfEachRefusalIsReportedWhereTheCallStarts` pour la ligne rapportée |
 
 ## Sources
 

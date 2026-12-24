@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/policy-store-refusals/spec.md`](../../../openspec/specs/policy-store-refusals/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -55,9 +56,21 @@ qu'un store les réécrive ([`persistence-invariant-ownership.md`](persistence-i
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Par où une écriture de policy atteint-elle un store ? | Gouvernance et portefeuille ; Persistance ; transports | R1, R2, R3 | [ci-dessous](#par-où-une-écriture-de-policy-atteint-elle-un-store-) |
+| Activité | flowchart (activité, adaptation UML) | Dans quel ordre le retrait d'une activation est-il refusé ? | Gouvernance et portefeuille ; Persistance | R1, R2 | [ci-dessous](#dans-quel-ordre-le-retrait-dune-activation-est-il-refusé-) |
+| Séquence | sequenceDiagram | Que fait le remplacement d'un pack avant d'écrire ? | Gouvernance et portefeuille ; Persistance | R2, R3 | [ci-dessous](#que-fait-le-remplacement-dun-pack-avant-décrire-) |
+| Classes | classDiagram | Quel type porte chaque contrôle partagé par les deux stores ? | Gouvernance et portefeuille ; Persistance | R1, R2, R3 | [ci-dessous](#quel-type-porte-chaque-contrôle-partagé-par-les-deux-stores-) |
+| Persistance | erDiagram | Quelles tables une écriture de policy touche-t-elle dans une transaction ? | Persistance | R1, R3 | [ci-dessous](#quelles-tables-une-écriture-de-policy-touche-t-elle-dans-une-transaction-) |
+
+Non applicables : états (une activation est présente ou absente ; ses refus sont dans la vue d'activité) ; paquets (aucune frontière
+touchée) ; cas d'utilisation (la capacité décrit le port, pas un parcours) ; déploiement et contexte (aucun nœud ni système
+externe).
+
 ### Dans quel ordre le retrait d'une activation est-il refusé ?
 
-Existant, identique sur les deux stores. Exigences R1, R2.
+Type : flowchart (activité, adaptation UML) · Existant vérifié, identique sur les deux stores · Exigences R1, R2.
 
 ```mermaid
 flowchart TD
@@ -71,6 +84,157 @@ flowchart TD
     AV -- non --> RA["refus : policy audit version mismatch"]
     AV -- oui --> OK["activation retirée et audit enregistré"]
 ```
+
+### Par où une écriture de policy atteint-elle un store ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2, R3.
+
+```mermaid
+flowchart LR
+    T["MorpheusPolicyApiService<br/>MorpheusPolicyCli<br/>MorpheusPolicyMcpTools"]
+    subgraph application["Application : cas d'usage et ports"]
+        S["PolicyPackService<br/>premier contrôle, sur l'état lu"]
+        C["PolicyConfiguration, PolicyPack<br/>contrôles sans stockage"]
+        P{{"port PolicyPackStore"}}
+    end
+    subgraph persistance["Persistance"]
+        M["MemoryPolicyPackStore"]
+        Q["SqlitePolicyPackStore<br/>transaction par SqliteTransactionRunner"]
+    end
+    T --> S --> P
+    M -->|"implémente"| P
+    Q -->|"implémente"| P
+    M --> C
+    Q --> C
+```
+
+Le service lit l'état et refuse d'abord ; le store refait les contrôles au moment d'écrire, parce que l'état peut avoir
+changé entre les deux. Les règles décidables sans stockage sont écrites une fois, sur les types, et appelées par les deux
+stores.
+
+### Que fait le remplacement d'un pack avant d'écrire ?
+
+Type : sequenceDiagram · Existant vérifié (`compareAndSetDefinition`) · Exigences R2, R3.
+
+```mermaid
+sequenceDiagram
+    participant A as Appelant du store
+    participant St as SqlitePolicyPackStore
+    participant D as PolicyPack.Definition
+    participant DB as SQLite
+    A->>St: compareAndSetDefinition(pack, révision attendue, remplacement, version, audit)
+    St->>St: identité du remplacement, cible et version de l'audit
+    St->>DB: lire la définition stockée
+    alt pack absent
+        St-->>A: refus not found « unknown policy pack »
+    else révision périmée
+        St-->>A: PolicyConflictException « stale policy pack revision »
+    else révision ou version qui n'avance pas d'exactement un
+        St->>D: requireNextStep(remplacement, version)
+        D-->>St: IllegalArgumentException
+        St-->>A: « policy update must advance revision and version by exactly one »
+    else étape suivante
+        St->>DB: transaction (définition, version, audit)
+        St-->>A: définition remplacée
+    end
+```
+
+Le pas d'exactement un est contrôlé avant la transaction : rien n'est écrit quand il est refusé. Une écriture à la fois
+périmée et sautée est refusée comme conflit, parce que la révision est comparée d'abord.
+
+### Quel type porte chaque contrôle partagé par les deux stores ?
+
+Type : classDiagram · Existant vérifié · Exigences R1, R2, R3.
+
+```mermaid
+classDiagram
+    class PolicyPackStore {
+        <<interface>>
+        +compareAndSetDefinition(...)
+        +compareAndSetActivation(...)
+        +removeActivation(...)
+        +compareAndSetOverride(...)
+        +removeOverride(...)
+    }
+    class MemoryPolicyPackStore
+    class SqlitePolicyPackStore
+    class Definition {
+        <<record>>
+        +long revision
+        +long latestVersionNumber
+        +requireReplacementOf(packId, version)
+        +requireNextStep(replacement, version)
+    }
+    class PolicyConfiguration {
+        +requireAuditTarget(...)$
+        +requireAuditVersion(...)$
+    }
+    class Activation {
+        <<record>>
+        +long revision
+        +requireReplacementOf(scope, packId, expectedRevision)
+        +requireActiveForOverride(...)$
+    }
+    class Override {
+        <<record>>
+        +long revision
+        +requireReplacementOf(scope, packId, ruleId, expectedRevision)
+    }
+    PolicyPackStore <|.. MemoryPolicyPackStore
+    PolicyPackStore <|.. SqlitePolicyPackStore
+    PolicyPackStore ..> Definition
+    PolicyPackStore ..> Activation
+    PolicyPackStore ..> Override
+    MemoryPolicyPackStore ..> PolicyConfiguration
+    SqlitePolicyPackStore ..> PolicyConfiguration
+```
+
+`Definition` est `PolicyPack.Definition` ; `Activation` et `Override` sont des records de `PolicyConfiguration`. Un message
+de refus partagé vient du type, ce qui rend les deux stores identiques ; un store ne garde que la ligne absente et la
+révision périmée.
+
+### Quelles tables une écriture de policy touche-t-elle dans une transaction ?
+
+Type : erDiagram · Existant vérifié (migration V015) · Exigences R1, R3.
+
+```mermaid
+erDiagram
+    policy_packs ||--|{ policy_pack_versions : "pack_id"
+    policy_pack_versions ||--o{ policy_pack_activations : "version_id"
+    policy_packs ||--o{ policy_overrides : "pack_id"
+    policy_packs ||--o{ policy_audit : "pack_id"
+    policy_packs {
+        TEXT id PK
+        INTEGER revision
+        INTEGER latest_version_number
+    }
+    policy_pack_versions {
+        TEXT version_id PK
+        TEXT pack_id FK
+        INTEGER version_number
+    }
+    policy_pack_activations {
+        TEXT scope_kind PK
+        TEXT scope_id PK
+        TEXT pack_id PK
+        TEXT version_id FK
+        INTEGER revision
+    }
+    policy_overrides {
+        TEXT scope_kind PK
+        TEXT scope_id PK
+        TEXT pack_id PK
+        TEXT rule_id PK
+        INTEGER revision
+    }
+    policy_audit {
+        TEXT id PK
+        TEXT pack_id FK
+        TEXT action
+    }
+```
+
+La ligne d'audit est insérée dans la même transaction que l'écriture qu'elle décrit : un refus ne laisse ni l'une ni l'autre.
 
 ## Écarts et questions ouvertes
 
@@ -103,11 +267,12 @@ Archive : `2026-10-09-align-store-refusal-parity`. Tous les tests sont dans
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | An activation that does not exist | organigramme | archive citée | `#removingAMissingActivationIsRefusedAsNotFoundByBothStores` |
-| R1 | An override that does not exist | — | idem | `#removingAMissingOverrideIsRefusedAsNotFoundByBothStores` |
-| R2 | A mismatched audit on a missing row | organigramme | idem | `#aMismatchedAuditIsRefusedBeforeTheMissingRowByBothStores` |
-| R2 | A stale revision with a well-formed audit | organigramme | idem | `#aStaleRevisionIsAConflictInBothStores` ; aussi `#aStaleDefinitionRevisionIsAConflictInBothStores`, `#aStaleOverrideRevisionIsAConflictInBothStores` |
-| R3 | An update that skips a revision | — | idem | `#anUpdateThatSkipsAStepIsRefusedBeforeAnythingIsWrittenByBothStores` (saut de révision, de version la plus récente et de numéro de version) |
+| R1 | An activation that does not exist | activité | archive citée | `#removingAMissingActivationIsRefusedAsNotFoundByBothStores` |
+| R1 | An override that does not exist | classes | idem | `#removingAMissingOverrideIsRefusedAsNotFoundByBothStores` |
+| R2 | A mismatched audit on a missing row | activité | idem | `#aMismatchedAuditIsRefusedBeforeTheMissingRowByBothStores` |
+| R2 | A stale revision with a well-formed audit | activité, séquence | idem | `#aStaleRevisionIsAConflictInBothStores` ; aussi `#aStaleDefinitionRevisionIsAConflictInBothStores`, `#aStaleOverrideRevisionIsAConflictInBothStores` |
+| R3 | An update that skips a revision | séquence, classes | idem | `#anUpdateThatSkipsAStepIsRefusedBeforeAnythingIsWrittenByBothStores` (saut de révision, de version la plus récente et de numéro de version) |
+| R3 | An update that skips the latest version | séquence, classes | idem | `#anUpdateThatSkipsAStepIsRefusedBeforeAnythingIsWrittenByBothStores` (cas `skipped-latest-version`) |
 
 Tests associés non rattachés à un scénario : `#reactivatingAPackThatIsNotActiveIsAConflictInBothStores`,
 `#anOverrideOnAnInactivePackIsRefusedByBothStores`.

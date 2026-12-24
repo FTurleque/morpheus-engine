@@ -84,6 +84,7 @@ database again MUST NOT add, remove or duplicate a row.
 
 #### Scenario: Reopening is a no-op
 
+- **GIVEN** a database file that a store has already brought to the supported version
 - **WHEN** the same database file is opened and closed a second time
 - **THEN** the row count and the set of versions in `schema_migrations`, captured after each opening, are identical
 
@@ -137,6 +138,7 @@ MUST carry that original version.
 
 #### Scenario: The copy holds the data as it was
 
+- **GIVEN** an outdated database that the store has copied, then migrated
 - **WHEN** the copy written before the migration is opened read-only
 - **THEN** its tables and row counts are those of the database before the migration, and none of the migrations applied
   afterwards is recorded in it
@@ -176,11 +178,13 @@ location in that message, and MUST leave the ledger at the original version.
 
 #### Scenario: The refusal is repeatable
 
+- **GIVEN** an outdated database whose opening was refused because its copy could not be written
 - **WHEN** the same open is attempted again without the cause being removed
 - **THEN** it fails the same way and the database is still unchanged
 
 #### Scenario: Once the cause is removed the upgrade completes
 
+- **GIVEN** an outdated database whose opening was refused because its copy could not be written
 - **WHEN** the cause is removed and the store opens the database again
 - **THEN** the copy is written, the database is migrated, and it opens
 

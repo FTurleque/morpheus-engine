@@ -1,7 +1,7 @@
 # Mise à niveau depuis chaque schéma publié (`released-schema-upgrade`)
 
 Spec de référence : [`openspec/specs/released-schema-upgrade/spec.md`](../../../openspec/specs/released-schema-upgrade/spec.md)
-· Relevé du 2026-11-04 sur `2913fc30`.
+· Relevé du 2026-11-04 sur `2913fc30` · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -57,9 +57,58 @@ dont les formes de lignes sont écrites à la main ; un niveau déclaré au-del�
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart | Quelles pièces portent la preuve de mise à niveau ? | Persistance ; Gates et preuves ; Distribution et CI | R1, R4, R5, R6 | ci-dessous |
+| Séquence | sequenceDiagram | Que prouvent les deux fabriques de mise à niveau ? | Gates et preuves ; Persistance | R1, R2, R3, R5 | ci-dessous |
+| Activité | flowchart | Quelles déclarations de niveau font échouer le build ? | Gates et preuves | R4, R7 | ci-dessous |
+| Activité | flowchart | Quand `validate-r2` refuse-t-il le rapport de mise à niveau ? | Distribution et CI | R6 | ci-dessous |
+
+Non applicables : classes (aucun type du domaine ni port : les types en jeu sont des classes de test) ; états (une base à niveau n'a pas
+de cycle de vie déclaré) ; persistance (les tables sont celles de chaque migration ; le registre est montré par
+[`sqlite-schema-history`](sqlite-schema-history.md)) ; paquets, cas d'utilisation, contexte et déploiement (aucune
+frontière de module, aucun acteur externe, aucun nœud en jeu).
+
+### Quelles pièces portent la preuve de mise à niveau ?
+
+Type : diagramme de composants (flowchart) · Existant vérifié dans les tests de `morpheus-store-sqlite` et de
+`morpheus-architecture-tests` et dans `scripts/validate-r2.*` · Exigences R1, R4, R5, R6.
+
+```mermaid
+flowchart LR
+    subgraph donnees["Données versionnées"]
+        levels["released-schema-levels.properties"]
+        published[("published-databases/level-n : morpheus.db et provenance.properties")]
+        checksums["SqliteMigrationChecksumGoldenTest : empreintes épinglées"]
+    end
+    subgraph preuves["Gates et preuves"]
+        upgrade["ReleasedSchemaUpgradeTest"]
+        publishedUpgrade["PublishedDatabaseUpgrade"]
+        declaration["ReleasedSchemaLevelsDeclarationTest"]
+    end
+    subgraph livraison["Distribution et CI"]
+        validator["validate-r2.sh, validate-r2.ps1"]
+        report["rapport Surefire de la mise à niveau"]
+    end
+    stores["stores SQLite courants"]
+    upgrade -->|"un cas par niveau distinct"| levels
+    upgrade --> checksums
+    upgrade --> publishedUpgrade
+    publishedUpgrade --> published
+    upgrade -->|"ouvre, relit, écrit"| stores
+    declaration --> levels
+    declaration --> checksums
+    upgrade -->|"produit"| report
+    validator --> report
+    validator --> levels
+```
+
+La déclaration des niveaux est lue par trois consommateurs indépendants : la fabrique, le contrôle de cohérence et le
+validateur. Retirer un niveau d'un seul endroit est donc vu par un autre.
+
 ### Que prouvent les deux fabriques de mise à niveau ?
 
-Existant vérifié dans `ReleasedSchemaUpgradeTest` et `PublishedDatabaseUpgrade`. Exigences R1, R2, R3 et R5.
+Type : diagramme de séquence · Existant vérifié dans `ReleasedSchemaUpgradeTest` et `PublishedDatabaseUpgrade`. Exigences R1, R2, R3 et R5.
 
 ```mermaid
 sequenceDiagram
@@ -67,6 +116,9 @@ sequenceDiagram
     participant B as "Base d'un niveau publié"
     participant S as "Stores courants"
     T->>B: "construire : scripts du niveau, checksums épinglés, lignes (fabrique 1) ou copier la base écrite par la CLI du tag (fabrique 2)"
+    alt "base publiée dont le SHA-256 diffère de provenance.properties"
+        B-->>T: "refus nommant le tag"
+    end
     T->>S: "ouvrir (applique les migrations suivantes)"
     S->>B: "migrer jusqu'à SUPPORTED_SCHEMA_VERSION"
     T->>B: "registre : une ligne par version, lignes d'avant inchangées"
@@ -75,9 +127,12 @@ sequenceDiagram
     T->>S: "seconde ouverture : registre et décomptes inchangés"
 ```
 
+La première fabrique contrôle les formes de lignes que les migrations suivantes touchent ; la seconde contrôle ce qu'un
+programme publié a réellement écrit.
+
 ### Quelles déclarations de niveau font échouer le build ?
 
-Existant vérifié dans `ReleasedSchemaLevelsDeclarationTest.problems`. Exigences R4 et R7.
+Type : diagramme d'activité (flowchart) · Existant vérifié dans `ReleasedSchemaLevelsDeclarationTest.problems`. Exigences R4 et R7.
 
 ```mermaid
 flowchart TD
@@ -92,6 +147,30 @@ flowchart TD
     D --> Q5{"Version déclarée au-dessus de la version produit ?"}
     Q5 -->|"oui"| E5["Échec : version déclarée et version du réacteur"]
 ```
+
+Les contrôles sont indépendants : un même passage peut signaler plusieurs déclarations fautives.
+
+### Quand `validate-r2` refuse-t-il le rapport de mise à niveau ?
+
+Type : diagramme d'activité (flowchart) · Existant vérifié dans `scripts/validate-r2.sh` et `scripts/validate-r2.ps1` ·
+Exigence R6.
+
+```mermaid
+flowchart TD
+    A["Supprimer le relevé d'un passage précédent"] --> B["Lancer validate-m27, qui exécute les tests"]
+    B --> C{"Rapport présent, sans échec ni erreur ?"}
+    C -->|"non"| E1["Refus : rapport absent ou test en échec"]
+    C -->|"oui"| D{"La déclaration nomme au moins un niveau ?"}
+    D -->|"non"| E2["Refus : aucun niveau déclaré"]
+    D -->|"oui"| F{"Au moins une fabrique a généré des cas ?"}
+    F -->|"non"| E3["Refus : aucun cas par niveau"]
+    F -->|"oui"| G{"Chaque fabrique a joué un cas, et un seul, par niveau distinct ?"}
+    G -->|"non"| E4["Refus : nomme la fabrique, son compte et les niveaux"]
+    G -->|"oui"| H["Contrôles suivants, puis validation-summary.txt"]
+```
+
+Le relevé n'est écrit qu'en fin de parcours et l'ancien est supprimé au départ : un refus n'en laisse aucun. Les deux scripts
+appliquent la même règle, l'un en Python, l'autre en PowerShell.
 
 ## Écarts et questions ouvertes
 
@@ -118,6 +197,8 @@ flowchart TD
   (`published-databases/README.md`). Ce coût est voulu par le test, non par la spec.
 - **Hors périmètre de la spec, vérifié** : `ReleasedSchemaUpgradeTest` exige que le niveau le plus haut des formes
   connues ne dépasse pas le dernier niveau publié.
+- `[EXISTANT VÉRIFIÉ]` La ligne du relevé de `validate-r2` s'appelle encore `sqliteV012ToV015Upgrade`, alors que le
+  contrôle couvre chaque niveau déclaré.
 
 ## Traçabilité
 
@@ -133,10 +214,11 @@ flowchart TD
 | R4 | The version after a release must declare what was shipped | organigramme de déclaration | idem | [`ReleasedSchemaLevelsDeclarationTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ReleasedSchemaLevelsDeclarationTest.java)`#theNextVersionFailsUntilTheLevelJustShippedIsDeclared`, `#aReleasedVersionWithoutADeclaredLevelNamesItselfInTheFailure`, `#everyReleasedVersionDeclaresTheSchemaLevelItShippedInTheRepository` |
 | R4 | The version in progress is not required | idem | idem | `ReleasedSchemaLevelsDeclarationTest#theVersionInProgressIsNotRequiredToDeclareALevelUntilItIsReleased` |
 | R4 | A declared level beyond the supported schema is refused | idem | idem | `ReleasedSchemaLevelsDeclarationTest#aDeclaredLevelBeyondTheSupportedSchemaOrWithoutAPinnedChecksumIsRefused` |
+| R4 | The first published release must stay declared | idem | idem | `ReleasedSchemaLevelsDeclarationTest#theFirstPublishedReleaseStaysDeclaredEvenThoughItHasNoReleaseNotes` |
 | R5 | A database written by the first release is upgraded | séquence ci-dessus | archive `2026-10-28-upgrade-the-databases-published-programs-wrote` | `ReleasedSchemaUpgradeTest#aDatabaseThatEveryPublishedProgramWroteIsUpgradedWithoutLosingWhatItHeld` (cas du niveau 12, `REWRITTEN_VALUES`) |
 | R5 | A declared level without a published database is refused | idem | idem | preuve partielle : `ReleasedSchemaUpgradeTest#aLevelAboveTheLastReleasedOneIsRefusedUntilItsReleaseProvidesItsRowsAndItsDatabase` (niveaux non publiés, message `level-<n>/`) |
 | R5 | A kept database that was altered is refused | idem | idem | **Preuve manquante** comme test |
-| R6 | A level is dropped from the run | — | archive `2026-10-21-prove-the-upgrade-from-every-released-schema` | **Preuve manquante** comme test ; logique dans `scripts/validate-r2.sh` et `scripts/validate-r2.ps1` |
+| R6 | A level is dropped from the run | activité de `validate-r2` | archive `2026-10-21-prove-the-upgrade-from-every-released-schema` | **Preuve manquante** comme test ; logique dans `scripts/validate-r2.sh` et `scripts/validate-r2.ps1` |
 | R7 | The product version declares an older level | organigramme de déclaration | archive `2026-11-04-record-the-sprint-15-medium-decisions` | `ReleasedSchemaLevelsDeclarationTest#theProductVersionIsDeclaredOnlyAtTheSchemaLevelTheReactorShips` |
 | R7 | A version above the reactor is declared | idem | idem | `ReleasedSchemaLevelsDeclarationTest#aVersionAboveTheProductVersionCannotBeDeclaredAsReleased` |
 

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/enforcement-mechanism-accounting/spec.md`](../../../openspec/specs/enforcement-mechanism-accounting/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -117,6 +118,7 @@ tests triés — et imprime deux lignes `[enforcement verdict]` avant la ligne d
 Surefire fait toujours échouer le build. Il ne change ni la sélection, ni l'ordre, ni les rapports
 (`target/surefire-reports/`) ; une exécution restreinte par `-Dtest` ou `-Dgroups` écrit le verdict de sa seule sélection.
 [`ci.yml`](../../../.github/workflows/ci.yml) publie le fichier dans l'artefact d'intégrité.
+
 ### Le gabarit de pull request (R7, R8)
 
 `[EXISTANT VÉRIFIÉ]` [`.github/pull_request_template.md`](../../../.github/pull_request_template.md), que GitHub pré-remplit à
@@ -135,9 +137,20 @@ vide passe le build ; la revue est le seul filet.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composition publiée | activité (`flowchart`, adaptation UML) | Que compte la suite de ses propres tests, et qu'est-ce qui peut la faire échouer ? | Gates et preuves | R1, R2, R3 | ci-dessous |
+| Marqueur de cohérence | activité (`flowchart`, adaptation UML) | Quand une classe de test est-elle un contrôle de cohérence ? | Gates et preuves | R4 | ci-dessous |
+| Verdict d'un échec | séquence UML (`sequenceDiagram`) | Comment un échec devient-il un verdict ? | Gates et preuves ; Distribution et CI | R5, R6 | ci-dessous |
+| Phrase d'intention | composants (`flowchart`, adaptation UML) | Qui tient la phrase d'intention d'une assertion textuelle ? | Gates et preuves | R7, R8 | ci-dessous |
+| Attente d'une règle | activité (`flowchart`, adaptation UML) | Quand un interdit textuel de type attend-il une règle sur le bytecode ? | Gates et preuves | R1, R9 | ci-dessous |
+| Plafond et clé | activité (`flowchart`, adaptation UML) | Que se passe-t-il quand un plafond et sa clé diffèrent ? | Gates et preuves | R11 | ci-dessous |
+
+Non applicables : classes (les types sont des aides de test, sans modèle à montrer) ; états (une population ne fait que décroître, sans cycle) ; persistance (fichiers de preuve sous `target/`, aucune table) ; paquets (tout vit dans `morpheus-architecture-tests`) ; cas d'utilisation, déploiement et contexte (aucun acteur hors du build, de la CI et de la revue).
+
 ### Que compte la suite de ses propres tests, et qu'est-ce qui peut la faire échouer ?
 
-Existant vérifié, lu dans `EnforcementMechanismAccountingTest`. Organigramme. Exigences R1, R2, R3.
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `EnforcementMechanismAccountingTest` · Exigences R1, R2, R3.
 
 ```mermaid
 flowchart TD
@@ -163,7 +176,7 @@ preuve et à rien d'autre (R3).
 
 ### Quand une classe de test est-elle un contrôle de cohérence ?
 
-Existant vérifié, lu dans `CoherenceCheckMarkerTest` et `ArchitectureSuiteSources`. Organigramme. Exigence R4.
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `CoherenceCheckMarkerTest` et `ArchitectureSuiteSources` · Exigence R4.
 
 ```mermaid
 flowchart TD
@@ -187,7 +200,7 @@ suite rend la première non cohérente.
 
 ### Comment un échec devient-il un verdict ?
 
-Existant vérifié, lu dans `EnforcementVerdictListener` et `EnforcementVerdict`. Séquence. Exigences R5, R6.
+Type : séquence UML (`sequenceDiagram`) · Existant vérifié, lu dans `EnforcementVerdictListener` et `EnforcementVerdict` · Exigences R5, R6.
 
 ```mermaid
 sequenceDiagram
@@ -215,9 +228,10 @@ sequenceDiagram
 ```
 
 L'échec du build reste décidé par Surefire ; le verdict le précède et le nomme.
+
 ### Qui tient la phrase d'intention d'une assertion textuelle ?
 
-Existant vérifié, lu dans `PullRequestTemplateCoherenceTest` et `.github/workflows/`. Organigramme. Exigences R7, R8.
+Type : composants (`flowchart`, adaptation UML) · Existant vérifié, lu dans `PullRequestTemplateCoherenceTest` et `.github/workflows/` · Exigences R7, R8.
 
 ```mermaid
 flowchart LR
@@ -236,8 +250,8 @@ Le build tient le gabarit ; la description de chaque pull request n'est jugée q
 
 ### Quand un interdit textuel de type attend-il une règle sur le bytecode ?
 
-Existant vérifié, lu dans `TypeBansAwaitingABytecodeRuleTest` et `EnforcementMechanismAccountingTest`. Organigramme.
-Exigences R1, R9.
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `TypeBansAwaitingABytecodeRuleTest` et
+`EnforcementMechanismAccountingTest` · Exigences R1, R9.
 
 ```mermaid
 flowchart TD
@@ -262,6 +276,35 @@ flowchart TD
 ```
 
 La flèche pointillée : un interdit sans message est refusé par la famille R1 et compté aussi dans la population R9.
+
+### Que se passe-t-il quand un plafond et sa clé diffèrent ?
+
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `EnforcementMechanismAccountingTest` · Exigence R11.
+
+```mermaid
+flowchart TD
+    P["plafond d'une classe de test"]
+    K{"clé TestClass.CHAMP présente<br/>dans le fichier de cliquets ?"}
+    N{"valeur entière ?"}
+    C{"plafond comparé à la clé"}
+    O["clé qu'aucun plafond ne lit"]
+    X0["refus : la clé manquante,<br/>orpheline ou illisible est nommée"]
+    X1["refus : abaisser la clé<br/>dans le même changement"]
+    X2["refus : un relèvement passe par la clé<br/>et se justifie dans la pull request"]
+    OK["plafond admis"]
+    P --> K
+    K -- "non" --> X0
+    K -- "oui" --> N
+    N -- "non" --> X0
+    N -- "oui" --> C
+    C -- "plus bas" --> X1
+    C -- "plus haut" --> X2
+    C -- "égal" --> OK
+    O --> X0
+```
+
+Le build tient l'égalité, pas le sens du mouvement : relever ensemble le plafond et sa clé passe, et la revue juge alors
+la modification du fichier de gouvernance.
 
 ## Écarts et questions ouvertes
 
@@ -299,45 +342,46 @@ La flèche pointillée : un interdit sans message est refusé par la famille R1 
 
 ## Traçabilité
 
-Archive : `2026-10-29-let-unexplained-textual-enforcement-only-shrink` ; changement
-`report-documentation-drift-apart-from-architecture-violations` (R5, R6). Tests principaux :
+Archives : `2026-10-29-let-unexplained-textual-enforcement-only-shrink` (R1 à R4),
+`2026-11-06-report-documentation-drift-apart-from-architecture-violations` (R5, R6),
+`2026-11-06-write-every-dependency-ban-as-a-bytecode-rule` (R9, R10) et
+`2026-11-11-back-the-textual-ban-ceilings-with-a-ratchet-key` (R11). Tests principaux :
 [`EnforcementMechanismAccountingTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/EnforcementMechanismAccountingTest.java)
-et [`CoherenceCheckMarkerTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CoherenceCheckMarkerTest.java) ;
-changement `write-every-dependency-ban-as-a-bytecode-rule` pour R9 et R10.
+et [`CoherenceCheckMarkerTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CoherenceCheckMarkerTest.java).
 
 | Exigence | Scénario | Conception ou diagramme | Preuve |
 |---|---|---|---|
-| R1 | A textual ban is added without its intent | organigramme 1 | `EnforcementMechanismAccountingTest#theTextualBansOfATypeThatStateNoIntentDoNotGrow` (échec à compte dépassé, message d'intention) ; refus joué sur un ajout réel : **preuve manquante** (la suite lit le dépôt courant) |
+| R1 | A textual ban is added without its intent | activité « Composition publiée » | `EnforcementMechanismAccountingTest#theTextualBansOfATypeThatStateNoIntentDoNotGrow` (échec à compte dépassé, message d'intention) ; refus joué sur un ajout réel : **preuve manquante** (la suite lit le dépôt courant) |
 | R1 | A member is removed and the ceiling is left as it was | idem | même méthode (`assertEquals` du plafond au compte mesuré) |
 | R1 | The expression is proved in both directions | idem | `EnforcementMechanismAccountingTest#theFamilyCountsOnlyABanOfATypeWrittenInCodeWithNoMessage` (membre, même interdit avec message, littéral en minuscule, commentaire, chaîne, bloc de texte : compte égal à 1) |
 | R2 | The ban fails | idem | plafond à 0 (`UNEXPLAINED_TYPE_BAN_CEILING`) ; lecture du rendu : **preuve manquante** (Écart 3) |
-| R3 | The proof file after a build | organigramme 1 | `EnforcementMechanismAccountingTest#theSuitePublishesTheCompositionOfItsEnforcementByOneStatedMethod` (méthode en première ligne, onze clés dans l'ordre, toutes numériques) ; lecture du code seul : `#theCompositionCountsReadCodeOnly` |
+| R3 | The proof file after a build | activité « Composition publiée » | `EnforcementMechanismAccountingTest#theSuitePublishesTheCompositionOfItsEnforcementByOneStatedMethod` (méthode en première ligne, onze clés dans l'ordre, toutes numériques) ; lecture du code seul : `#theCompositionCountsReadCodeOnly` |
 | R3 | A count changes | idem | aucune assertion sur ces comptes (Écart 4) |
-| R4 | A documentation check without its marker | organigramme 2 | `CoherenceCheckMarkerTest#everyTestClassThatReadsNoCodeIsMarkedAndNoOtherIs` ; fixture : `#aClassThatReadsOnlyDocumentsIsACoherenceCheck` |
+| R4 | A documentation check without its marker | activité « Marqueur de cohérence » | `CoherenceCheckMarkerTest#everyTestClassThatReadsNoCodeIsMarkedAndNoOtherIs` ; fixture : `#aClassThatReadsOnlyDocumentsIsACoherenceCheck` |
 | R4 | A marked class starts reading a production source | idem | même méthode (sens inverse) ; fixtures : `#aClassThatReadsAProductionSourceOrLoadsAProductionClassOrEvaluatesARuleIsNot`, `#aProductionPathNamedOnlyInACommentIsNotARead`, `#aClassThatReadsCodeThroughAHelperOfAnotherClassOfTheSuiteIsFollowed` |
 | R4 | The build selects the coherence checks | idem | [`CoherenceCheck`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CoherenceCheck.java) (`@Tag("coherence")`) ; **preuve manquante** de la sélection par un build (Écart 5) |
-| R5 | Seul un contrôle de cohérence échoue | séquence 3 | `EnforcementVerdictTest#onlyAFailedCoherenceCheckIsDocumentationDrift`, `#aTestInheritsTheCoherenceTagOfItsClassAtAnyDepth` ; violation plantée une fois et relevée à la livraison |
+| R5 | Seul un contrôle de cohérence échoue | séquence « Verdict d'un échec » | `EnforcementVerdictTest#onlyAFailedCoherenceCheckIsDocumentationDrift`, `#aTestInheritsTheCoherenceTagOfItsClassAtAnyDepth` ; violation plantée une fois et relevée à la livraison |
 | R5 | Une règle sur le code échoue | idem | `EnforcementVerdictTest#onlyAFailedCodeCheckIsAnArchitectureViolation` ; violation plantée une fois et relevée à la livraison |
-| R5 | Les deux natures échouent dans la même exécution | idem | `EnforcementVerdictTest#bothNaturesFailingTogetherGiveTwoVerdictsEachWithItsOwnTestsSorted` |
+| R5 | Les deux natures échouent dans la même exécution | idem | `EnforcementVerdictTest#bothNaturesFailingTogetherGiveTwoVerdictsEachWithItsOwnTestsSorted`, `#theProofFileNamesTheTestsOfEachVerdictUnderItsCount` |
 | R5 | Aucun échec | idem | `EnforcementVerdictTest#aGreenRunWritesTwoEmptyVerdictsAndCountsTheExecutionsOfEachNature` ; fichier lu après une exécution verte |
 | R6 | Le compte des validateurs de présence | idem | relevé avant/après dans `target/surefire-reports/`, à la livraison ; tenu ensuite par `architectureTestsMinimum` |
 | R6 | Une seule classe marquée sélectionnée par -Dtest | idem | commande rejouée à la livraison |
-| R7 | Le gabarit est présent avec sa section | organigramme 4 | `PullRequestTemplateCoherenceTest#theTemplateAsksForTheIntentionOfEveryTextualAssertion` |
-| R7 | La section d'intention est retirée du gabarit | idem | fixture : `PullRequestTemplateCoherenceTest#aTemplateWithoutTheIntentionSectionIsRefusedBySectionName` |
+| R7 | Le gabarit est présent avec sa section | composants « Phrase d'intention » | `PullRequestTemplateCoherenceTest#theTemplateAsksForTheIntentionOfEveryTextualAssertion` |
+| R7 | La section d'intention est retirée du gabarit | idem | fixture : `PullRequestTemplateCoherenceTest#aTemplateWithoutTheIntentionSectionIsRefusedBySectionName`, `#anIntentionSectionKeptWithoutItsTableIsRefused` |
 | R7 | Le gabarit est supprimé | idem | fixture : `PullRequestTemplateCoherenceTest#aMissingTemplateIsRefusedByItsExpectedPath` |
 | R7 | Une pull request laisse la section vide | idem | tenu par la revue : aucun workflow ne lit `github.event.pull_request.body` |
 | R8 | La section de gouvernance est retirée du gabarit | idem | fixture : `PullRequestTemplateCoherenceTest#aTemplateWithoutTheGovernanceSectionOrOneOfItsFilesIsRefused` |
 | R8 | La section nomme les fichiers de gouvernance | idem | `PullRequestTemplateCoherenceTest#theTemplateAsksForTheJustificationOfAGovernanceChange` ; fixture : même méthode que la ligne précédente |
-| R9 | Un interdit textuel est ajouté sur une cible qui permet une règle | organigramme « Quand un interdit textuel de type attend-il une règle sur le bytecode ? » | `TypeBansAwaitingABytecodeRuleTest#theTextualBansOfATypeAwaitingARuleOnTheBytecodeDoNotGrow` (échec au-dessus du plafond, membres par fichier) |
+| R9 | Un interdit textuel est ajouté sur une cible qui permet une règle | activité « Attente d'une règle » | `TypeBansAwaitingABytecodeRuleTest#theTextualBansOfATypeAwaitingARuleOnTheBytecodeDoNotGrow` (échec au-dessus du plafond, membres par fichier) |
 | R9 | La cible déclare une constante inlinable | idem | `TypeBansAwaitingABytecodeRuleTest#aNonPrivateStaticFinalFieldOfAStringOrPrimitiveTypeIsAnInlinableConstant` ; exemple `PublicConstant` de `#theExpressionCountsABanWhoseTargetPermitsARuleThatNoRuleClassNames` |
 | R9 | Une règle est écrite et le plafond est laissé tel quel | idem | `#theTextualBansOfATypeAwaitingARuleOnTheBytecodeDoNotGrow` (`assertEquals` du plafond au compte mesuré) |
 | R9 | L'expression est prouvée dans les deux sens | idem | `#theExpressionCountsABanWhoseTargetPermitsARuleThatNoRuleClassNames` (membre, constante non privée, constante privée seule, cible hors du dépôt, cible nommée, cible d'une règle de famille, commentaire et chaîne, récepteur qualifié) |
 | R10 | Une règle migrée sans trace de violation | — | tenu par la revue (le build ne lit pas la trace) |
 | R10 | Une règle migrée qui ne voit aucune classe | — | `AnEmptyArchitectureRuleFailsTest` |
-| R11 | Un plafond relevé dans le seul test | section « Les plafonds adossés à un fichier de cliquets » | `TypeBansAwaitingABytecodeRuleTest#theCeilingEqualsItsRatchetKey`, `EnforcementMechanismAccountingTest#theUnexplainedCeilingEqualsItsRatchetKey` ; fixture : `#aCeilingThatDiffersFromItsKeyIsRefusedInBothDirectionsWithItsRemedy` ; violation plantée à la livraison (`AWAITING_A_RULE_CEILING` à 1, échec qui nomme constante, clé et valeurs, retour arrière) |
+| R11 | Un plafond relevé dans le seul test | activité « Plafond et clé » | `TypeBansAwaitingABytecodeRuleTest#theCeilingEqualsItsRatchetKey`, `EnforcementMechanismAccountingTest#theUnexplainedCeilingEqualsItsRatchetKey` ; fixture : `#aCeilingThatDiffersFromItsKeyIsRefusedInBothDirectionsWithItsRemedy` ; violation plantée à la livraison (`AWAITING_A_RULE_CEILING` à 1, échec qui nomme constante, clé et valeurs, retour arrière) |
 | R11 | Un relèvement qui touche le fichier de gouvernance | idem | tenu par la revue (gabarit, section de gouvernance) |
 | R11 | Un membre retiré, la clé laissée telle quelle | idem | fixture : `EnforcementMechanismAccountingTest#aCeilingThatDiffersFromItsKeyIsRefusedInBothDirectionsWithItsRemedy` (« lower the key ») |
-| R11 | Une clé manquante ou orpheline | idem | `EnforcementMechanismAccountingTest#theCeilingRatchetsDeclareTheKeyOfEachCeilingAndNoOther` ; fixture : `#aMissingKeyAndAnOrphanKeyAreRefusedByName` |
+| R11 | Une clé manquante ou orpheline | idem | `EnforcementMechanismAccountingTest#theCeilingRatchetsDeclareTheKeyOfEachCeilingAndNoOther` ; fixture : `#aMissingKeyAnOrphanKeyAndAValueThatIsNotACountAreRefusedByName` |
 
 ## Sources
 
@@ -345,4 +389,7 @@ changement `write-every-dependency-ban-as-a-bytecode-rule` pour R9 et R10.
   écrit son intention »), `.claude/rules/testing.md` (`architectureTestsMinimum`), skill `enforcement-choice`.
 - Pages liées : [`architecture-rule-vacuity-guard.md`](architecture-rule-vacuity-guard.md),
   [`refusal-test-evidence.md`](refusal-test-evidence.md).
-- Archive OpenSpec : `2026-10-29-let-unexplained-textual-enforcement-only-shrink`.
+- Archives OpenSpec : `2026-10-29-let-unexplained-textual-enforcement-only-shrink`,
+  `2026-11-06-report-documentation-drift-apart-from-architecture-violations`,
+  `2026-11-06-write-every-dependency-ban-as-a-bytecode-rule`,
+  `2026-11-11-back-the-textual-ban-ceilings-with-a-ratchet-key`.

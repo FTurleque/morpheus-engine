@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/module-package-correspondence/spec.md`](../../../openspec/specs/module-package-correspondence/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -77,8 +78,19 @@ dépend d'aucun autre paquet MORPHEUS ».
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Paquets | flowchart (paquets, adaptation UML) | Quel module possède quel paquet racine, et où se trouvent les imbrications ? | Providers et plugins, Serveur MCP, Intégrations MINOS et NEXUS | R1, R2, R3 | [ci-dessous](#quel-module-possède-quel-paquet-racine-et-où-se-trouvent-les-imbrications-) |
+| Paquets | flowchart (paquets, adaptation UML) | Qui est refusé de dépendre du transport, et par quelle règle ? | Domaine, Socle applicatif, API HTTP locale et distante, Providers et plugins, Persistance, Serveur MCP | R3, R4 | [ci-dessous](#qui-est-refusé-de-dépendre-du-transport-et-par-quelle-règle-) |
+| Activité | flowchart (activité, adaptation UML) | Que vérifie la suite pour chaque module du POM racine ? | Gates et preuves | R1, R2 | [ci-dessous](#que-vérifie-la-suite-pour-chaque-module-du-pom-racine-) |
+
+Non applicables : composants (les modules et leurs paquets sont déjà montrés) ; séquence (la règle se juge au build) ; classes (aucun type du
+domaine ni port ne porte la règle) ; états (aucun cycle de vie) ; persistance (aucune table) ; cas d'utilisation, déploiement
+et contexte (aucun acteur ni système externe).
+
 ### Quel module possède quel paquet racine, et où se trouvent les imbrications ?
 
+Type : flowchart (paquets, adaptation UML).
 Existant vérifié (table `ROOTS`, `NESTED_INSIDE`). Organigramme : une flèche pleine est « possède » ; la flèche
 pointillée est l'imbrication déclarée. Seules les entrées qui portent une raison sont détaillées. Exigences : R1, R2, R3.
 
@@ -94,6 +106,7 @@ flowchart LR
 
 ### Qui est refusé de dépendre du transport, et par quelle règle ?
 
+Type : flowchart (paquets, adaptation UML).
 Existant vérifié. Organigramme : la flèche barrée est un interdit exécutable ; le transport ne dépend lui-même d'aucun
 autre paquet MORPHEUS. Exigences : R3, R4.
 
@@ -112,6 +125,37 @@ flowchart LR
     mcp --> tp
     tp -. "refusé : theMcpTransportDependsOnNoOtherMorpheusPackage" .-> others["tout autre paquet com.morpheus"]
 ```
+
+### Que vérifie la suite pour chaque module du POM racine ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+flowchart TD
+    pom["Modules du POM racine<br/>avec des sources sous src/main/java"]
+    entry{"Module et entrée de ROOTS<br/>se correspondent-ils ?"}
+    ko1["Échec : module sans entrée,<br/>ou entrée sans module"]
+    under{"Chaque paquet a-t-il pour propriétaire<br/>la racine la plus précise de son module ?"}
+    ko2["Échec : module, paquet et propriétaire trouvé"]
+    nested{"Imbrications constatées<br/>== NESTED_INSIDE ?"}
+    ko3["Échec : module intérieur et module extérieur"]
+    why{"Raison écrite exactement quand la racine<br/>n'est pas le nom lu mécaniquement ?"}
+    ko4["Échec : écart sans raison, ou raison sans écart"]
+    ok["La suite passe"]
+    pom --> entry
+    entry -- non --> ko1
+    entry -- oui --> under
+    under -- non --> ko2
+    under -- oui --> nested
+    nested -- non --> ko3
+    nested -- oui --> why
+    why -- non --> ko4
+    why -- oui --> ok
+```
+
+Les contrôles sont des tests JUnit indépendants : l'ordre du dessin aide la lecture, il n'est pas imposé. Le nom lu
+mécaniquement remplace les tirets de `morpheus-store-sqlite` par des points, soit `com.morpheus.store.sqlite`. Un
+module sans source principale n'est pas jugé.
 
 ## Écarts et questions ouvertes
 

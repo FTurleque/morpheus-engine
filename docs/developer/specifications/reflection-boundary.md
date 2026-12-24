@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/reflection-boundary/spec.md`](../../../openspec/specs/reflection-boundary/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -67,8 +68,20 @@ pour les listes. `.claude/rules/code-review.md` répète la même nuance.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Quel test juge quelle classe ? | Gates et preuves | R1, R2, R3 | [ci-dessous](#quel-test-juge-quelle-classe-) |
+| Activité | flowchart (activité, adaptation UML) | Quelle moitié voit quel usage ? | Gates et preuves | R1, R2 | [ci-dessous](#quelle-moitié-voit-quel-usage-) |
+| Composants | flowchart (composants, adaptation UML) | Quelles classes du produit emploient la réflexion ou le chargement, et pour quoi ? | Persistance, Providers et plugins, Socle applicatif, Requêtes et analyse | R1, R2 | [ci-dessous](#quelles-classes-du-produit-emploient-la-réflexion-ou-le-chargement-et-pour-quoi-) |
+
+Non applicables : séquence (l'activation d'un plugin relève des capacités de plugins, la règle se juge au build) ; classes (aucun type du
+domaine ni port ne porte la règle) ; états (aucun cycle de vie jugé ici) ; persistance (aucune table) ; paquets (la règle
+nomme des classes ; leurs paquets figurent dans les composants) ; cas d'utilisation, déploiement et contexte (aucun acteur
+ni système externe).
+
 ### Quel test juge quelle classe ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié. Organigramme (pas UML) : le produit est partagé selon que la classe réside ou non sous
 `com.morpheus.application`. Exigences : R1, R2, R3.
 
@@ -87,6 +100,7 @@ flowchart TD
 
 ### Quelle moitié voit quel usage ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié. Organigramme de décision. Exigences : R1, R2.
 
 ```mermaid
@@ -104,6 +118,44 @@ flowchart LR
     dep --> tx
     lam --> tx
 ```
+
+### Quelles classes du produit emploient la réflexion ou le chargement, et pour quoi ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+flowchart LR
+    subgraph sqlite["Persistance"]
+        scope["SqliteConnectionScope"]
+        lease["SqliteDatabaseLease"]
+        metrics["SqliteContentionMetrics"]
+    end
+    subgraph host["Providers et plugins"]
+        activator["ProviderPluginActivator"]
+        activation["ProviderPluginActivation"]
+    end
+    subgraph app["Application"]
+        json["query.compact.CanonicalJsonSerializer"]
+        registry["reasoning.ReasoningAdapterRegistry"]
+    end
+    reflect["réflexion<br/>java.lang.reflect, java.lang.invoke"]
+    loading["chargement<br/>ServiceLoader, ClassLoader, Class.forName"]
+    others["Toute autre classe du produit"]
+    scope -->|"mandataire de connexion partagée"| reflect
+    lease -->|"mandataire qui libère le bail"| reflect
+    metrics -->|"lit le gestionnaire des deux mandataires"| reflect
+    activator -->|"ouvre le chargeur du plugin vérifié"| loading
+    activation -->|"garde le chargeur jusqu'à la fermeture"| loading
+    json -->|"lit les composantes d'un record"| reflect
+    registry -->|"trouve les adaptateurs de raisonnement"| loading
+    others -. "refusé" .-> reflect
+    others -. "refusé" .-> loading
+```
+
+Les trois classes de la persistance vivent dans `com.morpheus.store.sqlite.runtime`, les deux de l'hôte de plugins dans
+`com.morpheus.sdk.provider.host`. Les raisons de ces cinq classes sont celles des tables `REFLECTION` et
+`LOADING`. Les deux classes de l'application sont tenues par `ApplicationTechnologyBoundaryArchitectureTest.REFLECTION_AND_LOADING`, qui réunit les deux
+usages en une famille et n'écrit pas de raison dans le test (voir Écarts). Aucune de ces classes ne câble le produit.
 
 ## Écarts et questions ouvertes
 
@@ -131,9 +183,9 @@ flowchart LR
 |---|---|---|---|---|
 | R1 | A new reflective class fails the build | « Quel test juge quelle classe ? » | archive `2026-10-29-name-every-use-of-reflection` | [`ReflectionAndClassLoadingBoundaryArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ReflectionAndClassLoadingBoundaryArchitectureTest.java)`#reflectionIsReachedOnlyByTheClassesNamedForIt` (ArchUnit) ; côté application [`ApplicationTechnologyBoundaryArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ApplicationTechnologyBoundaryArchitectureTest.java)`#aConfinedFamilyIsReachedOnlyByTheClassesNamedForIt` |
 | R1 | A use spelled without an import is seen | « Quelle moitié voit quel usage ? » | idem | `ReflectionAndClassLoadingBoundaryArchitectureTest#noSourceOutsideTheApplicationNamesReflectionOrLoadingUnlessItsClassIsNamed` (texte) et `ApplicationTechnologyBoundaryArchitectureTest#noApplicationSourceNamesReflectionOrLoadingUnlessItsClassIsNamed` ; rejeu : preuve manquante |
-| R1 | A listed class stops using reflection | — | idem | `ReflectionAndClassLoadingBoundaryArchitectureTest#everyNamedClassStillReachesItsFamily` (ArchUnit, égalité exacte) ; côté application `ApplicationTechnologyBoundaryArchitectureTest#everyNamedClassStillReachesItsFamily` |
+| R1 | A listed class stops using reflection | composants | idem | `ReflectionAndClassLoadingBoundaryArchitectureTest#everyNamedClassStillReachesItsFamily` (ArchUnit, égalité exacte) ; côté application `ApplicationTechnologyBoundaryArchitectureTest#everyNamedClassStillReachesItsFamily` |
 | R2 | A new service lookup fails the build | « Quel test juge quelle classe ? » | idem | `ReflectionAndClassLoadingBoundaryArchitectureTest#serviceAndClassLoadingAreReachedOnlyByTheClassesNamedForThem` (ArchUnit) |
-| R2 | Each entry cites its decision | — | idem | Preuve manquante : les valeurs de `LOADING` ne sont lues par aucun test |
+| R2 | Each entry cites its decision | composants | idem | Preuve manquante : les valeurs de `LOADING` ne sont lues par aucun test |
 | R3 | An injection annotation fails the build | — | idem | `ReflectionAndClassLoadingBoundaryArchitectureTest#noProductClassDependsOnAnInjectionFramework` (ArchUnit) |
 | R4 | The absolute sentence is gone | — | idem | revue seule : `.claude/rules/architecture.md`, section « Pas de framework, pas de magie » ; preuve automatique manquante. `#theApplicationKeepsItsOwnConfinementOfReflectionAndLoading` tient seulement que le test de l'application garde sa famille |
 

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/public-surface-convergence/spec.md`](../../../openspec/specs/public-surface-convergence/spec.md)
 · Relevé du 2026-11-03 sur `ef006fb7`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -12,7 +13,7 @@ seul côté fait échouer le build.
 - **Acteurs** : mainteneur qui ajoute ou retire une surface ; client qui lit l'OpenAPI ou l'aide de la CLI.
 - **Inclus** : colonne `http` du manifeste ↔ table des routes ↔ OpenAPI ; colonne `cli` ↔ chemins de commande
   déclarés ↔ aide embarquée.
-- **Exclus** : le contenu des réponses (capacité en cours `public-payload-convergence`) ; la colonne `mcp`, tenue par
+- **Exclus** : le contenu des réponses (voir [`public-payload-convergence`](public-payload-convergence.md)) ; la colonne `mcp`, tenue par
   `PublicSurfaceManifestCoversEveryServedToolTest` (outils servis) sans exigence dans la spec archivée, hors les outils
   de plugin provider (R6).
 
@@ -47,9 +48,21 @@ seul côté fait échouer le build.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Quelles sources sont comparées entre elles, et par quel test ? | API HTTP locale et distante, CLI et câblage, Gates et preuves | R1, R2, R3, R4, R5 | [ci-dessous](#quelles-sources-sont-comparées-entre-elles-et-par-quel-test-) |
+| Activité | flowchart (activité, adaptation UML) | Que décide le contrôle de la colonne `cli` pour une ligne et pour un chemin ? | Gates et preuves, CLI et câblage | R4 | [ci-dessous](#que-décide-le-contrôle-de-la-colonne-cli-pour-une-ligne-et-pour-un-chemin-) |
+| Activité | flowchart (activité, adaptation UML) | Comment le build voit-il un outil de plugin que le serveur MCP ne sert pas ? | Gates et preuves, Serveur MCP | R6 | [ci-dessous](#comment-le-build-voit-il-un-outil-de-plugin-que-le-serveur-mcp-ne-sert-pas-) |
+| Séquence | sequenceDiagram (UML) | Comment une invocation est-elle lue, et par où passe un refus ? | CLI et câblage | R3 | [`cli-argument-base`](cli-argument-base.md#comment-une-invocation-est-elle-lue-et-par-où-passe-un-refus-) |
+
+Non applicables : classes (deux tables déclaratives, sans type du domaine) ; états et persistance (le manifeste est un fichier lu,
+aucun état ne change) ; paquets (aucune frontière de module) ; cas d'utilisation, déploiement et contexte (aucun acteur ni nœud nouveau).
+
 ### Quelles sources sont comparées entre elles, et par quel test ?
 
-Existant vérifié. Organigramme (pas UML) : chaque arête est une comparaison dans les deux sens.
+Type : composants (organigramme, adaptation UML) · Existant vérifié · Exigences R1, R2, R3, R4, R5.
+
+Une arête à deux pointes est une comparaison dans les deux sens.
 
 ```mermaid
 flowchart LR
@@ -70,9 +83,56 @@ flowchart LR
     H -->|"MorpheusHelpInvocationsParseTest"| C
 ```
 
-Exigences : R1 et R2 pour la partie HTTP, R3, R4 et R5 pour la partie CLI. La table des routes est une source, pas le
+R1 et R2 tiennent la partie HTTP, R3, R4 et R5 la partie CLI. La table des routes est une source, pas le
 serveur : une route qu'un serveur servirait sans l'inscrire dans la table échapperait à ces comparaisons ; la façade
 distante la refuse (404), le serveur local non.
+
+### Que décide le contrôle de la colonne `cli` pour une ligne et pour un chemin ?
+
+Type : activité (organigramme, adaptation UML) · Existant vérifié
+(`PublicSurfaceManifestCoversEveryServedCliCommandTest`) · Exigence R4.
+
+```mermaid
+flowchart TD
+    L["chaque ligne du manifeste"] --> A{"cellule cli"}
+    A -- vide --> X1["refus : ligne nommée"]
+    A -- "sentinelle du vocabulaire" --> S["ne nomme aucune commande"]
+    A -- "sentinelle inventée" --> X1
+    A -- commande --> B{"mots avant la première option :<br/>chemin déclaré ?"}
+    B -- non --> X2["refus : ligne et commande"]
+    B -- oui --> N["chemin nommé par la ligne"]
+    P["chaque chemin déclaré"] --> C{"lignes qui le nomment ?"}
+    C -- une --> OK["admis"]
+    C -- plusieurs --> X3["refus : toutes les lignes"]
+    C -- aucune --> D{"exclusion avec raison ?"}
+    D -- oui --> OK
+    D -- non --> X4["refus : chemin nommé"]
+    N --> C
+    S --> C
+```
+
+Un sentinelle ne nomme rien : une commande servie derrière lui tombe dans la branche « aucune ». Le test refuse aussi une
+exclusion qui ne dispense de rien, et une lecture vide de l'une des deux sources.
+
+### Comment le build voit-il un outil de plugin que le serveur MCP ne sert pas ?
+
+Type : activité (organigramme, adaptation UML) · Existant vérifié (`McpDeclaresNoProviderPluginToolTest`,
+`PublicSurfaceManifestCoversEveryServedToolTest`) · Exigence R6.
+
+```mermaid
+flowchart TD
+    A["sources principales de morpheus-mcp"] --> B{"au moins une source lue ?"}
+    B -- non --> X0["échec : lecture vide"]
+    B -- oui --> C{"un nom d'outil de plugin<br/>est écrit dans une source ?"}
+    C -- oui --> X1["échec : source et outil nommés"]
+    C -- non --> OK["aucun outil déclaré, câblé ou non"]
+    S["outils servis par le câblage par défaut"] --> D{"un outil sans ligne<br/>au manifeste ?"}
+    D -- oui --> X2["échec : outil nommé"]
+    D -- non --> OK2["colonne mcp vraie"]
+```
+
+Le second contrôle ne voit que les outils servis. Le premier lit les sources : il voit aussi une déclaration derrière un
+constructeur que rien n'appelle. Les deux noms refusés sont `discover_provider_plugins` et `probe_provider_plugin`.
 
 ## Écarts et questions ouvertes
 
@@ -108,15 +168,15 @@ distante la refuse (404), le serveur local non.
 | R4 | A served command without a row | idem | idem | même classe : `#aServedCommandWithoutARowIsNamed` |
 | R4 | A sentinel does not hide a served command | idem | idem | même classe : `#aSentinelNamesNothingAndSoDoesNotHideAServedCommand` |
 | R4 | The portfolio reads are declared as served | — | idem | **indirecte** : le gate réel passe sur les lignes `portfolio.list`, `portfolio.members`, `portfolio.conflicts` |
-| R4 | A command named twice is refused | — | idem | même classe : `#aCommandNamedTwiceIsRefusedWithBothLines` |
-| R4 | A cell that carries an option is compared on its path | — | idem | même classe : `#aCellThatCarriesAnOptionIsComparedOnItsPath` |
-| R4 | An exclusion that excuses nothing is refused | — | idem | même classe : `#anExclusionThatExcusesNothingIsRefused` |
-| R4 | An empty read is a failure | — | idem | même classe : `#anEmptyReadIsAFailureNotAPass`, `#theGuardReadSomethingOnBothSides` |
+| R4 | A command named twice is refused | activité (R4) | idem | même classe : `#aCommandNamedTwiceIsRefusedWithBothLines` |
+| R4 | A cell that carries an option is compared on its path | activité (R4) | idem | même classe : `#aCellThatCarriesAnOptionIsComparedOnItsPath` |
+| R4 | An exclusion that excuses nothing is refused | activité (R4) | idem | même classe : `#anExclusionThatExcusesNothingIsRefused` |
+| R4 | An empty read is a failure | activité (R4) | idem | même classe : `#anEmptyReadIsAFailureNotAPass`, `#theGuardReadSomethingOnBothSides` |
 | R5 | A served action missing from the help | organigramme | idem | `CliCommandPathsTest#everyDeclaredPathIsInAUsageLineOfTheEmbeddedHelp`, `#aPathTheHelpDoesNotDocumentIsFoundMissing` |
 | R5 | The help and the parser still agree the other way | organigramme | idem | [`MorpheusHelpInvocationsParseTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusHelpInvocationsParseTest.java)`#everyDocumentedInvocationIsAcceptedByItsParser` |
-| R6 | Le serveur MCP ne sert aucun outil de plugin | — | `remove-the-unserved-provider-plugin-mcp-tool` | [`MorpheusMcpServesNoProviderPluginToolTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusMcpServesNoProviderPluginToolTest.java) (câblage par défaut) ; [`PublicSurfaceManifestCoversEveryServedToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/PublicSurfaceManifestCoversEveryServedToolTest.java) |
-| R6 | Un outil de plugin déclaré mais non servi fait échouer le build | — | idem | [`McpDeclaresNoProviderPluginToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/McpDeclaresNoProviderPluginToolTest.java)`#noMainSourceOfTheMcpModuleDeclaresAProviderPluginTool`, `#aToolDeclaredBehindAnUnwiredConstructorIsNamedWithItsSource` ; violation plantée : la classe retirée l'a fait échouer (rouge avant le retrait) |
-| R6 | Le contrôle voit les sources du module | — | idem | `McpDeclaresNoProviderPluginToolTest#theScanReadsTheMainSourcesOfTheMcpModule` |
+| R6 | Le serveur MCP ne sert aucun outil de plugin | activité (R6) | archive `2026-12-23-remove-the-unserved-provider-plugin-mcp-tool` | [`MorpheusMcpServesNoProviderPluginToolTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusMcpServesNoProviderPluginToolTest.java) (câblage par défaut) ; [`PublicSurfaceManifestCoversEveryServedToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/PublicSurfaceManifestCoversEveryServedToolTest.java) |
+| R6 | Un outil de plugin déclaré mais non servi fait échouer le build | activité (R6) | idem | [`McpDeclaresNoProviderPluginToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/McpDeclaresNoProviderPluginToolTest.java)`#noMainSourceOfTheMcpModuleDeclaresAProviderPluginTool`, `#aToolDeclaredBehindAnUnwiredConstructorIsNamedWithItsSource` ; violation plantée : la classe retirée l'a fait échouer (rouge avant le retrait) |
+| R6 | Le contrôle voit les sources du module | activité (R6) | idem | `McpDeclaresNoProviderPluginToolTest#theScanReadsTheMainSourcesOfTheMcpModule` |
 
 ## Sources
 

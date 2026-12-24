@@ -33,6 +33,12 @@ MUST NOT turn `+` into a space in a path, and MUST answer 404 to a path with an 
 - **WHEN** a request path contains `%zz` or a truncated escape
 - **THEN** the answer is 404 with "invalid API path", as for an empty segment
 
+#### Scenario: An empty segment is refused
+
+- **GIVEN** a request path that starts with the API prefix and holds two separators in a row between two segments
+- **WHEN** the adapter reads that path
+- **THEN** the answer is 404 with "invalid API path", and no segment list is returned
+
 ### Requirement: Authorization and routing SHALL see the same segments
 
 The remote server's role decision and the local server's route selection MUST obtain their segments from the same

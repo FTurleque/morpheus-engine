@@ -3,6 +3,8 @@
 ## Purpose
 Define which tests may change state of the whole JVM, and on what condition a module runs its tests in parallel.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/test-jvm-state-isolation.md](../../../docs/developer/specifications/test-jvm-state-isolation.md).
+
 ## Requirements
 
 ### Requirement: A test that changes state of the whole JVM SHALL run isolated
@@ -29,5 +31,6 @@ counter of the process.
 
 #### Scenario: Two counting tests run at once
 
+- **GIVEN** a module whose tests run concurrently on a fixed pool
 - **WHEN** two tests that count connections run concurrently in the same JVM
 - **THEN** each reads only the connections and schema checks of its own operation

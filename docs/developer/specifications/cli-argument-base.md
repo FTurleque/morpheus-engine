@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/cli-argument-base/spec.md`](../../../openspec/specs/cli-argument-base/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`, changement OpenSpec `2026-11-04-report-every-cli-failure-through-one-error-line` archivé et synchronisé dans la spec.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -24,7 +25,7 @@ ce qui refuse une sous-commande qui en garde sa propre copie.
 | R5 | A private copy of the argument base SHALL be refused | le build refuse une copie des aides, une seconde écriture du format, un analyseur privé | `[EXIGENCE]` |
 | R6 | Aucune commande n'écrit son propre préfixe d'erreur | le build refuse un littéral `"MORPHEUS …error…` hors de `CliErrorLine.java` | `[EXIGENCE]` |
 | R7 | The error line of a refused project read SHALL relay the provider's error diagnostics | une lecture de projet refusée fait suivre la ligne d'erreur des diagnostics d'erreur du fournisseur, au format d'un `sync` publié ; les autres erreurs ne changent pas | `[EXIGENCE]` |
-| R8 | Un échec qu'aucune commande ne prévoit sort avec le code d'erreur interne | un échec qu'aucun refus d'une famille ne classe sort en `10` sur toutes les commandes, compté ; un refus d'état garde `4` | `[EXIGENCE]` (changement non archivé) |
+| R8 | Un échec qu'aucune commande ne prévoit sort avec le code d'erreur interne | un échec qu'aucun refus d'une famille ne classe sort en `10` sur toutes les commandes, compté ; un refus d'état garde `4` | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -66,10 +67,22 @@ ce qui refuse une sous-commande qui en garde sa propre copie.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Quelles classes partagent les sous-commandes, et laquelle possède chaque lecture ? | CLI et câblage, Socle applicatif | R1, R2, R3, R5, R6, R7 | [ci-dessous](#quelles-classes-partagent-les-sous-commandes-et-laquelle-possède-chaque-lecture-) |
+| Séquence | sequenceDiagram (UML) | Comment une invocation est-elle lue, et par où passe un refus ? | CLI et câblage | R1, R2, R3, R4 | [ci-dessous](#comment-une-invocation-est-elle-lue-et-par-où-passe-un-refus-) |
+| Activité | flowchart (activité, adaptation UML) | Quel code de sortie reçoit un échec dans le cadre partagé ? | CLI et câblage | R1, R7, R8 | [ci-dessous](#quel-code-de-sortie-reçoit-un-échec-dans-le-cadre-partagé-) |
+
+Non applicables : classes (la règle porte sur le propriétaire de chaque conversion, montré par la vue de composants) ; états et
+persistance (une invocation ne garde aucun état) ; paquets (tout vit dans `com.morpheus.cli` et `com.morpheus.cli.command`) ; cas d'utilisation, déploiement et
+contexte (l'utilisateur de la CLI est le seul acteur).
+
 ### Comment une invocation est-elle lue, et par où passe un refus ?
 
-Existant vérifié (`MorpheusMain.run`, `CliCommandRun`, `CommandOptions`, `CliErrorLine`). Séquence UML ; la classe de
-capacité désigne la sous-commande qui revendique le chemin (voir
+Type : séquence UML · Existant vérifié (`MorpheusMain.run`, `CliCommandRun`, `CommandOptions`, `CliErrorLine`) ·
+Exigences R1, R2, R3, R4.
+
+La classe de capacité désigne la sous-commande qui revendique le chemin (voir
 [`adapter-capability-decomposition`](adapter-capability-decomposition.md)).
 
 ```mermaid
@@ -105,9 +118,65 @@ sequenceDiagram
     end
 ```
 
-Exigences : R1 (ligne d'erreur unique, quelle que soit la table de codes), R2 (`CliCommandPaths` et `GlobalArgs`
-lisent le jeton), R3 et R4 (analyseur partagé). Les deux branches d'échec aboutissent au même écrivain ; seule la
+R1 : ligne d'erreur unique, quelle que soit la table de codes ; R2 (`CliCommandPaths` et `GlobalArgs`
+lisent le jeton) ; R3 et R4 : analyseur partagé. Les deux branches d'échec aboutissent au même écrivain ; seule la
 correspondance entre type d'échec et code de sortie diffère.
+
+### Quelles classes partagent les sous-commandes, et laquelle possède chaque lecture ?
+
+Type : composants (organigramme, adaptation UML) · Existant vérifié (`com.morpheus.cli.command`) · Exigences R1, R2, R3,
+R5, R6, R7.
+
+```mermaid
+flowchart LR
+    K["classes de capacité<br/>et lanceurs"]
+    G["GlobalArgs<br/>jeton de commande, options globales"]
+    O["CommandOptions<br/>options déclarées"]
+    V["OptionValue, OptionOccurrence<br/>valeur vide, répétition"]
+    R["CliCommandRun<br/>cadre et classification"]
+    E["CliErrorLine<br/>seul écrivain de la ligne"]
+    D["CliDiagnosticLines<br/>lignes diagnostic="]
+    F["FailureText<br/>(morpheus-application)"]
+    GA["CliArgumentBaseArchitectureTest<br/>CliOptionParsingRefusesUnknownOptionsTest"]
+    K --> G
+    K --> O
+    K --> R
+    K --> E
+    G --> V
+    O --> V
+    R --> E
+    E --> D
+    E --> F
+    GA -.->|"refuse une copie ailleurs"| K
+```
+
+Chaque lecture ou écriture a un propriétaire, et les deux tests refusent qu'une classe de capacité en porte une copie.
+Une famille à correspondance propre appelle `CliErrorLine` sans passer par le cadre `CliCommandRun`.
+
+### Quel code de sortie reçoit un échec dans le cadre partagé ?
+
+Type : activité (organigramme, adaptation UML) · Existant vérifié (`CliCommandRun.refuse`) · Exigences R1, R7, R8.
+
+```mermaid
+flowchart TD
+    A["échec d'une commande"] --> B{"CliFailure ?"}
+    B -- oui --> B1["son propre code"]
+    B -- non --> C{"IllegalArgumentException ?"}
+    C -- oui --> C1["USAGE"]
+    C -- non --> D{"IncompleteProjectReadException ?"}
+    D -- oui --> D1["STATE_ERROR<br/>et diagnostics du provider"]
+    D -- non --> F{"KnowledgeStoreException,<br/>IllegalStateException ou<br/>refus nommé de l'application ?"}
+    F -- oui --> F1["STATE_ERROR"]
+    F -- non --> G["INTERNAL_ERROR,<br/>compté cli-internal-error"]
+    B1 --> E["CliErrorLine : une ligne ou un objet JSON"]
+    C1 --> E
+    D1 --> E
+    F1 --> E
+    G --> E
+```
+
+Les questions sont posées dans cet ordre, une seule fois. Les refus nommés sont les six types que cite le comportement
+détaillé. La valeur numérique de chaque code se lit dans `CliExitCode`.
 
 ## Écarts et questions ouvertes
 
@@ -136,20 +205,22 @@ correspondance entre type d'échec et code de sortie diffère.
 | R7 | A sync refused for an unsupported schema, in text ; The same refusal under the JSON output | — | archive `2026-11-16-relay-provider-error-details-on-a-refused-read` | `MorpheusCliTest#aSyncRefusedForAnUnsupportedSchemaRelaysTheDetailsOfItsDiagnostic` ; `CliErrorLineTest#aRefusedReadIsFollowedByOneLinePerDiagnosticInText`, `#aRefusedReadIsOneJsonObjectThatCarriesItsDiagnostics` |
 | R7 | A refused read whose provider reported no error | — | idem | `CliErrorLineTest#aRefusedReadWithoutAnyDiagnosticIsTheErrorLineAlone` |
 | R7 | Any other failure | — | idem | `CliErrorLineTest#theJsonLineCarriesTheExitCodeItsNameAndTheMessage` |
-| R8 | Un défaut interne sous une famille qui le rendait en 4 ; Le même défaut sur deux familles ; Un défaut interne sous la sortie JSON | séquence | changement `answer-an-unforeseen-cli-failure-as-an-internal-error` | [`UnforeseenFailureExitCodeTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/UnforeseenFailureExitCodeTest.java)`#everyFamilyAnswersAnUnforeseenFailureWithTheInternalCodeAndCountsIt` ; [`CliInternalErrorCountTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/CliInternalErrorCountTest.java) |
+| R8 | Un défaut interne sous une famille qui le rendait en 4 ; Le même défaut sur deux familles ; Un défaut interne sous la sortie JSON | séquence, activité | archive `2026-12-15-answer-an-unforeseen-cli-failure-as-an-internal-error` | [`UnforeseenFailureExitCodeTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/UnforeseenFailureExitCodeTest.java)`#everyFamilyAnswersAnUnforeseenFailureWithTheInternalCodeAndCountsIt` ; [`CliInternalErrorCountTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/CliInternalErrorCountTest.java) |
 | R8 | Un refus d'état garde son code | séquence | idem | [`MorpheusStateRefusalExitCodeTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusStateRefusalExitCodeTest.java) ; `UnforeseenFailureExitCodeTest#aRefusalOfAnotherCodeIsNotCountedOnAnyFamilyThatTakesOptions` ; `CliInternalErrorCountTest#aRefusalOfAnotherCodeIsNotCounted` |
+| R8 | Un refus nommé de l'application garde le code 4 | activité | idem | `CliInternalErrorCountTest#aRefusalTheApplicationNamesIsAStateErrorAndIsNotCounted` (les six types) ; [`MorpheusPolicyCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/MorpheusPolicyCliTest.java)`#policyPackVersioningAndStaleCasAreVisibleOnCli` (révision périmée, code `4`) |
 | R8 | (délégation, aucune copie de la classification) | — | idem | `CliArgumentBaseArchitectureTest#noCommandClassWritesAnExitCodeInTheCatchOfARuntimeFailure`, `#aCatchOfARuntimeFailureThatNamesAnExitCodeIsRecognisedAndAnotherIsNot` |
 | R6 | Un préfixe propre réintroduit ; Une ligne d'information n'est pas un préfixe d'erreur | — | archive `2026-11-04-report-every-cli-failure-through-one-error-line` | [`CliArgumentBaseArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CliArgumentBaseArchitectureTest.java)`#noCliSourceButTheWriterOfTheErrorLineSpellsAnErrorPrefix`, `#aFamilyPrefixIsAnErrorPrefixAndAnInformationLineIsNot` |
 | R2 | Global flags before the command | séquence | idem | **partielle** : [`BlankOptionValueRefusalTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/BlankOptionValueRefusalTest.java)`#aNonBlankLayoutIsStillAcceptedByEveryParser` ; `CliArgumentBaseArchitectureTest#noCliTypeButTheOwnerReadsTheCommandTokenFromTheRawArguments` ; aucun test unitaire de `GlobalArgs` |
 | R3 | An undeclared option | séquence | idem | [`CommandOptionsTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/CommandOptionsTest.java)`#anUndeclaredOptionIsRefusedByNameBeforeItsValueIsRead` ; `CliOptionRefusalTableTest` |
 | R3 | An option given twice | séquence | idem | `CommandOptionsTest#aSingleValuedOptionOrAFlagGivenTwiceIsRefused` ; `DuplicateOptionRefusalTest#aRepeatedCommandOptionIsRefusedNamingIt` |
 | R3 | A flag and a value option on the same sub-command | — | idem | `CommandOptionsTest#aFlagAndAValueOptionAreReadWithoutAParserOfTheSubCommand` |
-| R3 | (sans valeur, valeur vide) | — | idem | `CommandOptionsTest#aValueOptionWithoutAValueIsRefused`, `#aBlankValueIsRefusedByTheOneDefinition` ; `BlankOptionValueRefusalTest#aBlankValueIsRefusedNamingItsOptionBeforeAnythingIsWritten` |
+| R3 | A value option without a value | séquence | idem | `CommandOptionsTest#aValueOptionWithoutAValueIsRefused` ; `CliOptionRefusalTableTest` |
+| R3 | A blank value | séquence | idem | `CommandOptionsTest#aBlankValueIsRefusedByTheOneDefinition` ; `BlankOptionValueRefusalTest#aBlankValueIsRefusedNamingItsOptionBeforeAnythingIsWritten` |
 | R4 | A value that looks like an option | — | idem | `CliOptionRefusalTableTest` (colonne `dash-value`) |
 | R4 | A declared difference | — | idem | `CliOptionRefusalTableTest#everyDeclaredDifferenceIsWhatTheSubCommandAnswers` (`DECLARED_DIFFERENCES`) |
-| R5 | A new sub-command pastes the helpers | — | idem | [`CliArgumentBaseArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CliArgumentBaseArchitectureTest.java)`#noCliTypeButTheOwnerReadsTheCommandTokenFromTheRawArguments`, `#noCliTypeButTheOwnerWritesTheErrorLine` ; la conversion d'un échec en texte : [`FailureTextOwnershipArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/FailureTextOwnershipArchitectureTest.java)`#noProductionMethodButTheTwoOwnersTurnsAFailureIntoText`, `#noMainSourceButTheOwnersSpellsTheConversion` |
+| R5 | A new sub-command pastes the helpers | composants | idem | [`CliArgumentBaseArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CliArgumentBaseArchitectureTest.java)`#noCliTypeButTheOwnerReadsTheCommandTokenFromTheRawArguments`, `#noCliTypeButTheOwnerWritesTheErrorLine` ; la conversion d'un échec en texte : [`FailureTextOwnershipArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/FailureTextOwnershipArchitectureTest.java)`#noProductionMethodButTheTwoOwnersTurnsAFailureIntoText`, `#noMainSourceButTheOwnersSpellsTheConversion` |
 | R5 | A second spelling of the format | — | idem | `CliArgumentBaseArchitectureTest#theErrorLineFormatIsSpelledInOneSourceFile` |
-| R5 | A private option parser | — | idem | [`CliOptionParsingRefusesUnknownOptionsTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CliOptionParsingRefusesUnknownOptionsTest.java)`#theOptionTokensOfEverySubCommandAreParsedByTheSharedParserOrANamedException` |
+| R5 | A private option parser | composants | idem | [`CliOptionParsingRefusesUnknownOptionsTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CliOptionParsingRefusesUnknownOptionsTest.java)`#theOptionTokensOfEverySubCommandAreParsedByTheSharedParserOrANamedException` |
 
 ## Sources
 

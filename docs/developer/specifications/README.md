@@ -16,8 +16,8 @@ Le mode d'emploi du schéma qui produit les specs est dans [`../OPENSPEC_SCHEMA.
 
 ## Pages disponibles
 
-Une capacité absente de cette table n'a pas encore de page durable ; l'état de couverture de toutes les specs est
-relevé dans [`AUDIT_SPECIFICATIONS_OPENSPEC_2026-11-03.md`](../../project/audits/AUDIT_SPECIFICATIONS_OPENSPEC_2026-11-03.md).
+Chaque capacité de `openspec/specs/` a sa page, et chaque page ouvre ses diagrammes par le tableau de ses vues. Le relevé
+de couverture du 2026-11-03 est dans [`AUDIT_SPECIFICATIONS_OPENSPEC_2026-11-03.md`](../../project/audits/AUDIT_SPECIFICATIONS_OPENSPEC_2026-11-03.md).
 
 ### Frontière HTTP locale et distante
 
@@ -27,26 +27,31 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 |---|---|---|
 | `http-path-decoding` | [lecture du chemin d'une requête](http-path-decoding.md) | [spec](../../../openspec/specs/http-path-decoding/spec.md) |
 | `http-response-headers` | [en-têtes de sécurité des réponses](http-response-headers.md) | [spec](../../../openspec/specs/http-response-headers/spec.md) |
+| `local-admission-control` | [admission des requêtes du serveur local](local-admission-control.md) | [spec](../../../openspec/specs/local-admission-control/spec.md) |
+| `database-worker-admission` | [admission du travail de base de données](database-worker-admission.md) | [spec](../../../openspec/specs/database-worker-admission/spec.md) |
+| `scheduler-availability` | [disponibilité de l'ordonnanceur pendant une attente SQLite](scheduler-availability.md) | [spec](../../../openspec/specs/scheduler-availability/spec.md) |
 | `http-failure-disclosure` | [texte d'un échec rendu à un appelant HTTP](http-failure-disclosure.md) | [spec](../../../openspec/specs/http-failure-disclosure/spec.md) |
 | `http-failure-status-mapping` | [statut et code de chaque échec HTTP](http-failure-status-mapping.md) | [spec](../../../openspec/specs/http-failure-status-mapping/spec.md) |
-| `http-service-answer-types` | [réponses typées des services de l'adaptateur HTTP](http-service-answer-types.md) | `type-the-answers-of-the-http-adapter-services` (changement non archivé) |
+| `http-service-answer-types` | [réponses typées des services de l'adaptateur HTTP](http-service-answer-types.md) | [spec](../../../openspec/specs/http-service-answer-types/spec.md) |
 | `remote-access-journal` | [journal d'accès du serveur distant](remote-access-journal.md) | [spec](../../../openspec/specs/remote-access-journal/spec.md) |
 | `remote-proxy-upstream-bounds` | [bornes des appels du proxy distant](remote-proxy-upstream-bounds.md) | [spec](../../../openspec/specs/remote-proxy-upstream-bounds/spec.md) |
-| `remote-pre-authentication-bounds` | [bornes avant authentification du serveur distant](remote-pre-authentication-bounds.md) | [spec](../../../openspec/specs/remote-pre-authentication-bounds/spec.md) (changement en cours) |
-| `remote-credential-file-trust` | [confiance accordée aux fichiers d'identifiants du serveur distant](remote-credential-file-trust.md) | [spec](../../../openspec/specs/remote-credential-file-trust/spec.md) (changement en cours) |
-| `local-api-trust-boundary` | [frontière de confiance de l'API locale](local-api-trust-boundary.md) | [spec](../../../openspec/specs/local-api-trust-boundary/spec.md) (changement en cours) |
+| `remote-pre-authentication-bounds` | [bornes avant authentification du serveur distant](remote-pre-authentication-bounds.md) | [spec](../../../openspec/specs/remote-pre-authentication-bounds/spec.md) |
+| `remote-credential-file-trust` | [confiance accordée aux fichiers d'identifiants du serveur distant](remote-credential-file-trust.md) | [spec](../../../openspec/specs/remote-credential-file-trust/spec.md) |
+| `local-api-trust-boundary` | [frontière de confiance de l'API locale](local-api-trust-boundary.md) | [spec](../../../openspec/specs/local-api-trust-boundary/spec.md) |
 
 ### Surfaces publiques et adaptateurs CLI et MCP
 
 | Capacité | Page | Spec de référence |
 |---|---|---|
 | `public-surface-convergence` | [convergence des surfaces publiques](public-surface-convergence.md) | [spec](../../../openspec/specs/public-surface-convergence/spec.md) |
+| `public-payload-convergence` | [convergence du contenu des réponses publiques](public-payload-convergence.md) | [spec](../../../openspec/specs/public-payload-convergence/spec.md) |
 | `adapter-capability-decomposition` | [commandes et outils servis par des classes de capacité](adapter-capability-decomposition.md) | [spec](../../../openspec/specs/adapter-capability-decomposition/spec.md) |
 | `cli-argument-base` | [base d'arguments de la CLI](cli-argument-base.md) | [spec](../../../openspec/specs/cli-argument-base/spec.md) |
 | `failure-text-ownership` | [texte d'un échec formé par un seul propriétaire](failure-text-ownership.md) | [spec](../../../openspec/specs/failure-text-ownership/spec.md) |
 | `payload-map-construction` | [construction des cartes de réponse](payload-map-construction.md) | [spec](../../../openspec/specs/payload-map-construction/spec.md) |
 | `mcp-tool-failure-contract` | [échec d'un outil MCP et borne d'un appel](mcp-tool-failure-contract.md) | [spec](../../../openspec/specs/mcp-tool-failure-contract/spec.md) |
 | `mcp-peer-launch-command` | [commande de lancement d'un pair MCP](mcp-peer-launch-command.md) | [spec](../../../openspec/specs/mcp-peer-launch-command/spec.md) |
+| `mcp-peer-settings-resolution` | [résolution des réglages d'un pair MCP](mcp-peer-settings-resolution.md) | [spec](../../../openspec/specs/mcp-peer-settings-resolution/spec.md) |
 | `mcp-peer-gateway-lifecycle` | [cycle de vie d'un client de pair MCP](mcp-peer-gateway-lifecycle.md) | [spec](../../../openspec/specs/mcp-peer-gateway-lifecycle/spec.md) |
 | `launch-environment-disclosure` | [variables d'environnement documentées](launch-environment-disclosure.md) | [spec](../../../openspec/specs/launch-environment-disclosure/spec.md) |
 
@@ -66,11 +71,12 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `requirement-page-reads` | [lecture paginée des exigences d'un snapshot](requirement-page-reads.md) | [spec](../../../openspec/specs/requirement-page-reads/spec.md) |
 | `append-only-journal-reads` | [lecture des journaux en ajout seul](append-only-journal-reads.md) | [spec](../../../openspec/specs/append-only-journal-reads/spec.md) |
 | `traceability-link-batch-write` | [écriture d'un lot de liens de traçabilité](traceability-link-batch-write.md) | [spec](../../../openspec/specs/traceability-link-batch-write/spec.md) |
-| `traceability-link-read-cost` | [coût de la lecture des liens de traçabilité](traceability-link-read-cost.md) | changement `read-traceability-links-in-a-fixed-number-of-statements` (spec principale à l'archivage) |
-| `quality-report-traceability-cost` | [coût de la lecture de traçabilité d'un rapport qualité](quality-report-traceability-cost.md) | changement `find-linked-quality-subjects-in-one-traceability-read` (spec principale à l'archivage) |
-| `external-reference-and-conflict-read-cost` | [coût de la lecture des références externes et de l'état de composition](external-reference-and-conflict-read-cost.md) | changement `read-external-references-and-conflicts-in-a-fixed-number-of-statements` (spec principale à l'archivage) |
-| `portfolio-reference-reads` | [lecture des références d'un portfolio](portfolio-reference-reads.md) | changement `page-portfolio-references-in-the-store` (spec principale à l'archivage) |
-| `interrupted-publication-recovery` | [reprise des publications interrompues](interrupted-publication-recovery.md) | changement `read-only-unfinished-snapshots-to-recover-publications` (spec principale à l'archivage) |
+| `traceability-link-read-cost` | [coût de la lecture des liens de traçabilité](traceability-link-read-cost.md) | [spec](../../../openspec/specs/traceability-link-read-cost/spec.md) |
+| `snapshot-content-read-cost` | [coût de la lecture du contenu d'un snapshot](snapshot-content-read-cost.md) | [spec](../../../openspec/specs/snapshot-content-read-cost/spec.md) |
+| `quality-report-traceability-cost` | [coût de la lecture de traçabilité d'un rapport qualité](quality-report-traceability-cost.md) | [spec](../../../openspec/specs/quality-report-traceability-cost/spec.md) |
+| `external-reference-and-conflict-read-cost` | [coût de la lecture des références externes et de l'état de composition](external-reference-and-conflict-read-cost.md) | [spec](../../../openspec/specs/external-reference-and-conflict-read-cost/spec.md) |
+| `portfolio-reference-reads` | [lecture des références d'un portfolio](portfolio-reference-reads.md) | [spec](../../../openspec/specs/portfolio-reference-reads/spec.md) |
+| `interrupted-publication-recovery` | [reprise des publications interrompues](interrupted-publication-recovery.md) | [spec](../../../openspec/specs/interrupted-publication-recovery/spec.md) |
 | `policy-store-refusals` | [refus d'écriture du store de policies](policy-store-refusals.md) | [spec](../../../openspec/specs/policy-store-refusals/spec.md) |
 | `policy-audit-order` | [ordre de l'audit des policies](policy-audit-order.md) | [spec](../../../openspec/specs/policy-audit-order/spec.md) |
 | `persistence-invariant-ownership` | [propriété des invariants de persistance](persistence-invariant-ownership.md) | [spec](../../../openspec/specs/persistence-invariant-ownership/spec.md) |
@@ -107,6 +113,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `single-integration-branch` | [une seule branche longue, `main`](single-integration-branch.md) | [spec](../../../openspec/specs/single-integration-branch/spec.md) |
 | `workflow-job-time-limit` | [limite de durée de chaque job de workflow](workflow-job-time-limit.md) | [spec](../../../openspec/specs/workflow-job-time-limit/spec.md) |
 | `skipped-test-justification` | [test sauté : justification et publication](skipped-test-justification.md) | [spec](../../../openspec/specs/skipped-test-justification/spec.md) |
+| `test-jvm-state-isolation` | [isolation de l'état de la JVM entre tests](test-jvm-state-isolation.md) | [spec](../../../openspec/specs/test-jvm-state-isolation/spec.md) |
 | `gate-verdict-currency` | [actualité du verdict d'un gate](gate-verdict-currency.md) | [spec](../../../openspec/specs/gate-verdict-currency/spec.md) |
 | `validator-self-test` | [auto-test des validateurs](validator-self-test.md) | [spec](../../../openspec/specs/validator-self-test/spec.md) |
 | `coverage-attribution-gap` | [crédit de couverture emprunté](coverage-attribution-gap.md) | [spec](../../../openspec/specs/coverage-attribution-gap/spec.md) |
@@ -144,9 +151,10 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `provider-plugin-pinned-entry` | [entrée épinglée du code de plugin provider](provider-plugin-pinned-entry.md) | [spec](../../../openspec/specs/provider-plugin-pinned-entry/spec.md) |
 | `portfolio-provider-identity` | [fournisseurs mémorisés par une appartenance de portefeuille](portfolio-provider-identity.md) | [spec](../../../openspec/specs/portfolio-provider-identity/spec.md) |
 | `change-analysis-traversal-cost` | [coût de l'explication des dépendances d'un changement](change-analysis-traversal-cost.md) | [spec](../../../openspec/specs/change-analysis-traversal-cost/spec.md) |
+| `change-analysis-scenario-order` | [ordre des scénarios dans l'analyse d'un changement](change-analysis-scenario-order.md) | [spec](../../../openspec/specs/change-analysis-scenario-order/spec.md) |
 | `workspace-boundary-scan-cost` | [frontière physique de l'espace de travail et coût d'un scan](workspace-boundary-scan-cost.md) | [spec](../../../openspec/specs/workspace-boundary-scan-cost/spec.md) |
 | `change-orchestration-state` | [état d'orchestration d'un changement](change-orchestration-state.md) | [spec](../../../openspec/specs/change-orchestration-state/spec.md) |
-| `policy-evaluation-cost` | [coût d'une évaluation de gouvernance](policy-evaluation-cost.md) | changement `resolve-each-governance-report-once-per-evaluation` (spec principale à l'archivage) |
+| `policy-evaluation-cost` | [coût d'une évaluation de gouvernance](policy-evaluation-cost.md) | [spec](../../../openspec/specs/policy-evaluation-cost/spec.md) |
 | `release-component-disclosure` | [divulgation des composants d'une release](release-component-disclosure.md) | [spec](../../../openspec/specs/release-component-disclosure/spec.md) |
 
 ## Conventions
@@ -181,7 +189,10 @@ Acteurs, déclencheurs, ce qui est inclus, ce qui est exclu.
 Entrées, validations, sorties, refus (code, message), effets persistés ou leur absence, bornes.
 
 ## Diagrammes
-Question → diagramme → explication → exigences concernées.
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+Une ligne par vue exigée par la nature de la capacité (règles `design` de openspec/config.yaml),
+présente dans la page ou par lien, puis une ligne « Non applicables : <vues et raison> ».
+Pour chaque vue : question → diagramme → explication → exigences concernées.
 
 ## Écarts et questions ouvertes
 Divergences code / tests / spec / documentation, et décisions attendues.

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/operational-log-mode/spec.md`](../../../openspec/specs/operational-log-mode/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -42,9 +43,20 @@ d'une liste fermée est un refus du lanceur, jamais un repli silencieux sur « a
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Séquence | séquence (sequenceDiagram) | Que fait le lanceur d'une valeur de `MORPHEUS_OPERATIONAL_LOGS` ? | CLI et câblage, Socle applicatif | R1, R2 | [ci-dessous](#que-fait-le-lanceur-dune-valeur-de-morpheus_operational_logs-) |
+| Classes | classes (classDiagram) | Quel puits chaque mode choisit-il ? | Socle applicatif | R1 | [ci-dessous](#quel-puits-chaque-mode-choisit-il-) |
+| Composants | composants (flowchart) | Qui résout le répertoire annoncé, et qui y écrit ? | CLI et câblage, Socle applicatif | R1, R2 | [page `logs-directory-truth`](logs-directory-truth.md#qui-résout-le-répertoire-annoncé-et-qui-y-écrit-) |
+
+Non applicables : activité (le gate de R3 appartient à
+[`launch-environment-disclosure.md`](launch-environment-disclosure.md)) ; états (le mode est fixé au lancement et ne change
+plus) ; persistance (aucune table) ; paquets (aucune frontière de module propre) ; cas d'utilisation (un seul réglage) ;
+déploiement (un seul processus) ; contexte (aucun système externe).
+
 ### Que fait le lanceur d'une valeur de `MORPHEUS_OPERATIONAL_LOGS` ?
 
-Existant vérifié (`MorpheusMain.main`, `OperationalLogMode.parse`). Exigences : R1, R2.
+Type : séquence · Existant vérifié (`MorpheusMain.main`, `OperationalLogMode.parse`) · Exigences R1, R2.
 
 ```mermaid
 sequenceDiagram
@@ -65,7 +77,58 @@ sequenceDiagram
     end
 ```
 
-Le refus précède le chargement de `LocalOperationalRuntime` : aucune trace d'initialiseur n'apparaît (R2).
+Le refus précède le chargement de `LocalOperationalRuntime` : aucune trace d'initialiseur n'apparaît (R2). La
+valeur est analysée deux fois, par le lanceur puis par l'initialiseur, avec la même méthode : les deux ne peuvent pas
+diverger.
+
+### Quel puits chaque mode choisit-il ?
+
+Type : classes · Existant vérifié (`OperationalLogMode`, `OperationalRuntime`, puits du paquet `operability`) · Exigence R1.
+
+```mermaid
+classDiagram
+    class OperationalLogMode {
+        <<enumeration>>
+        OFF
+        JSON_LINES
+        FILE
+        +parse(String) OperationalLogMode
+        +acceptedSpellings() List
+    }
+    class LocalOperationalRuntime {
+        +process() OperationalRuntime
+        +writesEvents() boolean
+    }
+    class OperationalRuntime {
+        +of(OperationalLogMode) OperationalRuntime
+        +sink() OperationalEventSink
+        +recorder() OperationalRecorder
+        +writesEvents() boolean
+        +writeLogFileIn(Path)
+    }
+    class OperationalEventSink {
+        <<interface>>
+        +emit(OperationalEvent)
+        +noop() OperationalEventSink
+    }
+    class StructuredOperationalEventSink
+    class DeferredOperationalEventSink {
+        +directTo(OperationalEventSink)
+    }
+    class RotatingOperationalLogFile
+    LocalOperationalRuntime ..> OperationalLogMode : analyse la variable
+    LocalOperationalRuntime --> "1" OperationalRuntime : tient celui du processus
+    OperationalRuntime --> "1" OperationalLogMode : mode
+    OperationalRuntime --> "1" OperationalEventSink : puits
+    OperationalEventSink <|.. StructuredOperationalEventSink : JSON_LINES
+    OperationalEventSink <|.. DeferredOperationalEventSink : FILE
+    OperationalEventSink <|.. RotatingOperationalLogFile
+    DeferredOperationalEventSink --> "0..1" RotatingOperationalLogFile : destination
+```
+
+La liste fermée est l'énumération : `parse` rend un mode ou lève le refus nommé, et `OperationalRuntime` choisit un puits
+par mode dans un `switch` exhaustif. `OFF` rend `OperationalEventSink.noop()`, `JSON_LINES` écrit sur la sortie d'erreur,
+`FILE` passe par un puits différé que le lanceur dirige. Ajouter un mode oblige à lui choisir un puits.
 
 ## Écarts et questions ouvertes
 
@@ -82,7 +145,7 @@ Le refus précède le chargement de `LocalOperationalRuntime` : aucune trace d'i
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | A mistyped mode is refused | séquence ci-dessus | archive `2026-10-16-refuse-an-unknown-operational-log-mode` | [`OperationalLogModeTest`](../../../morpheus-application/src/test/java/com/morpheus/application/operability/OperationalLogModeTest.java)`#aMistypedModeIsRefusedWithTheVariableAndTheAcceptedValues` ; [`OperationalLogModeLaunchTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/OperationalLogModeLaunchTest.java)`#aProcessStartedWithAnUnknownModeExitsWithTheUsageCodeAndOneNamedLine` |
+| R1 | A mistyped mode is refused | séquence, classes | archive `2026-10-16-refuse-an-unknown-operational-log-mode` | [`OperationalLogModeTest`](../../../morpheus-application/src/test/java/com/morpheus/application/operability/OperationalLogModeTest.java)`#aMistypedModeIsRefusedWithTheVariableAndTheAcceptedValues` ; [`OperationalLogModeLaunchTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/OperationalLogModeLaunchTest.java)`#aProcessStartedWithAnUnknownModeExitsWithTheUsageCodeAndOneNamedLine` |
 | R1 | A boolean is not a mode | idem | idem | `OperationalLogModeTest#aBooleanIsNotAMode` |
 | R1 | Case and surrounding spaces are not an error | idem | idem | `OperationalLogModeTest#everyAcceptedSpellingSelectsItsModeWhateverItsCaseAndSurroundingSpaces` ; `OperationalLogModeLaunchTest#theLauncherNamesAnUnknownModeAndAcceptsTheKnownOnes` |
 | R1 | An absent variable is the default | idem | idem | `OperationalLogModeTest#anAbsentOrBlankValueMeansNoOperationalLog` ; `OperationalLogModeLaunchTest#aProcessStartedWithAKnownModeOrNoneRuns` |

@@ -33,6 +33,7 @@ pin is required, before it reads the plugin directory.
 
 #### Scenario: Probe without a pin
 
+- **GIVEN** a plugin directory that the probe has not read yet
 - **WHEN** the probe is called with a null or blank pin
 - **THEN** it is refused with the message `provider plugin probe requires a trusted SHA-256 pin`
 
@@ -50,11 +51,13 @@ and no class loader MUST be created.
 
 #### Scenario: A pin of the wrong shape
 
+- **GIVEN** a compatible candidate
 - **WHEN** activation is called with a pin of 63 characters
 - **THEN** it is refused with the message that states the expected shape
 
 #### Scenario: A pin that does not match
 
+- **GIVEN** a compatible candidate whose JAR has a known SHA-256 digest
 - **WHEN** activation is called with a well-formed pin that is not the JAR's digest
 - **THEN** it is refused as an integrity mismatch before any plugin class is loaded
 

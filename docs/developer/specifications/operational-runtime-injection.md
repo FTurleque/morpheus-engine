@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/operational-runtime-injection/spec.md`](../../../openspec/specs/operational-runtime-injection/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -53,8 +54,20 @@ l'enregistreur de celui qui l'ouvre.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Qui construit le runtime, et qui le reçoit ? | CLI et câblage, Socle applicatif, API HTTP locale et distante, Serveur MCP, Persistance | R1, R3 | [ci-dessous](#qui-construit-le-runtime-et-qui-le-reçoit-) |
+| Séquence | sequenceDiagram (UML) | Comment un test observe-t-il des compteurs ? | Gates et preuves, Persistance | R2 | [ci-dessous](#comment-un-test-observe-t-il-des-compteurs-) |
+| Classes | classDiagram (UML) | De quoi un runtime opérationnel est-il fait ? | Socle applicatif | R1, R3 | [ci-dessous](#de-quoi-un-runtime-opérationnel-est-il-fait-) |
+| Séquence | sequenceDiagram (UML) | D'où viennent les compteurs qu'un serveur local sert ? | CLI et câblage, API HTTP locale et distante, Persistance, Socle applicatif | R1 | [ci-dessous](#doù-viennent-les-compteurs-quun-serveur-local-sert-) |
+
+Non applicables : activité (aucun gate à plusieurs branches : la règle compare une liste) ; états (aucun cycle de vie) ; persistance (les
+compteurs vivent en mémoire) ; paquets (la règle nomme des classes, pas des paquets) ; cas d'utilisation, déploiement et
+contexte (aucun acteur ni système externe).
+
 ### Qui construit le runtime, et qui le reçoit ?
 
+Type : flowchart (composants, adaptation UML).
 Existant vérifié. Il répond à R1 et R3 : une flèche pleine est un passage par constructeur ; les flèches pointillées
 sont les six lectures directes du défaut statique.
 
@@ -73,19 +86,89 @@ flowchart TD
 
 ### Comment un test observe-t-il des compteurs ?
 
+Type : sequenceDiagram (UML).
 Existant vérifié (R2). Le test construit son instance ; il ne touche jamais au défaut statique.
 
 ```mermaid
 sequenceDiagram
-    participant T as "Test"
-    participant R as "OperationalRecorder (instance du test)"
-    participant S as "SqliteConnectionScope + magasin"
-    T->>R: "construit OperationalMetrics et enregistreur"
-    T->>S: "open(base, enregistreur) puis écritures"
-    S->>R: "compte sur l'enregistreur reçu"
-    T->>R: "lit snapshot().counters()"
-    Note over T,R: "le défaut statique n'est jamais lu"
+    participant T as Test
+    participant R as OperationalRecorder (instance du test)
+    participant S as SqliteConnectionScope et magasin
+    T->>R: construit OperationalMetrics et enregistreur
+    T->>S: open(base, enregistreur) puis écritures
+    S->>R: compte sur l'enregistreur reçu
+    T->>R: lit snapshot().counters()
+    Note over T,R: le défaut statique n'est jamais lu
 ```
+
+### De quoi un runtime opérationnel est-il fait ?
+
+Type : classDiagram (UML) · Existant vérifié · Exigences R1, R3.
+
+```mermaid
+classDiagram
+    direction LR
+    class LocalOperationalRuntime {
+        <<défaut du processus>>
+        -PROCESS OperationalRuntime$
+        +process()$ OperationalRuntime
+        +recorder()$ OperationalRecorder
+    }
+    class OperationalRuntime {
+        +of(OperationalLogMode)$ OperationalRuntime
+        +metrics() OperationalMetrics
+        +sink() OperationalEventSink
+        +recorder() OperationalRecorder
+        +writeLogFileIn(Path)
+    }
+    class OperationalRecorder {
+        +begin(String, OperationalEventCode, Map) Operation
+        +suppressed(SuppressedFailureFamily, Throwable)
+        +metrics() OperationalMetrics
+    }
+    class OperationalMetrics {
+        +increment(String)
+        +recordDurationNanos(String, long)
+        +snapshot() Snapshot
+    }
+    class OperationalEventSink {
+        <<interface>>
+        +emit(OperationalEvent)
+    }
+    LocalOperationalRuntime --> OperationalRuntime : une instance par processus
+    OperationalRuntime *-- OperationalMetrics
+    OperationalRuntime *-- OperationalEventSink
+    OperationalRuntime *-- OperationalRecorder
+    OperationalRecorder --> OperationalMetrics : compte
+    OperationalRecorder --> OperationalEventSink : émet
+```
+
+Chaque `OperationalRuntime` porte ses propres compteurs, sa sortie et son enregistreur : deux runtimes d'une même JVM ne
+partagent rien. Le mode choisit la sortie : aucune, lignes JSON sur la sortie d'erreur, ou fichier. Un composant reçoit le
+seul `OperationalRecorder`, qui suffit à compter et à émettre.
+
+### D'où viennent les compteurs qu'un serveur local sert ?
+
+Type : sequenceDiagram (UML) · Existant vérifié · Exigence R1.
+
+```mermaid
+sequenceDiagram
+    participant M as MorpheusMain
+    participant H as MorpheusHttpServer
+    participant S as SqliteConnectionScope et magasin
+    participant R as OperationalMetrics du runtime
+    participant O as LocalOperabilityService
+    M->>H: serveur construit avec le runtime du processus
+    H->>S: open(base, enregistreur du serveur)
+    S->>R: compte la connexion et la transaction
+    H->>O: metrics()
+    O->>R: snapshot()
+    R-->>O: compteurs et durées
+    O-->>H: compteurs de cette transaction compris
+```
+
+Le magasin écrit et la route lit la même instance, parce que le serveur remet à chacun ce qu'il a reçu. Un second serveur
+construit avec un autre runtime sert d'autres compteurs.
 
 ## Écarts et questions ouvertes
 
@@ -112,7 +195,7 @@ sequenceDiagram
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
 | R1 | Two stores, two sets of counters | diagramme de flux | archive `2026-10-16-inject-the-operational-runtime` | [`SqliteContentionObservabilityTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteContentionObservabilityTest.java)`#twoStoresOpenedWithTwoRecordersMoveTwoSetsOfCounters` ; [`OperationalRuntimeTest`](../../../morpheus-application/src/test/java/com/morpheus/application/operability/OperationalRuntimeTest.java)`#twoRuntimesShareNoCounter` |
-| R1 | The served metrics are the process's | diagramme de flux | idem | [`MorpheusRootHttpRoutesContractTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusRootHttpRoutesContractTest.java)`#theServedMetricsCarryTheTransactionsOfTheStoresTheServerOpens` (runtime du serveur de test, voir Écarts) |
+| R1 | The served metrics are the process's | séquence des compteurs servis | idem | [`MorpheusRootHttpRoutesContractTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusRootHttpRoutesContractTest.java)`#theServedMetricsCarryTheTransactionsOfTheStoresTheServerOpens` (runtime du serveur de test, voir Écarts) |
 | R2 | The contention test asserts absolute values | séquence | idem | `SqliteContentionObservabilityTest#aCommittedTransactionIsCountedAndTimed` (relations et clés exactes, voir Écarts) |
 | R2 | A test reading the default fails the build | séquence | idem | [`StaticOperationalRuntimeUsersArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/StaticOperationalRuntimeUsersArchitectureTest.java)`#noTestReadsTheStaticRuntime` ; compteurs de portée : `#noTestReadsProcessWideCountersOfTheConnectionScope`, `#theConnectionScopeKeepsNoCounterOfTheProcess` |
 | R3 | A new static user is refused | diagramme de flux | idem | `StaticOperationalRuntimeUsersArchitectureTest#noMainClassStartsToReadTheStaticRuntime` ; `#onlyAnEntryPointTakesTheRuntimeOfTheProcessAsAValue` |

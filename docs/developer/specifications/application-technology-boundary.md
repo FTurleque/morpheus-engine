@@ -3,6 +3,7 @@
 Spec de référence : [`openspec/specs/application-technology-boundary/spec.md`](../../../openspec/specs/application-technology-boundary/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`, complété le 2026-11-06 (changement
 `hold-every-class-list-of-a-decision-record-to-its-gate`).
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -97,8 +98,19 @@ technologie (ADR-0150) »), `.claude/rules/architecture.md` (section « Ce que l
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Par quel régime chaque famille passe-t-elle ? | Gates et preuves, Socle applicatif | R2, R3 | [ci-dessous](#par-quel-régime-chaque-famille-passe-t-elle-) |
+| États | stateDiagram-v2 (UML) | Que devient un nom de la liste quand la classe change ? | Gates et preuves | R3 | [ci-dessous](#que-devient-un-nom-de-la-liste-quand-la-classe-change-) |
+| Composants | flowchart (composants, adaptation UML) | Quelles pièces tiennent ensemble la décision, la liste et le code ? | Gates et preuves, Socle applicatif | R1, R3, R5 | [ci-dessous](#quelles-pièces-tiennent-ensemble-la-décision-la-liste-et-le-code-) |
+
+Non applicables : séquence (les règles se jugent au build) ; classes (aucun type du domaine ni port ne porte la règle ; le port du manifeste
+est dans [`application-infrastructure-ports.md`](application-infrastructure-ports.md)) ; persistance (aucune table) ; paquets
+(la règle nomme des classes, pas des paquets) ; cas d'utilisation, déploiement et contexte (aucun acteur ni système externe).
+
 ### Par quel régime chaque famille passe-t-elle ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié. Organigramme (pas UML) : une classe de l'application qui atteint une famille est jugée par le
 régime de cette famille. Exigences : R2, R3.
 
@@ -123,16 +135,41 @@ flowchart TD
 
 ### Que devient un nom de la liste quand la classe change ?
 
+Type : stateDiagram-v2 (UML).
 Existant vérifié (`everyNamedClassStillReachesItsFamily`). Diagramme d'états d'une entrée de liste. Exigence : R3.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Nommee: "ADR consolidé qui la nomme"
-    Nommee --> Nommee: "la classe atteint encore la famille"
-    Nommee --> Echec: "la classe n'atteint plus la famille"
-    Echec --> Retiree: "le nom est retiré de la liste"
+    [*] --> Nommee: ADR consolidé qui la nomme
+    Nommee --> Nommee: la classe atteint encore la famille
+    Nommee --> Echec: la classe n'atteint plus la famille
+    Echec --> Retiree: le nom est retiré de la liste
     Retiree --> [*]
 ```
+
+### Quelles pièces tiennent ensemble la décision, la liste et le code ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R3, R5.
+
+```mermaid
+flowchart LR
+    vocab["TechnologyFamily<br/>VOCABULARY, reach()"]
+    gate["ApplicationTechnologyBoundaryArchitectureTest<br/>UNUSED_FAMILIES, CONFINED_FAMILIES,<br/>REFLECTION_AND_LOADING"]
+    lists["ProductionClassListsArchitectureTest<br/>KINDS"]
+    adr["ARCH-0150<br/>noms entre balises de liste"]
+    ratchet["config/debt-counter-ratchets.properties"]
+    app["Socle applicatif<br/>classes de com.morpheus.application"]
+    gate -->|"lit les familles"| vocab
+    gate -->|"mesure le bytecode et lit le texte"| app
+    gate -->|"chaque nom qualifié existe"| adr
+    lists -->|"noms de l'ADR == noms du gate"| adr
+    lists -->|"lit les listes"| gate
+    lists -->|"taille == clé"| ratchet
+```
+
+Une classe ne change de régime que si quatre endroits s'accordent : le code, la liste du gate, l'énumération d'ARCH-0150
+et la clé du cliquet. Le gate compare la liste au code ; `ProductionClassListsArchitectureTest` la compare à l'ADR et à la
+clé. Une divergence d'un seul côté fait échouer le build et nomme la classe ou la clé.
 
 ## Écarts et questions ouvertes
 

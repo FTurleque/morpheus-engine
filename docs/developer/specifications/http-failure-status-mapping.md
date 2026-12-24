@@ -3,6 +3,8 @@
 Spec de référence : [`openspec/specs/http-failure-status-mapping/spec.md`](../../../openspec/specs/http-failure-status-mapping/spec.md)
 · Relevé du 2026-12-17 sur `87bc7296` et le changement archivé `2026-12-24-map-every-http-failure-to-its-status-through-one-table`.
 
+Vues relevées le 2026-12-24 sur `9edf499a`.
+
 ## Objet et périmètre
 
 La décision « quel échec devient quel statut et quel code » était recopiée dans cinq gestionnaires de `morpheus-api` :
@@ -57,10 +59,62 @@ ne l'atteignait, et ce texte n'est pas dans l'OpenAPI. Aucun autre statut, code 
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | Qui demande la réponse d'un échec, et qui l'écrit ? | API HTTP locale et distante ; Socle applicatif ; Gates et preuves | R1, R2, R3 | [ci-dessous](#qui-demande-la-réponse-dun-échec-et-qui-lécrit-) |
+| Séquence | sequenceDiagram | Comment un échec levé sous un routeur devient-il une réponse ? | API HTTP locale et distante | R1, R2 | [ci-dessous](#comment-un-échec-levé-sous-un-routeur-devient-il-une-réponse-) |
+| Classes | classDiagram | Pourquoi les correspondances propres passent-elles avant la famille commune ? | API HTTP locale et distante ; Requêtes et analyse ; Gouvernance et portefeuille ; Socle applicatif | R1, R2 | [ci-dessous](#pourquoi-les-correspondances-propres-passent-elles-avant-la-famille-commune-) |
+| Activité | flowchart (activité, adaptation UML) | Quand la suite d'architecture refuse-t-elle un gestionnaire ? | Gates et preuves ; API HTTP locale et distante | R3 | [ci-dessous](#quand-la-suite-darchitecture-refuse-t-elle-un-gestionnaire-) |
+
+Non applicables : états (un échec reçoit une réponse, sans cycle de vie) ; persistance (la table ne lit ni n'écrit aucune
+donnée) ; paquets (l'ordre des paquets de `morpheus-api` ne change pas, `ApiPackageCyclesArchitectureTest` le tient) ; cas
+d'utilisation (aucun acteur ni route ajoutés) ; déploiement et contexte (aucun nœud ni système externe).
+
+### Qui demande la réponse d'un échec, et qui l'écrit ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2, R3.
+
+```mermaid
+flowchart LR
+    subgraph API["API HTTP locale et distante (morpheus-api)"]
+        SRV["MorpheusHttpServer<br/>(local, aucune correspondance propre)"]
+        subgraph OWN["routes.owncontext, OWN_FAILURES"]
+            POL["MorpheusPolicyHttpRoutes<br/>MorpheusPolicyManagementHttpRoutes"]
+            QRY["MorpheusQueryHttpRoutes"]
+            REA["MorpheusReasoningHttpRoutes"]
+        end
+        TAB["MorpheusHttpFailureResponses<br/>(transport)"]
+        ALW["MorpheusHttpAllowedMethods"]
+        TXT["BoundaryFailureMessage"]
+        TRC["UnforeseenFailureTrace"]
+        WRI["MorpheusHttpResponseWriter"]
+        REM["MorpheusRemoteHttpServer<br/>(façade, exemptée)"]
+    end
+    REC["OperationalRecorder<br/>(Socle applicatif)"]
+    SRV -->|"answer(failure, chemin brut)"| TAB
+    POL -->|answer| TAB
+    QRY -->|answer| TAB
+    REA -->|answer| TAB
+    POL -->|send| WRI
+    QRY -->|send| WRI
+    REA -->|send| WRI
+    TAB -->|"Allow d'un 405"| ALW
+    TAB -->|texte filtré| TXT
+    TAB -->|échec imprévu| TRC
+    REM -->|son propre 500| TRC
+    TRC -->|suppressed| REC
+```
+
+- La table décide et n'écrit pas : aucun trait ne la relie à l'écriture de la réponse. Le serveur local écrit par sa
+  méthode `send`, chaque routeur par le writer partagé.
+- Le serveur local construit sa table avec une liste vide ; chaque routeur construit la sienne avec sa liste
+  `OWN_FAILURES`.
+- Les routeurs `bodiless` et `shareddecoder` n'apparaissent pas : leur échec remonte jusqu'à `MorpheusHttpServer.handle`.
+- La façade distante trace elle-même son échec imprévu ; c'est la seule classe que nomme `TRACING_FACADES`.
+
 ### Comment un échec levé sous un routeur devient-il une réponse ?
 
-Cible, devenue l'existant avec ce changement. Séquence UML ; l'alternative montre l'ordre des branches. Exigences : R1,
-R2.
+Type : sequenceDiagram · Existant vérifié · Exigences R1, R2.
 
 ```mermaid
 sequenceDiagram
@@ -69,23 +123,129 @@ sequenceDiagram
     participant T as MorpheusHttpFailureResponses
     participant W as MorpheusHttpResponseWriter
     C->>R: requête
-    R->>R: le service lève un RuntimeException
-    R->>T: answer(failure, chemin brut)
-    alt correspondance propre (REVISION_CONFLICT, QUERY_VALIDATION, ...)
-        T-->>R: statut et code du routeur
-    else ApiFailure
-        T-->>R: statut de l'échec, Allow si 405
-    else IllegalArgumentException
-        T-->>R: 400 BAD_REQUEST
-    else KnowledgeStore / PublishedHistory / IllegalState
-        T-->>R: 409 STATE_CONFLICT
-    else autre
-        T->>T: UnforeseenFailureTrace.record
-        T-->>R: 500 INTERNAL_ERROR
+    alt le service répond
+        R->>W: send(statut, ApiSuccess)
+    else le service lève un RuntimeException
+        R->>T: answer(failure, chemin brut)
+        alt correspondance propre (REVISION_CONFLICT, QUERY_VALIDATION, ...)
+            T-->>R: statut et code du routeur
+        else ApiFailure
+            T-->>R: statut de l'échec, Allow si 405
+        else IllegalArgumentException
+            T-->>R: 400 BAD_REQUEST
+        else KnowledgeStore / PublishedHistory / IllegalState
+            T-->>R: 409 STATE_CONFLICT
+        else autre
+            T->>T: UnforeseenFailureTrace.record
+            T-->>R: 500 INTERNAL_ERROR
+        end
+        R->>R: Answer.applyAllow(en-têtes)
+        R->>W: send(statut, ApiErrorEnvelope)
     end
-    R->>W: send(statut, enveloppe)
     W-->>C: réponse
 ```
+
+- L'ordre des branches est celui du code : la première qui reconnaît l'échec répond, les suivantes ne sont pas examinées.
+- Seule la dernière branche compte l'échec, une fois, et son texte est fixe.
+- `Answer.applyAllow` ne pose l'en-tête `Allow` que pour un 405.
+- Le serveur local suit la même séquence, sans la première branche et avec sa propre méthode `send`.
+
+### Pourquoi les correspondances propres passent-elles avant la famille commune ?
+
+Type : classDiagram · Existant vérifié · Exigences R1, R2.
+
+```mermaid
+classDiagram
+    class MorpheusHttpFailureResponses {
+        -List~Mapping~ own
+        +answer(RuntimeException, String) Answer
+    }
+    class Mapping {
+        <<record>>
+        Class type
+        int status
+        String code
+    }
+    class Answer {
+        <<record>>
+        int status
+        ApiErrorEnvelope body
+        Optional~String~ allow
+        +applyAllow(Headers)
+    }
+    class RuntimeException
+    class IllegalArgumentException {
+        400 BAD_REQUEST
+    }
+    class IllegalStateException {
+        409 STATE_CONFLICT
+    }
+    class KnowledgeStoreException {
+        409 STATE_CONFLICT
+    }
+    class PublishedHistoryException {
+        409 STATE_CONFLICT
+    }
+    class ApiFailure {
+        son statut et son code
+    }
+    class QueryValidationException {
+        400 QUERY_VALIDATION
+    }
+    class QueryExportBudgetException {
+        400 QUERY_BUDGET_EXCEEDED
+    }
+    class SavedViewConflictException {
+        409 REVISION_CONFLICT
+    }
+    class PolicyConflictException {
+        409 REVISION_CONFLICT
+    }
+    MorpheusHttpFailureResponses "1" o-- "0..*" Mapping : examinées en premier
+    MorpheusHttpFailureResponses ..> Answer : rend
+    RuntimeException <|-- IllegalArgumentException
+    RuntimeException <|-- IllegalStateException
+    RuntimeException <|-- KnowledgeStoreException
+    RuntimeException <|-- PublishedHistoryException
+    RuntimeException <|-- ApiFailure
+    RuntimeException <|-- PolicyConflictException
+    IllegalArgumentException <|-- QueryValidationException
+    IllegalStateException <|-- QueryExportBudgetException
+    IllegalStateException <|-- SavedViewConflictException
+    Mapping ..> QueryValidationException
+    Mapping ..> QueryExportBudgetException
+    Mapping ..> SavedViewConflictException
+    Mapping ..> PolicyConflictException
+```
+
+- Trois échecs propres spécialisent un type de la famille commune : examinés après elle, ils recevraient `BAD_REQUEST` ou
+  `STATE_CONFLICT`.
+- `PolicyConflictException` étend directement `RuntimeException` : sans sa correspondance, elle deviendrait un 500.
+- Le routeur de raisonnement déclare `IllegalArgumentException` elle-même, avec le code `REASONING_VALIDATION`.
+- `Mapping` refuse à la construction un statut hors de l'intervalle 400 à 599.
+
+### Quand la suite d'architecture refuse-t-elle un gestionnaire ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigence R3.
+
+```mermaid
+flowchart TD
+    A["HttpFailureStatusMappingArchitectureTest<br/>lit le bytecode de com.morpheus"] --> B{"classe de local ou de routes qui attrape<br/>un échec de stockage, d'historique ou d'état ?"}
+    B -- oui --> X1["échec : méthode, type attrapé et ligne nommés"]
+    B -- non --> C{"classe de com.morpheus.api qui appelle<br/>UnforeseenFailureTrace.record ?"}
+    C -- "oui, ni la table ni TRACING_FACADES" --> X2["échec : appel et ligne nommés"]
+    C -- "non, ou classe admise" --> D{"serveur local ou routeur owncontext<br/>qui dépend du writer sans la table ?"}
+    D -- oui --> X3["échec : classe nommée"]
+    D -- non --> E{"façade exemptée absente,<br/>ou qui ne trace plus ?"}
+    E -- oui --> X4["échec : retirer l'exemption"]
+    E -- non --> OK["suite verte"]
+```
+
+- Les quatre décisions sont quatre tests indépendants ; le diagramme les met à la suite pour la lecture, et un même
+  gestionnaire peut en faire échouer plusieurs.
+- Un sous-type d'un échec de la famille commune est refusé comme le type lui-même, dans un multi-catch aussi.
+- Un `catch (IllegalArgumentException)` n'est pas refusé par la première décision, qui ne porte que sur les trois familles
+  nommées.
 
 ## Écarts et questions ouvertes
 
@@ -103,15 +263,15 @@ sequenceDiagram
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
-| R1 | Un conflit de stockage sous une route policy | D1, D2 | tâches 2.1, 2.2, 3.2 | [`MorpheusHttpFailureResponsesTest`](../../../morpheus-api/src/test/java/com/morpheus/api/transport/MorpheusHttpFailureResponsesTest.java)`#aStorageFailureIsAStateConflict` ; [`OwnContextFailureMappingTest`](../../../morpheus-api/src/test/java/com/morpheus/api/routes/owncontext/OwnContextFailureMappingTest.java)`#everyRouterAnswersAConflictOfStorageAndOfStateAsAStateConflict` |
-| R1 | Un conflit d'historique publié sous un routeur | D2 | tâches 3.1, 3.2 | `MorpheusHttpFailureResponsesTest#aPublishedHistoryFailureIsAStateConflict` ; `OwnContextFailureMappingTest#everyRouterAnswersAConflictOfPublishedHistoryAsAStateConflict` |
-| R1 | Un échec imprévu | D3 | tâches 2.1, 3.2 | `MorpheusHttpFailureResponsesTest#anUnforeseenFailureIsAnInternalErrorWithoutItsTextOrItsType`, `#anUnforeseenFailureIsCountedOnceAndNothingElseIs` ; [`UnforeseenFailureTraceTest`](../../../morpheus-api/src/test/java/com/morpheus/api/transport/UnforeseenFailureTraceTest.java) |
-| R1 | Une méthode refusée | D1 | tâches 2.1, 3.2 | `MorpheusHttpFailureResponsesTest#aRefusedMethodAnnouncesTheMethodsOfTheRoute` ; [`ExtensionRoutesResponseWritingParityTest`](../../../morpheus-api/src/test/java/com/morpheus/api/routes/owncontext/ExtensionRoutesResponseWritingParityTest.java) |
-| R2 | Un conflit de révision d'un policy pack | D1 | tâche 3.2 | `ExtensionRoutesResponseWritingParityTest#policyRoutesKeepTheirResponses` |
-| R2 | Un dépassement du budget d'export, sous-type d'un conflit d'état | D1 | tâche 2.1 | `MorpheusHttpFailureResponsesTest#aCorrespondenceOfTheRouterIsExaminedBeforeTheCommonFamily` |
-| R2 | Une entrée invalide de raisonnement | D2, D3 | tâche 3.2 | `ExtensionRoutesResponseWritingParityTest#reasoningRoutesKeepTheirResponses` |
-| R3 | Un routeur ajouté avec sa propre échelle de catch | D4 | tâche 4.1 | [`HttpFailureStatusMappingArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/HttpFailureStatusMappingArchitectureTest.java)`#noHandlerOfTheLocalAdapterAnswersAFailureOfTheCommonFamilyByItself`, `#theRulesRefuseEveryFixtureThatAnswersAFailureItselfAndNoOther` |
-| R3 | Une exemption devenue sans objet | D4 | tâches 4.1, 4.2 | `HttpFailureStatusMappingArchitectureTest#everyNamedFacadeAndTheTableStillTraceAnUnforeseenFailure` ; [`ProductionClassListsArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProductionClassListsArchitectureTest.java)`#everyListOfProductionClassesIsADebtCounterOrATableOfFacts` |
+| R1 | Un conflit de stockage sous une route policy | D1, D2 ; séquence, vue de classes | tâches 2.1, 2.2, 3.2 | [`MorpheusHttpFailureResponsesTest`](../../../morpheus-api/src/test/java/com/morpheus/api/transport/MorpheusHttpFailureResponsesTest.java)`#aStorageFailureIsAStateConflict` ; [`OwnContextFailureMappingTest`](../../../morpheus-api/src/test/java/com/morpheus/api/routes/owncontext/OwnContextFailureMappingTest.java)`#everyRouterAnswersAConflictOfStorageAndOfStateAsAStateConflict` |
+| R1 | Un conflit d'historique publié sous un routeur | D2 ; séquence, vue de classes | tâches 3.1, 3.2 | `MorpheusHttpFailureResponsesTest#aPublishedHistoryFailureIsAStateConflict` ; `OwnContextFailureMappingTest#everyRouterAnswersAConflictOfPublishedHistoryAsAStateConflict` |
+| R1 | Un échec imprévu | D3 ; séquence | tâches 2.1, 3.2 | `MorpheusHttpFailureResponsesTest#anUnforeseenFailureIsAnInternalErrorWithoutItsTextOrItsType`, `#anUnforeseenFailureIsCountedOnceAndNothingElseIs` ; [`UnforeseenFailureTraceTest`](../../../morpheus-api/src/test/java/com/morpheus/api/transport/UnforeseenFailureTraceTest.java) |
+| R1 | Une méthode refusée | D1 ; séquence | tâches 2.1, 3.2 | `MorpheusHttpFailureResponsesTest#aRefusedMethodAnnouncesTheMethodsOfTheRoute` ; [`ExtensionRoutesResponseWritingParityTest`](../../../morpheus-api/src/test/java/com/morpheus/api/routes/owncontext/ExtensionRoutesResponseWritingParityTest.java) |
+| R2 | Un conflit de révision d'un policy pack | D1 ; séquence, vue de classes | tâche 3.2 | `ExtensionRoutesResponseWritingParityTest#policyRoutesKeepTheirResponses` |
+| R2 | Un dépassement du budget d'export, sous-type d'un conflit d'état | D1 ; séquence, vue de classes | tâche 2.1 | `MorpheusHttpFailureResponsesTest#aCorrespondenceOfTheRouterIsExaminedBeforeTheCommonFamily` |
+| R2 | Une entrée invalide de raisonnement | D2, D3 ; séquence, vue de classes | tâche 3.2 | `ExtensionRoutesResponseWritingParityTest#reasoningRoutesKeepTheirResponses` |
+| R3 | Un routeur ajouté avec sa propre échelle de catch | D4 ; vue d'activité | tâche 4.1 | [`HttpFailureStatusMappingArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/HttpFailureStatusMappingArchitectureTest.java)`#noHandlerOfTheLocalAdapterAnswersAFailureOfTheCommonFamilyByItself`, `#theRulesRefuseEveryFixtureThatAnswersAFailureItselfAndNoOther` |
+| R3 | Une exemption devenue sans objet | D4 ; vue d'activité | tâches 4.1, 4.2 | `HttpFailureStatusMappingArchitectureTest#everyNamedFacadeAndTheTableStillTraceAnUnforeseenFailure` ; [`ProductionClassListsArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProductionClassListsArchitectureTest.java)`#everyListOfProductionClassesIsADebtCounterOrATableOfFacts` |
 
 ## Sources
 

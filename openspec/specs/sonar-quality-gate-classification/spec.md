@@ -6,6 +6,8 @@ Garantir que le classificateur du verdict SonarQube Cloud ne lit que l'analyse p
 n'envoie le jeton Sonar qu'à l'hôte configuré. Page durable à créer :
 `docs/developer/specifications/sonar-quality-gate-classification.md`.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/sonar-quality-gate-classification.md](../../../docs/developer/specifications/sonar-quality-gate-classification.md).
+
 ## Requirements
 
 ### Requirement: Le classificateur DOIT lire le rapport de tâche au chemin exact du module racine
@@ -55,5 +57,6 @@ sans envoyer `SONAR_TOKEN` à aucune adresse.
 
 #### Scenario: Le contrat refuse un classificateur sans contrôle d'hôte
 
+- **GIVEN** un classificateur qui compare `ceTaskUrl` et `serverUrl` à l'hôte configuré avant sa première requête
 - **WHEN** le contrôle de l'hôte est retiré du script
 - **THEN** la suite d'architecture échoue et nomme le script

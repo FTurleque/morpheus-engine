@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/warning-suppression-justification/spec.md`](../../../openspec/specs/warning-suppression-justification/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -37,9 +38,17 @@ où un relecteur le lit. Une frontière MCP ou HTTP qui reçoit une valeur struc
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Une suppression est-elle acceptée ? | Gates et preuves | R1 | [ci-dessous](#une-suppression-est-elle-acceptée-) |
+| Composants | flowchart (composants, adaptation UML) | Qui valide un argument d'outil utilisé comme carte ? | Serveur MCP | R2 | [ci-dessous](#qui-valide-un-argument-doutil-utilisé-comme-carte-) |
+| Séquence | sequenceDiagram (UML, séquence) | Où un argument de la mauvaise forme est-il refusé ? | Serveur MCP | R2 | [ci-dessous](#où-un-argument-de-la-mauvaise-forme-est-il-refusé-) |
+
+Non applicables : classes (`McpArguments` est une classe utilitaire sans état ni relation) ; états (aucun cycle de vie) ; persistance (aucune table) ; paquets (aucune frontière de module) ; cas d'utilisation (les outils concernés existent déjà ; la règle n'en ajoute aucun) ; déploiement (le serveur STDIO est décrit par [arc42 §7.5](../../architecture/arc42/07-vue-deploiement.md#75-clients-mcp)) ; contexte (seul acteur : le client MCP, dans la séquence).
+
 ### Une suppression est-elle acceptée ?
 
-Existant vérifié (`isJustified`). Exigence R1.
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`WarningSuppressionJustificationTest#isJustified`) · Exigence R1.
 
 ```mermaid
 flowchart TD
@@ -52,8 +61,64 @@ flowchart TD
     D -- "autre ou absente" --> KO["Échec : fichier:ligne"]
 ```
 
+La clé de la règle est retirée avant de compter les lettres : la répéter ne dit rien. Le test fait exister une raison, la revue
+la juge.
+
+### Qui valide un argument d'outil utilisé comme carte ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié (`morpheus-mcp`) · Exigence R2.
+
+```mermaid
+flowchart LR
+    SDK["SDK MCP armé par MorpheusMcpServer<br/>validateToolInputs(true)"] --> A["MorpheusAugmentedContextMcpTools<br/>constraints"]
+    SDK --> R["MorpheusReasoningMcpTools<br/>parameters, provenance"]
+    A --> M["McpArguments.stringMap"]
+    R --> M
+    M -->|"carte à clés et valeurs texte"| U["Port ou service de l'application"]
+    M -. "IllegalArgumentException" .-> F["McpToolFailure"]
+```
+
+Un seul lecteur transforme la valeur reçue en carte typée ; aucun outil ne caste. L'exception est rendue au client comme un
+résultat en erreur, selon [`mcp-tool-failure-contract`](mcp-tool-failure-contract.md).
+
+### Où un argument de la mauvaise forme est-il refusé ?
+
+Type : sequenceDiagram (UML, séquence) · Existant vérifié (`McpArguments`, `McpToolFailure`) · Exigence R2.
+
+```mermaid
+sequenceDiagram
+    participant C as Client MCP
+    participant S as Serveur (SDK MCP)
+    participant T as Outil MORPHEUS
+    participant A as McpArguments.stringMap
+    C->>S: tools/call avec un argument structuré
+    alt valeur hors du schéma publié, une liste par exemple
+        S-->>C: refus de validation du SDK, outil non appelé
+    else valeur conforme au schéma
+        S->>T: appel du gestionnaire
+        T->>A: lire l'argument par son nom
+        alt clé ou valeur blanche
+            A-->>T: IllegalArgumentException, must contain non-blank string keys and values
+            T-->>C: résultat isError, message qui nomme l'argument
+        else carte de textes
+            A-->>T: carte typée
+            T-->>C: réponse de l'outil
+        end
+    end
+```
+
+Deux barrières se suivent. Le schéma arrête une mauvaise **forme** avant l'outil ; `stringMap` arrête ce que le schéma laisse
+passer, et refuse aussi une liste par `<nom> must be an object of string values` si le gestionnaire est appelé sans le SDK, comme
+le font les tests.
+
 ## Écarts et questions ouvertes
 
+- **Preuve partielle (R2, refus du SDK)** : sous le serveur, une liste est refusée par la validation de schéma du SDK
+  (`McpFailureContractTest#theServerArmsSchemaValidationForEveryToolItServes` prouve qu'elle est armée). Les tests de R2
+  appellent le gestionnaire directement et prouvent le refus nommé de MORPHEUS ; aucun ne lit le texte que le SDK rend pour cet
+  argument.
+- `[EXISTANT VÉRIFIÉ]` **« Ligne au-dessus » (R1)** : le test remonte au-dessus d'autres annotations, ce que le mot de la spec
+  (« the line above ») ne dit pas.
 - `[EXISTANT VÉRIFIÉ]` **`*/` accepté sans lecture** : une ligne qui se termine par `*/` est tenue pour une raison, quel que
   soit le contenu du commentaire de documentation (test `aReasonIsReadOnTheLineOrJustAboveAndTheRuleKeyAloneIsNotOne`,
   cas « the end of a documentation comment is a comment »). La spec exige un commentaire « that says why ».
@@ -71,7 +136,7 @@ flowchart TD
 |---|---|---|---|---|
 | R1 | A bare suppression fails the build | organigramme | archive `2026-10-16-justify-every-warning-suppression` | [`WarningSuppressionJustificationTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/WarningSuppressionJustificationTest.java)`#everySuppressedWarningOfTheProductStatesItsReason` |
 | R1 | The rule key is not a reason | idem | idem | `WarningSuppressionJustificationTest#aReasonIsReadOnTheLineOrJustAboveAndTheRuleKeyAloneIsNotOne` |
-| R2 | A list where an object is expected | — | idem | [`MorpheusAugmentedContextMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusAugmentedContextMcpToolsTest.java)`#aConstraintsObjectOfTheWrongShapeIsRefusedByName` ; [`MorpheusReasoningMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusReasoningMcpToolsTest.java)`#adapterIdsAndParametersAreRefusedByNameWhenTheirShapeIsWrong` |
+| R2 | A list where an object is expected | séquence | idem | [`MorpheusAugmentedContextMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusAugmentedContextMcpToolsTest.java)`#aConstraintsObjectOfTheWrongShapeIsRefusedByName` ; [`MorpheusReasoningMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusReasoningMcpToolsTest.java)`#adapterIdsAndParametersAreRefusedByNameWhenTheirShapeIsWrong` |
 
 ## Sources
 

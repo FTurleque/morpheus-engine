@@ -36,6 +36,7 @@ the checksums recorded before the upgrade are unchanged, and that a second openi
 
 #### Scenario: The baseline does not follow an edited migration
 
+- **GIVEN** a baseline whose ledger was written with the pinned checksums of its release
 - **WHEN** the text of a released migration is changed
 - **THEN** the baseline's ledger still carries the pinned checksum, and the store refuses the database with a migration
   history mismatch instead of the test adapting to the change
@@ -79,6 +80,7 @@ declaration no longer names the first published release.
 
 #### Scenario: The version in progress is not required
 
+- **GIVEN** a product version for which no level is declared
 - **WHEN** release notes exist for the current product version
 - **THEN** the build does not require a level for it
 
@@ -86,6 +88,12 @@ declaration no longer names the first published release.
 
 - **WHEN** a declared level is greater than `SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION` or has no pinned checksum
 - **THEN** the build fails and names the version and the level
+
+#### Scenario: The first published release must stay declared
+
+- **GIVEN** a first published release that has no release notes
+- **WHEN** the declaration no longer names it
+- **THEN** the build fails and names that release
 
 ### Requirement: The upgrade SHALL also be executed on a database that the released program wrote
 

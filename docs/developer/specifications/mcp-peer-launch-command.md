@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/mcp-peer-launch-command/spec.md`](../../../openspec/specs/mcp-peer-launch-command/spec.md)
 · Relevé du 2026-11-03 sur `ef006fb7`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -42,9 +43,20 @@ que le lancement ne dépende jamais du chemin de recherche (`PATH`) du processus
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Quel lanceur est retenu, et dans quel état le réglage se trouve-t-il ? | Socle applicatif | R1, R2 | [ci-dessous](#quel-lanceur-est-retenu-et-dans-quel-état-le-réglage-se-trouve-t-il-) |
+| Séquence | sequenceDiagram (UML) | Qui voit le chemin du lanceur, et qui ne voit que son existence ? | Intégrations MINOS et NEXUS, Socle applicatif, CLI et câblage, API HTTP locale et distante, Serveur MCP | R3 | [ci-dessous](#qui-voit-le-chemin-du-lanceur-et-qui-ne-voit-que-son-existence-) |
+| Composants | flowchart (composants, adaptation UML) | Quelles classes résolvent les réglages d'un pair, et qui les emploie ? | Socle applicatif, Intégrations MINOS et NEXUS | R1, R2 | [`mcp-peer-settings-resolution`](mcp-peer-settings-resolution.md#quelles-classes-résolvent-les-réglages-dun-pair-et-qui-les-emploie-) |
+| Classes | classDiagram (UML) | Quel type porte les réglages, leur état et leurs bornes ? | Socle applicatif, Intégrations MINOS et NEXUS | R1, R2 | [`mcp-peer-settings-resolution`](mcp-peer-settings-resolution.md#quel-type-porte-les-réglages-leur-état-et-leurs-bornes-) |
+
+Non applicables : états (l'état d'un réglage est calculé une fois, sans transition ; l'activité le montre) ; persistance (rien n'est
+écrit) ; paquets (aucune frontière nouvelle) ; cas d'utilisation, déploiement et contexte (aucun acteur ni nœud nouveau).
+
 ### Quel lanceur est retenu, et dans quel état le réglage se trouve-t-il ?
 
-Existant vérifié (`PeerLaunchSettingsResolver`, `PeerLaunchSettings.state`). Organigramme (pas UML).
+Type : activité (organigramme, adaptation UML) · Existant vérifié (`PeerLaunchSettingsResolver`,
+`PeerLaunchSettings.state`) · Exigences R1, R2.
 
 ```mermaid
 flowchart TD
@@ -65,8 +77,40 @@ flowchart TD
     Y -- non --> W["state = DISABLED"]
 ```
 
-Exigences : R1 (branche sans lanceur), R2 (branches de refus). Simplifications : l'erreur « runtime sans lanceur »
+R1 est la branche sans lanceur configuré, R2 les branches de refus. Simplifications : l'erreur « runtime sans lanceur »
 n'est levée que si un JAR est configuré, et d'autres erreurs (JAR, délai) mènent aussi à `INVALID`.
+
+### Qui voit le chemin du lanceur, et qui ne voit que son existence ?
+
+Type : séquence UML · Existant vérifié (`IntegrationStatusDisclosure`, `IntegrationStatusViews`,
+`MorpheusAugmentedContextMcpTools`) · Exigence R3.
+
+```mermaid
+sequenceDiagram
+    actor L as Opérateur local
+    actor X as Client HTTP ou MCP
+    participant C as CLI
+    participant A as Adaptateur HTTP ou MCP
+    participant I as Runtime d'intégration
+    participant D as IntegrationStatusDisclosure
+    L->>C: statut d'une intégration
+    C->>I: status()
+    I-->>C: détails avec javaCommand
+    C-->>L: chemin du lanceur affiché
+    X->>A: statut ou contexte augmenté
+    A->>I: status() ou build(requête)
+    I-->>A: détails avec javaCommand
+    A->>D: project(statut)
+    alt clé d'emplacement (LOCATION_KEYS)
+        D-->>A: javaCommandConfigured, sans le chemin
+    else autre valeur qui nomme un emplacement
+        D-->>A: valeur écartée
+    end
+    A-->>X: aucun chemin du serveur
+```
+
+La projection est appliquée par l'adaptateur HTTP, local comme distant, et par les outils MCP de contexte augmenté. La
+CLI ne l'appelle pas : c'est la vue locale que R3 demande.
 
 ## Écarts et questions ouvertes
 
@@ -83,8 +127,8 @@ n'est levée que si un JAR est configuré, et d'autres erreurs (JAR, délai) mè
 - `[EXISTANT VÉRIFIÉ]` Le scénario du lien symbolique n'est prouvé qu'hors Windows (`@EnabledOnOs({LINUX, MAC})`) ;
   « no process is started » n'a pas de test direct (l'intégration n'est pas activée, et la passerelle refuse de
   démarrer une intégration non activée).
-- `[EXISTANT VÉRIFIÉ]` La résolution commune aux deux pairs est spécifiée par
-  [`openspec/specs/mcp-peer-settings-resolution/spec.md`](../../../openspec/specs/mcp-peer-settings-resolution/spec.md).
+- `[EXISTANT VÉRIFIÉ]` La résolution commune aux deux pairs a sa propre page :
+  [`mcp-peer-settings-resolution`](mcp-peer-settings-resolution.md).
 
 ## Traçabilité
 
@@ -100,7 +144,7 @@ méthodes), `R` = `PeerLaunchSettingsResolverTest`.
 | R2 | A missing file or a directory is refused | organigramme | idem | `M`, `N#aMissingFileAndADirectoryAreRefused` |
 | R2 | A link is resolved, and the real file is what runs | organigramme | idem | `M`, `N#aLinkIsResolvedAndTheRealFileIsWhatWouldRun` (Linux et macOS seulement) ; `R#aConfiguredLauncherIsLaunchedFromItsRealFile` |
 | R2 | (parité des deux pairs) | — | spec `mcp-peer-settings-resolution` | [`McpPeerSettingsResolutionArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/McpPeerSettingsResolutionArchitectureTest.java)`#bothPeersResolveTheSameInputsAlike` |
-| R3 | The remote view gains nothing | — | archive ci-dessus | [`IntegrationStatusDisclosureTest`](../../../morpheus-application/src/test/java/com/morpheus/application/context/IntegrationStatusDisclosureTest.java)`#noValueOfAProjectedStatusNamesAServerLocation` ; [`IntegrationStatusViewsTest`](../../../morpheus-api/src/test/java/com/morpheus/api/IntegrationStatusViewsTest.java)`#serverLaunchLocationsAreReportedAsConfiguredWithoutBeingNamed` ; vue locale : `MinosIntegrationRuntimeTest#anAbsentConfigurationIsReportedDisabledAndRegistersNoResolver` (équivalent NEXUS non trouvé) |
+| R3 | The remote view gains nothing | séquence | archive ci-dessus | [`IntegrationStatusDisclosureTest`](../../../morpheus-application/src/test/java/com/morpheus/application/context/IntegrationStatusDisclosureTest.java)`#noValueOfAProjectedStatusNamesAServerLocation` ; [`IntegrationStatusViewsTest`](../../../morpheus-api/src/test/java/com/morpheus/api/IntegrationStatusViewsTest.java)`#serverLaunchLocationsAreReportedAsConfiguredWithoutBeingNamed` ; vue locale : `MinosIntegrationRuntimeTest#anAbsentConfigurationIsReportedDisabledAndRegistersNoResolver` (côté NEXUS, `NexusIntegrationRuntimeTest#anAbsentConfigurationIsDisabledAndBuildsAnExplicitAbsence` ne lit pas `javaCommand`) |
 
 ## Sources
 

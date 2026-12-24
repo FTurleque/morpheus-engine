@@ -16,6 +16,7 @@ missing modules otherwise.
 
 #### Scenario: A module added to the POM and not to the pages
 
+- **GIVEN** a current page that names more than half of the modules the root POM declares
 - **WHEN** a module is declared in the root POM and a page that lists the reactor does not name it
 - **THEN** the build fails and names the page and the module
 
@@ -31,6 +32,7 @@ missing modules otherwise.
 
 #### Scenario: A module removed from the POM and left on a page
 
+- **GIVEN** a current page that names more than half of the modules the root POM declares
 - **WHEN** a page that lists the reactor names, in its list, a module the root POM no longer declares
 - **THEN** the build fails and names the page and the module
 

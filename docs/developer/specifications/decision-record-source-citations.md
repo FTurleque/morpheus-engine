@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/decision-record-source-citations/spec.md`](../../../openspec/specs/decision-record-source-citations/spec.md)
 · Relevé du 2026-12-23 sur `51c547a2`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -43,9 +44,16 @@ aujourd'hui ; corriger une citation ne change pas la décision de l'ADR.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Jugement d'une citation | activité (`flowchart`, adaptation UML) | Comment un span d'un ADR est-il jugé ? | Gates et preuves | R1, R2, R3 | ci-dessous |
+| Contrôle de la liste | activité (`flowchart`, adaptation UML) | Quand la liste des mentions elle-même est-elle refusée ? | Gates et preuves | R3 | ci-dessous |
+
+Non applicables : séquence (un test lit des fichiers) ; composants et paquets (une seule classe de test, aucune frontière de module) ; classes (aucun type du produit ne porte la règle) ; états (une citation est jugée à chaque build, sans mémoire) ; persistance (aucune table) ; cas d'utilisation, déploiement et contexte (aucun acteur hors de l'auteur d'un ADR).
+
 ### Comment un span d'un ADR est-il jugé ?
 
-Existant. Exigences R1, R2 et R3.
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `AdrSourceCitationTest` · Exigences R1, R2, R3.
 
 ```mermaid
 flowchart TD
@@ -59,8 +67,41 @@ flowchart TD
     C -->|non| M{Mention listée avec sa raison ?}
     F -->|non| M
     M -->|oui| A
-    M -->|non| R[Échec : ADR, ligne, citation]
+    M -->|non| R["Échec : ADR, ligne, citation"]
 ```
+
+Un nom de test est reconnu avant un chemin : `m27/UnTest` est jugé comme une classe, pas comme un dossier. Une citation
+non résolue n'est admise que par une entrée de `MENTIONS` écrite pour cet ADR, et le refus donne la ligne à corriger.
+
+### Quand la liste des mentions elle-même est-elle refusée ?
+
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `AdrSourceCitationTest` · Exigence R3.
+
+```mermaid
+flowchart TD
+    G["registre lu, citations relevées"]
+    P{"au moins un chemin<br/>et un test lus ?"}
+    E["chaque entrée de MENTIONS :<br/>ADR, citation, raison"]
+    R{"raison non vide ?"}
+    C{"l'ADR porte encore<br/>la citation ?"}
+    N{"la citation reste<br/>non résolue ?"}
+    X0["échec : le parcours n'a rien lu"]
+    X["échec : l'entrée est nommée"]
+    OK["entrée admise"]
+    G --> P
+    P -- "non" --> X0
+    P -- "oui" --> E --> R
+    R -- "non" --> X
+    R -- "oui" --> C
+    C -- "non" --> X
+    C -- "oui" --> N
+    N -- "non" --> X
+    N -- "oui" --> OK
+```
+
+La liste est exacte dans les deux sens : elle ne garde ni une entrée dont l'ADR a changé, ni une entrée dont la source
+existe de nouveau. Elle suit donc le registre et ne masque pas une citation périmée. Le contrôle du parcours vide et celui
+des entrées sont joués ensemble (`assertAll`) : un échec les rapporte tous.
 
 ## Écarts et questions ouvertes
 
@@ -74,14 +115,15 @@ flowchart TD
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Le registre de la révision courante est admis | organigramme | `resolve-every-source-an-accepted-decision-record-cites` | `AdrSourceCitationTest#everySourceARecordInForceCitesExistsOrIsAMentionWithItsReason` |
+| R1 | Le registre de la révision courante est admis | activité « Jugement d'une citation » | archive `2026-12-23-resolve-every-source-an-accepted-decision-record-cites` | `AdrSourceCitationTest#everySourceARecordInForceCitesExistsOrIsAMentionWithItsReason` |
 | R1 | Un fichier renommé sans l'ADR | idem | idem | `AdrSourceCitationTest#aPathThatNamesNothingIsRefusedWithItsRecordItsLineAndItsText`, `#theLineIsTheSameWhateverTheLineEndings` |
+| R1 | Un chemin de relevé daté n'est pas jugé | idem | idem | `AdrSourceCitationTest#aDatedRecordAFencedBlockAndASpanOfAnotherShapeAreNotJudged` |
 | R2 | Une classe de test supprimée | idem | idem | `AdrSourceCitationTest#aTestThatIsGoneOrDoesNotDeclareTheCitedMemberIsRefused` |
 | R2 | Une méthode de test renommée | idem | idem | idem |
-| R3 | Une entrée périmée | idem | idem | `AdrSourceCitationTest#aMentionIsAdmittedForItsOwnRecordAndRefusedWhenItIsStaleOrHasNoReason` |
+| R3 | Une entrée périmée | activité « Contrôle de la liste » | idem | `AdrSourceCitationTest#aMentionIsAdmittedForItsOwnRecordAndRefusedWhenItIsStaleOrHasNoReason` |
 | R3 | Une entrée sans raison | idem | idem | idem |
 
-Les formes non jugées sont tenues par `AdrSourceCitationTest#aDatedRecordAFencedBlockAndASpanOfAnotherShapeAreNotJudged`.
+Les autres formes non jugées (route, gabarit, motif, bloc clôturé) sont tenues par `AdrSourceCitationTest#aDatedRecordAFencedBlockAndASpanOfAnotherShapeAreNotJudged`.
 
 ## Sources
 

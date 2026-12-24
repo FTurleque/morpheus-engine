@@ -50,12 +50,14 @@ lost an index MUST return the same rows in the same order.
 
 #### Scenario: Uniqueness is still refused
 
+- **GIVEN** a migrated database, whose tables have lost their repeated indexes
 - **WHEN** a second row with the same primary key, or the same `(pack_id, version_number)`, is inserted in a table that
   lost a repeated index
 - **THEN** the insert is refused as before
 
 #### Scenario: A child row without its parent is still refused
 
+- **GIVEN** a migrated database on which foreign keys are enforced
 - **WHEN** a row is inserted in a table that lost a repeated index and its foreign key names no existing parent
 - **THEN** the insert is refused as before
 

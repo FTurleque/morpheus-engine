@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/logs-directory-truth/spec.md`](../../../openspec/specs/logs-directory-truth/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -39,9 +40,56 @@ soit pas annoncé.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | composants (flowchart) | Qui résout le répertoire annoncé, et qui y écrit ? | CLI et câblage, Socle applicatif, Ingestion et publication | R1 | [ci-dessous](#qui-résout-le-répertoire-annoncé-et-qui-y-écrit-) |
+| Activité | activité (flowchart) | Comment un événement arrive-t-il dans le fichier, et quand tourne-t-il ? | Socle applicatif | R1 | [ci-dessous](#comment-un-événement-arrive-t-il-dans-le-fichier-et-quand-tourne-t-il-) |
+| Séquence | séquence (sequenceDiagram) | Que se passe-t-il au lancement en mode `file` ? | CLI et câblage, Socle applicatif | R1 | [ci-dessous](#que-se-passe-t-il-au-lancement-en-mode-file-) |
+| États | états (stateDiagram-v2) | Quand le journal en mode `file` a-t-il une destination ? | CLI et câblage, Socle applicatif | R1 | [ci-dessous](#quand-le-journal-en-mode-file-a-t-il-une-destination-) |
+
+Non applicables : classes (les types du journal sont dessinés dans [`operational-log-mode.md`](operational-log-mode.md#quel-puits-chaque-mode-choisit-il-)) ;
+persistance (un fichier JSON-lines, aucune table) ; paquets (aucune frontière de module propre) ; cas d'utilisation (un
+seul acteur, un seul réglage) ; déploiement (un seul processus, un fichier local) ; contexte (aucun système externe).
+
+### Qui résout le répertoire annoncé, et qui y écrit ?
+
+Type : composants · Existant vérifié (`MorpheusMain`, `MorpheusPathsCli`, `CliLayout`, `OperationalRuntime`) · Exigence R1.
+
+```mermaid
+flowchart LR
+    subgraph CLI["CLI et câblage"]
+        M["MorpheusMain"]
+        PC["MorpheusPathsCli : commande paths"]
+        L["CliLayout.logsDirectory()"]
+    end
+    subgraph SOC["Socle applicatif : operability"]
+        RT["OperationalRuntime"]
+        D["DeferredOperationalEventSink"]
+        SK{{"port OperationalEventSink"}}
+        F["RotatingOperationalLogFile"]
+    end
+    subgraph ING["Ingestion et publication : files"]
+        H["LocalWritePermissionHardener"]
+    end
+    FS[("répertoire de logs<br/>morpheus-operational.jsonl")]
+    M -->|"résout"| L
+    PC -->|"imprime logs="| L
+    M -->|"writeLogFileIn"| RT
+    RT -->|"directTo"| D
+    D -. "réalise" .-> SK
+    F -. "réalise" .-> SK
+    D -->|"délègue emit"| F
+    F -->|"rend privé"| H
+    F -->|"ajoute, tourne"| FS
+```
+
+`MorpheusMain` et la commande `paths` lisent le même `CliLayout` : le répertoire imprimé et le répertoire écrit ont une
+seule source. Le socle applicatif ne connaît pas la disposition du processus ; il reçoit le chemin du lanceur.
+`RotatingOperationalLogFile` porte la borne et la rotation, `LocalWritePermissionHardener` les permissions.
+
 ### Comment un événement arrive-t-il dans le fichier, et quand tourne-t-il ?
 
-Existant vérifié (`RotatingOperationalLogFile.write`, `rotate`). Exigence : R1, scénarios « The file is bounded » et
+Type : activité · Existant vérifié (`RotatingOperationalLogFile.write`, `rotate`) · Exigence R1, scénarios « The file is bounded » et
 « The file is private ».
 
 ```mermaid
@@ -59,9 +107,12 @@ flowchart TD
     A -. "IOException" .-> F
 ```
 
+La taille est relue à chaque événement : la borne tient sans fichier gardé ouvert. La génération la plus ancienne
+disparaît avant le décalage des autres. Un échec d'écriture ne remonte pas à l'appelant, il est compté.
+
 ### Que se passe-t-il au lancement en mode `file` ?
 
-Existant vérifié (`MorpheusMain.main`, `refusedOperationalLogFile`). Exigence : R1, scénario « A directory that cannot be
+Type : séquence · Existant vérifié (`MorpheusMain.main`, `refusedOperationalLogFile`) · Exigence R1, scénario « A directory that cannot be
 written is refused by name ».
 
 ```mermaid
@@ -82,6 +133,32 @@ sequenceDiagram
     end
 ```
 
+Le refus vient avant l'exécution de la commande. Le code de sortie est celui de `CliExitCode.IO_ERROR`, et la ligne nomme
+le réglage à corriger.
+
+### Quand le journal en mode `file` a-t-il une destination ?
+
+Type : états · Existant vérifié (`DeferredOperationalEventSink.directTo`, `OperationalRuntime.writeLogFileIn`) · Exigence R1.
+
+```mermaid
+stateDiagram-v2
+    state "Sans destination" as Sans
+    state "Destination nommée" as Nommee
+    state "Lancement refusé" as Refuse
+    [*] --> Sans : mode file choisi
+    Sans --> Sans : événement émis, non conservé
+    Sans --> Nommee : writeLogFileIn, répertoire utilisable
+    Sans --> Refuse : OperationalLogFileException, sortie IO_ERROR
+    Nommee --> Nommee : écriture réussie, ou perdue et comptée
+    Nommee --> Nommee : seconde destination refusée, IllegalStateException
+    Refuse --> [*]
+    Nommee --> [*] : fin du processus
+```
+
+La destination se nomme une fois, avant toute commande, et ne change plus. Un répertoire inutilisable arrête le
+lancement : il n'y a pas de repli sur la sortie d'erreur. Une écriture perdue après l'ouverture avance le compteur
+`operational.log.write.failed` et laisse la destination en place.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` « The file is private » : le test des permissions
@@ -99,10 +176,10 @@ sequenceDiagram
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | The file mode writes where the layout says | séquence de lancement | archive `2026-10-16-leave-a-trace-when-a-failure-is-swallowed` | [`OperationalLogFileLaunchTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/OperationalLogFileLaunchTest.java)`#theDirectoryNamedIsTheOneThePathsCommandPrintsForTheSameArguments` ; `#aProcessAskedForAFileRunsAndLeavesItInTheLogsDirectory` |
+| R1 | The file mode writes where the layout says | composants, séquence de lancement | archive `2026-10-16-leave-a-trace-when-a-failure-is-swallowed` | [`OperationalLogFileLaunchTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/OperationalLogFileLaunchTest.java)`#theDirectoryNamedIsTheOneThePathsCommandPrintsForTheSameArguments` ; `#aProcessAskedForAFileRunsAndLeavesItInTheLogsDirectory` |
 | R1 | The file is bounded | organigramme de rotation | idem | [`RotatingOperationalLogFileTest`](../../../morpheus-application/src/test/java/com/morpheus/application/operability/RotatingOperationalLogFileTest.java)`#theEventThatWouldCrossTheBoundStartsANewFileAndOnlyTheKeptGenerationsRemain` ; `#anEventLargerThanTheBoundIsWrittenAloneRatherThanLost` |
 | R1 | The file is private | idem | idem | `RotatingOperationalLogFileTest#theDirectoryAndTheFilesArePrivateToTheAccount` (Linux et macOS seulement ; preuve manquante sous Windows) |
-| R1 | A directory that cannot be written is refused by name | séquence de lancement | idem | `RotatingOperationalLogFileTest#aDirectoryThatCannotBeOneIsRefusedByNameWithWhatToDo` ; `OperationalLogFileLaunchTest#aProcessWhoseLogsDirectoryCannotBeOneStopsWithOneNamedLineBeforeAnythingRuns` |
+| R1 | A directory that cannot be written is refused by name | séquence de lancement, états | idem | `RotatingOperationalLogFileTest#aDirectoryThatCannotBeOneIsRefusedByNameWithWhatToDo` ; `OperationalLogFileLaunchTest#aProcessWhoseLogsDirectoryCannotBeOneStopsWithOneNamedLineBeforeAnythingRuns` |
 
 
 ## Sources

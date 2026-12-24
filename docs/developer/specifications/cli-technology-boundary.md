@@ -3,6 +3,7 @@
 Spec de référence : `openspec/specs/cli-technology-boundary/spec.md`, issue du changement archivé
 `confine-the-technology-families-the-cli-uses` (delta : `openspec/changes/archive/2026-11-06-confine-the-technology-families-the-cli-uses/specs/cli-technology-boundary/spec.md`)
 · Relevé du 2026-11-06 sur `8c038add`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -75,8 +76,19 @@ raison dans le test.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Classes | classDiagram (UML) | Qui déclare les familles, et qui les juge ? | Gates et preuves | R1, R5 | [ci-dessous](#qui-déclare-les-familles-et-qui-les-juge-) |
+| Activité | flowchart (activité, adaptation UML) | Par quel régime une classe de la CLI passe-t-elle ? | Gates et preuves | R2, R3 | [ci-dessous](#par-quel-régime-une-classe-de-la-cli-passe-t-elle-) |
+| Composants | flowchart (composants, adaptation UML) | Quelles classes de la CLI atteignent une famille confinée ? | CLI et câblage | R3, R4 | [ci-dessous](#quelles-classes-de-la-cli-atteignent-une-famille-confinée-) |
+
+Non applicables : séquence (les règles se jugent au build) ; états (aucun cycle de vie) ; persistance (aucune table) ; paquets (la règle
+nomme des classes ; leurs paquets figurent dans les composants) ; cas d'utilisation, déploiement et contexte (aucun acteur ni
+système externe propre à la règle).
+
 ### Qui déclare les familles, et qui les juge ?
 
+Type : classDiagram (UML).
 Existant vérifié. Diagramme de classes UML des classes de test. Exigences : R1, R5.
 
 ```mermaid
@@ -111,6 +123,7 @@ classDiagram
 
 ### Par quel régime une classe de la CLI passe-t-elle ?
 
+Type : flowchart (activité, adaptation UML).
 Existant vérifié. Organigramme (pas UML). Exigences : R2, R3.
 
 ```mermaid
@@ -130,12 +143,61 @@ flowchart TD
     named -- non --> unnamed
 ```
 
+### Quelles classes de la CLI atteignent une famille confinée ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R3, R4.
+
+```mermaid
+flowchart LR
+    subgraph wiring["com.morpheus.cli"]
+        main["MorpheusMain"]
+        cli["MorpheusCli"]
+    end
+    subgraph launch["com.morpheus.cli.launch"]
+        remote["RemoteApiLaunchOptions"]
+    end
+    subgraph command["com.morpheus.cli.command"]
+        fetcher["UpdateManifestFetcher"]
+        workspace["ProjectWorkspace"]
+        others["toute autre commande"]
+    end
+    env["environnement du processus"]
+    streams["flux standard"]
+    files["accès fichier"]
+    net["réseau sortant"]
+    threads["fils d'exécution"]
+    main --> env
+    main --> streams
+    main --> files
+    cli --> env
+    cli --> files
+    remote --> files
+    workspace --> files
+    fetcher --> files
+    fetcher --> net
+    fetcher --> threads
+    others -. "refusé" .-> files
+```
+
+Les arêtes pleines sont `CliTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES`, exactes dans les deux sens. Le câblage
+lit l'environnement et tient les flux, puis remet des valeurs aux commandes. La seule commande qui ouvre une connexion ou
+démarre un fil lit le manifeste de mise à jour, derrière le port décrit par
+[`application-infrastructure-ports.md`](application-infrastructure-ports.md). L'arête refusée vaut pour chaque famille.
+
 ## Écarts et questions ouvertes
 
 - `[DÉCISION]` Les listes de la CLI sont des tables de faits : elles disent quelles classes atteignent chaque famille
   et ne promettent pas de rétrécir, sans ADR qui les nomme. Décidé par le mainteneur le 6 novembre 2026.
 - `morpheus-api` a son gate de familles, sur la même déclaration partagée :
   [`api-technology-boundary.md`](api-technology-boundary.md).
+- **« sans ADR qui les nomme » ne décrit plus le code (R5).** `ProductionClassListsArchitectureTest.KINDS` déclare la liste
+  `tableOfFactsUnder("ARCH-0165")`, et [ARCH-0165](../../architecture/adr/ARCH-0165-une-technologie-sortie-du-coeur-entre-dans-un-module-de-transport-qui-tient-sa-propre-table.md),
+  décision 3, la nomme par `CliTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES`. Les deux exigences de R5 restent tenues : la liste est une
+  table de faits et n'a aucune clé de cliquet.
+- **Raison inexacte dans le gate (R5).** Pour la famille « fils d'exécution », `CONFINED_FAMILIES` dit que
+  `UpdateManifestFetcher` borne la lecture « of a local manifest ». Le code n'ouvre un fil que dans
+  `readBodyWithDeadline`, appelée par `readHttps` : c'est le corps d'un manifeste `https:` qui est borné, et `readFile` lit
+  sans échéance. Aucun test ne compare une raison au code.
 
 ## Traçabilité
 
@@ -148,7 +210,7 @@ flowchart TD
 | R3 | Une seconde classe ouvre une connexion | organigramme | idem | `CliTechnologyBoundaryArchitectureTest#aConfinedFamilyIsReachedOnlyByTheClassesOfTheCliNamedForIt` (ArchUnit) |
 | R3 | Une commande démarre ses propres fils | organigramme | idem | idem, famille « threads » |
 | R3 | Une commande écrit sur la sortie standard du processus | organigramme | idem | idem, famille « standard streams » |
-| R4 | La lecture du manifeste quitte la CLI | — | idem | `CliTechnologyBoundaryArchitectureTest#everyClassNamedForAConfinedFamilyStillReachesIt` |
+| R4 | La lecture du manifeste quitte la CLI | composants | idem | `CliTechnologyBoundaryArchitectureTest#everyClassNamedForAConfinedFamilyStillReachesIt` |
 | R4 | La règle a quelque chose à juger | — | idem | `archRule.failOnEmptyShould`, prouvé par [`AnEmptyArchitectureRuleFailsTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AnEmptyArchitectureRuleFailsTest.java) |
 | R5 | Une liste de la CLI non déclarée | diagramme de classes | idem | [`ProductionClassListsArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProductionClassListsArchitectureTest.java)`#everyListOfProductionClassesIsADebtCounterOrATableOfFacts` |
 | R5 | Aucun cliquet de dette n'est créé | — | idem | `ProductionClassListsArchitectureTest#everyDebtCounterHoldsExactlyTheSizeItsRatchetAllows` (aucune clé pour une table de faits) |

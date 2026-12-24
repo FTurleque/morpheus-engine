@@ -56,11 +56,13 @@ requires, and its population MUST be derived by the build rather than listed by 
 
 #### Scenario: A version bump needs no edit
 
+- **GIVEN** a shipped component that is declared and has its texts
 - **WHEN** the version of an attributed component changes and its licence does not
 - **THEN** the packaging succeeds and the notices state the new version
 
 #### Scenario: A removed dependency leaves no stale entry
 
+- **GIVEN** a shipped component that is declared and has a text committed for it
 - **WHEN** a third-party dependency is removed from the distributed module
 - **THEN** the notices no longer list it, and a committed text that no shipped component uses is reported by the
   packaging
@@ -95,23 +97,27 @@ checksum beside it, an entry for it in a release manifest, and a provenance atte
 
 #### Scenario: The SBOM is among the published assets
 
+- **GIVEN** a tagged commit for version `X.Y.Z`
 - **WHEN** the release workflow publishes version `X.Y.Z`
 - **THEN** the release holds `morpheus-X.Y.Z-sbom.cdx.json` and `morpheus-X.Y.Z-sbom.cdx.json.sha256`, the checksum
   matches, and a release manifest lists the SBOM with its size and digest
 
 #### Scenario: The SBOM describes the tagged commit
 
+- **GIVEN** a published release `X.Y.Z` with its archives and its SBOM
 - **WHEN** the qualification reads the published SBOM
 - **THEN** its metadata names the product at version `X.Y.Z`, and every third-party component attributed in the archives
   is a component of the SBOM
 
 #### Scenario: The SBOM's provenance verifies publicly
 
+- **GIVEN** a published release whose SBOM and distributed artifacts were attested by the release workflow
 - **WHEN** `gh attestation verify` is run on the published SBOM
 - **THEN** it succeeds for the repository, as it does for the three distributed artifacts
 
 #### Scenario: A release without the SBOM does not publish
 
+- **GIVEN** a publish job whose list of expected assets names the SBOM and its checksum
 - **WHEN** the SBOM or its checksum is absent from the downloaded assets in the publish job
 - **THEN** the job fails with "Missing release asset" before `gh release create`
 
@@ -132,5 +138,6 @@ and `.ps1` accept MUST name the same assets, and the build MUST fail when they d
 
 #### Scenario: The qualification still refuses anything else
 
+- **GIVEN** a published release that carries every expected asset
 - **WHEN** a release carries an asset that is not in the list
 - **THEN** both qualification scripts fail with "release publishes unexpected assets"

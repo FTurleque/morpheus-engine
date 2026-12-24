@@ -39,6 +39,13 @@ than the longest such operation.
 
 #### Scenario: A slow peer at its maximum timeout
 
+- **GIVEN** a handler safety bound larger than the longest peer operation
 - **WHEN** a NEXUS or MINOS operation is called with the maximum configurable timeout and the peer answers each
   request just within that timeout
 - **THEN** the client receives the operation's result or bounded error and the MCP session stays open
+
+#### Scenario: The handler safety bound outlasts the longest peer operation
+
+- **WHEN** the longest MINOS or NEXUS operation at the maximum configurable timeout, its close included, is not shorter
+  than the handler safety bound
+- **THEN** the build fails and states both durations

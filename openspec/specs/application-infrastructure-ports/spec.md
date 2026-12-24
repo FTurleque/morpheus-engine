@@ -34,12 +34,18 @@ refused by the application before the port is called, with the refusal it gave b
 - **WHEN** `update-check` is given an `http:` manifest
 - **THEN** it is refused with the same named refusal as before, and the port is never called
 
+#### Scenario: An unsupported manifest scheme
+
+- **WHEN** `update-check` is given a manifest address whose scheme is neither `file:` nor `https:`, such as `ftp:`
+- **THEN** it is refused with a named refusal that states the schemes it accepts, and the port is never called
+
 ### Requirement: A move SHALL change nothing a caller observes
 
 The bounds, the refusals, the results and the outputs of a capability whose access moved MUST be those it had before.
 
 #### Scenario: A manifest larger than the bound
 
+- **GIVEN** a manifest address the application has accepted
 - **WHEN** the fetched manifest exceeds the size the application states
 - **THEN** the check fails with the same named failure as before the move
 

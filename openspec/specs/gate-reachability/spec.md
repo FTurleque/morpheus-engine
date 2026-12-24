@@ -36,6 +36,7 @@ be named in the executable text of a workflow of `.github/workflows/`. Comments 
 
 #### Scenario: A comment is not an invocation
 
+- **GIVEN** the M19 gate classes, which Surefire does not select
 - **WHEN** the only remaining mention of `validate-m19` in the workflows is inside a YAML comment
 - **THEN** the architecture suite still fails
 

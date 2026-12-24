@@ -3,6 +3,8 @@
 ## Purpose
 Define the bounds on every call the remote proxy makes to the local server.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/remote-proxy-upstream-bounds.md](../../../docs/developer/specifications/remote-proxy-upstream-bounds.md).
+
 ## Requirements
 
 ### Requirement: Every upstream call SHALL have a read timeout
@@ -12,11 +14,13 @@ hundred seconds for a WRITE or ADMIN route.
 
 #### Scenario: A write that never answers ends
 
+- **GIVEN** an admitted WRITE request that holds its request permit and its privileged permit
 - **WHEN** the upstream does not answer a WRITE request
 - **THEN** the facade answers within the writes' timeout and releases the request's permits
 
 #### Scenario: The privileged ceiling recovers
 
+- **GIVEN** a privileged ceiling reached by WRITE requests that the upstream never answers
 - **WHEN** as many WRITE requests as the privileged ceiling have timed out
 - **THEN** a new WRITE request is admitted
 
@@ -50,6 +54,7 @@ state that the operation may have completed.
 
 #### Scenario: The client is told to read before retrying
 
+- **GIVEN** a WRITE request sent upstream, which the local server may already have committed
 - **WHEN** a WRITE request times out
 - **THEN** the status is 504, the code is `UPSTREAM_WRITE_TIMEOUT` and the message says the state must be read before a
   retry

@@ -42,6 +42,7 @@ differ.
 
 #### Scenario: A cap qualified on the best platform
 
+- **GIVEN** kept summaries whose ratios differ from one platform to the other
 - **WHEN** a cap equals the highest ratio of its evidence instead of the lowest
 - **THEN** the build fails in the same way
 
@@ -75,6 +76,12 @@ or mixes populations MUST fail the build.
 
 - **WHEN** two kept summaries of the aggregate scale name different populations
 - **THEN** the build fails and names the difference
+
+#### Scenario: A platform measured only once
+
+- **GIVEN** kept evidence of a scale with one run of a platform and two of the other
+- **WHEN** the architecture suite reads the evidence
+- **THEN** the build fails, names the scale and the platform, and states how many runs a qualification needs
 
 ### Requirement: The developer guide SHALL distinguish a raise by decision from a requalification without stating a margin
 

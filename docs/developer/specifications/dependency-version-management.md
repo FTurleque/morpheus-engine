@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/dependency-version-management/spec.md`](../../../openspec/specs/dependency-version-management/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30` ; R4 relevé le 2026-11-06 sur `8c038add` ; R5 et R6 relevés le 2026-11-11 sur `d90592e4` ; R7 relevé le 2026-12-15 sur `6d062450`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -69,9 +70,17 @@ module l'emporte sans bruit sur celle du POM racine : le build la refuse.
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Composants | flowchart (composants, adaptation UML) | D'où vient la version qu'un module utilise ? | Gates et preuves | R1, R2 | [ci-dessous](#doù-vient-la-version-quun-module-utilise-) |
+| Activité | flowchart (activité, adaptation UML) | Quelle occurrence d'une page est comparée ? | Gates et preuves | R4, R5, R6 | [ci-dessous](#quelle-occurrence-dune-page-est-comparée-) |
+| Activité | flowchart (activité, adaptation UML) | Quel appel de plugin est refusé ? | Gates et preuves ; Distribution et CI | R7 | [ci-dessous](#quel-appel-de-plugin-est-refusé-) |
+
+Non applicables : séquence (gates statiques, remplacée par les deux vues d'activité) ; classes (aucun type de production) ; états (aucun cycle de vie) ; persistance (aucune table) ; paquets (la règle porte sur des versions, pas sur une arête entre modules, voir [`reactor-module-documentation`](reactor-module-documentation.md)) ; cas d'utilisation (aucune surface publique) ; déploiement (aucun processus) ; contexte (Maven Central et Dependabot ne sont pas interrogés par ces tests).
+
 ### D'où vient la version qu'un module utilise ?
 
-Existant. Exigences R1 et R2.
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1, R2.
 
 ```mermaid
 flowchart LR
@@ -83,9 +92,12 @@ flowchart LR
     M -. "version écrite dans le module" .-> X["Refus : noModulePomStatesAVersionTheRootPomShouldDecide<br/>(sauf parent et project.version)"]
 ```
 
+Un module nomme ce qu'il utilise, le POM racine dit à quelle version. Le trait pointillé est le seul chemin interdit : une
+version écrite dans le module l'emporterait sur celle du POM racine.
+
 ### Quelle occurrence d'une page est comparée ?
 
-Existant. Exigences R4, R5 et R6.
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`GovernanceSurfaceCoherenceTest`) · Exigences R4, R5, R6.
 
 ```mermaid
 flowchart TD
@@ -101,12 +113,45 @@ flowchart TD
     K -- oui --> C{valeur = POM ?}
     C -- non --> R[refus : page, propriété, deux valeurs]
     C -- oui --> OK[accord]
-    K -- non, page IA --> R2[refus : propriété inconnue]
-    K -- non, page docs/ --> I[ignorée]
+    K -- "non, page IA" --> R2[refus : propriété inconnue]
+    K -- "non, page docs/" --> I[ignorée]
 ```
+
+Les deux familles de pages lisent les mêmes quatre formes. Elles diffèrent sur la propriété que le POM ne déclare pas : refusée
+sur une page de gouvernance IA, ignorée sous `docs/`, où elle peut être la clé d'un autre artefact.
+
+### Quel appel de plugin est refusé ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`WorkflowMavenPluginVersionContractTest`) · Exigence R7.
+
+```mermaid
+flowchart TD
+    A["Fichiers .github/workflows/*.yml<br/>et scripts/ (.sh, .ps1)"] --> L{"Ligne uses: d'une action ?"}
+    L -- "oui" --> I["Ignorée"]
+    L -- "non" --> M{"Motif groupe:artefact:version:but,<br/>version facultative ?"}
+    M -- "non" --> I
+    M -- "oui" --> D{"Plugin déclaré avec une version<br/>dans le POM racine ?"}
+    D -- "non" --> X1["Refus : is not declared<br/>with a version in the root POM"]
+    D -- "oui" --> V{"Version écrite dans l'appel ?"}
+    V -- "non" --> OK["Admis : pluginManagement décide"]
+    V -- "oui" --> E{"Une des versions déclarées ?"}
+    E -- "oui" --> OK
+    E -- "non" --> X2["Refus : writes a version the root POM<br/>does not declare (POM : versions)"]
+    A -. "aucun appel trouvé" .-> X3["Échec : the rule would pass on nothing"]
+```
+
+Le POM est lu sans ses commentaires, propriétés résolues ; un `<plugin>` sans `<groupId>` est du groupe
+`org.apache.maven.plugins`, et la version d'une dépendance imbriquée n'est pas prise pour celle du plugin. Tous les refus sont
+rendus ensemble, chacun avec son fichier et son appel. Horodatages, références d'actions et URL ne ressemblent pas à un appel
+(`#theRuleIgnoresTimestampsActionReferencesAndUrls`).
 
 ## Écarts et questions ouvertes
 
+- **Preuve partielle (R7, résolution du scanner)** : la version que Maven résout pour l'appel `sonar` sans version est celle de
+  la propriété `sonar.maven.plugin.version` ; le test compare des textes, et la résolution réelle se lit dans le journal du job
+  `sonar` de `main`.
+- `[EXISTANT VÉRIFIÉ]` **R7, plusieurs déclarations** : quand le POM déclare un plugin à plusieurs endroits (`pluginManagement`,
+  profils), l'appel est admis s'il écrit **l'une** des versions trouvées ; le test n'exige pas qu'elles soient égales.
 - `[EXISTANT VÉRIFIÉ]` **`${project.version}` admis partout** : la spec réserve `${project.version}` à un module du même
   reactor ; le test l'accepte sur n'importe quel `<version>`, y compris celle d'une dépendance tierce. Le gate ne vérifie
   pas que la cible est un module frère.
@@ -134,11 +179,11 @@ flowchart TD
 | R2 | A module resolves the version the root POM manages | idem | idem | **Preuve manquante** |
 | R2 | The logging backend follows the logging API | idem | idem | **Preuve manquante** ; contexte : [`ProductReleaseContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m20/ProductReleaseContractTest.java)`#releaseScriptsEnforcePerUserInstallExactTagChecksumsAndVerifiedToolBootstrap` (POM de la CLI) |
 | R3 | The rule page and the POMs agree | — | idem | **Preuve manquante** (revue) ; la phrase est dans `.claude/rules/build.md` |
-| R4 | La version de JaCoCo restée en arrière | — | `compare-every-document-that-states-a-fact-to-its-source` | `GovernanceSurfaceCoherenceTest#everyVersionAGovernancePageWritesAsAPomPropertyEqualsThePom` (vu rouge sur `jacoco.version` avant correction) |
-| R4 | Un bump qui ne touche que le POM | — | idem | idem |
-| R4 | Les deux formes sont lues | — | idem | `GovernanceSurfaceCoherenceTest#bothShapesOfAVersionAreComparedAndAPropertyThePomDoesNotDeclareIsRefused` |
-| R4 | Une propriété que le POM ne déclare plus | — | idem | idem |
-| R4 | Le contrôle a trouvé des versions à comparer | — | idem | `GovernanceSurfaceCoherenceTest#aVersionScanThatReadsNothingFailsInsteadOfPassing` |
+| R4 | La version de JaCoCo restée en arrière | organigramme des occurrences | archive `2026-11-06-compare-every-document-that-states-a-fact-to-its-source` | `GovernanceSurfaceCoherenceTest#everyVersionAGovernancePageWritesAsAPomPropertyEqualsThePom` (vu rouge sur `jacoco.version` avant correction) |
+| R4 | Un bump qui ne touche que le POM | organigramme des occurrences | idem | idem |
+| R4 | Les deux formes sont lues | organigramme des occurrences | idem | `GovernanceSurfaceCoherenceTest#bothShapesOfAVersionAreComparedAndAPropertyThePomDoesNotDeclareIsRefused` |
+| R4 | Une propriété que le POM ne déclare plus | organigramme des occurrences | idem | idem |
+| R4 | Le contrôle a trouvé des versions à comparer | organigramme des occurrences | idem | `GovernanceSurfaceCoherenceTest#aVersionScanThatReadsNothingFailsInsteadOfPassing` |
 | R5 | Un bump qui ne touche que le POM | organigramme des occurrences | archive `2026-11-11-compare-every-living-developer-page-to-the-pom-properties` | `GovernanceSurfaceCoherenceTest#everyVersionALivingDocumentationPageWritesAsAPomPropertyEqualsThePom` (violation plantée dans `docs/developer/CODE_AUDIT.md`, vue rouge, retirée) ; `#onlyALivingTrackedPageOfDocsIsComparedAndOnlyOnAPropertyThePomDeclares` |
 | R5 | Un relevé daté n'est pas lu | idem | idem | `#onlyALivingTrackedPageOfDocsIsComparedAndOnlyOnAPropertyThePomDeclares` |
 | R5 | Une transcription dans un bloc de code clôturé | idem | idem | idem |
@@ -147,12 +192,11 @@ flowchart TD
 | R6 | La ligne de tableau d'origine du constat | idem | idem | `GovernanceSurfaceCoherenceTest#aTableRowAndAnEqualityOfCodeSpansAreReadWhileATableThatNamesThePropertyIsNot` (vu rouge avant les deux formes) |
 | R6 | L'égalité de deux spans de code | idem | idem | idem |
 | R6 | Un tableau qui nomme les propriétés sans valeur | idem | idem | idem |
-| R7 | Le scanner Sonar est visible du robot de mises à jour | — | `manage-every-maven-plugin-a-workflow-invokes-in-the-root-pom` | `WorkflowMavenPluginVersionContractTest#everyPluginAWorkflowOrAValidatorRunsHasItsVersionDecidedByTheRootPom` (rouge sur l'arbre précédent, nommant `ci.yml` et l'appel Sonar) ; `AuditHardeningWorkflowContractTest` (propriété et entrée gérée) |
-| R7 | Un plugin appelé hors du POM fait échouer le build | — | idem | `WorkflowMavenPluginVersionContractTest#theRuleRefusesAPluginTheRootPomDoesNotDeclareAndAVersionThatDiffers` |
-| R7 | Une version d'appel restée en arrière fait échouer le build | — | idem | idem (violation plantée : version de `dependency-check-maven` de `validate-d2.sh`) |
-| R7 | Un appel avec la version gérée est admis | — | idem | `WorkflowMavenPluginVersionContractTest#everyPluginAWorkflowOrAValidatorRunsHasItsVersionDecidedByTheRootPom` |
-| R7 | Le contrôle a trouvé des appels à juger | — | idem | idem (non-vacuité) |
-| R7 | Le scanner résolu est celui du POM | — | idem | **Preuve partielle** : `sonar:5.5.0.6356` résolu par `./mvnw` à l'appel sans version ; à constater dans le journal du premier job `sonar` de `main` |
+| R7 | Le scanner Sonar est visible du robot de mises à jour | organigramme des appels | archive `2026-12-15-manage-every-maven-plugin-a-workflow-invokes-in-the-root-pom` | `WorkflowMavenPluginVersionContractTest#everyPluginAWorkflowOrAValidatorRunsHasItsVersionDecidedByTheRootPom` (rouge sur l'arbre précédent, nommant `ci.yml` et l'appel Sonar) ; `AuditHardeningWorkflowContractTest` (propriété et entrée gérée) |
+| R7 | Un plugin appelé hors du POM fait échouer le build | organigramme des appels | idem | `WorkflowMavenPluginVersionContractTest#theRuleRefusesAPluginTheRootPomDoesNotDeclareAndAVersionThatDiffers` |
+| R7 | Une version d'appel restée en arrière fait échouer le build | organigramme des appels | idem | idem (violation plantée : version de `dependency-check-maven` de `validate-d2.sh`) |
+| R7 | Un appel avec la version gérée est admis | organigramme des appels | idem | `WorkflowMavenPluginVersionContractTest#everyPluginAWorkflowOrAValidatorRunsHasItsVersionDecidedByTheRootPom` |
+| R7 | Le contrôle a trouvé des appels à juger | organigramme des appels | idem | idem (non-vacuité) |
 
 ## Sources
 

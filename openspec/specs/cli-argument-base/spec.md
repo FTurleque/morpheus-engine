@@ -81,6 +81,16 @@ what it accepts.
 - **WHEN** a sub-command that declares a flag and a value option is called with both
 - **THEN** the flag reads as set and the value option reads as its value, without a parser of the sub-command's own
 
+#### Scenario: A value option without a value
+
+- **WHEN** a sub-command is called with a declared value option that ends the arguments
+- **THEN** the call is refused and the option is named
+
+#### Scenario: A blank value
+
+- **WHEN** a sub-command is called with a declared value option whose value is blank
+- **THEN** the call is refused and the option is named
+
 ### Requirement: The same malformed input SHALL be refused the same way by every sub-command
 
 For each kind of malformed option input, every sub-command MUST give the same refusal, unless the sub-command declares
@@ -88,6 +98,7 @@ a different treatment. A declared difference MUST be listed where the parser is 
 
 #### Scenario: A value that looks like an option
 
+- **GIVEN** two sub-commands that declare a value option and no different treatment of it
 - **WHEN** two sub-commands are given a value option followed by another option instead of a value
 - **THEN** both refuse with the same wording, naming the option
 

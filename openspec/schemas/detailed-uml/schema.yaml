@@ -27,6 +27,9 @@ artifacts:
         chemin exact existant sous `openspec/specs/`. Nomme une capacité pour un
         comportement durable du système, jamais pour le travail du changement.
         En kebab-case, sans nouveau niveau de dossier (le projet est à plat).
+      - **Type et parties touchées** : fonctionnel, architectural, documentaire
+        ou outillage, et les noms de la carte des parties de
+        `openspec/config.yaml`. Une proposition ne porte pas de diagramme.
       - **Périmètre et exclusions**, **Acteurs**, **Nature des informations**,
         **Impact** et **Questions ouvertes** : voir le modèle.
 
@@ -119,8 +122,12 @@ artifacts:
       `### Requirement:` à son dernier scénario), titre identique, puis édite.
       Un MODIFIED partiel perd du contenu à l'archivage. Ne découpe, ne
       raccourcis et ne traduis jamais un texte existant pour respecter une
-      limite. Pour ajouter un comportement sans changer l'existant, utilise
-      ADDED.
+      limite. Garde le nom de chaque scénario. Un cas, une voie ou un refus
+      ajouté à un comportement déjà décrit est un MODIFIED qui conserve le texte
+      d'origine. ADDED est réservé à un comportement qu'aucune exigence ne
+      décrit ni ne contredit (« un seul », « only », « liste exacte ») :
+      cherche ses termes dans `openspec/specs/` et dans les changements actifs
+      avant de l'écrire.
 
       Ne réécris pas une exigence pour la rendre conforme au code : un écart
       entre code, tests et spec se signale dans design.md (rubrique Écarts
@@ -136,14 +143,19 @@ artifacts:
       Rédige la conception en français. Elle explique COMMENT satisfaire les
       exigences des specs du changement, et le relie à l'architecture réelle.
 
-      design.md est toujours produit, à la mesure du changement :
-      - évolution fonctionnelle, transverse, de sécurité, de persistance, de
-        surface publique ou d'architecture : conception complète, en ne gardant
-        que les rubriques du modèle qui s'appliquent ;
-      - changement purement documentaire, d'outillage ou local à une classe :
-        conception allégée. Garde Contexte, Exigences couvertes, Décisions,
-        Stratégie de vérification, et remplace chaque rubrique sans objet par
-        une ligne « Sans objet : <raison> ».
+      design.md est toujours produit. Son profil, nommé en tête, fixe sa
+      profondeur :
+      - `complet` : tout changement d'un comportement exécutable ou d'une
+        frontière, gates, scripts, hooks et workflows compris. Chaque rubrique
+        applicable est remplie, et le tableau « Vues du changement » porte une
+        ligne par vue exigée par les règles `design` de `openspec/config.yaml`,
+        dessinée ou « Non applicable : <fait> » ;
+      - `court` : aucun comportement exécutable ni aucune frontière ne change
+        (prose, liens, archivage, refactorisation interne sous
+        `skip_specs: true`). Garde Contexte, Exigences couvertes, Décisions,
+        Stratégie de vérification, et supprime les squelettes de diagrammes.
+      Dans les deux profils, une rubrique sans objet devient une ligne
+      « Sans objet : <raison> ».
 
       Règles :
       - Ne répète ni la proposition ni les specs : renvoie à elles. Chaque
@@ -175,14 +187,23 @@ artifacts:
       Diagrammes Mermaid (GitHub les rend) : chacun répond à une question
       écrite juste au-dessus, utilise les noms réels, distingue l'existant de
       la cible, est suivi d'une explication et cite les exigences concernées.
-      Choisis selon la question : `classDiagram` (modèle, relations,
-      cardinalités), `sequenceDiagram` (interactions, avec `alt` pour les
-      erreurs), `stateDiagram-v2` (cycle de vie), `flowchart` (processus,
-      décisions ; ce n'est pas de l'UML), `erDiagram` (persistance ; modèle
-      entité-relation, pas de l'UML), vue de composants ou C4 (frontières).
-      N'appelle UML que les diagrammes UML. Découpe un diagramme illisible.
-      Aucun diagramme décoratif : un changement trivial peut n'en avoir aucun,
-      une capacité non triviale a au moins une vue comportementale.
+      Choisis selon la question :
+      - `classDiagram` (UML) : modèle, ports, relations, cardinalités ;
+      - `sequenceDiagram` (UML) : interactions, avec `alt` pour les refus ;
+      - `stateDiagram-v2` (UML) : cycle de vie, échecs et reprises compris ;
+      - `erDiagram` (entité-relation, pas de l'UML) : persistance ;
+      - `flowchart` à sous-graphes : composants, paquets, activité, cas
+        d'utilisation, déploiement ; écris l'adaptation dans la ligne « Type » ;
+      - `C4Context` (C4, pas de l'UML) : systèmes externes.
+      Pas de PlantUML : GitHub ne le rend pas. Les blocs du modèle sont des
+      squelettes : remplace chaque nom « Exemple… » par un nom réel, ou supprime
+      le bloc. Fais évoluer le diagramme durable existant au lieu d'en dessiner
+      un concurrent. Au-delà d'une quinzaine de nœuds ou de participants,
+      découpe par partie. Aucun diagramme décoratif : une vue qui répète une
+      liste ou une table s'écrit « Non applicable ». Mets entre guillemets un
+      libellé qui contient une parenthèse, une accolade, un crochet ou un
+      deux-points, et n'emploie pas de point-virgule dans un message de
+      séquence. La spec, elle, ne porte jamais de diagramme.
 
       Liens : relatifs depuis le changement, ou depuis la racine (`/docs/...`)
       pour un texte destiné à être recopié dans la documentation durable. Une
@@ -218,8 +239,9 @@ artifacts:
         livré. Un test à écrire est annoncé comme tel, jamais comme existant.
 
       Chaque groupe livre les tests et la documentation que son propre travail
-      exige, y compris la mise à jour des diagrammes et de la documentation
-      durable concernée (`docs/developer/specifications/`, `docs/architecture/arc42/`,
+      exige, y compris le report de chaque ligne dessinée de « Vues du
+      changement » à sa destination et la documentation durable concernée
+      (`docs/developer/specifications/`, `docs/architecture/arc42/`,
       pages développeur ou utilisateur). Ne repousse pas tests et documentation
       dans un dernier groupe. La synchronisation des specs ne met à jour ni
       design.md ni la documentation durable : prévois-le explicitement.

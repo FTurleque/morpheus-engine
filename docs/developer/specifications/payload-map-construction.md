@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/payload-map-construction/spec.md`](../../../openspec/specs/payload-map-construction/spec.md)
 · Relevé du 2026-11-03 sur `ef006fb7`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -11,8 +12,8 @@ construction mal formée, et ce qui refuse un second constructeur.
 - **Acteurs** : développeur d'un adaptateur HTTP ou MCP ; client qui lit une réponse publique.
 - **Inclus** : `PayloadMap` (`com.morpheus.application.foundation`), ses deux fabriques, ses refus, l'interdit d'un
   second constructeur.
-- **Exclus** : la forme des types partagés du domaine (`PublicPayloads`, capacité en cours
-  `public-payload-convergence`).
+- **Exclus** : la forme des types partagés du domaine (`PublicPayloads`, voir
+  [`public-payload-convergence`](public-payload-convergence.md)).
 
 ## Exigences
 
@@ -38,9 +39,18 @@ une copie non modifiable d'une `LinkedHashMap` ; elle ne suit pas le tableau d'o
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Activité | flowchart (activité, adaptation UML) | Dans quel ordre une construction est-elle vérifiée ? | Socle applicatif | R1, R2, R3 | [ci-dessous](#dans-quel-ordre-une-construction-est-elle-vérifiée-) |
+| Paquets | flowchart (paquets, adaptation UML) | Qui construit une carte, et de quoi dépend le constructeur ? | Socle applicatif, API HTTP locale et distante, Serveur MCP | R4, R5 | [ci-dessous](#qui-construit-une-carte-et-de-quoi-dépend-le-constructeur-) |
+
+Non applicables : composants (la vue des paquets montre les appelants) ; séquence (deux méthodes statiques, un seul appel : l'activité
+suffit) ; classes (une classe utilitaire sans état) ; états et persistance (rien n'est gardé) ; cas d'utilisation, déploiement et contexte (aucun acteur ni
+nœud nouveau).
+
 ### Dans quel ordre une construction est-elle vérifiée ?
 
-Existant vérifié (`PayloadMap`). Organigramme (pas UML).
+Type : activité (organigramme, adaptation UML) · Existant vérifié (`PayloadMap`) · Exigences R1, R2, R3.
 
 ```mermaid
 flowchart TD
@@ -59,7 +69,35 @@ flowchart TD
 ```
 
 Conséquence de l'ordre : dans `of`, une clé répétée dont la seconde valeur est absente est refusée pour la valeur
-absente, pas pour la répétition. Exigences : R1, R2, R3.
+absente, pas pour la répétition.
+
+### Qui construit une carte, et de quoi dépend le constructeur ?
+
+Type : paquets (organigramme, adaptation UML) · Existant vérifié · Exigences R4, R5.
+
+```mermaid
+flowchart LR
+    API["morpheus-api<br/>services et réponses"]
+    MCP["morpheus-mcp<br/>résultats et schémas d'outils"]
+    subgraph APP["morpheus-application"]
+        PP["payload.PublicPayloads"]
+        PM["foundation.PayloadMap"]
+    end
+    JDK["JDK seul"]
+    GATE["PayloadMapConstructionArchitectureTest"]
+    API --> PP
+    MCP --> PP
+    API --> PM
+    MCP --> PM
+    PP --> PM
+    PM --> JDK
+    GATE -.->|"refuse un second constructeur"| API
+    GATE -.->|"refuse un second constructeur"| MCP
+    GATE -.->|"refuse une dépendance MORPHEUS"| PM
+```
+
+Les deux adaptateurs partagent le même constructeur : une construction mal formée est refusée avec le même texte des deux
+côtés. Le contrôle vise tout le produit, pas seulement ces deux modules.
 
 ## Écarts et questions ouvertes
 
@@ -87,10 +125,11 @@ Abréviations : `T` = `PayloadMapTest`, `AR` = `PayloadMapConstructionArchitectu
 | R1 | A key given twice | organigramme | idem | `T#aKeyGivenTwiceIsRefusedWithTheKeyAndNeitherValueIsKept` |
 | R2 | An answer that carries an absent side | — | idem | **preuve manquante** de bout en bout ; partielle : `T#thePermissiveConstructionKeepsAnAbsentValueUnderItsKey` |
 | R2 | A value that must be present | organigramme | idem | `T#theStrictConstructionRefusesAnAbsentValueWithItsKey` |
-| R3 | Two runs of the product | organigramme | idem | `T#entriesIterateInTheOrderGiven`, `#theBuiltMapRefusesModification`, `#theBuiltMapDoesNotFollowTheArgumentArray` |
+| R3 | Two runs of the product | organigramme | idem | `T#entriesIterateInTheOrderGiven`, `#theBuiltMapDoesNotFollowTheArgumentArray` |
+| R3 | A built map is modified | organigramme | idem | `T#theBuiltMapRefusesModification` |
 | R4 | The adapter suites | — | idem | suites des adaptateurs et `McpToolTranscriptTest` ; pas de test dédié |
-| R5 | A pasted builder under a new name | — | idem | [`AR`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/PayloadMapConstructionArchitectureTest.java)`#noTypeOtherThanTheOwnerDeclaresAMethodThatTurnsAnArgumentArrayIntoAMap`, `#noMainSourceOtherThanTheOwnerDeclaresAMethodThatTurnsAnArgumentArrayIntoAMap`, `#theTextualTwinRecognisesARenamedCopyAndNoOtherSignature` |
-| R5 | The owner grows a dependency | — | idem | `AR#theOwnerOfThePayloadMapDependsOnNoOtherMorpheusPackage` (tout le paquet `foundation`) |
+| R5 | A pasted builder under a new name | paquets | idem | [`AR`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/PayloadMapConstructionArchitectureTest.java)`#noTypeOtherThanTheOwnerDeclaresAMethodThatTurnsAnArgumentArrayIntoAMap`, `#noMainSourceOtherThanTheOwnerDeclaresAMethodThatTurnsAnArgumentArrayIntoAMap`, `#theTextualTwinRecognisesARenamedCopyAndNoOtherSignature` |
+| R5 | The owner grows a dependency | paquets | idem | `AR#theOwnerOfThePayloadMapDependsOnNoOtherMorpheusPackage` (tout le paquet `foundation`) |
 
 ## Sources
 

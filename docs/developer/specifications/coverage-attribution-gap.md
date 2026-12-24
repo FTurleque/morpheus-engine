@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/coverage-attribution-gap/spec.md`](../../../openspec/specs/coverage-attribution-gap/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -32,8 +33,8 @@ La décision est [`docs/developer/QUALITY_BUDGETS.md`](../QUALITY_BUDGETS.md).
 | R5 | The total borrowed credit SHALL NOT exceed a recorded maximum that is only lowered | maximum lu dans la configuration des ratchets, jamais relevé pour passer | `[EXIGENCE]` |
 | R6 | The maximum SHALL be qualified on the highest measurement of both platforms | maximum au-dessus de la plus haute mesure des deux plateformes, marge dimensionnée sur la dispersion | `[EXIGENCE]` |
 | R7 | The borrowed credit SHALL NOT govern, or be governed by, either coverage scale | aucune lecture croisée de clés ni de preuve entre les trois portes | `[EXIGENCE]` |
-| R8 | The evidence of the qualified borrowed measurement SHALL be kept in the repository at the head of the coverage qualification | résumés du crédit sous `config/coverage-qualification/borrowed/`, lignes `borrowed` de `evidence.tsv`, même tête que les deux échelles, deux runs par plateforme | `[EXIGENCE]` : règle livrée, preuve réelle **non conservée** (Écart 7) |
-| R9 | The qualified borrowed measurement SHALL equal the highest measurement of the kept evidence | `QUALIFIED_BORROWED_LINES` et `QUALIFIED_BORROWED_BRANCHES` égalent le plus haut total conservé des deux plateformes | `[EXIGENCE]` : règle livrée, requalification **non faite** (Écart 7) |
+| R8 | The evidence of the qualified borrowed measurement SHALL be kept in the repository at the head of the coverage qualification | résumés du crédit sous `config/coverage-qualification/borrowed/`, lignes `borrowed` de `evidence.tsv`, même tête que les deux échelles, deux runs par plateforme | `[EXIGENCE]` |
+| R9 | The qualified borrowed measurement SHALL equal the highest measurement of the kept evidence | `QUALIFIED_BORROWED_LINES` et `QUALIFIED_BORROWED_BRANCHES` égalent le plus haut total conservé des deux plateformes | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -87,10 +88,18 @@ qualification. Aucun chiffre n'est repris ici. Un dépassement nomme les modules
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Verdict de la mesure | activité (`flowchart`, adaptation UML) | Comment la mesure arrive-t-elle à un verdict ? | Gates et preuves | R1, R3, R4, R5, R6 | ci-dessous |
+| Lectures permises | composants (`flowchart`, adaptation UML) | Qui peut lire quelle clé ou quelle preuve ? | Gates et preuves | R2, R7 | ci-dessous |
+| Preuve conservée | activité (`flowchart`, adaptation UML) | Quand la preuve conservée du crédit emprunté est-elle admise ? | Gates et preuves | R8, R9 | ci-dessous |
+
+Non applicables : séquence (le gate lit des fichiers, sans échange entre participants) ; classes (la mesure est un calcul interne au test) ; états (le maximum n'a pas d'états, il ne fait que baisser) ; persistance (aucune table) ; paquets (la frontière est une lecture de fichiers, montrée par « Lectures permises ») ; cas d'utilisation, déploiement et contexte (aucun acteur hors du build et de sa CI).
+
 ### Comment la mesure arrive-t-elle à un verdict ?
 
-Existant vérifié, ordre de `borrowedCreditIsMeasuredPerModuleAndStaysUnderItsMaximumWithEveryWhollyBorrowedClassNamed`.
-Organigramme. Exigences R1, R3, R4, R5, R6.
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, ordre de
+`borrowedCreditIsMeasuredPerModuleAndStaysUnderItsMaximumWithEveryWhollyBorrowedClassNamed` · Exigences R1, R3, R4, R5, R6.
 
 ```mermaid
 flowchart TD
@@ -115,10 +124,13 @@ flowchart TD
     T -- "oui" --> OK
 ```
 
+La fenêtre du maximum est jugée avant la mesure : un maximum mal qualifié échoue sans dépendre du run. La preuve est
+écrite avant les deux derniers contrôles, pour qu'un refus laisse le fichier qui permet de le lire.
+
 ### Qui peut lire quelle clé ou quelle preuve ?
 
-Existant vérifié, `CoverageScaleSeparationTest`. Organigramme. Exigence R7. Les flèches pointillées sont les lectures
-**interdites**.
+Type : composants (`flowchart`, adaptation UML) · Existant vérifié, lu dans `CoverageScaleSeparationTest` · Exigences R2, R7.
+Les flèches pointillées sont les lectures **interdites**.
 
 ```mermaid
 flowchart LR
@@ -145,6 +157,37 @@ flowchart LR
     AG -. "ne lit pas" .-> BE
 ```
 
+Chaque gate a ses clés et sa preuve. La première ligne de chaque preuve nomme sa portée : un validateur qui attend une
+échelle refuse la preuve du crédit emprunté, et réciproquement.
+
+### Quand la preuve conservée du crédit emprunté est-elle admise ?
+
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `CoverageQualificationVerifier#verifyBorrowed` · Exigences R8, R9.
+
+```mermaid
+flowchart TD
+    M["lignes borrowed de evidence.tsv"]
+    V{"au moins une ligne ?"}
+    P["Linux et Windows présents,<br/>au moins deux runs chacun"]
+    C["un seul commit,<br/>celui des deux échelles"]
+    F["chaque fichier existe, s'ouvre par<br/>coverageScope=borrowed-credit<br/>et porte ses totaux"]
+    U["une seule valeur de populationModules"]
+    Q["chaque constante QUALIFIED_BORROWED<br/>égale le plus haut total conservé"]
+    L{"liste de problèmes vide ?"}
+    X0["refus : le crédit ne repose sur rien"]
+    X["refus : tous les problèmes, chacun nommé"]
+    OK["preuve admise"]
+    M --> V
+    V -- "non" --> X0
+    V -- "oui" --> P --> C --> F --> U --> Q --> L
+    L -- "non" --> X
+    L -- "oui" --> OK
+```
+
+Seule l'absence de toute ligne `borrowed` arrête la vérification. Les autres contrôles s'enchaînent et cumulent leurs
+problèmes, si bien qu'un seul échec dit tout ce qui manque. La comparaison porte sur le total le plus **haut** : un
+maximum qualifié sur la plateforme la plus basse serait dépassé par l'autre.
+
 ## Écarts et questions ouvertes
 
 1. **« A module covered only by its own tests borrows nothing ».** `[EXISTANT VÉRIFIÉ]` Le cas est présent dans la
@@ -165,7 +208,6 @@ flowchart LR
 6. **« Reducing the credit moves no coverage threshold ».** Le scénario décrit un effet sur un changement (des tests
    ajoutés font baisser le crédit, les quatre ratchets et les deux plafonds restent). Aucun test ne compare avant et
    après ; la propriété tient parce que le gate ne lit ni n'écrit ces clés (R7). Preuve indirecte.
-
 7. **Preuve réelle du crédit emprunté conservée.** `[EXISTANT VÉRIFIÉ]` Les quatre résumés `m21-borrowed-coverage-summary.txt` de la
    tête qualifiée (deux runs par plateforme, un seul commit, `populationModules=16`) sont versionnés sous
    `config/coverage-qualification/borrowed/`. La requalification des trois grandeurs se fait à une seule tête ; le maximum du
@@ -173,30 +215,33 @@ flowchart LR
 
 ## Traçabilité
 
-Archive : `2026-10-30-shrink-the-coverage-a-module-borrows-from-its-neighbours`. Le fichier de test principal est
+Archives : `2026-10-30-shrink-the-coverage-a-module-borrows-from-its-neighbours` (R1 à R7) et
+`2026-12-15-keep-the-evidence-of-the-borrowed-credit` (R8, R9). Le fichier de test principal est
 [`BorrowedCoverageGateTest`](../../../morpheus-coverage-report/src/test/java/com/morpheus/coverage/BorrowedCoverageGateTest.java).
 
 | Exigence | Scénario | Conception ou diagramme | Preuve |
 |---|---|---|---|
-| R1 | Every module of the population has its row | organigramme 1 | `BorrowedCoverageGateTest#borrowedCreditIsMeasuredPerModuleAndStaysUnderItsMaximumWithEveryWhollyBorrowedClassNamed` (population dérivée, preuve écrite) ; contenu des lignes : Écart 2 |
+| R1 | Every module of the population has its row | activité « Verdict de la mesure » | `BorrowedCoverageGateTest#borrowedCreditIsMeasuredPerModuleAndStaysUnderItsMaximumWithEveryWhollyBorrowedClassNamed` (population dérivée, preuve écrite) ; contenu des lignes : Écart 2 |
 | R1 | A module covered only by its own tests borrows nothing | idem | `#theMeasurementRefusesTwoReportsThatDoNotDescribeTheSameCode` (module `tooling`) ; Écart 1 |
-| R2 | The evidence cannot be taken for a coverage proof | organigramme 2 | [`CoverageScaleSeparationTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/CoverageScaleSeparationTest.java)`#theScopeGuardRefusesPerModuleEvidenceAndAcceptsAggregateEvidence` (cas `coverageScope=borrowed-credit` refusé par les deux gardes) et `#eachGateStampsItsOwnScaleOnTheFirstLineOfItsEvidence` |
+| R2 | The evidence cannot be taken for a coverage proof | composants « Lectures permises » | [`CoverageScaleSeparationTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m21/CoverageScaleSeparationTest.java)`#theScopeGuardRefusesPerModuleEvidenceAndAcceptsAggregateEvidence` (cas `coverageScope=borrowed-credit` refusé par les deux gardes) et `#eachGateStampsItsOwnScaleOnTheFirstLineOfItsEvidence` |
 | R2 | The evidence is retrievable for both platforms | idem | `ci.yml`, pas « Upload M21 integrity evidence » ; **preuve manquante** dans la suite (Écart 3) |
-| R3 | A negative credit is refused, not clamped | organigramme 1 | `BorrowedCoverageGateTest#theMeasurementRefusesTwoReportsThatDoNotDescribeTheSameCode` (message `covers more than the aggregate`) |
+| R3 | A negative credit is refused, not clamped | activité « Verdict de la mesure » | `BorrowedCoverageGateTest#theMeasurementRefusesTwoReportsThatDoNotDescribeTheSameCode` (message `covers more than the aggregate`) |
 | R3 | A partial reactor is refused under the cause the coverage gates already name | idem | même méthode (`never built`, `built but emitted no report`, `absent from the aggregate report`, `stale`, `do not count the same lines`) |
-| R4 | A new class tested only through an adapter is refused | organigramme 1 | `#anUnlistedWhollyBorrowedClassAndAListedOneThatGainedATestAreBothRefused` ; liste réelle : `#borrowedCreditIsMeasuredPerModuleAndStaysUnderItsMaximumWithEveryWhollyBorrowedClassNamed` |
+| R3 | A stale report is refused | idem | `BorrowedCoverageGateTest#theMeasurementRefusesTwoReportsThatDoNotDescribeTheSameCode` (cause `stale`) |
+| R3 | Two reports that count different lines are refused | idem | même méthode (`do not count the same lines`) |
+| R4 | A new class tested only through an adapter is refused | activité « Verdict de la mesure » | `#anUnlistedWhollyBorrowedClassAndAListedOneThatGainedATestAreBothRefused` ; liste réelle : `#borrowedCreditIsMeasuredPerModuleAndStaysUnderItsMaximumWithEveryWhollyBorrowedClassNamed` |
 | R4 | A listed class that gained a test of its own must leave the list | idem | même méthode `#anUnlistedWhollyBorrowedClassAndAListedOneThatGainedATestAreBothRefused` ; `#theListIsSortedAndCarriesNoDuplicate` |
 | R5 | Credit that grows past the maximum fails the build | idem | `#creditOverTheMaximumIsRefusedWithTheModulesWhoseCreditGrew` (comptes mesuré et permis, modules nommés) ; clé manquante : `#aMissingMaximumKeyNamesItself` |
 | R6 | A maximum one platform cannot meet is refused | idem | `#aMaximumUnderTheQualifiedMeasurementOrRaisedPastItsMarginIsRefused` (message `needs a new measurement on both platforms`) |
-| R7 | The separation is enforced on the three gates | organigramme 2 | `CoverageScaleSeparationTest#theBorrowedCreditGateReadsNoCoverageKeyAndNeitherCoverageGateReadsIt` |
+| R7 | The separation is enforced on the three gates | composants « Lectures permises » | `CoverageScaleSeparationTest#theBorrowedCreditGateReadsNoCoverageKeyAndNeitherCoverageGateReadsIt` |
 | R7 | Reducing the credit moves no coverage threshold | idem | propriété indirecte (Écart 6) ; `CoverageScaleSeparationTest#theRatchetConfigurationDeclaresBothScalesAndNoSharedCoverageKey` |
-| R8 | The borrowed evidence outlives the workflow artifact | diagramme « Preuve conservée » | `CoverageQualificationEvidenceTest#aBorrowedQualificationAtTheHeadOfBothScalesAndOnItsHighestMeasurementIsAccepted` (jeu fabriqué) ; dépôt réel : `#theBorrowedCreditIsQualifiedOnKeptEvidenceAtTheHeadOfBothScales` |
+| R8 | The borrowed evidence outlives the workflow artifact | activité « Preuve conservée » | `CoverageQualificationEvidenceTest#aBorrowedQualificationAtTheHeadOfBothScalesAndOnItsHighestMeasurementIsAccepted` (jeu fabriqué) ; dépôt réel : `#theBorrowedCreditIsQualifiedOnKeptEvidenceAtTheHeadOfBothScales` |
 | R8 | Borrowed evidence at another head is refused | idem | `#borrowedEvidenceAtAnotherHeadThanTheScalesIsRefusedAndNamesBothHeads` |
 | R8 | A coverage summary filed as borrowed evidence is refused | idem | `#aCoverageSummaryKeptAsBorrowedEvidenceIsRefusedAndNamesTheFile` |
 | R8 | Incomplete borrowed evidence is refused | idem | `#borrowedEvidenceThatLacksATotalOrAPlatformOrIsAbsentIsRefused`, `#twoPopulationsOfTheBorrowedCreditAreRefused` |
 | R9 | A qualified measurement under the kept evidence | idem | `#aBorrowedMeasurementQualifiedUnderTheHighestKeptOneIsRefusedAndNamesBoth` |
 | R9 | A measurement qualified on the lowest platform | idem | `#aBorrowedMeasurementQualifiedOnTheLowestPlatformIsRefused` |
-| R9 | The requalified measurement passes | idem | **Preuve manquante** : requalification non faite, elle exige un commit poussé et ses runs (Écart 7) |
+| R9 | The requalified measurement passes | idem | `#theBorrowedCreditIsQualifiedOnKeptEvidenceAtTheHeadOfBothScales` (dépôt réel, tête lue dans `evidence.tsv`) ; fenêtre du maximum : `BorrowedCoverageGateTest#aMaximumUnderTheQualifiedMeasurementOrRaisedPastItsMarginIsRefused` |
 
 ## Sources
 
@@ -205,4 +250,5 @@ Archive : `2026-10-30-shrink-the-coverage-a-module-borrows-from-its-neighbours`.
 - Guide développeur : [`BUILD_AND_TEST.md`](../BUILD_AND_TEST.md) (remède : un test dans le module qui porte la ligne).
 - Pages liées : [`coverage-qualification-evidence.md`](coverage-qualification-evidence.md),
   [`gate-verdict-currency.md`](gate-verdict-currency.md).
-- Archive OpenSpec : `2026-10-30-shrink-the-coverage-a-module-borrows-from-its-neighbours`.
+- Archives OpenSpec : `2026-10-30-shrink-the-coverage-a-module-borrows-from-its-neighbours`,
+  `2026-12-15-keep-the-evidence-of-the-borrowed-credit`.

@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/architecture-rule-vacuity-guard/spec.md`](../../../openspec/specs/architecture-rule-vacuity-guard/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
+· Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
@@ -73,9 +74,16 @@ prouve sur un cas fabriqué qui contient une comparaison nue et un cas qui n'en 
 
 ## Diagrammes
 
+| Vue | Type réel | Question | Parties | Exigences | Emplacement |
+|---|---|---|---|---|---|
+| Entrées de la garde | composants (`flowchart`, adaptation UML) | Par où la garde peut-elle être éteinte, et qui la défend ? | Gates et preuves | R1, R2, R3 | ci-dessous |
+| Assertion d'ordre | activité (`flowchart`, adaptation UML) | Que fait `TextOrder.assertBefore` quand une ancre manque ? | Gates et preuves | R4 | ci-dessous |
+
+Non applicables : séquence (chaque contrôle tient dans une méthode de test) ; classes (`TextOrder` est une aide statique sans état) ; états (aucun cycle de vie) ; persistance (aucune table) ; paquets (tout vit dans `morpheus-architecture-tests`) ; cas d'utilisation, déploiement et contexte (aucun acteur ni processus hors du build).
+
 ### Par où la garde peut-elle être éteinte, et qui la défend ?
 
-Existant vérifié, lu dans `AnEmptyArchitectureRuleFailsTest`. Organigramme. Exigences R1, R2, R3.
+Type : composants (`flowchart`, adaptation UML) · Existant vérifié, lu dans `AnEmptyArchitectureRuleFailsTest` · Exigences R1, R2, R3.
 
 ```mermaid
 flowchart LR
@@ -98,6 +106,36 @@ flowchart LR
 Le test d'évaluation voit les deux entrées globales à l'exécution mais pas l'opt-out par règle ni un réglage qui ne vaudrait que
 pour une autre invocation : ce sont les deux balayages (R2, R3) qui les ferment.
 
+### Que fait `TextOrder.assertBefore` quand une ancre manque ?
+
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `TextOrder` et `AnEmptyArchitectureRuleFailsTest` · Exigence R4.
+
+```mermaid
+flowchart TD
+    C["assertion d'ordre d'une classe de la suite"]
+    H{"passe par TextOrder.assertBefore ?"}
+    A{"première ancre présente ?"}
+    B{"seconde ancre présente ?"}
+    O{"première avant seconde ?"}
+    X0["refus du balayage :<br/>classe et ligne de la comparaison nue"]
+    X1["échec : l'ancre absente et le fichier"]
+    X2["échec : ce que l'ordre garantit"]
+    OK["ordre tenu"]
+    C --> H
+    H -- "non" --> X0
+    H -- "oui" --> A
+    A -- "non" --> X1
+    A -- "oui" --> B
+    B -- "non" --> X1
+    B -- "oui" --> O
+    O -- "non" --> X2
+    O -- "oui" --> OK
+```
+
+La présence des deux ancres est jugée avant leur ordre : une ancre renommée échoue sous son nom au lieu de passer par la
+position `-1`. Le balayage `noOrderAssertionComparesAPositionOutsideTheHelper` ferme l'autre chemin, celui d'une
+comparaison de positions écrite sans l'aide.
+
 ## Écarts et questions ouvertes
 
 1. **Fichiers balayés plus larges que la spec.** `[EXISTANT VÉRIFIÉ]` R3 nomme « a configuration file of the architecture rule
@@ -118,12 +156,13 @@ pour une autre invocation : ce sont les deux balayages (R2, R3) qui les ferment.
 
 ## Traçabilité
 
-Archive : `2026-10-29-prove-that-an-empty-architecture-rule-fails`. Fichier de test :
+Archives : `2026-10-29-prove-that-an-empty-architecture-rule-fails` (R1 à R3) et
+`2026-12-15-refuse-an-order-assertion-whose-anchor-is-missing` (R4). Fichier de test :
 [`AnEmptyArchitectureRuleFailsTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AnEmptyArchitectureRuleFailsTest.java).
 
 | Exigence | Scénario | Conception ou diagramme | Preuve |
 |---|---|---|---|
-| R1 | The guard is active | organigramme | `#aRuleThatSelectsNoClassFailsForHavingCheckedNone` |
+| R1 | The guard is active | composants « Entrées de la garde » | `#aRuleThatSelectsNoClassFailsForHavingCheckedNone` |
 | R1 | The guard is disabled globally | idem | même méthode (message d'échec « a rule that selects nothing now passes ») ; entrée globale jouée : **preuve manquante** (Écart 5) |
 | R1 | The vacuous rule fails for another reason | idem | même méthode (vérifie que l'import n'est pas vide et que le message contient la vacuité) |
 | R2 | A rule is allowed to be empty | idem | `#noRuleOfTheSuiteOptsOutOfFailingWhenItSelectsNothing` (nomme `fichier:ligne`) |
@@ -131,11 +170,11 @@ Archive : `2026-10-29-prove-that-an-empty-architecture-rule-fails`. Fichier de t
 | R3 | A property file turns the guard off | idem | `#noCommittedSettingTurnsTheGuardOffForAnyInvocationOfTheGates` ; refus joué : `#theSettingScanRefusesOffAndAcceptsTrueAndOtherProperties` |
 | R3 | A validator passes the setting on its command line | idem | mêmes deux méthodes (Écart 2) |
 | R3 | A property file for another setting | idem | `#theSettingScanRefusesOffAndAcceptsTrueAndOtherProperties` (`cycles.maxNumberToDetect=50`, Écart 3) |
-| R4 | The role check of the remote server is renamed | `TextOrder` | `RemoteAccessJournalArchitectureTest#theOutcomeIsRecordedOnceInTheFinallyOfServeAndTheAcceptanceBeforeAnythingIsServed` (ancre `identity.role().allows(route.role())` retirée par plantage : l'échec la nomme, puis retour arrière) |
-| R4 | The build step disappears from the Sonar job | `TextOrder` | `AuditHardeningWorkflowContractTest` (ancre `clean verify` du job `sonar` retirée par plantage : l'échec la nomme, puis retour arrière) |
-| R4 | A step of the security workflow is renamed | `TextOrder` | `DependencyCheckWorkflowContractTest` (ancres `org.owasp:dependency-check-maven` et nom de l'étape de scan retirées par plantage : l'échec nomme chacune, puis retour arrière) |
-| R4 | Anchors present in the right order pass | `TextOrder` | `TextOrderTest#anchorsInTheRightOrderPass` ; chaque classe migrée verte sur les fichiers du dépôt |
-| R4 | A new bare comparison is refused | `TextOrder` | `AnEmptyArchitectureRuleFailsTest#noOrderAssertionComparesAPositionOutsideTheHelper` ; `TextOrderTest#aMissingLeftAnchorFailsByNamingItInsteadOfPassingOnMinusOne`, `#aMissingRightAnchorFailsByNamingIt`, `#aReversedOrderFailsWithTheMessageOfTheSite` |
+| R4 | The role check of the remote server is renamed | activité « Assertion d'ordre » | `RemoteAccessJournalArchitectureTest#theOutcomeIsRecordedOnceInTheFinallyOfServeAndTheAcceptanceBeforeAnythingIsServed` (ancre `identity.role().allows(route.role())` retirée par plantage : l'échec la nomme, puis retour arrière) |
+| R4 | The build step disappears from the Sonar job | activité « Assertion d'ordre » | `AuditHardeningWorkflowContractTest` (ancre `clean verify` du job `sonar` retirée par plantage : l'échec la nomme, puis retour arrière) |
+| R4 | A step of the security workflow is renamed | activité « Assertion d'ordre » | `DependencyCheckWorkflowContractTest` (ancres `org.owasp:dependency-check-maven` et nom de l'étape de scan retirées par plantage : l'échec nomme chacune, puis retour arrière) |
+| R4 | Anchors present in the right order pass | activité « Assertion d'ordre » | `TextOrderTest#anchorsInTheRightOrderPass` ; chaque classe migrée verte sur les fichiers du dépôt |
+| R4 | A new bare comparison is refused | activité « Assertion d'ordre » | `AnEmptyArchitectureRuleFailsTest#noOrderAssertionComparesAPositionOutsideTheHelper`, `#aBarePositionComparisonInAnAssertionIsSeenAndTheHelperCallIsNot` ; `TextOrderTest#aMissingLeftAnchorFailsByNamingItInsteadOfPassingOnMinusOne`, `#aMissingRightAnchorFailsByNamingIt`, `#aReversedOrderFailsWithTheMessageOfTheSite` |
 
 ## Sources
 
@@ -143,4 +182,5 @@ Archive : `2026-10-29-prove-that-an-empty-architecture-rule-fails`. Fichier de t
   `.claude/rules/build.md`.
 - Pages liées : [`enforcement-mechanism-accounting.md`](enforcement-mechanism-accounting.md),
   [`refusal-test-evidence.md`](refusal-test-evidence.md).
-- Archive OpenSpec : `2026-10-29-prove-that-an-empty-architecture-rule-fails`.
+- Archives OpenSpec : `2026-10-29-prove-that-an-empty-architecture-rule-fails`,
+  `2026-12-15-refuse-an-order-assertion-whose-anchor-is-missing`.

@@ -6,6 +6,8 @@ Définir la reprise des publications interrompues : quels snapshots elle lit, le
 compte rendu, et ce que chaque store livré fournit pour elle. Page durable :
 `docs/developer/specifications/interrupted-publication-recovery.md`.
 
+Documentation durable (vue consolidée, diagrammes, traçabilité) : [docs/developer/specifications/interrupted-publication-recovery.md](../../../docs/developer/specifications/interrupted-publication-recovery.md).
+
 ## Requirements
 
 ### Requirement: La reprise ne lit que les snapshots inachevés de chaque projet
