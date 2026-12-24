@@ -49,10 +49,11 @@ fichiers de `morpheus-store-sqlite`, et la liste d'arêtes se mesure sur l'arbre
   aucun avertissement
 - [x] 4.2 Compléter la matrice de traçabilité de la page durable (exigence → scénario → D1 à D3 → tâche → test) —
   vérification : chaque scénario a sa preuve
-- [ ] 4.3 Lancer `./mvnw test -pl morpheus-architecture-tests` après un `./mvnw clean verify` — vérification : vert,
+- [x] 4.3 Lancer `./mvnw test -pl morpheus-architecture-tests` après un `./mvnw clean verify` — vérification : vert,
   `architectureTestsMinimum` de `config/m21-quality-ratchets.properties` non dépassé à la baisse ; `archgate check`
   sur un arbre propre
-  (non coché : la vérification d'ensemble du réacteur est l'affaire de la phase suivante)
+  Preuve du 24/12/2026, `ec85633f` : `./mvnw clean verify` du réacteur entier vert, suite d'architecture comprise (4 118
+  exécutions déclarées, 1 882 générées, 1 273 d'architecture, 0 violation) ; `archgate check` sans violation.
 
 ## Workflow follow-up
 

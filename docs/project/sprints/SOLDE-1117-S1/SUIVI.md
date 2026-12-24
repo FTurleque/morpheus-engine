@@ -10,5 +10,5 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 | map-every-http-failure-to-its-status-through-one-table | 1 | 14/14 | Intégré localement |
 | decide-each-persistence-invariant-once-outside-the-stores | 2 | 23/23 | Intégré localement |
 | publish-a-project-through-the-provider-it-was-registered-with | 2 | 32/32 | Intégré localement |
-| bound-the-runtime-to-adapter-edges-of-the-sqlite-store | 2 | 9/10 | Prêt |
+| bound-the-runtime-to-adapter-edges-of-the-sqlite-store | 2 | 10/10 | Intégré localement |
 | split-the-longest-production-methods-along-their-refusals | 3 | 9/9 | Intégré localement |
