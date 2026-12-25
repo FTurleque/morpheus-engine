@@ -1,13 +1,13 @@
 # Audit MORPHEUS du 17 novembre 2026 — ordre de correction
 
-> **État au 23 décembre 2026** : les sprints 1 à 10 sont livrés et soldés (PR #670 à #690, puis l'acceptation des ADR le 22/12 et la PR #703 pour les reliquats des sprints 3, 7 et 8). Le **sprint 11** rassemble les six constats nés des revérifications ([`reverification-2026-12-19.md`](reverification-2026-12-19.md), [`reverification-2026-12-22.md`](reverification-2026-12-22.md)) ; au 23/12, trois sont fermés et trois Faibles restent ([`reverification-2026-12-23.md`](reverification-2026-12-23.md)). Le texte de cadrage ci-dessous, chemin critique compris, est celui du 17 novembre.
+> **État au 24 décembre 2026** : les sprints 1 à 10 sont livrés et soldés (PR #670 à #690, puis l'acceptation des ADR le 22/12 et la PR #703 pour les reliquats des sprints 3, 7 et 8). Le **sprint 11** rassemble les six constats nés des revérifications ([`reverification-2026-12-19.md`](reverification-2026-12-19.md), [`reverification-2026-12-22.md`](reverification-2026-12-22.md)) ; il est soldé par les PR #700 à #706 ([`reverification-2026-12-24.md`](reverification-2026-12-24.md)). **Les onze sprints sont soldés.** Le texte de cadrage ci-dessous, chemin critique compris, est celui du 17 novembre.
 
 Les 60 constats actionnables, en 11 sprints. Un sprint est un lot pour lequel un prompt d'implémentation unique a du sens.
 Le plan en trois temps de [`plan-action.md`](plan-action.md) classe par urgence ; ce document classe par **ordre d'exécution**, et c'est lui qui s'applique quand les deux divergent.
 
 ## Vue d'ensemble
 
-| Sprint | Titre | Constats | Élevée | Moyenne | Faible | Charge (j) | État au 23/12 |
+| Sprint | Titre | Constats | Élevée | Moyenne | Faible | Charge (j) | État au 24/12 |
 |---|---|---|---|---|---|---|---|
 | 1 | Les mesures disent vrai | 8 | 0 | 2 | 6 | 2,75 à 10 | soldé |
 | 2 | Signaler avant de corriger | 5 | 0 | 3 | 2 | 2,75 à 9 | soldé |
@@ -19,7 +19,7 @@ Le plan en trois temps de [`plan-action.md`](plan-action.md) classe par urgence 
 | 8 | Code mort et lecteurs OpenSpec | 4 | 0 | 2 | 2 | 3,25 à 10 | soldé |
 | 9 | Le socle des transports | 5 | 0 | 1 | 4 | 2,75 à 9 | soldé |
 | 10 | Chantiers de fond | 2 | 0 | 2 | 0 | 4 à 11 | soldé |
-| 11 | Reliquats de décembre | 6 | 1 | 2 | 3 | 2,25 à 8 | reste AUD-QUA-41, AUD-ARC-34, AUD-DEP-43 |
+| 11 | Reliquats de décembre | 6 | 1 | 2 | 3 | 2,25 à 8 | soldé |
 
 Charge totale : **33,5 à 109 jours**. C'est une enveloppe, pas une estimation : S compte 0,25 à 1 j, M 1 à 3 j, L 3 à 8 j,
 et elle ne couvre ni la revue, ni les allers-retours de CI, ni les arbitrages écrits (ADR) que demandent les sprints 3, 7 et 10.
@@ -57,7 +57,7 @@ Peu de constats en débloquent d'autres ; ceux-là sont à prendre en tête de l
 
 **Prérequis des sprints antérieurs.** aucun.
 
-| Constat | Sévérité | Effort | Statut au 23/12 | Titre |
+| Constat | Sévérité | Effort | Statut au 24/12 | Titre |
 |---|---|---|---|---|
 | AUD-QUA-32 | Moyenne | M | Fermé avec réserve | Le comptage déclaré/généré des ratchets de présence (ADR-0089) est recopié 18 fois dans les validateurs, à côté d'un répertoire scripts/lib qui existe |
 | AUD-TST-29 | Moyenne | S | Fermé avec réserve | Les validateurs parcourent tout l'arbre depuis la racine sans écarter .claude/worktrees/ : validate-d2 échoue au compte des POM et les comptes Surefire de m19 à m27 et de d2 lisent les copies de travail |
@@ -80,7 +80,7 @@ Peu de constats en débloquent d'autres ; ceux-là sont à prendre en tête de l
 
 **Prérequis des sprints antérieurs.** aucun.
 
-| Constat | Sévérité | Effort | Statut au 23/12 | Titre |
+| Constat | Sévérité | Effort | Statut au 24/12 | Titre |
 |---|---|---|---|---|
 | AUD-QUA-31 | Moyenne | S | Fermé avec réserve | Treize sous-commandes CLI rendent un défaut interne avec le code 4 (STATE_ERROR) quand le socle commun et `server` rendent 10 (INTERNAL_ERROR), sans le compter |
 | AUD-TST-31 | Moyenne | M | Fermé avec réserve | morpheus-store-sqlite a la couverture propre la plus basse des modules produit (81,15 % / 70,58 %) et porte 421 des 802 lignes de crédit emprunté |
@@ -100,9 +100,9 @@ Peu de constats en débloquent d'autres ; ceux-là sont à prendre en tête de l
 
 **Prérequis des sprints antérieurs.** aucun.
 
-| Constat | Sévérité | Effort | Statut au 23/12 | Titre |
+| Constat | Sévérité | Effort | Statut au 24/12 | Titre |
 |---|---|---|---|---|
-| AUD-QUA-29 | Élevée | S | Fermé avec réserve | Le lecteur de deltas OpenSpec ignore les blocs de code à l'intérieur d'une exigence, contrairement au lecteur de spécifications courantes : même texte, contenu différent |
+| AUD-QUA-29 | Élevée | S | Fermé | Le lecteur de deltas OpenSpec ignore les blocs de code à l'intérieur d'une exigence, contrairement au lecteur de spécifications courantes : même texte, contenu différent |
 | AUD-SEC-19 | Élevée | M | Fermé avec réserve | Le serveur HTTPS remote garde ouverte sans limite de temps ni de nombre une connexion non authentifiée bloquée au milieu de la poignée TLS ou des en-têtes |
 | AUD-SEC-20 | Élevée | S | Fermé | Neuf expressions régulières du provider OpenSpec ont un coût quadratique : une ligne de 80 000 caractères coûte 19 s, et une ligne piégée bloque une synchronisation et un worker de base sans réagir à l'interruption |
 | AUD-SEC-22 | Élevée | M | Fermé | L'API locale n'authentifie aucun appelant : tout autre compte de la machine peut enregistrer un répertoire arbitraire, le synchroniser et modifier la base de l'opérateur |
@@ -123,12 +123,12 @@ Peu de constats en débloquent d'autres ; ceux-là sont à prendre en tête de l
 
 **Prérequis des sprints antérieurs.** aucun.
 
-| Constat | Sévérité | Effort | Statut au 23/12 | Titre |
+| Constat | Sévérité | Effort | Statut au 24/12 | Titre |
 |---|---|---|---|---|
 | AUD-DEP-30 | Moyenne | M | Fermé avec réserve | Reactor est tenu sur reactor-core 3.7.19, version touchée par CVE-2026-47863 et CVE-2026-47857 (opérateurs non appelés par MORPHEUS), sur une ligne 3.7 qui ne reçoit plus de correctif open source |
-| AUD-DEP-31 | Moyenne | S | Fermé avec réserve | Aucun gate ne relie la version du SDK MCP à la ligne Reactor importée : un bump vers mcp 2.2.0 (bâti sur reactor-core 3.9.0-RC1) tournerait sans alerte sur reactor-core 3.7.19 |
+| AUD-DEP-31 | Moyenne | S | Fermé | Aucun gate ne relie la version du SDK MCP à la ligne Reactor importée : un bump vers mcp 2.2.0 (bâti sur reactor-core 3.9.0-RC1) tournerait sans alerte sur reactor-core 3.7.19 |
 | AUD-DEP-33 | Faible | S | Fermé | Les jobs de release exécutent Maven, jpackage et, sous Windows, toute la chaîne M28 avec id-token: write et attestations: write dans leur portée |
-| AUD-DEP-36 | Faible | S | Fermé avec réserve | sonar-maven-plugin 5.5.0.6356 est épinglé en ligne de commande, hors pluginManagement et hors de portée de Dependabot : quatre versions de retard (5.9.0.7382 publiée le 16/11/2026) |
+| AUD-DEP-36 | Faible | S | Fermé | sonar-maven-plugin 5.5.0.6356 est épinglé en ligne de commande, hors pluginManagement et hors de portée de Dependabot : quatre versions de retard (5.9.0.7382 publiée le 16/11/2026) |
 | AUD-DEP-37 | Faible | S | Fermé | classify-sonar-quality-gate.sh envoie SONAR_TOKEN à l'URL lue dans le premier report-task.txt trouvé sous le workspace, sans vérifier l'hôte |
 | AUD-DEP-38 | Faible | M | Fermé avec réserve | Aucune configuration Maven ne renforce l'intégrité des artefacts téléchargés : ni .mvn/maven.config, ni --strict-checksums, ni sommes de contrôle de confiance |
 
@@ -144,10 +144,10 @@ Peu de constats en débloquent d'autres ; ceux-là sont à prendre en tête de l
 
 **Prérequis des sprints antérieurs.** aucun.
 
-| Constat | Sévérité | Effort | Statut au 23/12 | Titre |
+| Constat | Sévérité | Effort | Statut au 24/12 | Titre |
 |---|---|---|---|---|
 | AUD-PRF-21 | Moyenne | M | Fermé avec réserve | L'état d'orchestration d'un changement recalcule 10 fois le rapport de complétude de tout le snapshot et recharge 20 fois son contenu métier |
-| AUD-PRF-22 | Moyenne | M | Fermé avec réserve | L'évaluation de gouvernance recalcule un rapport complet par règle, sans mémoïsation, jusqu'à 4 096 règles, et lit les overrides une requête par règle |
+| AUD-PRF-22 | Moyenne | M | Fermé | L'évaluation de gouvernance recalcule un rapport complet par règle, sans mémoïsation, jusqu'à 4 096 règles, et lit les overrides une requête par règle |
 | AUD-PRF-23 | Moyenne | M | Fermé | Le contrôle des requirements orphelins fait deux lectures complètes de liens (avec preuves) par requirement CURRENT pour tester une absence |
 | AUD-PRF-24 | Moyenne | S | Fermé | Chaque lecture de liens de traçabilité exécute une requête de preuves par lien et revérifie le snapshot à chaque appel |
 | AUD-PRF-26 | Faible | S | Fermé | N+1 résiduels à la lecture : historique et attributs par référence externe, candidats par conflit de composition |
@@ -164,7 +164,7 @@ Peu de constats en débloquent d'autres ; ceux-là sont à prendre en tête de l
 
 **Prérequis des sprints antérieurs.** aucun.
 
-| Constat | Sévérité | Effort | Statut au 23/12 | Titre |
+| Constat | Sévérité | Effort | Statut au 24/12 | Titre |
 |---|---|---|---|---|
 | AUD-PRF-25 | Moyenne | M | Fermé avec réserve | Les références inter-projets d'un portfolio sont chargées en entier puis paginées en mémoire, et chaque ajout relit toute la table du portfolio |
 | AUD-ARC-28 | Faible | S | Fermé avec réserve | Les deux paquets de morpheus-store-sqlite forment un cycle adapter <-> runtime qu'aucune règle anti-cycle ne couvre |
@@ -184,13 +184,13 @@ Peu de constats en débloquent d'autres ; ceux-là sont à prendre en tête de l
 
 **Prérequis des sprints antérieurs.** aucun.
 
-| Constat | Sévérité | Effort | Statut au 23/12 | Titre |
+| Constat | Sévérité | Effort | Statut au 24/12 | Titre |
 |---|---|---|---|---|
 | AUD-ARC-24 | Moyenne | S | Fermé | La vue en blocs arc42 dessine trois arêtes provider -> SDK qu'un test interdit et omet 13 arêtes compile entre adaptateurs |
 | AUD-ARC-26 | Moyenne | S | Fermé | ADR-0129 affirme que le launcher ne dépend pas du SDK provider, alors que morpheus-cli le compile et que le probe l'exige sur son classpath |
 | AUD-ARC-27 | Faible | S | Fermé | L'outil MCP de découverte des plugins est mort en production et porte seul l'arête POM morpheus-mcp -> morpheus-provider-sdk |
 | AUD-ARC-29 | Faible | S | Fermé | Le serveur MCP est le seul transport dont aucune règle n'interdit d'atteindre une intégration MINOS/NEXUS ou l'hôte de plugins |
-| AUD-ARC-30 | Faible | M | Fermé avec réserve | Le SDK publié aux auteurs de plugins mêle le SPI (3 types utilisés par un plugin) et l'hôte (6 types utilisés par les transports) dans un seul paquet public |
+| AUD-ARC-30 | Faible | M | Fermé | Le SDK publié aux auteurs de plugins mêle le SPI (3 types utilisés par un plugin) et l'hôte (6 types utilisés par les transports) dans un seul paquet public |
 | AUD-TRV-09 | Faible | S | Fermé | Le code de production du probe lit la propriété de test surefire.test.class.path avant java.class.path |
 
 ## Sprint 8 — Code mort et lecteurs OpenSpec
@@ -205,7 +205,7 @@ Peu de constats en débloquent d'autres ; ceux-là sont à prendre en tête de l
 
 **Prérequis des sprints antérieurs.** AUD-QUA-34 dépend de AUD-QUA-29 (sprint 3); AUD-QUA-34 dépend de AUD-SEC-20 (sprint 3).
 
-| Constat | Sévérité | Effort | Statut au 23/12 | Titre |
+| Constat | Sévérité | Effort | Statut au 24/12 | Titre |
 |---|---|---|---|---|
 | AUD-QUA-27 | Moyenne | M | Fermé avec réserve | Dix classes de morpheus-application (1 212 lignes) ne sont référencées par aucune source de production, dont LocalSourceWatcher que la documentation présente comme appliqué |
 | AUD-QUA-28 | Moyenne | M | Fermé avec réserve | 21 méthodes publiques et 8 fabriques de records n'ont d'appelant que dans les tests, trou de la règle qui compte les tests comme références |
@@ -224,7 +224,7 @@ Peu de constats en débloquent d'autres ; ceux-là sont à prendre en tête de l
 
 **Prérequis des sprints antérieurs.** aucun.
 
-| Constat | Sévérité | Effort | Statut au 23/12 | Titre |
+| Constat | Sévérité | Effort | Statut au 24/12 | Titre |
 |---|---|---|---|---|
 | AUD-QUA-30 | Moyenne | S | Fermé avec réserve | La table « échec → statut HTTP » est recopiée dans cinq gestionnaires, déjà divergents, et ses branches 409 et 500 ne sont exercées dans aucun des quatre routeurs |
 | AUD-ARC-31 | Faible | S | Fermé | L'aide de la CLI est répartie entre MorpheusCli et 113 appels println de MorpheusMain, hors des classes de capacité |
@@ -244,10 +244,10 @@ Peu de constats en débloquent d'autres ; ceux-là sont à prendre en tête de l
 
 **Prérequis des sprints antérieurs.** aucun.
 
-| Constat | Sévérité | Effort | Statut au 23/12 | Titre |
+| Constat | Sévérité | Effort | Statut au 24/12 | Titre |
 |---|---|---|---|---|
 | AUD-ARC-25 | Moyenne | M | Fermé avec réserve | La publication d'un projet est câblée sur OpenSpec en dur dans 5 classes de transport, et un projet ne porte aucun provider |
-| AUD-QUA-33 | Moyenne | L | Fermé avec réserve | Les invariants de persistance sont écrits deux fois, dans store-memory et store-sqlite : 66 messages d'erreur métier identiques |
+| AUD-QUA-33 | Moyenne | L | Fermé | Les invariants de persistance sont écrits deux fois, dans store-memory et store-sqlite : 66 messages d'erreur métier identiques |
 
 ## Sprint 11 — Reliquats de décembre
 
@@ -261,24 +261,24 @@ Peu de constats en débloquent d'autres ; ceux-là sont à prendre en tête de l
 
 **Prérequis des sprints antérieurs.** aucun.
 
-| Constat | Sévérité | Effort | Statut au 23/12 | Titre |
+| Constat | Sévérité | Effort | Statut au 24/12 | Titre |
 |---|---|---|---|---|
 | AUD-SEC-26 | Élevée | S | Fermé | Le fichier de capacité de l'API locale est créé lisible avant d'être durci : un autre compte qui l'ouvre dans cette fenêtre lit ensuite le jeton par son descripteur |
-| AUD-ARC-33 | Moyenne | M | Fermé avec réserve | Quatre ADR acceptées décrivent un état disparu : trois nomment des classes supprimées et citent des tests qui n'existent plus, une quatrième une racine de composition retirée |
+| AUD-ARC-33 | Moyenne | M | Fermé | Quatre ADR acceptées décrivent un état disparu : trois nomment des classes supprimées et citent des tests qui n'existent plus, une quatrième une racine de composition retirée |
 | AUD-DEP-42 | Moyenne | S | Fermé | Jackson 3.3.0 est visé par trois avis publiés le 15/12/2026 (CVE-2026-142546, CVE-2026-142547, CVE-2026-150521) corrigés en 3.3.1, et quatre outils du build ont une GA plus récente |
-| AUD-ARC-34 | Faible | S | Ouvert | La porte des types publics sans appelant exempte tout le module SDK, hôte de plugins compris, que l'ADR qui le sépare déclare « jugé comme tout code du produit » |
-| AUD-DEP-43 | Faible | S | Ouvert | La suppression de CVE-2026-119586 survit au passage à SQLite 3.55, hors de la plage que vise l'avis, et base="true" empêche le scan de le signaler |
-| AUD-QUA-41 | Faible | S | Ouvert | Un « ### Requirement: » écrit en exemple dans un bloc de code hors d'une section de delta rend la lecture des deltas PARTIAL |
+| AUD-ARC-34 | Faible | S | Fermé | La porte des types publics sans appelant exempte tout le module SDK, hôte de plugins compris, que l'ADR qui le sépare déclare « jugé comme tout code du produit » |
+| AUD-DEP-43 | Faible | S | Fermé | La suppression de CVE-2026-119586 survit au passage à SQLite 3.55, hors de la plage que vise l'avis, et base="true" empêche le scan de le signaler |
+| AUD-QUA-41 | Faible | S | Fermé | Un « ### Requirement: » écrit en exemple dans un bloc de code hors d'une section de delta rend la lecture des deltas PARTIAL |
 
 ## Constats Info, hors sprint
 
 Ils documentent ce qui tient et ne demandent aucune action. Ceux qui bornent un risque sont à **ne pas corriger** par erreur :
 
-- **AUD-ARC-32** (tient au 23/12) — Info : les racines de composition, les cycles nommés et l'isolement du transport MCP tiennent exactement ce qu'annoncent ADR-0162 et ADR-0165
-- **AUD-DEP-39** (ne tient plus au 23/12) — Info : hors Reactor et du scanner Sonar, toutes les dépendances et tous les outils de build vérifiés sont à la dernière version GA publiée au 17/11/2026
-- **AUD-DEP-40** (tient au 23/12) — Info : les 3 suppressions Dependency-Check tiennent : bornées à un purl ou à un fichier, justifiées, et CVE-2026-119586 vise bien le shell sqlite3 que MORPHEUS ne livre pas
-- **AUD-DEP-41** (tient au 23/12) — Info : la release Windows 1.2.2 sortirait non signée Authenticode ; release.yml ne passe aucun -SigningState et la déclaration de signature est vide
-- **AUD-PRF-31** (tient au 23/12) — Info : lecture du contenu métier en 16 requêtes, écriture de traçabilité à coût constant, journaux paginés par index et scan d'inventaire borné tiennent — à ne pas « corriger »
-- **AUD-QUA-40** (tient au 23/12) — Info : ce qui tient — aucun marqueur de dette, aucun catch silencieux non expliqué, HashMap/HashSet cantonnés aux index et aux contrôles d'unicité, aucun UNKNOWN converti
-- **AUD-SEC-25** (tient au 23/12) — Info : la façade remote ne laisse aucune contrebande de paramètres ni de chemin vers le saut interne, et l'authentification reste à temps constant
-- **AUD-TST-36** (tient au 23/12) — Info : ce qui tient — aucun @Disabled, skips d'hypothèse refusés au build, aucun port fixe lié, aucune date future proche, ratchets et plafonds égaux à leurs preuves
+- **AUD-ARC-32** (tient au 24/12) — Info : les racines de composition, les cycles nommés et l'isolement du transport MCP tiennent exactement ce qu'annoncent ADR-0162 et ADR-0165
+- **AUD-DEP-39** (tient au 24/12) — Info : hors Reactor et du scanner Sonar, toutes les dépendances et tous les outils de build vérifiés sont à la dernière version GA publiée au 17/11/2026
+- **AUD-DEP-40** (tient au 24/12) — Info : les 3 suppressions Dependency-Check tiennent : bornées à un purl ou à un fichier, justifiées, et CVE-2026-119586 vise bien le shell sqlite3 que MORPHEUS ne livre pas
+- **AUD-DEP-41** (tient au 24/12) — Info : la release Windows 1.2.2 sortirait non signée Authenticode ; release.yml ne passe aucun -SigningState et la déclaration de signature est vide
+- **AUD-PRF-31** (tient au 24/12) — Info : lecture du contenu métier en 16 requêtes, écriture de traçabilité à coût constant, journaux paginés par index et scan d'inventaire borné tiennent — à ne pas « corriger »
+- **AUD-QUA-40** (tient au 24/12) — Info : ce qui tient — aucun marqueur de dette, aucun catch silencieux non expliqué, HashMap/HashSet cantonnés aux index et aux contrôles d'unicité, aucun UNKNOWN converti
+- **AUD-SEC-25** (tient au 24/12) — Info : la façade remote ne laisse aucune contrebande de paramètres ni de chemin vers le saut interne, et l'authentification reste à temps constant
+- **AUD-TST-36** (tient au 24/12) — Info : ce qui tient — aucun @Disabled, skips d'hypothèse refusés au build, aucun port fixe lié, aucune date future proche, ratchets et plafonds égaux à leurs preuves

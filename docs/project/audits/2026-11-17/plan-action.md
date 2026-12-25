@@ -1,8 +1,8 @@
 # Audit MORPHEUS du 17 novembre 2026 — plan d'action
 
-> **État au 23 décembre 2026.** Les trois temps de ce plan sont livrés et soldés. Restent trois constats Faibles du sprint 11
-> de [`sprints.md`](sprints.md) (AUD-QUA-41, AUD-ARC-34, AUD-DEP-43), chacun de taille S. Voir
-> [`reverification-2026-12-23.md`](reverification-2026-12-23.md).
+> **État au 24 décembre 2026.** Les trois temps de ce plan et le sprint 11 sont livrés et soldés. Ce qui reste, ce sont
+> les 21 réserves écrites sur des constats fermés ; [`reverification-2026-12-24.md`](reverification-2026-12-24.md) les range
+> par nature.
 
 Classement **par urgence**, en trois temps. Il vit à côté de l'ordre d'exécution de [`sprints.md`](sprints.md) et ne le remplace pas :
 quand les deux divergent, **c'est l'ordre des sprints qui s'applique**, parce qu'une action urgente dont le prérequis n'est pas livré ne peut pas être vérifiée.

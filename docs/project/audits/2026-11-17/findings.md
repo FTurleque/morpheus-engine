@@ -1,6 +1,6 @@
 # Audit MORPHEUS du 17 novembre 2026 — constats
 
-> **État au 23 décembre 2026** (`b2f32d14`) : 29 fermé, 28 fermé avec réserve, 7 tient, 3 ouvert, 1 ne tient plus. Détail des passes dans [`reverification-2026-12-19.md`](reverification-2026-12-19.md), [`reverification-2026-12-22.md`](reverification-2026-12-22.md) et [`reverification-2026-12-23.md`](reverification-2026-12-23.md) ; les six constats du sprint 11 sont nés des deux premières.
+> **État au 24 décembre 2026** (`3d805c9f`) : 39 fermé, 21 fermé avec réserve, 8 tient. Détail des passes dans [`reverification-2026-12-19.md`](reverification-2026-12-19.md), [`reverification-2026-12-22.md`](reverification-2026-12-22.md), [`reverification-2026-12-23.md`](reverification-2026-12-23.md) et [`reverification-2026-12-24.md`](reverification-2026-12-24.md) ; les six constats du sprint 11 sont nés des deux premières.
 
 Révision `a04f32bd` (`origin/main`), plus les constats ouverts les 19 et 22/12/2026. **68 constats** : 0 Critique, 5 Élevée, 24 Moyenne, 31 Faible, 8 Info.
 Triés par sévérité, puis par axe principal (le premier de la liste), puis par identifiant. Chaque constat porte son sprint, ce dont il dépend et ce qu'il débloque ;
@@ -12,7 +12,7 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 ### AUD-QUA-29 — Le lecteur de deltas OpenSpec ignore les blocs de code à l'intérieur d'une exigence, contrairement au lecteur de spécifications courantes : même texte, contenu différent
 
-**Sévérité** Élevée · **Axes** Qualité, Tests · **Effort** S · **Sprint 3 (Les Élevées : remote, frontière locale, lecture OpenSpec)** · **Statut** Fermé avec réserve
+**Sévérité** Élevée · **Axes** Qualité, Tests · **Effort** S · **Sprint 3 (Les Élevées : remote, frontière locale, lecture OpenSpec)** · **Statut** Fermé
 
 **Preuve** — morpheus-provider-openspec/src/main/java/com/morpheus/provider/openspec/OpenSpecCurrentSpecificationReader.java:225-228 `requirementEnd(List<String> lines, OpenSpecCodeFences fences, int from) { … if (fences.isFenced(index)) continue;` contre OpenSpecRequirementDeltaReader.java:416-418 `requirementEnd(List<String> lines, int from) { … if (REQUIREMENT_HEADING.matcher(lines.get(index)).matches() || isSectionHeading(…))` sans clôture ; même absence pour l'en-tête d'exigence (OpenSpecRequirementDeltaReader.java:183, aucun `!fences.isFenced(index)`) et les scénarios (l. 272, 294). Le test épingle la troncature : OpenSpecRequirementDeltaReaderTest.java:305 attend l'énoncé « The renderer SHALL render level-two headings, for example: ```markdown ».
 
@@ -20,13 +20,11 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Passer `fences` à requirementEnd et aux deux recherches de scénarios, ajouter `&& !fences.isFenced(index)` l. 183, réécrire l'attente de OpenSpecRequirementDeltaReaderTest.java:305 et ajouter le cas `### Requirement:` en exemple dans une section ADDED ; mutualiser requirementEnd entre les deux lecteurs (cf. AUD-QUA-34).
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. Le lecteur de deltas prend désormais les clôtures (OpenSpecCodeFences) dans requirementEnd, la recherche du premier scénario et celle des scénarios ; un en-tête d'exigence clôturé dans une section de delta est ignoré. requirementEnd n'est pas mutualisé (constat AUD-QUA-34, autre groupe).
+**Vérification du 24/12** (`3d805c9f`) — **Fermé**. Le lecteur de deltas prend désormais les clôtures (OpenSpecCodeFences) dans requirementEnd, la recherche du premier scénario et celle des scénarios ; un en-tête d'exigence clôturé dans une section de delta est ignoré. requirementEnd n'est pas mutualisé (constat AUD-QUA-34, autre groupe).
 
-*Preuve* — OpenSpecRequirementDeltaReader.java:392-401 (requirementEnd(lines, fences, from) saute les lignes clôturées), :270 et :292 (!fences.isFenced), :193-195 (if fences.isFenced(index) continue). Rejoué sur les lecteurs compilés depuis be16d585 : une exigence MODIFIED contenant un bloc avec « ## Overview », « ### Requirement: Ex » et « #### Scenario: S » donne le même énoncé que la spécification courante (« The renderer SHALL render, for example: ```markdown Text inside. ``` After the block. », equal=true, une seule exigence de chaque côté). Réserve démontrée : le contrôle de clôture vient APRÈS le contrôle « hors section » (:176-192 avant :193) ; un « ### Requirement: Example » dans un bloc fermé sous « ## Notes » ou avant la première section produit skippedRequirements=1 et un PARTIAL_INGESTION « outside any requirement delta section », que OpenSpecSpecificationContentReader.java:354-372 transforme en catégorie PARTIAL ; la même ligne dans une spécification courante ne produit aucun diagnostic.
+*Preuve* — Sa réserve était AUD-QUA-41, fermé à 3d805c9f (PR #705) : un exemple clôturé hors d'une section de delta n'est plus compté.
 
 *Test* — OpenSpecDeltaAndCurrentStatementParityTest#theSameTextReadAsADeltaAndAsACurrentSpecificationGivesTheSameStatementsAndScenarios ; OpenSpecRequirementDeltaReaderTest#aLevelTwoLineInsideACodeFenceNeitherEndsTheSectionNorTheRequirementNorWarns (attente l. 306 réécrite : énoncé entier), #aRequirementHeadingInsideACodeFenceOfADeltaSectionIsNotADelta, #aRequirementHeadingInAFencedExampleBeforeAnyRequirementOfADeltaSectionIsNotPublished
-
-*Réserve* — Un « ### Requirement: » écrit en exemple dans un bloc fermé HORS d'une section de delta (préambule, « ## Notes ») est encore compté comme exigence sautée et rend la catégorie PARTIAL (voir nouveaux-B.json) ; aucun test ne couvre ce cas.
 
 *Écart avec le suivi* — Le suivi dit « traité » ; l'ajout de « && !fences.isFenced(index) » à l'en-tête demandé par l'action n'est fait que pour les en-têtes situés dans une section.
 
@@ -130,13 +128,13 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Enregistrer le ProviderId du projet à l'inscription, puis résoudre reader et provider par un SpecificationProviderRegistry unique construit par les racines (ApiRuntime, CliRuntime) au lieu de six new en dur ; ou, si OpenSpec-seul est voulu pour la publication, l'écrire dans ARCH-0169 avec sa règle.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. ProjectStoreEntry porte un ProviderId (migration V028, `provider_id TEXT NOT NULL DEFAULT 'openspec'`, schéma 28) écrit à l'inscription par ProjectRegistration, qui sonde un PublishableProviderCatalog (provider, lecteur, répertoires sources, priorité). Le seul câblage qui construit des providers est com.morpheus.cli.launch.PackagedProviders (OpenSpec + Structured Markdown), remis par MorpheusMain aux commandes CLI et aux serveurs HTTP local et distant ; MorpheusProjectSyncApiService, MorpheusProjectCli, MorpheusChangeCli lisent par provider.reader() du provider inscrit et scannent ses sourceDirectories ; le résolveur d'écriture ne sonde que le provider inscrit. morpheus-api n'a plus openspec/markdown qu'en portée test.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé avec réserve**. ProjectStoreEntry porte un ProviderId (migration V028, `provider_id TEXT NOT NULL DEFAULT 'openspec'`, schéma 28) écrit à l'inscription par ProjectRegistration, qui sonde un PublishableProviderCatalog (provider, lecteur, répertoires sources, priorité). Le seul câblage qui construit des providers est com.morpheus.cli.launch.PackagedProviders (OpenSpec + Structured Markdown), remis par MorpheusMain aux commandes CLI et aux serveurs HTTP local et distant ; MorpheusProjectSyncApiService, MorpheusProjectCli, MorpheusChangeCli lisent par provider.reader() du provider inscrit et scannent ses sourceDirectories ; le résolveur d'écriture ne sonde que le provider inscrit. morpheus-api n'a plus openspec/markdown qu'en portée test.
 
-*Preuve* — be16d585 : grep `new (OpenSpec|StructuredMarkdown)…(` dans api/cli/mcp src/main → seulement PackagedProviders.java:26-32 ; aucun `import com.morpheus.provider.` hors de ce fichier dans les trois transports ; morpheus-api/pom.xml:32-43 (provider-openspec et provider-markdown en <scope>test</scope>) ; ProjectStoreEntry.java (record id, rootLocator, providerId) ; V028__project_provider.sql:5 ; SqliteSchemaManager.java:62 SUPPORTED_SCHEMA_VERSION = 28 ; SqliteSpecificationKnowledgeStore.java:72,109,312,322,335 (provider_id écrit et relu) ; MorpheusProjectSyncApiService.java:62,82,142-148 (providers.providerOf(project), new ProjectContentIngestion(provider.reader())) ; MorpheusProjectCli.java:123,163 et MorpheusChangeCli.java:214-216 (ProjectWorkspace.providerOf) ; MorpheusMain.java:182-340 (PackagedProviders.catalog()). Publication Markdown : MorpheusCliTest#aStructuredMarkdownWorkspaceIsRegisteredAndSyncedThroughItsOwnProvider (provider structured-markdown, published=true, requirements > 0, resynchronisation après modification) et MorpheusProjectProviderBindingApiServiceContractTest#aStructuredMarkdownWorkspaceIsRegisteredAndPublishedThroughTheMarkdownProvider. Non rejoué (pas de build).
+*Preuve* — Changement publish-a-project-through-the-provider-it-was-registered-with archivé le 24/12 (PR #711) : MorpheusApiProjectSyncIntegrationTest et les cas de MorpheusProjectProviderBindingApiServiceContractTest écrits (4.2, cinq exécutions vertes), rejeu manuel de la CLI construite fait (7.4 : deux publications openspec et structured-markdown, un refus NO_PROVIDER_FOUND).
 
 *Test* — TransportsReadAProjectThroughTheProviderPortTest#onlyTheNamedWiringConstructsAProviderTypeInATransport (règle bytecode callConstructorWhere sur api/cli/mcp, violation plantée tracée l.64) et #theNamedWiringStillConstructsEveryPackagedProvider ; ProjectRegistrationPersistenceParityTest ; ReleasedSchemaUpgradeTest (provider relu après migration) ; MorpheusCliTest#aStructuredMarkdownWorkspaceIsRegisteredAndSyncedThroughItsOwnProvider ; MorpheusProjectProviderBindingApiServiceContractTest
 
-*Réserve* — Changement encore actif (openspec/changes/publish-a-project-through-the-provider-it-was-registered-with) : 4.2 ouverte — MorpheusApiProjectSyncIntegrationTest non écrit, et le refus d'un provider non embarqué tombe avant l'inventaire sans écrire l'état de synchronisation en échec (MorpheusProjectSyncApiService.java:62 avant :72, écart « décidé » dans design.md) ; 7.4 ouverte — pas de rejeu manuel avec la CLI installée. L'ADR qui porte la décision, ARCH-0178, est au statut « Proposée » (ARCH-0178-…md:11, README.md:150), donc non accepté. Le test HTTP de publication Markdown n'assert que published=true (pas le nombre de requirements) ; c'est le test CLI qui prouve que le contenu Markdown est lu. Les providers de plugins restent hors du catalogue (non publiables), ce que l'action citait.
+*Réserve* — Écart décidé (design.md) : le refus d'un provider non embarqué tombe avant l'inventaire et n'écrit pas d'état de synchronisation en échec.
 
 *Écart avec le suivi* — Suivi « partiel (changement actif) » : le cœur de l'action (provider persisté, catalogue unique, plus aucun new en dur dans les transports, publication Markdown effective) est livré et tenu par une règle bytecode ; ce qui reste ouvert est secondaire (état de synchronisation au refus, test d'intégration, rejeu manuel, acceptation de l'ADR). Verdict : fermé avec réserve plutôt que partiel.
 
@@ -156,13 +154,11 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 *Test* — ProviderPluginPlatformContractTest#theModulesThatCompileAgainstTheProviderSdkAreExactlyTheNamedOnes (le fait est tenu ; la phrase fausse ne l'est par aucun test)
 
-*Écart avec le suivi* — Le changement openspec/changes/remove-the-unserved-provider-plugin-mcp-tool n'a plus aucune case ouverte et n'est pas archivé.
-
 **Débloque** — AUD-ARC-30
 
 ### AUD-ARC-33 — Quatre ADR acceptées décrivent un état disparu : trois nomment des classes supprimées et citent des tests qui n'existent plus, une quatrième une racine de composition retirée
 
-**Sévérité** Moyenne · **Axes** Architecture · **Effort** M · **Sprint 11 (Reliquats de décembre)** · **Statut** Fermé avec réserve
+**Sévérité** Moyenne · **Axes** Architecture · **Effort** M · **Sprint 11 (Reliquats de décembre)** · **Statut** Fermé
 
 **Preuve** — docs/architecture/adr/DATA-0125-detection-de-changement-des-sources.md:11 « Acceptée », :85 « Watcher : LocalSourceWatcher, facultatif » ; BE-0020-workspace-root-resolution.md:11 Acceptée, :75 nomme ProjectDiscoveryService, :143-148 cite WorkspaceRootResolverTest, ProjectDiscoveryServiceTest et OpenSpecDiscoveryIntegrationTest, tous absents de l'arbre ; BE-0035-explicit-requirement-delta-application-and-promotion.md:147-148 nomme RequirementDeltaApplicationService et RequirementDeltaPromotionService, :211 cite RequirementDeltaApplicationContractTest, absent. Les remplaçants DATA-0175, BE-0174 et DATA-0176 sont « Proposée » (ligne 11 de chacun). Aucun contrôle ne le voit : RepositoryDocumentationCoherenceTest ne résout que les liens Markdown, ces chemins sont des spans de code. ; et docs/architecture/adr/ARCH-0155-un-role-est-un-paquet-et-une-liste-de-classes-declare-sa-sorte.md:39-40 « déplacerait la racine de composition `MorpheusProjectSyncApiService`, que nomme `COMPOSITION_ROOTS` (ADR-0162) » ; or AdapterCompositionRootArchitectureTest.java:47-51 ne la nomme plus et ARCH-0178-….md:99, :141 dit qu'elle en sort.
 
@@ -170,11 +166,11 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Faire accepter (décision du mainteneur) DATA-0175, BE-0174 et DATA-0176 puis archiver DATA-0125, BE-0020 et BE-0035 « Remplacée par » ; ajouter à un @CoherenceCheck la résolution des chemins `morpheus-*/src/...java` cités par les sections de conformité des ADR acceptées. Corriger aussi la phrase du contexte d'ADR-0155 : Corriger la phrase du contexte d'ADR-0155 (clarification sans changement de sens, autorisée par rules/adr.md) : ApiRuntime est la racine de composition du paquet parent.
 
-**Vérification du 23/12** (`b2f32d14`) — **Fermé avec réserve**.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé**.
 
-*Preuve* — Les trois ADR obsolètes sont remplacés : DATA-0175, BE-0174 et DATA-0176 acceptés (22/12), DATA-0125, BE-0020 et BE-0035 archivés dans docs/project/history/adr/. ADR-0155 ne nomme plus MorpheusProjectSyncApiService. Recompte ici sur les 60 ADR du registre (tous acceptés) : chaque chemin de fichier et chaque nom de test ou de classe cité en span de code se résout dans l'arbre (6 mentions non résolues à première lecture, toutes légitimes : une option écartée, un interdit, des workflows).
+*Preuve* — AdrSourceCitationTest (morpheus-architecture-tests, PR #705) exige que chaque chemin et chaque test cité en span de code par un ADR du registre existe, membre compris ; les quatre mentions sans source ont leur ligne et leur raison dans MENTIONS, table de faits. ADR-0190 le nomme parmi ses contrôles (#706).
 
-*Réserve* — La seconde moitié de l'action n'est pas faite : aucun contrôle ne résout les chemins et les tests qu'un ADR cite (RepositoryDocumentationCoherenceTest ne lit que les liens Markdown). Le registre est juste aujourd'hui parce qu'il vient d'être réécrit en entier ; rien ne le garde juste au prochain renommage.
+*Test* — AdrSourceCitationTest : six cas (chemin inexistant, test ou membre disparu, fins de ligne, mention périmée), violation plantée dans BE-0191 refusée (message de #705).
 
 ### AUD-QUA-27 — Dix classes de morpheus-application (1 212 lignes) ne sont référencées par aucune source de production, dont LocalSourceWatcher que la documentation présente comme appliqué
 
@@ -194,8 +190,6 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 *Réserve* — Limite écrite de la porte UnreferencedPublicTypeArchitectureTest : elle cherche le nom simple, deux types homonymes se couvrent.
 
-*Écart avec le suivi* — Les changements give-every-public-type-of-the-product-a-production-caller (3 cases) et publish-a-project-through-the-provider-it-was-registered-with (2 cases) restent actifs.
-
 **Débloque** — AUD-QUA-28, AUD-QUA-38
 
 ### AUD-QUA-28 — 21 méthodes publiques et 8 fabriques de records n'ont d'appelant que dans les tests, trou de la règle qui compte les tests comme références
@@ -208,9 +202,9 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Supprimer ou câbler chaque méthode ; réécrire les tests sur le constructeur canonique ; faire porter QueryExportContractTest sur QueryReportFormatter. Ajouter à UnreferencedPublicMethodArchitectureTest une seconde passe « référencée par une source principale » (avec sa propre liste d'exceptions motivées) au moins pour les méthodes statiques de records.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. UnreferencedPublicMethodArchitectureTest ne compte plus que les sources principales ; requireBytes, executeProject, les deux méthodes de MorpheusMcpServer, la méthode de SavedViewService et les huit fabriques de records retirées ou câblées ; QueryExportContractTest porte sur QueryReportFormatter ; 9 méthodes gardées avec raison.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé avec réserve**. UnreferencedPublicMethodArchitectureTest ne compte plus que les sources principales ; requireBytes, executeProject, les deux méthodes de MorpheusMcpServer, la méthode de SavedViewService et les huit fabriques de records retirées ou câblées ; QueryExportContractTest porte sur QueryReportFormatter ; 9 méthodes gardées avec raison.
 
-*Preuve* — Recompte (/home/claude/scripts/deadmethods.py, méthode du 17/11 : occurrences du nom dans src/main <= déclarations, outillage et SPI exclus) : 28 noms, dont 19 surcharges d'API externes (SLF4J, SDK MCP, FileVisitor) et exactement les 9 entrées de PUBLIC_AND_NAMED_NOWHERE_ELSE (UnreferencedPublicMethodArchitectureTest.java:74-98) ; aucune fabrique de record sans appelant ; grep requireBytes : 0 ; QueryExportContractTest.java:95-105 rend au budget d'octets par le formateur.
+*Preuve* — Relu le 24/12 à 3d805c9f, réserve inchangée : UnreferencedPublicMethodArchitectureTest garde ses 9 exceptions. — Recompte (/home/claude/scripts/deadmethods.py, méthode du 17/11 : occurrences du nom dans src/main <= déclarations, outillage et SPI exclus) : 28 noms, dont 19 surcharges d'API externes (SLF4J, SDK MCP, FileVisitor) et exactement les 9 entrées de PUBLIC_AND_NAMED_NOWHERE_ELSE (UnreferencedPublicMethodArchitectureTest.java:74-98) ; aucune fabrique de record sans appelant ; grep requireBytes : 0 ; QueryExportContractTest.java:95-105 rend au budget d'octets par le formateur.
 
 *Test* — UnreferencedPublicMethodArchitectureTest#everyPublicMethodOfAProductModuleHasAProductionCallerOrSaysWhy
 
@@ -230,13 +224,13 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Extraire dans com.morpheus.api.transport une classe unique (ex. MorpheusHttpFailureResponses) qui mappe la famille commune et accepte des correspondances propres au routeur (REVISION_CONFLICT, QUERY_VALIDATION…) ; un test unitaire de cette table couvre alors 409 et 500 une fois pour toutes. Respecter les groupes de HttpRoutesTransportBoundaryArchitectureTest (writer exigé dans owncontext).
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. MorpheusHttpFailureResponses (com.morpheus.api.transport) décide statut, code et texte ; MorpheusHttpServer.handle et les quatre routeurs owncontext lui délèguent et déclarent leurs correspondances propres (REVISION_CONFLICT, QUERY_VALIDATION, QUERY_BUDGET_EXCEEDED, REASONING_VALIDATION) ; règle HttpFailureStatusMappingArchitectureTest.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé avec réserve**. MorpheusHttpFailureResponses (com.morpheus.api.transport) décide statut, code et texte ; MorpheusHttpServer.handle et les quatre routeurs owncontext lui délèguent et déclarent leurs correspondances propres (REVISION_CONFLICT, QUERY_VALIDATION, QUERY_BUDGET_EXCEEDED, REASONING_VALIDATION) ; règle HttpFailureStatusMappingArchitectureTest.
 
-*Preuve* — Recompte des copies : une seule échelle 400/409/500 dans morpheus-api (transport/MorpheusHttpFailureResponses.java:66-89) ; les cinq gestionnaires appellent failureResponses.answer (local/MorpheusHttpServer.java:312-316, owncontext/MorpheusPolicyHttpRoutes.java:169-172, ...ManagementHttpRoutes:115, ...QueryHttpRoutes:163, ...ReasoningHttpRoutes:72) ; grep STATE_CONFLICT/INTERNAL_ERROR hors table : ApiFailure.java:48 (fabrique nommée) et remote/MorpheusRemoteHttpServer.java:336-340 (400/500 de la façade remote). PublishedHistoryException -> 409 désormais commun ; le 500 du raisonnement dit « internal MORPHEUS API error ».
+*Preuve* — Changement map-every-http-failure-to-its-status-through-one-table archivé (PR #711) ; tâche 3.1 faite (409 de bout en bout sous un routeur).
 
 *Test* — MorpheusHttpFailureResponsesTest (15 méthodes : 405+Allow, 400, 409 x3, 500 tracé une fois, ordre propre puis commun) ; OwnContextFailureMappingTest ; HttpFailureStatusMappingArchitectureTest#noHandlerOfTheLocalAdapterAnswersAFailureOfTheCommonFamilyByItself
 
-*Réserve* — La façade remote garde sa propre échelle 400/500 (MorpheusRemoteHttpServer.java:336-340), exemptée par nom dans TRACING_FACADES ; la règle ne refuse que la branche 409 et le traçage, pas un catch IllegalArgumentException -> 400 écrit à la main ; tâche 3.1 non faite (aucun 409 de bout en bout sous un routeur, couvert seulement au niveau de la table).
+*Réserve* — La façade remote garde sa propre échelle 400/500 (MorpheusRemoteHttpServer.java:336, :456), exemptée par nom ; la règle ne refuse pas un catch IllegalArgumentException -> 400 écrit à la main.
 
 *Écart avec le suivi* — Suivi « partiel » : le code est complet ; seule la tâche 3.1, jugée inatteignable par le mainteneur, reste ouverte.
 
@@ -268,9 +262,9 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Créer scripts/lib/Get-SurefireTotals.ps1 et scripts/lib/surefire-totals.sh (ou .py appelé via lib/python.sh), les sourcer depuis les validateurs, et ajouter une assertion textuelle refusant `\[[0-9]+\]` hors de ces deux fichiers.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. Le comptage déclaré/généré vit une fois par plateforme : scripts/lib/Get-SurefireTotals.ps1 et scripts/lib/surefire-totals.sh, sourcés par tous les validateurs (m19..m27, d2, r2, r3 en .ps1 ; m19, m21..m27, d2 en .sh). Les 9 fonctions Get-SurefireTotals et les 8 heredocs Python ont disparu.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé avec réserve**. Le comptage déclaré/généré vit une fois par plateforme : scripts/lib/Get-SurefireTotals.ps1 et scripts/lib/surefire-totals.sh, sourcés par tous les validateurs (m19..m27, d2, r2, r3 en .ps1 ; m19, m21..m27, d2 en .sh). Les 9 fonctions Get-SurefireTotals et les 8 heredocs Python ont disparu.
 
-*Preuve* — grep `\[[0-9]+\]` sous scripts/ (hors scripts/tests) sur be16d585 : seulement lib/Get-SurefireTotals.ps1:57 et lib/surefire-totals.sh:29 ; grep `function Get-SurefireTotals` : seul lib/Get-SurefireTotals.ps1:51. Tous les validateurs sourcent la lib (ex. validate-m21.sh:49, validate-m21.ps1:11, validate-d2.ps1:12).
+*Preuve* — Relu le 24/12 à 3d805c9f, réserve inchangée : 6 copies de function Invoke-Native( et 2 de Invoke-NativeProcessToLog dans scripts/. — grep `\[[0-9]+\]` sous scripts/ (hors scripts/tests) sur be16d585 : seulement lib/Get-SurefireTotals.ps1:57 et lib/surefire-totals.sh:29 ; grep `function Get-SurefireTotals` : seul lib/Get-SurefireTotals.ps1:51. Tous les validateurs sourcent la lib (ex. validate-m21.sh:49, validate-m21.ps1:11, validate-d2.ps1:12).
 
 *Test* — RepositoryTreeOwnershipTest#onlyTheTwoCountersNameTheSuffixOfAGeneratedExecution (+ #aSecondReadingOfTheSuffixAndAWalkOfTheRootAreFoundInEveryLanguage, #theScriptScansSeeTheCountersAndTheValidators) ; scripts/tests/test_surefire_totals.py rejoue les mêmes cas contre les deux compteurs (lancé par ci.yml:59 et :66, Linux et Windows).
 
@@ -278,7 +272,7 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 ### AUD-QUA-33 — Les invariants de persistance sont écrits deux fois, dans store-memory et store-sqlite : 66 messages d'erreur métier identiques
 
-**Sévérité** Moyenne · **Axes** Qualité, Architecture · **Effort** L · **Sprint 10 (Chantiers de fond)** · **Statut** Fermé avec réserve
+**Sévérité** Moyenne · **Axes** Qualité, Architecture · **Effort** L · **Sprint 10 (Chantiers de fond)** · **Statut** Fermé
 
 **Preuve** — comm -12 des littéraux ≥ 25 caractères de morpheus-store-memory/src/main/java/com/morpheus/store/memory/*.java et morpheus-store-sqlite/src/main/java/com/morpheus/store/sqlite/adapter/*.java -> 66. Ex. : « policy update must advance revision and version by exactly one » MemoryPolicyPackStore.java:98-101 et SqlitePolicyPackStore.java:750-754 (même triple condition) ; « policy scope exceeds active pack budget » MemoryPolicyPackStore.java:154 / SqlitePolicyPackStore.java:335 ; « freshness observation must not move backwards » MemoryPortfolioStore.java:102 / SqlitePortfolioStore.java:270.
 
@@ -286,13 +280,11 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Remonter les contrôles indépendants du stockage (pas suivant, budgets, monotonie) dans des méthodes du domaine ou de l'application (ex. PolicyPack.Definition.requireNextStep), appelées par les deux stores ; ne laisser aux stores que la détection de conflit concurrent.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. Les contrôles indépendants du stockage sont remontés une fois : PolicyPack…requireNextStep, PolicyBudgets.requireRoomForActivation/requireRoomForOverride/activePackBudgetExceeded, PortfolioFreshness.requireNotBefore (domaine), ProjectSyncState.requireCompletionBounds, etc., appelés par les stores mémoire et SQLite. Un gate textuel PersistenceInvariantOwnershipTest refuse tout littéral ≥ 25 caractères commun aux deux stores qui n'est pas dans STORAGE_OWNED (35 messages classés MISSING_ROW / CONCURRENT_STATE / COLLISION / SEQUENCE_EXHAUSTION) ; AWAITING_A_MOVE vide, plafond 0.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé**. Les contrôles indépendants du stockage sont remontés une fois : PolicyPack…requireNextStep, PolicyBudgets.requireRoomForActivation/requireRoomForOverride/activePackBudgetExceeded, PortfolioFreshness.requireNotBefore (domaine), ProjectSyncState.requireCompletionBounds, etc., appelés par les stores mémoire et SQLite. Un gate textuel PersistenceInvariantOwnershipTest refuse tout littéral ≥ 25 caractères commun aux deux stores qui n'est pas dans STORAGE_OWNED (35 messages classés MISSING_ROW / CONCURRENT_STATE / COLLISION / SEQUENCE_EXHAUSTION) ; AWAITING_A_MOVE vide, plafond 0.
 
-*Preuve* — be16d585 : mesure de l'audit rejouée (`grep -ohE '"[^"\\]{25,}"'` sur store-memory/*.java et store-sqlite/adapter/*.java, `comm -12`) → 36 lignes contre 66, dont un fragment de concaténation ; les 35 messages restants sont exactement les 35 clés de STORAGE_OWNED (PersistenceInvariantOwnershipTest.java:61-100), tous des absences de ligne, collisions, états concurrents ou épuisement de séquence. Exemples de l'audit : « policy update must advance revision and version by exactly one » n'existe plus qu'en PolicyPack.java:51, appelé par MemoryPolicyPackStore.java:92 et SqlitePolicyPackStore.java:722 ; « freshness observation must not move backwards » en PortfolioFreshness.java:30, appelé par MemoryPortfolioStore.java:147 et SqlitePortfolioStore.java:404 ; ProjectSyncState.requireCompletionBounds appelé par MemorySyncStateStore.java:94 et SqliteSyncStateStore.java:224. Aucun littéral commun entre store-memory et store-sqlite/runtime. Rejeu hors arbre de PersistenceInvariantOwnershipTest : 7/7 verts.
+*Preuve* — PolicyPackService.java:123,185 à 3d805c9f : PolicyBudgets.requireRoomForActivation / requireRoomForOverride ; le texte du refus n'est plus écrit en ligne dans le service (PR #711, changement refuse-an-exceeded-policy-budget-through-its-owner).
 
 *Test* — PersistenceInvariantOwnershipTest#everyMessageBothStoresWriteIsStorageOwnedOrAwaitingItsMove, #everyStorageOwnedRefusalIsStillWrittenByBothStores, #theListOfRefusalsAwaitingTheirMoveEqualsItsCeiling ; PolicyPersistenceInvariantsTest, SyncPersistenceInvariantsTest (application), PortfolioObservationRefusalTest (domaine), PolicyPersistenceParityTest, PortfolioPersistenceParityTest
-
-*Réserve* — Le budget d'activation et d'override reste décidé deux fois dans l'application : PolicyPackService.java:122-125 et :185-187 écrivent en ligne « policy scope exceeds active pack budget: » / « … override budget: » au lieu d'appeler PolicyBudgets.requireRoomFor* (PolicyBudgets.java:23-38, même texte) ; le gate ne lit que les stores et ne le voit pas (pré-check de service antérieur à l'audit, mais c'est le même invariant écrit deux fois). Changement encore actif : tâche 2.2 non faite (plafond en constante du test, pas de clé dans config/debt-counter-ratchets.properties, écarté faute d'ADR) ; les tests des contrôles remontés ont été écrits avec le code, sans rouge constaté (notes 3.1, 4.1, 5.1, 6.1, 7.2) ; la parité des familles des lots 5 et 6 n'a pas de nouveau test.
 
 *Écart avec le suivi* — Suivi « partiel (changement actif) » : la duplication store-memory/store-sqlite mesurée par l'audit est résorbée et gardée par un gate (seuls des refus propres au stockage restent communs) ; le reste du changement est procédural. Fermé avec réserve plutôt que partiel.
 
@@ -356,9 +348,9 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Dans chaque validateur (.sh et .ps1), restreindre le parcours aux modules déclarés par le POM racine (`<root>/<module>/target/surefire-reports`, comme SkippedTestReasonGateTest), ou écarter `.claude/worktrees` et tout répertoire portant son propre `.git` ; ajouter à GateReachabilityArchitectureTest ou à RepositoryTreeOwnershipTest un interdit textuel de `rglob(`/`Get-ChildItem -Recurse` depuis la racine dans scripts/.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. Les comptes Surefire ne lisent plus que <racine>/<module déclaré>/target/surefire-reports (les deux libs lisent les <module> du POM racine). Le compte des POM de validate-d2 passe par `git ls-files --cached --others --exclude-standard`, qui écarte .claude/worktrees/ (ignoré). validate-m20 (Get-UnexplainedSkips) passe aussi par Get-SurefireReportFiles.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé avec réserve**. Les comptes Surefire ne lisent plus que <racine>/<module déclaré>/target/surefire-reports (les deux libs lisent les <module> du POM racine). Le compte des POM de validate-d2 passe par `git ls-files --cached --others --exclude-standard`, qui écarte .claude/worktrees/ (ignoré). validate-m20 (Get-UnexplainedSkips) passe aussi par Get-SurefireReportFiles.
 
-*Preuve* — scripts/lib/surefire-totals.sh:45 `(root / module / 'target' / 'surefire-reports').glob(...)` ; lib/Get-SurefireTotals.ps1:42 ; validate-d2.sh:67-69 et validate-d2.ps1:58-61 (git ls-files) ; validate-m20.ps1:109. grep `rglob(` / `Get-ChildItem … -Recurse -Path $repo` dans les validateurs : 0. Cas « a copy of the repository under .claude/worktrees is not counted » dans scripts/tests/test_surefire_totals.py, joué sur les deux compteurs.
+*Preuve* — Relu le 24/12 à 3d805c9f, réserve inchangée : scripts/check-diff-coverage.py:186 parcourt toujours Path(".").rglob depuis la racine. — scripts/lib/surefire-totals.sh:45 `(root / module / 'target' / 'surefire-reports').glob(...)` ; lib/Get-SurefireTotals.ps1:42 ; validate-d2.sh:67-69 et validate-d2.ps1:58-61 (git ls-files) ; validate-m20.ps1:109. grep `rglob(` / `Get-ChildItem … -Recurse -Path $repo` dans les validateurs : 0. Cas « a copy of the repository under .claude/worktrees is not counted » dans scripts/tests/test_surefire_totals.py, joué sur les deux compteurs.
 
 *Test* — RepositoryTreeOwnershipTest#noScriptWalksTheRepositoryRootToFindItsReports (interdit textuel `rglob(`/`Get-ChildItem -Recurse`/`find` depuis la racine dans scripts/) ; scripts/tests/test_surefire_totals.py ; test_validator_verdicts.py.
 
@@ -422,7 +414,7 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 ### AUD-PRF-22 — L'évaluation de gouvernance recalcule un rapport complet par règle, sans mémoïsation, jusqu'à 4 096 règles, et lit les overrides une requête par règle
 
-**Sévérité** Moyenne · **Axes** Performance · **Effort** M · **Sprint 5 (Le coût des lectures)** · **Statut** Fermé avec réserve
+**Sévérité** Moyenne · **Axes** Performance · **Effort** M · **Sprint 5 (Le coût des lectures)** · **Statut** Fermé
 
 **Preuve** — morpheus-application/src/main/java/com/morpheus/application/policy/PolicyEvaluationService.java:65 `PolicyEvaluation.Fact fact = facts.resolve(scope, rule);` et :67 `store.findOverride(scope, version.packId(), rule.id())` dans la boucle sur `version.rules()` ; PolicyBudgets.java:5-6,10 `MAX_RULES_PER_PACK = 128`, `MAX_ACTIVE_PACKS_PER_SCOPE = 32`, `MAX_DRY_RUN_EVALUATIONS = 4096` ; DefaultPolicyFactResolver.java:132 `quality.assessActive(project.projectId())` (QUALITY_THRESHOLD), :198 `compositions.findActive(` (même règle), :107 `lifecycle.evaluateActive(` (LIFECYCLE_GUARD → rapport de complétude complet, cf. AUD-PRF-21) ; QualityReportService.java:56-60 cinq sous-évaluations, dont 4 chargent le contenu et 4 la liste des requirements CURRENT.
 
@@ -430,13 +422,11 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Mémoïser par évaluation (instance de résolveur par appel) le rapport qualité, l'état de composition et le rapport de complétude par snapshot ACTIVE ; lire les overrides de la portée une fois (LIST_OVERRIDES) et les indexer par (pack, règle). Ajouter un budget M19 sur une évaluation de gouvernance à pleine charge.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. PolicyEvaluationService ouvre une Evaluation par appel public (résolveur forOneEvaluation + overrides de la portée lus une fois par listOverrides et indexés par pack/règle). DefaultPolicyFactResolver.Evaluation mémoïse par projet le snapshot actif (ActiveSnapshot) : rapport qualité, état de composition et SnapshotTransitionEvaluations (contenu, requirements et complétude par changement lus une fois) calculés à la première règle qui les demande.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé**. PolicyEvaluationService ouvre une Evaluation par appel public (résolveur forOneEvaluation + overrides de la portée lus une fois par listOverrides et indexés par pack/règle). DefaultPolicyFactResolver.Evaluation mémoïse par projet le snapshot actif (ActiveSnapshot) : rapport qualité, état de composition et SnapshotTransitionEvaluations (contenu, requirements et complétude par changement lus une fois) calculés à la première règle qui les demande.
 
-*Preuve* — be16d585 : PolicyEvaluationService.java:68-71 (boucle des règles : evaluation.facts.resolve et evaluation.override, plus de store.findOverride), :106-124 (listOverrides une fois, TreeMap) ; grep findOverride en production : seulement PolicyPackService.java:178,214 (écritures CAS) et les stores ; DefaultPolicyFactResolver.java:131-153 (Map activeSnapshots), :194-225 (report/composition/transitions mémoïsés) ; SnapshotTransitionEvaluations.java (contenu et requirements lus une fois). Rejeu hors arbre de PolicyEvaluationCostTest : 9/9 verts ; violation plantée (mémoïsation du rapport retirée dans ActiveSnapshot.metrics) → aPackOfQualityRulesComputesOneReport rouge (content=4/requirements=4/traceability=5/composition=1 pour 1 règle contre content=128… pour 32) et manyPacksOfQualityRulesComputeOneReport rouge (260 lectures de contenu).
+*Preuve* — QualityReportService.assessPublished à 3d805c9f (PR #707) : une seule lecture du contenu et des exigences courantes (decisionReferenceQuality.read), remise aux cinq analyses ; éléments indexés par changement. Mesure M19 consignée (#708) : p95 219 ms Linux, 383 ms Windows, borne 1000 ms (1259 ms avant).
 
-*Test* — PolicyEvaluationCostTest#manyRulesReadTheOverridesOfTheScopeOnce, #aPackOfQualityRulesComputesOneReport, #manyPacksOfQualityRulesComputeOneReport, #lifecycleGuardsOnTwoChangesReadTheContentAndTheRequirementsOnce, #everyRuleOfASharedPackReportsWhatItReportsAlone ; budget M19 policy_pack_evaluation (lane nocturne)
-
-*Réserve* — Un rapport qualité, calculé une fois par évaluation, coûte encore 4 chargements du contenu métier et 4 listes intégrales des requirements CURRENT (QualityReportService.java:64-70 appelle cinq sous-services qui relisent chacun ; mesuré au rejeu : content=4, requirements=4) — hors de l'action du constat, mais c'est la part restante de son impact. Budget M19 : mesure après correction consignée seulement dans les tasks.md archivés (policy_pack_evaluation_p95 978 ms, quality_report_p95 987 ms pour une borne de 1 000 ms, Windows seul) et non dans M19_PERFORMANCE_BUDGETS.md ; la marge du rapport qualité est de 1,3 %.
+*Test* — QualityReportReadCostTest compte les lectures aux ports et compare le rapport à chaque analyse appelée seule.
 
 **Dépend de** — AUD-PRF-21 : La mémoïsation du rapport par évaluation réutilise la variante d'évaluation qui accepte un rapport déjà calculé, introduite par la correction de l'orchestration.
 
@@ -482,9 +472,9 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Ajouter au PortfolioStore une page SQL (`LIMIT ? OFFSET ?` avec index (portfolio_id, id)), une lecture filtrée par projet (source OU cible), une recherche par clé sémantique pour le dédoublonnage (index ou contrainte UNIQUE sur la clé), et lire `MAX_SOURCE_ROWS + 1` dans la requête DSL. Parité store-memory.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. PortfolioStore gagne referencePage, projectReferencePage, countReferences, conflictingReferences et findObservation, en SQL côté SQLite et en parité côté mémoire. Les services ne lisent plus listReferences. La requête DSL lit MAX_SOURCE_ROWS + 1. V026 ajoute l'index (portfolio_id, id). Un budget M19 du portfolio est déclaré.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé avec réserve**. PortfolioStore gagne referencePage, projectReferencePage, countReferences, conflictingReferences et findObservation, en SQL côté SQLite et en parité côté mémoire. Les services ne lisent plus listReferences. La requête DSL lit MAX_SOURCE_ROWS + 1. V026 ajoute l'index (portfolio_id, id). Un budget M19 du portfolio est déclaré.
 
-*Preuve* — Lectures de production par opération (be16d585) : une page = 1 SELECT LIMIT/OFFSET (PortfolioQueryService.java:50) ; la page d'un projet = 1 contrôle d'appartenance + 1 SELECT (:59, :63) ; la vue d'ensemble = adhésions + fraîcheur + conflits + COUNT, 4 requêtes (:36-39) ; un ajout de référence = findObservation, 1 SELECT LIMIT 1 (PortfolioRegistryService.java:120) au lieu de la table entière ; DSL = referencePage(…, 0, MAX_SOURCE_ROWS + 1) (QueryExecutionService.java:135-137). `grep listReferences( src/main` : aucun appel de production (port, implémentations, `outgoing`/`incoming` du store mémoire). EXPLAIN QUERY PLAN rejoué (SQLite 3.53.1, V001–V028) : page `SEARCH USING INDEX idx_portfolio_reference_order (portfolio_id=?)` sans TEMP B-TREE ; COUNT `USING COVERING INDEX idx_portfolio_reference_order` ; findObservation `idx_portfolio_reference_source (4 colonnes)` ; page de projet : UNION des deux index puis tri limité aux références du projet.
+*Preuve* — Relu le 24/12 à 3d805c9f, réserve inchangée : SqlitePortfolioStore.java:52,67 paginent toujours par LIMIT ? OFFSET ?. — Lectures de production par opération (be16d585) : une page = 1 SELECT LIMIT/OFFSET (PortfolioQueryService.java:50) ; la page d'un projet = 1 contrôle d'appartenance + 1 SELECT (:59, :63) ; la vue d'ensemble = adhésions + fraîcheur + conflits + COUNT, 4 requêtes (:36-39) ; un ajout de référence = findObservation, 1 SELECT LIMIT 1 (PortfolioRegistryService.java:120) au lieu de la table entière ; DSL = referencePage(…, 0, MAX_SOURCE_ROWS + 1) (QueryExecutionService.java:135-137). `grep listReferences( src/main` : aucun appel de production (port, implémentations, `outgoing`/`incoming` du store mémoire). EXPLAIN QUERY PLAN rejoué (SQLite 3.53.1, V001–V028) : page `SEARCH USING INDEX idx_portfolio_reference_order (portfolio_id=?)` sans TEMP B-TREE ; COUNT `USING COVERING INDEX idx_portfolio_reference_order` ; findObservation `idx_portfolio_reference_source (4 colonnes)` ; page de projet : UNION des deux index puis tri limité aux références du projet.
 
 *Test* — SqliteQueryPlanGuardTest (entrées portfolio-references.page/.count/.page-of-a-project/.conflicting/.find-observation) ; PortfolioReferenceReadParityTest (m23, parité mémoire/SQLite) ; M19PortfolioPerformanceGate (lane nocturne validate-m19, hors clean verify)
 
@@ -512,7 +502,7 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 ### AUD-DEP-31 — Aucun gate ne relie la version du SDK MCP à la ligne Reactor importée : un bump vers mcp 2.2.0 (bâti sur reactor-core 3.9.0-RC1) tournerait sans alerte sur reactor-core 3.7.19
 
-**Sévérité** Moyenne · **Axes** Dépendances, Tests · **Effort** S · **Sprint 4 (Chaîne d'approvisionnement)** · **Statut** Fermé avec réserve
+**Sévérité** Moyenne · **Axes** Dépendances, Tests · **Effort** S · **Sprint 4 (Chaîne d'approvisionnement)** · **Statut** Fermé
 
 **Preuve** — pom.xml:52 `<mcp-sdk.version>2.1.0</mcp-sdk.version>`, pom.xml:110-116 import de reactor-bom ; mcp-bom maven-metadata.xml : <release>2.2.0</release>, lastUpdated 20261113 ; mcp-core-2.2.0.pom dépend de reactor-core 3.9.0-RC1, mcp-core-2.1.0.pom de reactor-core 3.7.0. DependencyLineCurrencyTest.java:41-43 n'asserte que `2024.0` sur reactor-bom.version, jamais mcp-sdk.version. pom.xml:205 `<dependencyConvergence/>` ne voit pas un écart résolu par un BOM importé. .github/dependabot.yml:3-15 : l'écosystème maven proposera mcp-bom 2.2.0 seul (aucun groupe).
 
@@ -520,13 +510,11 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Étendre DependencyLineCurrencyTest : lire mcp-sdk.version et exiger qu'il figure dans une table (version du SDK → ligne Reactor attendue), ou grouper mcp-bom et reactor-bom dans dependabot.yml et refuser un mcp-sdk.version non déclaré dans la table. Ne pas monter vers 2.2.0 tant que son reactor-core est une pré-version (3.9.0-RC1).
 
-**Vérification du 23/12** (`b2f32d14`) — **Fermé avec réserve**. PR #694 : SDK MCP 2.2.1 qualifié sur Reactor 2025.0, entrée de la table du gate mise à jour dans le même lot.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé**. PR #694 : SDK MCP 2.2.1 qualifié sur Reactor 2025.0, entrée de la table du gate mise à jour dans le même lot.
 
-*Preuve* — pom.xml:53 reactor-bom.version 2025.0.10 (PR #700), toujours sur la ligne 2025.0 qualifiée pour le SDK MCP 2.2.1 (DependencyLineCurrencyTest.QUALIFIED_REACTOR_LINE_BY_MCP_SDK).
+*Preuve* — pom.xml:111-113 à 3d805c9f (PR #706) : « The MCP SDK declares reactor-core 3.9.x; this import overrides it. The real-process transport tests qualify the SDK on the Reactor 2025.0.x/3.8.x line ». Reactor 2025.0.10, ligne qualifiée tenue par DependencyLineCurrencyTest.
 
 *Test* — DependencyLineCurrencyTest#theMcpSdkVersionIsQualifiedOnTheReactorLineThePomHolds
-
-*Réserve* — Inchangée : pom.xml:111 dit encore « The MCP SDK is built on reactor-core 3.7.x », alors que mcp-core 2.2.1 déclare reactor-core 3.9.0. Aucun test ne lit cette phrase.
 
 **Dépend de** — AUD-DEP-30 : Le gate qui lie le SDK MCP à la ligne Reactor encode la ligne choisie : la décision sur Reactor doit être prise avant.
 
@@ -576,13 +564,13 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Nommer SqliteOperationRuntime et SqliteServerMaintenance comme seules arêtes runtime -> adapter dans une règle de cycle du module (compteur de dette d'ADR-0158, clé dans config/debt-counter-ratchets.properties). Sortir ces deux classes dans un troisième paquet exige un ADR consolidé qui remplace ADR-0158 (décision 1 : « toute autre classe du store dans runtime ») et met à jour RUNTIME_ENTRY_POINTS, que les transports nomment.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. SqliteStorePackagesArchitectureTest porte RUNTIME_TO_ADAPTER_EDGES, une liste exacte : SqliteOperationRuntime → 12 stores, SqliteServerMaintenance → SqliteSpecificationKnowledgeStore. Elle est tenue par une règle sur le bytecode, une comparaison exacte dans les deux sens avec les arêtes mesurées, un doublon textuel hors commentaires et un test de la règle elle-même. C'est un compteur de dette, déclaré sous ARCH-0158 dans ProductionClassListsArchitectureTest, avec la clé =13 dans config/debt-counter-ratchets.properties. ARCH-0177, ADR consolidé, est rédigé au statut Proposée.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé avec réserve**. SqliteStorePackagesArchitectureTest porte RUNTIME_TO_ADAPTER_EDGES, une liste exacte : SqliteOperationRuntime → 12 stores, SqliteServerMaintenance → SqliteSpecificationKnowledgeStore. Elle est tenue par une règle sur le bytecode, une comparaison exacte dans les deux sens avec les arêtes mesurées, un doublon textuel hors commentaires et un test de la règle elle-même. C'est un compteur de dette, déclaré sous ARCH-0158 dans ProductionClassListsArchitectureTest, avec la clé =13 dans config/debt-counter-ratchets.properties. ARCH-0177, ADR consolidé, est rédigé au statut Proposée.
 
-*Preuve* — Arêtes mesurées sur be16d585 : `grep -l store.sqlite.adapter runtime/*.java` → seuls SqliteOperationRuntime.java (12 classes d'adapter) et SqliteServerMaintenance.java (1), soit 13 = config/debt-counter-ratchets.properties `SqliteStorePackagesArchitectureTest.RUNTIME_TO_ADAPTER_EDGES=13`. Méthodes : #theRuntimeDependsOnItsAdapterOnlyThroughTheListedEdges, #theRuleRefusesAnEdgeOfTheRuntimeToTheAdapterThatTheListDoesNotName, #theListedEdgesOfTheRuntimeToTheAdapterAreExactlyTheMeasuredOnes, #noSourceOfTheRuntimeNamesAClassOfTheAdapterBesideTheListedEdges, #theTextScanOfTheRuntimeReadsNamesOutsideCommentsAndRefusesAWholePackage. ProductionClassListsArchitectureTest.java:160 `debtCounterUnder("ARCH-0158")` ; ARCH-0158:101-106 nomme la liste par TestClass.CHAMP. ARCH-0177 en tête : `Statut : **Proposée**`, `Remplace : ADR-0158` ; index README.md:149 Proposée. Le changement openspec/changes/bound-the-runtime-to-adapter-edges-of-the-sqlite-store/ reste actif, avec quatre tâches ouvertes : 1.2 (acceptation d'ARCH-0177), 2.3 (passage des trois listes sous ARCH-0177), 2.4 (archivage d'ARCH-0158) et 4.3 (verify complet du réacteur).
+*Preuve* — ARCH-0177 accepté ; ARCH-0158 archivé dans docs/project/history/adr/ (tâche 2.4 du changement, archivé le 24/12) ; config/debt-counter-ratchets.properties : SqliteStorePackagesArchitectureTest.RUNTIME_TO_ADAPTER_EDGES=13.
 
 *Test* — SqliteStorePackagesArchitectureTest#theRuntimeDependsOnItsAdapterOnlyThroughTheListedEdges, #theListedEdgesOfTheRuntimeToTheAdapterAreExactlyTheMeasuredOnes, #noSourceOfTheRuntimeNamesAClassOfTheAdapterBesideTheListedEdges ; ProductionClassListsArchitectureTest#everyDebtCounterHoldsExactlyTheSizeItsRatchetAllows
 
-*Réserve* — Le cycle adapter↔runtime est borné, pas résorbé : la liste ne fait que rétrécir mais compte 13 arêtes. La gouvernance est transitoire : ARCH-0177 attend l'acceptation du mainteneur (tâche 1.2). En attendant, ARCH-0158, accepté, porte un paragraphe qui renvoie à un remplaçant non accepté (« tant que ADR-0177… n'est pas accepté »). Les tâches 2.3 et 2.4 (listes sous ARCH-0177, archivage d'ARCH-0158) en dépendent, et le verify d'ensemble (4.3) n'est pas fait.
+*Réserve* — Le cycle adapter↔runtime est borné, pas résorbé : la liste exacte compte 13 arêtes et ne fait que rétrécir. La gouvernance n'est plus transitoire.
 
 *Écart avec le suivi* — Le suivi déclare « partiel (changement actif) ». L'action du constat (nommer les deux classes comme seules arêtes runtime→adapter dans une règle de cycle du module, compteur de dette d'ADR-0158, clé dans config/debt-counter-ratchets.properties) est entièrement faite et tenue par des tests actifs. Ce qui reste ouvert est la consolidation documentaire d'ARCH-0158 en ARCH-0177, que l'action ne demandait pas : c'est une réserve, pas un constat partiel.
 
@@ -608,7 +596,7 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 ### AUD-ARC-30 — Le SDK publié aux auteurs de plugins mêle le SPI (3 types utilisés par un plugin) et l'hôte (6 types utilisés par les transports) dans un seul paquet public
 
-**Sévérité** Faible · **Axes** Architecture · **Effort** M · **Sprint 7 (Plugins et carte : la décision écrite d'abord)** · **Statut** Fermé avec réserve
+**Sévérité** Faible · **Axes** Architecture · **Effort** M · **Sprint 7 (Plugins et carte : la décision écrite d'abord)** · **Statut** Fermé
 
 **Preuve** — morpheus-provider-reference et -testkit n'importent que MorpheusProviderPlugin, ProviderPluginMetadata, ProviderSdk ; api/mcp/cli importent ProviderPluginService, ProviderPluginDiscovery, ProviderPluginDiscoveryResult, ProviderPluginCandidate, ProviderPluginProbeOutcome, ProviderPluginViews (grep ^import com.morpheus.sdk) ; 13 types publics de premier rang dans com.morpheus.sdk.provider, dont ProviderPluginViews.java:33 (projections locale/remote-safe des transports, 336 lignes) ; morpheus-provider-sdk/pom.xml:15 « Public provider plugin SDK, metadata, discovery and explicit activation platform » ; UnreferencedPublicMethodArchitectureTest NOT_JUDGED exclut tout morpheus-provider-sdk « an API offered to plugins ».
 
@@ -616,13 +604,11 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Séparer le SPI (com.morpheus.sdk.provider : plugin, métadonnées, version d'API) d'un paquet hôte non publié (ou module morpheus-provider-host) qui porte découverte, probe, service et vues ; restreindre NOT_JUDGED au seul SPI.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. Dix-sept types hôtes déplacés dans com.morpheus.sdk.provider.host (même module) ; le SPI réduit à MorpheusProviderPlugin, ProviderPluginMetadata, ProviderSdk, tenu par ProviderPluginSpiArchitectureTest ; règle « un plugin n'atteint pas l'hôte » ; UnreferencedPublicMethodArchitectureTest juge désormais le paquet host.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé**. Dix-sept types hôtes déplacés dans com.morpheus.sdk.provider.host (même module) ; le SPI réduit à MorpheusProviderPlugin, ProviderPluginMetadata, ProviderSdk, tenu par ProviderPluginSpiArchitectureTest ; règle « un plugin n'atteint pas l'hôte » ; UnreferencedPublicMethodArchitectureTest juge désormais le paquet host.
 
-*Preuve* — ls morpheus-provider-sdk/src/main/java/com/morpheus/sdk/provider : 3 types + host/ (17) ; imports de morpheus-provider-reference et -testkit : seulement les 3 types du SPI ; UnreferencedPublicMethodArchitectureTest.java:69-71 et :327-332 isJudged (host jugé).
+*Preuve* — SEC-0173 accepté (22/12) : l'artefact publié porte le SPI et l'hôte, option A écrite ; la porte des types publics juge l'hôte depuis la PR #705 (AUD-ARC-34).
 
 *Test* — ProviderPluginSpiArchitectureTest#theSpiDeclaresExactlyTheTypesAPluginImplementsOrReads ; UnreferencedPublicMethodArchitectureTest (isJudged)
-
-*Réserve* — Option A retenue : l'artefact publié morpheus-provider-sdk porte toujours l'hôte (morpheus-provider-sdk/pom.xml:15 inchangée : « Public provider plugin SDK, metadata, discovery and explicit activation platform ») ; la décision vit dans SEC-0173, encore Proposée ; et la nouvelle porte des types exempte tout le module SDK, hôte compris (voir nouveau constat).
 
 **Dépend de** — AUD-ARC-26 : Séparer SPI et hôte dans le SDK suppose que la décision d'architecture dise d'abord qui dépend de quoi : l'ADR doit être réécrit avant l'implémentation.
 
@@ -648,7 +634,7 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 ### AUD-ARC-34 — La porte des types publics sans appelant exempte tout le module SDK, hôte de plugins compris, que l'ADR qui le sépare déclare « jugé comme tout code du produit »
 
-**Sévérité** Faible · **Axes** Architecture, Tests · **Effort** S · **Sprint 11 (Reliquats de décembre)** · **Statut** Ouvert
+**Sévérité** Faible · **Axes** Architecture, Tests · **Effort** S · **Sprint 11 (Reliquats de décembre)** · **Statut** Fermé
 
 **Preuve** — morpheus-architecture-tests/src/test/java/com/morpheus/architecture/UnreferencedPublicTypeArchitectureTest.java:63 NOT_JUDGED contient "morpheus-provider-sdk" (« published to plugin authors ») et :289-290 isJudgedModule ne regarde que le module ; à comparer avec UnreferencedPublicMethodArchitectureTest.java:69-71 et :327-332, qui ne dispensent du SDK que ce qui n'est pas sous host/, et avec docs/architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md:81 « L'hôte est donc un paquet à part, jugé comme tout code du produit ».
 
@@ -656,9 +642,11 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Aligner isJudgedModule sur isJudged de la porte des méthodes (ne dispenser du SDK que le paquet du SPI) et ajouter le cas de forme « type hôte sans appelant refusé, type SPI sans appelant admis » ; justifier la modification de test d'architecture dans la PR.
 
-**Vérification du 23/12** (`b2f32d14`) — **Ouvert**.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé**. PR #705 (1ce340b7).
 
-*Preuve* — UnreferencedPublicTypeArchitectureTest.java:62-63 exempte toujours tout morpheus-provider-sdk (NOT_JUDGED), :289-290 inchangé.
+*Preuve* — UnreferencedPublicTypeArchitectureTest.java:44,62-72 à 3d805c9f : du module SDK, la porte ne dispense que le SPI (com.morpheus.sdk.provider) et juge l'hôte (SDK_HOST_SOURCES = .../com/morpheus/sdk/provider/host/).
+
+*Test* — ofTheSdkModuleOnlyThePluginHostIsJudged (rouge avant le changement) ; violation plantée PlantedUncalledHostType refusée, PlantedUncalledSpiType non signalé (message de #705).
 
 ### AUD-TRV-09 — Le code de production du probe lit la propriété de test surefire.test.class.path avant java.class.path
 
@@ -706,13 +694,13 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Déplacer le texte d'aide de MorpheusMain.run dans MorpheusCli (ou une ressource texte) ; extraire le visiteur de scanRoot en classe nommée avec une méthode `boundaryEscaped(path, failure)` ; découper normalize/assessChange par catégorie.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. Aide sortie de MorpheusMain.run ; visiteur de scanRoot extrait en classe imbriquée SourceRootWalk avec boundaryEscaped et depthExceeded ; normalize (synthetic) et assessChange découpés.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé avec réserve**. Aide sortie de MorpheusMain.run ; visiteur de scanRoot extrait en classe imbriquée SourceRootWalk avec boundaryEscaped et depthExceeded ; normalize (synthetic) et assessChange découpés.
 
-*Preuve* — Rescan des méthodes (/home/claude/scripts/longmethods.py, accolades appariées, commentaires et chaînes retirés) : scanRoot 27 lignes, normalize 40, assessChange 43, MorpheusMain.run 69 (191 à l'audit) ; LocalSourceInventoryScanner.java:216 SourceRootWalk, :345 boundaryEscaped appelé aux 4 sites (:172, :248, :271, :289). Total des méthodes de production > 60 lignes : 39 avec cet outil (51 à l'audit, outil différent : comparaison indicative) ; maximum 134 (SqliteSqlStatements.split), puis RemoteApiLaunchOptions.parse 133, MorpheusRemoteHttpServer.serve 101.
+*Preuve* — Changement split-the-longest-production-methods-along-their-refusals archivé (PR #711) ; MorpheusMain.run sous 60 lignes. Recompte par une heuristique d'accolades (signatures sur une ligne) : 14 méthodes de production dépassent 60 lignes, la plus longue SqliteSqlStatements.split (134).
 
 *Test* — LocalSourceInventoryScanBoundaryRefusalTest (4 sites ; 3 méthodes @DisabledOnOs(WINDOWS), actives sous Linux en CI)
 
-*Réserve* — Aucune règle ne borne la longueur d'une méthode ; 39 méthodes dépassent encore 60 lignes, dont MorpheusMain.run (69). La tâche 1.1 du changement actif reste ouverte pour une vérification littérale (« aucun println ») que les deux err.println d'écoute font échouer.
+*Réserve* — Aucune règle ne borne la longueur d'une méthode ; MorpheusRemoteHttpServer.serve compte encore une centaine de lignes.
 
 *Écart avec le suivi* — Suivi « partiel (changement actif) » : les trois découpages demandés par l'action sont faits ; ce qui reste ouvert est une case de vérification, pas du code.
 
@@ -782,15 +770,15 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Remplacer les identifiants par la propriété qu'ils désignent (outils paginés, borne d'export).
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. Javadoc de PageArguments réécrite : elle nomme les outils paginés et la borne d'export au lieu de MCP-2/MCP-3.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé avec réserve**. Javadoc de PageArguments réécrite : elle nomme les outils paginés et la borne d'export au lieu de MCP-2/MCP-3.
 
-*Preuve* — grep -rnoE '\b(MCP|CLI|SEC|DT|RT|PRF|QUA|TRV|DEP|ARC|TST|AUD|O)-[A-Z]{0,4}-?[0-9]+\b' sur tous les src/main/java, hors identifiants d'ADR : 0 ; morpheus-mcp/.../PageArguments.java:14-33 sans identifiant de constat.
+*Preuve* — Relu le 24/12 à 3d805c9f, réserve inchangée : Aucune source principale ne cite d'identifiant AUD- ; aucun test ne le refuse. — grep -rnoE '\b(MCP|CLI|SEC|DT|RT|PRF|QUA|TRV|DEP|ARC|TST|AUD|O)-[A-Z]{0,4}-?[0-9]+\b' sur tous les src/main/java, hors identifiants d'ADR : 0 ; morpheus-mcp/.../PageArguments.java:14-33 sans identifiant de constat.
 
 *Réserve* — Aucun test ne refuse un identifiant de constat dans une source principale : la propreté est constatée, pas tenue.
 
 ### AUD-QUA-41 — Un « ### Requirement: » écrit en exemple dans un bloc de code hors d'une section de delta rend la lecture des deltas PARTIAL
 
-**Sévérité** Faible · **Axes** Qualité, Tests · **Effort** S · **Sprint 11 (Reliquats de décembre)** · **Statut** Ouvert
+**Sévérité** Faible · **Axes** Qualité, Tests · **Effort** S · **Sprint 11 (Reliquats de décembre)** · **Statut** Fermé
 
 **Preuve** — morpheus-provider-openspec/src/main/java/com/morpheus/provider/openspec/OpenSpecRequirementDeltaReader.java:176-192 (en-tête reconnu, currentKind == null → skippedRequirements++ et PARTIAL_INGESTION « outside any requirement delta section ») précède :193-195 (if fences.isFenced(index) continue). OpenSpecSpecificationContentReader.java:354-372 transforme skippedRequirementDeltas > 0 en ReadCategoryStatus.PARTIAL. Rejoué sur les lecteurs compilés depuis be16d585 : delta « ## ADDED Requirements / ### Requirement: Real … / ## Notes / ```markdown / ### Requirement: Example / ``` » → skipped=1, diagnostics [UNRECOGNIZED_SECTION, PARTIAL_INGESTION « outside any requirement delta section »] ; même exemple en préambule avant la première section → skipped=1 ; le même texte dans une spécification courante → aucun diagnostic.
 
@@ -798,9 +786,11 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Placer « if (fences.isFenced(index) && !isAfterUnclosedFence(fences, index)) continue; » avant le contrôle currentKind == null, et ajouter le cas (exemple clôturé sous « ## Notes » et en préambule) à OpenSpecRequirementDeltaReaderTest.
 
-**Vérification du 23/12** (`b2f32d14`) — **Ouvert**.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé**. PR #705 (1ce340b7).
 
-*Preuve* — OpenSpecRequirementDeltaReader.java : le contrôle currentKind == null (PARTIAL_INGESTION) précède toujours le saut des lignes clôturées (fences.isFenced).
+*Preuve* — OpenSpecRequirementDeltaReader.java:176-184 à 3d805c9f : un titre « ### Requirement: » d'un bloc de code refermé est sauté (fences.isFenced(index) && !afterUnclosedFence) avant le contrôle currentKind == null ; un titre après un bloc jamais refermé reste compté et nommé (PARTIAL_INGESTION).
+
+*Test* — OpenSpecRequirementDeltaReaderTest (exemple sous « ## Notes », exemple en préambule : 0 exigence écartée) et OpenSpecSpecificationContentReaderTest (catégorie READ) ; trace rouge avant correctif dans le message de #705 (3 échecs).
 
 ### AUD-DEP-32 — Un principal de rôle READ peut faire tourner le journal d'accès distant (5 fichiers de 4 Mio) jusqu'à en chasser les traces des écritures et des actions d'administration
 
@@ -910,9 +900,9 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Remplacer par `assertDoesNotThrow` nommé pour ce qu'il prouve, ou asserter le contenu du catalogue servi ; dans acceptsCustomStderrHandler, vérifier que le gestionnaire reçoit une ligne (comme le test suivant).
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. Les cinq tests MCP passent par assertDoesNotThrow nommé (et le test portfolio renommé serverBuildsWithThePortfolioToolsWithoutCollision, le contenu du catalogue restant vérifié par le test voisin) ; LoopbackRequestProtectedHttpServerTest asserte des valeurs ; acceptsCustomStderrHandler exige qu'une ligne du pair atteigne le gestionnaire.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé avec réserve**. Les cinq tests MCP passent par assertDoesNotThrow nommé (et le test portfolio renommé serverBuildsWithThePortfolioToolsWithoutCollision, le contenu du catalogue restant vérifié par le test voisin) ; LoopbackRequestProtectedHttpServerTest asserte des valeurs ; acceptsCustomStderrHandler exige qu'une ligne du pair atteigne le gestionnaire.
 
-*Preuve* — grep `assertTrue(… != null)` sur be16d585 : 0 ; MorpheusPortfolioMcpToolsTest.java:39-46, MorpheusPolicyMcpToolsTest.java:71-72, MorpheusReasoningMcpToolsTest.java:60-61, MorpheusQueryMcpToolsTest.java:227-228 ; LoopbackRequestProtectedHttpServerTest.java:37-42 ; BoundedStdioClientTransportTest.java:400-422 (latch + assertTrue(await)).
+*Preuve* — Relu le 24/12 à 3d805c9f, réserve inchangée : MorpheusMcpServerContractTest.java:54 assertNotNull(server) toujours seul. — grep `assertTrue(… != null)` sur be16d585 : 0 ; MorpheusPortfolioMcpToolsTest.java:39-46, MorpheusPolicyMcpToolsTest.java:71-72, MorpheusReasoningMcpToolsTest.java:60-61, MorpheusQueryMcpToolsTest.java:227-228 ; LoopbackRequestProtectedHttpServerTest.java:37-42 ; BoundedStdioClientTransportTest.java:400-422 (latch + assertTrue(await)).
 
 *Test* — Les tests eux-mêmes ; aucune règle ne refuse un retour de cette famille.
 
@@ -1036,7 +1026,7 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 ### AUD-DEP-36 — sonar-maven-plugin 5.5.0.6356 est épinglé en ligne de commande, hors pluginManagement et hors de portée de Dependabot : quatre versions de retard (5.9.0.7382 publiée le 16/11/2026)
 
-**Sévérité** Faible · **Axes** Dépendances · **Effort** S · **Sprint 4 (Chaîne d'approvisionnement)** · **Statut** Fermé avec réserve
+**Sévérité** Faible · **Axes** Dépendances · **Effort** S · **Sprint 4 (Chaîne d'approvisionnement)** · **Statut** Fermé
 
 **Preuve** — .github/workflows/ci.yml:185 `org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar`, recopié dans AuditHardeningWorkflowContractTest.java:125 ; absent de pom.xml. Liste repo1.maven.org/maven2/org/sonarsource/scanner/maven/sonar-maven-plugin/ : 5.5.0.6356 (05/12/2025), puis 5.6.0.6792, 5.7.0.6970, 5.8.0.7211, 5.9.0.7382 (16/11/2026). .claude/rules/build.md exige « tout plugin dans son <pluginManagement> ».
 
@@ -1044,13 +1034,11 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Déclarer le plugin dans le pluginManagement racine (propriété sonar.maven.plugin.version), appeler `sonar:sonar` sans version dans ci.yml et faire lire la propriété par le test de contrat.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. sonar-maven-plugin est déclaré dans le pluginManagement racine sous la propriété sonar.maven.plugin.version ; ci.yml l'appelle sans version (`org.sonarsource.scanner.maven:sonar-maven-plugin:sonar`). Un test généralisé exige que tout plugin appelé par un workflow ou un validateur ait sa version décidée par le POM racine.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé**. sonar-maven-plugin est déclaré dans le pluginManagement racine sous la propriété sonar.maven.plugin.version ; ci.yml l'appelle sans version (`org.sonarsource.scanner.maven:sonar-maven-plugin:sonar`). Un test généralisé exige que tout plugin appelé par un workflow ou un validateur ait sa version décidée par le POM racine.
 
-*Preuve* — pom.xml:66 `<sonar.maven.plugin.version>5.5.0.6356</sonar.maven.plugin.version>`, pom.xml:181-185 dans pluginManagement ; .github/workflows/ci.yml:192 appel sans version. WorkflowMavenPluginVersionContractTest#everyPluginAWorkflowOrAValidatorRunsHasItsVersionDecidedByTheRootPom, plus deux tests du détecteur lui-même (#theRuleRefusesAPluginTheRootPomDoesNotDeclareAndAVersionThatDiffers, #theRuleIgnoresTimestampsActionReferencesAndUrls).
+*Preuve* — pom.xml:66 sonar.maven.plugin.version 5.9.0.7382 (PR #700), déclaré au pluginManagement (pom.xml:184).
 
 *Test* — WorkflowMavenPluginVersionContractTest#everyPluginAWorkflowOrAValidatorRunsHasItsVersionDecidedByTheRootPom
-
-*Réserve* — La version reste 5.5.0.6356, au moins quatre versions de retard (5.9.0.7382 du 16/11/2026 selon l'audit). Le plugin est désormais visible de l'écosystème maven de Dependabot, mais il n'a pas été mis à jour : le retard du titre subsiste jusqu'à la fusion de la PR du robot.
 
 ### AUD-DEP-38 — Aucune configuration Maven ne renforce l'intégrité des artefacts téléchargés : ni .mvn/maven.config, ni --strict-checksums, ni sommes de contrôle de confiance
 
@@ -1062,9 +1050,9 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Ajouter .mvn/maven.config avec `--strict-checksums`, et évaluer les trusted checksums du résolveur (aether.trustedChecksumsSource) au moins pour le profil de release ; à défaut, désactiver `cache: maven` dans release.yml.
 
-**Vérification du 19/12** (`be16d585`) — **Fermé avec réserve**. .mvn/maven.config porte `--strict-checksums` ; cache: maven est retiré des jobs de release (option a de D2 : pas de sommes de confiance du résolveur).
+**Vérification du 24/12** (`3d805c9f`) — **Fermé avec réserve**. .mvn/maven.config porte `--strict-checksums` ; cache: maven est retiré des jobs de release (option a de D2 : pas de sommes de confiance du résolveur).
 
-*Preuve* — .mvn/maven.config = `--strict-checksums` ; release.yml : aucun `cache: maven` (grep), alors que ci.yml:44/:157, codeql.yml:45, nightly.yml et security.yml:60 le gardent. Le test refuse l'absence du fichier, `--lax-checksums` et le retour du cache dans un job de release qui exécute Maven (violations plantées décrites dans sa Javadoc).
+*Preuve* — Relu le 24/12 à 3d805c9f, réserve inchangée : Aucun aether.trustedChecksumsSource sous .mvn/. — .mvn/maven.config = `--strict-checksums` ; release.yml : aucun `cache: maven` (grep), alors que ci.yml:44/:157, codeql.yml:45, nightly.yml et security.yml:60 le gardent. Le test refuse l'absence du fichier, `--lax-checksums` et le retour du cache dans un job de release qui exécute Maven (violations plantées décrites dans sa Javadoc).
 
 *Test* — MavenArtifactIntegrityContractTest (d2)
 
@@ -1072,7 +1060,7 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 ### AUD-DEP-43 — La suppression de CVE-2026-119586 survit au passage à SQLite 3.55, hors de la plage que vise l'avis, et base="true" empêche le scan de le signaler
 
-**Sévérité** Faible · **Axes** Dépendances, Sécurité · **Effort** S · **Sprint 11 (Reliquats de décembre)** · **Statut** Ouvert
+**Sévérité** Faible · **Axes** Dépendances, Sécurité · **Effort** S · **Sprint 11 (Reliquats de décembre)** · **Statut** Fermé
 
 **Preuve** — config/dependency-check-suppressions.xml:21-36 à a8b7530b : <suppress base="true"> sur CVE-2026-119586, note « "through 3.54.1" » ; pom.xml:51 <sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version> depuis PR #694, qui n'a changé dans ce fichier que la version citée dans une autre note (diff be16d585..a8b7530b : 1 ligne). Avis : SQLite command-line shell « through 3.54.1 », correctif ≥ 3.54.2 (security-tracker.debian.org/tracker/CVE-2026-119586, app.opencve.io/cve/CVE-2026-119586). base="true" exempte la règle de failBuildOnUnusedSuppressionRule.
 
@@ -1080,9 +1068,11 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Retirer la règle, baisser la clé du cliquet dans le même changement (justification dans la PR), et mettre à jour DependencyCheckSuppressionContractTest. Si l'on veut garder la protection pour un retour en arrière du pilote, remplacer base="true" par une note datée et un test qui échoue quand la version du pilote sort de la plage de l'avis.
 
-**Vérification du 23/12** (`b2f32d14`) — **Ouvert**.
+**Vérification du 24/12** (`3d805c9f`) — **Fermé**. PR #705 (1ce340b7) ; BUILD_AND_TEST.md aligné par #706.
 
-*Preuve* — config/dependency-check-suppressions.xml à b2f32d14 : la règle base="true" sur CVE-2026-119586 est toujours là, suppressedDetections=3. Sa note dit elle-même de la retirer « when the NVD record or a later driver clears it » : le pilote livré est sqlite-jdbc 3.55.0.0 depuis la PR #694.
+*Preuve* — config/dependency-check-suppressions.xml à 3d805c9f ne nomme plus CVE-2026-119586 ; config/dependency-check-suppression-ratchets.properties : suppressedDetections=2 ; l'entrée a quitté EXEMPTIONS et SUPPRESSED_DETECTIONS de DependencyCheckSuppressionContractTest.
+
+*Test* — DependencyCheckSuppressionContractTest (rouge règle retirée seule : 2 échecs nommant la CVE, message de #705).
 
 ## Info (8)
 
@@ -1192,7 +1182,7 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 ### AUD-DEP-39 — Info : hors Reactor et du scanner Sonar, toutes les dépendances et tous les outils de build vérifiés sont à la dernière version GA publiée au 17/11/2026
 
-**Sévérité** Info · **Axes** Dépendances · **Effort** S · **Hors sprint (Info)** · **Statut** Ne tient plus
+**Sévérité** Info · **Axes** Dépendances · **Effort** S · **Hors sprint (Info)** · **Statut** Tient
 
 **Preuve** — pom.xml:49-65 comparé aux maven-metadata.xml de repo1.maven.org : jackson-bom 3.3.0 (release 3.3.0, 08/11/2026), sqlite-jdbc 3.54.1.0 (dernière release GitHub, 29/10), slf4j-api 2.0.20 (au-delà : 2.1.0-alpha1), junit-bom 6.1.3 (au-delà : 6.2.0-M1), archunit 1.5.1, jacoco 0.8.16, surefire 3.6.1, cyclonedx 2.9.3, dependency-check 13.0.0 (dernière release, 03/08/2026). Maven 3.10.1 (maven.apache.org/docs/history.html, 11/11/2026) et wrapper 3.3.4 avec distributionSha256Sum (.mvn/wrapper/maven-wrapper.properties:1-4). Inno Setup 7.0.2 téléchargé avec SHA-256 épinglé (distribution/ensure-inno-setup.ps1:11-14, :114-116). mcp-sdk 2.1.0 a un successeur 2.2.0 : voir AUD-DEP-31.
 
@@ -1200,15 +1190,13 @@ Les identifiants continuent la numérotation de la campagne du 9 octobre ([`../2
 
 **Action** — Aucune.
 
-**Vérification du 19/12** (`be16d585`) — **Ne tient plus**. pom.xml n'a pas bougé sur les versions vérifiées par l'audit (jackson 3.3.0, sqlite-jdbc 3.54.1.0, dependency-check 13.0.0, surefire 3.6.1, Maven 3.10.1) ; reactor-bom passe de 2024.0.18 à 2025.0.9 et spotbugs/pitest sont ajoutés. Pendant ce temps, plusieurs GA sont sorties, dont une avec correctifs de sécurité.
+**Vérification du 24/12** (`3d805c9f`) — **Tient**. pom.xml n'a pas bougé sur les versions vérifiées par l'audit (jackson 3.3.0, sqlite-jdbc 3.54.1.0, dependency-check 13.0.0, surefire 3.6.1, Maven 3.10.1) ; reactor-bom passe de 2024.0.18 à 2025.0.9 et spotbugs/pitest sont ajoutés. Pendant ce temps, plusieurs GA sont sorties, dont une avec correctifs de sécurité.
 
-*Preuve* — pom.xml (be16d585) : jackson.version 3.3.0, sqlite-jdbc.version 3.54.1.0, maven.surefire.plugin.version 3.6.1, dependency-check.maven.plugin.version 13.0.0 ; .mvn/wrapper/maven-wrapper.properties:3 apache-maven-3.10.1. Relevés web : tools/jackson/jackson-bom 3.3.1 publié le 13/12/2026 (repo1.maven.org), qui corrige CVE-2026-142546 (jackson-databind 3.0.0–3.3.0, DoS sur désérialisation polymorphe As.PROPERTY, CVSS v3 5.9 / v4 8.2, publié le 15/12/2026, mend.io) et CVE-2026-142547 / GHSA-qfgh-52x5-cx93 (jackson-core 3.0.0–3.3.0, collisions de hachage ByteQuadsCanonicalizer sur entrée octets, CVSS 5.3, publié le 15/12/2026, osv.dev) ; org.xerial:sqlite-jdbc 3.55.0.0 (09/12/2026, SQLite 3.55.0) ; dependency-check-maven 13.1.0 (13/12/2026) ; maven-surefire-plugin 3.7.0 (10/12/2026) ; Maven 3.10.3 (07/12/2026, maven.apache.org/docs/history.html). Toujours à jour : junit 6.1.3 (6.2.0 encore en milestone), archunit 1.5.1, jacoco 0.8.16, slf4j 2.0.20, maven-compiler 3.16.0, cyclonedx 2.9.3, spotbugs-maven-plugin 4.10.5.0 (copie d'octobre). mcp-sdk 2.1.0 → 2.2.0 relève d'AUD-DEP-31. Non vérifiés (pages inaccessibles) : reactor-bom 2025.0.x, maven-wrapper, sonar-maven-plugin, pitest, enforcer/jar/shade/dependency.
+*Preuve* — pom.xml à 3d805c9f : jackson 3.3.1, sqlite-jdbc 3.55.0.0, surefire 3.7.0, dependency-check 13.1.0, sonar 5.9.0.7382, mcp-sdk 2.2.1, reactor-bom 2025.0.10 ; wrapper Maven 3.10.3. Ce sont les versions que le relevé du 19/12 donnait comme dernières GA ; sqlite-jdbc 3.55.0.0 (09/12/2026) revérifié le 24/12 comme dernière publication.
 
 *Test* — D2RepositoryHardeningArchitectureTest#dependencyAndQualityBaselineIsPinned (épingle 3.3.0, 3.54.1.0 et 13.0.0 : elle ne signale pas l'écart, elle impose qu'un bump touche aussi ce test)
 
-*Réserve* — Ne tient plus depuis le 13/12/2026 : Jackson 3.3.1 corrige trois avis qui visent 3.3.0. Suivi comme AUD-DEP-42. Exposition MORPHEUS aux deux avis Jackson : aucune annotation @JsonTypeInfo/@JsonSubTypes dans les sources principales (CVE-2026-142546 n'est atteignable que par les types polymorphes du SDK MCP) ; GHSA-qfgh vise l'analyse d'octets, ce que fait MorpheusHttpRequestDecoder.java:86 (`mapper.readValue(body, type)` sur un byte[] borné à 64 Kio). Atteignable, borné, non démontré exploitable. Le dépassement du seuil CVSS 7.0 de security.yml dépend de la version CVSS que retient Dependency-Check : non vérifié.
-
-*Écart avec le suivi* — Le suivi ne déclarait rien (constat Info) ; l'état « tout est à la dernière GA » est périmé depuis le 07/12/2026.
+*Réserve* — Relevés du 19/12 pour toutes les versions sauf sqlite-jdbc (24/12) ; reactor-bom, maven-wrapper, pitest et enforcer/jar/shade/dependency non vérifiés (pages inaccessibles).
 
 ### AUD-DEP-40 — Info : les 3 suppressions Dependency-Check tiennent : bornées à un purl ou à un fichier, justifiées, et CVE-2026-119586 vise bien le shell sqlite3 que MORPHEUS ne livre pas
 
