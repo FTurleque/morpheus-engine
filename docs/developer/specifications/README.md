@@ -47,6 +47,8 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `public-payload-convergence` | [convergence du contenu des réponses publiques](public-payload-convergence.md) | [spec](../../../openspec/specs/public-payload-convergence/spec.md) |
 | `adapter-capability-decomposition` | [commandes et outils servis par des classes de capacité](adapter-capability-decomposition.md) | [spec](../../../openspec/specs/adapter-capability-decomposition/spec.md) |
 | `cli-argument-base` | [base d'arguments de la CLI](cli-argument-base.md) | [spec](../../../openspec/specs/cli-argument-base/spec.md) |
+| `cli-command-help` | [aide d'une commande de la CLI](cli-command-help.md) | changement actif `answer-help-for-one-command-and-resolve-the-project-from-the-directory` |
+| `cli-project-resolution` | [projet d'une commande sans `--project`](cli-project-resolution.md) | changement actif `answer-help-for-one-command-and-resolve-the-project-from-the-directory` |
 | `failure-text-ownership` | [texte d'un échec formé par un seul propriétaire](failure-text-ownership.md) | [spec](../../../openspec/specs/failure-text-ownership/spec.md) |
 | `payload-map-construction` | [construction des cartes de réponse](payload-map-construction.md) | [spec](../../../openspec/specs/payload-map-construction/spec.md) |
 | `mcp-tool-failure-contract` | [échec d'un outil MCP et borne d'un appel](mcp-tool-failure-contract.md) | [spec](../../../openspec/specs/mcp-tool-failure-contract/spec.md) |

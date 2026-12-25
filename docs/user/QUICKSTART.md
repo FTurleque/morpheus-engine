@@ -130,20 +130,26 @@ morpheus projects add --workspace /path/to/project
 morpheus projects list
 ```
 
-Conserver le `projectId` retourné. La sortie nomme le provider retenu pour ce répertoire (`provider=`) : le projet se
+La sortie donne le `projectId` et nomme le provider retenu pour ce répertoire (`provider=`) : le projet se
 publie par lui. Un répertoire qu'aucun provider embarqué ne supporte est refusé (`NO_PROVIDER_FOUND`).
 
 ## 5. Synchroniser et publier
 
+Se placer dans le dossier du projet, ou dans l’un de ses sous-dossiers :
+
 ```bash
-morpheus sync --project <projectId>
-morpheus sync-status --project <projectId>
+cd /path/to/project
+morpheus sync
+morpheus sync-status
 ```
+
+Le projet est celui dont la racine contient le dossier courant. Depuis un autre dossier, ou si plusieurs projets enregistrés
+contiennent celui-ci, le nommer par `--project <projectId>`.
 
 Révision source optionnelle :
 
 ```bash
-morpheus sync --project <projectId> --revision <revision>
+morpheus sync --revision <revision>
 ```
 
 Un snapshot candidat ne remplace l’`ACTIVE` qu’après validation réussie. Si le candidat échoue, l’ancien `ACTIVE` reste publié.
@@ -151,9 +157,9 @@ Un snapshot candidat ne remplace l’`ACTIVE` qu’après validation réussie. S
 ## 6. Composer plusieurs providers
 
 ```bash
-morpheus composition sync --project <projectId>
-morpheus --json composition status --project <projectId>
-morpheus --json composition conflicts --project <projectId>
+morpheus composition sync --project <projectId>   # publie : le projet est toujours nommé
+morpheus --json composition status
+morpheus --json composition conflicts
 ```
 
 La composition conserve ownership, identité provider-scoped, precedence, provenance, candidats non sélectionnés et conflits explicites.
@@ -170,32 +176,32 @@ conflict != silent last-write-wins
 Requirements :
 
 ```bash
-morpheus requirements find --project <projectId> --query "session"
+morpheus requirements find --query "session"
 ```
 
 Changements :
 
 ```bash
-morpheus changes list --project <projectId>
-morpheus changes get --project <projectId> --change <changeId>
+morpheus changes list
+morpheus changes get --change <changeId>
 ```
 
 Artefacts :
 
 ```bash
-morpheus constraints list --project <projectId> --change <changeId>
-morpheus acceptance-criteria list --project <projectId> --change <changeId>
-morpheus decisions list --project <projectId> --change <changeId>
-morpheus tasks list --project <projectId> --change <changeId>
+morpheus constraints list --change <changeId>
+morpheus acceptance-criteria list --change <changeId>
+morpheus decisions list --change <changeId>
+morpheus tasks list --change <changeId>
 ```
 
 ## 8. Traçabilité, analyse et qualité
 
 ```bash
-morpheus trace-requirement --project <projectId> --requirement <requirementId> --depth 2
-morpheus change-context --project <projectId> --change <changeId> --depth 2
-morpheus analyze-change --project <projectId> --change <changeId> --depth 2
-morpheus quality --project <projectId>
+morpheus trace-requirement --requirement <requirementId> --depth 2
+morpheus change-context --change <changeId> --depth 2
+morpheus analyze-change --change <changeId> --depth 2
+morpheus quality
 ```
 
 L’analyse ne promeut ni n’active le contenu proposé.
@@ -233,7 +239,7 @@ ALLOWED != applied
 ## 10. Mode JSON
 
 ```bash
-morpheus --json requirements find --project <projectId> --query "session"
+morpheus --json requirements find --query "session"
 ```
 
 Pour automatiser : lire le code de sortie, parser le JSON de `stdout`, utiliser `stderr` pour le diagnostic humain.

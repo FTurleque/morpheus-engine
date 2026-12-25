@@ -215,6 +215,8 @@ Aucune branche ne choisit entre deux candidats.
   interdite par l'exigence existante).
 - **Compromis** : une valeur d'option égale à `--help` (par exemple `--query --help`) est lue comme une demande d'aide.
   `CommandOptions` refuse déjà une valeur qui commence par `--` (« requires a value ») : aucun appel accepté ne change.
+  `-h` ne commence pas par `--` : placé juste après une option, il est une valeur acceptée et le reste.
+- **Lecteur retenu** : `GlobalArgs`, que `CliCommandPaths` et toutes les classes de capacité interrogent.
 - **ADR** : non concerné.
 
 ### D4 : un résolveur partagé, qui refuse l'ambiguïté
@@ -243,6 +245,8 @@ Aucune branche ne choisit entre deux candidats.
   nomme toujours sa cible.
 - **Alternatives écartées** : résolution partout (une mutation viserait le projet du répertoire où l'on se trouve par
   hasard).
+- **`composition sync`** : écrit et n'est pas la commande `sync` que le mainteneur a nommée ; il garde `--project`
+  obligatoire, et sa ligne d'usage le dit.
 - **Compromis** : deux régimes à documenter dans `docs/user/CLI.md`.
 - **ADR** : non concerné.
 
@@ -250,7 +254,7 @@ Aucune branche ne choisit entre deux candidats.
 
 | Constat | Source A | Source B | Traitement proposé |
 |---|---|---|---|
-| `reason help` et `reason --help` sont servis par `MorpheusReasoningCli` | `MorpheusReasoningCli` (action `help`) | `adapter-capability-decomposition` › The embedded help of the CLI SHALL be written by the help branch alone, qui vise l'aide générale | hors périmètre ; à trancher : rattacher à la branche de l'aide ou l'écrire comme exception nommée |
+| `reason help` et `reason --help` sont servis par `MorpheusReasoningCli` | `MorpheusReasoningCli` (action `help`) | `adapter-capability-decomposition` › The embedded help of the CLI SHALL be written by the help branch alone, qui vise l'aide générale | l'aide générale gagne les lignes d'usage de `reason`, pour que `help reason` réponde ; le texte propre reste une exception nommée par la spec ; à trancher : rattacher à la branche de l'aide ou l'écrire comme exception nommée |
 | L'aide embarquée range ses sections par jalon (« M26, opt-in », « M25 ») | `MorpheusCli#printHelp`, `MODES_AND_FAMILIES` | lecteur visé : utilisateur final | hors périmètre ; inscrit à la feuille de route |
 | `docs/user/QUICKSTART.md` s'intitule « MORPHEUS 1.0 » et nomme l'installeur 1.0.0 | `docs/user/QUICKSTART.md` | version produit courante | à corriger par la tâche qui met ce guide à jour |
 

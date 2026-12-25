@@ -60,6 +60,9 @@ ce qui refuse une sous-commande qui en garde sa propre copie.
   compte par `CliCommandRun.internalError`.
 - **Options globales** (`GlobalArgs`) : `--json`, `--data-dir`, `--config-dir`, `--db` ; une option de disposition
   répétée est refusée, `--json` répété est admis.
+- **Demande d'aide** (`GlobalArgs`) : `<mots> --help` et `<mots> -h` sont lus comme `help <mots>` (voir
+  [`cli-command-help`](cli-command-help.md)). Le projet d'une commande sans `--project` est donné par
+  `CliProjectSelection` (voir [`cli-project-resolution`](cli-project-resolution.md)).
 - **Analyseur partagé** (`CommandOptions`) : refus, dans cet ordre, de `unexpected positional argument: X`,
   `unknown option: --x`, `duplicate option: --x`, `--x requires a value`, puis
   `--x requires a non-blank value; omit the option to leave it unset`. Une sous-commande n'obtient des options
