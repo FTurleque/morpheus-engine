@@ -1,6 +1,6 @@
 # ADR-0126 — Publier un snapshot complet sous une ancre BUILDING, et dire dans le reçu ce qui a été exécuté
 
-> **Archivée.** Cette décision est consolidée dans [ADR-0144](../../../architecture/adr/DATA-0144-publication-complete-cli-et-http.md). Ce texte n'est plus en vigueur et n'est pas tenu à jour.
+> **Archivée.** Cette décision est consolidée dans [ADR-0144](DATA-0144-publication-complete-cli-et-http.md). Ce texte n'est plus en vigueur et n'est pas tenu à jour.
 
 - Statut : **Remplacée par ADR-0144**
 - Date : 2026-10-24

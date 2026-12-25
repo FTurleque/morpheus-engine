@@ -1,6 +1,6 @@
 # ADR-0067 — Synchronisation HTTP explicite par full snapshot conservateur
 
-> **Archivée.** Cette décision est consolidée dans [ADR-0144](../../../architecture/adr/DATA-0144-publication-complete-cli-et-http.md). Ce texte n'est plus en vigueur et n'est pas tenu à jour.
+> **Archivée.** Cette décision est consolidée dans [ADR-0144](DATA-0144-publication-complete-cli-et-http.md). Ce texte n'est plus en vigueur et n'est pas tenu à jour.
 
 - Statut : **Remplacée par ADR-0144**
 - Date : 2026-07-24

@@ -60,7 +60,7 @@ context: |
     s'appellent pas entre eux ; les exceptions sont des listes nommées par un test
     (.claude/rules/architecture.md).
   - Une lecture métier ne voit que des snapshots publiés (ARCH-0192) ; une publication est complète et
-    s'active atomiquement, l'état publié restant en place après un échec (DATA-0143, DATA-0144).
+    s'active atomiquement, l'état publié restant en place après un échec (DATA-0143, DATA-0193).
   - Lire n'écrit jamais ; une écriture a son intention explicite, sa révision attendue (CAS) et son refus
     nommé (SEC-0187). Pas de last-write-wins.
   - UNKNOWN n'est jamais converti en BLOCKED ni en PASS (ARCH-0124, BE-0119).
@@ -101,7 +101,7 @@ context: |
   LIMITES ASSUMÉES, à ne pas présenter comme des défauts ni promettre de lever en passant : un plugin
   est du code de confiance épinglé, pas un code confiné (SEC-0173) ; la terminaison des descendants d'un
   pair MCP est faite au mieux (SECURITY.md) ; un seul backend persistant (DATA-0182) ; pas de
-  publication incrémentale (DATA-0144) ; pas d'IAM d'entreprise (arc42 §3.4).
+  publication incrémentale (DATA-0193) ; pas d'IAM d'entreprise (arc42 §3.4).
 
   Langue : artefacts en français. Restent en anglais les marqueurs OpenSpec (Requirement, Scenario,
   GIVEN/WHEN/THEN/AND, SHALL/MUST, ADDED/MODIFIED/REMOVED/RENAMED, Why, What Changes, Capabilities,

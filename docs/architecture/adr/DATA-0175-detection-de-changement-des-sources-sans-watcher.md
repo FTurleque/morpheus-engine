@@ -78,7 +78,7 @@ une reconstruction complète.
 9. **Signaux** : aucun watcher n'est livré. Un `SourceWatchSignal` fourni par un appelant déclenche ou borne un scan ;
    seul le scan prouve l'état.
 
-Périmètre : application et stores. Hors périmètre : publication et reçu (ADR-0144).
+Périmètre : application et stores. Hors périmètre : publication et reçu (ADR-0193).
 
 ## Do's and Don'ts
 
@@ -141,5 +141,5 @@ Changer d'empreinte produit le même effet une fois.
 - Vues arc42 : [section 6.1, synchronisation d'un projet](../arc42/06-vue-execution.md).
 - Étude ou PR : [VALIDATION_M7](../../project/validation/VALIDATION_M7.md).
 - Remplace : [ADR-0125](../../project/history/adr/DATA-0125-detection-de-changement-des-sources.md) · Remplacé par : —
-- Voir aussi : [ADR-0144](DATA-0144-publication-complete-cli-et-http.md) (publication et reçu),
+- Voir aussi : [ADR-0193](DATA-0193-publication-complete-par-un-seul-cas-d-usage.md) (publication et reçu),
   [ADR-0182](DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md) (ports et SQLite).

@@ -155,7 +155,7 @@ sont `ADDED`, `MODIFIED`, `DELETED`, `MOVED` et `UNCHANGED`.
 - [ADR-0036](DATA-0036-published-history-comparison-and-logical-rollback.md) — historique publié.
 - [ADR-0018](DATA-0018-sqlite-initial-persistent-store.md) et
   [ADR-0021](DATA-0021-sqlite-schema-migrations-foundation.md) — SQLite et migrations.
-- [ADR-0144](../../../architecture/adr/DATA-0144-publication-complete-cli-et-http.md) — ce qu'une synchronisation exécute et ce que son reçu
+- [ADR-0144](DATA-0144-publication-complete-cli-et-http.md) — ce qu'une synchronisation exécute et ce que son reçu
   en dit.
-- [ADR-0144](../../../architecture/adr/DATA-0144-publication-complete-cli-et-http.md) — synchronisation HTTP.
+- [ADR-0144](DATA-0144-publication-complete-cli-et-http.md) — synchronisation HTTP.
 - [VALIDATION_M7](../../validation/VALIDATION_M7.md).

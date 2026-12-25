@@ -182,7 +182,7 @@ autres sont actifs sous `openspec/changes/`, et leur avancement se lit dans leur
 | Ordre | Changement | Ce qu'il livre | Dépend de |
 |---|---|---|---|
 | 1 | `synchronize-a-project-through-one-application-use-case` | une seule séquence de synchronisation, dans l'application ; reçu sans changement exact | — |
-| 2 | `let-an-mcp-client-list-projects-and-synchronize-one` | outils MCP `list_projects` et `sync_project` | 1, et un ADR consolidé remplaçant DATA-0144 |
+| 2 | `let-an-mcp-client-list-projects-and-synchronize-one` | outils MCP `list_projects` et `sync_project` | 1, et ADR-0193 |
 | 3 | `describe-the-mcp-catalogue-to-its-client` | instructions MCP, description de chaque paramètre, annotation de lecture seule | — |
 | 4 | `serve-the-quality-report-and-change-analysis-to-mcp-clients` | outils MCP `get_quality_report` et `analyze_change` ; un assembleur par lecture | 2 |
 | 5 | `serve-a-declared-mcp-tool-profile` | option `--tools` à deux profils, `core` et `all` | 3 ; le profil par défaut reste à décider |

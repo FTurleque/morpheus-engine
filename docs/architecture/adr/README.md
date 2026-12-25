@@ -88,7 +88,6 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) | Contenu métier persisté par snapshot en tables typées | **Acceptée** |
 | [ADR-0142](DATA-0142-references-externes.md) | Références externes : persistées par snapshot, résolues sur demande, observées sans mutation | **Acceptée** |
 | [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) | Snapshots versionnés, activation atomique, récupération et concurrence bornées | **Acceptée** |
-| [ADR-0144](DATA-0144-publication-complete-cli-et-http.md) | Publication complète d'un snapshot, en CLI comme en HTTP | **Acceptée** |
 | [ADR-0146](BE-0146-journal-operationnel-slf4j-et-fichier-borne.md) | Journal opérationnel : un seul binding SLF4J, un fichier borné à la demande | **Acceptée** |
 | [ADR-0149](ARCH-0149-une-commande-et-un-outil-sont-servis-par-une-classe-de-capacite.md) | Une commande CLI et un outil MCP sont servis par une classe de capacité ; un dispatcher ne tient aucun cas d'usage | **Acceptée** |
 | [ADR-0150](ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md) | Le cœur applicatif touche le disque local par des classes nommées, et jamais le réseau | **Acceptée** |
@@ -122,6 +121,7 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0190](GEN-0190-tenir-le-registre-d-adr-avec-trois-gabarits.md) | Tenir le registre d'ADR au format Archgate, avec trois gabarits et l'archive dans l'historique du projet | **Acceptée** |
 | [ADR-0191](BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md) | Déclarer les capacités d'un provider à la sonde, sans en faire un critère de choix | **Acceptée** |
 | [ADR-0192](ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md) | Lectures métier et recherche ordonnée sur le snapshot publié | **Acceptée** |
+| [ADR-0193](DATA-0193-publication-complete-par-un-seul-cas-d-usage.md) | Publication complète d'un snapshot, par un seul cas d'usage en CLI, HTTP et MCP | **Acceptée** |
 
 Les preuves de qualification de chaque jalon sont dans [`../../project/validation/`](../../project/validation/README.md).
 
