@@ -7,14 +7,14 @@ Windows, sans filtre de chemins : la jambe Linux exécute le gate M21 (`validate
 complet, installeurs compris. Relevé du 25 décembre 2026 (`gh run list`) : la CI de la PR `docs/release-1.2.4-published` a
 duré 27 minutes, celle des PR de code 40 à 42 minutes. Sur les 60 jours précédents, 105 des 529 commits sont de type
 `docs`. Or ce qui juge un texte, ce sont les tests de `morpheus-architecture-tests`, qui lisent la documentation, les ADR
-et les artefacts OpenSpec ; ni la couverture, ni le SBOM, ni l'installeur Windows ne dépendent d'une page de `docs/`.
+et les artefacts OpenSpec ; l'installeur Windows, lui, ne dépend pas d'une page de `docs/`.
 
 ## What Changes
 
 - La CI classe chaque pull request : « documentation seule » quand tous ses fichiers modifiés appartiennent à une liste
   déclarée de chemins documentaires, « complète » sinon.
-- Une pull request « documentation seule » exécute la suite d'architecture sur Linux, et n'exécute ni le gate M21 complet
-  ni le gate M28.
+- Une pull request « documentation seule » garde la jambe Linux entière et, sur Windows, exécute les tests des scripts et
+  `./mvnw clean verify` à la place du gate M28 et de ses deux installeurs.
 - Le classement échoue fermé : un fichier hors liste, une liste de fichiers illisible ou un événement autre qu'une pull
   request donnent la voie complète.
 - Les noms des contrôles restent les mêmes, pour que la protection de branche continue de les exiger.
@@ -54,19 +54,18 @@ Mainteneur ; CI ; protection de la branche `main`.
 | `ci.yml` n'a aucun filtre de chemins | existant vérifié | `.github/workflows/ci.yml` |
 | Une PR de documentation a duré 27 minutes | existant vérifié | `gh run list`, 25/12/2026 |
 | 105 commits `docs` sur 529 en 60 jours | existant vérifié | `git log --since="60 days ago"`, 25/12/2026 |
-| Des tests hors de la suite d'architecture lisent-ils `docs/` ou `openspec/` ? | question ouverte | à relever avant d'écrire la liste |
+| Des tests d'autres modules et des scripts lisent `docs/` | existant vérifié | tests Python de `scripts/tests/`, `morpheus-api` ; la voie courte exécute le réacteur entier |
+| `validate-m28` lit `docs/user/MCP_CLIENTS.md` | existant vérifié | `scripts/validate-m28.sh` |
+| La CI lance `./mvnw clean verify` sur Linux et Windows à chaque pull request | existant vérifié | GEN-0133, point 4 |
 | La protection de branche exige les contrôles `exact-head` | existant vérifié | `docs/project/governance/ROADMAP.md`, « Politique de branches » ; noms à relever dans les réglages du dépôt |
 | Le classement échoue fermé | décision | un doute sur la nature d'une PR ne doit jamais alléger sa preuve |
 
 ## Impact
 
 `.github/workflows/ci.yml`, un fichier de liste, un test de contrat sous `morpheus-architecture-tests`,
-`docs/developer/BUILD_AND_TEST.md`, `.github/AI_GOVERNANCE.md` si la liste y est citée. ADR : à proposer si le mainteneur
-juge que réduire la preuve d'une PR passe le filtre (livraison).
+`docs/developer/BUILD_AND_TEST.md`, `.github/AI_GOVERNANCE.md` si la liste y est citée. ADR : non concerné, GEN-0133
+reste respecté sur les deux systèmes.
 
 ## Questions ouvertes
 
-- **Liste** (mainteneur) : `docs/**`, les `*.md` de la racine et `openspec/**` ? Les fichiers de `.claude/` sont jugés par
-  des tests d'architecture mais chargent aussi des hooks : proposés hors liste.
-- **Couverture différentielle** (mainteneur) : l'étape Linux de couverture des lignes changées est sans objet pour une PR
-  sans Java ; la sauter ou la laisser constater zéro ligne ?
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.

@@ -1,0 +1,197 @@
+{
+  "campaign": "PREMIER-CONTACT",
+  "approved": true,
+  "delivery": "merge",
+  "parallel": 3,
+  "parallel_sprints": 3,
+  "follow_ups": true,
+  "decisions": {
+    "origine": "/fury:prepare « tous » du 2026-12-25 : les quatorze changes actifs et un quinzième pour l'échec de mise à jour de l'installeur 1.2.4.",
+    "exclusions": "Audit du 2026-11-17 soldé ; sujets LATER de ROADMAP.md ; désinstallation tenue par un serveur ouvert ; ni tag, ni release : la correction de l'installeur est effective à la release suivante.",
+    "adr-applicables": "GEN-0185 et GEN-0096 (installeur) ; GEN-0133 point 4 (la voie courte garde clean verify sur les deux systèmes) ; ARCH-0179, SEC-0187, ARCH-0149, ARCH-0162, BE-0106, BE-0151 (MCP) ; ARCH-0124 et DATA-0081 (qualité) ; GEN-0186 (CLI) ; ARCH-0121, ARCH-0136, DATA-0141, DATA-0184 (archive).",
+    "linux": "Les validateurs Linux tournent dans un clone LF placé dans WSL Ubuntu, supprimé ensuite. Un seul à la fois. archgate check n'est probant que sur cet arbre LF (total non nul).",
+    "budgets": "Un budget M19 dépassé se corrige dans le code. Ni budget, ni ratchet, ni borne de test relevés pour passer.",
+    "poste": "L'installation MORPHEUS du poste et ses serveurs MCP ne sont ni arrêtés ni modifiés ; les essais emploient le Setup de fumée et des bases jetables.",
+    "apres-fusion": "À constater par le pilote et à rapporter : répétition de release lancée par la lane nocturne avec le gate M28 ; voie courte sur la première pull request documentaire.",
+    "2026-12-25-adr": "ADR-0192 (remplace ADR-0137) et ADR-0193 (remplace ADR-0144) acceptés par le mainteneur le 2026-12-25.",
+    "2026-12-25-installeur": "Nommer les programmes et proposer réessayer, fermer ces seuls programmes ou annuler ; Claude n'est jamais fermé ; en mode silencieux, refus sans rien fermer.",
+    "2026-12-25-mcp": "Profil par défaut : tous les outils ; catalogue court sur demande par --tools core. Mode d'emploi du serveur : 2 000 caractères au plus. sync_project sans confirmation ; reçu sans changement : décomptes du snapshot actif.",
+    "2026-12-25-cli": "Projet déduit du dossier courant, sync compris ; refus en cas d'ambiguïté.",
+    "2026-12-25-archives": "Conservé en dernier sprint, avec migration SQLite et version 1.2.5, sans release.",
+    "2026-12-25-repetition": "Chaque nuit et à la demande.",
+    "2026-12-25-accord": "Plan approuvé jusqu'à la fusion dans main : développement, commits, push, une pull request par sprint, Auto-fix, auto-merge sur CI verte, correction de la CI, corrections hors plan dans le même sprint, archivage, ménage des branches et worktrees FURY, mise à jour de main dans le dossier principal. Ni tag, ni release, ni suppression Docker."
+  },
+  "sprints": [
+    {
+      "id": "PC-LIVRAISON",
+      "changes": [
+        {
+          "id": "say-which-programs-hold-an-installation-open",
+          "after": [],
+          "locks": [
+            "poste-installeur"
+          ]
+        },
+        {
+          "id": "rehearse-the-tag-time-installer-gate-before-tagging",
+          "after": [],
+          "locks": [
+            "poste-installeur",
+            "build-and-test-doc"
+          ]
+        },
+        {
+          "id": "run-a-short-lane-for-documentation-only-pull-requests",
+          "after": [],
+          "locks": [
+            "build-and-test-doc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PC-RECHERCHE",
+      "changes": [
+        {
+          "id": "find-requirements-through-scenarios-and-without-accents",
+          "after": [],
+          "locks": [
+            "recherche-exigences",
+            "catalogue-mcp",
+            "budget-m19"
+          ]
+        },
+        {
+          "id": "order-requirement-search-results-by-relevance",
+          "after": [
+            "find-requirements-through-scenarios-and-without-accents"
+          ],
+          "locks": [
+            "recherche-exigences",
+            "catalogue-mcp",
+            "budget-m19"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PC-CLI",
+      "changes": [
+        {
+          "id": "keep-the-installer-names-of-user-guides-current",
+          "after": [],
+          "locks": [
+            "quickstart"
+          ]
+        },
+        {
+          "id": "answer-help-for-one-command-and-resolve-the-project-from-the-directory",
+          "after": [
+            "keep-the-installer-names-of-user-guides-current"
+          ],
+          "locks": [
+            "quickstart",
+            "aide-cli"
+          ]
+        },
+        {
+          "id": "group-the-embedded-help-by-use",
+          "after": [
+            "answer-help-for-one-command-and-resolve-the-project-from-the-directory"
+          ],
+          "locks": [
+            "aide-cli"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PC-MCP",
+      "changes": [
+        {
+          "id": "synchronize-a-project-through-one-application-use-case",
+          "after": [
+            "group-the-embedded-help-by-use"
+          ],
+          "locks": [
+            "synchronisation"
+          ]
+        },
+        {
+          "id": "describe-the-mcp-catalogue-to-its-client",
+          "after": [
+            "order-requirement-search-results-by-relevance"
+          ],
+          "locks": [
+            "catalogue-mcp",
+            "poste-installeur"
+          ]
+        },
+        {
+          "id": "let-an-mcp-client-list-projects-and-synchronize-one",
+          "after": [
+            "synchronize-a-project-through-one-application-use-case",
+            "describe-the-mcp-catalogue-to-its-client"
+          ],
+          "locks": [
+            "synchronisation",
+            "catalogue-mcp",
+            "poste-installeur"
+          ]
+        },
+        {
+          "id": "serve-the-quality-report-and-change-analysis-to-mcp-clients",
+          "after": [
+            "let-an-mcp-client-list-projects-and-synchronize-one"
+          ],
+          "locks": [
+            "catalogue-mcp",
+            "rapport-qualite",
+            "poste-installeur"
+          ]
+        },
+        {
+          "id": "report-requirements-without-a-scenario",
+          "after": [
+            "serve-the-quality-report-and-change-analysis-to-mcp-clients"
+          ],
+          "locks": [
+            "rapport-qualite",
+            "budget-m19"
+          ]
+        },
+        {
+          "id": "serve-a-declared-mcp-tool-profile",
+          "after": [
+            "serve-the-quality-report-and-change-analysis-to-mcp-clients",
+            "group-the-embedded-help-by-use"
+          ],
+          "locks": [
+            "catalogue-mcp",
+            "aide-cli",
+            "poste-installeur"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PC-HISTORIQUE",
+      "changes": [
+        {
+          "id": "read-archived-openspec-changes-as-history",
+          "after": [
+            "report-requirements-without-a-scenario",
+            "serve-a-declared-mcp-tool-profile",
+            "order-requirement-search-results-by-relevance"
+          ],
+          "locks": [
+            "catalogue-mcp",
+            "aide-cli",
+            "rapport-qualite",
+            "schema-sqlite"
+          ]
+        }
+      ]
+    }
+  ]
+}

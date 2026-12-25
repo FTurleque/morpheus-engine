@@ -53,8 +53,8 @@ Sans objet.
 
 Le classement lit les noms de fichiers d'une pull request, contenu non fiable : ils ne sont comparés qu'à la liste, jamais
 interpolés dans une commande. La liste et le workflow lus sont ceux de la branche de base, pas ceux de la pull request,
-pour qu'une PR ne puisse pas s'accorder elle-même la voie courte. [QUESTION] l'événement `pull_request` donne-t-il au job
-la liste de la base sans extraction supplémentaire ? À vérifier dans la documentation de GitHub Actions avant 2.2.
+pour qu'une PR ne puisse pas s'accorder elle-même la voie courte. Le job extrait l'historique complet
+(`fetch-depth: 0`) : la liste se lit par `git show` au commit de base de l'événement.
 
 ## Gestion des erreurs et reprise
 
@@ -101,7 +101,7 @@ flowchart TD
     diff -->|"non"| full
     diff -->|"oui"| tous{"Tous dans la liste documentaire de la base ?"}
     tous -->|"non"| full
-    tous -->|"oui"| court["Voie courte : suite d'architecture sur Linux"]
+    tous -->|"oui"| court["Voie courte : M21 sur Linux, clean verify sur Windows"]
     court --> verdict(["Contrôles exact-head : verdict rendu"])
     full --> verdict
 ```
@@ -110,14 +110,15 @@ Trois des quatre branches mènent à la voie complète : c'est le sens de « éc
 
 ## Décisions
 
-### D1 : la voie courte exécute la suite d'architecture entière
+### D1 : la voie courte exécute le réacteur entier
 - **Nature** : [DÉCISION]
 - **Exigences servies** : Une pull request de documentation seule exécute la voie courte
-- **Choix** : `./mvnw test -pl morpheus-architecture-tests -am`, sans sélection de tests.
-- **Alternatives écartées** : ne lancer que les tests « documentaires » par motif de nom (une règle sur un texte porte
+- **Choix** : jambe Linux inchangée ; jambe Windows : tests des scripts et `./mvnw clean verify`, sans le gate M28.
+- **Alternatives écartées** : la seule suite d'architecture sur Linux (GEN-0133 exige le réacteur sur les deux systèmes à
+  chaque pull request, et des tests d'autres modules lisent `docs/`) ; ne lancer que les tests « documentaires » par motif de nom (une règle sur un texte porte
   n'importe quel nom ; la sélection serait un gate affaibli).
-- **Compromis** : la compilation du réacteur reste payée.
-- **ADR** : non concerné.
+- **Compromis** : seul le temps des installeurs est gagné.
+- **ADR** : GEN-0133, point 4, respecté.
 
 ### D2 : mêmes jobs, étapes conditionnelles
 - **Nature** : [DÉCISION]
@@ -125,7 +126,7 @@ Trois des quatre branches mènent à la voie complète : c'est le sens de « éc
 - **Choix** : le job `verify` garde son nom et sa matrice ; ses étapes lourdes portent une condition.
 - **Alternatives écartées** : filtre `paths` au niveau du déclencheur (un contrôle requis qui ne démarre pas reste « en
   attente » et bloque la fusion) ; second workflow (deux jeux de noms de contrôles).
-- **Compromis** : la jambe Windows démarre pour ne presque rien faire.
+- **Compromis** : une condition par étape lourde à relire.
 - **ADR** : non concerné.
 
 ### D3 : classement par exclusion, liste lue de la base
@@ -135,7 +136,7 @@ Trois des quatre branches mènent à la voie complète : c'est le sens de « éc
 - **Alternatives écartées** : liste de chemins « de code » qui déclenchent la voie complète (un chemin oublié allège la
   preuve en silence).
 - **Compromis** : une PR mixte paie toujours le plein tarif.
-- **ADR** : à proposer si le mainteneur le juge nécessaire (voir proposition).
+- **ADR** : non concerné.
 
 ### D4 : la liste est gardée par une assertion textuelle
 - **Nature** : [DÉCISION]
@@ -157,8 +158,8 @@ Trois des quatre branches mènent à la voie complète : c'est le sens de « éc
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| … exécute la voie courte | les deux | deux PR d'essai (page conforme, page fautive), exécutions consignées | manuel, par le mainteneur |
-| Le classement … échoue fermé | les quatre | test du script de classement (`scripts/tests/`) ; PR d'essai mixte | à écrire ; manuel |
+| … exécute la voie courte | les deux | contrat de workflow : étapes de chaque voie ; première PR documentaire après la fusion | à écrire ; après la fusion |
+| Le classement … échoue fermé | les quatre | test du script de classement (`scripts/tests/`) | à écrire |
 | La liste … déclarée une fois et gardée | les deux | test de contrat, violation plantée | à écrire |
 
 ## Documentation durable et diagrammes à mettre à jour
@@ -168,4 +169,8 @@ classement est ajouté (versions `.ps1` et `.sh` seulement s'il tourne sur les d
 
 ## Questions ouvertes
 
-Aucune au-delà de celles de la proposition et de la rubrique Sécurité.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Liste : `docs/**`, les `*.md` de la racine et `openspec/**`, sauf `docs/developer/reference/openapi/` et les pages que lit
+  le gate M28. `.claude/` en est absent.
+- Couverture différentielle : l'étape reste, elle constate zéro ligne Java.

@@ -185,4 +185,8 @@ Page durable `release-gate-rehearsal.md` ; `docs/project/validation/RELEASE_QUAL
 
 ## Questions ouvertes
 
-Aucune au-delà de celles de la proposition.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- `-BaseRef` : un commit de `main` non tagué exerce le gate à l'identique, la valeur par défaut étant celle du tag. Le contrat
+  compare aussi le `shell` de l'étape.
+- Coût : le gate s'exécute chaque nuit et sur `workflow_dispatch`.

@@ -23,14 +23,20 @@ de ce gate DOIT faire échouer la répétition.
 
 ### Requirement: L'invocation du gate ne diverge pas entre la répétition et la release
 
-Le build DOIT (MUST) comparer l'invocation du gate d'installeur dans le workflow de release et dans la répétition. Une
-différence autre que l'origine de la version DOIT faire échouer le build, qui nomme les deux fichiers et l'argument.
+Le build DOIT (MUST) comparer l'invocation du gate d'installeur, interpréteur compris, dans le workflow de release et dans
+la répétition. Une différence autre que l'origine de la version DOIT faire échouer le build, qui nomme les deux fichiers et
+ce qui diffère.
 
 #### Scenario: Argument ajouté à la release seule
 - **GIVEN** un argument ajouté à l'invocation du gate dans le workflow de release et pas dans la répétition
 - **WHEN** la suite de build s'exécute
 - **THEN** elle échoue et nomme l'argument et les deux workflows
 - **AND** le contrôle, sans cette violation plantée, a trouvé l'invocation dans chacun des deux fichiers
+
+#### Scenario: Interpréteur différent
+- **GIVEN** la répétition qui lance le gate par `pwsh` quand la release le lance par `powershell`
+- **WHEN** la suite de build s'exécute
+- **THEN** elle échoue et nomme les deux interpréteurs
 
 #### Scenario: Invocations alignées
 - **WHEN** les deux invocations ne diffèrent que par l'origine de la version
