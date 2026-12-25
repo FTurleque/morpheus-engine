@@ -182,6 +182,8 @@ class SqliteQueryPlanGuardTest {
                 assertEquals(List.of("USE TEMP B-TREE FOR GROUP BY"),
                         plan.stream().filter(line -> line.contains("USE TEMP B-TREE")).toList(),
                         "the page keeps the order of its index: " + plan);
+                assertEquals(1, plan.stream().filter(line -> line.equals("MATERIALIZE matches")).count(),
+                        "the total and the page read one evaluation of the search: " + plan);
                 assertEquals(1, plan.stream().filter(line -> line.startsWith("SEARCH snapshot_scenarios")).count(),
                         "the scenarios are searched once, by the snapshot: " + plan);
                 assertTrue(plan.stream().filter(line -> line.contains("scenario_texts"))

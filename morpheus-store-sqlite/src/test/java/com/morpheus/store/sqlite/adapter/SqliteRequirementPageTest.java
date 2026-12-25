@@ -141,8 +141,8 @@ class SqliteRequirementPageTest {
 
             assertEquals(1, occurrences(searching, SqliteVersionedRequirementStore.MATCH_FUNCTION),
                     "the corpus of a row is built by one call, with every term in one parameter: " + searching);
-            assertEquals(7, occurrences(searching, "?"), "the snapshot of the scenarios, snapshot, specification, "
-                    + "terms, limit, offset and the anchor snapshot: " + searching);
+            assertEquals(8, occurrences(searching, "?"), "the snapshot of the scenarios, snapshot, specification, "
+                    + "terms, the snapshot of the page, limit, offset and the anchor snapshot: " + searching);
             assertEquals(1, occurrences(searching, "snapshot_scenarios"),
                     "the scenarios of the snapshot are read once, not once per requirement: " + searching);
             assertEquals(0, occurrences(SqliteVersionedRequirementStore.pageSql(false, false, order),

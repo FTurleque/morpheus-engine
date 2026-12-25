@@ -246,6 +246,27 @@ lancé à la main sur `main`, runners GitHub, sans JFR) :
 | `orchestration_state_p95_ms` | 178 | 264 | 2,000 ms |
 
 
+##### Recherche d'exigences : la fixture porte des scénarios (25 décembre 2026)
+
+La recherche lit aussi les scénarios de chaque exigence et replie les accents (ADR-0192). La fixture de
+`M19QueryPerformanceGate#tenThousandRequirementSqliteQueryStaysWithinFrozenBudgetAndOrderingIsStable` porte donc 30,000
+scénarios accentués, trois par exigence : sans eux, le gate ne jugerait pas ce que la recherche lit. Les 10,000
+exigences, la page, le protocole et la borne ne changent pas ; la comparaison avec les mesures antérieures est entre
+deux corpus différents.
+
+Windows 10, 16 processeurs logiques, JDK 21.0.12, tas de 768 MiB, le gate lancé seul, machine partagée avec d'autres
+builds ; « avant » est `206299c3`, sur la fixture sans scénarios :
+
+| Métrique | Avant (trois exécutions) | Première écriture | Après (deux exécutions) | Borne |
+|---|---|---|---|---|
+| `requirement_query_p95_ms` | 104 ; 65 ; 101 | 525 | 245 ; 327 | 1,000 ms |
+| `requirement_query_last_page_p95_ms` | 201 ; 124 ; 133 | 802 | 235 ; 360 | 1,000 ms |
+| `requirement_query_no_match_p95_ms` | 133 ; 131 ; 220 | 977 | 318 ; 261 | 1,000 ms |
+
+La première écriture tenait la borne de justesse : elle décidait chaque ligne deux fois, une pour le total et une pour la
+page, et décomposait chaque corpus entier. L'énoncé décide maintenant chaque ligne une fois, et le repli lit une table
+pour les caractères courants.
+
 ## 5. Budgets de comportement non temporels
 
 Ces contraintes sont également bloquantes :

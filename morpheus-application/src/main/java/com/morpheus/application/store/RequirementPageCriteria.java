@@ -4,12 +4,10 @@ import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.specification.SpecificationId;
 
-import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -25,7 +23,6 @@ import java.util.stream.Stream;
  * which is the definition, by calling {@link #corpusHoldsEveryTerm}.</p>
  */
 public record RequirementPageCriteria(Optional<SpecificationId> specificationId, List<String> terms) {
-    private static final Pattern COMBINING_MARKS = Pattern.compile("\\p{M}+");
 
     public RequirementPageCriteria {
         Objects.requireNonNull(specificationId, "specificationId");
@@ -87,7 +84,6 @@ public record RequirementPageCriteria(Optional<SpecificationId> specificationId,
      * ({@code œ}, {@code ß}). Normalizing a normalized text returns it unchanged. The result only serves to compare.
      */
     public static String normalize(String value) {
-        String decomposed = Normalizer.normalize(value, Normalizer.Form.NFD);
-        return COMBINING_MARKS.matcher(decomposed).replaceAll("").toLowerCase(Locale.ROOT).strip();
+        return DiacriticFolding.withoutDiacritics(value).toLowerCase(Locale.ROOT).strip();
     }
 }

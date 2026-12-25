@@ -68,6 +68,17 @@ class RequirementPagePortTest {
     }
 
     @Test
+    void theFoldingOfEveryCharacterIsItsDecompositionWithoutMarks() {
+        List<String> different = java.util.stream.IntStream.rangeClosed(0, Character.MAX_CODE_POINT)
+                .filter(codePoint -> Character.getType(codePoint) != Character.SURROGATE)
+                .mapToObj(codePoint -> "é" + Character.toString(codePoint) + "\u0327\u0301x")
+                .filter(text -> !DiacriticFolding.withoutDiacritics(text).equals(DiacriticFolding.decomposed(text)))
+                .toList();
+
+        assertEquals(List.of(), different);
+    }
+
+    @Test
     void theNormalizationOfANormalizedTextIsThatText() {
         List<String> unstable = java.util.stream.IntStream.rangeClosed(0, Character.MAX_CODE_POINT)
                 .filter(codePoint -> Character.getType(codePoint) != Character.SURROGATE)

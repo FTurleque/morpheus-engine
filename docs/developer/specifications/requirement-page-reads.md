@@ -53,7 +53,8 @@ total, et de façon identique sur les deux stores livrés.
   textes.
 - **Normalisation** (`normalize`) : décomposition Unicode NFD, marques combinantes retirées, minuscules `Locale.ROOT`, blancs
   de bord retirés. Elle ne sert qu'à comparer. Une lettre qu'Unicode ne décompose pas en une lettre de base et une marque
-  garde sa forme (`œ`, `ß`, `ø`) : `oeuvre` ne trouve pas « œuvre ».
+  garde sa forme (`œ`, `ß`, `ø`) : `oeuvre` ne trouve pas « œuvre ». `DiacriticFolding` lit les caractères courants dans une
+  table construite depuis cette définition, et lui remet le texte qui en contient un autre.
 - **Ordre** (`RequirementPageOrder`) : `REQUIREMENT_ID` ou `ENTITY_IDENTITY`, chacun départagé par l'identité de la version
   d'entité. Les identités se comparent sur leurs moitiés signées, comme `UUID.compareTo` ; l'ordre textuel de la forme
   canonique diffère de celui du domaine dès qu'un premier chiffre vaut 8 ou plus.
@@ -63,7 +64,8 @@ total, et de façon identique sur les deux stores livrés.
   `RequirementPageCriteria.corpus` et décide par `RequirementPageCriteria.corpusHoldsEveryTerm`, la définition d'une
   correspondance. Aucune colonne, aucun index, aucune migration n'est ajouté (archive citée en Sources). Les scénarios du
   snapshot sont lus une seule fois, par le préfixe de leur clé primaire, et groupés par exigence dans l'énoncé lui-même :
-  jamais une lecture par exigence, et aucune sans terme.
+  jamais une lecture par exigence, et aucune sans terme. Une recherche décide chaque ligne une seule fois : le total et la
+  page lisent la même évaluation, et la page parcourt l'index de son ordre en gardant les lignes retenues.
 - **Store mémoire** : `MemorySnapshotBusinessContentStore` remet les scénarios d'un contenu à
   `MemorySpecificationKnowledgeStore`, qui les cherche ; dans la base SQLite, les deux stores partagent les tables. Le défaut
   du port ne connaît que les versions d'exigences : il ne cherche aucun scénario.

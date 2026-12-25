@@ -370,6 +370,7 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
                 }
                 if (!criteria.terms().isEmpty()) {
                     statement.setString(parameter++, String.join(TERM_SEPARATOR, criteria.terms()));
+                    statement.setString(parameter++, snapshotId.toString());
                 }
                 statement.setInt(parameter++, limit);
                 statement.setInt(parameter++, offset);
@@ -425,38 +426,38 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
      * collation: the virtual columns of {@code V024__requirement_page_order_keys.sql} put a text whose first digit is
      * {@code 8} or above, a negative most significant half, first. The criteria filter the rows the page walks; the
      * total evaluates them on every CURRENT row of the snapshot, reached by the same index. A search is one call of
-     * {@link #MATCH_FUNCTION} per row read, with all its terms in one parameter.
+     * {@link #MATCH_FUNCTION} per CURRENT row, with all its terms in one parameter.
      *
-     * <p>A search reads the scenarios of the snapshot once, by the leading column of their primary key, and groups their
-     * texts by requirement in {@code scenario_texts}: no read is made per requirement. The text of one scenario is the
-     * one {@link RequirementPageCriteria#scenarioText} defines. The outer join keeps the requirement that no scenario
-     * references, and keeps the walk of the requirements first, so the page still follows its index.</p>
+     * <p>A search decides each row once, in {@code matches}, and both the total and the page read its answer. The page
+     * still walks its index and keeps the rows the search matched; the {@code +} keeps the planner from starting from
+     * those instead, which would sort them. The scenarios of the snapshot are read once, by the leading column of their
+     * primary key, and their texts grouped by requirement in {@code scenario_texts}: no read is made per requirement. The
+     * text of one scenario is the one {@link RequirementPageCriteria#scenarioText} defines, and the outer join keeps the
+     * requirement that no scenario references.</p>
      */
     static String pageSql(boolean bySpecification, boolean searching, RequirementPageOrder order) {
-        String scenarioTexts = "";
-        String source = "requirement_versions";
-        StringBuilder filter = new StringBuilder("snapshot_id = ? AND temporal_state = 'CURRENT'");
-        if (bySpecification) {
-            filter.append(" AND specification_id = ?");
-        }
-        if (searching) {
-            scenarioTexts = "scenario_texts AS MATERIALIZED (SELECT requirement_id AS scenario_requirement_id, "
-                    + "group_concat(title || ' ' || action || ' ' || expected_outcome, ' ') AS scenario_text "
-                    + "FROM snapshot_scenarios WHERE snapshot_id = ? AND requirement_id IS NOT NULL "
-                    + "GROUP BY requirement_id), ";
-            source += " LEFT JOIN scenario_texts ON scenario_requirement_id = requirement_id";
-            filter.append(" AND ").append(MATCH_FUNCTION)
-                    .append("(requirement_key, title, statement, scenario_text, ?) = 1");
-        }
+        String current = "snapshot_id = ? AND temporal_state = 'CURRENT'";
+        String filter = bySpecification ? current + " AND specification_id = ?" : current;
         String key = switch (order) {
             case REQUIREMENT_ID -> "requirement_order_key";
             case ENTITY_IDENTITY -> "identity_order_key";
         };
-        return "WITH " + scenarioTexts
-                + "matches AS NOT MATERIALIZED (SELECT requirement_versions.* FROM " + source + " WHERE " + filter + ") "
+        String matches = searching
+                ? "scenario_texts AS MATERIALIZED (SELECT requirement_id AS scenario_requirement_id, "
+                        + "group_concat(title || ' ' || action || ' ' || expected_outcome, ' ') AS scenario_text "
+                        + "FROM snapshot_scenarios WHERE snapshot_id = ? AND requirement_id IS NOT NULL "
+                        + "GROUP BY requirement_id), "
+                        + "matches AS MATERIALIZED (SELECT entity_version_id AS matched_id FROM requirement_versions "
+                        + "LEFT JOIN scenario_texts ON scenario_requirement_id = requirement_id WHERE " + filter + " AND "
+                        + MATCH_FUNCTION + "(requirement_key, title, statement, scenario_text, ?) = 1)"
+                : "matches AS NOT MATERIALIZED (SELECT * FROM requirement_versions WHERE " + filter + ")";
+        String matched = searching
+                ? "requirement_versions WHERE " + current + " AND +entity_version_id IN (SELECT matched_id FROM matches)"
+                : "matches";
+        return "WITH " + matches + " "
                 + "SELECT (SELECT COUNT(*) FROM matches) AS page_total, page.* FROM knowledge_snapshots AS anchor "
-                + "LEFT JOIN (SELECT * FROM matches ORDER BY " + key + ", version_order_key LIMIT ? OFFSET ?) AS page "
-                + "ON 1 = 1 WHERE anchor.id = ? ORDER BY page." + key + ", page.version_order_key";
+                + "LEFT JOIN (SELECT * FROM " + matched + " ORDER BY " + key + ", version_order_key LIMIT ? OFFSET ?) "
+                + "AS page ON 1 = 1 WHERE anchor.id = ? ORDER BY page." + key + ", page.version_order_key";
     }
 
     /**
