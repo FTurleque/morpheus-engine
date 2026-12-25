@@ -160,8 +160,8 @@ flowchart TD
 
 - `[EXISTANT VÉRIFIÉ]` Le scénario 26 arrête le moteur entre deux opérations sur les fichiers, jamais au milieu d'une seule :
   suppression récursive d'un dossier, extraction de la charge utile, écriture du brouillon du journal ou du marqueur. La
-  reprise y est interrompue par copie des fichiers, et non par un arrêt de processus ; l'égalité des deux est vérifiée à chaque point de
-  la première interruption.
+  reprise y est interrompue une seule fois, et seulement si le journal est lisible, par copie des fichiers et non par arrêt
+  d'un processus ; l'égalité des deux est vérifiée à chaque point de la première interruption.
 
 ## Traçabilité
 
