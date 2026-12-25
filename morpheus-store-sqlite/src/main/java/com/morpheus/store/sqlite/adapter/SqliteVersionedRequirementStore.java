@@ -361,6 +361,9 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
             try (PreparedStatement statement = connection.prepareStatement(
                     pageSql(criteria.specificationId().isPresent(), !criteria.terms().isEmpty(), order))) {
                 int parameter = 1;
+                if (!criteria.terms().isEmpty()) {
+                    statement.setString(parameter++, snapshotId.toString());
+                }
                 statement.setString(parameter++, snapshotId.toString());
                 if (criteria.specificationId().isPresent()) {
                     statement.setString(parameter++, criteria.specificationId().get().toString());
@@ -423,20 +426,34 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
      * {@code 8} or above, a negative most significant half, first. The criteria filter the rows the page walks; the
      * total evaluates them on every CURRENT row of the snapshot, reached by the same index. A search is one call of
      * {@link #MATCH_FUNCTION} per row read, with all its terms in one parameter.
+     *
+     * <p>A search reads the scenarios of the snapshot once, by the leading column of their primary key, and groups their
+     * texts by requirement in {@code scenario_texts}: no read is made per requirement. The text of one scenario is the
+     * one {@link RequirementPageCriteria#scenarioText} defines. The outer join keeps the requirement that no scenario
+     * references, and keeps the walk of the requirements first, so the page still follows its index.</p>
      */
     static String pageSql(boolean bySpecification, boolean searching, RequirementPageOrder order) {
+        String scenarioTexts = "";
+        String source = "requirement_versions";
         StringBuilder filter = new StringBuilder("snapshot_id = ? AND temporal_state = 'CURRENT'");
         if (bySpecification) {
             filter.append(" AND specification_id = ?");
         }
         if (searching) {
-            filter.append(" AND ").append(MATCH_FUNCTION).append("(requirement_key, title, statement, ?) = 1");
+            scenarioTexts = "scenario_texts AS MATERIALIZED (SELECT requirement_id AS scenario_requirement_id, "
+                    + "group_concat(title || ' ' || action || ' ' || expected_outcome, ' ') AS scenario_text "
+                    + "FROM snapshot_scenarios WHERE snapshot_id = ? AND requirement_id IS NOT NULL "
+                    + "GROUP BY requirement_id), ";
+            source += " LEFT JOIN scenario_texts ON scenario_requirement_id = requirement_id";
+            filter.append(" AND ").append(MATCH_FUNCTION)
+                    .append("(requirement_key, title, statement, scenario_text, ?) = 1");
         }
         String key = switch (order) {
             case REQUIREMENT_ID -> "requirement_order_key";
             case ENTITY_IDENTITY -> "identity_order_key";
         };
-        return "WITH matches AS NOT MATERIALIZED (SELECT * FROM requirement_versions WHERE " + filter + ") "
+        return "WITH " + scenarioTexts
+                + "matches AS NOT MATERIALIZED (SELECT requirement_versions.* FROM " + source + " WHERE " + filter + ") "
                 + "SELECT (SELECT COUNT(*) FROM matches) AS page_total, page.* FROM knowledge_snapshots AS anchor "
                 + "LEFT JOIN (SELECT * FROM matches ORDER BY " + key + ", version_order_key LIMIT ? OFFSET ?) AS page "
                 + "ON 1 = 1 WHERE anchor.id = ? ORDER BY page." + key + ", page.version_order_key";
@@ -448,7 +465,7 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
      * the physical connection it was registered on.
      */
     static void registerCorpusFunction(Connection connection) throws SQLException {
-        Function.create(connection.unwrap(SQLiteConnection.class), MATCH_FUNCTION, new MatchFunction(), 4,
+        Function.create(connection.unwrap(SQLiteConnection.class), MATCH_FUNCTION, new MatchFunction(), 5,
                 Function.FLAG_DETERMINISTIC);
     }
 
@@ -459,13 +476,14 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
 
         @Override
         protected void xFunc() throws SQLException {
-            String termsParameter = value_text(3);
+            String termsParameter = value_text(4);
             if (!termsParameter.equals(lastTermsParameter)) {
                 lastTerms = List.of(termsParameter.split(TERM_SEPARATOR));
                 lastTermsParameter = termsParameter;
             }
             String corpus = RequirementPageCriteria.corpus(
-                    Optional.ofNullable(value_text(0)), value_text(1), value_text(2));
+                    Optional.ofNullable(value_text(0)), value_text(1), value_text(2),
+                    Optional.ofNullable(value_text(3)).map(List::of).orElse(List.of()));
             result(RequirementPageCriteria.corpusHoldsEveryTerm(corpus, lastTerms) ? 1 : 0);
         }
     }

@@ -58,8 +58,10 @@ class SqliteQueryPlanGuardTest {
     private static final List<Guarded> GUARDED = List.of(
             Guarded.served("requirement-versions.current", SqliteVersionedRequirementStore.LIST_CURRENT_SQL),
             Guarded.served("requirement-versions.count-current", SqliteVersionedRequirementStore.COUNT_CURRENT_SQL),
-            Guarded.searching("requirement-versions.page-by-terms",
+            new Guarded("requirement-versions.page-by-terms",
                     SqliteVersionedRequirementStore.pageSql(false, true, RequirementPageOrder.REQUIREMENT_ID),
+                    "the texts of the scenarios are grouped by requirement in a temporary tree sized by the scenarios of "
+                            + "the one snapshot searched, and no index holds them by requirement",
                     "idx_requirement_versions_current_by_requirement"),
             Guarded.searching("requirement-versions.page-of-a-specification",
                     SqliteVersionedRequirementStore.pageSql(true, false, RequirementPageOrder.REQUIREMENT_ID),
@@ -158,6 +160,35 @@ class SqliteQueryPlanGuardTest {
             }
         }
         assertEquals(List.of(), problems);
+    }
+
+    @Test
+    void aSearchReadsTheScenariosOnceAndSortsNothingButTheirGroups() throws Exception {
+        Path database = tempDir.resolve("search-plan.db");
+        try (var ignored = new SqliteSpecificationKnowledgeStore(database)) {
+            // The constructor applies every migration.
+        }
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath());
+             Statement statement = connection.createStatement()) {
+            SqliteVersionedRequirementStore.registerCorpusFunction(connection);
+            for (RequirementPageOrder order : RequirementPageOrder.values()) {
+                List<String> plan = new ArrayList<>();
+                try (ResultSet rows = statement.executeQuery(
+                        "EXPLAIN QUERY PLAN " + SqliteVersionedRequirementStore.pageSql(false, true, order))) {
+                    while (rows.next()) {
+                        plan.add(rows.getString("detail"));
+                    }
+                }
+                assertEquals(List.of("USE TEMP B-TREE FOR GROUP BY"),
+                        plan.stream().filter(line -> line.contains("USE TEMP B-TREE")).toList(),
+                        "the page keeps the order of its index: " + plan);
+                assertEquals(1, plan.stream().filter(line -> line.startsWith("SEARCH snapshot_scenarios")).count(),
+                        "the scenarios are searched once, by the snapshot: " + plan);
+                assertTrue(plan.stream().filter(line -> line.contains("scenario_texts"))
+                        .noneMatch(line -> line.startsWith("SCAN")),
+                        "the grouped texts are found by requirement, not walked for each one: " + plan);
+            }
+        }
     }
 
     @Test

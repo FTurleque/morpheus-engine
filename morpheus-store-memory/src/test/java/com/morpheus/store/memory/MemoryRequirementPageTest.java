@@ -56,9 +56,9 @@ class MemoryRequirementPageTest {
                 .forEach(store::putRequirementVersion);
 
         assertEquals(new RequirementPage(List.of(negative), 2), store.pageCurrentRequirementVersions(
-                SNAPSHOT, RequirementPageCriteria.lexical(List.of("école")), RequirementPageOrder.REQUIREMENT_ID, 0, 1));
+                SNAPSHOT, RequirementPageCriteria.lexical(List.of("ecole")), RequirementPageOrder.REQUIREMENT_ID, 0, 1));
         assertEquals(new RequirementPage(List.of(school), 2), store.pageCurrentRequirementVersions(
-                SNAPSHOT, RequirementPageCriteria.lexical(List.of("école")), RequirementPageOrder.ENTITY_IDENTITY, 1, 1));
+                SNAPSHOT, RequirementPageCriteria.lexical(List.of("ecole")), RequirementPageOrder.ENTITY_IDENTITY, 1, 1));
         assertEquals(new RequirementPage(List.of(), 3), store.pageCurrentRequirementVersions(
                 SNAPSHOT, RequirementPageCriteria.ofSpecification(SPEC), RequirementPageOrder.REQUIREMENT_ID, 5, 1));
         assertEquals(3, store.countCurrentRequirementVersions(SNAPSHOT));

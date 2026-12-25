@@ -50,6 +50,29 @@ class RequirementQueryServiceTest {
     }
 
     @Test
+    void termsThatDifferOnlyByAnAccentOrTheCaseCountAsOne() {
+        assertEquals(List.of("specification", "etat"),
+                new RequirementSearchQuery("spécification SPECIFICATION état Etat specification").terms());
+        assertEquals(RequirementSearchQuery.MAX_TERMS,
+                new RequirementSearchQuery(distinctTerms(RequirementSearchQuery.MAX_TERMS) + " térm0").terms().size(),
+                "the accented form of a term at the bound is not one more term");
+    }
+
+    @Test
+    void aSearchFindsATextWhateverTheAccentsOfEitherAndTheTextKeepsItsOwn() {
+        Specification specification = world.specification("spec");
+        RequirementVersionRecord accented = world.requirement(specification.id(), "R-1", "La spécification est lue");
+        RequirementVersionRecord plain = world.requirement(specification.id(), "R-2", "The specification is read");
+
+        for (String text : List.of("specification", "spécification", "SPÉCIFICATION")) {
+            RequirementSearchPage page = service.findActive(
+                    world.projectId(), new RequirementSearchQuery(text), PageRequest.first(10)).orElseThrow();
+            assertEquals(List.of(accented, plain), page.items(), text);
+        }
+        assertEquals("La spécification est lue", accented.entityVersion().content().statement());
+    }
+
+    @Test
     void aSearchBeyondTheBoundIsRefusedByNameBeforeAnyStoreIsRead() {
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
                 () -> new RequirementSearchQuery(distinctTerms(RequirementSearchQuery.MAX_TERMS + 1)));

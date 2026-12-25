@@ -6,6 +6,8 @@ import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.scenario.Scenario;
+import com.morpheus.domain.scenario.ScenarioId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.SpecificationId;
@@ -54,22 +56,62 @@ class RequirementPagePortTest {
     }
 
     @Test
+    void theNormalizationFoldsCaseAndDiacriticsAndNothingElse() {
+        assertEquals("specification", RequirementPageCriteria.normalize("  SpécificatiON "));
+        assertEquals("ecole", RequirementPageCriteria.normalize("E\u0301cole"), "an accent written as a combining mark");
+        assertEquals("συστημα ωμεγα", RequirementPageCriteria.normalize("ΣΥΣΤΗΜΑ Ωμέγα"));
+        assertEquals("istanbul", RequirementPageCriteria.normalize("İSTANBUL"));
+        assertEquals("straße œuvre", RequirementPageCriteria.normalize("Straße Œuvre"),
+                "a letter that is not a base letter and a mark keeps its form");
+        assertEquals("100% _ \\", RequirementPageCriteria.normalize("100% _ \\"));
+        assertEquals("", RequirementPageCriteria.normalize(" \u0301 "), "a mark alone leaves nothing to search");
+    }
+
+    @Test
+    void theNormalizationOfANormalizedTextIsThatText() {
+        List<String> unstable = java.util.stream.IntStream.rangeClosed(0, Character.MAX_CODE_POINT)
+                .filter(codePoint -> Character.getType(codePoint) != Character.SURROGATE)
+                .mapToObj(codePoint -> RequirementPageCriteria.normalize("a" + Character.toString(codePoint) + "b"))
+                .filter(text -> !text.equals(RequirementPageCriteria.normalize(text)))
+                .toList();
+
+        assertEquals(List.of(), unstable, "a term cut from a normalized search would be refused as not normalized");
+    }
+
+    @Test
     void theCriteriaMatchEveryTermInTheNormalizedCorpusAndTheSpecification() {
         Requirement school = requirement("1", 1, SPEC_A, "REQ-ÉCOLE", "École PUBLIQUE", "100% des élèves");
         Requirement keyless = requirement("2", 2, SPEC_B, null, "Keyless", "under C:\\data");
 
-        assertTrue(RequirementPageCriteria.all().matches(school));
-        assertTrue(RequirementPageCriteria.lexical(List.of("publique", "élèves")).matches(school));
-        assertTrue(RequirementPageCriteria.lexical(List.of("%")).matches(school));
-        assertFalse(RequirementPageCriteria.lexical(List.of("ecole")).matches(school));
-        assertFalse(RequirementPageCriteria.lexical(List.of("publique100%")).matches(school),
+        assertTrue(RequirementPageCriteria.all().matches(school, List.of()));
+        assertTrue(RequirementPageCriteria.lexical(List.of("publique", "eleves")).matches(school, List.of()));
+        assertTrue(RequirementPageCriteria.lexical(List.of("%")).matches(school, List.of()));
+        assertTrue(RequirementPageCriteria.lexical(List.of("ecole")).matches(school, List.of()));
+        assertFalse(RequirementPageCriteria.lexical(List.of("publique100%")).matches(school, List.of()),
                 "a term never spans two fields");
-        assertTrue(RequirementPageCriteria.lexical(List.of("c:\\data")).matches(keyless));
-        assertTrue(RequirementPageCriteria.ofSpecification(SPEC_A).matches(school));
-        assertFalse(RequirementPageCriteria.ofSpecification(SPEC_A).matches(keyless));
-        assertFalse(new RequirementPageCriteria(Optional.of(SPEC_B), List.of("publique")).matches(school));
+        assertTrue(RequirementPageCriteria.lexical(List.of("c:\\data")).matches(keyless, List.of()));
+        assertTrue(RequirementPageCriteria.ofSpecification(SPEC_A).matches(school, List.of()));
+        assertFalse(RequirementPageCriteria.ofSpecification(SPEC_A).matches(keyless, List.of()));
+        assertFalse(new RequirementPageCriteria(Optional.of(SPEC_B), List.of("publique")).matches(school, List.of()));
         assertEquals("keyless under c:\\data",
-                RequirementPageCriteria.corpus(Optional.empty(), "Keyless", "under C:\\data"));
+                RequirementPageCriteria.corpus(Optional.empty(), "Keyless", "under C:\\data", List.of()));
+    }
+
+    @Test
+    void theCorpusOfARequirementHoldsTheTitleTheActionAndTheOutcomeOfItsScenarios() {
+        Requirement school = requirement("1", 1, SPEC_A, "REQ", "École", "Des élèves");
+        Scenario scenario = new Scenario(new ScenarioId(identity("0", 50)), Optional.of(school.id()), "Inscription",
+                List.of("un dossier incomplet"), "L'élève s'inscrit", "Refusée à 100%", school.provenance());
+        List<String> texts = List.of(RequirementPageCriteria.scenarioText(scenario), "Autre cas");
+
+        assertEquals("Inscription L'élève s'inscrit Refusée à 100%", texts.getFirst(),
+                "the preconditions are not searched");
+        assertEquals("req ecole des eleves inscription l'eleve s'inscrit refusee a 100% autre cas",
+                RequirementPageCriteria.corpus(school.key(), school.title(), school.statement(), texts));
+        assertTrue(RequirementPageCriteria.lexical(List.of("ecole", "refusee", "autre")).matches(school, texts));
+        assertFalse(RequirementPageCriteria.lexical(List.of("dossier")).matches(school, texts));
+        assertFalse(RequirementPageCriteria.lexical(List.of("100%autre")).matches(school, texts),
+                "a term never spans two scenarios");
     }
 
     @Test
