@@ -60,6 +60,9 @@ morpheus --json version
 lire ses autres options ni l’exécuter. `help policy` rend toute la famille `policy`. Une commande inconnue est refusée
 (code `2`). `reason help` et `reason --help` ajoutent la grammaire des preuves.
 
+`help` range les commandes par usage : commandes de base, lecture et analyse, gouvernance, intégrations, serveurs. Les
+variables d’environnement et les codes de sortie ferment le texte.
+
 ## 4. Identités
 
 MORPHEUS ne confond pas chemin local et identité métier :

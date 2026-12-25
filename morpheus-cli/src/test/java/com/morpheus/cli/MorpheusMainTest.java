@@ -148,7 +148,7 @@ class MorpheusMainTest {
         assertTrue(help.contains("mcp --stdio"));
         assertTrue(help.contains("api [--host HOST] [--port PORT]"));
         assertTrue(help.contains("Usage:"));
-        assertTrue(help.contains("Team / remote server (M26, opt-in):"));
+        assertTrue(help.contains("Team / remote server (opt-in):"));
         assertTrue(help.contains("JARVIS / orchestration contract (read-only):"));
         assertTrue(errors.toString(StandardCharsets.UTF_8).isEmpty());
     }

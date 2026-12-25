@@ -48,6 +48,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `adapter-capability-decomposition` | [commandes et outils servis par des classes de capacité](adapter-capability-decomposition.md) | [spec](../../../openspec/specs/adapter-capability-decomposition/spec.md) |
 | `cli-argument-base` | [base d'arguments de la CLI](cli-argument-base.md) | [spec](../../../openspec/specs/cli-argument-base/spec.md) |
 | `cli-command-help` | [aide d'une commande de la CLI](cli-command-help.md) | changement actif `answer-help-for-one-command-and-resolve-the-project-from-the-directory` |
+| `cli-help-organization` | [ordre et titres de l'aide de la CLI](cli-help-organization.md) | changement actif `group-the-embedded-help-by-use` |
 | `cli-project-resolution` | [projet d'une commande sans `--project`](cli-project-resolution.md) | changement actif `answer-help-for-one-command-and-resolve-the-project-from-the-directory` |
 | `failure-text-ownership` | [texte d'un échec formé par un seul propriétaire](failure-text-ownership.md) | [spec](../../../openspec/specs/failure-text-ownership/spec.md) |
 | `payload-map-construction` | [construction des cartes de réponse](payload-map-construction.md) | [spec](../../../openspec/specs/payload-map-construction/spec.md) |

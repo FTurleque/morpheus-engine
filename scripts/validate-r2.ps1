@@ -80,8 +80,8 @@ function Assert-PackagedM25M26 {
 
     $help = (& $launcher help) -join "`n"
     if ($LASTEXITCODE -ne 0 `
-            -or $help -notmatch 'Policy packs / governance automation \(M25\)' `
-            -or $help -notmatch 'Team / remote server \(M26, opt-in\)') {
+            -or $help -notmatch 'Policy packs / governance automation:' `
+            -or $help -notmatch 'Team / remote server \(opt-in\):') {
         throw "R2 packaged M25/M26 CLI help smoke failed: $help"
     }
     Write-Host 'Packaged M25 policy + M26 remote classes, migration and CLI surfaces: PASS'

@@ -178,7 +178,7 @@ if (-not $SkipPortable) {
         if ($entries -notcontains $entry) { throw "M23 packaged runtime is missing $entry" }
     }
     $help = (& $launcher help) -join "`n"
-    if ($help -notmatch 'Portfolio intelligence \(M23\)') { throw "Packaged M23 CLI help smoke failed: $help" }
+    if ($help -notmatch 'Portfolio intelligence:') { throw "Packaged M23 CLI help smoke failed: $help" }
     Write-Host 'M23 classes + V013 + CLI help packaging proof: PASS'
     Assert-PackagedPortfolio -Launcher $launcher
     Write-Host 'Packaged CLI/MCP/HTTP portfolio convergence: PASS'

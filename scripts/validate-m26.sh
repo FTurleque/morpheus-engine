@@ -118,7 +118,7 @@ if [[ "$SKIP_PORTABLE" != true ]]; then
     grep -Fxq "$entry" "$OUTPUT/shaded-entries.txt" || { echo "M26 packaged runtime is missing $entry" >&2; exit 1; }
   done
   HELP="$($LAUNCHER help)"
-  [[ "$HELP" == *'Team / remote server (M26, opt-in)'* ]] || { echo 'Packaged M26 CLI help smoke failed' >&2; exit 1; }
+  [[ "$HELP" == *'Team / remote server (opt-in):'* ]] || { echo 'Packaged M26 CLI help smoke failed' >&2; exit 1; }
   printf '%s\n' 'M26 TLS/auth/server/maintenance classes + CLI help packaging proof: PASS'
 
   # MORPHEUS creates and hardens its own data directory, so the gate must not pre-create it: a directory made

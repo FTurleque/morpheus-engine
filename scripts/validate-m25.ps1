@@ -211,7 +211,7 @@ if (-not $SkipPortable) {
         if ($entries -notcontains $entry) { throw "M25 packaged runtime is missing $entry" }
     }
     $help = (& $launcher help) -join "`n"
-    if ($LASTEXITCODE -ne 0 -or $help -notmatch 'Policy packs / governance automation \(M25\)') { throw "Packaged M25 CLI help smoke failed: $help" }
+    if ($LASTEXITCODE -ne 0 -or $help -notmatch 'Policy packs / governance automation:') { throw "Packaged M25 CLI help smoke failed: $help" }
     Write-Host 'M25 classes + V015 + CLI help packaging proof: PASS'
     Assert-PackagedM25 -Launcher $launcher
 }

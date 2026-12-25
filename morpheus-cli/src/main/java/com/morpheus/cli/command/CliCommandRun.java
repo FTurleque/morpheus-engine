@@ -184,11 +184,6 @@ public final class CliCommandRun {
         out.println(line);
     }
 
-    /** {@code text} as it is, with no line separator added. */
-    public void printText(String text) {
-        out.print(text);
-    }
-
     /** A page in canonical JSON, or its snapshot line and one line per item as text. */
     public <T> void printPage(String snapshotId, int totalMatches, boolean hasMore, List<T> items, Object page,
                               Function<T, String> human) {

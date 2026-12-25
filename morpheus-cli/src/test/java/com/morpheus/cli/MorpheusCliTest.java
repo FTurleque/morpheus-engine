@@ -34,13 +34,39 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MorpheusCliTest {
+    /** The order of use: first steps, reading, analysis, governance, integrations, servers, then the process contract. */
+    private static final List<String> HELP_SECTIONS = List.of(
+            "Usage:",
+            "Commands:",
+            "Multi-provider composition:",
+            "Acceptance criteria / verification:",
+            "Constraint semantics / policy:",
+            "Query DSL / saved views / reporting:",
+            "Portfolio intelligence:",
+            "Assisted reasoning (read-only):",
+            "Policy packs / governance automation:",
+            "Controlled lifecycle mutations (write, opt-in):",
+            "JARVIS / orchestration contract (read-only):",
+            "MINOS / external references:",
+            "NEXUS / augmented context:",
+            "Provider plugins (explicit only):",
+            "Product integrity:",
+            "MCP:",
+            "API local:",
+            "Team / remote server (opt-in):",
+            "Environment overrides:",
+            "Exit codes:");
+    private static final Pattern MILESTONE = Pattern.compile("\\bM\\d+\\b");
+
     @TempDir
     Path tempDir;
 
@@ -78,13 +104,60 @@ class MorpheusCliTest {
             assertEquals(0, direct.exitCode(), label);
             assertTrue(direct.stderr().isEmpty(), label);
             for (String section : new String[] {
-                    "Usage:", "\nMCP:\n", "\nAPI local:\n", "\nTeam / remote server (M26, opt-in):\n",
-                    "\nPolicy packs / governance automation (M25):\n", "\nQuery DSL / saved views / reporting (M24):\n",
+                    "Usage:", "\nMCP:\n", "\nAPI local:\n", "\nTeam / remote server (opt-in):\n",
+                    "\nPolicy packs / governance automation:\n", "\nQuery DSL / saved views / reporting:\n",
                     "\nJARVIS / orchestration contract (read-only):\n"}) {
                 assertTrue(direct.stdout().contains(section), label + " lacks " + section.strip());
             }
             assertEquals(launched.stdout(), direct.stdout(), label);
             assertEquals(0, launched.exitCode(), label);
+        }
+    }
+
+    @Test
+    void noLineOfTheHelpNamesAMilestoneOfTheProject() {
+        List<String> lines = invoke("help").stdout().lines().toList();
+
+        assertTrue(lines.size() > HELP_SECTIONS.size(), "the help yielded too few lines to be a guard: " + lines);
+        assertEquals(List.of(), lines.stream().filter(line -> MILESTONE.matcher(line).find()).toList(),
+                "the help speaks to a user, who does not know the milestones of the project");
+    }
+
+    @Test
+    void theSectionsOfTheHelpFollowTheOrderOfUse() {
+        List<String> titles = invoke("help").stdout().lines()
+                .filter(line -> !line.startsWith(" ") && line.endsWith(":"))
+                .toList();
+
+        assertIterableEquals(HELP_SECTIONS, titles);
+    }
+
+    @Test
+    void everyLineOfTheHelpEndsWithTheSeparatorOfThePlatform() {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (PrintStream out = new PrintStream(bytes, true, StandardCharsets.UTF_8)) {
+            assertEquals(0, new MorpheusCli(OperationalRuntime.of(OperationalLogMode.OFF)).run(new String[] {"help"},
+                    out, out, Map.of(), properties(System.getProperty("os.name"), tempDir.resolve("home"))));
+        }
+        String help = bytes.toString(StandardCharsets.UTF_8);
+
+        assertEquals(String.join(System.lineSeparator(), help.lines().toList()) + System.lineSeparator(), help);
+    }
+
+    /** What a command prints as its help is an invocation: a variable or an exit code of the whole help never is. */
+    @Test
+    void theHelpOfACommandTakesNothingFromTheSectionsThatDocumentNoInvocation() {
+        List<String> whole = invoke("help").stdout().lines().toList();
+        List<String> closing = whole.subList(whole.indexOf("Environment overrides:"), whole.size()).stream()
+                .filter(line -> !line.isBlank()).toList();
+        assertTrue(closing.contains("  MORPHEUS_DB") && closing.contains("  0 success"), closing.toString());
+
+        for (String path : CliCommandPaths.paths()) {
+            List<String> help = invoke(prefixed("help", List.of(path.split(" ")))).stdout().lines().toList();
+            assertEquals(List.of(), help.stream().filter(closing::contains).toList(), path);
+        }
+        for (String word : List.of("MORPHEUS_DB", "0", "success")) {
+            assertEquals(CliExitCode.USAGE.code(), invoke("help", word).exitCode(), word);
         }
     }
 
