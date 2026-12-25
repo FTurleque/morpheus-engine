@@ -267,6 +267,14 @@ La première écriture tenait la borne de justesse : elle décidait chaque ligne
 page, et décomposait chaque corpus entier. L'énoncé décide maintenant chaque ligne une fois, et le repli lit une table
 pour les caractères courants.
 
+Mesures par les validateurs, même jour, `0073e171`, verdict PASS sur les deux plateformes :
+
+| Métrique | `validate-m19.ps1`, Windows 10 | `validate-m19.sh`, WSL Ubuntu, même machine | Borne |
+|---|---|---|---|
+| `requirement_query_p95_ms` | 249 | 290 | 1,000 ms |
+| `requirement_query_last_page_p95_ms` | 361 | 327 | 1,000 ms |
+| `requirement_query_no_match_p95_ms` | 222 | 300 | 1,000 ms |
+
 ## 5. Budgets de comportement non temporels
 
 Ces contraintes sont également bloquantes :
