@@ -41,6 +41,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -73,6 +74,11 @@ class RequirementPagePersistenceParityTest {
     private static final String[] TITLES = {
             "ÉCOLE publique", "Ωμέγα ΣΥΣΤΗΜΑ", "Reach 100% coverage", "snake_case naming",
             "Path C:\\data", "Plain requirement", "Straße NAME", "İstanbul office"};
+    private static final List<Scenario> SCENARIOS = List.of(
+            scenario(60_001, Optional.of(new RequirementId(identity(DIGITS[1], 101))), "Demande Refusée", "Réponse 429"),
+            scenario(60_002, Optional.of(new RequirementId(identity(DIGITS[1], 101))), "Autre", "Ωμέγα refusée"),
+            scenario(60_003, Optional.of(new RequirementId(identity(DIGITS[2], 108))), "École", "Réponse 429"),
+            scenario(60_004, Optional.empty(), "Orphelin", "Réponse 429"));
     private static final List<RequirementPageCriteria> CRITERIA = List.of(
             RequirementPageCriteria.all(),
             RequirementPageCriteria.ofSpecification(SPEC_A),
@@ -114,7 +120,7 @@ class RequirementPagePersistenceParityTest {
                     RequirementPage whole = memory.pageCurrentRequirementVersions(SNAPSHOT, criteria, order, 0, 1_000);
                     assertEquals(whole, sqlite.pageCurrentRequirementVersions(SNAPSHOT, criteria, order, 0, 1_000),
                             describe(criteria, order, 0, 1_000));
-                    assertEquals(whole.items().stream().sorted(order.comparator()).toList(), whole.items(),
+                    assertEquals(whole.items().stream().sorted(declared(criteria, order)).toList(), whole.items(),
                             describe(criteria, order, 0, 1_000) + ": the declared order");
                     for (int limit : new int[] {1, 3, 7}) {
                         compared += comparePages(memory, sqlite, criteria, order, limit, whole);
@@ -142,6 +148,33 @@ class RequirementPagePersistenceParityTest {
         assertNotEquals(texts.stream().sorted().toList(), texts, "the text order differs from the domain order");
         assertEquals(48, memory.countCurrentRequirementVersions(SNAPSHOT));
         assertEquals(1, memory.countCurrentRequirementVersions(OTHER_SNAPSHOT));
+        assertEquals(List.of(1, 2, 3), CRITERIA.stream()
+                .flatMap(criteria -> byRequirement.stream().map(record -> rank(criteria, record)))
+                .filter(rank -> rank != RequirementPageCriteria.NO_MATCH)
+                .distinct().sorted().toList(), "the searches reach every rank");
+        assertTrue(CRITERIA.stream().anyMatch(criteria -> !read(memory, criteria, RequirementPageOrder.RELEVANCE)
+                .equals(read(memory, criteria, RequirementPageOrder.REQUIREMENT_ID))),
+                "a search tells the order by relevance from the order of the identities");
+    }
+
+    private static List<RequirementVersionRecord> read(
+            VersionedRequirementStore store, RequirementPageCriteria criteria, RequirementPageOrder order) {
+        return store.pageCurrentRequirementVersions(SNAPSHOT, criteria, order, 0, 1_000).items();
+    }
+
+    private static Comparator<RequirementVersionRecord> declared(
+            RequirementPageCriteria criteria, RequirementPageOrder order) {
+        return order.byRank()
+                ? Comparator.<RequirementVersionRecord>comparingInt(record -> rank(criteria, record))
+                        .thenComparing(order.comparator())
+                : order.comparator();
+    }
+
+    private static int rank(RequirementPageCriteria criteria, RequirementVersionRecord record) {
+        Requirement requirement = record.entityVersion().content();
+        return criteria.rank(requirement, SCENARIOS.stream()
+                .filter(scenario -> scenario.requirementId().equals(Optional.of(requirement.id())))
+                .map(RequirementPageCriteria::scenarioText).toList());
     }
 
     /** Every page of one read with one limit, on both stores; returns the number of pages compared. */
@@ -204,11 +237,7 @@ class RequirementPagePersistenceParityTest {
         requirements.putRequirementVersion(record(SNAPSHOT, VERSION, identity("0", 30_000), historical.value(),
                 historical, SPEC_A, Optional.of("REQ-HISTORICAL"), "ÉCOLE historique", "statement shared plain",
                 TemporalState.HISTORICAL));
-        content.putSnapshotContent(scenarios(SNAPSHOT, VERSION, List.of(
-                scenario(60_001, Optional.of(new RequirementId(identity(DIGITS[1], 101))), "Demande Refusée", "Réponse 429"),
-                scenario(60_002, Optional.of(new RequirementId(identity(DIGITS[1], 101))), "Autre", "Ωμέγα refusée"),
-                scenario(60_003, Optional.of(new RequirementId(identity(DIGITS[2], 108))), "École", "Réponse 429"),
-                scenario(60_004, Optional.empty(), "Orphelin", "Réponse 429"))));
+        content.putSnapshotContent(scenarios(SNAPSHOT, VERSION, SCENARIOS));
         snapshots.activateSnapshot(SNAPSHOT, Optional.empty());
 
         requirements.putSpecificationVersion(new SpecificationVersion(OTHER_VERSION, PROJECT, Optional.of(2L),

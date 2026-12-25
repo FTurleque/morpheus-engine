@@ -23,7 +23,7 @@ public final class MorpheusMcpToolCatalog {
                             "offset", integer(0, 1_000_000),
                             "limit", integer(1, MAX_LIMIT)))),
             tool("find_requirements",
-                    "Find CURRENT requirements in the ACTIVE snapshot using deterministic lexical search over their key, title, statement and scenarios. Every term is required; case and accents are ignored.",
+                    "Find CURRENT requirements in the ACTIVE snapshot using deterministic lexical search over their key, title, statement and scenarios. Every term is required; case and accents are ignored. Results are ordered by where the terms are found: title or key, then statement, then scenarios.",
                     schema(required("projectId"), PayloadMap.of(
                             "projectId", stringId(),
                             "query", stringValue(),

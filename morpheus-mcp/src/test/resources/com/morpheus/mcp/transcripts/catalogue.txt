@@ -63,7 +63,7 @@ description: Export one active saved view as canonical JSON, CSV or Markdown. Th
 inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"format":{"enum":["JSON","CSV","MARKDOWN"],"type":"string"},"id":{"minLength":1,"type":"string"}},"required":["id","format"],"type":"object"}
 
 tool: find_requirements
-description: Find CURRENT requirements in the ACTIVE snapshot using deterministic lexical search over their key, title, statement and scenarios. Every term is required; case and accents are ignored.
+description: Find CURRENT requirements in the ACTIVE snapshot using deterministic lexical search over their key, title, statement and scenarios. Every term is required; case and accents are ignored. Results are ordered by where the terms are found: title or key, then statement, then scenarios.
 inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"maximum":100,"minimum":1,"type":"integer"},"offset":{"maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"minLength":1,"type":"string"},"query":{"type":"string"}},"required":["projectId"],"type":"object"}
 
 tool: get_acceptance_criteria

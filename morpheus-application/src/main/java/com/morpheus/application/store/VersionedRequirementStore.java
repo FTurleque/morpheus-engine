@@ -104,13 +104,8 @@ public interface VersionedRequirementStore {
         Objects.requireNonNull(criteria, "criteria");
         Objects.requireNonNull(order, "order");
         requireValidPage(offset, limit);
-        List<RequirementVersionRecord> matches = listCurrentRequirementVersions(snapshotId).stream()
-                .filter(record -> criteria.matches(record.entityVersion().content(), List.of()))
-                .sorted(order.comparator())
-                .toList();
-        int from = Math.min(offset, matches.size());
-        int to = (int) Math.min((long) from + limit, matches.size());
-        return new RequirementPage(matches.subList(from, to), matches.size());
+        return RequirementPage.select(listCurrentRequirementVersions(snapshotId).stream(), version -> List.of(),
+                criteria, order, offset, limit);
     }
 
     /**

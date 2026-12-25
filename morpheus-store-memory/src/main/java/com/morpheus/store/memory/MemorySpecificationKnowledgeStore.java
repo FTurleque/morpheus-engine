@@ -369,16 +369,12 @@ public final class MemorySpecificationKnowledgeStore
         Objects.requireNonNull(order, "order");
         VersionedRequirementStore.requireValidPage(offset, limit);
         Map<RequirementId, List<String>> texts = scenarioTexts.getOrDefault(snapshotId, Map.of());
-        List<RequirementVersionRecord> matches = requirementVersions.values().stream()
-                .filter(record -> record.snapshotId().equals(snapshotId))
-                .filter(record -> record.entityVersion().temporalState() == TemporalState.CURRENT)
-                .filter(record -> criteria.matches(record.entityVersion().content(),
-                        texts.getOrDefault(record.entityVersion().content().id(), List.of())))
-                .sorted(order.comparator())
-                .toList();
-        int from = Math.min(offset, matches.size());
-        int to = (int) Math.min((long) from + limit, matches.size());
-        return new RequirementPage(matches.subList(from, to), matches.size());
+        return RequirementPage.select(
+                requirementVersions.values().stream()
+                        .filter(record -> record.snapshotId().equals(snapshotId))
+                        .filter(record -> record.entityVersion().temporalState() == TemporalState.CURRENT),
+                record -> texts.getOrDefault(record.entityVersion().content().id(), List.of()),
+                criteria, order, offset, limit);
     }
 
     /**

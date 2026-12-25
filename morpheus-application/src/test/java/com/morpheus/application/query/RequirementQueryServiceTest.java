@@ -111,6 +111,18 @@ class RequirementQueryServiceTest {
     }
 
     @Test
+    void aSearchWithATermIsOrderedByRelevanceAndAReadWithoutOneByIdentity() {
+        Specification specification = world.specification("spec");
+        RequirementVersionRecord stated = world.requirement(specification.id(), "R-1", "The login has a timeout");
+        RequirementVersionRecord keyed = world.requirement(specification.id(), "LOGIN-2", "The audit is kept");
+
+        assertEquals(List.of(keyed, stated), service.findActive(
+                world.projectId(), new RequirementSearchQuery("login"), PageRequest.first(5)).orElseThrow().items());
+        assertEquals(List.of(stated, keyed), service.findActive(
+                world.projectId(), RequirementSearchQuery.all(), PageRequest.first(5)).orElseThrow().items());
+    }
+
+    @Test
     void aProjectWithoutAnActiveSnapshotHasNoSearch() {
         assertTrue(service.findActive(new ProjectSpecificationId(world.next()), RequirementSearchQuery.all(),
                 PageRequest.first(1)).isEmpty());

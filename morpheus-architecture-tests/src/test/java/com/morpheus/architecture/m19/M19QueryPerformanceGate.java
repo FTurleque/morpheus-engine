@@ -116,6 +116,9 @@ class M19QueryPerformanceGate {
             measure("requirement_query_last_page_p95_ms", service, projectId,
                     new RequirementSearchQuery("common-marker"),
                     new PageRequest(requirementCount - QUERY_PAGE, QUERY_PAGE), requirementCount, QUERY_PAGE, false);
+            measure("requirement_query_scenario_match_last_page_p95_ms", service, projectId,
+                    new RequirementSearchQuery("consigné"),
+                    new PageRequest(requirementCount - QUERY_PAGE, QUERY_PAGE), requirementCount, QUERY_PAGE, false);
             measure("requirement_query_no_match_p95_ms", service, projectId,
                     new RequirementSearchQuery("absent-marker"),
                     new PageRequest(0, QUERY_PAGE), 0, 0, false);
@@ -123,9 +126,10 @@ class M19QueryPerformanceGate {
     }
 
     /*
-     * Three reads share the requirement query budget: the first page of the matches, the last page, which reads a
-     * page deep in the ordered matches, and a query that matches nothing, which evaluates the predicate over every
-     * CURRENT row and keeps none of them. Each of them searches the scenarios of the requirements too.
+     * Four reads share the requirement query budget: the first page of the matches, the last page, which reads a
+     * page deep in the ordered matches, the last page of a term only the scenarios hold, which reads every text of
+     * every requirement and then orders all of them, and a query that matches nothing, which evaluates the predicate
+     * over every CURRENT row and keeps none of them.
      */
     private void measure(
             String metric,

@@ -51,7 +51,7 @@ class MemoryRequirementPageTest {
         store.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(SNAPSHOT, VERSION));
         RequirementVersionRecord school = record("1", 10, "ÉCOLE", TemporalState.CURRENT);
         RequirementVersionRecord negative = record("f", 11, "École négative", TemporalState.CURRENT);
-        RequirementVersionRecord other = record("2", 12, "Other", TemporalState.CURRENT);
+        RequirementVersionRecord other = record("2", 12, "Other statement", TemporalState.CURRENT);
         List.of(school, negative, other, record("3", 13, "École proposée", TemporalState.PROPOSED))
                 .forEach(store::putRequirementVersion);
 
@@ -59,6 +59,9 @@ class MemoryRequirementPageTest {
                 SNAPSHOT, RequirementPageCriteria.lexical(List.of("ecole")), RequirementPageOrder.REQUIREMENT_ID, 0, 1));
         assertEquals(new RequirementPage(List.of(school), 2), store.pageCurrentRequirementVersions(
                 SNAPSHOT, RequirementPageCriteria.lexical(List.of("ecole")), RequirementPageOrder.ENTITY_IDENTITY, 1, 1));
+        assertEquals(new RequirementPage(List.of(other, negative, school), 3), store.pageCurrentRequirementVersions(
+                SNAPSHOT, RequirementPageCriteria.lexical(List.of("statement")), RequirementPageOrder.RELEVANCE, 0, 5),
+                "the title that holds the term comes before the statements that do");
         assertEquals(new RequirementPage(List.of(), 3), store.pageCurrentRequirementVersions(
                 SNAPSHOT, RequirementPageCriteria.ofSpecification(SPEC), RequirementPageOrder.REQUIREMENT_ID, 5, 1));
         assertEquals(3, store.countCurrentRequirementVersions(SNAPSHOT));
