@@ -11,10 +11,11 @@ Windows  .\morpheus\morpheus.exe <commande>
 Linux    ./morpheus/bin/morpheus <commande>
 ```
 
-JAR autonome pour usage développeur :
+JAR autonome pour usage développeur, que `./mvnw package` écrit dans `morpheus-cli/target/`. `<version>` est celle que
+rend `morpheus --version` :
 
 ```bash
-java -jar morpheus-cli-0.1.0-SNAPSHOT-all.jar <commande>
+java -jar morpheus-cli/target/morpheus-cli-<version>-all.jar <commande>
 ```
 
 Dans les exemples, `morpheus` désigne le launcher correspondant à la plateforme.
