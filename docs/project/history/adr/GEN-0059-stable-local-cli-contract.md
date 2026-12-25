@@ -114,7 +114,7 @@ sous `--data-dir` (ou `MORPHEUS_DATA_DIR`) permet un mode portable.
 - [ADR-0088](GEN-0088-product-release-installation-and-persistent-data-separation.md) — emplacements par défaut.
 - [ADR-0162](../../../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md) — racines de composition et runtime.
 - [ADR-0123](../../../architecture/adr/ARCH-0123-vues-compactes-et-json-canonique.md) — vues compactes et JSON canonique.
-- [ADR-0137](../../../architecture/adr/ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) — requête lexicale déterministe et lectures
+- [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) — requête lexicale déterministe et lectures
   métier sur le snapshot publié.
 - [ADR-0124](../../../architecture/adr/ARCH-0124-qualite-findings-et-faits-tri-etat.md) — qualité.
 - [VALIDATION_M9](../../validation/VALIDATION_M9.md).

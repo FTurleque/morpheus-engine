@@ -305,7 +305,7 @@ les énoncés de page ; `SqliteRequirementPageTest#theRowsADatabaseHeldBeforeThe
 
 ## Sources
 
-- ADR : [ARCH-0137](../../architecture/adr/ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) (où la page est coupée, comment SQLite évalue la correspondance).
+- ADR : [ARCH-0192](../../architecture/adr/ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md) (où la page est coupée, comment SQLite évalue la correspondance).
 - Archive OpenSpec : `2026-10-30-page-requirement-reads-in-the-store`.
 - Budgets : [`M19_PERFORMANCE_BUDGETS.md`](../../project/roadmap/M19_PERFORMANCE_BUDGETS.md).
 - Vocabulaire de page des transports : [`append-only-journal-reads.md`](append-only-journal-reads.md).

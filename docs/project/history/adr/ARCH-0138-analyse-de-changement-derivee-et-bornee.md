@@ -245,5 +245,5 @@ MINOS    -> structure, symboles, références et impact de code
 - [ADR-0121](../../../architecture/adr/ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md) — modèle normalisé et deltas.
 - [ADR-0123](../../../architecture/adr/ARCH-0123-vues-compactes-et-json-canonique.md) — vue compacte de l'analyse et JSON canonique.
 - [ADR-0124](../../../architecture/adr/ARCH-0124-qualite-findings-et-faits-tri-etat.md) — `Scenario != AcceptanceCriterion`.
-- [ADR-0137](../../../architecture/adr/ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) — politique de snapshot des lectures métier.
+- [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) — politique de snapshot des lectures métier.
 - Preuve : [VALIDATION_M8](../../validation/VALIDATION_M8.md).
