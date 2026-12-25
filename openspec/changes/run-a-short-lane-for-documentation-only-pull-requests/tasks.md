@@ -18,10 +18,10 @@
 
 - [x] 3.1 Lancer `openspec validate run-a-short-lane-for-documentation-only-pull-requests --strict` — vérification : aucun avertissement — preuve : `Change '…' is valid`, 2026-12-25
 - [x] 3.2 Compléter la matrice de traçabilité — vérification : chaque exigence a sa preuve ou est marquée manuelle — preuve : matrice de la page durable ; seule l'exécution réelle de la voie courte est manuelle, après la fusion
-- [ ] 3.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
-- [ ] 3.4 Lancer `archgate check` — vérification : verdict consigné
-- [ ] 3.5 Lancer les tests des scripts sur Linux — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; verts
-- [ ] 3.6 Lancer les tests des scripts sur Windows — vérification : verts
+- [x] 3.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes — preuve : `49b493177`, arbre propre, Windows, 2026-12-25 : BUILD SUCCESS, 6021 tests, 0 échec, 0 erreur, 22 sautés
+- [x] 3.4 Lancer `archgate check` — vérification : verdict consigné — preuve : clone LF de `49b493177`, 2026-12-25 : `pass: true`, 11 sur 11, 0 violation
+- [x] 3.5 Lancer les tests des scripts sur Linux — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; verts — preuve : clone LF de `49b493177` dans WSL Ubuntu, retiré ensuite : 381 tests, OK, 25 sautés (`jq` y est absent) ; les 15 cas du classement verts
+- [x] 3.6 Lancer les tests des scripts sur Windows — vérification : verts — preuve : `49b493177`, 2026-12-25 : 681 tests, OK, 1 sauté
 
 ## Workflow follow-up
 
