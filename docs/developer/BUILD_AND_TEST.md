@@ -79,6 +79,18 @@ La source normative des ratchets M21 et des deux maxima du crédit emprunté est
 
 Les floors sont des ratchets de présence : ils ne sont pas abaissés automatiquement, et toute hausse ultérieure doit être fondée sur une qualification exacte du même SHA sous Windows et Linux.
 
+## Voie courte d'une pull request de documentation seule
+
+La jambe Windows de `MORPHEUS CI` exécute le gate M28 complet, installeurs compris (`scripts/validate-m28.ps1`), sur chaque push sur `main` et sur chaque pull request, sauf quand tous les fichiers modifiés par la pull request sont admis par `config/documentation-only-paths.txt` : elle exécute alors `.\mvnw.cmd -B -ntp clean verify` à sa place. La jambe Linux et les tests des scripts sont les mêmes dans les deux voies, et les contrôles requis gardent leur nom.
+
+`scripts/classify-pull-request-lane.py` choisit la voie, par comparaison avec le commit de base et avec la liste que ce commit porte. Tout doute donne la voie complète ; le journal de l'étape « Choose the lane of this run on Windows » dit la voie retenue et sa raison, dont le premier fichier hors liste. Pour savoir en local quelle voie prendra une branche :
+
+```bash
+python scripts/classify-pull-request-lane.py --event=pull_request --base="$(git rev-parse origin/main)"
+```
+
+`DocumentationOnlyLaneContractTest` refuse dans la liste un chemin de source, de script, de configuration, de workflow ou de contrat public, et une page que lit le gate M28 ([page](specifications/documentation-only-change-lane.md)).
+
 ## Couverture différentielle des pull requests
 
 Sur les PR, Linux exécute `scripts/check-diff-coverage.py` sur les lignes Java de production ajoutées ou modifiées. Le gate exige simultanément :

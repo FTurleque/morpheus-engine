@@ -11,6 +11,19 @@
 - [EXISTANT VÉRIFIÉ] `./mvnw test -pl morpheus-architecture-tests` est la commande que `AGENTS.md` donne pour « tous les
   gates » ; elle a besoin des modules en amont (`-am`).
 - [EXISTANT VÉRIFIÉ] `WorkflowText` lit les workflows pour les contrats existants.
+- [EXISTANT VÉRIFIÉ] Pages de `docs/` nommées par le gate M28 et les scripts qu'il enchaîne (`validate-m28`, `validate-r2`,
+  `validate-m27`, leurs bibliothèques, `distribution/`, `integration/`) : `docs/user/MCP_CLIENTS.md`,
+  `docs/project/roadmap/M28_EXECUTION.md` et `docs/project/validation/VALIDATION_M28.md` (`validate-m28.sh`) ;
+  `docs/developer/reference/openapi/morpheus-v1-reasoning-m27.yaml` (`validate-m27`, les deux variantes) ;
+  `validate-r2` n'en nomme aucune. La liste les retire toutes, et `DocumentationOnlyLaneContractTest` refait ce relevé à
+  chaque build.
+- [EXISTANT VÉRIFIÉ] `github.event` est la charge utile du webhook `pull_request`
+  ([GitHub Docs, contextes](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts)) ;
+  `pull_request.base.sha` y est un commit de la branche de base. Constaté par l'API sur les PR 720 et 721 : la tête de
+  `main` à leur ouverture (`1b525a974`, `37718335a`). La comparaison part de l'ancêtre commun (`<base>...HEAD`) : une base
+  plus récente que la branche n'ajoute aucun fichier, une base plus ancienne peut en ajouter, ce qui mène à la voie complète.
+- [EXISTANT VÉRIFIÉ] Un workflow sauté par un filtre de chemins laisse son contrôle requis en attente et bloque la fusion
+  ([GitHub Docs, contrôles requis](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)).
 
 ## Exigences couvertes
 
@@ -22,8 +35,9 @@
 
 ## Composants et frontières
 
-`.github/workflows/ci.yml` ; un fichier de liste sous `config/` [PROPOSITION d'emplacement] ; un test de contrat. Aucun
-module de production.
+`.github/workflows/ci.yml` ; la liste `config/documentation-only-paths.txt` ; le classement
+`scripts/classify-pull-request-lane.py`, en Python comme `check-diff-coverage.py`, donc une seule version pour les deux
+systèmes ; un test de contrat. Aucun module de production.
 
 ## Modèle de domaine et invariants
 
@@ -52,13 +66,15 @@ Sans objet.
 ## Sécurité et isolation
 
 Le classement lit les noms de fichiers d'une pull request, contenu non fiable : ils ne sont comparés qu'à la liste, jamais
-interpolés dans une commande. La liste et le workflow lus sont ceux de la branche de base, pas ceux de la pull request,
-pour qu'une PR ne puisse pas s'accorder elle-même la voie courte. Le job extrait l'historique complet
+interpolés dans une commande, et le journal les échappe. La liste lue est celle du commit de base : une PR n'est pas jugée
+par la liste qu'elle élargit. Le workflow et le script exécutés sont en revanche ceux de la PR, comme pour tout déclencheur
+`pull_request` : une PR qui les modifie n'est pas documentaire, et sa revue la juge. Le job extrait l'historique complet
 (`fetch-depth: 0`) : la liste se lit par `git show` au commit de base de l'événement.
 
 ## Gestion des erreurs et reprise
 
-Toute erreur du classement donne la voie complète.
+Toute erreur du classement donne la voie complète. Le script qui ne tourne pas laisse une sortie vide, et l'étape M28 est
+conditionnée par « autre que `documentation-only` » : elle s'exécute.
 
 ## Observabilité
 
@@ -66,7 +82,7 @@ Le journal du job dit la voie retenue et, pour la voie complète, le premier fic
 
 ## Performance et stratégie de mesure
 
-Consigner la durée de la voie courte sur les premières PR. Aucun seuil.
+Aucun seuil. La durée de la voie courte se lit sur la première PR documentaire, après la fusion.
 
 ## Compatibilité, migration et retour arrière
 
@@ -97,7 +113,7 @@ Type : flowchart (activité, adaptation UML) · Portée : cible · Exigences : l
 flowchart TD
     e(["Déclenchement de ci.yml"]) --> pr{"Événement pull_request ?"}
     pr -->|"non"| full["Voie complète : M21 sur Linux, M28 sur Windows"]
-    pr -->|"oui"| diff{"Liste des fichiers modifiés établie ?"}
+    pr -->|"oui"| diff{"Liste de la base lue, fichiers modifiés établis, au moins un ?"}
     diff -->|"non"| full
     diff -->|"oui"| tous{"Tous dans la liste documentaire de la base ?"}
     tous -->|"non"| full
@@ -106,7 +122,7 @@ flowchart TD
     full --> verdict
 ```
 
-Trois des quatre branches mènent à la voie complète : c'est le sens de « échoue fermé ».
+Une seule branche mène à la voie courte : c'est le sens de « échoue fermé ».
 
 ## Décisions
 
@@ -133,6 +149,8 @@ Trois des quatre branches mènent à la voie complète : c'est le sens de « éc
 - **Nature** : [DÉCISION]
 - **Exigences servies** : Le classement d'une pull request échoue fermé
 - **Choix** : la voie courte n'est accordée que si chaque fichier est reconnu ; toute incertitude donne la voie complète.
+  La comparaison se fait sans détection de renommage : un script déplacé dans `docs/` compte à son ancien chemin. Seule la
+  jambe Windows classe, car aucune étape Linux n'en dépend.
 - **Alternatives écartées** : liste de chemins « de code » qui déclenchent la voie complète (un chemin oublié allège la
   preuve en silence).
 - **Compromis** : une PR mixte paie toujours le plein tarif.
@@ -142,7 +160,8 @@ Trois des quatre branches mènent à la voie complète : c'est le sens de « éc
 - **Nature** : [DÉCISION]
 - **Exigences servies** : La liste des chemins documentaires est déclarée une fois et gardée
 - **Choix** : test qui refuse dans la liste tout motif recouvrant un module du réacteur, `scripts/`, `config/`, `.github/`,
-  `.mvn/`, `contracts/`, un POM ou le wrapper ; intention : la voie courte ne s'étend jamais à ce qui s'exécute (skill
+  `.mvn/`, `contracts/`, un POM ou le wrapper, et tout fichier admis qui est exécutable, un contrat OpenAPI ou lu par le gate
+  M28 ; intention : la voie courte ne s'étend jamais à ce qui s'exécute (skill
   `enforcement-choice`).
 - **Alternatives écartées** : revue seule.
 - **Compromis** : la liste des interdits est elle-même à tenir ; le test lit les modules du POM racine plutôt qu'une copie.
@@ -158,19 +177,20 @@ Trois des quatre branches mènent à la voie complète : c'est le sens de « éc
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| … exécute la voie courte | les deux | contrat de workflow : étapes de chaque voie ; première PR documentaire après la fusion | à écrire ; après la fusion |
-| Le classement … échoue fermé | les quatre | test du script de classement (`scripts/tests/`) | à écrire |
-| La liste … déclarée une fois et gardée | les deux | test de contrat, violation plantée | à écrire |
+| … exécute la voie courte | les deux | `DocumentationOnlyLaneContractTest#eachLaneRunsItsSteps`, `#aLaneThatLosesOrGainsAStepIsRefused`, `#everyRequiredCheckAlwaysReportsUnderItsName` ; première PR documentaire | écrit ; constat manuel, après la fusion |
+| Le classement … échoue fermé | les cinq | `scripts/tests/test_classify_pull_request_lane.py` | écrit, vu rouge avant le script |
+| La liste … déclarée une fois et gardée | les deux | `DocumentationOnlyLaneContractTest#theListAdmitsDocumentationOnly`, `#aPathThatIsNotDocumentationIsRefusedByName` | écrit, violation plantée |
 
 ## Documentation durable et diagrammes à mettre à jour
 
-Page durable `documentation-only-change-lane.md` ; `docs/developer/BUILD_AND_TEST.md` ; `scripts/README.md` si un script de
-classement est ajouté (versions `.ps1` et `.sh` seulement s'il tourne sur les deux systèmes ; ici Linux suffit, à écrire).
+Page durable `documentation-only-change-lane.md` ; `docs/developer/BUILD_AND_TEST.md` ; `scripts/README.md` ;
+`.claude/rules/build.md`.
 
 ## Questions ouvertes
 
 Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
 
 - Liste : `docs/**`, les `*.md` de la racine et `openspec/**`, sauf `docs/developer/reference/openapi/` et les pages que lit
-  le gate M28. `.claude/` en est absent.
+  le gate M28. `.claude/` en est absent. Les règles Archgate `docs/architecture/adr/*.rules.ts` en sont retirées aussi : ce
+  sont des scripts, que l'exigence interdit dans la liste ; le retrait ne fait que rendre la voie complète.
 - Couverture différentielle : l'étape reste, elle constate zéro ligne Java.

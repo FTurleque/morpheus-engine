@@ -146,6 +146,14 @@ Procédure complète et critère de clôture de l'issue #185 :
 
 Le dispatcher Windows sélectionne `scripts/validate-<target>.ps1`, lui transmet les arguments tels quels, et sort en échec dès que le validateur sort en échec (toujours avec le code 1, quel que soit celui du validateur).
 
+## Voie d'une pull request
+
+`classify-pull-request-lane.py` dit si une pull request ne change que de la documentation, d'après
+`config/documentation-only-paths.txt` tel que le commit de base le porte. `MORPHEUS CI` le lance sur sa jambe Windows, la
+seule dont une étape en dépend ; écrit en Python, il n'a qu'une version pour les deux systèmes. Il sort toujours en
+succès et écrit `lane=documentation-only` ou `lane=full` dans `GITHUB_OUTPUT` : tout doute est `full`, avec sa raison dans
+le journal ([page](../docs/developer/specifications/documentation-only-change-lane.md)).
+
 ## Tests des scripts
 
 Les scripts de ce répertoire sont ce par quoi le dépôt tient ses gates ; ils sont eux-mêmes testés, sans construire
@@ -178,6 +186,7 @@ message qui nomme la cause, aucune ligne `PASS` pour le contrôle refusé, aucun
 | `test_write_build_provenance.py` | l'écrivain de provenance, `.sh` et `.ps1`, sur les mêmes cas : une branche, une tête détachée sans étiquette (`detached`), une étiquette, un SBOM absent |
 | `test_surefire_totals.py` | les deux bibliothèques de comptage (`lib/Get-SurefireTotals.ps1`, `lib/surefire-totals.sh`) sur **une** liste de cas : déclarées, générées `méthode()[N]`, échecs, erreurs, sautées, module sans rapports, copie sous `.claude/worktrees` |
 | `test_read_quality_ratchet.py`, `test_require_aggregate_coverage_evidence.py` | les bibliothèques de `lib/` écrites en deux langages, sur **une** liste de cas |
+| `test_classify_pull_request_lane.py` | le classement d'une pull request, sur un dépôt Git temporaire : ce qui obtient la voie courte, et chaque doute qui donne la voie complète |
 | `test_script_inventory.py` | l'inventaire : tout script est lancé par quelque chose, et exécuté par un test ou excusé par son nom |
 
 Ce qu'un faux build peut prouver est borné : rien ici ne dit que Maven, le packaging ou l'installeur fonctionnent. Le
@@ -231,7 +240,8 @@ lance tournent chaque nuit dans `nightly.yml` : la lane `validators-without-a-la
 `m26`, `r3`, et par la chaîne de `r3`, `m28`, `r2`, `m27`), la lane `windows-validators` les `.ps1` de `d2`, `m21`,
 `m22` à `m26` et `r3`, par le dispatcher `validate.cmd`, qui tourne ainsi pour de vrai lui aussi.
 `validate-m21.ps1` est dans cette lane et non sur la jambe Windows de `MORPHEUS CI` : cette jambe fait déjà un
-`clean verify` complet par la chaîne de `validate-m28.ps1`, et la jambe Linux y tient le contrat de `m21` sur chaque
+`clean verify` complet, par la chaîne de `validate-m28.ps1` ou, pour une pull request de documentation seule, à sa place,
+et la jambe Linux y tient le contrat de `m21` sur chaque
 PR. `GateReachabilityArchitectureTest` refuse un validateur qu'aucun workflow ne lance.
 
 ```bash

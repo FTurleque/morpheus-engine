@@ -15,8 +15,8 @@ et les artefacts OpenSpec ; l'installeur Windows, lui, ne dépend pas d'une page
   déclarée de chemins documentaires, « complète » sinon.
 - Une pull request « documentation seule » garde la jambe Linux entière et, sur Windows, exécute les tests des scripts et
   `./mvnw clean verify` à la place du gate M28 et de ses deux installeurs.
-- Le classement échoue fermé : un fichier hors liste, une liste de fichiers illisible ou un événement autre qu'une pull
-  request donnent la voie complète.
+- Le classement échoue fermé : un fichier hors liste, une liste de fichiers illisible ou vide, ou un événement autre
+  qu'une pull request donnent la voie complète.
 - Les noms des contrôles restent les mêmes, pour que la protection de branche continue de les exiger.
 - Un push sur `main` exécute toujours la voie complète.
 
@@ -36,7 +36,8 @@ Aucune. `gate-reachability` exige que tout gate reste exécuté quelque part : i
 
 ## Périmètre et exclusions
 
-**Inclus :** `ci.yml`, la liste des chemins documentaires, son contrat de build.
+**Inclus :** `ci.yml`, la liste des chemins documentaires, le script de classement et ses tests, le contrat de build. Le
+gain se limite au gate M28 de la jambe Windows ; sa mesure sur une vraie pull request se fait après la fusion.
 
 **Exclus :**
 - `MORPHEUS Security` et `MORPHEUS CodeQL`, workflows distincts, inchangés.
@@ -57,13 +58,14 @@ Mainteneur ; CI ; protection de la branche `main`.
 | Des tests d'autres modules et des scripts lisent `docs/` | existant vérifié | tests Python de `scripts/tests/`, `morpheus-api` ; la voie courte exécute le réacteur entier |
 | `validate-m28` lit `docs/user/MCP_CLIENTS.md` | existant vérifié | `scripts/validate-m28.sh` |
 | La CI lance `./mvnw clean verify` sur Linux et Windows à chaque pull request | existant vérifié | GEN-0133, point 4 |
-| La protection de branche exige les contrôles `exact-head` | existant vérifié | `docs/project/governance/ROADMAP.md`, « Politique de branches » ; noms à relever dans les réglages du dépôt |
+| La protection de branche exige les contrôles `exact-head` | existant vérifié | `docs/project/governance/ROADMAP.md`, « Politique de branches » ; noms énumérés par `AuditHardeningWorkflowContractTest` |
 | Le classement échoue fermé | décision | un doute sur la nature d'une PR ne doit jamais alléger sa preuve |
 
 ## Impact
 
-`.github/workflows/ci.yml`, un fichier de liste, un test de contrat sous `morpheus-architecture-tests`,
-`docs/developer/BUILD_AND_TEST.md`, `.github/AI_GOVERNANCE.md` si la liste y est citée. ADR : non concerné, GEN-0133
+`.github/workflows/ci.yml` et les commentaires de `nightly.yml` et `release.yml` qui le décrivent,
+`config/documentation-only-paths.txt`, `scripts/classify-pull-request-lane.py`, un test de contrat sous
+`morpheus-architecture-tests`, `docs/developer/BUILD_AND_TEST.md`, `scripts/README.md`, `.claude/rules/build.md`. ADR : non concerné, GEN-0133
 reste respecté sur les deux systèmes.
 
 ## Questions ouvertes

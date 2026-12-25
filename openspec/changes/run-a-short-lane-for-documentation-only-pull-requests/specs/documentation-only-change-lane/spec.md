@@ -25,7 +25,7 @@ la protection de branche DOIVENT garder leur nom et rendre un verdict.
 ### Requirement: Le classement d'une pull request échoue fermé
 
 La CI DOIT (MUST) exécuter la voie complète dès qu'un fichier modifié est hors de la liste déclarée, que la liste des
-fichiers modifiés ne peut pas être établie, ou que l'événement n'est pas une pull request. Un push sur `main` DOIT toujours
+fichiers modifiés ne peut pas être établie ou est vide, ou que l'événement n'est pas une pull request. Un push sur `main` DOIT toujours
 exécuter la voie complète.
 
 #### Scenario: Un fichier Java parmi des pages
@@ -37,6 +37,11 @@ exécuter la voie complète.
 - **GIVEN** une pull request qui ne modifie que `.github/workflows/ci.yml`
 - **WHEN** la CI s'exécute
 - **THEN** la voie complète tourne
+
+#### Scenario: Un script déplacé parmi les pages
+- **GIVEN** une pull request qui ne fait que déplacer un fichier de `scripts/` vers `docs/`
+- **WHEN** la CI s'exécute
+- **THEN** la voie complète tourne, et le journal nomme l'ancien chemin
 
 #### Scenario: Liste des fichiers indisponible
 - **GIVEN** une pull request dont la comparaison avec sa base échoue

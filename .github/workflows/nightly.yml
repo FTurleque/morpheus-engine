@@ -357,12 +357,12 @@ jobs:
             validation-output/*/failure-summary.txt
 
   windows-validators:
-    # The Windows twins of the lane above, plus validate-m21.ps1. The Windows leg of ci.yml runs validate-m28.ps1 and
-    # the script tests on every pull request, and no other workflow launches these eight. m21 is the one whose Linux
-    # twin is a required check of ci.yml; it runs here and not on that leg because m28's chain already gives that leg
-    # one full reactor verify, its longest step and the reason it is the slowest required check, and m21 would add a
-    # second one, with its packaging and its API smoke, to every pull request for a contract the Linux leg already
-    # enforces there.
+    # The Windows twins of the lane above, plus validate-m21.ps1. The Windows leg of ci.yml runs validate-m28.ps1 on
+    # every push to main and every pull request that is not documentation only, and the script tests on all of them;
+    # no other workflow launches these eight. m21 is the one whose Linux twin is a required check of ci.yml; it runs
+    # here and not on that leg because that leg already runs one full reactor verify, through m28's chain or in its
+    # place, its longest step and the reason it is the slowest required check, and m21 would add a second one, with its
+    # packaging and its API smoke, to every pull request for a contract the Linux leg already enforces there.
     #
     # Each validator runs through scripts\validate.cmd, the dispatcher every guide gives a Windows user, so that the
     # dispatcher and validate.ps1 run for real too. D2 skips its Dependency-Check scan for the reason given above, and r3
