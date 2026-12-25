@@ -5,7 +5,7 @@
 - [x] 1.1 Vérifier qu'ADR-0192 est accepté et que la rubrique Persistance de `design.md` dit encore vrai (clé de `snapshot_scenarios`, absence d'index) — vérification : migrations relues, `AdrIndexCoherenceTest` vert
   - Preuve : 25 décembre 2026 : ADR-0192 accepté, clé `(snapshot_id, scenario_id)` (V007), aucun index sur l'exigence (V022), aucune migration ajoutée.
 - [x] 1.2 Rejouer le budget M19 de la page profonde et consigner la mesure de départ — exigence : `requirement-page-reads` › The cost of a deep page SHALL be held by a performance budget that runs ; vérification : `scripts/validate.cmd m19`, relevé daté
-  - Preuve : 25 décembre 2026, `206299c3`, Windows : 104 ; 65 ; 101 ms (première page), 201 ; 124 ; 133 (dernière), 133 ; 131 ; 220 (sans résultat), par `M19QueryPerformanceGate` seul ; `validate-m19.ps1` y échouait au réacteur, sur la citation non marquée d'ADR-0137.
+  - Preuve : 25 décembre 2026, `206299c3`, Windows : 104 ; 65 ; 101 ms (première page), 201 ; 124 ; 133 (dernière), 133 ; 131 ; 220 (sans résultat), par `M19QueryPerformanceGate` seul ; `validate-m19.ps1` y échouait au réacteur, sur la citation d'ADR-0137 (archivé), alors non marquée.
 
 ## 2. Repli des diacritiques
 
