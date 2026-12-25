@@ -28,7 +28,8 @@
   - Preuve : 25 décembre 2026, clone LF à `d3c995e1` : 40 règles sur 40.
 - [x] 3.5 Lancer `scripts/validate.cmd m19` (Windows) — vérification : relevé lu
   - Preuve : 25 décembre 2026, `d3c995e1` : PASS (`scripts/validate-m19.ps1`, que `validate.cmd` appelle).
-- [ ] 3.6 Lancer `bash scripts/validate-m19.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
+- [x] 3.6 Lancer `bash scripts/validate-m19.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
+  - Preuve : 26 décembre 2026, `b5d10a89`, version 1.2.4 : PASS, 6037 tests, 0 échec, 8 ignorés ; recherche d'exigences 159, 223, 150 et 134 ms. Un premier passage, à `d3c995e1`, a échoué sur une autre lecture, `quality_report_p95_ms` : 1000 ms pour une borne de 1,000 ms, contre 458 ms au second.
 
 ## Workflow follow-up
 
