@@ -70,7 +70,7 @@ Utilisateur de la CLI, client MCP, client HTTP local et distant de rôle READ.
   (DATA-0184) : décision du mainteneur, hors de ce changement.
 - Contrats : aucune ligne de manifeste ni d'OpenAPI ne change ; la description de `find_requirements` est à ajuster.
 - Résultats : une recherche rend un sur-ensemble de ce qu'elle rendait.
-- ADR : ADR-0192 remplace ARCH-0137, dont le corpus se limitait à la clé, au titre et à l'énoncé. Aucun format persisté ne
+- ADR : ADR-0192 remplace ARCH-0137 (archivé), dont le corpus se limitait à la clé, au titre et à l'énoncé. Aucun format persisté ne
   change.
 
 ## Questions ouvertes

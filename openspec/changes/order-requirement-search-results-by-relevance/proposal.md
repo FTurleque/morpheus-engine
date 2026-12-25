@@ -62,7 +62,7 @@ Utilisateur de la CLI, client MCP, client HTTP.
   `morpheus-store-sqlite`, `morpheus-store-memory`.
 - Contrats : aucun schéma ; descriptions de `find_requirements` et du paramètre `query` ; notes de version.
 - Coût : le rang se calcule par ligne candidate ; budget M19 de la page profonde à rejouer.
-- ADR : ADR-0192 remplace ARCH-0137, qui imposait l'ordre d'identité à toute recherche.
+- ADR : ADR-0192 remplace ARCH-0137 (archivé), qui imposait l'ordre d'identité à toute recherche.
 
 ## Questions ouvertes
 
