@@ -50,7 +50,7 @@ public final class MorpheusExternalIntegrationCli {
             Parsed parsed = Parsed.parse(args, environment, properties);
             return switch (parsed.command()) {
                 case "minos-status" -> minosStatus(parsed, out);
-                case "external-references" -> externalReferences(parsed, out);
+                case "external-references" -> externalReferences(parsed, properties, out);
                 default -> throw new IllegalArgumentException("unsupported external integration command: " + parsed.command());
             };
         } catch (IllegalArgumentException failure) {
@@ -78,7 +78,7 @@ public final class MorpheusExternalIntegrationCli {
         return CliExitCode.SUCCESS.code();
     }
 
-    private int externalReferences(Parsed parsed, PrintStream out) {
+    private int externalReferences(Parsed parsed, Properties properties, PrintStream out) {
         if (parsed.tokens().isEmpty()) {
             throw new IllegalArgumentException("external-references requires subcommand: list | resolve");
         }
@@ -89,8 +89,9 @@ public final class MorpheusExternalIntegrationCli {
             case "resolve" -> CommandOptions.Declared.values("project", "reference");
             default -> throw new IllegalArgumentException("unknown external-references subcommand: " + subcommand);
         });
+        CliProjectSelection project = CliProjectSelection.of(options, properties);
         try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
-            ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required("project"));
+            ProjectSpecificationId projectId = project.in(runtime);
             if (runtime.snapshots().findProject(projectId).isEmpty()) {
                 throw new IllegalStateException("project not found: " + projectId);
             }

@@ -5,6 +5,9 @@ import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.query.RequirementSearchQuery;
 import com.morpheus.cli.command.CliExitCode;
 import com.morpheus.cli.command.CliLayout;
+import com.morpheus.cli.launch.ApiLaunchOptions;
+import com.morpheus.cli.launch.McpLaunchOptions;
+import com.morpheus.cli.launch.RemoteApiLaunchOptions;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -83,6 +86,121 @@ class MorpheusCliTest {
             assertEquals(launched.stdout(), direct.stdout(), label);
             assertEquals(0, launched.exitCode(), label);
         }
+    }
+
+    /** The words after {@code help} name a path or the beginning of one, compared by whole words. */
+    @Test
+    void theHelpOfACommandIsItsUsageLinesAloneInTheOrderOfTheWholeHelp() {
+        List<String> whole = invoke("help").stdout().lines().toList();
+
+        for (List<String> words : List.of(List.of("sync"), List.of("policy"), List.of("policy", "pack"),
+                List.of("policy", "pack", "versions"), List.of("server"), List.of("views", "execute"),
+                List.of("reason"), List.of("reason", "analyze"), List.of("api"), List.of("mcp"), List.of("help"))) {
+            Invocation help = invoke(prefixed("help", words));
+            List<String> lines = help.stdout().lines().toList();
+
+            assertEquals(0, help.exitCode(), help.stderr());
+            assertEquals("", help.stderr());
+            assertFalse(lines.isEmpty(), words + " has no usage line");
+            assertEquals(whole.stream().filter(lines::contains).toList(), lines, "the order of the whole help");
+        }
+        assertEquals(1, invoke("help", "sync").stdout().lines().count(), "sync-status is another command");
+        assertTrue(invoke("help", "policy", "pack", "versions").stdout().contains("policy pack get|versions"));
+        assertEquals(List.of(), CliCommandPaths.paths().stream()
+                .filter(path -> invoke(prefixed("help", List.of(path.split(" ")))).stdout().isBlank())
+                .toList(), "declared paths whose help is empty");
+    }
+
+    @Test
+    void theHelpOfAnUnknownCommandIsRefusedNamingItsWordsWithoutTheWholeHelp() {
+        for (List<String> words : List.of(List.of("frobnicate"), List.of("policy", "frobnicate"),
+                List.of("sync", "extra"), List.of("poli"))) {
+            Invocation refused = invoke(prefixed("help", words));
+
+            assertEquals(CliExitCode.USAGE.code(), refused.exitCode(), refused.stderr());
+            assertEquals("", refused.stdout());
+            assertEquals("MORPHEUS error [2]: unknown command: " + String.join(" ", words) + "\n", refused.stderr());
+        }
+    }
+
+    @Test
+    void theHelpOfACommandIsTheSameTextUnderTheJsonOption() {
+        assertEquals(invoke("help", "sync"), invoke("--json", "help", "sync"));
+        assertEquals(invoke("help", "sync"), invoke("sync", "--help", "--json"));
+    }
+
+    /**
+     * The help is asked by {@code --help} or {@code -h} after the words of any command: the answer is the one of
+     * {@code help} followed by the words, the other options are neither read nor checked, and nothing is created.
+     */
+    @Test
+    void aHelpOptionAfterACommandAnswersItsHelpAndRunsNothing() {
+        Path data = tempDir.resolve("never-created");
+        for (String path : CliCommandPaths.paths()) {
+            if (path.equals("help")) {
+                continue;
+            }
+            List<String> words = List.of(path.split(" "));
+            Invocation expected = invoke(prefixed("help", words));
+            for (List<String> options : List.of(List.of("--help"), List.of("-h"),
+                    List.of("--project", "abc", "--help"), List.of("--bogus", "--help"), List.of("--force", "x", "-h"))) {
+                List<String> args = new java.util.ArrayList<>(words);
+                args.addAll(options);
+                assertEquals(expected, invokeWithData(data, args.toArray(String[]::new)), String.join(" ", args));
+            }
+        }
+        assertFalse(Files.exists(data), "the help of a command must create nothing");
+        assertEquals(invoke("help", "policy", "pack"), invoke("policy", "pack", "--help"));
+        assertEquals(invoke("help", "server", "backup"), invoke("--data-dir=" + data, "server", "backup", "--help"));
+        assertEquals(invoke("help", "frobnicate"), invoke("frobnicate", "--help"));
+    }
+
+    /** {@code -h} right after an option is its value; {@code --help} never is one, since no value starts with two dashes. */
+    @Test
+    void aHelpOptionGivenAsAValueDoesNotAskForTheHelp() {
+        Path data = tempDir.resolve("value-data");
+        String project = "01920000-0000-7000-8000-0000000000ff";
+
+        Invocation search = invokeWithData(data, "requirements", "find", "--project", project, "--query", "-h");
+        Invocation layoutValue = invoke("sync", "--db", "--help");
+        Invocation missingValue = invoke("--db");
+
+        assertEquals(CliExitCode.NOT_FOUND.code(), search.exitCode(), search.stderr());
+        for (Invocation refused : List.of(layoutValue, missingValue)) {
+            assertEquals(CliExitCode.USAGE.code(), refused.exitCode());
+            assertEquals("", refused.stdout());
+            assertEquals("MORPHEUS error [2]: --db requires a value\n", refused.stderr());
+        }
+    }
+
+    /** {@code reason} answers these two forms itself, with the grammar of its evidence. */
+    @Test
+    void theHelpOfTheReasoningFamilyKeepsItsOwnTextForItsOwnForms() {
+        Invocation own = invoke("reason", "help");
+
+        assertTrue(own.stdout().contains("evidence SPEC ="), own.stdout());
+        assertEquals(own, invoke("reason", "--help"));
+    }
+
+    /** The launchers ask whether the arguments are theirs before the CLI is asked: a request for help never is. */
+    @Test
+    void aRequestForTheHelpOfALauncherStartsNoServer() {
+        for (String[] args : new String[][] {{"api", "--help"}, {"api", "--remote", "--help"}, {"mcp", "-h"},
+                {"mcp", "--stdio", "x", "-h"}, {"help", "api", "--remote"}, {"help", "mcp"}}) {
+            String label = String.join(" ", args);
+            assertFalse(ApiLaunchOptions.isApiCommand(args), label);
+            assertFalse(RemoteApiLaunchOptions.isRemoteApiCommand(args), label);
+            assertFalse(McpLaunchOptions.isMcpCommand(args), label);
+        }
+        assertTrue(ApiLaunchOptions.isApiCommand(new String[] {"api"}));
+        assertTrue(RemoteApiLaunchOptions.isRemoteApiCommand(new String[] {"api", "--remote"}));
+        assertTrue(McpLaunchOptions.isMcpCommand(new String[] {"mcp", "--stdio"}));
+    }
+
+    private static String[] prefixed(String first, List<String> words) {
+        List<String> args = new java.util.ArrayList<>(List.of(first));
+        args.addAll(words);
+        return args.toArray(String[]::new);
     }
 
     @Test

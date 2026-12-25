@@ -5,6 +5,7 @@ import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.project.ProjectSpecificationId;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -29,6 +30,18 @@ final class ProjectWorkspace {
         ProjectStoreEntry project = runtime.snapshots().findProject(projectId)
                 .orElseThrow(() -> CliFailure.notFound("project not found: " + projectId));
         return catalog.providerOf(project);
+    }
+
+    /**
+     * Where {@code path} leads: its real path, links and junctions followed, in the case the file system gives its
+     * names. A path that cannot be followed, because it no longer exists or may not be read, is its own absolute path.
+     */
+    static Path located(Path path) {
+        try {
+            return path.toRealPath();
+        } catch (IOException notFollowed) {
+            return path.toAbsolutePath().normalize();
+        }
     }
 
     static Path existingDirectory(Path path) {

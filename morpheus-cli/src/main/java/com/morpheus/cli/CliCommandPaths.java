@@ -1,5 +1,7 @@
 package com.morpheus.cli;
 
+import com.morpheus.cli.command.GlobalArgs;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -130,6 +132,11 @@ public final class CliCommandPaths {
         return Optional.of("unknown command: " + String.join(" ", words));
     }
 
+    /** Whether the words are a declared path or the first words of one. */
+    static boolean beginADeclaredPath(List<String> words) {
+        return PATHS.contains(String.join(" ", words)) || isIncompletePath(words);
+    }
+
     private static boolean startsWithADeclaredPath(List<String> words) {
         for (int length = words.size(); length >= 1; length--) {
             if (PATHS.contains(String.join(" ", words.subList(0, length)))) {
@@ -149,7 +156,7 @@ public final class CliCommandPaths {
         List<String> words = new ArrayList<>();
         for (int index = 0; index < args.length; index++) {
             String token = args[index];
-            if (token.equals("--json") || isLayoutOptionWithAttachedValue(token)) {
+            if (token.equals("--json") || GlobalArgs.isLayoutOptionWithAttachedValue(token)) {
                 continue;
             }
             if (token.equals("--data-dir") || token.equals("--config-dir") || token.equals("--db")) {
@@ -165,9 +172,5 @@ public final class CliCommandPaths {
             words.add(token);
         }
         return List.copyOf(words);
-    }
-
-    private static boolean isLayoutOptionWithAttachedValue(String token) {
-        return token.startsWith("--data-dir=") || token.startsWith("--config-dir=") || token.startsWith("--db=");
     }
 }

@@ -1,6 +1,7 @@
 package com.morpheus.cli.launch;
 
 import com.morpheus.cli.command.CliLayout;
+import com.morpheus.cli.command.GlobalArgs;
 import com.morpheus.cli.command.OptionOccurrence;
 import com.morpheus.cli.command.OptionValue;
 import java.nio.file.Path;
@@ -16,6 +17,9 @@ import java.util.Set;
 public record McpLaunchOptions(CliLayout layout) {
 
     public static boolean isMcpCommand(String[] args) {
+        if (GlobalArgs.askForHelp(args)) {
+            return false;
+        }
         for (int index = 0; index < args.length; index++) {
             String token = args[index];
             if (token.equals("--data-dir") || token.equals("--config-dir") || token.equals("--db")) {

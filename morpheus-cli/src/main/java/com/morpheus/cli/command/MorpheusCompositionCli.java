@@ -60,11 +60,10 @@ public final class MorpheusCompositionCli {
                 case "status", "conflicts" -> CommandOptions.Declared.values("project");
                 default -> throw new IllegalArgumentException("unknown composition action: " + action);
             });
-            ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required("project"));
             return switch (action) {
-                case "sync" -> sync(projectId, parsed, options, out);
-                case "status" -> status(projectId, parsed, out, false);
-                case "conflicts" -> status(projectId, parsed, out, true);
+                case "sync" -> sync(ProjectSpecificationId.parse(options.required("project")), parsed, options, out);
+                case "status" -> status(CliProjectSelection.of(options, properties), parsed, out, false);
+                case "conflicts" -> status(CliProjectSelection.of(options, properties), parsed, out, true);
                 default -> throw new IllegalArgumentException("unknown composition action: " + action);
             };
         } catch (IllegalArgumentException failure) {
@@ -117,11 +116,12 @@ public final class MorpheusCompositionCli {
     }
 
     private int status(
-            ProjectSpecificationId projectId,
+            CliProjectSelection project,
             Parsed parsed,
             PrintStream out,
             boolean conflictsOnly) {
         try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
+            ProjectSpecificationId projectId = project.in(runtime);
             CompositionStateView view = new CompositionQueryService(runtime.snapshots(), runtime.compositions())
                     .findActive(projectId)
                     .orElseThrow(() -> new IllegalStateException(

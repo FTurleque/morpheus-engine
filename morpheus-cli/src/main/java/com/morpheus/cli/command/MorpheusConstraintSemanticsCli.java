@@ -47,12 +47,13 @@ public final class MorpheusConstraintSemanticsCli {
             }
             CommandOptions options = CommandOptions.parse(parsed.tokens().subList(1, parsed.tokens().size()),
                     CommandOptions.Declared.values("project", "change", "target", "offset", "limit"));
-            ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required("project"));
+            CliProjectSelection project = CliProjectSelection.of(options, properties);
             ChangeId changeId = ChangeId.parse(options.required("change"));
             ChangeLifecycleState target = lifecycle(options.required("target"));
             PageRequest pageRequest = options.page();
 
             try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
+                ProjectSpecificationId projectId = project.in(runtime);
                 if (runtime.snapshots().findProject(projectId).isEmpty()) {
                     throw new IllegalStateException("project not found: " + projectId);
                 }

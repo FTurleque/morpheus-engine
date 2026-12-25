@@ -2,6 +2,7 @@ package com.morpheus.cli.launch;
 
 import com.morpheus.api.remote.MorpheusRemoteHttpServer;
 import com.morpheus.cli.command.CliLayout;
+import com.morpheus.cli.command.GlobalArgs;
 import com.morpheus.cli.command.OptionOccurrence;
 import com.morpheus.cli.command.OptionValue;
 
@@ -39,7 +40,7 @@ public record RemoteApiLaunchOptions(
             if (token.equals("api")) api = true;
             if (token.equals("--remote")) remote = true;
         }
-        return api && remote;
+        return api && remote && !GlobalArgs.askForHelp(args);
     }
 
     public static RemoteApiLaunchOptions parse(

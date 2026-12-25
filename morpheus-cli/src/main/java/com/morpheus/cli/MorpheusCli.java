@@ -12,15 +12,61 @@ import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * The default branch of the CLI dispatch: {@code help}, and {@code version} for an invocation that reaches it
  * directly. Its own entry point serves every command {@link MorpheusMain#run} serves.
  */
 public final class MorpheusCli {
+    private static final String PROGRAM = "morpheus ";
+    private static final String HEADER = """
+            MORPHEUS — Specification & Intent Intelligence Engine
+
+            Usage:
+              morpheus [--json] [--data-dir PATH] [--config-dir PATH] [--db PATH] <command>
+
+            Commands:
+            """;
+    private static final String COMMANDS = """
+              help [COMMAND ...]
+              version
+              paths
+              projects list
+              projects add --workspace PATH
+              sync [--project ID] [--revision REV] [--force]
+              sync-status [--project ID] [--max-age-minutes N]
+              requirements find [--project ID] [--query TEXT] [--offset N] [--limit N]
+              changes list [--project ID] [--offset N] [--limit N]
+              changes get [--project ID] --change ID
+              constraints list [--project ID] --change ID [--offset N] [--limit N]
+              decisions list [--project ID] --change ID [--offset N] [--limit N]
+              tasks list [--project ID] --change ID [--offset N] [--limit N]
+              trace-requirement [--project ID] --requirement ID [--depth N]
+              change-context [--project ID] --change ID [--depth N]
+              analyze-change [--project ID] --change ID [--depth N]
+              quality [--project ID]
+            """;
+    private static final String ENVIRONMENT_AND_EXIT_CODES = """
+
+            Environment overrides:
+              MORPHEUS_DATA_DIR
+              MORPHEUS_CONFIG_DIR
+              MORPHEUS_DB
+
+            Exit codes:
+              0 success
+              2 usage / invalid arguments
+              3 requested project/entity/snapshot not found
+              4 persisted state or synchronization error
+              5 I/O error
+             10 unexpected internal error
+            """;
     private static final String MODES_AND_FAMILIES = """
 
                 MCP:
@@ -103,8 +149,8 @@ public final class MorpheusCli {
 
                 Multi-provider composition (M18):
                   morpheus [--json] composition sync --project ID [--revision REV]
-                  morpheus [--json] composition status --project ID
-                  morpheus [--json] composition conflicts --project ID
+                  morpheus [--json] composition status [--project ID]
+                  morpheus [--json] composition conflicts [--project ID]
                   Composition preserves all provider observations and exposes precedence/conflicts explicitly.
 
                 Controlled lifecycle mutations (write, opt-in):
@@ -112,29 +158,35 @@ public final class MorpheusCli {
                   Evaluation remains read-only; WRITE_CHANGE capability, confirmation and CAS are mandatory for mutation.
 
                 Acceptance criteria / verification:
-                  morpheus [--json] acceptance-criteria list --project ID [--change ID | --requirement ID] [--offset N] [--limit N]
+                  morpheus [--json] acceptance-criteria list [--project ID] [--change ID | --requirement ID] [--offset N] [--limit N]
                   Criteria are explicit snapshot facts; scenarios and tests are never converted into criteria implicitly.
 
                 Constraint semantics / policy:
-                  morpheus [--json] constraints evaluate --project ID --change ID --target STATE [--offset N] [--limit N]
+                  morpheus [--json] constraints evaluate [--project ID] --change ID --target STATE [--offset N] [--limit N]
                   Constraint text and severity never imply blocking; UNKNOWN remains distinct from BLOCKED.
 
                 MINOS / external references:
                   morpheus [--json] minos-status
-                  morpheus [--json] external-references list --project ID --owner ID
-                  morpheus [--json] external-references resolve --project ID --reference ID
+                  morpheus [--json] external-references list [--project ID] --owner ID
+                  morpheus [--json] external-references resolve [--project ID] --reference ID
                   MINOS is optional; configure MORPHEUS_MINOS_JAR to enable live resolution.
 
                 NEXUS / augmented context:
                   morpheus [--json] nexus-status
-                  morpheus [--json] augmented-context requirement --project ID --requirement ID --nexus-project ID_OR_NAME [--budget N] [--source TYPE] [--constraint k=v] [--explain]
-                  morpheus [--json] augmented-context change --project ID --change ID --nexus-project ID_OR_NAME [--budget N] [--source TYPE] [--constraint k=v] [--explain]
+                  morpheus [--json] augmented-context requirement [--project ID] --requirement ID --nexus-project ID_OR_NAME [--budget N] [--source TYPE] [--constraint k=v] [--explain]
+                  morpheus [--json] augmented-context change [--project ID] --change ID --nexus-project ID_OR_NAME [--budget N] [--source TYPE] [--constraint k=v] [--explain]
                   NEXUS is optional; configure MORPHEUS_NEXUS_JAR to enable live technical context.
 
                 JARVIS / orchestration contract (read-only):
-                  morpheus [--json] change-orchestration state --project ID --change ID [--lifecycle STATE] [--abandonment-reason REASON]
-                  morpheus [--json] change-orchestration transition-check --project ID --change ID --from STATE --to STATE [--from-abandonment-reason REASON] [--abandonment-reason REASON] [--allow-backward] [--allow-completed-reopen]
+                  morpheus [--json] change-orchestration state [--project ID] --change ID [--lifecycle STATE] [--abandonment-reason REASON]
+                  morpheus [--json] change-orchestration transition-check [--project ID] --change ID --from STATE --to STATE [--from-abandonment-reason REASON] [--abandonment-reason REASON] [--allow-backward] [--allow-completed-reopen]
                   MORPHEUS exposes lifecycle facts and decisions; JARVIS remains responsible for orchestration.
+
+                Assisted reasoning (M27, read-only):
+                  morpheus [--json] reason adapters
+                  morpheus [--json] reason analyze --question TEXT [--evidence SPEC] [--adapter ID] [--param k=v] [--max-claims N]
+                  morpheus reason help
+                  The evidence grammar is in the text of reason help; reasoning never mutates specification truth.
                 """;
 
     private final OperationalRuntime runtime;
@@ -164,13 +216,23 @@ public final class MorpheusCli {
                 printHelp(run);
                 return CliExitCode.SUCCESS.code();
             }
-            return dispatch(tokens.getFirst(), run);
+            return dispatch(tokens, run);
         });
     }
 
-    private int dispatch(String command, CliCommandRun run) {
+    private int dispatch(List<String> tokens, CliCommandRun run) {
+        String command = tokens.getFirst();
         return switch (command) {
-            case "help", "--help", "-h" -> {
+            case "help" -> {
+                List<String> words = tokens.stream().skip(1).takeWhile(token -> !token.startsWith("-")).toList();
+                if (words.isEmpty()) {
+                    printHelp(run);
+                } else {
+                    printHelpOf(words, run);
+                }
+                yield CliExitCode.SUCCESS.code();
+            }
+            case "--help", "-h" -> {
                 printHelp(run);
                 yield CliExitCode.SUCCESS.code();
             }
@@ -186,47 +248,36 @@ public final class MorpheusCli {
         return ProductMetadata.version();
     }
 
-    private void printHelp(CliCommandRun run) {
-        run.printText("""
-                MORPHEUS — Specification & Intent Intelligence Engine
-
-                Usage:
-                  morpheus [--json] [--data-dir PATH] [--config-dir PATH] [--db PATH] <command>
-
-                Commands:
-                  help
-                  version
-                  paths
-                  projects list
-                  projects add --workspace PATH
-                  sync --project ID [--revision REV] [--force]
-                  sync-status --project ID [--max-age-minutes N]
-                  requirements find --project ID [--query TEXT] [--offset N] [--limit N]
-                  changes list --project ID [--offset N] [--limit N]
-                  changes get --project ID --change ID
-                  constraints list --project ID --change ID [--offset N] [--limit N]
-                  decisions list --project ID --change ID [--offset N] [--limit N]
-                  tasks list --project ID --change ID [--offset N] [--limit N]
-                  trace-requirement --project ID --requirement ID [--depth N]
-                  change-context --project ID --change ID [--depth N]
-                  analyze-change --project ID --change ID [--depth N]
-                  quality --project ID
-
-                Environment overrides:
-                  MORPHEUS_DATA_DIR
-                  MORPHEUS_CONFIG_DIR
-                  MORPHEUS_DB
-
-                Exit codes:
-                  0 success
-                  2 usage / invalid arguments
-                  3 requested project/entity/snapshot not found
-                  4 persisted state or synchronization error
-                  5 I/O error
-                 10 unexpected internal error
-                """);
+    private static void printHelp(CliCommandRun run) {
+        run.printText(HEADER + COMMANDS + ENVIRONMENT_AND_EXIT_CODES);
         // The sections after the exit codes, each line ended by the platform separator.
-        MODES_AND_FAMILIES.formatted(QueryBudgets.MAX_EXPORT_ROWS).lines().forEach(run::printLine);
+        modesAndFamilies().forEach(run::printLine);
+    }
+
+    /** The usage lines, as the whole help prints them, of the commands whose path begins with {@code words}. */
+    private static void printHelpOf(List<String> words, CliCommandRun run) {
+        if (!CliCommandPaths.beginADeclaredPath(words)) {
+            throw CliFailure.usage("unknown command: " + String.join(" ", words));
+        }
+        Stream.concat(COMMANDS.lines(), modesAndFamilies().filter(line -> line.strip().startsWith(PROGRAM)))
+                .filter(line -> pathBeginsWith(line, words))
+                .forEach(run::printLine);
+    }
+
+    private static Stream<String> modesAndFamilies() {
+        return MODES_AND_FAMILIES.formatted(QueryBudgets.MAX_EXPORT_ROWS).lines();
+    }
+
+    /** Compares word by word; a word of the line that offers several ({@code get|versions}) is each of them. */
+    private static boolean pathBeginsWith(String usageLine, List<String> words) {
+        String usage = usageLine.strip();
+        while (usage.startsWith(PROGRAM) || usage.startsWith("[")) {
+            usage = usage.startsWith("[") ? usage.substring(usage.indexOf(']') + 1).strip()
+                    : usage.substring(PROGRAM.length()).strip();
+        }
+        List<String> path = List.of(usage.split(" "));
+        return path.size() >= words.size() && IntStream.range(0, words.size())
+                .allMatch(index -> List.of(path.get(index).split("\\|")).contains(words.get(index)));
     }
 
     private record VersionView(String version) {}

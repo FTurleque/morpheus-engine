@@ -7,23 +7,23 @@ Usage:
   morpheus [--json] [--data-dir PATH] [--config-dir PATH] [--db PATH] <command>
 
 Commands:
-  help
+  help [COMMAND ...]
   version
   paths
   projects list
   projects add --workspace PATH
-  sync --project ID [--revision REV] [--force]
-  sync-status --project ID [--max-age-minutes N]
-  requirements find --project ID [--query TEXT] [--offset N] [--limit N]
-  changes list --project ID [--offset N] [--limit N]
-  changes get --project ID --change ID
-  constraints list --project ID --change ID [--offset N] [--limit N]
-  decisions list --project ID --change ID [--offset N] [--limit N]
-  tasks list --project ID --change ID [--offset N] [--limit N]
-  trace-requirement --project ID --requirement ID [--depth N]
-  change-context --project ID --change ID [--depth N]
-  analyze-change --project ID --change ID [--depth N]
-  quality --project ID
+  sync [--project ID] [--revision REV] [--force]
+  sync-status [--project ID] [--max-age-minutes N]
+  requirements find [--project ID] [--query TEXT] [--offset N] [--limit N]
+  changes list [--project ID] [--offset N] [--limit N]
+  changes get [--project ID] --change ID
+  constraints list [--project ID] --change ID [--offset N] [--limit N]
+  decisions list [--project ID] --change ID [--offset N] [--limit N]
+  tasks list [--project ID] --change ID [--offset N] [--limit N]
+  trace-requirement [--project ID] --requirement ID [--depth N]
+  change-context [--project ID] --change ID [--depth N]
+  analyze-change [--project ID] --change ID [--depth N]
+  quality [--project ID]
 
 Environment overrides:
   MORPHEUS_DATA_DIR
@@ -118,8 +118,8 @@ Product integrity (M21):
 
 Multi-provider composition (M18):
   morpheus [--json] composition sync --project ID [--revision REV]
-  morpheus [--json] composition status --project ID
-  morpheus [--json] composition conflicts --project ID
+  morpheus [--json] composition status [--project ID]
+  morpheus [--json] composition conflicts [--project ID]
   Composition preserves all provider observations and exposes precedence/conflicts explicitly.
 
 Controlled lifecycle mutations (write, opt-in):
@@ -127,28 +127,34 @@ Controlled lifecycle mutations (write, opt-in):
   Evaluation remains read-only; WRITE_CHANGE capability, confirmation and CAS are mandatory for mutation.
 
 Acceptance criteria / verification:
-  morpheus [--json] acceptance-criteria list --project ID [--change ID | --requirement ID] [--offset N] [--limit N]
+  morpheus [--json] acceptance-criteria list [--project ID] [--change ID | --requirement ID] [--offset N] [--limit N]
   Criteria are explicit snapshot facts; scenarios and tests are never converted into criteria implicitly.
 
 Constraint semantics / policy:
-  morpheus [--json] constraints evaluate --project ID --change ID --target STATE [--offset N] [--limit N]
+  morpheus [--json] constraints evaluate [--project ID] --change ID --target STATE [--offset N] [--limit N]
   Constraint text and severity never imply blocking; UNKNOWN remains distinct from BLOCKED.
 
 MINOS / external references:
   morpheus [--json] minos-status
-  morpheus [--json] external-references list --project ID --owner ID
-  morpheus [--json] external-references resolve --project ID --reference ID
+  morpheus [--json] external-references list [--project ID] --owner ID
+  morpheus [--json] external-references resolve [--project ID] --reference ID
   MINOS is optional; configure MORPHEUS_MINOS_JAR to enable live resolution.
 
 NEXUS / augmented context:
   morpheus [--json] nexus-status
-  morpheus [--json] augmented-context requirement --project ID --requirement ID --nexus-project ID_OR_NAME [--budget N] [--source TYPE] [--constraint k=v] [--explain]
-  morpheus [--json] augmented-context change --project ID --change ID --nexus-project ID_OR_NAME [--budget N] [--source TYPE] [--constraint k=v] [--explain]
+  morpheus [--json] augmented-context requirement [--project ID] --requirement ID --nexus-project ID_OR_NAME [--budget N] [--source TYPE] [--constraint k=v] [--explain]
+  morpheus [--json] augmented-context change [--project ID] --change ID --nexus-project ID_OR_NAME [--budget N] [--source TYPE] [--constraint k=v] [--explain]
   NEXUS is optional; configure MORPHEUS_NEXUS_JAR to enable live technical context.
 
 JARVIS / orchestration contract (read-only):
-  morpheus [--json] change-orchestration state --project ID --change ID [--lifecycle STATE] [--abandonment-reason REASON]
-  morpheus [--json] change-orchestration transition-check --project ID --change ID --from STATE --to STATE [--from-abandonment-reason REASON] [--abandonment-reason REASON] [--allow-backward] [--allow-completed-reopen]
+  morpheus [--json] change-orchestration state [--project ID] --change ID [--lifecycle STATE] [--abandonment-reason REASON]
+  morpheus [--json] change-orchestration transition-check [--project ID] --change ID --from STATE --to STATE [--from-abandonment-reason REASON] [--abandonment-reason REASON] [--allow-backward] [--allow-completed-reopen]
   MORPHEUS exposes lifecycle facts and decisions; JARVIS remains responsible for orchestration.
+
+Assisted reasoning (M27, read-only):
+  morpheus [--json] reason adapters
+  morpheus [--json] reason analyze --question TEXT [--evidence SPEC] [--adapter ID] [--param k=v] [--max-claims N]
+  morpheus reason help
+  The evidence grammar is in the text of reason help; reasoning never mutates specification truth.
 
 stderr:

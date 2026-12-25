@@ -1,0 +1,6 @@
+args: help frobnicate
+exit: 2
+stdout:
+
+stderr:
+MORPHEUS error [2]: unknown command: frobnicate

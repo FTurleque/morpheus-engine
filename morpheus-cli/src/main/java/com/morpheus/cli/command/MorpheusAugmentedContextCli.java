@@ -54,7 +54,7 @@ public final class MorpheusAugmentedContextCli {
             Parsed parsed = Parsed.parse(args, environment, properties);
             return switch (parsed.command()) {
                 case "nexus-status" -> status(parsed, out);
-                case "augmented-context" -> augmented(parsed, out);
+                case "augmented-context" -> augmented(parsed, properties, out);
                 default -> throw new IllegalArgumentException("unsupported augmented-context command: " + parsed.command());
             };
         } catch (IllegalArgumentException failure) {
@@ -82,7 +82,7 @@ public final class MorpheusAugmentedContextCli {
         return CliExitCode.SUCCESS.code();
     }
 
-    private int augmented(Parsed parsed, PrintStream out) {
+    private int augmented(Parsed parsed, Properties properties, PrintStream out) {
         if (parsed.tokens().isEmpty()) {
             throw new IllegalArgumentException("augmented-context requires subject: requirement | change");
         }
@@ -92,10 +92,11 @@ public final class MorpheusAugmentedContextCli {
                         .andRepeated("source", "constraint").andFlags("explain"));
         Map<String, String> constraints = constraints(options);
         validateSubject(subject, options);
-        ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required("project"));
+        CliProjectSelection project = CliProjectSelection.of(options, properties);
         TechnicalContextOptions technical = technical(options, constraints);
 
         try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
+            ProjectSpecificationId projectId = project.in(runtime);
             if (runtime.snapshots().findProject(projectId).isEmpty()) {
                 throw new IllegalStateException("project not found: " + projectId);
             }
