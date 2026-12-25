@@ -126,7 +126,7 @@ class UserDocumentationSpeaksOfTheInstalledProductTest {
         return kinds;
     }
 
-    private static List<Path> activePages(Path root) throws IOException {
+    static List<Path> activePages(Path root) throws IOException {
         try (var entries = Files.walk(root.resolve(USER_DOCUMENTATION))) {
             return entries
                     .filter(Files::isRegularFile)
@@ -137,7 +137,7 @@ class UserDocumentationSpeaksOfTheInstalledProductTest {
         }
     }
 
-    private static String relative(Path root, Path page) {
+    static String relative(Path root, Path page) {
         return root.relativize(page).toString().replace('\\', '/');
     }
 }

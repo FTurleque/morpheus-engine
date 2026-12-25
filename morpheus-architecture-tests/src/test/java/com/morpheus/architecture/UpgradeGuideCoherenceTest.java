@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * because nothing compared it with the code.</p>
  */
 class UpgradeGuideCoherenceTest {
-    private static final Pattern GUIDE_NAME = Pattern.compile("UPGRADE_(\\d+(?:_\\d+)*)\\.md");
+    static final Pattern GUIDE_NAME = Pattern.compile("UPGRADE_(\\d+(?:_\\d+)*)\\.md");
     private static final Pattern SCHEMA_VERSION_DECLARATION =
             Pattern.compile("SUPPORTED_SCHEMA_VERSION\\s*=\\s*(\\d+)");
     private static final Pattern MIGRATION_TOKEN = Pattern.compile("\\bV(\\d{3})\\b");

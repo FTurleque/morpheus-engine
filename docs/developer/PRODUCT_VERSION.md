@@ -49,6 +49,8 @@ La distribution fournit `Implementation-Version` à partir de `${project.version
 
 `UpgradeGuideCoherenceTest` relie la version, le schéma et le guide : aucun guide `docs/user/UPGRADE_*.md` ne nomme une version que le reactor n'a pas ouverte, et dès que `SUPPORTED_SCHEMA_VERSION` dépasse le niveau livré par la dernière release, le reactor porte une version supérieure et le guide le plus récent est le sien. `ReleasedSchemaLevelsDeclarationTest` refuse qu'une version soit déclarée publiée au-dessus de la version du reactor, ou, quand c'est la version du reactor, à un autre niveau que celui qu'elle livre.
 
+`UserGuideInstallerNamesTest` compare à la version du POM racine tout nom d'installeur ou d'archive de distribution cité par une page active de `docs/user/`. Chaque montée de version met donc à jour ces pages dans le même changement ; le refus nomme la page, la ligne et la version lue. Les guides `UPGRADE_*.md` et les notes `release-notes/RELEASE_NOTES_*.md`, relevés datés, gardent les noms de leur version. Le contrôle ne lit que les noms de fichier : le titre d'une page et la version qu'elle énonce en prose se relisent à la main.
+
 Les scripts M21, D2 et les builders portables/release actifs utilisent également `1.2.4` par défaut. Les validateurs et documents de preuve historiques conservent volontairement la version réellement qualifiée à leur époque.
 
 Toute évolution de la version produit doit modifier la version Maven canonique et les mécanismes de packaging/release associés ; elle ne doit pas ajouter de version courante codée en dur dans un adaptateur.

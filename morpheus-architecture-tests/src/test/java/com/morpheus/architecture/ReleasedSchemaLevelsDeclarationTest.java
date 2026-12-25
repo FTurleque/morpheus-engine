@@ -50,7 +50,7 @@ class ReleasedSchemaLevelsDeclarationTest {
     private static final String CHECKSUMS =
             "morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/SqliteMigrationChecksumGoldenTest.java";
     private static final String FIRST_PUBLISHED_RELEASE = "1.0.0";
-    private static final Pattern NOTES_NAME = Pattern.compile("RELEASE_NOTES_(\\d+(?:\\.\\d+)*)\\.md");
+    static final Pattern NOTES_NAME = Pattern.compile("RELEASE_NOTES_(\\d+(?:\\.\\d+)*)\\.md");
     private static final Pattern SCHEMA_VERSION_DECLARATION =
             Pattern.compile("SUPPORTED_SCHEMA_VERSION\\s*=\\s*(\\d+)");
     private static final Pattern PINNED_CHECKSUM = Pattern.compile("entry\\(\\s*(\\d+)\\s*,\\s*\"[0-9a-f]{64}\"");

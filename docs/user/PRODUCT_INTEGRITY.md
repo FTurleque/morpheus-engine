@@ -37,9 +37,9 @@ morpheus update-check --manifest https://releases.example.invalid/morpheus/stabl
 Format d'un manifeste distant :
 
 ```properties
-version=1.2.1
+version=1.2.4
 channel=stable
-artifactUri=https://releases.example.invalid/morpheus-1.2.1-windows-x64.zip
+artifactUri=https://releases.example.invalid/morpheus-1.2.4-windows-x64.zip
 sha256=<64 caractères hexadécimaux>
 attestationUri=https://github.com/OWNER/REPO/attestations/...
 ```

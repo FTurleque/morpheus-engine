@@ -1,22 +1,25 @@
 # Actualité d'un fait recopié par un document vivant (`stated-fact-currency`)
 
 Spec de référence : [`openspec/specs/stated-fact-currency/spec.md`](../../../openspec/specs/stated-fact-currency/spec.md)
-· Changement : archive `2026-11-06-compare-every-document-that-states-a-fact-to-its-source`.
+· Changements : archive `2026-11-06-compare-every-document-that-states-a-fact-to-its-source` (R1 à R4) ;
+  `keep-the-installer-names-of-user-guides-current` (R5).
 · Relevé du 2026-11-06 sur `8c038add`.
 · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
 
 Un document vivant qui recopie un fait dont la source est lisible par un test est comparé à cette source par le build.
-Trois faits sont couverts : une valeur de cliquet recopiée dans `.claude/rules/`, la version produit courante énoncée
-par une page de gouvernance IA, et un nom de paquet `com.morpheus` cité par un changement OpenSpec actif.
+Quatre faits sont couverts : une valeur de cliquet recopiée dans `.claude/rules/`, la version produit courante énoncée
+par une page de gouvernance IA, un nom de paquet `com.morpheus` cité par un changement OpenSpec actif, et la version que
+porte un nom d'installeur ou d'archive cité par un guide utilisateur.
 
 - **Acteurs** : agent qui lit `AGENTS.md` à chaque session et `.claude/rules/` selon les fichiers touchés ; contributeur qui reprend un changement OpenSpec
-  actif ; mainteneur qui relève un cliquet.
+  actif ; mainteneur qui relève un cliquet ou monte la version ; utilisateur qui cherche le fichier à télécharger.
 - **Inclus** : les pages de `.claude/rules/` (lignes de table) ; les pages de gouvernance IA (`AGENTS.md`, `.claude/CLAUDE.md`,
   `.github/AI_GOVERNANCE.md`, règles, commandes, agents, skills) pour la version produit courante ; les fichiers Markdown de `openspec/changes/` hors
-  `archive/`.
-- **Exclus** : les paragraphes datés d'une page de règles et les relevés de requalification de
+  `archive/` ; les pages actives de `docs/user/` pour les noms d'installeur et d'archive.
+- **Exclus** : les guides `UPGRADE_*.md`, les notes `release-notes/RELEASE_NOTES_*.md` et toute version écrite en prose
+  dans `docs/user/` ; les paragraphes datés d'une page de règles et les relevés de requalification de
   `docs/project/history/REQUALIFICATIONS_COUVERTURE.md` ; les releases datées
   (« livré dans 1.2.0 », « la 1.2.1 publiée ») ; les archives
   OpenSpec ; les specs principales `openspec/specs/` ; les versions de dépendances, tenues par
@@ -30,6 +33,7 @@ par une page de gouvernance IA, et un nom de paquet `com.morpheus` cité par un 
 | R2 | Un nom de paquet `com.morpheus` cité dans un changement OpenSpec actif DOIT exister dans les sources du réacteur | paquet ou préfixe d'un paquet déclaré sous `src/main/java` ou `src/test/java` d'un module du POM racine | `[EXIGENCE]` |
 | R4 | Une version produit courante qu'une page de gouvernance IA énonce DOIT égaler la version du POM racine | version en gras ou en span de code après `:morpheus-engine`, « baseline », « actuellement », « version courante » ou « version produit », comparée à `pom.xml` et à `ProductMetadata.version()` ; scan vide refusé | `[EXIGENCE]` |
 | R3 | Seule une mention marquée « (ancien nom) » ou « (à créer) » DOIT être admise pour un paquet absent des sources | la marque suit le nom sur la même ligne ; « (à créer) » sur un paquet qui existe est refusé | `[EXIGENCE]` |
+| R5 | Un nom d'installeur cité par un guide utilisateur actif DOIT porter la version du POM racine | noms `morpheus-<version>-` suivis de `windows-x64-setup.exe`, `windows-x64.zip` ou `linux-x64.tar.gz`, comparés à `pom.xml` ; guides de mise à niveau et notes de version exemptés par leur nom ; scan vide refusé | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -56,20 +60,27 @@ par une page de gouvernance IA, et un nom de paquet `com.morpheus` cité par un 
   relève de [`dependency-version-management`](dependency-version-management.md). La valeur est comparée à la version
   sous les coordonnées `morpheus-engine` du POM racine, que `ProductMetadata.version()` rapporte aussi sous Maven. Un
   refus nomme la page et les deux versions ; un scan qui ne lit rien échoue.
+- **R5** `[EXISTANT VÉRIFIÉ]` ([`UserGuideInstallerNamesTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/UserGuideInstallerNamesTest.java)`#everyInstallerNameOfAnActiveUserPageCarriesTheRootPomVersion`) :
+  les trois formes d'asset sont lues sans égard à la casse, y compris dans un bloc de code et devant `.sha256`. Une
+  version suffixée (`-SNAPSHOT`) est lue entière, donc refusée. Un nom dont la version est un gabarit (`<version>`) ou un
+  joker (`*`) n'énonce aucune version : il n'est pas lu et ne compte pas pour le refus d'un scan vide. Les pages actives
+  sont celles de `UserDocumentationSpeaksOfTheInstalledProductTest`, moins les guides `UPGRADE_*.md` et les notes de
+  `release-notes/` ; chaque exemption doit désigner au moins une page. Un refus nomme la page, la ligne et la version lue.
 
 ## Diagrammes
 
 | Vue | Type réel | Question | Parties | Exigences | Emplacement |
 |---|---|---|---|---|---|
-| Composants | flowchart (composants, adaptation UML) | Quelle copie est comparée à quelle source ? | Gates et preuves | R1 à R4 | [ci-dessous](#quelle-copie-est-comparée-à-quelle-source-) |
+| Composants | flowchart (composants, adaptation UML) | Quelle copie est comparée à quelle source ? | Gates et preuves | R1 à R5 | [ci-dessous](#quelle-copie-est-comparée-à-quelle-source-) |
 | Activité | flowchart (activité, adaptation UML) | Quand une valeur recopiée est-elle refusée ? | Gates et preuves | R1, R4 | [ci-dessous](#quand-une-valeur-recopiée-est-elle-refusée-) |
 | Activité | flowchart (activité, adaptation UML) | Quelle mention d'un paquet est admise dans un changement actif ? | Gates et preuves | R2, R3 | [ci-dessous](#quelle-mention-dun-paquet-est-admise-dans-un-changement-actif-) |
+| Activité | flowchart (activité, adaptation UML) | Comment le gate juge-t-il une page de `docs/user/` ? | Gates et preuves | R5 | [ci-dessous](#comment-le-gate-juge-t-il-une-page-de-docsuser-) |
 
 Non applicables : séquence (gates statiques, remplacée par les vues d'activité) ; classes (aucun type de production) ; états (la vie d'une marque « (à créer) » tient en deux branches de la dernière vue) ; persistance (aucune table) ; paquets (la règle lit des noms, elle ne pose aucune arête ; voir [`module-package-correspondence`](module-package-correspondence.md)) ; cas d'utilisation (aucune surface publique) ; déploiement (aucun processus) ; contexte (aucun système externe).
 
 ### Quelle copie est comparée à quelle source ?
 
-Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1 à R4.
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R1 à R5.
 
 ```mermaid
 flowchart LR
@@ -77,12 +88,14 @@ flowchart LR
     V["pom.xml : version de morpheus-engine"] --> G
     G --> C["pages de gouvernance IA : version courante en gras ou en code"]
     G --> T[".claude/rules : ligne de table `clé` | valeur"]
+    V --> U[UserGuideInstallerNamesTest]
+    U --> N["docs/user, pages actives : nom d'installeur ou d'archive"]
     S["sources du réacteur : paquets déclarés et leurs préfixes"] --> P[OpenSpecChangePackageCitationTest]
     P --> O["openspec/changes hors archive : com.morpheus… cité"]
     O -. "marque (ancien nom) / (à créer)" .-> A[admis si absent]
 ```
 
-À gauche les sources, au centre les deux classes de test, à droite les copies. Aucune copie ne sert de source à une autre.
+À gauche les sources, au centre les trois classes de test, à droite les copies. Aucune copie ne sert de source à une autre.
 
 ### Quand une valeur recopiée est-elle refusée ?
 
@@ -124,12 +137,35 @@ flowchart TD
 Un refus nomme le fichier, la ligne et le paquet. « (à créer) » expire donc d'elle-même : le changement qui crée le paquet doit
 retirer la marque. Sans changement actif rien n'est lu, et le test sur corpus prouve que le refus existe.
 
+### Comment le gate juge-t-il une page de `docs/user/` ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`UserGuideInstallerNamesTest`) · Exigence R5.
+
+```mermaid
+flowchart TD
+    p(["Page de docs/user/"]) --> ex{"Guide de mise à niveau<br/>ou note de version ?"}
+    ex -->|"oui"| skip["Non lue"]
+    ex -->|"non"| noms["Relever les noms d'installeur et d'archive<br/>qui énoncent une version"]
+    noms --> v{"Chaque nom porte<br/>la version du POM ?"}
+    v -->|"non"| ko["Refus : page, ligne, version lue"]
+    v -->|"oui"| ok["Page conforme"]
+    ok --> total{"Au moins un nom relevé<br/>sur l'ensemble ?"}
+    total -->|"non"| vide["Échec : rien à comparer"]
+    total -->|"oui"| fin(["Passe"])
+```
+
+L'exemption tient au nom du fichier, jamais à une marque dans la page : une page ne peut pas s'exempter elle-même. Tous
+les noms refusés d'une lecture sont rendus ensemble.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` **Version courante sans emphase** : une phrase qui énoncerait la version courante sans gras ni
   span de code, ou sans l'une des cinq marques, n'est pas lue ; la convention des pages de gouvernance est d'écrire la
   version courante en emphase.
 - `[EXISTANT VÉRIFIÉ]` **Marque « (ancien nom) » sur un paquet existant** : admise ; la spec ne dit rien de ce cas.
+- `[EXISTANT VÉRIFIÉ]` **Version d'un guide utilisateur hors d'un nom d'asset** : un titre (« Démarrage rapide MORPHEUS
+  1.2.4 »), une phrase ou un nom d'une autre forme (`…-release-manifest.json`) n'est pas lu ; il se relit à la montée de
+  version.
 
 ## Traçabilité
 
@@ -151,6 +187,10 @@ retirer la marque. Sans changement actif rien n'est lu, et le test sur corpus pr
 | R3 | Un paquet qu'un changement propose de créer | idem | idem | idem |
 | R3 | Une marque restée après la création | idem | idem | idem |
 | R3 | Une autre formulation n'est pas une marque | idem | idem | idem |
+| R5 | Guide à la version courante | « Comment le gate juge-t-il… » | `keep-the-installer-names-of-user-guides-current` | `UserGuideInstallerNamesTest#everyInstallerNameOfAnActiveUserPageCarriesTheRootPomVersion` ; `#aGuideAtTheRootPomVersionIsAccepted` |
+| R5 | Guide resté à une version passée | idem | idem | `UserGuideInstallerNamesTest#aGuideLeftAtAPastVersionIsRefusedWithItsPageLineAndVersion` |
+| R5 | Guide de mise à niveau | idem | idem | `UserGuideInstallerNamesTest#anUpgradeGuideAndAReleaseNoteKeepTheNamesOfTheirRelease` ; `#everyExemptionByNameStillDesignatesAPage` |
+| R5 | Aucun nom d'installeur trouvé | idem | idem | `UserGuideInstallerNamesTest#pagesThatNameNoVersionedInstallerAreRefusedAsAnEmptyScan` |
 
 ## Sources
 
