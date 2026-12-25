@@ -272,4 +272,7 @@ Aucune branche ne choisit entre deux candidats.
 
 ## Questions ouvertes
 
-Aucune au-delà de celles de la proposition.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- `sync` implicite : oui ; il ne publie que le projet qui contient le répertoire courant.
+- Aide d'une commande : ses lignes d'usage seules.

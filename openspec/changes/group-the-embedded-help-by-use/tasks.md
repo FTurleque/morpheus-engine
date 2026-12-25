@@ -3,7 +3,7 @@
 ## 1. Relevés et décision
 
 - [ ] 1.1 Chercher dans le dépôt un lecteur de l'aide par position de ligne, et relever l'ordre de `docs/user/CLI.md` — vérification : faits écrits dans `design.md`
-- [ ] 1.2 Faire valider l'ordre de D1 par le mainteneur — vérification : ordre écrit dans `design.md`
+- [ ] 1.2 Relire la réponse du mainteneur sur l'ordre — vérification : `design.md` D1
 
 ## 2. Aide
 

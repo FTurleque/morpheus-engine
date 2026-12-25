@@ -2,7 +2,7 @@
 
 ## 1. Décisions préalables
 
-- [ ] 1.1 Trancher avec le mainteneur les deux questions ouvertes de la proposition (`sync` implicite, contenu de l'aide d'une commande) — vérification : décisions écrites dans `design.md` D1 et D6 avant les groupes 2 et 3
+- [ ] 1.1 Relire les réponses du mainteneur (`sync` implicite, contenu de l'aide) — vérification : `design.md`, Questions ouvertes
 
 ## 2. Aide d'une commande
 
@@ -28,8 +28,8 @@
 - [ ] 4.2 Compléter les matrices de traçabilité des deux pages durables — vérification : chaque exigence a sa preuve
 - [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests
 - [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné
-- [ ] 4.5 Rejouer à la main sur Windows, depuis le dépôt MORPHEUS : `morpheus sync --help`, `morpheus sync`, `morpheus requirements find --query session` — vérification : sorties consignées par le mainteneur
-- [ ] 4.6 Rejouer la même séquence sur Linux — vérification : sorties consignées par le mainteneur
+- [ ] 4.5 Rejouer sur Windows, avec le jar construit et une base jetable, depuis un sous-répertoire de ce dépôt : `morpheus sync --help`, `morpheus sync`, `morpheus requirements find --query session` — vérification : sorties et codes consignés dans la page durable
+- [ ] 4.6 Rejouer la même séquence sur Linux — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; sorties et codes consignés
 
 ## Workflow follow-up
 

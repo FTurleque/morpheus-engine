@@ -148,4 +148,6 @@ Page durable `cli-help-organization.md` ; `docs/user/CLI.md`.
 
 ## Questions ouvertes
 
-Aucune au-delà de celle de la proposition.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Ordre des sections : celui de D1.
