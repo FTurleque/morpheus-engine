@@ -1,8 +1,16 @@
 # MORPHEUS 1.2.4 — Notes de version
 
-Statut : **EN PRÉPARATION**
+Statut : **PUBLISHED / STABLE / LATEST**
+
+Publication : 25 décembre 2026
 
 Cette page recense les changements qu'un utilisateur de 1.2.1 doit connaître avant de migrer. Les versions 1.2.2 et 1.2.3 n'ont pas été publiées : 1.2.4 suit directement 1.2.1.
+
+## Limite connue
+
+Le fichier `morpheus-1.2.4-windows-x64-release-manifest.json` publié avec la release commence par une marque d'ordre des
+octets UTF-8. Son contenu est exact, mais un lecteur JSON strict le refuse : le lire en « UTF-8 avec BOM ». Aucun
+programme installé ne lit ce fichier.
 
 ## Ruptures
 

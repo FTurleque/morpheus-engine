@@ -133,7 +133,7 @@ if len(manifests) != 2:
 
 platforms = set()
 for manifest in manifests:
-    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    payload = json.loads(manifest.read_text(encoding="utf-8-sig"))
     for field, expected in (("version", version), ("tag", tag), ("gitSha", sha), ("product", "MORPHEUS")):
         if payload.get(field) != expected:
             raise SystemExit(f"{manifest.name}: {field}={payload.get(field)!r} expected {expected!r}")
@@ -248,7 +248,7 @@ missing = sorted({"publisherSubject", "signingBaseline", "timestampAuthority"} -
 if missing:
     raise SystemExit(f"the signing declaration does not state {missing}")
 
-manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
 for name in (f"MORPHEUS-{version}-windows-x64-setup.exe", f"morpheus-{version}-windows-x64.zip"):
     entries = [asset for asset in manifest.get("assets", []) if asset.get("name") == name]
     if len(entries) != 1:

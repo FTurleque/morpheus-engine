@@ -157,6 +157,26 @@ class ReleaseQualificationContractTest {
                 "the release build must publish the inventory under its release name and refuse its absence");
     }
 
+    /**
+     * Windows PowerShell 5.1 puts a byte order mark in front of what {@code -Encoding utf8} writes, and a strict JSON
+     * reader refuses the file. The builder writes the manifest without one; the shell variant still reads a published
+     * manifest that carries one, because a published asset is never replaced.
+     */
+    @Test
+    void theWindowsManifestIsWrittenWithoutAByteOrderMarkAndAPublishedOneIsStillRead() throws IOException {
+        String builder = read("distribution/build-release.ps1");
+        assertTrue(builder.contains("(New-Object System.Text.UTF8Encoding($false))"),
+                "the Windows release manifest must be written as UTF-8 without a byte order mark");
+        assertFalse(Pattern.compile("(?i)-Encoding\\s+utf8\\b").matcher(builder).find(),
+                "-Encoding utf8 writes a byte order mark under Windows PowerShell 5.1");
+
+        String shell = read("scripts/verify-release-provenance.sh");
+        for (String manifest : List.of("manifest", "manifest_path")) {
+            assertTrue(shell.contains("json.loads(" + manifest + ".read_text(encoding=\"utf-8-sig\"))"),
+                    () -> "the shell variant must read a manifest that carries a byte order mark: " + manifest);
+        }
+    }
+
     /** The quoted names of the first parenthesised list that follows {@code opening}, with the version made neutral. */
     private static Set<String> assetNames(String content, String opening, String entry) {
         int start = content.indexOf(opening);
@@ -203,7 +223,7 @@ class ReleaseQualificationContractTest {
         assertTrue(procedure.contains("scripts\\verify-release-provenance.ps1"));
         assertTrue(procedure.contains("Ne jamais créer un tag ou une release artificielle"),
                 "the procedure must forbid fabricating the evidence that would close #185");
-        assertTrue(procedure.contains("v1.2.1") && procedure.contains("VALIDATION_RELEASE_1.2.1.md"),
+        assertTrue(procedure.contains("v1.2.4") && procedure.contains("VALIDATION_RELEASE_1.2.4.md"),
                 "the procedure must name the last release that actually happened and the record that qualified it");
         assertFalse(procedure.contains("RELEASE QUALIFICATION PASS: v"),
                 "a recorded pass belongs in a dated validation record, never in the procedure that produces it");

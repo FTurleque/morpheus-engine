@@ -9,13 +9,14 @@ v1.2.0 / 3ad9ebf030b58df97482e21e272c24feae6b9d86  release publiée le 30 juille
 v1.2.1 / 2a8b1ede9cdeb107244b04969726305afc672189  release publiée le 16 octobre 2026
 v1.2.2 / 3d805c9ff86056beb717cbf3f84587a407eeba6e  tag posé le 24 décembre 2026, sans release
 v1.2.3 / 6d76e041ab5b266264d341bfb27e0185353143d5  tag posé le 24 décembre 2026, sans release
+v1.2.4 / 97e5a39abc74b4dda1bb9946c71c62d9beddd5a1  release publiée le 25 décembre 2026
 ```
 
 `v1.2.2` et `v1.2.3` ne désignent aucune release : le gate M28 du workflow a refusé leur installeur Windows avant toute publication. Lancé depuis PowerShell 7, l'installeur chargeait les modules de cette édition dans Windows PowerShell. Un tag `v*` ne se déplace ni ne se supprime, donc la correction est livrée sous `1.2.4`.
 
-Le tag publié `v1.2.0` et ses preuves de release restent historiques et ne sont ni déplacés ni réécrits. Le code actif postérieur à cette release utilise `1.2.1` afin qu'un arbre logiciel différent ne soit jamais reconstruit ou promu sous l'identité déjà publiée `1.2.0`.
+Un tag publié et ses preuves de release restent historiques et ne sont ni déplacés ni réécrits : un arbre logiciel différent n'est jamais reconstruit ni promu sous une identité déjà publiée.
 
-`1.2.1` est devenue une release publiée par la création du tag `v1.2.1` et la qualification de ses artefacts ([`../project/validation/VALIDATION_RELEASE_1.2.1.md`](../project/validation/VALIDATION_RELEASE_1.2.1.md)). Le reactor porte `1.2.4` : le schéma SQLite a avancé depuis `v1.2.1`, et une version de schéma est une version de produit. Une version se déclare par un bump explicite des POMs, jamais par un nouveau tag sur la même version.
+`1.2.4` est une release publiée par la création du tag `v1.2.4` et la qualification de ses artefacts ([`../project/validation/VALIDATION_RELEASE_1.2.4.md`](../project/validation/VALIDATION_RELEASE_1.2.4.md)). Le reactor porte `1.2.4` jusqu'au prochain bump. Une version de schéma est une version de produit : une migration ajoutée après une release ouvre la version suivante. Une version se déclare par un bump explicite des POMs, jamais par un nouveau tag sur la même version.
 
 ## Résolution
 

@@ -8,7 +8,8 @@ elle-même, et aucune de ses étapes ne doit être exécutée sur une release fa
 > Ne jamais créer un tag ou une release artificielle pour la fermer. Ce critère est rempli par `v1.2.1`
 > (16/10/2026), la première release publiée par le workflow durci, dont la qualification est consignée dans
 > [`VALIDATION_RELEASE_1.2.1.md`](VALIDATION_RELEASE_1.2.1.md). `v1.2.0` (30/07/2026) lui est antérieure
-> et n'a jamais été qualifiée par ces scripts.
+> et n'a jamais été qualifiée par ces scripts. La dernière release qualifiée est `v1.2.4` (25/12/2026) :
+> [`VALIDATION_RELEASE_1.2.4.md`](VALIDATION_RELEASE_1.2.4.md).
 
 ## Ce que le pipeline garantit déjà
 
@@ -82,11 +83,11 @@ Le pipeline construit et publie ; il ne vérifie pas ce que GitHub a **réelleme
 le rôle des deux scripts de qualification, à exécuter depuis une machine qui n'est pas le runner :
 
 ```bash
-bash scripts/verify-release-provenance.sh v1.2.1
+bash scripts/verify-release-provenance.sh v1.2.4
 ```
 
 ```powershell
-scripts\verify-release-provenance.ps1 -Tag v1.2.1
+scripts\verify-release-provenance.ps1 -Tag v1.2.4
 ```
 
 Les deux exécutent les mêmes huit contrôles et échouent fermé sur chacun :
@@ -148,8 +149,8 @@ L'étape est réussie quand la sortie porte `public provenance (4 artifacts): PA
 `provenance attestation did not verify for <fichier>` laisse la release non qualifiée. Les checksums et les manifestes
 ne sont pas attestés ; les contrôles 3 et 4 les couvrent.
 
-Aucune release attestée par le job `attest` n'est encore relue (`v1.2.1` lui est antérieure) : la prochaine release
-porte cette vérification, consignée comme le dit « [Enregistrement de la preuve](#enregistrement-de-la-preuve) ».
+`v1.2.4` est la première release attestée par le job `attest` ; ses quatre attestations se vérifient
+([`VALIDATION_RELEASE_1.2.4.md`](VALIDATION_RELEASE_1.2.4.md)). Chaque release porte cette vérification, consignée comme le dit « [Enregistrement de la preuve](#enregistrement-de-la-preuve) ».
 
 Le contrôle 2 refuse aussi les assets **inattendus** : une release correcte n'est pas seulement une
 release qui contient ce qu'il faut, c'est une release qui ne contient rien d'autre.

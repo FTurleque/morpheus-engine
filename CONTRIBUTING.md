@@ -30,22 +30,22 @@ Cette partie dit où en est MORPHEUS et sur quoi il est construit. Elle s’adre
 
 ## État produit
 
-**MORPHEUS 1.2.1 est la release stable publiée** (16 octobre 2026). Le reactor porte **1.2.4**, ouverte parce que le schéma SQLite a avancé depuis `v1.2.1` ; elle n'est pas publiée.
+**MORPHEUS 1.2.4 est la release stable publiée** (25 décembre 2026). Le reactor porte la même version ; le prochain bump explicite ouvre la suivante.
 
 ```text
-Stable version          1.2.1
-Stable tag              v1.2.1
-Release commit          2a8b1ede9cdeb107244b04969726305afc672189
+Stable version          1.2.4
+Stable tag              v1.2.4
+Release commit          97e5a39abc74b4dda1bb9946c71c62d9beddd5a1
 Release qualification   PASS (verify-release-provenance, .sh and .ps1)
 Published assets        12, all expected
-Previous release        1.2.0 / v1.2.0 / 3ad9ebf030b58df97482e21e272c24feae6b9d86
+Previous release        1.2.1 / v1.2.1 / 2a8b1ede9cdeb107244b04969726305afc672189
 D2                      COMPLETE / QUALIFIED / MERGED
 D2 issue                #120 CLOSED / completed
 D2 qualified exact head fa54b3d6a316357b2ef79afd2243619a64a05f3b
 D2 merge commit         c12882d6e43daab600f6580f22f8eff2fbc6f4de
 ```
 
-Preuve de release : [`docs/project/validation/VALIDATION_RELEASE_1.2.1.md`](docs/project/validation/VALIDATION_RELEASE_1.2.1.md) (1.2.0 : [`VALIDATION_R3.md`](docs/project/validation/VALIDATION_R3.md)).
+Preuve de release : [`docs/project/validation/VALIDATION_RELEASE_1.2.4.md`](docs/project/validation/VALIDATION_RELEASE_1.2.4.md) (1.2.1 : [`VALIDATION_RELEASE_1.2.1.md`](docs/project/validation/VALIDATION_RELEASE_1.2.1.md) ; 1.2.0 : [`VALIDATION_R3.md`](docs/project/validation/VALIDATION_R3.md)).
 Preuve historique D2 : [`docs/project/validation/VALIDATION_D2.md`](docs/project/validation/VALIDATION_D2.md), complétée par les preuves exact-head de la PR #121.
 
 ## Fondation technique
@@ -53,7 +53,7 @@ Preuve historique D2 : [`docs/project/validation/VALIDATION_D2.md`](docs/project
 ```text
 Java                   21
 Build                  Maven Wrapper 3.10.3
-Release stable         1.2.1
+Release stable         1.2.4
 Baseline développement 1.2.4
 Persistent store       SQLite
 SQLite JDBC            3.55.0.0
@@ -124,7 +124,7 @@ Code scanning           CodeQL security-extended
 Dependency updates      Dependabot Maven + GitHub Actions
 ```
 
-La qualification end-to-end du workflow de release attestée sera faite lors de la prochaine vraie release `v1.2.1` ou supérieure ; elle n’est pas simulée sur un tag artificiel. Le workflow Security est fail-closed, et le secret GitHub Actions `NVD_API_KEY` doit être configuré côté dépôt pour rafraîchir le cache trusted.
+Chaque release publiée est qualifiée de bout en bout par les deux scripts `scripts/verify-release-provenance.*` ; cette qualification n’est jamais simulée sur un tag artificiel. Le workflow Security est fail-closed, et le secret GitHub Actions `NVD_API_KEY` doit être configuré côté dépôt pour rafraîchir le cache trusted.
 
 ## Aller plus loin
 

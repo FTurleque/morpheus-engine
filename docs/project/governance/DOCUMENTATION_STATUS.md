@@ -1,8 +1,8 @@
 # Statut et autorité de la documentation MORPHEUS
 
-Statut : **ACTIF — MORPHEUS 1.2.1 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.4**
+Statut : **ACTIF — MORPHEUS 1.2.4 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.4**
 
-Dernière mise à jour : 7 septembre 2026
+Dernière mise à jour : 25 décembre 2026
 
 ## Hiérarchie d’autorité
 
@@ -72,6 +72,7 @@ docs/project/validation/README.md
 docs/project/validation/VALIDATION_R3.md
 docs/user/release-notes/RELEASE_NOTES_1.2.0.md
 docs/user/release-notes/RELEASE_NOTES_1.2.1.md
+docs/user/release-notes/RELEASE_NOTES_1.2.4.md
 integration/README.md
 scripts/README.md
 ```
@@ -208,5 +209,5 @@ R2             ✅ 1.1.0 publié
 R3             ✅ 1.2.0 publié
 D2             ✅ qualifié / intégré
 1.2.1          ✅ publié
-1.2.4          🔧 baseline de développement active
+1.2.4          ✅ publié, baseline de développement active
 ```
