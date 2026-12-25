@@ -162,7 +162,14 @@ morpheus --json requirements find --project <projectId> --query "session"
 `--query` est une suite de termes séparés par des espaces, que chaque exigence retenue contient tous. Un terme est cherché
 dans la clé, le titre et l'énoncé de l'exigence, et dans le titre, l'action et le résultat attendu de ses scénarios ; les
 termes d'une même recherche peuvent être répartis entre ces textes. La casse et les accents sont ignorés : `specification`
-trouve « spécification », et inversement ; le texte rendu garde ses accents. La recherche accepte au
+trouve « spécification », et inversement ; le texte rendu garde ses accents.
+
+Une recherche rend d'abord les exigences dont le titre ou la clé contient tous les termes, puis celles qui ont aussi besoin
+de leur énoncé, puis celles qui ont besoin de leurs scénarios. À l'intérieur de chaque groupe, et quand `--query` est absent
+ou vide, l'ordre est celui des identités, toujours le même pour un même instantané. Aucun réglage
+ne change cet ordre. Les serveurs HTTP et MCP rendent le même.
+
+La recherche accepte au
 plus 32 termes distincts : un terme répété compte une fois, et une recherche plus longue est refusée par une erreur d'usage
 qui nomme cette limite, sans rien lire. Les serveurs HTTP et MCP appliquent la même limite.
 

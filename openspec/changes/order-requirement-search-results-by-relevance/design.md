@@ -6,9 +6,13 @@
 
 - [EXISTANT VÉRIFIÉ] `RequirementPageOrder` : `REQUIREMENT_ID` et `ENTITY_IDENTITY`, chacun complété par l'identifiant de
   version pour rester total.
-- [EXISTANT VÉRIFIÉ] `SqliteVersionedRequirementStore` traduit l'ordre en une colonne de tri (`requirement_order_key`,
-  `identity_order_key`) et filtre par la fonction SQL `morpheus_requirement_matches`, qui rend 0 ou 1.
-- [EXISTANT VÉRIFIÉ] `RequirementPageCriteria#corpusHoldsEveryTerm` est la définition unique d'une correspondance.
+- [EXISTANT VÉRIFIÉ] `SqliteVersionedRequirementStore#pageSql` traduit l'ordre en une colonne de tri
+  (`requirement_order_key`, `identity_order_key`). Une recherche décide chaque ligne une fois, dans la table commune
+  `matches`, par la fonction SQL `morpheus_requirement_matches` à cinq paramètres (clé, titre, énoncé, textes des scénarios,
+  termes), qui rend 0 ou 1 ; le total et la page lisent cette évaluation, et la page parcourt l'index de son ordre.
+- [EXISTANT VÉRIFIÉ] `RequirementPageCriteria#corpus` réunit la clé, le titre, l'énoncé et les textes des scénarios ;
+  `#corpusHoldsEveryTerm` est la définition unique d'une correspondance. Casse et accents sont repliés par
+  `DiacriticFolding`.
 
 ## Exigences couvertes
 
@@ -18,13 +22,18 @@
 
 ## Composants et frontières
 
-`RequirementPageCriteria` gagne la définition du rang, à côté de celle de la correspondance ; `RequirementPageOrder` gagne
-une valeur ; `RequirementQueryService` la demande quand la requête porte des termes ; chaque store l'applique. Frontière :
+`RequirementPageCriteria#rank` devient la seule définition d'une correspondance et de son rang, `NO_MATCH` compris : elle
+remplace `#matches`, `#corpus` et `#corpusHoldsEveryTerm`, qu'une seconde définition obligerait à garder en phase.
+`RequirementPageOrder` gagne `RELEVANCE` (le rang, puis `REQUIREMENT_ID`) ; `RequirementQueryService` la demande quand la
+requête porte des termes ; chaque store l'applique. `RequirementPage#select` coupe la page pour le store mémoire et pour le
+défaut du port, qui partageaient déjà le même texte. Frontière :
 `requirement-page-reads` › Every shipped store SHALL answer a requirement page identically.
 
 ## Modèle de domaine et invariants
 
-Sans objet pour le domaine. Invariant : le rang est une fonction du texte et des termes seuls.
+Sans objet pour le domaine. Invariants : le rang est une fonction du texte et des termes seuls ; sans terme, il est le même
+pour toutes les exigences ; un terme n'a pas d'espace et les textes sont joints par une espace, donc il n'en chevauche
+jamais deux.
 
 ## Traitements et interactions
 
@@ -36,12 +45,15 @@ Sans objet.
 
 ## Contrats d'interface
 
-Aucun paramètre. Descriptions de `find_requirements` et du paramètre `query` : « ordered by where the terms are found ».
+Aucun paramètre. Descriptions de `find_requirements` et du paramètre `query` : « Results are ordered by where the terms are
+found ».
 
 ## Persistance et intégrité
 
-Aucun schéma. La fonction SQL rend le rang (0 pour une non-correspondance) au lieu d'un booléen ; le tri porte sur ce
-rang puis sur la colonne d'ordre existante.
+Aucun schéma. La fonction SQL, renommée `morpheus_requirement_rank`, rend le rang (0 pour une non-correspondance) au lieu
+d'un booléen ; `matches` le porte avec les clés d'ordre. Par pertinence, le tri porte sur le rang puis sur ces clés, sans les
+textes, et les versions de la page sont lues ensuite par leur clé primaire. Une recherche demandée dans un ordre d'identité
+parcourt toujours l'index. L'énoncé d'une lecture sans terme est inchangé, et `RELEVANCE` y est `REQUIREMENT_ID`.
 
 ## Transactions, concurrence et idempotence
 
@@ -61,13 +73,19 @@ Sans objet.
 
 ## Performance et stratégie de mesure
 
-Le tri par rang interdit de s'arrêter à la première page pleine dans l'ordre de l'index. Stratégie : rejouer le budget M19
-de la page profonde et celui de la première page, avant et après ; consigner. Aucun seuil modifié. En cas de dépassement :
-question ouverte de la proposition.
+Aucun index ne porte le rang, qui dépend des termes : le tri demande un arbre temporaire, borné aux correspondances du
+snapshot et réduit au rang et aux clés d'ordre. `SqliteQueryPlanGuardTest` déclare cette exception pour ce seul énoncé, et
+tient le nombre de tris de chaque ordre. En contrepartie, chaque partie du corpus est normalisée au plus une fois, et
+seulement tant qu'un terme reste à trouver : une exigence de rang 1 ne normalise ni son énoncé ni ses scénarios. Stratégie :
+rejouer le budget M19 de la première page et de la page profonde, avant et après ; y ajouter la dernière page d'un terme que
+seuls les scénarios portent, le cas le plus cher (tout est lu, puis trié). Aucun seuil modifié ; un dépassement se corrige
+dans la lecture.
 
 ## Compatibilité, migration et retour arrière
 
-Aucune donnée. L'ordre des résultats d'une recherche change ; les lectures sans terme ne changent pas.
+Aucune donnée. L'ordre des résultats d'une recherche change ; les lectures sans terme ne changent pas. Un client qui
+pagine une recherche à cheval sur la mise à niveau reprend à `offset` 0. Aucune version n'est ouverte après 1.2.4 : cette
+rupture est à reprendre dans les notes de la prochaine version, qui n'existent pas encore.
 
 ## Diagrammes
 
@@ -94,8 +112,9 @@ Type : flowchart (vue de composants, adaptation UML) · Portée : existant et ci
 flowchart TB
     subgraph app["Application"]
         service["RequirementQueryService"]
-        criteria["RequirementPageCriteria : correspondance, rang (cible)"]
-        order["RequirementPageOrder : valeur de pertinence (cible)"]
+        criteria["RequirementPageCriteria.rank : correspondance et rang (cible)"]
+        order["RequirementPageOrder.RELEVANCE (cible)"]
+        select["RequirementPage.select (cible)"]
         port{{"port VersionedRequirementStore"}}
     end
     subgraph store["Persistance"]
@@ -107,7 +126,8 @@ flowchart TB
     sqlite -->|"implémente"| port
     memory -->|"implémente"| port
     sqlite -.->|"appelle la définition du rang"| criteria
-    memory -.->|"appelle la définition du rang"| criteria
+    memory -.-> select
+    select -.->|"appelle la définition du rang"| criteria
 ```
 
 ### Comment le rang d'une exigence est-il décidé ?
@@ -116,13 +136,13 @@ Type : flowchart (activité, adaptation UML) · Portée : cible · Exigences : `
 
 ```mermaid
 flowchart TD
-    d(["Exigence et termes normalisés"]) --> c{"Chaque terme dans le corpus ?"}
-    c -->|"non"| zero["Pas de correspondance"]
-    c -->|"oui"| t{"Chaque terme dans le titre ou la clé ?"}
+    d(["Exigence et termes normalisés"]) --> t{"Chaque terme dans le titre ou la clé ?"}
     t -->|"oui"| r1["Rang 1"]
-    t -->|"non"| s{"Chaque terme dans titre, clé ou énoncé ?"}
+    t -->|"non"| s{"Chaque terme restant dans l'énoncé ?"}
     s -->|"oui"| r2["Rang 2"]
-    s -->|"non"| r3["Rang 3"]
+    s -->|"non"| c{"Chaque terme restant dans les scénarios ?"}
+    c -->|"oui"| r3["Rang 3"]
+    c -->|"non"| zero["Pas de correspondance"]
 ```
 
 ## Décisions
@@ -139,8 +159,9 @@ flowchart TD
 ### D2 : le rang est défini une fois, dans l'application
 - **Nature** : [DÉCISION]
 - **Exigences servies** : l'exigence ajoutée
-- **Choix** : `RequirementPageCriteria`, appelé par la fonction SQL et par le store mémoire.
-- **Alternatives écartées** : expression SQL `CASE` (seconde définition, à garder en phase avec la normalisation Java).
+- **Choix** : `RequirementPageCriteria#rank`, appelé par la fonction SQL et par `RequirementPage#select`.
+- **Alternatives écartées** : expression SQL `CASE` (seconde définition, à garder en phase avec la normalisation Java) ;
+  un rang calculé après la correspondance (le titre, la clé et l'énoncé normalisés plusieurs fois par ligne).
 - **Compromis** : un appel de fonction Java par ligne candidate, comme aujourd'hui.
 - **ADR** : ADR-0192, point 11.
 
@@ -164,13 +185,14 @@ Aucun écart constaté entre code, tests et specs sur ce point.
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Une recherche avec termes … | les quatre | tests de `RequirementPageCriteria` ; test de contrat exécuté sur les deux stores | à écrire |
-| The cost of a deep page … | The last page is measured | validateur M19 | existant, à rejouer |
+| Une recherche avec termes … | les quatre | `RequirementPagePortTest` ; `RequirementSearchRelevanceContractTest` sur les deux stores ; `RequirementPagePersistenceParityTest` | écrit |
+| The order of a requirement page … | The pages of a read partition its matches | `RequirementPagePersistenceParityTest`, sur les trois ordres | étendu |
+| The cost of a deep page … | The last page is measured | validateur M19, avec la dernière page d'un terme des scénarios | rejoué |
 
 ## Documentation durable et diagrammes à mettre à jour
 
 `docs/developer/specifications/requirement-page-reads.md` ; `docs/developer/QUERY_PLATFORM.md` ; `docs/user/CLI.md` ;
-notes de version.
+`docs/project/roadmap/M19_PERFORMANCE_BUDGETS.md` (mesures). Les notes de la prochaine version attendent son ouverture.
 
 ## Questions ouvertes
 
