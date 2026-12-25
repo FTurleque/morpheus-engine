@@ -80,6 +80,23 @@ Mettre à jour ou désinstaller MORPHEUS ne supprime pas le knowledge store par 
 
 Lancer ensuite le setup 1.2.4 avec le même utilisateur Windows. Le setup conserve le même AppId et remplace les fichiers programme sans supprimer `data`, `config`, `logs` ou `backups`.
 
+### MORPHEUS est en cours d'utilisation
+
+Un client IA garde ouvert le serveur MORPHEUS qu'il a lancé, et Windows ne remplace pas les fichiers d'un programme ouvert.
+À partir de la version qui suit 1.2.4, le setup nomme les programmes lancés depuis MORPHEUS et celui qui les a ouverts,
+puis propose :
+
+- **Réessayer**, après avoir fermé vous-même le client IA, le terminal ou le serveur ;
+- **Fermer ces programmes** : le setup ferme les seuls programmes nommés. Une réponse que MORPHEUS était en train de donner
+  est interrompue. Le client IA reste ouvert ; s'il ne retrouve pas MORPHEUS, le relancer ;
+- **Annuler** : rien n'est fermé, rien n'est modifié.
+
+Une installation silencieuse (`/VERYSILENT`) ne ferme aucun programme : elle échoue si l'un d'eux reste ouvert. Le motif, le
+fichier tenu et les programmes sont dans `%LOCALAPPDATA%\MORPHEUS\install.log`. La version précédente est conservée.
+
+Le setup 1.2.4 ne nomme pas ces programmes : fermer complètement les clients IA et les terminaux qui utilisent MORPHEUS
+avant de le lancer.
+
 ## Désinstallation Windows
 
 Utiliser **Applications installées** ou le désinstalleur du répertoire programme.

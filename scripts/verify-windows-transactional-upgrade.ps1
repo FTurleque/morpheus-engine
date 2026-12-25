@@ -57,6 +57,80 @@ function Set-Journal([string] $InstallRoot, [string] $Json) {
     Set-Content -LiteralPath (Join-Path $InstallRoot '.install-journal.json') -Value $Json -Encoding ascii
 }
 
+# Stands in for the packaged launcher ('server': holds a file of its installation, as a running JVM does) and for an AI
+# client ('client': starts servers, and starts them again when asked to). Both end when the stop file appears.
+$StandInSource = @'
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+
+static class StandIn {
+    static void Main(string[] args) {
+        string stop = args[1];
+        DateTime end = DateTime.UtcNow.AddMinutes(10);
+        if (args[0] == "server") {
+            string held = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app", "held.txt");
+            using (File.Open(held, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                File.AppendAllText(args[2] + "." + Process.GetCurrentProcess().Id, "ready");
+                while (!File.Exists(stop) && DateTime.UtcNow < end) Thread.Sleep(50);
+            }
+            return;
+        }
+        string executable = args[3];
+        bool restarts = args[4] == "restarts";
+        Process[] servers = new Process[int.Parse(args[5])];
+        while (!File.Exists(stop) && DateTime.UtcNow < end) {
+            for (int i = 0; i < servers.Length; i++) {
+                if (servers[i] != null && (!restarts || !servers[i].HasExited)) continue;
+                ProcessStartInfo start = new ProcessStartInfo(executable,
+                    "server \"" + stop + "\" \"" + args[2] + "\" --token=not-for-a-log");
+                start.UseShellExecute = false;
+                start.CreateNoWindow = true;
+                try { servers[i] = Process.Start(start); } catch (Exception) { }
+            }
+            Thread.Sleep(10);
+        }
+    }
+}
+'@
+
+function Start-Client([string] $Name, [string] $Executable, [string] $Restarts, [int] $Servers) {
+    $Ready = Join-Path $Root "$Name.ready"
+    $Arguments = "client `"$StopSignal`" `"$Ready`" `"$Executable`" $Restarts $Servers"
+    $Client = Start-Process -FilePath $ClientExe -ArgumentList $Arguments -PassThru -WindowStyle Hidden
+    $Deadline = [DateTime]::UtcNow.AddSeconds(60)
+    while (@(Get-ChildItem -Path "$Ready.*").Count -lt $Servers) {
+        Assert-True ([DateTime]::UtcNow -lt $Deadline) "Test setup never started the servers of $Name."
+        Start-Sleep -Milliseconds 100
+    }
+    return $Client
+}
+
+# The ids of the servers a client started, in the ready files they wrote.
+function Get-ServerIds([string] $Name) {
+    return @(Get-ChildItem -Path (Join-Path $Root "$Name.ready.*") | ForEach-Object { [int]$_.Name.Split('.')[-1] })
+}
+
+function Get-RunningCount([int[]] $Ids) {
+    return @(Get-Process -Id $Ids -ErrorAction SilentlyContinue).Count
+}
+
+function Read-Report([string] $Path) {
+    return [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::Unicode)
+}
+
+# Every file of the version whose content is expected, launcher included; what the other version alone brought is absent.
+function Test-WholeVersion([string] $InstallRoot, [string] $Version, [string[]] $Files, [string] $OnlyInTheOther) {
+    foreach ($Name in $Files) {
+        $Path = Join-Path $InstallRoot $Name
+        if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+        if ([System.IO.File]::ReadAllText($Path) -ne $Version) { return $false }
+    }
+    return $OnlyInTheOther -eq '' -or -not (Test-Path -LiteralPath (Join-Path $InstallRoot $OnlyInTheOther))
+}
+
+
 $Root = Join-Path ([System.IO.Path]::GetTempPath()) ("morpheus-transactional-upgrade-" + [Guid]::NewGuid())
 try {
     New-Item -ItemType Directory -Force -Path $Root | Out-Null
@@ -188,22 +262,25 @@ try {
     # and leaves every file of the installed version, the ones not yet set aside included.
     $InstallRoot10 = Join-Path $Root 'install10'
     & $Engine -InstallRoot $InstallRoot10 -PayloadZip $PayloadZip2 -Version '2.0.0'
-    # Inno Setup writes its uninstaller beside the payload; it sorts after morpheus.exe, so it is not set aside yet
-    # when the held file stops the upgrade.
+    # Inno Setup writes its uninstaller beside the payload. The engine sets morpheus.exe aside first: held, it stops the
+    # upgrade before anything moved; the file under 'sub' stops it with entries on both sides.
     Set-Content -LiteralPath (Join-Path $InstallRoot10 'unins000.exe') -Value 'uninstaller' -Encoding ascii -NoNewline
     $FailureLog10 = Join-Path $Root 'logs10\install.log'
-    $Handle = [System.IO.File]::Open((Join-Path $InstallRoot10 'morpheus.exe'), 'Open', 'Read', 'Read')
-    try {
-        $Failed = $false
-        try { & $Engine -InstallRoot $InstallRoot10 -PayloadZip $PayloadZip1 -Version '3.0.0' -ReleaseWaitSeconds 1 -FailureLogPath $FailureLog10 }
-        catch { $Failed = $true }
-    }
-    finally { $Handle.Close() }
-    Assert-True $Failed 'Engine reported success although a file of the installation stayed held.'
-    foreach ($Expected in @(@('morpheus.exe', 'v2-exe'), @('fileB.txt', 'b'), @('sub\nested.txt', 'n'), @('unins000.exe', 'uninstaller'))) {
-        $Path = Join-Path $InstallRoot10 $Expected[0]
-        Assert-True (Test-Path -LiteralPath $Path -PathType Leaf) "A refused upgrade removed $($Expected[0]) of the installed version."
-        Assert-True ((Get-Content -Raw -LiteralPath $Path) -eq $Expected[1]) "A refused upgrade changed $($Expected[0]) of the installed version."
+    foreach ($HeldName in @('morpheus.exe', 'sub\nested.txt')) {
+        $Handle = [System.IO.File]::Open((Join-Path $InstallRoot10 $HeldName), 'Open', 'Read', 'Read')
+        try {
+            $Failed = $false
+            try { & $Engine -InstallRoot $InstallRoot10 -PayloadZip $PayloadZip1 -Version '3.0.0' -ReleaseWaitSeconds 1 -FailureLogPath $FailureLog10 }
+            catch { $Failed = $true }
+        }
+        finally { $Handle.Close() }
+        Assert-True $Failed 'Engine reported success although a file of the installation stayed held.'
+        foreach ($Expected in @(@('morpheus.exe', 'v2-exe'), @('fileB.txt', 'b'), @('sub\nested.txt', 'n'), @('unins000.exe', 'uninstaller'))) {
+            $Path = Join-Path $InstallRoot10 $Expected[0]
+            Assert-True (Test-Path -LiteralPath $Path -PathType Leaf) "A refused upgrade removed $($Expected[0]) of the installed version."
+            Assert-True ((Get-Content -Raw -LiteralPath $Path) -eq $Expected[1]) "A refused upgrade changed $($Expected[0]) of the installed version."
+        }
+        Assert-True ((Get-Content -Raw -LiteralPath $FailureLog10).Contains($HeldName)) "The failure log does not name $HeldName."
     }
     Assert-True ((Get-Content -Raw -LiteralPath $FailureLog10) -match 'morpheus\.exe') 'The failure log does not name the held file.'
     & $Engine -InstallRoot $InstallRoot10 -PayloadZip $PayloadZip1 -Version '3.0.0'
@@ -417,11 +494,223 @@ try {
             "$Script does not put the modules of its own PowerShell edition first."
     }
 
+    # The scenarios below run real programs from throwaway installations, started by a stand-in for an AI client.
+    $StopSignal = Join-Path $Root 'stop.signal'
+    $ClientDirectory = Join-Path $Root 'client'
+    New-Item -ItemType Directory -Force -Path $ClientDirectory | Out-Null
+    $ClientExe = Join-Path $ClientDirectory 'fake-ai-client.exe'
+    $SourceFile = Join-Path $ClientDirectory 'stand-in.cs'
+    Set-Content -LiteralPath $SourceFile -Value $StandInSource -Encoding ascii
+    $Compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+    & $Compiler -nologo "-out:$ClientExe" $SourceFile | Out-Null
+    Assert-True (Test-Path -LiteralPath $ClientExe -PathType Leaf) 'Test setup could not compile the stand-in program.'
+
+    $ProgramSource = Join-Path $Root 'payload-program'
+    New-Payload -Directory $ProgramSource -Files @{ 'app\held.txt' = 'installed'; 'installed-only.txt' = 'installed' }
+    Copy-Item -LiteralPath $ClientExe -Destination (Join-Path $ProgramSource 'morpheus.exe')
+    $ProgramZip = Join-Path $Root 'payload-program.zip'
+    New-PayloadZip -StagingSource $ProgramSource -ZipPath $ProgramZip
+    $NextSource = Join-Path $Root 'payload-next'
+    New-Payload -Directory $NextSource -Files @{ 'morpheus.exe' = 'next'; 'app\held.txt' = 'next'; 'next-only.txt' = 'next' }
+    $NextZip = Join-Path $Root 'payload-next.zip'
+    New-PayloadZip -StagingSource $NextSource -ZipPath $NextZip
+    $NextFiles = @('morpheus.exe', 'app\held.txt', 'next-only.txt')
+    $InstalledFiles = @('app\held.txt', 'installed-only.txt')
+
+    # Scenario 21: the survey names what runs from the installation and who started it, and nothing else: not a program
+    # of a neighbouring directory whose name starts the same way, not a command line. It touches nothing.
+    $InstallRoot21 = Join-Path $Root 'install with a long name'
+    $Neighbour21 = Join-Path $Root 'install with a long name (copy)'
+    foreach ($Target in @($InstallRoot21, $Neighbour21)) { & $Engine -InstallRoot $Target -PayloadZip $ProgramZip -Version '1.0.0' }
+    $Report21 = Join-Path $Root 'report21.ini'
+    & $Engine -InstallRoot $InstallRoot21 -SurveyPrograms -ReportPath $Report21
+    Assert-True ((Read-Report -Path $Report21) -match '(?m)^Programs=0\r?$') 'The survey named a program although none runs.'
+    $NeighbourClient = Start-Client -Name 'neighbour' -Executable (Join-Path $Neighbour21 'morpheus.exe') -Restarts 'once' -Servers 1
+    & $Engine -InstallRoot $InstallRoot21 -SurveyPrograms -ReportPath $Report21
+    Assert-True ((Read-Report -Path $Report21) -match '(?m)^Programs=0\r?$') 'The survey named a program of a neighbouring directory.'
+    $Client21 = Start-Client -Name 'client21' -Executable (Join-Path $InstallRoot21 'morpheus.exe') -Restarts 'once' -Servers 2
+    & $Engine -InstallRoot $InstallRoot21 -SurveyPrograms -ReportPath $Report21
+    $Survey21 = Read-Report -Path $Report21
+    foreach ($Line in @('Listed=1', 'Programs=1', 'Name=morpheus.exe', 'Count=2', 'Launcher=fake-ai-client.exe')) {
+        Assert-True ($Survey21 -match "(?m)^$([regex]::Escape($Line))\r?$") "The survey does not say $Line`: $Survey21"
+    }
+    Assert-True (-not $Survey21.Contains('not-for-a-log')) 'The survey carries a command line.'
+    Assert-True ((Get-RunningCount -Ids (Get-ServerIds -Name 'client21')) -eq 2) 'The survey closed a program.'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $InstallRoot21 '.install-staging'))) 'The survey touched the installation.'
+
+    # Scenario 22: without the explicit switch nothing is closed and no file moves; the refusal names the held file, the
+    # programs and the client, and says that the previous version is kept.
+    $FailureLog22 = Join-Path $Root 'logs22\install.log'
+    $Report22 = Join-Path $Root 'report22.ini'
+    $Failure22 = ''
+    try {
+        & $Engine -InstallRoot $InstallRoot21 -PayloadZip $NextZip -Version '2.0.0' -ReleaseWaitSeconds 1 `
+            -FailureLogPath $FailureLog22 -ReportPath $Report22
+    }
+    catch { $Failure22 = $_.Exception.Message }
+    Assert-True ($Failure22 -match 'MORPHEUS is in use') "An open program did not refuse the upgrade: $Failure22"
+    Assert-True ((Get-RunningCount -Ids (Get-ServerIds -Name 'client21')) -eq 2) 'A program was closed without the explicit switch.'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $InstallRoot21 '.install-journal.json'))) 'The refused upgrade started a transaction.'
+    Assert-True (Test-WholeVersion -InstallRoot $InstallRoot21 -Version 'installed' -Files $InstalledFiles -OnlyInTheOther 'next-only.txt') 'The refused upgrade moved a file.'
+    $Log22 = Get-Content -Raw -LiteralPath $FailureLog22
+    foreach ($Expected in @('app\held.txt', 'morpheus.exe x2 started by fake-ai-client.exe', 'the previous version is kept')) {
+        Assert-True ($Log22.Contains($Expected)) "The failure log does not say '$Expected': $Log22"
+    }
+    $Refusal22 = Read-Report -Path $Report22
+    foreach ($Expected in @('app\held.txt', 'Launcher=fake-ai-client.exe', 'Count=2')) {
+        Assert-True ($Refusal22.Contains($Expected)) "The refusal report does not say '$Expected': $Refusal22"
+    }
+    Assert-True (-not ($Log22 + $Refusal22).Contains('not-for-a-log')) 'A refusal carries a command line.'
+
+    # Scenario 23: once accepted, those programs are closed and no other: the client and the neighbour still run.
+    & $Engine -InstallRoot $InstallRoot21 -PayloadZip $NextZip -Version '2.0.0' -CloseHeldPrograms
+    Assert-True (Test-WholeVersion -InstallRoot $InstallRoot21 -Version 'next' -Files $NextFiles -OnlyInTheOther 'installed-only.txt') 'The accepted close did not lead to the new version.'
+    Assert-True ((Get-RunningCount -Ids (Get-ServerIds -Name 'client21')) -eq 0) 'A program of the installation was left open.'
+    Assert-True (-not $Client21.HasExited) 'The client was closed.'
+    Assert-True (-not $NeighbourClient.HasExited -and (Get-RunningCount -Ids (Get-ServerIds -Name 'neighbour')) -eq 1) 'A program of another directory was closed.'
+
+    # Scenario 24: a client that starts its server again as soon as it ends does not refuse the upgrade. It names the
+    # launcher by its short path, the form Windows then reports, when the volume has short names.
+    $InstallRoot24 = Join-Path $Root 'install restarted by a client'
+    & $Engine -InstallRoot $InstallRoot24 -PayloadZip $ProgramZip -Version '1.0.0'
+    $ShortRoot24 = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($InstallRoot24).ShortPath
+    $Client24 = Start-Client -Name 'client24' -Executable (Join-Path $ShortRoot24 'morpheus.exe') -Restarts 'restarts' -Servers 2
+    & $Engine -InstallRoot $InstallRoot24 -PayloadZip $NextZip -Version '2.0.0' -CloseHeldPrograms
+    Assert-True (Test-WholeVersion -InstallRoot $InstallRoot24 -Version 'next' -Files $NextFiles -OnlyInTheOther 'installed-only.txt') 'A client that restarts its server mixed or kept the previous version.'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $InstallRoot24 '.install-rollback'))) 'A restarted server kept the previous version on the disk.'
+    Assert-True (-not $Client24.HasExited) 'The client that restarts its server was closed.'
+
+    # Scenario 25: a file held by a program of another directory refuses the upgrade, with the previous version restored
+    # and that program untouched, whether or not a client restarts its servers meanwhile.
+    $InstallRoot25 = Join-Path $Root 'install25'
+    & $Engine -InstallRoot $InstallRoot25 -PayloadZip $ProgramZip -Version '1.0.0'
+    foreach ($WithClient in @($false, $true)) {
+        $FailureLog25 = Join-Path $Root "logs25-$WithClient\install.log"
+        $Holder25 = @{ InstallRoot = $InstallRoot25; PayloadZip = $NextZip; Version = '2.0.0'; ReleaseWaitSeconds = 3; FailureLogPath = $FailureLog25 }
+        if ($WithClient) {
+            $Client25 = Start-Client -Name 'client25' -Executable (Join-Path $InstallRoot25 'morpheus.exe') -Restarts 'restarts' -Servers 1
+            $Holder25.CloseHeldPrograms = $true
+        }
+        $Handle = [System.IO.File]::Open((Join-Path $InstallRoot25 'installed-only.txt'), 'Open', 'Read', 'Read')
+        try {
+            $Failed = $false
+            try { & $Engine @Holder25 } catch { $Failed = $true }
+            Assert-True $Failed 'Engine reported success although a program of another directory held a file.'
+            Assert-True ($Handle.ReadByte() -ge 0) 'The program that holds the file lost it.'
+        }
+        finally { $Handle.Close() }
+        Assert-True (Test-WholeVersion -InstallRoot $InstallRoot25 -Version 'installed' -Files $InstalledFiles -OnlyInTheOther 'next-only.txt') "The previous version was not restored (client: $WithClient)."
+        Assert-True ((Get-FileHash -LiteralPath (Join-Path $InstallRoot25 'morpheus.exe')).Hash -eq (Get-FileHash -LiteralPath $ClientExe).Hash) 'The previous launcher was not restored.'
+        $Log25 = Get-Content -Raw -LiteralPath $FailureLog25
+        Assert-True ($Log25.Contains('installed-only.txt')) "The refusal does not name the held file: $Log25"
+        Assert-True ($Log25.Contains('no program started from the installation is running')) "The refusal blames a program of the installation: $Log25"
+        Assert-True ($Log25.Contains('the previous version is kept')) "The refusal does not say that the previous version is kept: $Log25"
+    }
+    Assert-True (-not $Client25.HasExited) 'The client was closed by a refused upgrade.'
+    Set-Content -LiteralPath $StopSignal -Value 'stop' -Encoding ascii
+
+    # Scenario 26: the engine killed after each of its file operations, in an upgrade that succeeds and in two that are
+    # refused (at the last file activated, and when the transaction is committed). Every file operation goes through one
+    # line of the engine; this copy counts them there. Whatever the journal has become, the next run, refused, finds one
+    # whole version, and the one after it installs the new version.
+    $EngineText = (Get-Content -Raw -LiteralPath $Engine).Replace("`r`n", "`n")
+    $OperationLine = '            & $FileOperation' + "`n"
+    Assert-True (($EngineText.Split([string[]]@($OperationLine), 'None').Count - 1) -eq 1) 'The engine no longer runs its file operations through one line.'
+    $CountedOperation = @'
+            $script:SweepOperations++
+            if ($script:SweepOperations -eq [int]$env:MORPHEUS_SWEEP_FAIL_AT) { throw 'refused by the sweep' }
+            & $FileOperation
+            Add-Content -LiteralPath $env:MORPHEUS_SWEEP_TRACE -Value $HeldPath
+            if ($script:SweepOperations -eq [int]$env:MORPHEUS_SWEEP_KILL_AT) { [System.Diagnostics.Process]::GetCurrentProcess().Kill() }
+
+'@
+    $SweptEngine = Join-Path $Root 'swept-engine.ps1'
+    Set-Content -LiteralPath $SweptEngine -Encoding ascii -Value ($EngineText.Replace($OperationLine, $CountedOperation.Replace("`r`n", "`n")).Replace(
+            '$script:RefusalCause = $null' + "`n" + '$script:ClosesPrograms', '$script:SweepOperations = 0' + "`n" + '$script:RefusalCause = $null' + "`n" + '$script:ClosesPrograms'))
+    $OldFiles26 = @('app\x.jar', 'morpheus.exe', 'runtime\r.dll', 'old-only.txt', 'unins000.exe')
+    $NewFiles26 = @('app\x.jar', 'morpheus.exe', 'runtime\r.dll', 'new-only.txt')
+    $Template26 = Join-Path $Root 'template26'
+    New-Payload -Directory $Template26 -Files @{
+        '.morpheus-install.json' = $OwnedMarker; 'app\x.jar' = 'old'; 'morpheus.exe' = 'old'; 'runtime\r.dll' = 'old'; 'old-only.txt' = 'old'; 'unins000.exe' = 'old'
+    }
+    $NewSource26 = Join-Path $Root 'payload26'
+    New-Payload -Directory $NewSource26 -Files @{ 'app\x.jar' = 'new'; 'morpheus.exe' = 'new'; 'runtime\r.dll' = 'new'; 'new-only.txt' = 'new' }
+    $NewZip26 = Join-Path $Root 'payload26.zip'
+    New-PayloadZip -StagingSource $NewSource26 -ZipPath $NewZip26
+    $InstallRoot26 = Join-Path $Root 'install26'
+    $Killed26 = Join-Path $Root 'killed26'
+
+    function Invoke-SweptEngine([int] $FailAt, [int] $KillAt) {
+        Remove-Item -LiteralPath $InstallRoot26 -Recurse -Force -ErrorAction SilentlyContinue
+        Copy-Item -LiteralPath $Template26 -Destination $InstallRoot26 -Recurse
+        $env:MORPHEUS_SWEEP_TRACE = Join-Path $Root 'sweep.trace'
+        $env:MORPHEUS_SWEEP_FAIL_AT = $FailAt
+        $env:MORPHEUS_SWEEP_KILL_AT = $KillAt
+        Remove-Item -LiteralPath $env:MORPHEUS_SWEEP_TRACE -Force -ErrorAction SilentlyContinue
+        $Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$SweptEngine`" -InstallRoot `"$InstallRoot26`" -PayloadZip `"$NewZip26`" -Version 2.0.0"
+        if ($FailAt -ne 0) { $Arguments += ' -ReleaseWaitSeconds 0' }
+        Start-Process -FilePath $PowerShellExe -ArgumentList $Arguments -Wait -WindowStyle Hidden
+        return @(Get-Content -LiteralPath $env:MORPHEUS_SWEEP_TRACE)
+    }
+
+    $KillPoints = 0
+    $KilledStates = 0
+    try {
+        $Forward26 = @(Invoke-SweptEngine -FailAt 0 -KillAt 0)
+        Assert-True (Test-WholeVersion -InstallRoot $InstallRoot26 -Version 'new' -Files $NewFiles26 -OnlyInTheOther 'old-only.txt') 'The swept engine does not install.'
+        $LastActivation = 1 + [array]::IndexOf($Forward26, (Join-Path $InstallRoot26 '.install-staging\morpheus.exe'))
+        $FirstSetAside = 1 + [array]::IndexOf($Forward26, (Join-Path $InstallRoot26 'morpheus.exe'))
+        Assert-True ($FirstSetAside -gt 1 -and $Forward26[$FirstSetAside - 2] -like '*.install-journal.json') 'morpheus.exe is not the first entry set aside.'
+        Assert-True ($LastActivation -gt $FirstSetAside -and $Forward26[$LastActivation] -like '*.install-journal.json') 'morpheus.exe is not the last entry activated.'
+        foreach ($FailAt in @(0, $LastActivation, ($LastActivation + 1))) {
+            $Trace26 = @(if ($FailAt -eq 0) { $Forward26 } else { Invoke-SweptEngine -FailAt $FailAt -KillAt 0 })
+            # The operation that is refused is counted and leaves no trace; the ones before it are the forward sweep's.
+            $FirstPoint = if ($FailAt -eq 0) { 1 } else { $FailAt + 1 }
+            $LastPoint = if ($FailAt -eq 0) { $Trace26.Count } else { $Trace26.Count + 1 }
+            Assert-True ($LastPoint -ge $FirstPoint) 'A refused upgrade restored nothing.'
+            for ($KillAt = $FirstPoint; $KillAt -le $LastPoint; $KillAt++) {
+                $KillPoints++
+                [void](Invoke-SweptEngine -FailAt $FailAt -KillAt $KillAt)
+                Remove-Item -LiteralPath $Killed26 -Recurse -Force -ErrorAction SilentlyContinue
+                Move-Item -LiteralPath $InstallRoot26 -Destination $Killed26
+                foreach ($Journal26 in @('kept', 'damaged', 'lost')) {
+                    $JournalPath26 = Join-Path $Killed26 '.install-journal.json'
+                    if ($Journal26 -ne 'kept' -and -not (Test-Path -LiteralPath $JournalPath26)) { continue }
+                    $KilledStates++
+                    $Label26 = "failure at $FailAt, killed after $KillAt, journal $Journal26"
+                    Remove-Item -LiteralPath $InstallRoot26 -Recurse -Force -ErrorAction SilentlyContinue
+                    Copy-Item -LiteralPath $Killed26 -Destination $InstallRoot26 -Recurse
+                    if ($Journal26 -eq 'damaged') { Set-Journal -InstallRoot $InstallRoot26 -Json '{"phase":"acti' }
+                    if ($Journal26 -eq 'lost') { Remove-Item -LiteralPath (Join-Path $InstallRoot26 '.install-journal.json') -Force }
+                    # Nothing runs from this installation: allowing the close only spares each run the list of programs.
+                    $Failed = $false
+                    try { & $Engine -InstallRoot $InstallRoot26 -PayloadZip $CorruptZip -Version '9.9.9' -CloseHeldPrograms }
+                    catch { $Failed = $_.Exception.Message -match 'missing morpheus\.exe' }
+                    Assert-True $Failed "The next run did not stop on its payload ($Label26)."
+                    # Without a readable journal nothing says to which version a name that only one of them has belongs.
+                    $OldRemainder = if ($Journal26 -eq 'kept') { 'new-only.txt' } else { '' }
+                    $NewRemainder = if ($Journal26 -eq 'kept') { 'old-only.txt' } else { '' }
+                    $Whole = (Test-WholeVersion -InstallRoot $InstallRoot26 -Version 'old' -Files $OldFiles26 -OnlyInTheOther $OldRemainder) -or
+                        (Test-WholeVersion -InstallRoot $InstallRoot26 -Version 'new' -Files $NewFiles26 -OnlyInTheOther $NewRemainder)
+                    Assert-True $Whole "The next run did not find one whole version ($Label26)."
+                    & $Engine -InstallRoot $InstallRoot26 -PayloadZip $NewZip26 -Version '2.0.0' -CloseHeldPrograms
+                    Assert-True (Test-WholeVersion -InstallRoot $InstallRoot26 -Version 'new' -Files $NewFiles26 -OnlyInTheOther 'old-only.txt') "The next upgrade did not install one whole version ($Label26)."
+                }
+            }
+        }
+    }
+    finally { Remove-Item -Path 'Env:MORPHEUS_SWEEP_*' -ErrorAction SilentlyContinue }
+    Write-Host "Killed after each file operation: $KillPoints points, $KilledStates states."
+
     Write-Host 'MORPHEUS transactional upgrade verification: PASS' -ForegroundColor Green
     Write-Host ('fresh-install=PASS idempotent=PASS upgrade-obsolete-cleanup=PASS foreign-refusal=PASS reparse-refusal=PASS verify-before-activate=PASS checksum-mismatch=PASS crash-recovery=PASS held-briefly=PASS held-refusal-keeps-installed=PASS retry-after-failure=PASS crash-while-setting-aside=PASS ' +
         'failed-activation=PASS failed-restoration=PASS crash-after-activation=PASS unknown-journal=PASS ' +
-        'obsolete-rollback=PASS foreign-with-journal=PASS exit-code=PASS foreign-module-path=PASS')
+        'obsolete-rollback=PASS foreign-with-journal=PASS exit-code=PASS foreign-module-path=PASS program-survey=PASS open-programs-refusal=PASS ' +
+        "accepted-close=PASS relaunching-client=PASS foreign-holder=PASS killed-after-each-operation=PASS($KillPoints points, $KilledStates states)")
 }
 finally {
+    # The stand-in programs end by themselves when this file appears; no process is searched for or stopped here.
+    if (Test-Path -LiteralPath $Root) { Set-Content -LiteralPath (Join-Path $Root 'stop.signal') -Value 'stop' -Encoding ascii }
+    Start-Sleep -Milliseconds 500
     Remove-Item -LiteralPath $Root -Recurse -Force -ErrorAction SilentlyContinue
 }

@@ -57,11 +57,13 @@ $StatePath = Join-Path $Root 'state\mcp-client-integrations.json'
 $LogPathRoot = Join-Path $Root 'logs\mcp-clients.log'
 $BackupRoot = Join-Path $Root 'backups'
 $RealClaudeDesktopConfig = Join-Path $env:APPDATA 'Claude\claude_desktop_config.json'
+$FailureLog = Join-Path $Root 'logs\install.log'
+$RealFailureLog = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'MORPHEUS\install.log'
 
 $SmokeEnvNames = @(
     'MORPHEUS_SMOKE_MODE', 'MORPHEUS_SMOKE_DATA_ROOT', 'MORPHEUS_SMOKE_CONFIG_ROOT',
     'MORPHEUS_SMOKE_STATE_PATH', 'MORPHEUS_SMOKE_LOG_PATH', 'MORPHEUS_SMOKE_BACKUP_ROOT',
-    'MORPHEUS_SMOKE_CLAUDE_DESKTOP_CONFIG_PATH'
+    'MORPHEUS_SMOKE_CLAUDE_DESKTOP_CONFIG_PATH', 'MORPHEUS_SMOKE_INSTALL_LOG_PATH'
 )
 $SavedEnv = @{}
 foreach ($Name in $SmokeEnvNames) { $SavedEnv[$Name] = [Environment]::GetEnvironmentVariable($Name) }
@@ -87,6 +89,7 @@ try {
     $env:MORPHEUS_SMOKE_LOG_PATH = $LogPathRoot
     $env:MORPHEUS_SMOKE_BACKUP_ROOT = $BackupRoot
     $env:MORPHEUS_SMOKE_CLAUDE_DESKTOP_CONFIG_PATH = $ClaudeDesktopConfig
+    $env:MORPHEUS_SMOKE_INSTALL_LOG_PATH = $FailureLog
 
     # --- Real wizard end to end: preflight detects the sandboxed client -> /MORPHEUSMCPCLIENTS selects it
     # (the same ApplyCommandLineClientSelection an interactive checkbox click would use) -> CurStepChanged ->
@@ -128,6 +131,47 @@ try {
     Assert-True ($ExitCode -eq 0) "Idempotent smoke reinstall failed with exit code $ExitCode. See $Log2"
     $BytesAfter = [System.IO.File]::ReadAllText($ClaudeDesktopConfig, [System.Text.Encoding]::UTF8)
     Assert-True ($BytesBefore -eq $BytesAfter) 'Idempotent reinstall rewrote the sandboxed configuration.'
+
+    # --- A silent upgrade over an open MCP server closes nothing and names what is open ------------------
+    # stdin stays an open pipe, as with a real client: an empty file would end the server at once.
+    $RealFailureLogBefore = if (Test-Path -LiteralPath $RealFailureLog) { (Get-FileHash -LiteralPath $RealFailureLog -Algorithm SHA256).Hash } else { '' }
+    $ServerStart = New-Object System.Diagnostics.ProcessStartInfo
+    $ServerStart.FileName = $MorpheusExe
+    $ServerStart.Arguments = 'mcp --stdio'
+    $ServerStart.UseShellExecute = $false
+    $ServerStart.CreateNoWindow = $true
+    $ServerStart.RedirectStandardInput = $true
+    $ServerStart.RedirectStandardOutput = $true
+    $ServerStart.RedirectStandardError = $true
+    $ServerStart.EnvironmentVariables['MORPHEUS_DATA_DIR'] = $DataRoot
+    $ServerStart.EnvironmentVariables['MORPHEUS_CONFIG_DIR'] = $ConfigRoot
+    $Server = [System.Diagnostics.Process]::Start($ServerStart)
+    try {
+        Start-Sleep -Seconds 3
+        Assert-True (-not $Server.HasExited) 'morpheus.exe mcp --stdio did not stay up as a server.'
+        $MarkerBefore = Get-Content -Raw -LiteralPath (Join-Path $InstallDir '.morpheus-install.json')
+        $RefusedLog = Join-Path $Root 'refused.log'
+        $ExitCode = Invoke-SmokeSetup -InstallDirValue $InstallDir -LogPath $RefusedLog -Clients 'claude-desktop'
+        Assert-True ($ExitCode -ne 0) 'A silent upgrade reported success although an MCP server was open.'
+        Assert-True (-not $Server.HasExited) 'A silent upgrade closed the MCP server.'
+        $Refusal = Get-Content -Raw -LiteralPath $FailureLog
+        $Launcher = [System.IO.Path]::GetFileName([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
+        Assert-True ($Refusal -match ('morpheus\.exe x\d+ started by ' + [regex]::Escape($Launcher))) "install.log does not name morpheus.exe and its launcher: $Refusal"
+        Assert-True ($Refusal.Contains('held: ' + $InstallDir) -and $Refusal.Contains('the previous version is kept')) "install.log does not name the held file and the version kept: $Refusal"
+        Assert-True (-not $Refusal.Contains('--stdio')) 'install.log carries a command line.'
+        Assert-True ((Get-Content -Raw -LiteralPath $RefusedLog).Contains($Launcher)) 'The message of the installer does not name the launcher.'
+        Assert-True ((Get-Content -Raw -LiteralPath (Join-Path $InstallDir '.morpheus-install.json')) -eq $MarkerBefore) 'A refused upgrade changed the installation.'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $InstallDir '.install-journal.json'))) 'A refused upgrade started a transaction.'
+    }
+    finally {
+        # Its input ends, as when a client closes: the server and the launcher that waits for it end by themselves.
+        $Server.StandardInput.Close()
+        if (-not $Server.WaitForExit(30000)) { $Server.Kill() }
+    }
+    $RealFailureLogAfter = if (Test-Path -LiteralPath $RealFailureLog) { (Get-FileHash -LiteralPath $RealFailureLog -Algorithm SHA256).Hash } else { '' }
+    Assert-True ($RealFailureLogBefore -eq $RealFailureLogAfter) 'The smoke refusal wrote into the real install.log.'
+    $ExitCode = Invoke-SmokeSetup -InstallDirValue $InstallDir -LogPath (Join-Path $Root 'after-close.log') -Clients 'claude-desktop'
+    Assert-True ($ExitCode -eq 0) "The upgrade failed with exit code $ExitCode once the MCP server was closed."
 
     # --- A manually modified managed entry survives the real Setup.exe's own uninstaller -----------------
     $Modified = Read-Json -Path $ClaudeDesktopConfig
@@ -177,7 +221,7 @@ try {
     }
 
     Write-Host 'MORPHEUS Windows setup MCP smoke verification: PASS' -ForegroundColor Green
-    Write-Host 'wizard-select=PASS foreign-preservation=PASS state-agreement=PASS idempotent=PASS modified-preserved=PASS clean-removed=PASS real-machine-untouched=PASS'
+    Write-Host 'wizard-select=PASS foreign-preservation=PASS state-agreement=PASS idempotent=PASS open-server-refusal=PASS upgrade-once-closed=PASS modified-preserved=PASS clean-removed=PASS real-machine-untouched=PASS'
 }
 finally {
     # Best-effort cleanup even on failure: never leave a real (smoke-identified) HKCU key or sandbox files

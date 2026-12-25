@@ -157,6 +157,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `change-orchestration-state` | [état d'orchestration d'un changement](change-orchestration-state.md) | [spec](../../../openspec/specs/change-orchestration-state/spec.md) |
 | `policy-evaluation-cost` | [coût d'une évaluation de gouvernance](policy-evaluation-cost.md) | [spec](../../../openspec/specs/policy-evaluation-cost/spec.md) |
 | `release-component-disclosure` | [divulgation des composants d'une release](release-component-disclosure.md) | [spec](../../../openspec/specs/release-component-disclosure/spec.md) |
+| `installer-held-program-recovery` | [programmes qui tiennent une installation ouverte](installer-held-program-recovery.md) | spec créée à l'archivage de `say-which-programs-hold-an-installation-open` |
 
 ## Conventions
 

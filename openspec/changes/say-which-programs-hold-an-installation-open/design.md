@@ -141,8 +141,9 @@ sequenceDiagram
     else programmes nommés, fermeture acceptée
         U->>S: fermer ces programmes
         S->>M: remplacer, fermeture permise
+        M->>M: mettre morpheus.exe de côté
         M->>P: fermer
-        M->>M: mettre morpheus.exe de côté, puis le reste
+        M->>M: mettre le reste de côté, activer, morpheus.exe en dernier
     else annulation ou mode silencieux
         S-->>U: refus nommé, rien n'a bougé
     end
@@ -221,10 +222,10 @@ flowchart TD
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| L'installeur nomme … | les trois | `scripts/verify-windows-transactional-upgrade.ps1`, scénarios nouveaux | à écrire |
-| L'installeur ne ferme … | les trois | mêmes scénarios pour le moteur ; dialogue relu par `McpClientIntegrationArchitectureTest` | à écrire |
-| Un serveur relancé … | les deux | scénarios avec un programme qui relance l'exécutable ; balayage d'arrêts brutaux | à écrire |
-| Un refus nomme … | les deux | `scripts/verify-windows-setup-mcp-smoke.ps1` sur le Setup construit, en mode silencieux | à écrire |
+| L'installeur nomme … | les trois | `scripts/verify-windows-transactional-upgrade.ps1`, scénario 21 | vert |
+| L'installeur ne ferme … | les trois | scénarios 22 et 23 pour le moteur ; dialogue relu par `McpClientIntegrationArchitectureTest` ; aucun clic automatisé | vert |
+| Un serveur relancé … | les deux | scénarios 24 et 25 ; arrêts brutaux du scénario 26 | vert |
+| Un refus nomme … | les deux | `scripts/verify-windows-setup-mcp-smoke.ps1` sur le Setup construit, en mode silencieux ; scénarios 22 et 25 | vert |
 
 ## Documentation durable et diagrammes à mettre à jour
 
