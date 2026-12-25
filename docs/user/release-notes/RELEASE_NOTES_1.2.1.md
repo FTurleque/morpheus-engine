@@ -1,6 +1,6 @@
 # MORPHEUS 1.2.1 — Notes de version
 
-Statut : **PUBLISHED / STABLE / LATEST**
+Statut : **PUBLISHED / STABLE**
 
 Publication : 16 octobre 2026
 

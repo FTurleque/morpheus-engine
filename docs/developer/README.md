@@ -3,14 +3,14 @@
 Cette documentation distingue deux états :
 
 ```text
-release publiée         MORPHEUS 1.2.1 / tag v1.2.1
-release commit           2a8b1ede9cdeb107244b04969726305afc672189
-release précédente       MORPHEUS 1.2.0 / tag v1.2.0 / 3ad9ebf030b58df97482e21e272c24feae6b9d86
+release publiée         MORPHEUS 1.2.4 / tag v1.2.4
+release commit           97e5a39abc74b4dda1bb9946c71c62d9beddd5a1
+release précédente       MORPHEUS 1.2.1 / tag v1.2.1 / 2a8b1ede9cdeb107244b04969726305afc672189
 version du reactor       1.2.4
 branche d'intégration    main (seule branche longue)
 ```
 
-`v1.2.1` a été publiée le 16 octobre 2026 et qualifiée par les deux scripts de relecture publique ([`../project/validation/VALIDATION_RELEASE_1.2.1.md`](../project/validation/VALIDATION_RELEASE_1.2.1.md)). Les tags `v1.2.0` et `v1.2.1` sont immuables : le code qui avance sur `main` ne doit pas être republié sous `1.2.1`. Le reactor porte `1.2.4`, ouverte parce que le schéma SQLite a avancé depuis `v1.2.1`.
+`v1.2.4` a été publiée le 25 décembre 2026 et qualifiée par les deux scripts de relecture publique ([`../project/validation/VALIDATION_RELEASE_1.2.4.md`](../project/validation/VALIDATION_RELEASE_1.2.4.md)). Un tag publié est immuable : le code qui avance sur `main` ne doit pas être republié sous `1.2.4`.
 
 ## Prérequis
 

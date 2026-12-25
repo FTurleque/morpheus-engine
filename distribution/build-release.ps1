@@ -109,7 +109,9 @@ $manifest = [ordered]@{
     assets = @($setupAsset, $portableAsset)
 }
 $manifestPath = Join-Path $dist "morpheus-$Version-windows-x64-release-manifest.json"
-$manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+# No byte order mark: a strict JSON reader refuses it, and Windows PowerShell 5.1 cmdlets write one in UTF-8.
+[System.IO.File]::WriteAllText(
+    $manifestPath, ($manifest | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
 
 Write-Host "Tagged Windows release build: PASS"
 Write-Host "Tag:      $ExpectedTag"

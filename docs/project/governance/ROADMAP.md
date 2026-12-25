@@ -1,8 +1,8 @@
 # Feuille de route — MORPHEUS
 
-Statut : **MORPHEUS 1.2.1 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.4 / HARDENING CONTINU**
+Statut : **MORPHEUS 1.2.4 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.4 / HARDENING CONTINU**
 
-Dernière mise à jour : 27 août 2026
+Dernière mise à jour : 25 décembre 2026
 
 MORPHEUS est piloté par des preuves : contrats stables, tests reproductibles, SHA exacts et réponse explicite à chaque question de sortie.
 
