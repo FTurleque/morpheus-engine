@@ -40,20 +40,13 @@ $env:PSModulePath = (Join-Path $PSHOME 'Modules') + ';' + $env:PSModulePath
 
 $script:RefusalCause = $null
 $script:ClosesPrograms = [bool]$CloseHeldPrograms
+$script:PathsAreKnown = $false
 
+# The trap covers the whole script. Every function it needs is defined before the first statement that can fail.
 trap {
     Write-Refusal -Reason $_.Exception.Message
     break
 }
-
-$InstallRoot = [System.IO.Path]::GetFullPath($InstallRoot)
-$OwnershipMarker = Join-Path $InstallRoot '.morpheus-install.json'
-$StagingDir = Join-Path $InstallRoot '.install-staging'
-$RollbackDir = Join-Path $InstallRoot '.install-rollback'
-$JournalPath = Join-Path $InstallRoot '.install-journal.json'
-$JournalDraftPath = Join-Path $InstallRoot '.install-journal.json.new'
-$ReservedNames = @('.morpheus-install.json', '.install-staging', '.install-rollback', '.install-journal.json',
-    '.install-journal.json.new')
 
 function Test-ReparsePointOnPath([string] $Path) {
     $Current = $Path
@@ -83,9 +76,15 @@ function Get-ReleaseDeadline {
 }
 
 # A program started by the short name of a directory keeps that form, even once its file is moved. Windows expands a short
-# name only where the path exists, so the existing part is expanded and the rest is kept.
+# name only where the path exists, so the existing part is expanded and the rest is kept. Every program of the machine comes
+# through here: a path that cannot be read stays as it is.
 function Expand-ShortPath([string] $Path) {
     if (-not $Path.Contains('~')) { return $Path }
+    try { return Expand-ExistingPart -Path $Path }
+    catch { return $Path }
+}
+
+function Expand-ExistingPart([string] $Path) {
     $Existing = $Path
     $Rest = ''
     while (-not (Test-Path -LiteralPath $Existing)) {
@@ -97,10 +96,18 @@ function Expand-ShortPath([string] $Path) {
     return [System.IO.Path]::GetFullPath($Existing).TrimEnd('\') + $Rest
 }
 
+# The marker is what makes a directory MORPHEUS's own; a first installation that was interrupted only left its journal or
+# its rollback. Without any of them the programs that run from there are none of MORPHEUS's business.
+function Test-InstallationTrace {
+    return (Test-Path -LiteralPath $OwnershipMarker -PathType Leaf) -or (Test-Path -LiteralPath $JournalPath -PathType Leaf) -or
+        @(Get-Entries -Directory $RollbackDir).Count -ne 0
+}
+
 # A program belongs to the installation when its executable is under the installation root. Its launcher is the first
 # ancestor outside the installation: the packaged launcher starts itself again as a child. Windows reuses process ids, so
 # an ancestor younger than its child is another program. A command line can carry a secret: it is not even requested.
 function Get-InstallationPrograms {
+    if (-not (Test-InstallationTrace)) { return [pscustomobject]@{ Listed = $true; Programs = @() } }
     try {
         $Processes = @(Get-CimInstance -ClassName Win32_Process -OperationTimeoutSec 15 -ErrorAction Stop `
                 -Property Name, ProcessId, ParentProcessId, ExecutablePath, CreationDate)
@@ -138,8 +145,10 @@ function Get-InstallationPrograms {
 }
 
 # The process object is opened, then compared with the listed one, before it is stopped: the id of a program that ended
-# meanwhile may already belong to another.
+# meanwhile may already belong to another. Only the marker allows a close: a journal can lie in any directory, and settling
+# it comes before the ownership check.
 function Stop-InstallationPrograms {
+    if (-not (Test-Path -LiteralPath $OwnershipMarker -PathType Leaf)) { return }
     foreach ($Program in (Get-InstallationPrograms).Programs) {
         try { $Process = [System.Diagnostics.Process]::GetProcessById([int]$Program.ProcessId) }
         catch { continue }
@@ -154,6 +163,16 @@ function Stop-InstallationPrograms {
     }
 }
 
+# ERROR_SHARING_VIOLATION is the one answer that proves that another program holds the path. Missing rights, a full disk or
+# a path that is too long refuse the same operation.
+function Test-SharingViolation([object] $Failure) {
+    while ($null -ne $Failure) {
+        if ($Failure -is [System.IO.IOException] -and ($Failure.HResult -band 0xFFFF) -eq 32) { return $true }
+        $Failure = $Failure.InnerException
+    }
+    return $false
+}
+
 # Windows refuses to move a directory and names only the directory; the user needs the file. An exclusive open is refused
 # exactly when another program holds the file open.
 function Find-HeldFile([string] $Path) {
@@ -161,21 +180,34 @@ function Find-HeldFile([string] $Path) {
         Select-Object -First 20000
     foreach ($File in $Candidates) {
         try { [System.IO.File]::Open($File.FullName, 'Open', 'Read', 'None').Dispose() }
-        catch {
-            $Inner = $_.Exception.InnerException
-            if ($Inner -is [System.IO.IOException] -and ($Inner.HResult -band 0xFFFF) -eq 32) { return $File.FullName }
-        }
+        catch { if (Test-SharingViolation -Failure $_.Exception) { return $File.FullName } }
     }
     return ''
 }
 
+# A program that works in a directory holds the directory itself and none of its files. Nothing is returned when no program
+# is seen holding the path: the reason Windows gave then has to speak.
+function Find-HeldPath([string] $Path, [object] $Failure) {
+    $HeldFile = Find-HeldFile -Path $Path
+    if ($HeldFile -eq '' -and (Test-SharingViolation -Failure $Failure)) { return $Path }
+    return $HeldFile
+}
+
 # What refuses the installation is recorded when the wait ends: restoring the installed version takes time, and the
 # programs that caused the refusal may be gone when it is over. The first cause is the one to name.
-function Save-RefusalCause([string] $Path, [object] $Survey) {
+function Save-RefusalCause([string] $HeldPath, [object] $Survey) {
     if ($null -ne $script:RefusalCause) { return }
-    $HeldFile = Find-HeldFile -Path $Path
-    if ($HeldFile -eq '') { $HeldFile = $Path }
-    $script:RefusalCause = [pscustomobject]@{ HeldPath = $HeldFile; Survey = $Survey }
+    $script:RefusalCause = [pscustomobject]@{ HeldPath = $HeldPath; Survey = $Survey }
+}
+
+function Get-Advice([string] $Path, [string] $Holding) {
+    $IsDirectory = Test-Path -LiteralPath $Path -PathType Container
+    if ($Holding -eq '' -and $IsDirectory) {
+        return 'no file in it is held; a program may have it as its working directory, or Windows refuses the access'
+    }
+    if ($Holding -eq '') { return 'no program is seen holding it' }
+    if ($Holding -eq $Path -and $IsDirectory) { return 'a program has it as its working directory; close it and retry' }
+    return 'close the programs that use it and retry'
 }
 
 function Get-ProgramGroups([object[]] $Programs) {
@@ -186,10 +218,11 @@ function Get-ProgramGroups([object[]] $Programs) {
 
 # An INI file, like the client detection report: Inno Setup's script has no JSON parser. UTF-16 is what the Windows INI
 # functions read without depending on the code page.
-function Write-Report([object] $Survey, [string] $HeldPath, [string] $Reason) {
+function Write-Report([object] $Survey, [string] $HeldPath, [string] $Reason, [bool] $PreviousVersionKept) {
     if ([string]::IsNullOrWhiteSpace($ReportPath)) { return }
     $Groups = @(Get-ProgramGroups -Programs $Survey.Programs)
-    $Lines = @('[Report]', "Listed=$([int]$Survey.Listed)", "HeldPath=$HeldPath", "Reason=$Reason", "Programs=$($Groups.Count)")
+    $Lines = @('[Report]', "Listed=$([int]$Survey.Listed)", "HeldPath=$HeldPath", "Reason=$Reason",
+        "PreviousVersionKept=$([int]$PreviousVersionKept)", "Programs=$($Groups.Count)")
     for ($Index = 0; $Index -lt $Groups.Count; $Index++) {
         $Lines += @("[Program$($Index + 1)]", "Name=$($Groups[$Index].Name)", "Count=$($Groups[$Index].Count)",
             "Launcher=$($Groups[$Index].Launcher)")
@@ -212,18 +245,22 @@ function Write-Refusal([string] $Reason) {
     try {
         $Reason = $Reason -replace '\s+', ' '
         $Cause = $script:RefusalCause
-        if ($null -eq $Cause) { $Cause = [pscustomobject]@{ HeldPath = ''; Survey = Get-InstallationPrograms } }
+        if ($null -eq $Cause) {
+            $Survey = if ($script:PathsAreKnown) { Get-InstallationPrograms } else { [pscustomobject]@{ Listed = $false; Programs = @() } }
+            $Cause = [pscustomobject]@{ HeldPath = ''; Survey = $Survey }
+        }
+        # A first installation that fails has nothing to keep.
+        $PreviousVersionKept = $script:PathsAreKnown -and
+            ((Test-Path -LiteralPath $OwnershipMarker) -or @(Get-Entries -Directory $RollbackDir).Count -ne 0)
         if (-not [string]::IsNullOrWhiteSpace($FailureLogPath)) {
             $Line = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ') + ' installation refused: ' + $Reason
             if ($Cause.HeldPath -ne '') { $Line += "; held: $($Cause.HeldPath)" }
             $Line += '; ' + (Format-Programs -Survey $Cause.Survey)
-            if ((Test-Path -LiteralPath $OwnershipMarker) -or @(Get-Entries -Directory $RollbackDir).Count -ne 0) {
-                $Line += '; the previous version is kept'
-            }
+            if ($PreviousVersionKept) { $Line += '; the previous version is kept' }
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $FailureLogPath) | Out-Null
             Add-Content -LiteralPath $FailureLogPath -Value $Line -Encoding UTF8
         }
-        Write-Report -Survey $Cause.Survey -HeldPath $Cause.HeldPath -Reason $Reason
+        Write-Report -Survey $Cause.Survey -HeldPath $Cause.HeldPath -Reason $Reason -PreviousVersionKept $PreviousVersionKept
     }
     catch { Write-Warning "Could not write why the installation was refused: $($_.Exception.Message)" }
 }
@@ -237,8 +274,7 @@ function Assert-NoProgramOpen {
         if ([DateTime]::UtcNow -ge $Deadline) { break }
         Start-Sleep -Milliseconds 250
     }
-    Save-RefusalCause -Path $InstallRoot -Survey $Survey
-    if ($script:RefusalCause.HeldPath -eq $InstallRoot) { $script:RefusalCause.HeldPath = $Survey.Programs[0].Executable }
+    Save-RefusalCause -HeldPath (Find-HeldFile -Path $InstallRoot) -Survey $Survey
     throw ("MORPHEUS is in use: programs started from $InstallRoot are still open after $ReleaseWaitSeconds s; " +
         'no file was changed; close them and retry')
 }
@@ -251,9 +287,11 @@ function Invoke-WhenReleased([scriptblock] $FileOperation, [string] $HeldPath, [
         }
         catch {
             if ([DateTime]::UtcNow -ge $GiveUpAt) {
-                Save-RefusalCause -Path $HeldPath -Survey (Get-InstallationPrograms)
+                $Failure = $_.Exception
+                $Holding = Find-HeldPath -Path $HeldPath -Failure $Failure
+                Save-RefusalCause -HeldPath $Holding -Survey (Get-InstallationPrograms)
                 throw ("MORPHEUS could not replace $HeldPath within $ReleaseWaitSeconds s; " +
-                    "close the programs that use it and retry: $($_.Exception.Message)")
+                    "$(Get-Advice -Path $HeldPath -Holding $Holding): $($Failure.Message)")
             }
             if ($script:ClosesPrograms) { Stop-InstallationPrograms }
             Start-Sleep -Milliseconds 250
@@ -482,8 +520,18 @@ function Test-StagedPayload {
     }
 }
 
+$InstallRoot = [System.IO.Path]::GetFullPath($InstallRoot)
+$OwnershipMarker = Join-Path $InstallRoot '.morpheus-install.json'
+$StagingDir = Join-Path $InstallRoot '.install-staging'
+$RollbackDir = Join-Path $InstallRoot '.install-rollback'
+$JournalPath = Join-Path $InstallRoot '.install-journal.json'
+$JournalDraftPath = Join-Path $InstallRoot '.install-journal.json.new'
+$ReservedNames = @('.morpheus-install.json', '.install-staging', '.install-rollback', '.install-journal.json',
+    '.install-journal.json.new')
+$script:PathsAreKnown = $true
+
 if ($SurveyPrograms) {
-    Write-Report -Survey (Get-InstallationPrograms) -HeldPath '' -Reason ''
+    Write-Report -Survey (Get-InstallationPrograms) -HeldPath '' -Reason '' -PreviousVersionKept (Test-Path -LiteralPath $OwnershipMarker)
     return
 }
 if (-not (Test-Path -LiteralPath $PayloadZip -PathType Leaf)) {

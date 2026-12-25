@@ -537,18 +537,25 @@ end;
 function DescribeRefusal(ResultCode: Integer): String;
 var
   HeldPath, Reason: String;
+  Kept: Boolean;
 begin
+  Kept := GetIniString('Report', 'PreviousVersionKept', '0', InstallReportPath()) = '1';
   Result := 'MORPHEUS n''a pas pu installer ses fichiers de programme (code ' + IntToStr(ResultCode) + ').';
   HeldPath := GetIniString('Report', 'HeldPath', '', InstallReportPath());
   Reason := GetIniString('Report', 'Reason', '', InstallReportPath());
   if HeldPath <> '' then
-    Result := Result + #13#10 + 'Fichier tenu ouvert : ' + HeldPath
+    Result := Result + #13#10 + 'Tenu ouvert par un programme : ' + HeldPath
   else if Reason <> '' then
     Result := Result + #13#10 + 'Motif : ' + Reason;
-  Result := Result + #13#10 + DescribeReportedPrograms() + #13#10 +
-    'Une version précédente est conservée. Fermez les programmes qui utilisent MORPHEUS (client IA, terminal, serveur), ' +
-    'puis relancez l''installation : elle rétablit d''abord la version précédente si besoin.' + #13#10 +
-    'Diagnostic : ' + GetInstallLogPath();
+  Result := Result + #13#10 + DescribeReportedPrograms() + #13#10;
+  if (HeldPath <> '') or (ReportedProgramCount() > 0) then
+    Result := Result + 'Fermez les programmes qui utilisent MORPHEUS (client IA, terminal, serveur), puis relancez l''installation.'
+  else
+    Result := Result + 'Corrigez la cause, puis relancez l''installation.';
+  if Kept then
+    Result := Result + #13#10 +
+      'La version précédente est conservée ; l''installation suivante la rétablit d''abord si besoin.';
+  Result := Result + #13#10 + 'Diagnostic : ' + GetInstallLogPath();
 end;
 
 // Runs before ssInstall: this is the sole mechanism that places MORPHEUS's program files into {app}. [Files]

@@ -159,7 +159,9 @@ try {
         Assert-True ($Refusal -match ('morpheus\.exe x\d+ started by ' + [regex]::Escape($Launcher))) "install.log does not name morpheus.exe and its launcher: $Refusal"
         Assert-True ($Refusal.Contains('held: ' + $InstallDir) -and $Refusal.Contains('the previous version is kept')) "install.log does not name the held file and the version kept: $Refusal"
         Assert-True (-not $Refusal.Contains('--stdio')) 'install.log carries a command line.'
-        Assert-True ((Get-Content -Raw -LiteralPath $RefusedLog).Contains($Launcher)) 'The message of the installer does not name the launcher.'
+        $RefusedMessage = Get-Content -Raw -LiteralPath $RefusedLog
+        Assert-True ($RefusedMessage.Contains($Launcher)) 'The message of the installer does not name the launcher.'
+        Assert-True ($RefusedMessage.Contains('Tenu ouvert par un programme : ' + $InstallDir) -and $RefusedMessage.Contains('est conserv')) 'The message of the installer does not name the held file and the version kept.'
         Assert-True ((Get-Content -Raw -LiteralPath (Join-Path $InstallDir '.morpheus-install.json')) -eq $MarkerBefore) 'A refused upgrade changed the installation.'
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $InstallDir '.install-journal.json'))) 'A refused upgrade started a transaction.'
     }
@@ -172,6 +174,18 @@ try {
     Assert-True ($RealFailureLogBefore -eq $RealFailureLogAfter) 'The smoke refusal wrote into the real install.log.'
     $ExitCode = Invoke-SmokeSetup -InstallDirValue $InstallDir -LogPath (Join-Path $Root 'after-close.log') -Clients 'claude-desktop'
     Assert-True ($ExitCode -eq 0) "The upgrade failed with exit code $ExitCode once the MCP server was closed."
+
+    # --- A directory MORPHEUS did not create: the message gives the reason, no held file and no previous version ----
+    $ForeignDir = Join-Path $Root 'foreign'
+    New-Item -ItemType Directory -Force -Path $ForeignDir | Out-Null
+    Set-Content -LiteralPath (Join-Path $ForeignDir 'mine.txt') -Value 'mine' -Encoding ascii
+    $ForeignLog = Join-Path $Root 'foreign.log'
+    $ExitCode = Invoke-SmokeSetup -InstallDirValue $ForeignDir -LogPath $ForeignLog -Clients 'claude-desktop'
+    Assert-True ($ExitCode -ne 0) 'Setup installed into a directory MORPHEUS did not create.'
+    $ForeignMessage = Get-Content -Raw -LiteralPath $ForeignLog
+    Assert-True ($ForeignMessage -match 'Motif : .*was not created by MORPHEUS') 'The message of the installer does not give the reason of the refusal.'
+    Assert-True (-not $ForeignMessage.Contains('Tenu ouvert') -and -not $ForeignMessage.Contains('est conserv')) 'The message of the installer speaks of a held file or a previous version although there is none.'
+    Assert-True (@(Get-ChildItem -LiteralPath $ForeignDir -Force).Count -eq 1) 'The refused installation changed a directory MORPHEUS did not create.'
 
     # --- A manually modified managed entry survives the real Setup.exe's own uninstaller -----------------
     $Modified = Read-Json -Path $ClaudeDesktopConfig
@@ -221,7 +235,7 @@ try {
     }
 
     Write-Host 'MORPHEUS Windows setup MCP smoke verification: PASS' -ForegroundColor Green
-    Write-Host 'wizard-select=PASS foreign-preservation=PASS state-agreement=PASS idempotent=PASS open-server-refusal=PASS upgrade-once-closed=PASS modified-preserved=PASS clean-removed=PASS real-machine-untouched=PASS'
+    Write-Host 'wizard-select=PASS foreign-preservation=PASS state-agreement=PASS idempotent=PASS open-server-refusal=PASS upgrade-once-closed=PASS foreign-directory=PASS modified-preserved=PASS clean-removed=PASS real-machine-untouched=PASS'
 }
 finally {
     # Best-effort cleanup even on failure: never leave a real (smoke-identified) HKCU key or sandbox files

@@ -22,7 +22,7 @@ précédente.
 | R1 | L'installeur nomme les programmes lancés depuis l'installation avant d'y toucher | nom, nombre et programme qui les a lancés, avant tout déplacement | `[EXIGENCE]` |
 | R2 | L'installeur ne ferme un programme qu'après un choix explicite | réessayer, fermer ces seuls programmes, annuler | `[EXIGENCE]` |
 | R3 | Un serveur relancé pendant le remplacement ne fait pas échouer la mise à jour | le lanceur part le premier et revient le dernier | `[EXIGENCE]` |
-| R4 | Un refus nomme ce qui tient l'installation | fichier tenu, programmes, version précédente conservée | `[EXIGENCE]` |
+| R4 | Un refus nomme ce qui tient l'installation | fichier ou dossier tenu, sinon motif de Windows ; programmes ; version précédente conservée s'il y en a une | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -32,9 +32,13 @@ précédente.
   d'installation, chemin complet suivi d'un séparateur. Un chemin court (`PROGRA~1`) est développé, même quand son
   fichier a déjà été déplacé. Le programme lanceur est le premier ancêtre situé hors de l'installation, car le lanceur
   empaqueté se relance lui-même ; un ancêtre plus jeune que son enfant est un identifiant réutilisé, et le lanceur est
-  alors dit inconnu. La ligne de commande n'est pas demandée à Windows.
+  alors dit inconnu. La ligne de commande n'est pas demandée à Windows. Un répertoire sans marqueur, journal ni rollback n'a
+  pas de programme de MORPHEUS : le relevé est vide et c'est le refus de propriété qui parle.
 - **Dialogue** (`ResolveOpenPrograms`, `MORPHEUS.iss`) : trois réponses. « Réessayer », réponse par défaut, refait le
   relevé ; « Fermer ces programmes » passe `-CloseHeldPrograms` au moteur ; « Annuler » ne ferme ni ne déplace rien.
+- **Relevé impossible** (`Win32_Process` en échec) : l'installation continue, même en mode silencieux. Le moteur ne sait pas
+  qu'un programme est ouvert, commence donc le remplacement, bute sur le fichier tenu au bout de l'attente et rétablit la
+  version précédente. Rien n'est fermé et `install.log` dit que la liste n'a pas pu être lue.
 - **Sans `-CloseHeldPrograms`**, donc toujours en mode silencieux : le moteur attend, au plus `-ReleaseWaitSeconds`, que
   les programmes ouverts se terminent d'eux-mêmes, puis refuse sans avoir déplacé un fichier, reprise d'une transaction
   interrompue comprise.
@@ -42,12 +46,16 @@ précédente.
   reste est mis de côté. Windows déplace l'exécutable d'un programme qui tourne : après ce premier déplacement, un client
   ne peut plus relancer de serveur. Chaque nouvel essai sur un fichier tenu ferme d'abord ce qui reste. L'identité d'un
   processus (heure de démarrage) est revérifiée avant sa fermeture. Une fois la transaction `committed`, plus rien n'est
-  fermé : un serveur lancé à ce moment est celui de la nouvelle version.
+  fermé : un serveur lancé à ce moment est celui de la nouvelle version. Dans un répertoire sans marqueur, rien n'est fermé,
+  même avec ce commutateur : la reprise d'un journal passe avant le contrôle de propriété.
 - **Ordre** : `morpheus.exe` est la première entrée mise de côté ou retirée, la dernière activée ou remise. Sa présence
   dit donc que la version en place est entière, ce que lit la reprise quand le journal est perdu ou illisible.
 - **Refus** (`Write-Refusal`) : `install.log` porte le motif, le fichier tenu, les programmes relevés au moment du refus
   (ou qu'aucun ne tourne, ou que la liste n'a pas pu être lue) et, s'il y en a une, que la version précédente est
-  conservée. Le même relevé est écrit dans `{tmp}\morpheus-install-report.ini`, en UTF-16, que l'installeur affiche.
+  conservée. « Tenu » n'est écrit qu'après une violation de partage ; sinon (droits, disque plein, chemin trop long) le motif
+  de Windows est affiché. Un programme qui a un dossier de l'installation pour répertoire courant tient ce dossier sans tenir
+  de fichier : le dossier est nommé. S'il s'agit d'un sous-dossier, Windows ne répond que « accès refusé », et le motif
+  évoque les deux causes possibles. Le même relevé est écrit dans `{tmp}\morpheus-install-report.ini`, en UTF-16, que l'installeur affiche.
 
 ## Diagrammes
 
@@ -150,6 +158,11 @@ flowchart TD
 - `[QUESTION]` La désinstallation rencontre la même situation ; son moteur est celui d'Inno Setup et elle est à traiter à
   part.
 
+- `[EXISTANT VÉRIFIÉ]` Le scénario 26 arrête le moteur entre deux opérations sur les fichiers, jamais au milieu d'une seule :
+  suppression récursive d'un dossier, extraction de la charge utile, écriture du brouillon du journal ou du marqueur. La
+  reprise y est interrompue par copie des fichiers, et non par un arrêt de processus ; l'égalité des deux est vérifiée à chaque point de
+  la première interruption.
+
 ## Traçabilité
 
 Scénarios du moteur : `scripts/verify-windows-transactional-upgrade.ps1`, par numéro. Setup construit :
@@ -159,14 +172,18 @@ Scénarios du moteur : `scripts/verify-windows-transactional-upgrade.ps1`, par n
 |---|---|---|---|---|
 | R1 | Serveurs MCP ouverts par un client IA | déploiement, séquence | `say-which-programs-hold-an-installation-open`, 2.1 | scénario 21 |
 | R1 | Aucun programme ouvert | séquence | 2.1 | scénarios 21 (relevé vide) et 3 |
-| R1 | Répertoire voisin au nom proche | séquence | 2.1 | scénario 21 |
-| R2 | Fermeture acceptée | activité | 2.2, 3.1 | scénario 23 ; `#theInstallerClosesProgramsOnlyAfterTheUserChoseIt` |
+| R1 | Répertoire voisin au nom proche | séquence | 2.1 | scénario 21 ; programme illisible d'un autre répertoire : scénario 30 |
+| R1 | Répertoire que MORPHEUS n'a pas créé | activité | 2.1 | scénario 28 |
+| R1 | Relevé impossible | séquence | 2.1 | scénario 32 |
+| R2 | Fermeture acceptée | activité | 2.2, 3.1 | scénario 23 ; sans accord, programme ouvert avant ou pendant le remplacement : scénarios 22 et 31 ; `#theInstallerClosesProgramsOnlyAfterTheUserChoseIt` |
 | R2 | Annulation | activité | 3.1 | scénario 21 (le relevé ne touche à rien) ; `#theInstallerClosesProgramsOnlyAfterTheUserChoseIt` ; annulation constatée à l'écran le 2026-12-25 sur le Setup de fumée (serveur encore ouvert, installation inchangée) ; **preuve manquante** en automatique |
 | R2 | Fermeture manuelle puis nouvel essai | activité | 3.1 | fumée (serveur fermé, puis mise à jour) ; **preuve manquante** pour le clic lui-même |
 | R3 | Client qui relance son serveur | séquence | 2.2, 2.3 | scénario 24 (le client redémarre ensuite sur la nouvelle version) ; arrêts brutaux du scénario 26 |
 | R3 | Fichier encore tenu | séquence | 2.2 | scénario 25 |
 | R4 | Installation silencieuse | séquence | 2.4, 3.2 | scénario 22 ; fumée (`open-server-refusal`) |
 | R4 | Aucun programme de l'installation en cause | séquence | 2.4 | scénario 25 |
+| R4 | Refus sans fichier tenu | séquence | 2.4 | scénario 27 ; erreur des premières lignes du moteur : scénario 29 ; fumée (`foreign-directory`) |
+| R4 | Première installation refusée | séquence | 2.4 | scénario 27 ; fumée (`foreign-directory`) |
 
 ## Sources
 

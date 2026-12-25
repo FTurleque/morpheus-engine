@@ -26,10 +26,21 @@ programme qui les a lancés. Un processus dont l'exécutable est hors de ce rép
 - **WHEN** le relevé est fait
 - **THEN** ce processus n'est pas nommé
 
+#### Scenario: Répertoire que MORPHEUS n'a pas créé
+- **GIVEN** un répertoire non vide, sans trace d'installation MORPHEUS, dont un programme tourne
+- **WHEN** l'installeur est dirigé vers ce répertoire
+- **THEN** il refuse parce que le répertoire n'est pas à MORPHEUS, sans nommer ni proposer de fermer ce programme
+
+#### Scenario: Relevé impossible
+- **GIVEN** un poste dont Windows ne rend pas la liste des processus
+- **WHEN** l'installeur arrive à l'étape de remplacement
+- **THEN** il poursuit sans rien fermer, et rétablit la version précédente si un fichier reste tenu à la fin de l'attente
+
 ### Requirement: L'installeur ne ferme un programme qu'après un choix explicite
 
 L'installeur DOIT (MUST) proposer trois choix : réessayer, fermer les programmes nommés, annuler. Il NE DOIT PAS (MUST NOT)
-fermer un processus sans le deuxième choix, ni fermer un processus dont l'exécutable est hors du répertoire d'installation.
+fermer un processus sans le deuxième choix, ni fermer un processus dont l'exécutable est hors du répertoire d'installation,
+ni fermer un processus d'un répertoire qui ne porte pas le marqueur d'installation de MORPHEUS.
 
 #### Scenario: Fermeture acceptée
 - **GIVEN** des serveurs MCP ouverts depuis l'installation
@@ -64,9 +75,10 @@ fin de cette attente, il DOIT rétablir la version précédente.
 
 ### Requirement: Un refus nomme ce qui tient l'installation
 
-Quand le remplacement est refusé, le message affiché et `install.log` DOIVENT (MUST) porter le fichier tenu et les programmes
-relevés, ou dire qu'aucun programme de l'installation n'est en cause. Ils DOIVENT dire que la version précédente est
-conservée. Une ligne de commande NE DOIT PAS (MUST NOT) y figurer.
+Quand le remplacement est refusé, le message affiché et `install.log` DOIVENT (MUST) porter le fichier ou le dossier tenu et
+les programmes relevés, ou dire qu'aucun programme de l'installation n'est en cause. Ils NE DOIVENT PAS (MUST NOT) dire tenu
+ce que Windows refuse pour une autre raison : ils DOIVENT alors porter cette raison. S'il existe une version précédente, et
+seulement alors, ils DOIVENT dire qu'elle est conservée. Une ligne de commande NE DOIT PAS y figurer.
 
 #### Scenario: Installation silencieuse
 - **GIVEN** un serveur MCP ouvert et un installeur lancé en mode silencieux
@@ -77,3 +89,13 @@ conservée. Une ligne de commande NE DOIT PAS (MUST NOT) y figurer.
 - **GIVEN** un fichier tenu par un programme étranger
 - **WHEN** le remplacement est refusé
 - **THEN** `install.log` nomme le fichier et dit qu'aucun programme de l'installation ne tourne
+
+#### Scenario: Refus sans fichier tenu
+- **GIVEN** un dossier de l'installation que les droits d'accès interdisent de déplacer
+- **WHEN** le remplacement est refusé
+- **THEN** le motif donné par Windows est porté, et aucun fichier n'est dit tenu
+
+#### Scenario: Première installation refusée
+- **GIVEN** un répertoire sans version précédente
+- **WHEN** l'installation est refusée
+- **THEN** ni le message ni `install.log` ne parlent d'une version précédente

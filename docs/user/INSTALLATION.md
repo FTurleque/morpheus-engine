@@ -92,7 +92,8 @@ puis propose :
 - **Annuler** : rien n'est fermé, rien n'est modifié.
 
 Une installation silencieuse (`/VERYSILENT`) ne ferme aucun programme : elle échoue si l'un d'eux reste ouvert. Le motif, le
-fichier tenu et les programmes sont dans `%LOCALAPPDATA%\MORPHEUS\install.log`. La version précédente est conservée.
+fichier tenu et les programmes sont dans `%LOCALAPPDATA%\MORPHEUS\install.log`. La version précédente est conservée. Si
+aucun programme n'est en cause (droits d'accès, disque plein), le setup affiche le motif donné par Windows.
 
 Le setup 1.2.4 ne nomme pas ces programmes : fermer complètement les clients IA et les terminaux qui utilisent MORPHEUS
 avant de le lancer.

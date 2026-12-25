@@ -57,13 +57,24 @@ est atomique dans SQLite (DATA-0143).
 
 ## Sécurité et isolation
 
+Le relevé et le dialogue ne concernent que les répertoires qui portent une trace de MORPHEUS (marqueur, journal ou rollback).
+La fermeture exige le marqueur, relu juste avant : un journal seul ne prouve pas à qui est le répertoire, et la reprise d'une
+transaction interrompue passe avant le contrôle de propriété.
+
 Seuls des processus de l'utilisateur courant sont fermés, sans élévation. Le nom du programme parent est affiché ; aucune
 ligne de commande n'est lue dans un message ni dans un journal, elle peut porter un secret.
 
 ## Gestion des erreurs et reprise
 
-Un relevé impossible (processus sans chemin lisible, parent disparu) n'empêche pas l'installation : le nom inconnu est dit
-inconnu et l'attente bornée reste la garde. Tout refus rétablit la version précédente.
+Un relevé impossible (`Win32_Process` en échec, processus sans chemin lisible, parent disparu) n'empêche pas l'installation :
+le nom inconnu est dit inconnu et l'attente bornée reste la garde. En mode silencieux, `Win32_Process` en échec est donc
+l'exception au refus « avant tout déplacement » : le moteur ne sait pas qu'un programme est ouvert, commence le remplacement,
+bute sur le fichier tenu et rétablit la version précédente ; rien n'est fermé, et `install.log` dit que la liste n'a pas pu
+être lue. Refuser d'office bloquerait toute mise à jour sur un poste dont WMI est en panne.
+
+Tout refus rétablit la version précédente, s'il y en a une ; une première installation refusée n'en annonce pas. Un fichier ou
+un dossier n'est dit tenu qu'après une violation de partage ; sinon le motif de Windows est affiché. Un programme qui a un
+dossier de l'installation pour répertoire courant tient ce dossier, et aucun fichier.
 
 ## Observabilité
 
@@ -222,10 +233,10 @@ flowchart TD
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| L'installeur nomme … | les trois | `scripts/verify-windows-transactional-upgrade.ps1`, scénario 21 | vert |
-| L'installeur ne ferme … | les trois | scénarios 22 et 23 pour le moteur ; dialogue relu par `McpClientIntegrationArchitectureTest` ; aucun clic automatisé | vert |
+| L'installeur nomme … | les cinq | `scripts/verify-windows-transactional-upgrade.ps1`, scénarios 21, 28, 30 et 32 | vert |
+| L'installeur ne ferme … | les trois | scénarios 22, 23, 28 et 31 pour le moteur ; dialogue relu par `McpClientIntegrationArchitectureTest` ; aucun clic automatisé | vert |
 | Un serveur relancé … | les deux | scénarios 24 et 25 ; arrêts brutaux du scénario 26 | vert |
-| Un refus nomme … | les deux | `scripts/verify-windows-setup-mcp-smoke.ps1` sur le Setup construit, en mode silencieux ; scénarios 22 et 25 | vert |
+| Un refus nomme … | les quatre | `scripts/verify-windows-setup-mcp-smoke.ps1` sur le Setup construit, en mode silencieux ; scénarios 22, 25, 27 et 29 | vert |
 
 ## Documentation durable et diagrammes à mettre à jour
 

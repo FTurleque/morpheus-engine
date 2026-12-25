@@ -38,9 +38,9 @@ function Assert-Content([string] $Path, [string] $Expected, [string] $Message) {
     Assert-True ((Get-Content -Raw -LiteralPath $Path) -eq $Expected) "$Message Changed: $Path"
 }
 
-function Assert-Refused([string] $InstallRoot, [string] $PayloadZip, [string] $Message) {
+function Assert-Refused([string] $InstallRoot, [string] $PayloadZip, [string] $Message, [switch] $CloseHeldPrograms) {
     $Refused = $false
-    try { & $Engine -InstallRoot $InstallRoot -PayloadZip $PayloadZip -Version '9.9.9' -ReleaseWaitSeconds 1 }
+    try { & $Engine -InstallRoot $InstallRoot -PayloadZip $PayloadZip -Version '9.9.9' -ReleaseWaitSeconds 1 -CloseHeldPrograms:$CloseHeldPrograms }
     catch { $Refused = $true }
     Assert-True $Refused $Message
 }
@@ -602,6 +602,7 @@ try {
     $InstallRoot24 = Join-Path $Root 'install restarted by a client'
     & $Engine -InstallRoot $InstallRoot24 -PayloadZip $ProgramZip -Version '1.0.0'
     $ShortRoot24 = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($InstallRoot24).ShortPath
+    $ShortPath24 = if ($ShortRoot24.Contains('~')) { 'PASS' } else { 'NOT-EXERCISED(no short names on this volume)' }
     $Client24 = Start-Client -Name 'client24' -Executable (Join-Path $ShortRoot24 'morpheus.exe') -Restarts 'restarts' -Servers 2
     & $Engine -InstallRoot $InstallRoot24 -PayloadZip $NextZip -Version '2.0.0' -CloseHeldPrograms
     Assert-True (Test-ProgramVersion -InstallRoot $InstallRoot24 -Version 'next') 'A client that restarts its server mixed or kept the previous version.'
@@ -640,7 +641,8 @@ try {
     # Scenario 26: the engine killed after each of its file operations, in an upgrade that succeeds and in two that are
     # refused (at the last file activated, and when the transaction is committed). Every file operation goes through one
     # line of the engine; this copy counts them there. Whatever the journal has become, the next run, refused, finds one
-    # whole version, and the one after it installs the new version.
+    # whole version, and the one after it installs the new version. When the journal can be read, that next run is itself
+    # interrupted after each of its operations, once. What the engine does depends on the files alone: the same files are checked once.
     $EngineText = (Get-Content -Raw -LiteralPath $Engine).Replace("`r`n", "`n")
     $OperationLine = '            & $FileOperation' + "`n"
     Assert-True (($EngineText.Split([string[]]@($OperationLine), 'None').Count - 1) -eq 1) 'The engine no longer runs its file operations through one line.'
@@ -649,6 +651,7 @@ try {
             if ($script:SweepOperations -eq [int]$env:MORPHEUS_SWEEP_FAIL_AT) { throw 'refused by the sweep' }
             & $FileOperation
             Add-Content -LiteralPath $env:MORPHEUS_SWEEP_TRACE -Value $HeldPath
+            if ($env:MORPHEUS_SWEEP_STATES) { Copy-Item -LiteralPath $InstallRoot -Destination (Join-Path $env:MORPHEUS_SWEEP_STATES $script:SweepOperations) -Recurse }
             if ($script:SweepOperations -eq [int]$env:MORPHEUS_SWEEP_KILL_AT) { [System.Diagnostics.Process]::GetCurrentProcess().Kill() }
 
 '@
@@ -666,7 +669,6 @@ try {
     $NewZip26 = Join-Path $Root 'payload26.zip'
     New-PayloadZip -StagingSource $NewSource26 -ZipPath $NewZip26
     $InstallRoot26 = Join-Path $Root 'install26'
-    $Killed26 = Join-Path $Root 'killed26'
 
     function Invoke-SweptEngine([int] $FailAt, [int] $KillAt) {
         Remove-Item -LiteralPath $InstallRoot26 -Recurse -Force -ErrorAction SilentlyContinue
@@ -681,7 +683,35 @@ try {
         return @(Get-Content -LiteralPath $env:MORPHEUS_SWEEP_TRACE)
     }
 
+    # Every file with its content and every directory; the date and the version of a journal or
+    # a marker are left out, no decision reads them.
+    function Get-Fingerprint([string] $Directory) {
+        $Lines = @(foreach ($Path in [System.IO.Directory]::GetFileSystemEntries($Directory, '*', 'AllDirectories')) {
+                $Content = if ([System.IO.File]::Exists($Path)) { [System.IO.File]::ReadAllText($Path) -replace '"(updatedAt|installedAt|version)":\s*"[^"]*"', '' } else { '' }
+                $Path.Substring($Directory.Length) + '=' + $Content
+            })
+        [Array]::Sort($Lines, [StringComparer]::Ordinal)
+        return $Lines -join "`n"
+    }
+
+    # Queues a copy of the files an interruption leaves. A journal that says what the files are allows a strict check: not
+    # even a file that only the other version has may stay. A check that was not strict does not cover a strict one.
+    function Add-State([string] $Directory, [bool] $Strict, [bool] $Interrupts, [string] $Label) {
+        $Fingerprint = Get-Fingerprint -Directory $Directory
+        if ($CheckedStates.ContainsKey($Fingerprint) -and ($CheckedStates[$Fingerprint] -or -not $Strict)) { return }
+        $CheckedStates[$Fingerprint] = $Strict
+        $Copy = Join-Path $States26 "$($CheckedStates.Count)-$Strict"
+        Copy-Item -LiteralPath $Directory -Destination $Copy -Recurse
+        $StateQueue.Enqueue(@{ Directory = $Copy; Strict = $Strict; Interrupts = $Interrupts; Label = $Label })
+    }
+
+    $States26 = Join-Path $Root 'states26'
+    $Snapshots26 = Join-Path $Root 'snapshots26'
+    New-Item -ItemType Directory -Force -Path $States26 | Out-Null
+    $CheckedStates = New-Object 'System.Collections.Generic.Dictionary[string,bool]' ([StringComparer]::Ordinal)
+    $StateQueue = New-Object 'System.Collections.Generic.Queue[hashtable]'
     $KillPoints = 0
+    $RecoveryPoints = 0
     $KilledStates = 0
     try {
         $Forward26 = @(Invoke-SweptEngine -FailAt 0 -KillAt 0)
@@ -691,50 +721,189 @@ try {
         Assert-True ($FirstSetAside -gt 1 -and $Forward26[$FirstSetAside - 2] -like '*.install-journal.json') 'morpheus.exe is not the first entry set aside.'
         Assert-True ($LastActivation -gt $FirstSetAside -and $Forward26[$LastActivation] -like '*.install-journal.json') 'morpheus.exe is not the last entry activated.'
         foreach ($FailAt in @(0, $LastActivation, ($LastActivation + 1))) {
-            $Trace26 = @(if ($FailAt -eq 0) { $Forward26 } else { Invoke-SweptEngine -FailAt $FailAt -KillAt 0 })
+            # The uninterrupted run copies the files after each operation; each kill must leave exactly that copy, which is
+            # what allows the runs below to be interrupted by such copies instead of by one more process each.
+            Remove-Item -LiteralPath $Snapshots26 -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force -Path $Snapshots26 | Out-Null
+            $env:MORPHEUS_SWEEP_STATES = $Snapshots26
+            $Trace26 = @(Invoke-SweptEngine -FailAt $FailAt -KillAt 0)
+            Remove-Item -LiteralPath Env:MORPHEUS_SWEEP_STATES
             # The operation that is refused is counted and leaves no trace; the ones before it are the forward sweep's.
             $FirstPoint = if ($FailAt -eq 0) { 1 } else { $FailAt + 1 }
             $LastPoint = if ($FailAt -eq 0) { $Trace26.Count } else { $Trace26.Count + 1 }
             Assert-True ($LastPoint -ge $FirstPoint) 'A refused upgrade restored nothing.'
             for ($KillAt = $FirstPoint; $KillAt -le $LastPoint; $KillAt++) {
                 $KillPoints++
+                $Label26 = "failure at $FailAt, killed after $KillAt"
                 [void](Invoke-SweptEngine -FailAt $FailAt -KillAt $KillAt)
-                Remove-Item -LiteralPath $Killed26 -Recurse -Force -ErrorAction SilentlyContinue
-                Move-Item -LiteralPath $InstallRoot26 -Destination $Killed26
-                foreach ($Journal26 in @('kept', 'damaged', 'lost')) {
-                    $JournalPath26 = Join-Path $Killed26 '.install-journal.json'
-                    if ($Journal26 -ne 'kept' -and -not (Test-Path -LiteralPath $JournalPath26)) { continue }
-                    $KilledStates++
-                    $Label26 = "failure at $FailAt, killed after $KillAt, journal $Journal26"
-                    Remove-Item -LiteralPath $InstallRoot26 -Recurse -Force -ErrorAction SilentlyContinue
-                    Copy-Item -LiteralPath $Killed26 -Destination $InstallRoot26 -Recurse
-                    if ($Journal26 -eq 'damaged') { Set-Journal -InstallRoot $InstallRoot26 -Json '{"phase":"acti' }
-                    if ($Journal26 -eq 'lost') { Remove-Item -LiteralPath (Join-Path $InstallRoot26 '.install-journal.json') -Force }
-                    # Nothing runs from this installation: allowing the close only spares each run the list of programs.
-                    $Failed = $false
-                    try { & $Engine -InstallRoot $InstallRoot26 -PayloadZip $CorruptZip -Version '9.9.9' -CloseHeldPrograms }
-                    catch { $Failed = $_.Exception.Message -match 'missing morpheus\.exe' }
-                    Assert-True $Failed "The next run did not stop on its payload ($Label26)."
-                    # Without a readable journal nothing says to which version a name that only one of them has belongs.
-                    $OldRemainder = if ($Journal26 -eq 'kept') { 'new-only.txt' } else { '' }
-                    $NewRemainder = if ($Journal26 -eq 'kept') { 'old-only.txt' } else { '' }
-                    $Whole = (Test-WholeVersion -InstallRoot $InstallRoot26 -Version 'old' -Files $OldFiles26 -OnlyInTheOther $OldRemainder) -or
-                        (Test-WholeVersion -InstallRoot $InstallRoot26 -Version 'new' -Files $NewFiles26 -OnlyInTheOther $NewRemainder)
-                    Assert-True $Whole "The next run did not find one whole version ($Label26)."
-                    & $Engine -InstallRoot $InstallRoot26 -PayloadZip $NewZip26 -Version '2.0.0' -CloseHeldPrograms
-                    Assert-True (Test-WholeVersion -InstallRoot $InstallRoot26 -Version 'new' -Files $NewFiles26 -OnlyInTheOther 'old-only.txt') "The next upgrade did not install one whole version ($Label26)."
-                }
+                Assert-True ((Get-Fingerprint -Directory $InstallRoot26) -ceq (Get-Fingerprint -Directory (Join-Path $Snapshots26 $KillAt))) "A kill leaves other files than the copy taken at the same point ($Label26)."
+                Add-State -Directory $InstallRoot26 -Strict $true -Interrupts $true -Label "$Label26, journal kept"
+                $JournalPath26 = Join-Path $InstallRoot26 '.install-journal.json'
+                if (-not (Test-Path -LiteralPath $JournalPath26)) { continue }
+                Set-Journal -InstallRoot $InstallRoot26 -Json '{"phase":"acti'
+                Add-State -Directory $InstallRoot26 -Strict $false -Interrupts $false -Label "$Label26, journal damaged"
+                Remove-Item -LiteralPath $JournalPath26 -Force
+                Add-State -Directory $InstallRoot26 -Strict $false -Interrupts $false -Label "$Label26, journal lost"
             }
+        }
+        while ($StateQueue.Count -ne 0) {
+            $State26 = $StateQueue.Dequeue()
+            $KilledStates++
+            foreach ($Directory in @($InstallRoot26, $Snapshots26)) { Remove-Item -LiteralPath $Directory -Recurse -Force -ErrorAction SilentlyContinue }
+            Move-Item -LiteralPath $State26.Directory -Destination $InstallRoot26
+            New-Item -ItemType Directory -Force -Path $Snapshots26 | Out-Null
+            $env:MORPHEUS_SWEEP_STATES = if ($State26.Interrupts) { $Snapshots26 } else { '' }
+            $env:MORPHEUS_SWEEP_FAIL_AT = 0
+            $env:MORPHEUS_SWEEP_KILL_AT = 0
+            # Nothing runs from this installation: allowing the close only spares each run the list of programs.
+            $Failed = $false
+            try { & $SweptEngine -InstallRoot $InstallRoot26 -PayloadZip $CorruptZip -Version '9.9.9' -CloseHeldPrograms }
+            catch { $Failed = $_.Exception.Message -match 'missing morpheus\.exe' }
+            finally { Remove-Item -LiteralPath Env:MORPHEUS_SWEEP_STATES -ErrorAction SilentlyContinue }
+            Assert-True $Failed "The next run did not stop on its payload ($($State26.Label))."
+            # Without a readable journal nothing says to which version a name that only one of them has belongs.
+            $OldRemainder = if ($State26.Strict) { 'new-only.txt' } else { '' }
+            $NewRemainder = if ($State26.Strict) { 'old-only.txt' } else { '' }
+            $Whole = (Test-WholeVersion -InstallRoot $InstallRoot26 -Version 'old' -Files $OldFiles26 -OnlyInTheOther $OldRemainder) -or
+                (Test-WholeVersion -InstallRoot $InstallRoot26 -Version 'new' -Files $NewFiles26 -OnlyInTheOther $NewRemainder)
+            Assert-True $Whole "The next run did not find one whole version ($($State26.Label))."
+            foreach ($Snapshot in @(Get-ChildItem -LiteralPath $Snapshots26 -Directory | Sort-Object -Property { [int]$_.Name })) {
+                $RecoveryPoints++
+                Add-State -Directory $Snapshot.FullName -Strict $State26.Strict -Interrupts $false -Label "$($State26.Label), next run interrupted after $($Snapshot.Name)"
+            }
+            & $Engine -InstallRoot $InstallRoot26 -PayloadZip $NewZip26 -Version '2.0.0' -CloseHeldPrograms
+            Assert-True (Test-WholeVersion -InstallRoot $InstallRoot26 -Version 'new' -Files $NewFiles26 -OnlyInTheOther 'old-only.txt') "The next upgrade did not install one whole version ($($State26.Label))."
         }
     }
     finally { Remove-Item -Path 'Env:MORPHEUS_SWEEP_*' -ErrorAction SilentlyContinue }
-    Write-Host "Killed after each file operation: $KillPoints points, $KilledStates states."
+    Write-Host "Killed after each file operation: $KillPoints points; next runs interrupted: $RecoveryPoints points; $KilledStates distinct states."
+
+    # The scenarios below start programs again: those of the scenarios above have ended.
+    Remove-Item -LiteralPath $StopSignal -Force
+
+    function Get-Refusal([hashtable] $Arguments, [string] $Name) {
+        $Log = Join-Path $Root "logs-$Name\install.log"
+        $Report = Join-Path $Root "report-$Name.ini"
+        $Refused = $false
+        try { & $Engine @Arguments -FailureLogPath $Log -ReportPath $Report } catch { $Refused = $true }
+        Assert-True $Refused "The engine did not refuse ($Name)."
+        Assert-True (Test-Path -LiteralPath $Log) "The refusal was not logged ($Name)."
+        return [pscustomobject]@{ Log = Get-Content -Raw -LiteralPath $Log; Report = Read-Report -Path $Report }
+    }
+
+    # Scenario 27: a refusal says 'held' only of what another program holds, and speaks of a previous version only when
+    # there is one. Here Windows refuses the move for access rights, then a first installation has a bad payload.
+    $InstallRoot27 = Join-Path $Root 'install27'
+    & $Engine -InstallRoot $InstallRoot27 -PayloadZip $PayloadZip2 -Version '2.0.0'
+    $User27 = '*' + [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    & icacls.exe $InstallRoot27 /deny "${User27}:(DC)" | Out-Null
+    & icacls.exe (Join-Path $InstallRoot27 'sub') /deny "${User27}:(DE)" | Out-Null
+    try {
+        $Denied27 = Get-Refusal -Name 'denied' -Arguments @{ InstallRoot = $InstallRoot27; PayloadZip = $PayloadZip1; Version = '3.0.0'; ReleaseWaitSeconds = 0 }
+    }
+    finally {
+        & icacls.exe (Join-Path $InstallRoot27 'sub') /remove:d $User27 | Out-Null
+        & icacls.exe $InstallRoot27 /remove:d $User27 | Out-Null
+    }
+    Assert-True (-not $Denied27.Log.Contains('held:')) "A refused access is reported as a held file: $($Denied27.Log)"
+    Assert-True ($Denied27.Report -match '(?m)^HeldPath=\r?$') "The report names a held file although none is: $($Denied27.Report)"
+    Assert-True ($Denied27.Report -match '(?m)^Reason=.*install27\\sub') "The report does not say what could not be replaced: $($Denied27.Report)"
+    Assert-True ($Denied27.Report -match '(?m)^PreviousVersionKept=1\r?$') "The report does not say that the previous version is kept: $($Denied27.Report)"
+    Assert-Content -Path (Join-Path $InstallRoot27 'morpheus.exe') -Expected 'v2-exe' -Message 'A refused access changed the installed version.'
+    $First27 = Get-Refusal -Name 'first' -Arguments @{ InstallRoot = (Join-Path $Root 'install27-first'); PayloadZip = $CorruptZip; Version = '1.0.0' }
+    Assert-True ($First27.Report -match '(?m)^PreviousVersionKept=0\r?$') "A failed first installation speaks of a previous version: $($First27.Report)"
+    Assert-True (-not $First27.Log.Contains('previous version')) "A failed first installation logs a previous version: $($First27.Log)"
+    # A program that only works in a directory holds that directory and no file: the refusal names the directory.
+    foreach ($Working in @('sub', 'sub\deep')) {
+        $WorkingDirectory27 = Join-Path $InstallRoot27 $Working
+        New-Item -ItemType Directory -Force -Path $WorkingDirectory27 | Out-Null
+        $Worker27 = Start-Process -FilePath $ClientExe -ArgumentList "client `"$StopSignal`" none none once 0" -WorkingDirectory $WorkingDirectory27 -PassThru -WindowStyle Hidden
+        $Name27 = 'working-' + $Working.Replace('\', '-')
+        $Held27 = Get-Refusal -Name $Name27 -Arguments @{ InstallRoot = $InstallRoot27; PayloadZip = $PayloadZip1; Version = '3.0.0'; ReleaseWaitSeconds = 0 }
+        Assert-True (-not $Worker27.HasExited) 'Test setup: the program that works in the directory ended.'
+        Assert-True ($Held27.Report -match '(?m)^Reason=.*install27\\sub.*working directory') "The refusal does not explain a directory in use ($Working): $($Held27.Report)"
+        Assert-True ($Held27.Report -notmatch '(?m)^HeldPath=.*\.\w+\r?$') "The refusal names a file although none is held ($Working): $($Held27.Report)"
+    }
+
+    # Scenario 28: a directory MORPHEUS did not create is refused as such. Its programs are neither named nor closed, not
+    # even when a journal lies there and settling it meets a file they hold.
+    $ForeignRoot28 = Join-Path $Root 'foreign28'
+    New-Payload -Directory $ForeignRoot28 -Files @{ 'app\held.txt' = 'mine' }
+    Copy-Item -LiteralPath $ClientExe -Destination (Join-Path $ForeignRoot28 'other.exe')
+    $Client28 = Start-Client -Name 'client28' -Executable (Join-Path $ForeignRoot28 'other.exe') -Restarts 'once' -Servers 1
+    $Report28 = Join-Path $Root 'report28.ini'
+    & $Engine -InstallRoot $ForeignRoot28 -SurveyPrograms -ReportPath $Report28
+    Assert-True ((Read-Report -Path $Report28) -match '(?m)^Programs=0\r?$') 'The survey names the programs of a directory MORPHEUS did not create.'
+    foreach ($Closes in @($false, $true)) {
+        $Foreign28 = Get-Refusal -Name "foreign-$Closes" -Arguments @{ InstallRoot = $ForeignRoot28; PayloadZip = $PayloadZip1; Version = '1.0.0'; ReleaseWaitSeconds = 1; CloseHeldPrograms = $Closes }
+        Assert-True ($Foreign28.Log.Contains('was not created by MORPHEUS') -and -not $Foreign28.Log.Contains('other.exe')) "The refusal does not speak of ownership: $($Foreign28.Log)"
+    }
+    Set-Journal -InstallRoot $ForeignRoot28 -Json '{"phase":"activating-payload","version":"3","payload":["app"]}'
+    Assert-Refused -InstallRoot $ForeignRoot28 -PayloadZip $PayloadZip1 -Message 'Engine adopted a directory it does not own.' -CloseHeldPrograms
+    Assert-True ((Get-RunningCount -Ids (Get-ServerIds -Name 'client28')) -eq 1) 'A program of a directory MORPHEUS did not create was closed.'
+
+    # Scenario 29: an error in the first lines of the engine reaches the log and the report too.
+    $FailureLog29 = Join-Path $Root 'logs29\install.log'
+    $Report29 = Join-Path $Root 'report29.ini'
+    $Arguments29 = "-NoProfile -ExecutionPolicy Bypass -File `"$Engine`" -InstallRoot `"$Root\not|a|path`" " +
+        "-PayloadZip `"$PayloadZip1`" -Version 1.0.0 -FailureLogPath `"$FailureLog29`" -ReportPath `"$Report29`""
+    $Process = Start-Process -FilePath $PowerShellExe -ArgumentList $Arguments29 -Wait -PassThru -WindowStyle Hidden
+    Assert-True ($Process.ExitCode -ne 0) 'An unusable installation path did not reach the exit code Setup reads.'
+    Assert-True ((Test-Path -LiteralPath $FailureLog29) -and (Get-Content -Raw -LiteralPath $FailureLog29).Contains('installation refused')) 'An error in the first lines of the engine was not logged.'
+    Assert-True ((Read-Report -Path $Report29) -match '(?m)^Reason=\S') 'An error in the first lines of the engine was not reported.'
+
+    # Scenario 30: a program of another directory whose path has the form of a short name and cannot be read refuses
+    # nothing: the upgrade goes on.
+    $Denied30 = Join-Path $Root 'denied~1'
+    New-Payload -Directory $Denied30 -Files @{ 'inner\app\held.txt' = 'x' }
+    Copy-Item -LiteralPath $ClientExe -Destination (Join-Path $Denied30 'inner\other.exe')
+    [void](Start-Client -Name 'client30' -Executable (Join-Path $Denied30 'inner\other.exe') -Restarts 'once' -Servers 1)
+    $InstallRoot30 = Join-Path $Root 'install30'
+    & $Engine -InstallRoot $InstallRoot30 -PayloadZip $PayloadZip1 -Version '1.0.0'
+    & icacls.exe $Denied30 /deny "${User27}:(OI)(CI)(R,X)" | Out-Null
+    try { & $Engine -InstallRoot $InstallRoot30 -PayloadZip $PayloadZip2 -Version '2.0.0' }
+    finally { & icacls.exe $Denied30 /remove:d $User27 | Out-Null }
+    Assert-Content -Path (Join-Path $InstallRoot30 'morpheus.exe') -Expected 'v2-exe' -Message 'An unreadable program of another directory refused the upgrade.'
+    Assert-True ((Get-RunningCount -Ids (Get-ServerIds -Name 'client30')) -eq 1) 'Test setup: the unreadable program was not running.'
+
+    # Scenario 31: a program started after the first check, while the engine waits for a held file, is not closed without
+    # the switch either.
+    $InstallRoot31 = Join-Path $Root 'install31'
+    & $Engine -InstallRoot $InstallRoot31 -PayloadZip $ProgramZip -Version '1.0.0'
+    $Handle = [System.IO.File]::Open((Join-Path $InstallRoot31 'morpheus.exe'), 'Open', 'Read', 'Read')
+    try {
+        $Arguments31 = "-NoProfile -ExecutionPolicy Bypass -File `"$Engine`" -InstallRoot `"$InstallRoot31`" -PayloadZip `"$NextZip`" -Version 2.0.0 -ReleaseWaitSeconds 8"
+        $Waiting31 = Start-Process -FilePath $PowerShellExe -ArgumentList $Arguments31 -PassThru -WindowStyle Hidden
+        [void]$Waiting31.Handle
+        Wait-ForFile -Path (Join-Path $InstallRoot31 '.install-journal.json')
+        [void](Start-Client -Name 'client31' -Executable (Join-Path $InstallRoot31 'morpheus.exe') -Restarts 'once' -Servers 1)
+        Assert-True (-not $Waiting31.HasExited) 'Test setup: the engine ended before the late program started.'
+        $Waiting31.WaitForExit()
+    }
+    finally { $Handle.Close() }
+    Assert-True ($Waiting31.ExitCode -ne 0) 'Engine reported success although morpheus.exe stayed held.'
+    Assert-True ((Get-RunningCount -Ids (Get-ServerIds -Name 'client31')) -eq 1) 'A program started after the first check was closed without the explicit switch.'
+    Assert-True (Test-ProgramVersion -InstallRoot $InstallRoot31 -Version 'installed') 'The refused upgrade changed the installation.'
+
+    # Scenario 32: when Windows does not give the list of programs, the engine goes on without the first check and closes
+    # nothing; the held file then refuses the upgrade, and the installed version comes back.
+    $InstallRoot32 = Join-Path $Root 'install32'
+    & $Engine -InstallRoot $InstallRoot32 -PayloadZip $ProgramZip -Version '1.0.0'
+    [void](Start-Client -Name 'client32' -Executable (Join-Path $InstallRoot32 'morpheus.exe') -Restarts 'once' -Servers 1)
+    function Get-CimInstance { throw 'the list of programs is not available' }
+    try { $Unlisted32 = Get-Refusal -Name 'unlisted' -Arguments @{ InstallRoot = $InstallRoot32; PayloadZip = $NextZip; Version = '2.0.0'; ReleaseWaitSeconds = 1 } }
+    finally { Remove-Item -LiteralPath Function:Get-CimInstance }
+    Assert-True ($Unlisted32.Log.Contains('could not be listed') -and $Unlisted32.Log.Contains('app\held.txt')) "The refusal does not say that the list is missing, or which file is held: $($Unlisted32.Log)"
+    Assert-True ($Unlisted32.Report -match '(?m)^Listed=0\r?$') "The report does not say that the list is missing: $($Unlisted32.Report)"
+    Assert-True ((Get-RunningCount -Ids (Get-ServerIds -Name 'client32')) -eq 1) 'A program was closed although the list is missing.'
+    Assert-True (Test-ProgramVersion -InstallRoot $InstallRoot32 -Version 'installed') 'The previous version was not restored although the list is missing.'
 
     Write-Host 'MORPHEUS transactional upgrade verification: PASS' -ForegroundColor Green
     Write-Host ('fresh-install=PASS idempotent=PASS upgrade-obsolete-cleanup=PASS foreign-refusal=PASS reparse-refusal=PASS verify-before-activate=PASS checksum-mismatch=PASS crash-recovery=PASS held-briefly=PASS held-refusal-keeps-installed=PASS retry-after-failure=PASS crash-while-setting-aside=PASS ' +
         'failed-activation=PASS failed-restoration=PASS crash-after-activation=PASS unknown-journal=PASS ' +
         'obsolete-rollback=PASS foreign-with-journal=PASS exit-code=PASS foreign-module-path=PASS program-survey=PASS open-programs-refusal=PASS ' +
-        "accepted-close=PASS relaunching-client=PASS foreign-holder=PASS killed-after-each-operation=PASS($KillPoints points, $KilledStates states)")
+        "accepted-close=PASS relaunching-client=PASS short-path=$ShortPath24 foreign-holder=PASS killed-after-each-operation=PASS($KillPoints points, $RecoveryPoints points of the next runs, $KilledStates distinct states) " +
+        'refusal-without-held-file=PASS first-installation-refusal=PASS foreign-programs=PASS early-error=PASS unreadable-program=PASS late-program=PASS missing-list=PASS')
 }
 finally {
     # The stand-in programs end by themselves when this file appears; no process is searched for or stopped here.
