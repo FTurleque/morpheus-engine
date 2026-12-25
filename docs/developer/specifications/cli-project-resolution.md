@@ -96,16 +96,16 @@ Aucune branche ne choisit entre deux candidats.
 ## Exécution observée
 
 Relevé du 2026-12-25 sur `a1e0d8bbf`, avec le JAR `morpheus-cli-1.2.4-all.jar`, une base jetable (`--data-dir`) et ce dépôt
-enregistré comme seul projet. Le répertoire courant est `docs/user`, sauf pour `quality`, lancé hors du dépôt.
+enregistré comme seul projet ; sous Linux, dans un clone en fins de ligne LF. Le répertoire courant est `docs/user`, sauf pour `quality`, lancé hors du dépôt.
 
 | Commande | Windows | Linux |
 |---|---|---|
-| `sync --help` | code `0`, la seule ligne `sync [--project ID] [--revision REV] [--force]`, aucun dossier de données créé | non relevé |
-| `sync` | code `0`, `published=true`, projet du dépôt | non relevé |
-| `requirements find --query session` | code `0`, `total=3` | non relevé |
-| `sync-status` | code `0`, `state=FRESH` | non relevé |
-| `quality` hors du dépôt | code `2`, `no registered project has the current directory …` | non relevé |
-| `lifecycle apply …` sans `--project` | code `2`, `--project is required` | non relevé |
+| `sync --help` | code `0`, la seule ligne `sync [--project ID] [--revision REV] [--force]`, aucun dossier de données créé | code `0`, même ligne, aucun dossier de données créé |
+| `sync` | code `0`, `published=true`, projet du dépôt | code `0`, `published=true`, projet du dépôt |
+| `requirements find --query session` | code `0`, `total=3` | code `0`, `total=3` |
+| `sync-status` | code `0`, `state=FRESH` | code `0`, `state=FRESH` |
+| `quality` hors du dépôt | code `2`, `no registered project has the current directory …` | code `2`, même refus |
+| `lifecycle apply …` sans `--project` | code `2`, `--project is required` | code `2`, même refus |
 
 ## Écarts et questions ouvertes
 
