@@ -21,9 +21,9 @@
 
 - [x] 4.1 Lancer `openspec validate say-which-programs-hold-an-installation-open --strict` — vérification : aucun avertissement — preuve : valide, aucun avertissement
 - [x] 4.2 Compléter la matrice de traçabilité — vérification : chaque exigence a sa preuve — preuve : matrice de la page durable ; les clics « Réessayer » et « Fermer » n'ont pas de preuve automatique, et c'est écrit
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
-- [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné
-- [ ] 4.5 Lancer `scripts/validate.cmd m28` avec la version courante (Windows) — vérification : relevé lu
+- [x] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes — preuve : 2026-12-25, arbre propre sur `6d18a9ce0`, lancé par le validateur M28 : BUILD SUCCESS, 6016 tests, 1287 d'architecture ; seuls `scripts/verify-windows-transactional-upgrade.ps1` et ce fichier changent ensuite
+- [x] 4.4 Lancer `archgate check` — vérification : verdict consigné — preuve : 2026-12-25, clone LF de `6d18a9ce0` : 4 règles, 4 passées, aucun avertissement
+- [ ] 4.5 Lancer `scripts/validate.cmd m28` avec la version courante (Windows) — vérification : relevé lu — partiel, 2026-12-25 : `M28 VALIDATION PASS` avec `-SkipInstaller` (`installer=False`), car l'étape du Setup du produit refuse un poste où MORPHEUS est installé ; Setup de fumée vérifié à part (3.2) ; le reste est prouvé par la CI Windows
 - [ ] 4.6 Faire relire le moteur par un relecteur qui n'a pas écrit le changement — vérification : constats consignés et traités
 
 ## Workflow follow-up

@@ -163,7 +163,7 @@ Scénarios du moteur : `scripts/verify-windows-transactional-upgrade.ps1`, par n
 | R2 | Fermeture acceptée | activité | 2.2, 3.1 | scénario 23 ; `#theInstallerClosesProgramsOnlyAfterTheUserChoseIt` |
 | R2 | Annulation | activité | 3.1 | scénario 21 (le relevé ne touche à rien) ; `#theInstallerClosesProgramsOnlyAfterTheUserChoseIt` ; annulation constatée à l'écran le 2026-12-25 sur le Setup de fumée (serveur encore ouvert, installation inchangée) ; **preuve manquante** en automatique |
 | R2 | Fermeture manuelle puis nouvel essai | activité | 3.1 | fumée (serveur fermé, puis mise à jour) ; **preuve manquante** pour le clic lui-même |
-| R3 | Client qui relance son serveur | séquence | 2.2, 2.3 | scénario 24 ; arrêts brutaux du scénario 26 |
+| R3 | Client qui relance son serveur | séquence | 2.2, 2.3 | scénario 24 (le client redémarre ensuite sur la nouvelle version) ; arrêts brutaux du scénario 26 |
 | R3 | Fichier encore tenu | séquence | 2.2 | scénario 25 |
 | R4 | Installation silencieuse | séquence | 2.4, 3.2 | scénario 22 ; fumée (`open-server-refusal`) |
 | R4 | Aucun programme de l'installation en cause | séquence | 2.4 | scénario 25 |

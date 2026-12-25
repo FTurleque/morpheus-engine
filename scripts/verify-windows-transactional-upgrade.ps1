@@ -58,7 +58,9 @@ function Set-Journal([string] $InstallRoot, [string] $Json) {
 }
 
 # Stands in for the packaged launcher ('server': holds a file of its installation, as a running JVM does) and for an AI
-# client ('client': starts servers, and starts them again when asked to). Both end when the stop file appears.
+# client ('client': starts servers, and starts them again when asked to). Both end when the stop file appears. Each version
+# of the launcher is a real program that says which build it is: a client starts whatever is in place, and Windows opens a
+# window for a file that is not one.
 $StandInSource = @'
 using System;
 using System.Diagnostics;
@@ -66,13 +68,15 @@ using System.IO;
 using System.Threading;
 
 static class StandIn {
+    const string Build = "@BUILD@";
+
     static void Main(string[] args) {
         string stop = args[1];
         DateTime end = DateTime.UtcNow.AddMinutes(10);
         if (args[0] == "server") {
             string held = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app", "held.txt");
             using (File.Open(held, FileMode.Open, FileAccess.Read, FileShare.Read)) {
-                File.AppendAllText(args[2] + "." + Process.GetCurrentProcess().Id, "ready");
+                File.AppendAllText(args[2] + "." + Process.GetCurrentProcess().Id, Build);
                 while (!File.Exists(stop) && DateTime.UtcNow < end) Thread.Sleep(50);
             }
             return;
@@ -95,6 +99,14 @@ static class StandIn {
 }
 '@
 
+function New-StandIn([string] $Build, [string] $Path) {
+    $SourceFile = Join-Path $ClientDirectory "stand-in-$Build.cs"
+    Set-Content -LiteralPath $SourceFile -Value $StandInSource.Replace('@BUILD@', $Build) -Encoding ascii
+    $Compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+    & $Compiler -nologo "-out:$Path" $SourceFile | Out-Null
+    Assert-True (Test-Path -LiteralPath $Path -PathType Leaf) "Test setup could not compile the stand-in program ($Build)."
+}
+
 function Start-Client([string] $Name, [string] $Executable, [string] $Restarts, [int] $Servers) {
     $Ready = Join-Path $Root "$Name.ready"
     $Arguments = "client `"$StopSignal`" `"$Ready`" `"$Executable`" $Restarts $Servers"
@@ -114,6 +126,15 @@ function Get-ServerIds([string] $Name) {
 
 function Get-RunningCount([int[]] $Ids) {
     return @(Get-Process -Id $Ids -ErrorAction SilentlyContinue).Count
+}
+
+# Waits for a server of the named build among those a client started.
+function Wait-ForServerOfBuild([string] $Name, [string] $Build) {
+    $Deadline = [DateTime]::UtcNow.AddSeconds(60)
+    while (@(Get-Content -Path (Join-Path $Root "$Name.ready.*") -ErrorAction SilentlyContinue) -notcontains $Build) {
+        Assert-True ([DateTime]::UtcNow -lt $Deadline) "The client $Name never started a server of the version '$Build'."
+        Start-Sleep -Milliseconds 100
+    }
 }
 
 function Read-Report([string] $Path) {
@@ -499,11 +520,9 @@ try {
     $ClientDirectory = Join-Path $Root 'client'
     New-Item -ItemType Directory -Force -Path $ClientDirectory | Out-Null
     $ClientExe = Join-Path $ClientDirectory 'fake-ai-client.exe'
-    $SourceFile = Join-Path $ClientDirectory 'stand-in.cs'
-    Set-Content -LiteralPath $SourceFile -Value $StandInSource -Encoding ascii
-    $Compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-    & $Compiler -nologo "-out:$ClientExe" $SourceFile | Out-Null
-    Assert-True (Test-Path -LiteralPath $ClientExe -PathType Leaf) 'Test setup could not compile the stand-in program.'
+    New-StandIn -Build 'installed' -Path $ClientExe
+    $NextExe = Join-Path $ClientDirectory 'next.exe'
+    New-StandIn -Build 'next' -Path $NextExe
 
     $ProgramSource = Join-Path $Root 'payload-program'
     New-Payload -Directory $ProgramSource -Files @{ 'app\held.txt' = 'installed'; 'installed-only.txt' = 'installed' }
@@ -511,11 +530,20 @@ try {
     $ProgramZip = Join-Path $Root 'payload-program.zip'
     New-PayloadZip -StagingSource $ProgramSource -ZipPath $ProgramZip
     $NextSource = Join-Path $Root 'payload-next'
-    New-Payload -Directory $NextSource -Files @{ 'morpheus.exe' = 'next'; 'app\held.txt' = 'next'; 'next-only.txt' = 'next' }
+    New-Payload -Directory $NextSource -Files @{ 'app\held.txt' = 'next'; 'next-only.txt' = 'next' }
+    Copy-Item -LiteralPath $NextExe -Destination (Join-Path $NextSource 'morpheus.exe')
     $NextZip = Join-Path $Root 'payload-next.zip'
     New-PayloadZip -StagingSource $NextSource -ZipPath $NextZip
-    $NextFiles = @('morpheus.exe', 'app\held.txt', 'next-only.txt')
-    $InstalledFiles = @('app\held.txt', 'installed-only.txt')
+    $Launchers = @{ installed = (Get-FileHash -LiteralPath $ClientExe).Hash; next = (Get-FileHash -LiteralPath $NextExe).Hash }
+    Assert-True ($Launchers.installed -ne $Launchers.next) 'Test setup compiled the same launcher for both versions.'
+
+    # The launcher is compared by its digest, the other files by their content.
+    function Test-ProgramVersion([string] $InstallRoot, [string] $Version) {
+        $Other = if ($Version -eq 'next') { 'installed' } else { 'next' }
+        $Launcher = Join-Path $InstallRoot 'morpheus.exe'
+        return (Test-Path -LiteralPath $Launcher -PathType Leaf) -and (Get-FileHash -LiteralPath $Launcher).Hash -eq $Launchers[$Version] -and
+            (Test-WholeVersion -InstallRoot $InstallRoot -Version $Version -Files @('app\held.txt', "$Version-only.txt") -OnlyInTheOther "$Other-only.txt")
+    }
 
     # Scenario 21: the survey names what runs from the installation and who started it, and nothing else: not a program
     # of a neighbouring directory whose name starts the same way, not a command line. It touches nothing.
@@ -551,7 +579,7 @@ try {
     Assert-True ($Failure22 -match 'MORPHEUS is in use') "An open program did not refuse the upgrade: $Failure22"
     Assert-True ((Get-RunningCount -Ids (Get-ServerIds -Name 'client21')) -eq 2) 'A program was closed without the explicit switch.'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $InstallRoot21 '.install-journal.json'))) 'The refused upgrade started a transaction.'
-    Assert-True (Test-WholeVersion -InstallRoot $InstallRoot21 -Version 'installed' -Files $InstalledFiles -OnlyInTheOther 'next-only.txt') 'The refused upgrade moved a file.'
+    Assert-True (Test-ProgramVersion -InstallRoot $InstallRoot21 -Version 'installed') 'The refused upgrade moved a file.'
     $Log22 = Get-Content -Raw -LiteralPath $FailureLog22
     foreach ($Expected in @('app\held.txt', 'morpheus.exe x2 started by fake-ai-client.exe', 'the previous version is kept')) {
         Assert-True ($Log22.Contains($Expected)) "The failure log does not say '$Expected': $Log22"
@@ -564,7 +592,7 @@ try {
 
     # Scenario 23: once accepted, those programs are closed and no other: the client and the neighbour still run.
     & $Engine -InstallRoot $InstallRoot21 -PayloadZip $NextZip -Version '2.0.0' -CloseHeldPrograms
-    Assert-True (Test-WholeVersion -InstallRoot $InstallRoot21 -Version 'next' -Files $NextFiles -OnlyInTheOther 'installed-only.txt') 'The accepted close did not lead to the new version.'
+    Assert-True (Test-ProgramVersion -InstallRoot $InstallRoot21 -Version 'next') 'The accepted close did not lead to the new version.'
     Assert-True ((Get-RunningCount -Ids (Get-ServerIds -Name 'client21')) -eq 0) 'A program of the installation was left open.'
     Assert-True (-not $Client21.HasExited) 'The client was closed.'
     Assert-True (-not $NeighbourClient.HasExited -and (Get-RunningCount -Ids (Get-ServerIds -Name 'neighbour')) -eq 1) 'A program of another directory was closed.'
@@ -576,8 +604,9 @@ try {
     $ShortRoot24 = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($InstallRoot24).ShortPath
     $Client24 = Start-Client -Name 'client24' -Executable (Join-Path $ShortRoot24 'morpheus.exe') -Restarts 'restarts' -Servers 2
     & $Engine -InstallRoot $InstallRoot24 -PayloadZip $NextZip -Version '2.0.0' -CloseHeldPrograms
-    Assert-True (Test-WholeVersion -InstallRoot $InstallRoot24 -Version 'next' -Files $NextFiles -OnlyInTheOther 'installed-only.txt') 'A client that restarts its server mixed or kept the previous version.'
+    Assert-True (Test-ProgramVersion -InstallRoot $InstallRoot24 -Version 'next') 'A client that restarts its server mixed or kept the previous version.'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $InstallRoot24 '.install-rollback'))) 'A restarted server kept the previous version on the disk.'
+    Wait-ForServerOfBuild -Name 'client24' -Build 'next'
     Assert-True (-not $Client24.HasExited) 'The client that restarts its server was closed.'
 
     # Scenario 25: a file held by a program of another directory refuses the upgrade, with the previous version restored
@@ -599,8 +628,7 @@ try {
             Assert-True ($Handle.ReadByte() -ge 0) 'The program that holds the file lost it.'
         }
         finally { $Handle.Close() }
-        Assert-True (Test-WholeVersion -InstallRoot $InstallRoot25 -Version 'installed' -Files $InstalledFiles -OnlyInTheOther 'next-only.txt') "The previous version was not restored (client: $WithClient)."
-        Assert-True ((Get-FileHash -LiteralPath (Join-Path $InstallRoot25 'morpheus.exe')).Hash -eq (Get-FileHash -LiteralPath $ClientExe).Hash) 'The previous launcher was not restored.'
+        Assert-True (Test-ProgramVersion -InstallRoot $InstallRoot25 -Version 'installed') "The previous version was not restored (client: $WithClient)."
         $Log25 = Get-Content -Raw -LiteralPath $FailureLog25
         Assert-True ($Log25.Contains('installed-only.txt')) "The refusal does not name the held file: $Log25"
         Assert-True ($Log25.Contains('no program started from the installation is running')) "The refusal blames a program of the installation: $Log25"
