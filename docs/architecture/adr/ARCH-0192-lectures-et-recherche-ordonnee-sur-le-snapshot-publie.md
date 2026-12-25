@@ -174,8 +174,8 @@ Dans `morpheus-architecture-tests`, sauf mention contraire :
 
 ## References
 
-- Changements OpenSpec : `find-requirements-through-scenarios-and-without-accents`,
-  `order-requirement-search-results-by-relevance`.
+- Changements OpenSpec : `2026-12-26-find-requirements-through-scenarios-and-without-accents`,
+  `2026-12-26-order-requirement-search-results-by-relevance`.
 - Vues arc42 : [section 9, décisions](../arc42/09-decisions.md).
 - Étude ou PR : [VALIDATION_M4](../../project/validation/VALIDATION_M4.md), [VALIDATION_M5](../../project/validation/VALIDATION_M5.md).
 - Voir aussi : [analyse de changement](../../developer/CHANGE_ANALYSIS.md), `contracts/public-surfaces.tsv` (ligne

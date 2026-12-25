@@ -2,8 +2,9 @@
 
 Spec de référence : [`openspec/specs/requirement-page-reads/spec.md`](../../../openspec/specs/requirement-page-reads/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
-· Vues relevées le 2026-12-25 sur `206299c3` et les changements
-`find-requirements-through-scenarios-and-without-accents` et `order-requirement-search-results-by-relevance`.
+· Vues relevées le 2026-12-25 sur les commits des changements archivés
+`2026-12-26-find-requirements-through-scenarios-and-without-accents` et
+`2026-12-26-order-requirement-search-results-by-relevance`.
 
 ## Objet et périmètre
 
@@ -390,7 +391,9 @@ clés d'ordre. Aucun autre tri n'existe dans l'énoncé.
 
 ## Traçabilité
 
-Archive : `2026-10-30-page-requirement-reads-in-the-store`. Tests d'architecture sous
+Archives : `2026-10-30-page-requirement-reads-in-the-store`,
+`2026-12-26-find-requirements-through-scenarios-and-without-accents`,
+`2026-12-26-order-requirement-search-results-by-relevance`. Tests d'architecture sous
 `morpheus-architecture-tests/src/test/java/com/morpheus/architecture/`.
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
@@ -403,7 +406,7 @@ Archive : `2026-10-30-page-requirement-reads-in-the-store`. Tests d'architecture
 | R2 | A percent sign is a percent sign (dans un scénario) | séquence de page | changement `find-requirements-through-scenarios-and-without-accents`, tâche 3.4 | `RequirementPageReadsCharacterisationTest#aSqlWildcardOrABackslashMatchesOnlyItself` ; `RequirementScenarioSearchContractTest#aWildcardWrittenOnlyInAScenarioMatchesOnlyItself` |
 | R2 | An offset beyond the total | séquence de page | — | `RequirementPageReadsCharacterisationTest#theRequirementsOfOnePublishedVersionArePagedInEntityIdentityOrder` (offset 9 sur 9) et `#theRequirementsOfOneSpecificationArePagedWithTheChangesThatAffectAnyOfThem` (offset 5 sur 5) |
 | R2 | (exigence : « every term MUST be found ») | — | — | `RequirementPageReadsCharacterisationTest#everyTermMustBeFoundAndATermNeverSpansTwoFields` |
-| R2 | The public contract is untouched | — | tâche 4.2 | [`PublicHttpRouteConvergenceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/api/PublicHttpRouteConvergenceTest.java), [`PublicSurfaceManifestCoversEveryServedToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/PublicSurfaceManifestCoversEveryServedToolTest.java) (aucun diff du manifeste ni de l'OpenAPI) |
+| R2 | The public contract is untouched | — | tâche 4.2 | [`PublicHttpRouteConvergenceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/api/PublicHttpRouteConvergenceTest.java), [`PublicSurfaceManifestCoversEveryServedToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/PublicSurfaceManifestCoversEveryServedToolTest.java) (aucun chemin, paramètre ni schéma de l'OpenAPI ne change, seule une description le peut) |
 | R3 | The pages of a read partition its matches | classes, persistance | tâche 2.3 | [`RequirementPagePersistenceParityTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/RequirementPagePersistenceParityTest.java)`#everyPageOfEveryReadIsTheSameOnBothStores` ; `RequirementPagePortTest#eachOrderComparesIdentitiesOnTheirSignedHalvesLikeTheDomain` |
 | R3 | The store's order is the application's order | classes, persistance | tâche 3.3 | `RequirementPagePersistenceParityTest#theFixtureHoldsWhatTellsTheOrdersApart` ; `SqliteRequirementPageTest#theStoreMatchesWithTheApplicationsFoldingAndOrdersIdentitiesLikeTheDomain` |
 | R4 | Parity over the difficult fixture | classes | tâche 2.3 | `RequirementPagePersistenceParityTest#everyPageOfEveryReadIsTheSameOnBothStores` ; [`MemoryRequirementPageTest`](../../../morpheus-store-memory/src/test/java/com/morpheus/store/memory/MemoryRequirementPageTest.java)`#theStorePagesTheCurrentVersionsThatMatchInTheDeclaredOrder` |
