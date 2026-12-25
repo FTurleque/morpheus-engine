@@ -158,6 +158,80 @@ historical validation evidence is never rewritten
 current documentation must match repository facts
 ```
 
+## NEXT — lot « premier contact » (proposé, non numéroté)
+
+Proposition du 25 décembre 2026, à valider par le mainteneur. Ni numéro de milestone ni release cible ne sont déclarés :
+les deux restent à décider, et un milestone appellerait son quadruplet (suite d'architecture, validateurs, plan, preuve).
+
+Question de sortie :
+
+> Un utilisateur qui vient d'installer MORPHEUS, et l'assistant qu'il y branche, peuvent-ils trouver leur projet, le
+> rafraîchir, y chercher une exigence et en lire l'histoire sans recopier un identifiant ni lire la documentation ?
+
+Constat de départ, relevé sur le dépôt MORPHEUS lui-même avec le jar 1.2.4 (étude du 25 décembre 2026, consignée hors
+dépôt) : aucun outil MCP ne liste les projets ni ne synchronise ; la réponse d'initialisation MCP ne porte aucune
+instruction et la plupart des paramètres d'outils n'ont pas de description ; la recherche d'exigences ne lit pas les
+scénarios et ne replie pas les accents ; `--help` après une commande est une erreur d'usage et chaque commande exige
+`--project` ; les changements archivés ne sont pas lus ; deux tags n'ont produit aucune release.
+
+Quatorze changements OpenSpec actifs portent ce lot, sous `openspec/changes/`. Aucun n'est commencé. Chaque proposition
+porte ses questions ouvertes ; elles se tranchent avant l'apply.
+
+### Un assistant autonome
+
+| Ordre | Changement | Ce qu'il livre | Dépend de |
+|---|---|---|---|
+| 1 | `synchronize-a-project-through-one-application-use-case` | une seule séquence de synchronisation, dans l'application ; reçu sans changement exact | — |
+| 2 | `let-an-mcp-client-list-projects-and-synchronize-one` | outils MCP `list_projects` et `sync_project` | 1, et un ADR consolidé remplaçant DATA-0144 |
+| 3 | `describe-the-mcp-catalogue-to-its-client` | instructions MCP, description de chaque paramètre, annotation de lecture seule | — |
+| 4 | `serve-the-quality-report-and-change-analysis-to-mcp-clients` | outils MCP `get_quality_report` et `analyze_change` ; un assembleur par lecture | 2 |
+| 5 | `serve-a-declared-mcp-tool-profile` | option `--tools` à deux profils, `core` et `all` | 3 ; le profil par défaut reste à décider |
+
+### Trouver et comprendre
+
+| Ordre | Changement | Ce qu'il livre | Dépend de |
+|---|---|---|---|
+| 6 | `find-requirements-through-scenarios-and-without-accents` | scénarios dans le corpus de recherche, repli des accents | — |
+| 7 | `order-requirement-search-results-by-relevance` | résultats d'une recherche par rang lisible | 6 pour le troisième rang |
+| 8 | `report-requirements-without-a-scenario` | constat et mesure de couverture par les scénarios dans le rapport qualité | — |
+| 9 | `read-archived-openspec-changes-as-history` | changements archivés publiés comme historiques, lus sur demande | cadrage du modèle temporel, ADR et migration SQLite |
+
+### Premiers gestes en ligne de commande
+
+| Ordre | Changement | Ce qu'il livre | Dépend de |
+|---|---|---|---|
+| 10 | `answer-help-for-one-command-and-resolve-the-project-from-the-directory` | aide par commande, projet résolu depuis le répertoire courant | — |
+| 11 | `group-the-embedded-help-by-use` | aide rangée par usage, sans identifiant de jalon | après 10, pour ne réécrire la transcription de l'aide qu'une fois de plus |
+| 12 | `keep-the-installer-names-of-user-guides-current` | guide de démarrage à la version courante, et un gate qui l'y tient | — |
+
+### Livrer sans perdre de tag ni de temps
+
+| Ordre | Changement | Ce qu'il livre | Dépend de |
+|---|---|---|---|
+| 13 | `rehearse-the-tag-time-installer-gate-before-tagging` | le gate d'installeur du tag exécuté par la répétition, et un contrat qui les tient alignés | — |
+| 14 | `run-a-short-lane-for-documentation-only-pull-requests` | voie CI courte pour une pull request de documentation seule, classement qui échoue fermé | — |
+
+Le changement 9 est le plus lourd : il touche le domaine, les deux stores et trois surfaces, et porte une migration. Les
+changements 12, 13 et 14 n'attendent rien et peuvent partir les premiers.
+
+## LATER — relevé, sans changement OpenSpec
+
+Ces sujets viennent de la même étude. Ils ne sont pas spécifiés, pour la raison écrite à côté de chacun.
+
+```text
+signature Windows          décision de licence ou de coût, pas de comportement à spécifier tant qu'elle n'est pas prise
+                           (étude du 30 octobre 2026 sous docs/project/research/)
+installeur publié          installation de l'asset publié sur une machine propre, installeur lancé depuis PowerShell 7 :
+                           demande une machine ou un runner dédiés
+lien exigence-changement   dire de quel changement archivé vient une exigence : après le changement 9
+nom de projet              un alias demanderait une colonne ; la résolution par le répertoire courant couvre le besoin
+analyse en HTTP            change.analysis n'a pas de route HTTP : à décider après le changement 4
+outil MCP sans usage       check_product_update est servi comme bouchon d'erreur
+pages d'état               DOCUMENTATION_STATUS.md et le bloc « Baseline stable et historique » ci-dessus nomment encore
+                           1.2.0 : à trier entre archive datée et état courant
+lane nocturne              reprise automatique d'un échec d'infrastructure
+```
+
 ## Prochaine sortie
 
 Aucun numéro de release supplémentaire n’est déclaré publié avant une vraie exécution du pipeline de release.

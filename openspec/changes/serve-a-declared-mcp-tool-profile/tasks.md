@@ -1,0 +1,34 @@
+# Tâches : servir un profil d'outils MCP déclaré
+
+## 1. Décisions
+
+- [ ] 1.1 Vérifier que `describe-the-mcp-catalogue-to-its-client` est livré — vérification : le propriétaire des définitions d'outils existe
+- [ ] 1.2 Trancher avec le mainteneur le profil par défaut et la composition de `core` — vérification : décisions écrites dans `design.md` D2 et D3 ; ADR proposé si le défaut est `core`
+- [ ] 1.3 Vérifier ce que le SDK 2.2.1 répond à un outil non enregistré et s'il se personnalise — vérification : fait écrit dans `design.md` D4 ; exigence ajustée dans les specs si nécessaire, avant 2.3
+
+## 2. Profil
+
+- [ ] 2.1 Écrire les tests de `McpLaunchOptions` (`--tools core`, `all`, valeur inconnue, absence) — exigence : `mcp-tool-profile` › Le serveur MCP sert le profil d'outils demandé au lancement ; vérification : tests à écrire dans `morpheus-cli`, rouges avant 2.2
+- [ ] 2.2 Lire `--tools`, déclarer le profil de chaque outil, filtrer à l'assemblage — vérification : 2.1 passe ; tests de `tools/list` par profil à écrire dans `morpheus-mcp`
+- [ ] 2.3 Écrire puis faire passer les tests d'appel hors profil et d'outil inexistant — exigence : `mcp-tool-profile` › Un outil hors du profil servi n'est pas appelable ; vérification : tests à écrire dans `morpheus-mcp`
+- [ ] 2.4 Écrire le gate « chaque outil a un profil, `core` inclus dans `all` », avec sa violation plantée — exigence : `mcp-tool-profile` › Chaque outil servi appartient à un profil déclaré ; vérification : test à écrire dans `morpheus-architecture-tests`
+- [ ] 2.5 Faire dire le profil servi par les instructions MCP ; mettre à jour la ligne d'usage `mcp` de l'aide embarquée et sa transcription — vérification : test d'`initialize` ; `CliCommandTranscriptTest` vert, changement justifié dans la PR
+
+## 3. Clients et documentation
+
+- [ ] 3.1 Mettre à jour `integration/configure-mcp-clients.ps1` et `configure-mcp-clients-setup.ps1` selon 1.2 — vérification : `scripts/verify-m28-mcp-client-integration.ps1` vert
+- [ ] 3.2 Créer la page durable, y reporter les deux vues, consigner la taille de `tools/list` par profil ; mettre à jour `docs/developer/MCP.md`, `docs/user/MCP_CLIENTS.md`, `integration/README.md` — vérification : `RepositoryDocumentationCoherenceTest` vert
+
+## 4. Vérification d'ensemble
+
+- [ ] 4.1 Lancer `openspec validate serve-a-declared-mcp-tool-profile --strict` — vérification : aucun avertissement
+- [ ] 4.2 Compléter la matrice de traçabilité — vérification : chaque exigence a sa preuve
+- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
+- [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné
+- [ ] 4.5 Lancer `scripts/validate.cmd m28` (Windows) — vérification : relevé lu
+- [ ] 4.6 Lancer `bash scripts/validate-m28.sh` (Linux) — vérification : relevé lu
+
+## Workflow follow-up
+
+- Archiver le changement après la revue, sur demande explicite.
+- Après l'archivage, relire la spec principale consolidée et la page durable.
