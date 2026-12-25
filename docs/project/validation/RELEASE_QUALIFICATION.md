@@ -20,7 +20,7 @@ invariants sont assertés par `ProductReleaseContractTest` et `ReleaseQualificat
 tag                       vX.Y.Z, sinon échec avant tout build
 commit                    atteignable depuis main, vérifié sur les deux plateformes
 build                     Linux + Windows, chacun depuis le SHA exact du tag
-gate                      scripts/validate-m28.ps1 rejoué avant le build Windows
+gate                      scripts/validate-m28.ps1 rejoué avant le build Windows, invocation égale à celle de la répétition
 attestations              actions/attest via OIDC, id-token: write
 bundles                   conservés comme assets .attestation.jsonl
 checksums                 .sha256 publiés à côté de chaque artefact
@@ -40,14 +40,42 @@ Windows déclare pour chaque asset `signature.status` (`signed` avec `signer`, o
 Tant que `distribution/windows/authenticode-signing.properties` ne déclare ni éditeur ni version de base, les releases
 sont construites non signées : `release.yml` ne porte aucune identité de signature.
 
+## Avant le tag : une répétition verte du même commit
+
+Un tag `vX.Y.Z` est immuable : un refus du workflow de release consomme le numéro. Le tag ne se crée donc qu'après une
+répétition verte sur le commit exact à taguer.
+
+1. Lancer la lane nocturne sur `main`, dont la tête est le commit à taguer :
+
+   ```bash
+   gh workflow run nightly.yml --ref main
+   gh run list --workflow nightly.yml --event workflow_dispatch --limit 1 --json databaseId,headSha,status
+   ```
+
+2. Vérifier que `headSha` est le commit à taguer. Si `main` a avancé entre-temps, relancer sur la nouvelle tête ou garder
+   le commit répété : l'exécution d'un autre commit ne compte pas, même antérieur d'une seule page de documentation.
+3. Lire les trois jobs `Release rehearsal` : tous verts. Un refus du gate se corrige sur `main`, puis se répète ; aucun tag
+   n'existe encore. Un échec d'infrastructure (runner perdu, dépôt Maven indisponible) se relance sans changement de code
+   et se consigne.
+4. Créer le tag sur ce commit, puis noter la répétition dans le relevé de qualification
+   ([format](#enregistrement-de-la-preuve)).
+
+Les étapes suivantes, de la répétition à la qualification, sont dessinées dans
+[`release-gate-rehearsal.md`](../../developer/specifications/release-gate-rehearsal.md#par-quelles-étapes-un-commit-devient-il-une-release-).
+
 ## Répétition nocturne — ce qu'elle exerce, ce qu'elle ne prouve pas
 
-Le workflow de release ne tourne que sur un tag poussé. Pour que sa moitié « build » ne soit pas découverte le jour
-du tag, la lane `Release rehearsal` de `.github/workflows/nightly.yml` lance, sur Linux et sur Windows,
-`scripts/validate-m20.sh` et `scripts/validate-m20.ps1` : les mêmes `distribution/build-release.*` que la release, sur
-un tag local `m20-validation-<sha>` qui ne quitte jamais le checkout. Un troisième job compare les fichiers produits
-aux noms que `release.yml` exige avant de publier (`scripts/check-release-rehearsal-assets.py`, qui lit la liste dans
-le workflow).
+Le workflow de release ne tourne que sur un tag poussé. Pour que ni son gate d'installeur ni sa moitié « build » ne soient
+découverts le jour du tag, la lane `Release rehearsal` de `.github/workflows/nightly.yml` lance :
+
+- sur Windows, le gate d'installeur du tag, `scripts/validate-m28.ps1 -Version <version du POM> -BaseRef origin/main`, sous
+  Windows PowerShell comme la release ; `ReleaseGateRehearsalContractTest` refuse deux invocations qui diffèrent par autre
+  chose que l'origine de la version ;
+- sur Linux et sur Windows, `scripts/validate-m20.sh` et `scripts/validate-m20.ps1` : les mêmes
+  `distribution/build-release.*` que la release, sur un tag local `m20-validation-<sha>` qui ne quitte jamais le checkout.
+
+Un troisième job compare les fichiers produits aux noms que `release.yml` exige avant de publier
+(`scripts/check-release-rehearsal-assets.py`, qui lit la liste dans le workflow).
 
 **Quand elle tourne.** Une planification exécute le fichier de workflow de `main` : la lane tourne chaque nuit à
 partir du moment où `main` la porte, et seulement à la demande (`workflow_dispatch`, sur n'importe quelle branche)
@@ -177,8 +205,19 @@ de ce test un cas par niveau déclaré, pour chacune de ses fabriques.
 Après une exécution verte sur une vraie release :
 
 1. copier la sortie complète des deux scripts dans `docs/project/validation/VALIDATION_RELEASE_<version>.md` ;
-2. y consigner le tag, le SHA exact et la date ;
+2. y consigner le tag, le SHA exact et la date, et la répétition qui a précédé le tag, dans le bloc qui ouvre le relevé ;
 3. seulement ensuite, fermer #185 en citant ce fichier.
+
+```text
+tag                 vX.Y.Z
+commit              <SHA complet du commit tagué>
+répétition          run <identifiant de l'exécution de nightly.yml>
+commit répété       <SHA complet du commit sur lequel elle a tourné>
+```
+
+Les deux SHA sont égaux ; un écart se voit à la lecture et laisse la release non qualifiée. À partir de la version qui suit
+1.2.4, `ReleaseGateRehearsalContractTest` refuse un relevé où l'une des trois dernières lignes manque ; il ne compare pas les
+deux SHA et n'interroge pas GitHub, la revue le fait.
 
 Une sortie `RELEASE QUALIFICATION PASS` produite sur une release fabriquée pour la circonstance ne
 qualifie rien et ne doit jamais être consignée.

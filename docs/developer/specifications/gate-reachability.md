@@ -13,7 +13,7 @@ documentation sous une forme qui se résout. Sans cela, un contrôle existe sur 
 - **Acteurs** : mainteneur qui ajoute un test, un validateur ou un profil Maven ; workflows `nightly.yml` et `ci.yml` ;
   suite d'architecture qui juge le tout.
 - **Inclus** : classes de test que Surefire ne sélectionne pas (budgets M19) ; lanes planifiées de `nightly.yml`
-  (budgets M19, SpotBugs, PIT, répétition de la release M20) ; profils Maven du POM racine ; parité `.ps1` / `.sh` des
+  (budgets M19, SpotBugs, PIT, répétition de la release) ; profils Maven du POM racine ; parité `.ps1` / `.sh` des
   validateurs ; commandes citées par la documentation courante et par les relevés datés.
 - **Exclus** : le contenu des budgets M19 (gelés, voir `docs/project/roadmap/M19_PERFORMANCE_BUDGETS.md`) ; la
   publication réelle d'une release ; la qualification des couvertures (voir
@@ -71,7 +71,8 @@ nommé par un workflow (limites de mot, extension écartée).
 `[EXISTANT VÉRIFIÉ]` Le workflow planifié [`nightly.yml`](../../../.github/workflows/nightly.yml) porte les jobs
 `m19-budgets` (matrice `ubuntu-latest` et `windows-latest`, `validate-m19.sh` sous Linux, `validate-m19.ps1` sous
 Windows, dépôt de `validation-output/m19/` par un pas `if: always()`), `spotbugs-report`, `pit-mutation`,
-`release-rehearsal` (deux plateformes) et `release-rehearsal-assets`. Les permissions du workflow sont limitées à
+`release-rehearsal` (deux plateformes, et sur Windows le gate d'installeur du tag, que porte
+[`release-gate-rehearsal.md`](release-gate-rehearsal.md)) et `release-rehearsal-assets`. Les permissions du workflow sont limitées à
 `contents: read`. Le comparateur `scripts/check-release-rehearsal-assets.py` lit la liste `expected` de `release.yml`.
 
 ### R4 : profils Maven
@@ -133,7 +134,7 @@ flowchart TB
     M19["m19-budgets : Linux et Windows<br/>preuves déposées même en échec"]
     SB["spotbugs-report : rapport seul<br/>échoue si l'analyse n'a pas eu lieu"]
     PIT["pit-mutation : périmètre du profil<br/>seuil de couverture du périmètre"]
-    RR["release-rehearsal : validate-m20 sur Linux et Windows<br/>sans publication, sans attestation"]
+    RR["release-rehearsal : validate-m20 sur Linux et Windows,<br/>validate-m28.ps1 du tag sur Windows<br/>sans publication, sans attestation"]
     RA["release-rehearsal-assets : compare<br/>les fichiers produits à la liste expected de release.yml"]
     REL(["release.yml : liste expected"])
     N --> M19
@@ -144,7 +145,7 @@ flowchart TB
     REL -- "lue, jamais recopiée" --> RA
 ```
 
-La répétition ne publie rien : ses deux validateurs, ses scripts de build et ses jobs ne contiennent aucune des chaînes
+La répétition ne publie rien : ses validateurs, ses scripts de build et ses jobs ne contiennent aucune des chaînes
 interdites par la règle de R11 (voir Traçabilité). Le workflow porte aussi `macos-smoke`, `validators-without-a-lane` et
 `windows-validators`, que cette vue ne montre pas : aucune exigence de la spec ne les nomme.
 

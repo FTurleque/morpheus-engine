@@ -1,0 +1,337 @@
+package com.morpheus.architecture.m20;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.morpheus.architecture.CoherenceCheck;
+import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.architecture.WorkflowText;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The command that decides a publication is the command the release rehearsal runs.
+ *
+ * <p>Intent: the release workflow runs the installer gate on a pushed tag, which is immutable; a refusal there costs a
+ * version number. The rehearsal of {@code nightly.yml} therefore runs the same gate, by the same interpreter, with the
+ * same arguments, the origin of the version excepted. The targets are {@code .yml} and {@code .md} files, which no
+ * bytecode rule sees.</p>
+ *
+ * <p>Each rule is a function of the text it reads, and each planted violation below goes through that same function.</p>
+ */
+@CoherenceCheck
+class ReleaseGateRehearsalContractTest {
+
+    private static final String RELEASE = ".github/workflows/release.yml";
+    private static final String REHEARSAL = ".github/workflows/nightly.yml";
+    private static final String RELEASE_JOB = "windows-release";
+    private static final String REHEARSAL_JOB = "release-rehearsal";
+    private static final String GATE = "validate-m28.ps1";
+    private static final String GATE_COMMAND = "& ./scripts/validate-m28.ps1 -Version $version -BaseRef origin/main";
+
+    private static final String RECORDS = "docs/project/validation";
+    private static final Pattern RECORD = Pattern.compile("VALIDATION_RELEASE_(\\d+)\\.(\\d+)\\.(\\d+)\\.md");
+    /** The last release qualified before a record had to name its rehearsal; a dated record is not rewritten. */
+    private static final List<Integer> LAST_RELEASE_WITHOUT_THE_LINES = List.of(1, 2, 4);
+    private static final Map<String, Pattern> REHEARSAL_LINES = new TreeMap<>(Map.of(
+            "commit", Pattern.compile("(?m)^commit {2,}[0-9a-f]{40}\\b"),
+            "commit répété", Pattern.compile("(?m)^commit répété {2,}[0-9a-f]{40}\\b"),
+            "répétition", Pattern.compile("(?m)^répétition {2,}run \\d+\\b")));
+
+    @Test
+    void theRehearsalRunsTheInstallerGateExactlyAsTheReleaseDoes() throws IOException {
+        assertEquals(List.of(), invocationViolations(read(RELEASE), read(REHEARSAL)));
+    }
+
+    @Test
+    void anInvocationThatDivergesIsRefusedAndNamesBothWorkflows() throws IOException {
+        String release = read(RELEASE);
+        String rehearsal = read(REHEARSAL);
+        String releaseCommand = "-Version $Matches.version -BaseRef origin/main";
+
+        Map<String, String> releases = new TreeMap<>(Map.of(
+                "-SkipInstaller", release.replace(releaseCommand, releaseCommand + " -SkipInstaller"),
+                "origin/release", release.replace(releaseCommand, "-Version $Matches.version -BaseRef origin/release"),
+                "states its version as '9.9.9'", release.replace(releaseCommand, "-Version 9.9.9 -BaseRef origin/main"),
+                "0 steps", release.replace(GATE, "validate-m27.ps1")));
+        Map<String, String> rehearsals = new TreeMap<>(Map.of(
+                "'powershell'", inGateStep(rehearsal, "shell: powershell", "shell: pwsh"),
+                "'pwsh'", inGateStep(rehearsal, "shell: powershell", "shell: pwsh"),
+                "env", inGateStep(rehearsal, "shell: powershell", "shell: powershell\n        env:\n          MODE: test"),
+                "-BaseRef", rehearsal.replace(GATE_COMMAND, "& ./scripts/validate-m28.ps1 -Version $version"),
+                "Out-Null", rehearsal.replace(GATE_COMMAND, GATE_COMMAND + " | Out-Null"),
+                "the exit code", rehearsal.replace("throw \"Full M28 gate failed", "Write-Host \"Full M28 gate failed"),
+                "0 steps", rehearsal.replace(GATE_COMMAND, "# " + GATE_COMMAND)));
+
+        releases.forEach((named, planted) -> assertRefused(named, release, planted, invocationViolations(planted, rehearsal)));
+        rehearsals.forEach((named, planted) ->
+                assertRefused(named, rehearsal, planted, invocationViolations(release, planted)));
+    }
+
+    @Test
+    void nothingSwitchesTheRehearsedGateOffOrHidesItsVerdict() throws IOException {
+        assertEquals(List.of(), laneViolations(read(REHEARSAL)));
+    }
+
+    @Test
+    void aRehearsalThatCanSkipOrMaskTheGateIsRefused() throws IOException {
+        String workflow = read(REHEARSAL);
+        String job = WorkflowText.jobs(workflow).get(REHEARSAL_JOB);
+        String gate = step(job, GATE_COMMAND);
+        String build = step(job, "validate-m20.ps1 ");
+
+        Map<String, String> planted = new TreeMap<>(Map.of(
+                "schedule", workflow.replace("  schedule:\n", "  push:\n"),
+                "workflow_dispatch", workflow.replace("  workflow_dispatch:\n", ""),
+                "windows-latest", workflow.replace(job, job.replace("windows-latest", "windows-2022")),
+                "a job condition", workflow.replace(job, job.replace("    strategy:\n",
+                        "    if: github.event_name == 'schedule'\n    strategy:\n")),
+                "conditioned on runner.os", workflow.replace(gate, gate.replace("if: runner.os == 'Windows'",
+                        "if: runner.os == 'Windows' && github.event_name == 'schedule'")),
+                "continue-on-error", workflow.replace(gate, gate.replace("        shell:",
+                        "        continue-on-error: true\n        shell:")),
+                "before the release build", workflow.replace(job, job.replace(gate, "\u0000").replace(build, gate)
+                        .replace("\u0000", build)),
+                "fetch-depth", workflow.replace(job, job.replace("          fetch-depth: 0\n", "")),
+                "the POM", workflow.replace(gate, gate.replaceFirst("\\$version = python [^\n]*", "\\$version = '1.0.0'")),
+                "its record", workflow.replace(job, job.replace("        if: always()\n", ""))));
+        planted.putAll(Map.of(
+                "secrets", workflow.replace(gate, gate.replace("        shell:",
+                        "        env:\n          TOKEN: ${{ secrets.TOKEN }}\n        shell:")),
+                "validation-output/m28/validation-summary.txt",
+                workflow.replace("            validation-output/m28/validation-summary.txt\n", "")));
+        planted.forEach((named, text) -> assertRefused(named, workflow, text, laneViolations(text)));
+    }
+
+    @Test
+    void aQualificationRecordNamesTheRehearsalOfTheTaggedCommit() throws IOException {
+        Path root = RepositoryRoot.locate();
+        String procedure = read(RECORDS + "/RELEASE_QUALIFICATION.md");
+        for (String line : REHEARSAL_LINES.keySet()) {
+            assertTrue(Pattern.compile("(?m)^" + line + " {2,}\\S").matcher(procedure).find(),
+                    () -> "the procedure must show the line '" + line + "' a qualification record carries");
+        }
+
+        int records = 0;
+        List<String> violations = new ArrayList<>();
+        try (Stream<Path> files = Files.list(root.resolve(RECORDS))) {
+            for (Path file : files.sorted().toList()) {
+                Matcher name = RECORD.matcher(file.getFileName().toString());
+                if (name.matches()) {
+                    records++;
+                    if (mustNameItsRehearsal(name)) {
+                        missingRehearsalLines(Files.readString(file))
+                                .forEach(line -> violations.add(file.getFileName() + " lacks the line '" + line + "'"));
+                    }
+                }
+            }
+        }
+        assertTrue(records > 0, "no release record was read: the rule would pass on nothing");
+        assertEquals(List.of(), violations, "a tag follows a green rehearsal of the same commit, and the record says so");
+    }
+
+    @Test
+    void aRecordThatDoesNotNameItsRehearsalIsRefused() {
+        String sha = "a".repeat(40);
+        String complete = "commit              " + sha + "\nrépétition          run 123\ncommit répété       " + sha + "\n";
+        assertEquals(List.of(), missingRehearsalLines(complete));
+        assertEquals(List.of("commit répété"), missingRehearsalLines(complete.replace("commit répété", "commit relu")));
+        assertEquals(List.of("répétition"), missingRehearsalLines(complete.replace("run 123", "verte")));
+
+        for (Map.Entry<String, Boolean> record : Map.of("1.2.1", false, "1.2.4", false, "1.2.5", true, "1.10.0", true,
+                "2.0.0", true).entrySet()) {
+            Matcher name = RECORD.matcher("VALIDATION_RELEASE_" + record.getKey() + ".md");
+            assertTrue(name.matches());
+            assertEquals(record.getValue(), mustNameItsRehearsal(name), record.getKey());
+        }
+    }
+
+    /** The gate as one workflow runs it: the keys of its step, its arguments with the version neutralised. */
+    private record Invocation(Map<String, String> settings, List<String> arguments) {
+    }
+
+    private static List<String> invocationViolations(String release, String rehearsal) {
+        List<String> violations = new ArrayList<>();
+        Invocation tagged = invocation(RELEASE, release, RELEASE_JOB, violations);
+        Invocation rehearsed = invocation(REHEARSAL, rehearsal, REHEARSAL_JOB, violations);
+        if (tagged == null || rehearsed == null) {
+            return violations;
+        }
+        TreeSet<String> keys = new TreeSet<>(tagged.settings().keySet());
+        keys.addAll(rehearsed.settings().keySet());
+        for (String key : keys) {
+            String inRelease = tagged.settings().get(key);
+            String inRehearsal = rehearsed.settings().get(key);
+            if (inRelease == null || !inRelease.equals(inRehearsal)) {
+                violations.add("the step of the gate declares " + key + " '" + inRelease + "' in " + RELEASE + " and '"
+                        + inRehearsal + "' in " + REHEARSAL);
+            }
+        }
+        if (!tagged.arguments().equals(rehearsed.arguments())) {
+            violations.add("the gate is run as " + tagged.arguments() + " by " + RELEASE + " and as "
+                    + rehearsed.arguments() + " by " + REHEARSAL);
+        }
+        return violations;
+    }
+
+    private static Invocation invocation(String file, String workflow, String job, List<String> violations) {
+        List<String> steps = gateSteps(WorkflowText.jobs(executableText(workflow)).getOrDefault(job, ""));
+        if (steps.size() != 1) {
+            violations.add(steps.size() + " steps of the job " + job + " of " + file + " run " + GATE + " instead of one");
+            return null;
+        }
+        Map<String, String> settings = settings(steps.get(0));
+        String run = settings.remove("run").replaceAll("`\\s*\n\\s*", " ");
+        settings.remove("name");
+        settings.remove("if");
+        if (!settings.containsKey("shell")) {
+            violations.add("the step of the gate in " + file + " must name its shell");
+        }
+        List<String> lines = run.lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
+        int index = 0;
+        while (!lines.get(index).contains(GATE)) {
+            index++;
+        }
+        if (index + 1 == lines.size() || !lines.get(index + 1).startsWith("if ($LASTEXITCODE -ne 0) { throw ")) {
+            violations.add("the step of the gate in " + file + " must throw on the exit code of the gate, on the next line");
+        }
+        List<String> arguments = new ArrayList<>(List.of(lines.get(index).split("\\s+")));
+        int version = arguments.indexOf("-Version") + 1;
+        if (version == 0 || version == arguments.size() || !arguments.get(version).startsWith("$")) {
+            violations.add(file + " states its version as '" + (version == 0 || version == arguments.size() ? ""
+                    : arguments.get(version)) + "': it must come from the tag or from the POM, through a variable");
+        } else {
+            arguments.set(version, "<version>");
+        }
+        return new Invocation(settings, arguments);
+    }
+
+    /** What could keep the gate from running in the rehearsal, or its refusal from failing it. */
+    private static List<String> laneViolations(String workflow) {
+        String text = executableText(workflow);
+        String triggers = text.substring(0, Math.max(0, text.indexOf("\njobs:")));
+        String job = WorkflowText.jobs(text).getOrDefault(REHEARSAL_JOB, "");
+        List<String> violations = new ArrayList<>();
+        for (String trigger : List.of("schedule", "workflow_dispatch")) {
+            if (!triggers.contains("\n  " + trigger + ":")) {
+                violations.add("the rehearsal must run every night and on demand: no " + trigger + " trigger");
+            }
+        }
+        if (!job.contains("\n        os: [ubuntu-latest, windows-latest]\n")) {
+            violations.add("the rehearsal must run on windows-latest, the runner of the release");
+        }
+        if (Pattern.compile("(?m)^ {4}if:").matcher(job).find()) {
+            violations.add("a job condition can switch the rehearsal off");
+        }
+        if (job.contains("continue-on-error")) {
+            violations.add("continue-on-error would hide the refusal of the gate");
+        }
+        if (job.contains("secrets.")) {
+            violations.add("a rehearsal holds no secrets");
+        }
+        List<String> steps = List.of(job.split("\n      - "));
+        List<String> gates = gateSteps(job);
+        if (gates.size() != 1) {
+            violations.add(gates.size() + " steps of the job " + REHEARSAL_JOB + " run " + GATE + " instead of one");
+            return violations;
+        }
+        String gate = gates.get(0);
+        if (!"runner.os == 'Windows'".equals(settings(gate).get("if"))) {
+            violations.add("the gate must be conditioned on runner.os == 'Windows' and on nothing else");
+        }
+        if (!gate.contains("$version = python scripts/check-release-rehearsal-assets.py version pom.xml\n")) {
+            violations.add("the rehearsal must read the version from the POM");
+        }
+        int position = steps.indexOf(gate);
+        if (steps.subList(0, position).stream().anyMatch(step -> step.contains("validate-m20.ps1 "))) {
+            violations.add("the gate must run before the release build, whose failure would skip it");
+        }
+        if (steps.subList(0, position).stream().noneMatch(step -> step.contains("uses: actions/checkout@")
+                && step.contains("\n          fetch-depth: 0"))) {
+            violations.add("the checkout before the gate must declare fetch-depth: 0, or origin/main is missing");
+        }
+        if (steps.stream().noneMatch(step -> step.contains("uses: actions/upload-artifact@")
+                && "always()".equals(settings(step).get("if"))
+                && step.contains("\n            validation-output/m28/validation-summary.txt"))) {
+            violations.add("the rehearsal must upload its record, validation-output/m28/validation-summary.txt, "
+                    + "on failure too");
+        }
+        return violations;
+    }
+
+    private static boolean mustNameItsRehearsal(Matcher record) {
+        for (int part = 0; part < 3; part++) {
+            int difference = Integer.parseInt(record.group(part + 1)) - LAST_RELEASE_WITHOUT_THE_LINES.get(part);
+            if (difference != 0) {
+                return difference > 0;
+            }
+        }
+        return false;
+    }
+
+    private static List<String> missingRehearsalLines(String record) {
+        return REHEARSAL_LINES.entrySet().stream().filter(line -> !line.getValue().matcher(record).find())
+                .map(Map.Entry::getKey).toList();
+    }
+
+    private static List<String> gateSteps(String job) {
+        return Stream.of(job.split("\n      - ")).filter(step -> settings(step).getOrDefault("run", "").contains(GATE))
+                .toList();
+    }
+
+    /** The keys of a step, each with its value; the first key follows the dash, the others are indented by eight. */
+    private static Map<String, String> settings(String step) {
+        Map<String, String> settings = new LinkedHashMap<>();
+        Pattern key = Pattern.compile("(?: {8})?([a-z][a-z-]*):(.*)");
+        String current = null;
+        for (String line : step.lines().toList()) {
+            Matcher matcher = key.matcher(line);
+            if (matcher.matches()) {
+                current = matcher.group(1);
+                settings.put(current, matcher.group(2).strip());
+            } else if (current != null && !line.isBlank()) {
+                settings.merge(current, line.strip(), (value, next) -> value + "\n" + next);
+            }
+        }
+        return settings;
+    }
+
+    private static String inGateStep(String workflow, String text, String replacement) {
+        String gate = step(workflow, GATE_COMMAND);
+        return workflow.replace(gate, gate.replace(text, replacement));
+    }
+
+    private static String step(String text, String command) {
+        List<String> steps = Stream.of(text.split("(?=\n      - )")).filter(step -> step.contains(command)).toList();
+        assertEquals(1, steps.size(), () -> "one step must contain " + command);
+        return steps.get(0);
+    }
+
+    private static void assertRefused(String named, String text, String planted, List<String> violations) {
+        assertFalse(planted.equals(text), () -> "the violation was not planted: " + named);
+        assertTrue(violations.stream().anyMatch(violation -> violation.contains(named)),
+                () -> "the workflow must be refused for '" + named + "', and gave " + violations);
+    }
+
+    private static String executableText(String workflow) {
+        return workflow.lines().filter(line -> !line.stripLeading().startsWith("#"))
+                .map(line -> line.replaceFirst("\\s+#.*$", "")).collect(Collectors.joining("\n", "", "\n"));
+    }
+
+    private static String read(String relative) throws IOException {
+        return Files.readString(RepositoryRoot.locate().resolve(relative)).replace("\r\n", "\n");
+    }
+}

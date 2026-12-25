@@ -91,6 +91,12 @@ python scripts/classify-pull-request-lane.py --event=pull_request --base="$(git 
 
 `DocumentationOnlyLaneContractTest` refuse dans la liste un chemin de source, de script, de configuration, de workflow ou de contrat public, et une page que lit le gate M28 ([page](specifications/documentation-only-change-lane.md)).
 
+## Répétition de la release
+
+La lane `Release rehearsal` de `nightly.yml` exécute chaque nuit, et à la demande, ce que le workflow de release exécute avant de publier : sur Windows, le gate d'installeur du tag (`scripts/validate-m28.ps1 -Version <version> -BaseRef origin/main`), puis sur les deux plateformes le build de release (`scripts/validate-m20.*`). Un tag de release ne se crée que sur un commit dont la répétition est verte ([procédure](../project/validation/RELEASE_QUALIFICATION.md)).
+
+Modifier l'invocation du gate dans `release.yml` ou dans `nightly.yml` se fait dans les deux fichiers : `ReleaseGateRehearsalContractTest` refuse un écart d'argument ou d'interpréteur ([page](specifications/release-gate-rehearsal.md)).
+
 ## Couverture différentielle des pull requests
 
 Sur les PR, Linux exécute `scripts/check-diff-coverage.py` sur les lignes Java de production ajoutées ou modifiées. Le gate exige simultanément :

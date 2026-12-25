@@ -62,6 +62,10 @@ class GateReachabilityArchitectureTest {
     private static final Map<String, String> RELEASE_REHEARSAL_VALIDATORS =
             Map.of("validate-m20.sh", "Linux", "validate-m20.ps1", "Windows");
 
+    /** The installer gate the rehearsal runs as the release workflow does, and the validators it chains. */
+    private static final List<String> REHEARSED_INSTALLER_GATE =
+            List.of("validate-m28.ps1", "validate-r2.ps1", "validate-m27.ps1");
+
     /** The nightly job that hands each {@code .ps1} validator no other workflow launches to the dispatcher. */
     private static final String WINDOWS_VALIDATORS_JOB = "windows-validators";
     private static final Pattern WINDOWS_VALIDATOR_TARGETS = Pattern.compile("(?m)^\\s+target:\\s*\\[([^\\]]+)\\]");
@@ -338,7 +342,8 @@ class GateReachabilityArchitectureTest {
         rehearsal.put("nightly.yml, before its jobs", nightly.substring(0, jobs));
         rehearsal.put("nightly.yml job " + REHEARSAL_JOB, jobText(nightly, REHEARSAL_JOB));
         rehearsal.put("nightly.yml job " + REHEARSAL_ASSETS_JOB, jobText(nightly, REHEARSAL_ASSETS_JOB));
-        for (String variant : RELEASE_REHEARSAL_VALIDATORS.keySet()) {
+        for (String variant : Stream.concat(RELEASE_REHEARSAL_VALIDATORS.keySet().stream(),
+                REHEARSED_INSTALLER_GATE.stream()).toList()) {
             rehearsal.put(variant, executableText(root.resolve("scripts").resolve(variant)));
         }
         rehearsal.put("check-release-rehearsal-assets.py",

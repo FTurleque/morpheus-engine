@@ -193,14 +193,22 @@ jobs:
 
   release-rehearsal:
     # The release workflow runs on a pushed tag and on nothing else, so its build half -- distribution/build-release,
-    # the Linux packaging no other workflow reaches, the checksums, the release manifests -- used to be exercised only
-    # on the day of a release. The M20 validator already rehearses it on a tag that never leaves the checkout; this
+    # the Linux packaging no other workflow reaches, the checksums, the release manifests -- would be exercised only
+    # on the day of a release. The M20 validator rehearses it on a tag that never leaves the checkout; this
     # lane is what runs it. A rehearsal publishes nothing and proves nothing about a release: it does not check that a
     # tag is reachable from main, does not attest, does not publish and does not read a published release back. Those
     # stay proven only by a real tag (docs/project/validation/RELEASE_QUALIFICATION.md).
+    #
+    # The Windows leg first runs the installer gate the release workflow runs before it builds, by the same interpreter
+    # and with the same arguments: a tag is immutable, so a refusal it could have met here costs a version number. A
+    # release tag is created only on a commit whose dispatched rehearsal is green.
     name: Release rehearsal (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    # Measured on the runs of 23 to 25/12/2026, Windows leg: this job without the gate 22.8-31.0 minutes (8 runs), the
+    # gate 21.3-29.4 minutes (9 runs of ci.yml). About ten minutes are added for the interrupted-upgrade scenarios of
+    # verify-windows-transactional-upgrade.ps1, not measured on a runner yet: some 70 minutes at worst. Twice that,
+    # rounded up to the ten.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -220,6 +228,18 @@ jobs:
           java-version: '21'
           cache: maven
           check-latest: false
+
+      # Held equal to the gate of release.yml by ReleaseGateRehearsalContractTest: the command, its arguments and its
+      # interpreter. Only the origin of the version differs, the tag there and the POM here. It runs before the release
+      # build, as it does on a tag, on a machine nothing was installed on and so that no earlier step can skip it.
+      - name: Run the full M28 gate as the release workflow runs it, with the version the POM declares
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $version = python scripts/check-release-rehearsal-assets.py version pom.xml
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read the product version from pom.xml' }
+          & ./scripts/validate-m28.ps1 -Version $version -BaseRef origin/main
+          if ($LASTEXITCODE -ne 0) { throw "Full M28 gate failed with exit code $LASTEXITCODE" }
 
       - name: Rehearse the Linux release build with the version the POM declares
         if: runner.os == 'Linux'
@@ -262,6 +282,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
           path: |
+            validation-output/m28/validation-summary.txt
+            validation-output/r2/validation-summary.txt
+            validation-output/m27/validation-summary.txt
             validation-output/m20/validation-summary.txt
             validation-output/m20/failure-summary.txt
             validation-output/m20/logs/**
