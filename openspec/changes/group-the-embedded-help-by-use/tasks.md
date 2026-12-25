@@ -15,8 +15,8 @@
 
 - [x] 3.1 Lancer `openspec validate group-the-embedded-help-by-use --strict` — vérification : aucun avertissement
 - [x] 3.2 Compléter la matrice de traçabilité — vérification : chaque exigence a sa preuve
-- [ ] 3.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
-- [ ] 3.4 Lancer `archgate check` — vérification : verdict consigné
+- [ ] 3.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes ; ouverte : la suite complète est lancée une fois pour le sprint
+- [x] 3.4 Lancer `archgate check` — vérification : verdict consigné ; relevé : arbre extrait en LF, `639a9c26f`, 2026-12-26, 40 règles sur 40, 0 avertissement
 
 ## Workflow follow-up
 
