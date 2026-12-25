@@ -13,8 +13,8 @@
   - Preuve : `RequirementPagePortTest` et `RequirementQueryServiceTest`, quatre échecs avant 2.2.
 - [x] 2.2 Replier les diacritiques dans `RequirementPageCriteria#normalize` — vérification : 2.1 passe ; le scénario existant « An accented upper-case term » reste vert sur les deux stores
   - Preuve : `RequirementPageCriteria#normalize` et `DiacriticFolding`, comparé à sa définition sur tous les points de code.
-- [ ] 2.3 Lister les appelants de `normalize` par une recherche et vérifier qu'aucun n'en attend l'ancien résultat — vérification : liste écrite dans la PR
-  - Liste à reprendre dans la PR : constructeur de `RequirementSearchQuery`, constructeur et `corpus` de `RequirementPageCriteria`,
+- [x] 2.3 Lister les appelants de `normalize` par une recherche et vérifier qu'aucun n'en attend l'ancien résultat — vérification : liste écrite ci-dessous et reprise dans la PR
+  - Preuve : recherche du 25 décembre 2026 : constructeur de `RequirementSearchQuery`, constructeur et `corpus` de `RequirementPageCriteria`,
     `RequirementPagePersistenceParityTest`. Aucun n'attend l'ancien résultat.
 
 ## 3. Scénarios dans le corpus
