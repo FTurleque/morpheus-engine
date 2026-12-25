@@ -670,17 +670,22 @@ try {
     New-PayloadZip -StagingSource $NewSource26 -ZipPath $NewZip26
     $InstallRoot26 = Join-Path $Root 'install26'
 
-    function Invoke-SweptEngine([int] $FailAt, [int] $KillAt) {
-        Remove-Item -LiteralPath $InstallRoot26 -Recurse -Force -ErrorAction SilentlyContinue
-        Copy-Item -LiteralPath $Template26 -Destination $InstallRoot26 -Recurse
-        $env:MORPHEUS_SWEEP_TRACE = Join-Path $Root 'sweep.trace'
+    # Each run has its own directory and its own trace, so that several can go on at once.
+    function Start-SweptEngine([int] $FailAt, [int] $KillAt, [string] $InstallRoot) {
+        Remove-Item -LiteralPath $InstallRoot -Recurse -Force -ErrorAction SilentlyContinue
+        Copy-Item -LiteralPath $Template26 -Destination $InstallRoot -Recurse
+        $env:MORPHEUS_SWEEP_TRACE = "$InstallRoot.trace"
         $env:MORPHEUS_SWEEP_FAIL_AT = $FailAt
         $env:MORPHEUS_SWEEP_KILL_AT = $KillAt
         Remove-Item -LiteralPath $env:MORPHEUS_SWEEP_TRACE -Force -ErrorAction SilentlyContinue
-        $Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$SweptEngine`" -InstallRoot `"$InstallRoot26`" -PayloadZip `"$NewZip26`" -Version 2.0.0"
+        $Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$SweptEngine`" -InstallRoot `"$InstallRoot`" -PayloadZip `"$NewZip26`" -Version 2.0.0"
         if ($FailAt -ne 0) { $Arguments += ' -ReleaseWaitSeconds 0' }
-        Start-Process -FilePath $PowerShellExe -ArgumentList $Arguments -Wait -WindowStyle Hidden
-        return @(Get-Content -LiteralPath $env:MORPHEUS_SWEEP_TRACE)
+        return Start-Process -FilePath $PowerShellExe -ArgumentList $Arguments -PassThru -WindowStyle Hidden
+    }
+
+    function Invoke-SweptEngine([int] $FailAt) {
+        (Start-SweptEngine -FailAt $FailAt -KillAt 0 -InstallRoot $InstallRoot26).WaitForExit()
+        return @(Get-Content -LiteralPath "$InstallRoot26.trace")
     }
 
     # Every file with its content and every directory; the date and the version of a journal or
@@ -714,7 +719,7 @@ try {
     $RecoveryPoints = 0
     $KilledStates = 0
     try {
-        $Forward26 = @(Invoke-SweptEngine -FailAt 0 -KillAt 0)
+        $Forward26 = @(Invoke-SweptEngine -FailAt 0)
         Assert-True (Test-WholeVersion -InstallRoot $InstallRoot26 -Version 'new' -Files $NewFiles26 -OnlyInTheOther 'old-only.txt') 'The swept engine does not install.'
         $LastActivation = 1 + [array]::IndexOf($Forward26, (Join-Path $InstallRoot26 '.install-staging\morpheus.exe'))
         $FirstSetAside = 1 + [array]::IndexOf($Forward26, (Join-Path $InstallRoot26 'morpheus.exe'))
@@ -726,24 +731,30 @@ try {
             Remove-Item -LiteralPath $Snapshots26 -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path $Snapshots26 | Out-Null
             $env:MORPHEUS_SWEEP_STATES = $Snapshots26
-            $Trace26 = @(Invoke-SweptEngine -FailAt $FailAt -KillAt 0)
+            $Trace26 = @(Invoke-SweptEngine -FailAt $FailAt)
             Remove-Item -LiteralPath Env:MORPHEUS_SWEEP_STATES
             # The operation that is refused is counted and leaves no trace; the ones before it are the forward sweep's.
             $FirstPoint = if ($FailAt -eq 0) { 1 } else { $FailAt + 1 }
             $LastPoint = if ($FailAt -eq 0) { $Trace26.Count } else { $Trace26.Count + 1 }
             Assert-True ($LastPoint -ge $FirstPoint) 'A refused upgrade restored nothing.'
+            $Runs = @{}
             for ($KillAt = $FirstPoint; $KillAt -le $LastPoint; $KillAt++) {
+                # Four engines at a time: starting Windows PowerShell is most of the cost of a kill.
+                for ($Next = $KillAt; $Next -le $LastPoint -and $Next -lt $KillAt + 4; $Next++) {
+                    if (-not $Runs.ContainsKey($Next)) { $Runs[$Next] = Start-SweptEngine -FailAt $FailAt -KillAt $Next -InstallRoot (Join-Path $Root "killed26-$Next") }
+                }
+                $Runs[$KillAt].WaitForExit()
+                $Killed26 = Join-Path $Root "killed26-$KillAt"
                 $KillPoints++
                 $Label26 = "failure at $FailAt, killed after $KillAt"
-                [void](Invoke-SweptEngine -FailAt $FailAt -KillAt $KillAt)
-                Assert-True ((Get-Fingerprint -Directory $InstallRoot26) -ceq (Get-Fingerprint -Directory (Join-Path $Snapshots26 $KillAt))) "A kill leaves other files than the copy taken at the same point ($Label26)."
-                Add-State -Directory $InstallRoot26 -Strict $true -Interrupts $true -Label "$Label26, journal kept"
-                $JournalPath26 = Join-Path $InstallRoot26 '.install-journal.json'
+                Assert-True ((Get-Fingerprint -Directory $Killed26) -ceq (Get-Fingerprint -Directory (Join-Path $Snapshots26 $KillAt))) "A kill leaves other files than the copy taken at the same point ($Label26)."
+                Add-State -Directory $Killed26 -Strict $true -Interrupts $true -Label "$Label26, journal kept"
+                $JournalPath26 = Join-Path $Killed26 '.install-journal.json'
                 if (-not (Test-Path -LiteralPath $JournalPath26)) { continue }
-                Set-Journal -InstallRoot $InstallRoot26 -Json '{"phase":"acti'
-                Add-State -Directory $InstallRoot26 -Strict $false -Interrupts $false -Label "$Label26, journal damaged"
+                Set-Journal -InstallRoot $Killed26 -Json '{"phase":"acti'
+                Add-State -Directory $Killed26 -Strict $false -Interrupts $false -Label "$Label26, journal damaged"
                 Remove-Item -LiteralPath $JournalPath26 -Force
-                Add-State -Directory $InstallRoot26 -Strict $false -Interrupts $false -Label "$Label26, journal lost"
+                Add-State -Directory $Killed26 -Strict $false -Interrupts $false -Label "$Label26, journal lost"
             }
         }
         while ($StateQueue.Count -ne 0) {
