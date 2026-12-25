@@ -4,8 +4,9 @@
 > plugins (l'outil mort est retiré, AUD-ARC-27) ; `COMPOSITION_ROOTS` ne compte plus que 4 racines, `MorpheusProjectSyncApiService`
 > en est sorti avec la publication par le provider d'inscription (AUD-ARC-25) ; la vue en blocs arc42 égale les arêtes compile des
 > POM (AUD-ARC-24) ; le cycle `adapter` ↔ `runtime` de `store-sqlite` est borné par une liste de 13 arêtes (AUD-ARC-28).
-> Voir [`reverification-2026-12-19.md`](reverification-2026-12-19.md). Inchangé au 23 décembre (`b2f32d14`) : les PR #694 à #704
-> ne changent aucune dépendance entre modules ; les ADR qui décrivent ce découpage sont désormais tous acceptés.
+> Voir [`reverification-2026-12-19.md`](reverification-2026-12-19.md). Inchangé au 24 décembre (`3d805c9f`) : les PR #694 à #715
+> ne changent aucune dépendance entre modules ; les ADR qui décrivent ce découpage sont tous acceptés, et
+> `AdrSourceCitationTest` garde leurs citations justes.
 
 Découpage **réellement observé** à `a04f32bd`, reconstruit à la main depuis les `<dependency>` de scope compile des POM
 et les `import` en tête de fichier — pas celui qu'annonce la documentation. Comptes produits par script (classes et lignes

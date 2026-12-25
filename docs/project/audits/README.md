@@ -11,7 +11,8 @@ consulter [`../governance/ROADMAP.md`](../governance/ROADMAP.md) et
   (`findings.md`, `findings.json`), architecture observée, plan d'action et découpage en dix sprints ; revérifié le
   19 décembre 2026 sur `be16d585` ([`reverification-2026-12-19.md`](2026-11-17/reverification-2026-12-19.md)) et le
   22 décembre 2026 sur `a8b7530b` ([`reverification-2026-12-22.md`](2026-11-17/reverification-2026-12-22.md)), puis le
-  23 décembre 2026 sur `b2f32d14` ([`reverification-2026-12-23.md`](2026-11-17/reverification-2026-12-23.md)) ;
+  23 décembre 2026 sur `b2f32d14` ([`reverification-2026-12-23.md`](2026-11-17/reverification-2026-12-23.md)), et le
+  24 décembre 2026 sur `3d805c9f`, campagne soldée ([`reverification-2026-12-24.md`](2026-11-17/reverification-2026-12-24.md)) ;
 - [`AUDIT_SPECIFICATIONS_OPENSPEC_2026-11-03.md`](AUDIT_SPECIFICATIONS_OPENSPEC_2026-11-03.md) — inventaire des
   specs et changements OpenSpec à la mise en place du schéma `detailed-uml`, `836fffa5`, 3 novembre 2026 : mesures,
   incohérences, plan de lots, revue sémantique des lots « frontière HTTP » et « surfaces publiques » ;

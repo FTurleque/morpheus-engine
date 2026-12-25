@@ -1,12 +1,11 @@
 # Audit MORPHEUS du 17 novembre 2026 — synthèse exécutive
 
-> **État au 23 décembre 2026** (`b2f32d14`, build vert, 5 974 tests). Les dix sprints sont livrés et **soldés** : les trois partiels
-> du 19 décembre se ferment avec l'acceptation des six ADR (22/12) et la correction d'AUD-SEC-26 (PR #703). Des six constats
-> nés des revérifications, trois sont fermés, dont la seule Élevée ; **trois Faibles restent** (AUD-QUA-41, AUD-ARC-34,
-> AUD-DEP-43). Bilan : 57 des 60 constats actionnables fermés, dont 28 avec une réserve écrite. Notes sur les constats non
-> fermés : Architecture 99, Qualité 99, Sécurité 99, Tests 98, Performance 100, Dépendances 99. Ces notes ne comptent pas les
-> réserves. Détail des passes : [`reverification-2026-12-19.md`](reverification-2026-12-19.md),
-> [`reverification-2026-12-22.md`](reverification-2026-12-22.md), [`reverification-2026-12-23.md`](reverification-2026-12-23.md).
+> **État au 24 décembre 2026** (`3d805c9f`, build vert, 6 002 tests). **Les onze sprints sont soldés** : les 60 constats
+> actionnables sont fermés, 39 sans réserve et 21 avec une réserve écrite. Les notes passent à 100 sur les six axes, parce que
+> le barème ne compte que les constats non fermés : elles ne disent rien des 21 réserves, qui sont la seule matière restante
+> de cette campagne. Détail des passes : [`reverification-2026-12-19.md`](reverification-2026-12-19.md),
+> [`reverification-2026-12-22.md`](reverification-2026-12-22.md), [`reverification-2026-12-23.md`](reverification-2026-12-23.md),
+> [`reverification-2026-12-24.md`](reverification-2026-12-24.md).
 > Le texte ci-dessous est celui du 17 novembre.
 
 **Dépôt** `FTurleque/morpheus-engine` · **révision** `a04f32bd` (`origin/main`, 17 novembre 2026, 21 h 40) · **version produit** 1.2.2 ·

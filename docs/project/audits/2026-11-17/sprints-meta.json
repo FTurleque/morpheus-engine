@@ -287,11 +287,7 @@
    "Faible": 3,
    "Info": 0
   },
-  "etat": "reliquat",
-  "restants": [
-   "AUD-QUA-41",
-   "AUD-ARC-34",
-   "AUD-DEP-43"
-  ]
+  "etat": "soldé",
+  "restants": []
  }
 ]
