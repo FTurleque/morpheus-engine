@@ -9,7 +9,7 @@
 
 - [ ] 2.1 Écrire le test de contrat qui compare l'invocation du gate dans `release.yml` et dans la répétition, avec l'assertion positive que chacune est trouvée — exigence : `release-gate-rehearsal` › L'invocation du gate ne diverge pas entre la répétition et la release ; vérification : test à écrire dans `morpheus-architecture-tests` (même nature que `ReleaseQualificationContractTest`), rouge avant 2.2 ; violation plantée vue en échec puis retirée
 - [ ] 2.2 Ajouter l'étape du gate au job `release-rehearsal` de `nightly.yml`, relevé téléversé ; corriger le commentaire de `release.yml` — exigence : `release-gate-rehearsal` › La répétition de release exécute le gate d'installeur du tag ; vérification : 2.1 passe ; gates de `workflow-job-time-limit` et de `gate-reachability` verts
-- [ ] 2.3 Exécuter sur ce poste la commande de l'étape ajoutée, telle que le workflow l'écrit, sur le commit du changement — vérification : relevé vert lu dans `validation-output/`
+- [ ] 2.3 Exécuter sur ce poste, sous Windows PowerShell 5.1, la commande de l'étape ajoutée avec `-SkipInstaller` en plus, sur le commit du changement : `verify-windows-setup-lifecycle.ps1` refuse un poste où MORPHEUS est installé. Est prouvé ici : lecture de la version, `-BaseRef origin/main`, réacteur, moteur de mise à jour, portable. Ne l'est pas : construction et exercice des deux installeurs, constatés après la fusion par la répétition — vérification : relevé vert lu dans `validation-output/m28/`, avec `installer=False`
 - [ ] 2.4 Écrire l'ordre « répétition puis tag » dans `RELEASE_QUALIFICATION.md`, créer la page durable et y reporter les deux vues, mettre à jour `BUILD_AND_TEST.md` — exigence : `release-gate-rehearsal` › Un tag de release suit une répétition verte du même commit ; vérification : `RepositoryDocumentationCoherenceTest` vert
 
 ## 3. Vérification d'ensemble
@@ -23,5 +23,6 @@
 
 ## Workflow follow-up
 
+- Après la fusion : lancer la répétition par `workflow_dispatch`, constater le gate complet (`installer=True`, `smokeSetupMcpSelected=True`) et la durée du job, puis remplacer l'estimation écrite au-dessus des deux limites.
 - Archiver le changement après la revue, sur demande explicite.
 - Après l'archivage, relire la spec principale consolidée et la page durable.
