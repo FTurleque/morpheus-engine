@@ -8,7 +8,7 @@
 
 - [ ] 2.1 Écrire les tests du rang dans `RequirementPageCriteria` et le test de contrat de store (titre avant énoncé, termes répartis, égalité de rang, sans terme) — exigence : `requirement-page-reads` › Une recherche avec termes ordonne ses résultats par rang de pertinence ; vérification : tests à écrire, exécutés sur `store-memory` et `store-sqlite`, rouges avant 2.2
 - [ ] 2.2 Définir le rang, ajouter la valeur d'ordre, la demander dans `RequirementQueryService`, l'appliquer dans les deux stores — vérification : 2.1 passe ; le scénario existant « The pages of a read partition its matches » reste vert
-- [ ] 2.3 Rejouer les budgets M19 — vérification : mesures consignées à côté de 1.1 ; en cas de dépassement, s'arrêter et porter la question au mainteneur
+- [ ] 2.3 Rejouer les budgets M19 — vérification : mesures consignées à côté de 1.1, dans les budgets ; sinon réduire le coût, sans relever un budget
 - [ ] 2.4 Ajuster les descriptions (outil MCP, OpenAPI, `docs/user/CLI.md`, `QUERY_PLATFORM.md`), écrire la note de version, reporter les deux vues dans la page durable — vérification : gates de convergence et `RepositoryDocumentationCoherenceTest` verts
 
 ## 3. Vérification d'ensemble
@@ -18,7 +18,7 @@
 - [ ] 3.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
 - [ ] 3.4 Lancer `archgate check` — vérification : verdict consigné
 - [ ] 3.5 Lancer `scripts/validate.cmd m19` (Windows) — vérification : relevé lu
-- [ ] 3.6 Lancer `bash scripts/validate-m19.sh` (Linux) — vérification : relevé lu
+- [ ] 3.6 Lancer `bash scripts/validate-m19.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
 
 ## Workflow follow-up
 

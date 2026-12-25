@@ -70,11 +70,9 @@ Utilisateur de la CLI, client MCP, client HTTP local et distant de rôle READ.
   (DATA-0184) : décision du mainteneur, hors de ce changement.
 - Contrats : aucune ligne de manifeste ni d'OpenAPI ne change ; la description de `find_requirements` est à ajuster.
 - Résultats : une recherche rend un sur-ensemble de ce qu'elle rendait.
-- ADR : non concerné tant qu'aucun format persisté ne change.
+- ADR : ADR-0192 remplace ARCH-0137, dont le corpus se limitait à la clé, au titre et à l'énoncé. Aucun format persisté ne
+  change.
 
 ## Questions ouvertes
 
-- **Coût** (mainteneur, après mesure) : la lecture des scénarios à chaque recherche tient-elle le budget M19 de la page
-  profonde ? Sinon : matérialiser le corpus à la publication (migration) ou renoncer aux scénarios.
-- **Champ d'application** (mainteneur) : le repli des diacritiques doit-il valoir aussi pour le filtre `contains` du DSL
-  de requête (`QUERY_PLATFORM.md`) ? Non traité ici.
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.

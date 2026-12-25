@@ -134,7 +134,7 @@ flowchart TD
 - **Alternatives écartées** : score par fréquence (non explicable à l'utilisateur, sensible à la longueur du texte) ; FTS5
   et son classement (index à maintenir, parité `store-memory` à réécrire).
 - **Compromis** : classement grossier.
-- **ADR** : non concerné.
+- **ADR** : ADR-0192, point 11.
 
 ### D2 : le rang est défini une fois, dans l'application
 - **Nature** : [DÉCISION]
@@ -142,7 +142,7 @@ flowchart TD
 - **Choix** : `RequirementPageCriteria`, appelé par la fonction SQL et par le store mémoire.
 - **Alternatives écartées** : expression SQL `CASE` (seconde définition, à garder en phase avec la normalisation Java).
 - **Compromis** : un appel de fonction Java par ligne candidate, comme aujourd'hui.
-- **ADR** : non concerné.
+- **ADR** : ADR-0192, point 11.
 
 ### D3 : l'ordre par défaut d'une recherche change
 - **Nature** : [DÉCISION]
@@ -151,7 +151,7 @@ flowchart TD
 - **Alternatives écartées** : paramètre `order` sur trois surfaces (manifeste et OpenAPI à faire bouger pour un réglage
   dont l'ancien choix n'a pas d'usage connu).
 - **Compromis** : rupture d'ordre, notée.
-- **ADR** : non concerné.
+- **ADR** : ADR-0192, point 11.
 
 ## Écarts constatés
 
@@ -174,4 +174,7 @@ notes de version.
 
 ## Questions ouvertes
 
-Aucune au-delà de celle de la proposition.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Coût : tenir les budgets M19 de la recherche est une condition de livraison ; un dépassement se corrige dans la lecture,
+  jamais en relevant le budget.

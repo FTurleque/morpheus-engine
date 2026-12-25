@@ -2,7 +2,7 @@
 
 ## 1. Relevés préalables
 
-- [ ] 1.1 Relever dans les migrations la colonne de `requirement_versions` que référence `snapshot_scenarios.requirement_id` et l'existence d'un index sur `(snapshot_id, requirement_id)` — vérification : fait écrit dans `design.md`, rubrique Persistance ; si l'index manque, le signaler au mainteneur avant le groupe 3
+- [ ] 1.1 Vérifier qu'ADR-0192 est accepté et que la rubrique Persistance de `design.md` dit encore vrai (clé de `snapshot_scenarios`, absence d'index) — vérification : migrations relues, `AdrIndexCoherenceTest` vert
 - [ ] 1.2 Rejouer le budget M19 de la page profonde et consigner la mesure de départ — exigence : `requirement-page-reads` › The cost of a deep page SHALL be held by a performance budget that runs ; vérification : `scripts/validate.cmd m19`, relevé daté
 
 ## 2. Repli des diacritiques
@@ -17,7 +17,7 @@
 - [ ] 3.2 Élargir `RequirementPageCriteria#corpus` et `#matches` aux textes de scénarios, puis `morpheus-store-memory` — vérification : 3.1 passe sur le store mémoire
 - [ ] 3.3 Élargir la fonction SQL et la lecture de `SqliteVersionedRequirementStore` — vérification : 3.1 passe sur SQLite ; les gates de `sqlite-read-shaping` et `sqlite-index-coverage` restent verts
 - [ ] 3.4 Étendre le test du scénario « A percent sign is a percent sign » à un `%` présent dans un seul scénario — exigence : `requirement-page-reads` › Moving the page SHALL NOT change what a paged read returns ; vérification : test nommé vert
-- [ ] 3.5 Rejouer le budget M19 sur la fixture enrichie de scénarios — vérification : mesure consignée à côté de 1.2 ; en cas de dépassement, s'arrêter et porter la question au mainteneur
+- [ ] 3.5 Rejouer le budget M19 sur la fixture enrichie de scénarios — vérification : mesure consignée à côté de 1.2, dans le budget ; sinon réduire le coût de lecture, sans relever le budget
 - [ ] 3.6 Ajuster la description de `find_requirements`, celle du paramètre `query` dans OpenAPI, `docs/user/CLI.md` et `docs/developer/QUERY_PLATFORM.md` — vérification : gates de convergence verts sans changement de schéma
 - [ ] 3.7 Reporter les quatre vues dessinées dans `docs/developer/specifications/requirement-page-reads.md` — vérification : diagrammes rendus, `RepositoryDocumentationCoherenceTest` vert
 
@@ -28,7 +28,7 @@
 - [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests
 - [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné
 - [ ] 4.5 Lancer `scripts/validate.cmd m19` (Windows) — vérification : relevé lu
-- [ ] 4.6 Lancer `bash scripts/validate-m19.sh` (Linux) — vérification : relevé lu
+- [ ] 4.6 Lancer `bash scripts/validate-m19.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
 - [ ] 4.7 Rejouer sur le dépôt MORPHEUS `requirements find --query loopback` et `--query specification` — vérification : résultats non vides, consignés
 
 ## Workflow follow-up
