@@ -26,7 +26,7 @@
 
 - [x] 4.1 Lancer `openspec validate answer-help-for-one-command-and-resolve-the-project-from-the-directory --strict` — vérification : aucun avertissement
 - [x] 4.2 Compléter les matrices de traçabilité des deux pages durables — vérification : chaque exigence a sa preuve
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests
+- [x] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests ; relevé : `7f910707e`, arbre propre, 2026-12-26, `BUILD SUCCESS`, 4160 exécutions déclarées et 1885 générées, aucun échec
 - [x] 4.4 Lancer `archgate check` — vérification : verdict consigné
 - [x] 4.5 Rejouer sur Windows, avec le jar construit et une base jetable, depuis un sous-répertoire de ce dépôt : `morpheus sync --help`, `morpheus sync`, `morpheus requirements find --query session` — vérification : sorties et codes consignés dans la page durable
 - [x] 4.6 Rejouer la même séquence sur Linux — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; sorties et codes consignés
