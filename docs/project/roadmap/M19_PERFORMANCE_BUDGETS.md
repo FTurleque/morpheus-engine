@@ -275,6 +275,26 @@ Mesures par les validateurs, même jour, `0073e171`, verdict PASS sur les deux p
 | `requirement_query_last_page_p95_ms` | 361 | 327 | 1,000 ms |
 | `requirement_query_no_match_p95_ms` | 222 | 300 | 1,000 ms |
 
+##### Recherche d'exigences : les résultats par pertinence (25 décembre 2026)
+
+Une recherche avec termes trie ses correspondances sur leur rang, qu'aucun index ne porte (ADR-0192). Le même gate mesure
+une quatrième lecture, `requirement_query_scenario_match_last_page_p95_ms` : la dernière page d'un terme que seuls les
+scénarios portent, donc chaque texte de chaque exigence lu, puis les 10,000 correspondances triées. La fixture, le
+protocole et la borne ne changent pas.
+
+Même machine et même tas que ci-dessus, le gate lancé seul, « avant » (`feca943a`, avec la quatrième lecture) et « après »
+(`328a7ce7`) en alternance, trois exécutions chacun :
+
+| Métrique | Avant | Après | Borne |
+|---|---|---|---|
+| `requirement_query_p95_ms` | 288 ; 244 ; 218 | 208 ; 183 ; 208 | 1,000 ms |
+| `requirement_query_last_page_p95_ms` | 277 ; 244 ; 220 | 209 ; 197 ; 304 | 1,000 ms |
+| `requirement_query_scenario_match_last_page_p95_ms` | 310 ; 259 ; 203 | 227 ; 314 ; 216 | 1,000 ms |
+| `requirement_query_no_match_p95_ms` | 252 ; 219 ; 241 | 209 ; 224 ; 202 | 1,000 ms |
+
+Le tri ne porte que le rang et les clés d'ordre ; un terme trouvé dans le titre dispense de normaliser l'énoncé et les
+scénarios.
+
 ## 5. Budgets de comportement non temporels
 
 Ces contraintes sont également bloquantes :
