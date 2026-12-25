@@ -46,7 +46,7 @@ cas d'usage appelle telles quelles.
 - `composition sync`, qui lit par tous les providers et publie un état de composition (`MorpheusCompositionCli`) : même
   défaut de forme, traité à part pour ne pas mêler deux reçus.
 - L'outil MCP : changement `let-an-mcp-client-list-projects-and-synchronize-one`.
-- Le sens de `mode` et l'absence d'exécuteur incrémental : fixés par DATA-0144, inchangés.
+- Le sens de `mode` et l'absence d'exécuteur incrémental : fixés par DATA-0193, inchangés.
 - L'écart de déclenchement entre surfaces (HTTP force toujours une reconstruction complète, la CLI s'en dispense quand rien
   n'a changé) : conservé, et rendu visible comme paramètre du cas d'usage.
 
@@ -72,7 +72,7 @@ Utilisateur de la CLI ; client HTTP local ; client distant de rôle WRITE ; scri
   changement changent.
 - Tests à relire : `MorpheusCliTest` (reçus), `SyncReceiptSaysWhatRanOnEverySurfaceTest`,
   `MorpheusApiProjectSyncIntegrationTest`, transcriptions de `CliCommandTranscriptTest`.
-- ADR : DATA-0144 reste vrai (publication complète, sens de `mode`). Aucun ADR nouveau : le déplacement d'une séquence
+- ADR : DATA-0193 reste vrai (publication complète, sens de `mode`). Aucun ADR nouveau : le déplacement d'une séquence
   vers l'application applique l'hexagone, il ne le redéfinit pas.
 - Documentation : page durable `docs/developer/specifications/project-synchronization.md`, arc42 §6.1, `docs/user/CLI.md`.
 

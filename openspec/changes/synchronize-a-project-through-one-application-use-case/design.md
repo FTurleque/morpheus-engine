@@ -74,7 +74,7 @@ aucune. Le contenu du workspace reste non fiable (SEC-0157).
 ## Gestion des erreurs et reprise
 
 Toute sortie par exception après `prepare` passe par `fail`, y compris le scan incomplet. Le snapshot `ACTIVE` reste en
-place (DATA-0143, DATA-0144).
+place (DATA-0143, DATA-0193).
 
 ## Observabilité
 
@@ -203,7 +203,7 @@ La deuxième branche n'est empruntée que si le déclencheur n'est pas forcé : 
 - **Alternatives écartées** : zéros et ligne `unchanged=true` (ne rompt rien, garde un chiffre faux) ; omettre les deux
   lignes (rompt les lecteurs positionnels).
 - **Compromis** : une lecture de plus ; valeurs différentes pour un script qui comparait à zéro.
-- **ADR** : non concerné ; DATA-0144 fixe le sens de `mode`, pas ces décomptes.
+- **ADR** : non concerné ; DATA-0193 fixe le sens de `mode`, pas ces décomptes.
 
 ### D4 : règle ArchUnit, pas assertion textuelle
 - **Nature** : [DÉCISION]
