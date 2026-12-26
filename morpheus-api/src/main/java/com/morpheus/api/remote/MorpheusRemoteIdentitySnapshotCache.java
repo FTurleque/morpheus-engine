@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.LongSupplier;
 
 /**
@@ -19,6 +20,9 @@ import java.util.function.LongSupplier;
  * <p>Every request still checks the auth-file identity/metadata. A secure ACL-aware reload is performed whenever the
  * file changes and at least once per revalidation interval, so revocations written through MORPHEUS remain immediate
  * without repeating expensive ACL/principal traversal for every invalid bearer token.</p>
+ *
+ * <p>One request reloads and the others wait for it on a {@link ReentrantLock}, never on a monitor: a virtual thread
+ * that waits for a monitor keeps its carrier, and a slow disk would then leave the server no carrier to answer with.</p>
  */
 final class MorpheusRemoteIdentitySnapshotCache {
     static final Duration DEFAULT_REVALIDATION_INTERVAL = Duration.ofSeconds(1);
@@ -28,6 +32,7 @@ final class MorpheusRemoteIdentitySnapshotCache {
     private final IdentityLoader loader;
     private final LongSupplier nanoTime;
     private final AtomicReference<Snapshot> snapshot = new AtomicReference<>();
+    private final ReentrantLock reloading = new ReentrantLock();
 
     MorpheusRemoteIdentitySnapshotCache(Path authFile) {
         this(authFile, DEFAULT_REVALIDATION_INTERVAL, MorpheusRemoteIdentityFile::load, System::nanoTime);
@@ -59,7 +64,8 @@ final class MorpheusRemoteIdentitySnapshotCache {
         if (isReusable(cached, observed, now)) {
             return cached.identities();
         }
-        synchronized (this) {
+        reloading.lock();
+        try {
             observed = readStamp(authFile);
             now = nanoTime.getAsLong();
             cached = snapshot.get();
@@ -67,6 +73,8 @@ final class MorpheusRemoteIdentitySnapshotCache {
                 return cached.identities();
             }
             return reload(now);
+        } finally {
+            reloading.unlock();
         }
     }
 

@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Objects;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * The operational log as a file of the logs directory: one JSON event per line, bounded in size and in number.
@@ -24,6 +25,10 @@ import java.util.Objects;
  * <p>Nothing is held open between two events and the size is read from the file each time, so several MORPHEUS
  * processes of one account can append to the same log. An event that cannot be written is counted
  * ({@link #WRITE_FAILED}) and dropped: the log cannot report its own failure, and the product does not stop for it.</p>
+ *
+ * <p>Writers wait for each other on a {@link ReentrantLock}, never on a monitor: the remote server writes its access
+ * journal on the virtual thread of each request, one that waits for a monitor keeps its carrier, and as many waiting
+ * writers as there are processors would stop the whole server for as long as one write waits for the disk.</p>
  */
 public final class RotatingOperationalLogFile implements OperationalEventSink {
     public static final String FILE_NAME = "morpheus-operational.jsonl";
@@ -38,6 +43,7 @@ public final class RotatingOperationalLogFile implements OperationalEventSink {
     private final OperationalMetrics metrics;
     private final StructuredOperationalEventSink format = new StructuredOperationalEventSink(System.err);
     private final LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
+    private final ReentrantLock writing = new ReentrantLock();
 
     private RotatingOperationalLogFile(Path file, long maxFileBytes, int keptGenerations, OperationalMetrics metrics) {
         this.file = file;
@@ -110,8 +116,9 @@ public final class RotatingOperationalLogFile implements OperationalEventSink {
     }
 
     /** Appends one event, for a caller that must know whether it was written. */
-    public synchronized void write(OperationalEvent event) throws IOException {
+    public void write(OperationalEvent event) throws IOException {
         byte[] line = (format.line(event) + "\n").getBytes(StandardCharsets.UTF_8);
+        writing.lock();
         try {
             createPrivateFileIfMissing();
             long size = Files.size(file);
@@ -122,6 +129,8 @@ public final class RotatingOperationalLogFile implements OperationalEventSink {
             Files.write(file, line, StandardOpenOption.APPEND);
         } catch (LocalWritePermissionException notPrivate) {
             throw new IOException(notPrivate.getMessage(), notPrivate);
+        } finally {
+            writing.unlock();
         }
     }
 
