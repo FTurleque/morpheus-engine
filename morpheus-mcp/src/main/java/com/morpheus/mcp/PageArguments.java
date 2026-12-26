@@ -55,6 +55,14 @@ final class PageArguments {
                 McpArguments.optionalInt(arguments, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT));
     }
 
+    static McpToolProperty offset() {
+        return SharedToolProperties.offset(Integer.MAX_VALUE);
+    }
+
+    static McpToolProperty limit() {
+        return SharedToolProperties.limit(DEFAULT_LIMIT, MAX_LIMIT);
+    }
+
     /** The two schema properties, with the same bounds {@link #slice} enforces. */
     static Map<String, Object> properties() {
         Map<String, Object> properties = new LinkedHashMap<>();

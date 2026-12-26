@@ -12,7 +12,6 @@ import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,17 +31,18 @@ public final class MorpheusPolicyMcpManagementTools {
     }
 
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
-        return List.of(tool(
+        return List.of(tool(new McpToolDefinition(
                 LIST_ACTIVATIONS,
                 "List active policy versions and CAS revisions for one explicit scope.",
-                scopeSchema()));
+                List.of(SharedToolProperties.scopeKind(), SharedToolProperties.scopeId()),
+                List.of("scopeKind", "scopeId"),
+                McpToolIntent.READ)));
     }
 
-    private McpServerFeatures.SyncToolSpecification tool(String name, String description, Map<String, Object> schema) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, schema).description(description).build();
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
         return McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
-                .callHandler((exchange, request) -> call(name, request.arguments()))
+                .tool(definition.toTool())
+                .callHandler((exchange, request) -> call(definition.name(), request.arguments()))
                 .build();
     }
 
@@ -74,28 +74,4 @@ public final class MorpheusPolicyMcpManagementTools {
             default -> throw new IllegalArgumentException("scopeKind must be PROJECT or PORTFOLIO");
         };
     }
-
-    private static Map<String, Object> scopeSchema() {
-        return schema(
-                List.of("scopeKind", "scopeId"),
-                Map.of(
-                        "scopeKind", Map.of("type", "string", "enum", List.of("PROJECT", "PORTFOLIO")),
-                        "scopeId", nonBlankString()));
-    }
-
-    private static Map<String, Object> schema(List<String> required, Map<String, Object> properties) {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        schema.put("type", "object");
-        schema.put("properties", Map.copyOf(properties));
-        schema.put("required", required);
-        schema.put("additionalProperties", false);
-        return Map.copyOf(schema);
-    }
-
-    private static Map<String, Object> nonBlankString() {
-        return Map.of("type", "string", "minLength", 1);
-    }
-
-
 }

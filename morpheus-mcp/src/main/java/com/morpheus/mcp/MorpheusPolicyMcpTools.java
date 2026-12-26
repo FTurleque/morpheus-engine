@@ -1,5 +1,6 @@
 package com.morpheus.mcp;
 
+import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.policy.PolicyAuditPage;
 import com.morpheus.application.policy.PolicyBudgets;
@@ -21,12 +22,15 @@ import io.modelcontextprotocol.spec.McpSchema;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+
+import static com.morpheus.mcp.SharedToolProperties.names;
+import static com.morpheus.mcp.SharedToolProperties.scopeId;
+import static com.morpheus.mcp.SharedToolProperties.scopeKind;
 
 /** Strict M25 MCP policy tools delegating all semantics to shared application services. */
 public final class MorpheusPolicyMcpTools {
@@ -53,27 +57,97 @@ public final class MorpheusPolicyMcpTools {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
+    /**
+     * The versions and the audit records of a pack only ever grow (one version per update, one record per configuration
+     * change), so the tools that list them take a page; {@code get_policy_pack} shares the identifier and does not.
+     */
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
         return List.of(
-                tool(CREATE, "Create one versioned provider-neutral policy pack.", createSchema()),
-                tool(LIST, "List policy pack identities and current registry metadata.", emptySchema()),
-                tool(GET, "Read one policy pack by stable identity.", idSchema()),
-                tool(VERSIONS, "List immutable versions of one policy pack, oldest first, one page at a time (offset, limit; default 50, maximum 100).", pagedIdSchema()),
-                tool(UPDATE, "CAS-update a policy pack by creating a new immutable version.", updateSchema()),
-                tool(ACTIVATE, "Explicitly activate one immutable policy version in a project or portfolio scope.", activationSchema(true)),
-                tool(DEACTIVATE, "CAS-deactivate one policy pack from a scope.", activationSchema(false)),
-                tool(PUT_OVERRIDE, "Create or CAS-update one explicit audited policy override.", overrideSchema()),
-                tool(LIST_OVERRIDES, "List policy overrides for one explicit scope.", scopeSchema()),
-                tool(EVALUATE, "Evaluate active policies read-only for one explicit scope.", evaluateSchema()),
-                tool(DRY_RUN, "Dry-run one policy version without activation or mutation.", dryRunSchema()),
-                tool(AUDIT, "Read immutable policy configuration audit records, oldest first, one page at a time (offset, limit; default 50, maximum 100).", pagedIdSchema()));
+                write(CREATE, "Create one versioned provider-neutral policy pack.",
+                        List.of(name(), rulesProperty(), actor(), reason()),
+                        "name", "rules", "actor", "reason"),
+                read(LIST, "List policy pack identities and current registry metadata.", List.of()),
+                read(GET, "Read one policy pack by stable identity.", List.of(packId()), "id"),
+                read(VERSIONS, "List immutable versions of one policy pack, oldest first, one page at a time (offset, limit; default 50, maximum 100).",
+                        List.of(packId(), PageArguments.offset(), PageArguments.limit()),
+                        "id"),
+                write(UPDATE, "CAS-update a policy pack by creating a new immutable version.",
+                        List.of(
+                                packId(),
+                                McpToolProperty.integer("expectedRevision",
+                                        "Current revision of the pack, as get_policy_pack returns it; another value is "
+                                                + "refused as stale.",
+                                        1),
+                                name(), rulesProperty(), actor(), reason()),
+                        "id", "expectedRevision", "name", "rules", "actor", "reason"),
+                write(ACTIVATE, "Explicitly activate one immutable policy version in a project or portfolio scope.",
+                        List.of(
+                                packId(), versionId(), scopeKind(), scopeId(),
+                                McpToolProperty.integer("expectedRevision",
+                                        "Revision of the pack's activation in this scope, as list_policy_activations "
+                                                + "returns it, or 0 when the pack is not active there; another value is "
+                                                + "refused as stale.",
+                                        0),
+                                actor(), reason()),
+                        "id", "versionId", "scopeKind", "scopeId", "expectedRevision", "actor", "reason"),
+                write(DEACTIVATE, "CAS-deactivate one policy pack from a scope.",
+                        List.of(
+                                packId(), scopeKind(), scopeId(),
+                                McpToolProperty.integer("expectedRevision",
+                                        "Revision of the pack's activation in this scope, as list_policy_activations "
+                                                + "returns it; another value is refused as stale.",
+                                        1),
+                                actor(), reason()),
+                        "id", "scopeKind", "scopeId", "expectedRevision", "actor", "reason"),
+                write(PUT_OVERRIDE, "Create or CAS-update one explicit audited policy override.",
+                        List.of(
+                                packId(),
+                                McpToolProperty.nonEmptyText("ruleId",
+                                        "Rule identifier (UUID): the id of a rule in the version active in this scope, as "
+                                                + "list_policy_pack_versions returns it."),
+                                McpToolProperty.oneOf("mode",
+                                        "Decision given to the rule whatever it observes: DISABLE gives PASS, FORCE_WARN "
+                                                + "gives WARN, FORCE_BLOCK gives BLOCK.",
+                                        List.of("DISABLE", "FORCE_WARN", "FORCE_BLOCK")),
+                                scopeKind(), scopeId(),
+                                McpToolProperty.integer("expectedRevision",
+                                        "Revision of the existing override, as list_policy_overrides returns it, or 0 to "
+                                                + "create one; another value is refused as stale.",
+                                        0),
+                                actor(), reason()),
+                        "id", "ruleId", "mode", "scopeKind", "scopeId", "expectedRevision", "actor", "reason"),
+                read(LIST_OVERRIDES, "List policy overrides for one explicit scope.",
+                        List.of(scopeKind(), scopeId()),
+                        "scopeKind", "scopeId"),
+                read(EVALUATE, "Evaluate active policies read-only for one explicit scope.",
+                        List.of(
+                                scopeKind(), scopeId(),
+                                McpToolProperty.nonEmptyText("id",
+                                        "Policy pack identifier (UUID) returned by list_policy_activations, to evaluate "
+                                                + "that pack only; absent evaluates every pack active in the scope.")),
+                        "scopeKind", "scopeId"),
+                read(DRY_RUN, "Dry-run one policy version without activation or mutation.",
+                        List.of(packId(), versionId(), scopeKind(), scopeId()),
+                        "id", "versionId", "scopeKind", "scopeId"),
+                read(AUDIT, "Read immutable policy configuration audit records, oldest first, one page at a time (offset, limit; default 50, maximum 100).",
+                        List.of(packId(), PageArguments.offset(), PageArguments.limit()),
+                        "id"));
     }
 
-    private McpServerFeatures.SyncToolSpecification tool(String name, String description, Map<String, Object> schema) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, schema).description(description).build();
+    private McpServerFeatures.SyncToolSpecification read(
+            String name, String description, List<McpToolProperty> properties, String... required) {
+        return tool(new McpToolDefinition(name, description, properties, List.of(required), McpToolIntent.READ));
+    }
+
+    private McpServerFeatures.SyncToolSpecification write(
+            String name, String description, List<McpToolProperty> properties, String... required) {
+        return tool(new McpToolDefinition(name, description, properties, List.of(required), McpToolIntent.WRITE));
+    }
+
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
         return McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
-                .callHandler((exchange, request) -> call(name, request.arguments()))
+                .tool(definition.toTool())
+                .callHandler((exchange, request) -> call(definition.name(), request.arguments()))
                 .build();
     }
 
@@ -192,122 +266,81 @@ public final class MorpheusPolicyMcpTools {
         };
     }
 
-    private static Map<String, Object> createSchema() {
-        return schema(List.of("name", "rules", "actor", "reason"), createProperties());
+    private static McpToolProperty packId() {
+        return McpToolProperty.nonEmptyText("id",
+                "Policy pack identifier (UUID) returned by list_policy_packs or create_policy_pack.");
     }
 
-    private static Map<String, Object> createProperties() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("name", Map.of("type", "string", "minLength", 1, "maxLength", PolicyBudgets.MAX_PACK_NAME));
-        properties.put("rules", rulesProperty());
-        properties.put("actor", nonBlankString());
-        properties.put("reason", nonBlankString());
-        return properties;
+    private static McpToolProperty versionId() {
+        return McpToolProperty.nonEmptyText("versionId",
+                "Identifier (UUID) of one version of that pack: the versionId returned by list_policy_pack_versions, "
+                        + "not its number.");
     }
 
-    private static Map<String, Object> updateSchema() {
-        Map<String, Object> properties = createProperties();
-        properties.put("id", nonBlankString());
-        properties.put("expectedRevision", Map.of("type", "integer", "minimum", 1));
-        return schema(List.of("id", "expectedRevision", "name", "rules", "actor", "reason"), properties);
+    private static McpToolProperty name() {
+        return McpToolProperty.nonEmptyText("name", "Name of the pack.", PolicyBudgets.MAX_PACK_NAME);
     }
 
-    private static Map<String, Object> activationSchema(boolean version) {
-        Map<String, Object> properties = new LinkedHashMap<>(scopeProperties());
-        properties.put("id", nonBlankString());
-        if (version) properties.put("versionId", nonBlankString());
-        properties.put("expectedRevision", Map.of("type", "integer", "minimum", version ? 0 : 1));
-        properties.put("actor", nonBlankString());
-        properties.put("reason", nonBlankString());
-        List<String> required = version
-                ? List.of("id", "versionId", "scopeKind", "scopeId", "expectedRevision", "actor", "reason")
-                : List.of("id", "scopeKind", "scopeId", "expectedRevision", "actor", "reason");
-        return schema(required, properties);
+    private static McpToolProperty actor() {
+        return McpToolProperty.nonEmptyText("actor",
+                "Who makes this change, kept in the policy audit; " + PolicyBudgets.MAX_ACTOR + " characters at most.");
     }
 
-    private static Map<String, Object> overrideSchema() {
-        Map<String, Object> properties = new LinkedHashMap<>(scopeProperties());
-        properties.put("id", nonBlankString());
-        properties.put("ruleId", nonBlankString());
-        properties.put("mode", Map.of("type", "string", "enum", List.of("DISABLE", "FORCE_WARN", "FORCE_BLOCK")));
-        properties.put("expectedRevision", Map.of("type", "integer", "minimum", 0));
-        properties.put("actor", nonBlankString());
-        properties.put("reason", nonBlankString());
-        return schema(List.of("id", "ruleId", "mode", "scopeKind", "scopeId", "expectedRevision", "actor", "reason"), properties);
+    private static McpToolProperty reason() {
+        return McpToolProperty.nonEmptyText("reason",
+                "Why this change is made, kept in the policy audit; " + PolicyBudgets.MAX_REASON
+                        + " characters at most.");
     }
 
-    private static Map<String, Object> evaluateSchema() {
-        Map<String, Object> properties = new LinkedHashMap<>(scopeProperties());
-        properties.put("id", nonBlankString());
-        return schema(List.of("scopeKind", "scopeId"), properties);
-    }
-
-    private static Map<String, Object> dryRunSchema() {
-        Map<String, Object> properties = new LinkedHashMap<>(scopeProperties());
-        properties.put("id", nonBlankString());
-        properties.put("versionId", nonBlankString());
-        return schema(List.of("id", "versionId", "scopeKind", "scopeId"), properties);
-    }
-
-    private static Map<String, Object> idSchema() {
-        return schema(List.of("id"), Map.of("id", nonBlankString()));
-    }
-
-    /**
-     * The collections behind these tools only ever grow (a version per update, an audit record per configuration
-     * change), so they take a page. {@code get_policy_pack} shares the identifier and does not.
-     */
-    private static Map<String, Object> pagedIdSchema() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("id", nonBlankString());
-        properties.putAll(PageArguments.properties());
-        return schema(List.of("id"), properties);
-    }
-
-    private static Map<String, Object> scopeSchema() {
-        return schema(List.of("scopeKind", "scopeId"), scopeProperties());
-    }
-
-    private static Map<String, Object> emptySchema() {
-        return schema(List.of(), Map.of());
-    }
-
-    private static Map<String, Object> scopeProperties() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("scopeKind", Map.of("type", "string", "enum", List.of("PROJECT", "PORTFOLIO")));
-        properties.put("scopeId", nonBlankString());
-        return properties;
-    }
-
-    private static Map<String, Object> rulesProperty() {
-        Map<String, Object> ruleProperties = new LinkedHashMap<>();
-        ruleProperties.put("id", nonBlankString());
-        ruleProperties.put("description", Map.of("type", "string", "minLength", 1, "maxLength", PolicyBudgets.MAX_RULE_DESCRIPTION));
-        ruleProperties.put("kind", Map.of("type", "string", "enum", List.of("CONSTRAINT_GUARD", "LIFECYCLE_GUARD", "QUALITY_THRESHOLD", "QUERY_ASSERTION")));
-        ruleProperties.put("severity", Map.of("type", "string", "enum", List.of("INFO", "WARNING", "BLOCKER")));
-        ruleProperties.put("changeId", nonBlankString());
-        ruleProperties.put("sourceState", nonBlankString());
-        ruleProperties.put("targetState", nonBlankString());
-        ruleProperties.put("qualityMetric", nonBlankString());
-        ruleProperties.put("comparison", Map.of("type", "string", "enum", List.of("EQ", "NE", "LT", "LTE", "GT", "GTE")));
-        ruleProperties.put("threshold", Map.of("type", "number"));
-        ruleProperties.put("queryDefinition", nonBlankString());
-        ruleProperties.put("expectedCount", Map.of("type", "integer", "minimum", 0));
-        Map<String, Object> item = schema(List.of("description", "kind", "severity"), ruleProperties);
-        return Map.of("type", "array", "minItems", 1, "maxItems", PolicyBudgets.MAX_RULES_PER_PACK, "items", item);
-    }
-
-    private static Map<String, Object> schema(List<String> required, Map<String, Object> properties) {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        schema.put("type", "object");
-        schema.put("properties", Map.copyOf(properties));
-        schema.put("required", required);
-        schema.put("additionalProperties", false);
-        return Map.copyOf(schema);
-    }
-
-    private static Map<String, Object> nonBlankString() {
-        return Map.of("type", "string", "minLength", 1);
+    private static McpToolProperty rulesProperty() {
+        List<McpToolProperty> rule = List.of(
+                McpToolProperty.nonEmptyText("id",
+                        "Rule identifier (UUID) to keep from a previous version, as list_policy_pack_versions returns "
+                                + "it; absent for a new rule, which receives one."),
+                McpToolProperty.nonEmptyText("description",
+                        "What the rule requires, in words.", PolicyBudgets.MAX_RULE_DESCRIPTION),
+                McpToolProperty.oneOf("kind",
+                        "What the rule checks, which decides the other fields it needs. CONSTRAINT_GUARD: no constraint "
+                                + "blocks the change from targetState (changeId, targetState). LIFECYCLE_GUARD: the "
+                                + "transition is allowed (changeId, sourceState, targetState). QUALITY_THRESHOLD: a "
+                                + "project metric meets a threshold (qualityMetric, comparison, threshold). "
+                                + "QUERY_ASSERTION: a query returns an expected number of rows (queryDefinition, "
+                                + "comparison, expectedCount). The first three do not apply to a PORTFOLIO scope.",
+                        List.of("CONSTRAINT_GUARD", "LIFECYCLE_GUARD", "QUALITY_THRESHOLD", "QUERY_ASSERTION")),
+                McpToolProperty.oneOf("severity",
+                        "Decision when the rule fails: BLOCKER gives BLOCK, INFO and WARNING give WARN.",
+                        List.of("INFO", "WARNING", "BLOCKER")),
+                McpToolProperty.nonEmptyText("changeId",
+                        "Change identifier (UUID) returned by list_changes. Required by CONSTRAINT_GUARD and "
+                                + "LIFECYCLE_GUARD."),
+                McpToolProperty.nonEmptyText("sourceState",
+                        "Lifecycle state the change leaves, different from targetState. Required by LIFECYCLE_GUARD; "
+                                + "same values as targetState."),
+                McpToolProperty.nonEmptyText("targetState",
+                        "Lifecycle state the change enters. Required by CONSTRAINT_GUARD and LIFECYCLE_GUARD. One of "
+                                + names(ChangeLifecycleState.values()) + "."),
+                McpToolProperty.nonEmptyText("qualityMetric",
+                        "Metric of the project's ACTIVE snapshot. Required by QUALITY_THRESHOLD. One of "
+                                + names(PolicyRule.QualityMetric.values()) + "."),
+                McpToolProperty.oneOf("comparison",
+                        "How the observed value must compare with threshold or expectedCount for the rule to pass: GTE "
+                                + "means observed >= expected. Required by QUALITY_THRESHOLD and QUERY_ASSERTION.",
+                        List.of("EQ", "NE", "LT", "LTE", "GT", "GTE")),
+                new McpToolProperty("threshold",
+                        "Value the metric is compared with; from 0 to 100 for a _PERCENT metric. Required by "
+                                + "QUALITY_THRESHOLD.",
+                        Map.of("type", "number")),
+                McpToolProperty.nonEmptyText("queryDefinition",
+                        "Query in the encoded form (URL-safe Base64) MORPHEUS stores, not filter text, SQL or JSON; no "
+                                + "MCP tool returns one. Required by QUERY_ASSERTION, whose scope it must share."),
+                McpToolProperty.integer("expectedCount",
+                        "Number of rows the query result is compared with. Required by QUERY_ASSERTION.", 0));
+        return new McpToolProperty("rules",
+                "Every rule of the pack, " + PolicyBudgets.MAX_RULES_PER_PACK + " at most; an update replaces them all.",
+                PayloadMap.of(
+                        "type", "array",
+                        "minItems", 1,
+                        "maxItems", PolicyBudgets.MAX_RULES_PER_PACK,
+                        "items", McpToolDefinition.objectSchema(rule, List.of("description", "kind", "severity"))));
     }
 }

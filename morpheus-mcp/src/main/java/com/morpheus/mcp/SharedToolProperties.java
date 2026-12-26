@@ -1,5 +1,9 @@
 package com.morpheus.mcp;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+
 /** The parameters several tool families take, described once. */
 final class SharedToolProperties {
     private SharedToolProperties() {
@@ -21,6 +25,17 @@ final class SharedToolProperties {
                 "Requirement identifier (UUID) returned by find_requirements; not the requirement key.");
     }
 
+    static McpToolProperty scopeKind() {
+        return McpToolProperty.oneOf("scopeKind",
+                "PROJECT when scopeId is a projectId, PORTFOLIO when it is a portfolioId.", List.of("PROJECT", "PORTFOLIO"));
+    }
+
+    static McpToolProperty scopeId() {
+        return McpToolProperty.nonEmptyText("scopeId",
+                "Identifier (UUID) of the project or portfolio that scopeKind names; `morpheus projects list` and "
+                        + "`morpheus portfolio list` print them.");
+    }
+
     static McpToolProperty offset(int maximum) {
         return McpToolProperty.integer("offset",
                 "Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.",
@@ -35,5 +50,10 @@ final class SharedToolProperties {
     static McpToolProperty portfolioId() {
         return McpToolProperty.nonEmptyText("portfolioId",
                 "Portfolio identifier (UUID), as create_portfolio returns it or `morpheus portfolio list` prints it.");
+    }
+
+    /** The admitted values of a parameter whose schema does not list them, for its description. */
+    static String names(Enum<?>[] values) {
+        return Arrays.stream(values).map(Enum::name).collect(Collectors.joining(", "));
     }
 }
