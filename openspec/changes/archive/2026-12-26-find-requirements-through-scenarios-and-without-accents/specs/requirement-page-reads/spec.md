@@ -25,7 +25,7 @@ that is a wildcard in SQL MUST match only itself; and every term MUST be found f
 #### Scenario: The public contract is untouched
 
 - **WHEN** the change is built
-- **THEN** the convergence gates pass with no edit to the surface manifest or to an OpenAPI file
+- **THEN** the convergence gates pass with no edit to the surface manifest or to an OpenAPI path, parameter or schema; only a description may change
 
 ## ADDED Requirements
 

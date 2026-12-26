@@ -174,6 +174,6 @@ purgé ne se restaure que depuis une sauvegarde.
 - Étude ou PR : [ADR-0106](BE-0106-inbound-bound-is-defensive-outbound-bound-is-a-defect.md), borne d'une trame ;
   [ADR-0123](ARCH-0123-vues-compactes-et-json-canonique.md), JSON canonique ;
   [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md), ce qui n'est pas observé ;
-  [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md), lectures du snapshot publié ; ADR-0184, copie
+  [ADR-0192](ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md), lectures du snapshot publié ; ADR-0184, copie
   de la base ; `contracts/public-surfaces.tsv`.
 - Remplace : [ADR-0131](../../project/history/adr/0131-pagination-des-collections-et-journaux.md) · Remplacé par : —

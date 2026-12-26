@@ -6,6 +6,8 @@ import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.scenario.Scenario;
+import com.morpheus.domain.scenario.ScenarioId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.SpecificationId;
@@ -54,22 +56,108 @@ class RequirementPagePortTest {
     }
 
     @Test
-    void theCriteriaMatchEveryTermInTheNormalizedCorpusAndTheSpecification() {
+    void theNormalizationFoldsCaseAndDiacriticsAndNothingElse() {
+        assertEquals("specification", RequirementPageCriteria.normalize("  SpécificatiON "));
+        assertEquals("ecole", RequirementPageCriteria.normalize("E\u0301cole"), "an accent written as a combining mark");
+        assertEquals("συστημα ωμεγα", RequirementPageCriteria.normalize("ΣΥΣΤΗΜΑ Ωμέγα"));
+        assertEquals("istanbul", RequirementPageCriteria.normalize("İSTANBUL"));
+        assertEquals("straße œuvre", RequirementPageCriteria.normalize("Straße Œuvre"),
+                "a letter that is not a base letter and a mark keeps its form");
+        assertEquals("100% _ \\", RequirementPageCriteria.normalize("100% _ \\"));
+        assertEquals("", RequirementPageCriteria.normalize(" \u0301 "), "a mark alone leaves nothing to search");
+    }
+
+    @Test
+    void theFoldingOfEveryCharacterIsItsDecompositionWithoutMarks() {
+        List<String> different = java.util.stream.IntStream.rangeClosed(0, Character.MAX_CODE_POINT)
+                .filter(codePoint -> Character.getType(codePoint) != Character.SURROGATE)
+                .mapToObj(codePoint -> "é" + Character.toString(codePoint) + "\u0327\u0301x")
+                .filter(text -> !DiacriticFolding.withoutDiacritics(text).equals(DiacriticFolding.decomposed(text)))
+                .toList();
+
+        assertEquals(List.of(), different);
+    }
+
+    @Test
+    void theNormalizationOfANormalizedTextIsThatText() {
+        List<String> unstable = java.util.stream.IntStream.rangeClosed(0, Character.MAX_CODE_POINT)
+                .filter(codePoint -> Character.getType(codePoint) != Character.SURROGATE)
+                .mapToObj(codePoint -> RequirementPageCriteria.normalize("a" + Character.toString(codePoint) + "b"))
+                .filter(text -> !text.equals(RequirementPageCriteria.normalize(text)))
+                .toList();
+
+        assertEquals(List.of(), unstable, "a term cut from a normalized search would be refused as not normalized");
+    }
+
+    @Test
+    void theCriteriaRankWhereEveryTermIsWrittenInTheNormalizedCorpusAndKeepTheSpecification() {
         Requirement school = requirement("1", 1, SPEC_A, "REQ-ÉCOLE", "École PUBLIQUE", "100% des élèves");
         Requirement keyless = requirement("2", 2, SPEC_B, null, "Keyless", "under C:\\data");
 
-        assertTrue(RequirementPageCriteria.all().matches(school));
-        assertTrue(RequirementPageCriteria.lexical(List.of("publique", "élèves")).matches(school));
-        assertTrue(RequirementPageCriteria.lexical(List.of("%")).matches(school));
-        assertFalse(RequirementPageCriteria.lexical(List.of("ecole")).matches(school));
-        assertFalse(RequirementPageCriteria.lexical(List.of("publique100%")).matches(school),
-                "a term never spans two fields");
-        assertTrue(RequirementPageCriteria.lexical(List.of("c:\\data")).matches(keyless));
-        assertTrue(RequirementPageCriteria.ofSpecification(SPEC_A).matches(school));
-        assertFalse(RequirementPageCriteria.ofSpecification(SPEC_A).matches(keyless));
-        assertFalse(new RequirementPageCriteria(Optional.of(SPEC_B), List.of("publique")).matches(school));
-        assertEquals("keyless under c:\\data",
-                RequirementPageCriteria.corpus(Optional.empty(), "Keyless", "under C:\\data"));
+        assertEquals(1, RequirementPageCriteria.all().rank(school, List.of()));
+        assertEquals(1, RequirementPageCriteria.all().rank(keyless, List.of("Publique")),
+                "without a term every requirement has the same rank");
+        assertEquals(1, RequirementPageCriteria.lexical(List.of("publique")).rank(school, List.of()));
+        assertEquals(1, RequirementPageCriteria.lexical(List.of("req-ecole", "publique")).rank(school, List.of()),
+                "the key and the title are one place");
+        assertEquals(2, RequirementPageCriteria.lexical(List.of("publique", "eleves")).rank(school, List.of()));
+        assertEquals(2, RequirementPageCriteria.lexical(List.of("%")).rank(school, List.of()));
+        assertEquals(RequirementPageCriteria.NO_MATCH,
+                RequirementPageCriteria.lexical(List.of("publique", "absent")).rank(school, List.of()));
+        for (String spanning : List.of("req-ecoleecole", "publique100%")) {
+            assertEquals(RequirementPageCriteria.NO_MATCH,
+                    RequirementPageCriteria.lexical(List.of(spanning)).rank(school, List.of()),
+                    "a term never spans two fields: " + spanning);
+        }
+        assertEquals(1, RequirementPageCriteria.lexical(List.of("keyless")).rank(keyless, List.of()));
+        assertEquals(2, RequirementPageCriteria.lexical(List.of("under", "c:\\data")).rank(keyless, List.of()));
+        assertEquals(1, RequirementPageCriteria.ofSpecification(SPEC_A).rank(school, List.of()));
+        assertEquals(RequirementPageCriteria.NO_MATCH,
+                RequirementPageCriteria.ofSpecification(SPEC_A).rank(keyless, List.of()));
+        assertEquals(RequirementPageCriteria.NO_MATCH,
+                new RequirementPageCriteria(Optional.of(SPEC_B), List.of("publique")).rank(school, List.of()));
+    }
+
+    @Test
+    void theCorpusOfARequirementHoldsTheTitleTheActionAndTheOutcomeOfItsScenarios() {
+        Requirement school = requirement("1", 1, SPEC_A, "REQ", "École", "Des élèves");
+        Scenario scenario = new Scenario(new ScenarioId(identity("0", 50)), Optional.of(school.id()), "Inscription",
+                List.of("un dossier incomplet"), "L'élève s'inscrit", "Refusée à 100%", school.provenance());
+        List<String> texts = List.of(RequirementPageCriteria.scenarioText(scenario), "Autre cas");
+
+        assertEquals("Inscription L'élève s'inscrit Refusée à 100%", texts.getFirst(),
+                "the preconditions are not searched");
+        for (String term : List.of("inscription", "s'inscrit", "refusee", "100%", "autre", "cas")) {
+            assertEquals(3, RequirementPageCriteria.lexical(List.of(term)).rank(school, texts), term);
+        }
+        assertEquals(3, RequirementPageCriteria.lexical(List.of("ecole", "des", "refusee", "autre")).rank(school, texts),
+                "terms spread over the title, the statement and two scenarios");
+        assertEquals(1, RequirementPageCriteria.lexical(List.of("ecole")).rank(school, List.of("École")),
+                "a term the title holds is not ranked by the scenario that repeats it");
+        for (String absent : List.of("dossier", "100%autre", "elevesinscription", "inscriptionl'eleve")) {
+            assertEquals(RequirementPageCriteria.NO_MATCH,
+                    RequirementPageCriteria.lexical(List.of(absent)).rank(school, texts),
+                    "no field and no scenario holds it alone: " + absent);
+        }
+    }
+
+    @Test
+    void theOrderByRelevancePutsTheRankBeforeTheIdentity() {
+        ListingStore store = new ListingStore();
+        RequirementVersionRecord statementOnly = current(SNAPSHOT, "1", 1, 1, SPEC_A, "Alpha");
+        RequirementVersionRecord titled = current(SNAPSHOT, "2", 2, 2, SPEC_A, "Beta statement");
+        RequirementVersionRecord titledToo = current(SNAPSHOT, "3", 3, 3, SPEC_A, "Gamma statement");
+        store.versions.addAll(List.of(titledToo, statementOnly, titled));
+        RequirementPageCriteria statement = RequirementPageCriteria.lexical(List.of("statement"));
+
+        assertEquals(new RequirementPage(List.of(titled, titledToo, statementOnly), 3),
+                store.pageCurrentRequirementVersions(SNAPSHOT, statement, RequirementPageOrder.RELEVANCE, 0, 5));
+        assertEquals(new RequirementPage(List.of(statementOnly), 3),
+                store.pageCurrentRequirementVersions(SNAPSHOT, statement, RequirementPageOrder.RELEVANCE, 2, 5));
+        assertEquals(new RequirementPage(List.of(statementOnly, titled, titledToo), 3),
+                store.pageCurrentRequirementVersions(SNAPSHOT, statement, RequirementPageOrder.REQUIREMENT_ID, 0, 5));
+        assertEquals(new RequirementPage(List.of(statementOnly, titled, titledToo), 3), store.pageCurrentRequirementVersions(
+                SNAPSHOT, RequirementPageCriteria.all(), RequirementPageOrder.RELEVANCE, 0, 5));
     }
 
     @Test

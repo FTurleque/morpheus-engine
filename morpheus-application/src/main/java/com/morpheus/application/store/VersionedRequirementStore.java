@@ -91,7 +91,8 @@ public interface VersionedRequirementStore {
      *
      * <p>The shipped stores evaluate the criteria, the order and the page themselves; the default is the port's
      * fallback for other implementations, and answers the same question from
-     * {@link #listCurrentRequirementVersions(KnowledgeSnapshotId)}.</p>
+     * {@link #listCurrentRequirementVersions(KnowledgeSnapshotId)}. It knows the versions alone: a store that also holds
+     * the scenarios of its snapshots overrides it to search them.</p>
      */
     default RequirementPage pageCurrentRequirementVersions(
             KnowledgeSnapshotId snapshotId,
@@ -103,13 +104,8 @@ public interface VersionedRequirementStore {
         Objects.requireNonNull(criteria, "criteria");
         Objects.requireNonNull(order, "order");
         requireValidPage(offset, limit);
-        List<RequirementVersionRecord> matches = listCurrentRequirementVersions(snapshotId).stream()
-                .filter(record -> criteria.matches(record.entityVersion().content()))
-                .sorted(order.comparator())
-                .toList();
-        int from = Math.min(offset, matches.size());
-        int to = (int) Math.min((long) from + limit, matches.size());
-        return new RequirementPage(matches.subList(from, to), matches.size());
+        return RequirementPage.select(listCurrentRequirementVersions(snapshotId).stream(), version -> List.of(),
+                criteria, order, offset, limit);
     }
 
     /**

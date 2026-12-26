@@ -7,6 +7,12 @@ rules: false
 
 # Lectures métier et recherche sur le snapshot publié
 
+> **Archivé.** Cette décision est reprise par [ADR-0192](../../../architecture/adr/ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md). Ce texte n'est plus en vigueur et n'est pas tenu à jour.
+
+- Statut : **Remplacée par ADR-0192**
+- Date : 2026-10-24
+- Remplace : ADR-0043, ADR-0122
+
 ## Context
 
 MORPHEUS répond à des questions métier (une exigence et sa trace, un changement et son contexte) et recherche des
@@ -66,7 +72,7 @@ portent éléments, requête de page, `totalMatches` et `hasMore` ; le vocabulai
 
 ## Decision
 
-**Statut : acceptée (2026-10-24).** Responsable : mainteneur du dépôt.
+**Statut : acceptée le 2026-10-24, remplacée le 2026-12-25.** Responsable : mainteneur du dépôt.
 
 Une lecture métier ne voit que des snapshots publiés et nomme celui qu'elle lit : c'est la seule façon de donner un sens
 à une réponse vide.
@@ -156,15 +162,15 @@ Dans `morpheus-architecture-tests`, sauf mention contraire :
 ## References
 
 - Changement OpenSpec : aucun.
-- Vues arc42 : [section 9, décisions](../arc42/09-decisions.md).
-- Étude ou PR : [VALIDATION_M4](../../project/validation/VALIDATION_M4.md), [VALIDATION_M5](../../project/validation/VALIDATION_M5.md).
-- Voir aussi : [analyse de changement](../../developer/CHANGE_ANALYSIS.md), `contracts/public-surfaces.tsv` (ligne
-  `requirement.find`), [ADR-0123](ARCH-0123-vues-compactes-et-json-canonique.md) (vues),
-  [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md) (qualité),
-  [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) (courant et proposé),
-  [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) (contenu métier), [ADR-0142](DATA-0142-references-externes.md)
-  (références externes), [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) (snapshots),
-  [ADR-0151](BE-0151-pagination-des-collections-et-journaux.md) (pagination),
-  [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) (historique),
-  [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) (traversée).
-- Remplace : [ADR-0043](../../project/history/adr/0043-deterministic-requirement-lexical-query.md), [ADR-0122](../../project/history/adr/0122-lectures-metier-sur-le-snapshot-publie.md) · Remplacé par : —
+- Vues arc42 : [section 9, décisions](../../../architecture/arc42/09-decisions.md).
+- Étude ou PR : [VALIDATION_M4](../../validation/VALIDATION_M4.md), [VALIDATION_M5](../../validation/VALIDATION_M5.md).
+- Voir aussi : [analyse de changement](../../../developer/CHANGE_ANALYSIS.md), `contracts/public-surfaces.tsv` (ligne
+  `requirement.find`), [ADR-0123](../../../architecture/adr/ARCH-0123-vues-compactes-et-json-canonique.md) (vues),
+  [ADR-0124](../../../architecture/adr/ARCH-0124-qualite-findings-et-faits-tri-etat.md) (qualité),
+  [ADR-0136](../../../architecture/adr/ARCH-0136-etat-temporel-et-occurrences-versionnees.md) (courant et proposé),
+  [ADR-0141](../../../architecture/adr/DATA-0141-contenu-metier-par-snapshot.md) (contenu métier), [ADR-0142](../../../architecture/adr/DATA-0142-references-externes.md)
+  (références externes), [ADR-0143](../../../architecture/adr/DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) (snapshots),
+  [ADR-0151](../../../architecture/adr/BE-0151-pagination-des-collections-et-journaux.md) (pagination),
+  [ADR-0176](../../../architecture/adr/DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) (historique),
+  [ADR-0183](../../../architecture/adr/ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) (traversée).
+- Remplace : [ADR-0043](0043-deterministic-requirement-lexical-query.md), [ADR-0122](0122-lectures-metier-sur-le-snapshot-publie.md) · Remplacé par : [ADR-0192](../../../architecture/adr/ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md)

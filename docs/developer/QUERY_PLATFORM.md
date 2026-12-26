@@ -134,6 +134,13 @@ L’absence/null reste distincte de chaîne vide. `EXISTS` teste la présence, s
 
 La déterminisme observable ne dépend jamais de l’ordre SQLite, provider ou `HashMap`.
 
+La recherche d'exigences (`requirements find`, `find_requirements`, `GET /api/v1/projects/{projectId}/requirements`) est une
+autre lecture, hors du DSL : elle cherche chaque terme dans l'exigence **et dans ses scénarios**, sans tenir compte de la
+casse ni des accents, et rend ses résultats par rang, selon l'endroit où les termes sont écrits (titre ou clé, énoncé,
+scénarios), puis par identité ; un tri du DSL ne s'y applique pas. Elle est décrite dans
+[`specifications/requirement-page-reads.md`](specifications/requirement-page-reads.md). Le filtre `contains` du DSL compare
+la valeur d'un seul champ : il ignore la casse, pas les accents.
+
 ## 6. Vues transport-safe
 
 `QueryPublicViews` convertit les résultats en records adaptés aux surfaces. Les adapters ne sérialisent pas directement les objets domaine ni les identités internes.

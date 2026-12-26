@@ -58,12 +58,12 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
             WHERE snapshot_id = ? AND temporal_state = 'CURRENT'
             """;
     /**
-     * The SQL function that decides a match with {@link RequirementPageCriteria#corpus} and
-     * {@link RequirementPageCriteria#corpusHoldsEveryTerm}, so a term is matched by the application's own normalization
+     * The SQL function that gives the {@linkplain RequirementPageCriteria#rank rank} of a requirement,
+     * {@link RequirementPageCriteria#NO_MATCH} included, so a term is matched by the application's own normalization
      * and never by SQLite's ASCII-only folding or its {@code LIKE} wildcards. It takes every term at once: the corpus of
-     * a row is built once whatever the number of terms, and the statement keeps one shape and one depth.
+     * a row is read once whatever the number of terms, and the statement keeps one shape and one depth.
      */
-    static final String MATCH_FUNCTION = "morpheus_requirement_matches";
+    static final String RANK_FUNCTION = "morpheus_requirement_rank";
     /** Joins the terms of a search into one parameter: a character no term holds, a term having no whitespace. */
     private static final String TERM_SEPARATOR = "\u001F";
     private static final int SEQUENCE_ALLOCATION_MAX_ATTEMPTS = 24;
@@ -357,16 +357,21 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
         Objects.requireNonNull(order, "order");
         VersionedRequirementStore.requireValidPage(offset, limit);
         try {
-            registerCorpusFunction(connection);
+            registerRankFunction(connection);
+            boolean searching = !criteria.terms().isEmpty();
             try (PreparedStatement statement = connection.prepareStatement(
-                    pageSql(criteria.specificationId().isPresent(), !criteria.terms().isEmpty(), order))) {
+                    pageSql(criteria.specificationId().isPresent(), searching, order))) {
                 int parameter = 1;
+                if (searching) {
+                    statement.setString(parameter++, snapshotId.toString());
+                    statement.setString(parameter++, String.join(TERM_SEPARATOR, criteria.terms()));
+                }
                 statement.setString(parameter++, snapshotId.toString());
                 if (criteria.specificationId().isPresent()) {
                     statement.setString(parameter++, criteria.specificationId().get().toString());
                 }
-                if (!criteria.terms().isEmpty()) {
-                    statement.setString(parameter++, String.join(TERM_SEPARATOR, criteria.terms()));
+                if (searching && !order.byRank()) {
+                    statement.setString(parameter++, snapshotId.toString());
                 }
                 statement.setInt(parameter++, limit);
                 statement.setInt(parameter++, offset);
@@ -421,52 +426,84 @@ public final class SqliteVersionedRequirementStore implements VersionedRequireme
      * after its limit. Its keys are the order {@link java.util.UUID#compareTo} gives the identities, as a text of binary
      * collation: the virtual columns of {@code V024__requirement_page_order_keys.sql} put a text whose first digit is
      * {@code 8} or above, a negative most significant half, first. The criteria filter the rows the page walks; the
-     * total evaluates them on every CURRENT row of the snapshot, reached by the same index. A search is one call of
-     * {@link #MATCH_FUNCTION} per row read, with all its terms in one parameter.
+     * total evaluates them on every CURRENT row of the snapshot, reached by an index. A search is one call of
+     * {@link #RANK_FUNCTION} per CURRENT row, with all its terms in one parameter.
+     *
+     * <p>A search ranks each row once, in {@code matches}, and both the total and the page read its answer. In an order
+     * by identity the page still walks its index and keeps the rows the search matched; the {@code +} keeps the planner
+     * from starting from those instead, which would sort them. In the order by rank, which no index holds, the matches
+     * are sorted on their rank and their order keys alone, and only the versions of the page are then read, by primary
+     * key. Without a term every rank is the same, and the order by rank is the order of the requirement identities.</p>
+     *
+     * <p>The scenarios of the snapshot are read once, by the leading column of their primary key, and their texts grouped
+     * by requirement in {@code scenario_texts}: no read is made per requirement. The text of one scenario is the one
+     * {@link RequirementPageCriteria#scenarioText} defines, and the outer join keeps the requirement that no scenario
+     * references.</p>
      */
     static String pageSql(boolean bySpecification, boolean searching, RequirementPageOrder order) {
-        StringBuilder filter = new StringBuilder("snapshot_id = ? AND temporal_state = 'CURRENT'");
-        if (bySpecification) {
-            filter.append(" AND specification_id = ?");
-        }
-        if (searching) {
-            filter.append(" AND ").append(MATCH_FUNCTION).append("(requirement_key, title, statement, ?) = 1");
-        }
+        String current = "snapshot_id = ? AND temporal_state = 'CURRENT'";
+        String filter = bySpecification ? current + " AND specification_id = ?" : current;
         String key = switch (order) {
-            case REQUIREMENT_ID -> "requirement_order_key";
+            case REQUIREMENT_ID, RELEVANCE -> "requirement_order_key";
             case ENTITY_IDENTITY -> "identity_order_key";
         };
-        return "WITH matches AS NOT MATERIALIZED (SELECT * FROM requirement_versions WHERE " + filter + ") "
-                + "SELECT (SELECT COUNT(*) FROM matches) AS page_total, page.* FROM knowledge_snapshots AS anchor "
-                + "LEFT JOIN (SELECT * FROM matches ORDER BY " + key + ", version_order_key LIMIT ? OFFSET ?) AS page "
-                + "ON 1 = 1 WHERE anchor.id = ? ORDER BY page." + key + ", page.version_order_key";
+        if (!searching) {
+            return "WITH matches AS NOT MATERIALIZED (SELECT * FROM requirement_versions WHERE " + filter + ") "
+                    + "SELECT (SELECT COUNT(*) FROM matches) AS page_total, page.* FROM knowledge_snapshots AS anchor "
+                    + walkedPage("matches", key);
+        }
+        String matched = "match_rank <> " + RequirementPageCriteria.NO_MATCH;
+        String search = "WITH scenario_texts AS MATERIALIZED (SELECT requirement_id AS scenario_requirement_id, "
+                + "group_concat(title || ' ' || action || ' ' || expected_outcome, ' ') AS scenario_text "
+                + "FROM snapshot_scenarios WHERE snapshot_id = ? AND requirement_id IS NOT NULL "
+                + "GROUP BY requirement_id), "
+                + "matches AS MATERIALIZED (SELECT entity_version_id AS matched_id, " + key + " AS matched_key, "
+                + "version_order_key AS matched_version_key, "
+                + RANK_FUNCTION + "(requirement_key, title, statement, scenario_text, ?) AS match_rank "
+                + "FROM requirement_versions LEFT JOIN scenario_texts ON scenario_requirement_id = requirement_id "
+                + "WHERE " + filter + ") "
+                + "SELECT (SELECT COUNT(*) FROM matches WHERE " + matched + ") AS page_total, page.* "
+                + "FROM knowledge_snapshots AS anchor ";
+        if (!order.byRank()) {
+            return search + walkedPage("requirement_versions WHERE " + current
+                    + " AND +entity_version_id IN (SELECT matched_id FROM matches WHERE " + matched + ")", key);
+        }
+        return search + "LEFT JOIN (SELECT * FROM matches WHERE " + matched
+                + " ORDER BY match_rank, matched_key, matched_version_key LIMIT ? OFFSET ?) AS ranked ON 1 = 1 "
+                + "LEFT JOIN requirement_versions AS page ON page.entity_version_id = ranked.matched_id "
+                + "WHERE anchor.id = ? ORDER BY ranked.match_rank, ranked.matched_key, ranked.matched_version_key";
+    }
+
+    private static String walkedPage(String rows, String key) {
+        return "LEFT JOIN (SELECT * FROM " + rows + " ORDER BY " + key + ", version_order_key LIMIT ? OFFSET ?) "
+                + "AS page ON 1 = 1 WHERE anchor.id = ? ORDER BY page." + key + ", page.version_order_key";
     }
 
     /**
-     * Registers {@link #MATCH_FUNCTION} on the physical connection behind {@code connection}. It is registered before
+     * Registers {@link #RANK_FUNCTION} on the physical connection behind {@code connection}. It is registered before
      * every read that calls it: a scoped connection can be replaced after a failed cleanup, and a function lives on
      * the physical connection it was registered on.
      */
-    static void registerCorpusFunction(Connection connection) throws SQLException {
-        Function.create(connection.unwrap(SQLiteConnection.class), MATCH_FUNCTION, new MatchFunction(), 4,
+    static void registerRankFunction(Connection connection) throws SQLException {
+        Function.create(connection.unwrap(SQLiteConnection.class), RANK_FUNCTION, new RankFunction(), 5,
                 Function.FLAG_DETERMINISTIC);
     }
 
     /** A statement binds its terms once, so the split of the last parameter is kept for the rows that follow. */
-    private static final class MatchFunction extends Function {
+    private static final class RankFunction extends Function {
         private String lastTermsParameter;
         private List<String> lastTerms = List.of();
 
         @Override
         protected void xFunc() throws SQLException {
-            String termsParameter = value_text(3);
+            String termsParameter = value_text(4);
             if (!termsParameter.equals(lastTermsParameter)) {
                 lastTerms = List.of(termsParameter.split(TERM_SEPARATOR));
                 lastTermsParameter = termsParameter;
             }
-            String corpus = RequirementPageCriteria.corpus(
-                    Optional.ofNullable(value_text(0)), value_text(1), value_text(2));
-            result(RequirementPageCriteria.corpusHoldsEveryTerm(corpus, lastTerms) ? 1 : 0);
+            result(RequirementPageCriteria.rank(
+                    Optional.ofNullable(value_text(0)), value_text(1), value_text(2),
+                    Optional.ofNullable(value_text(3)).map(List::of).orElse(List.of()), lastTerms));
         }
     }
 

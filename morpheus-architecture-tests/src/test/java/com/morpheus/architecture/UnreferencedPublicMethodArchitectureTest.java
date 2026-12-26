@@ -73,10 +73,10 @@ class UnreferencedPublicMethodArchitectureTest {
     /** Methods that are public and called by no production source, {@code File.java#method}, each with the reason. */
     private static final Map<String, String> PUBLIC_AND_NAMED_NOWHERE_ELSE = Map.ofEntries(
             Map.entry("BusinessContentQueryService.java#snapshotSpecification",
-                    "ARCH-0137 fixes a form by explicit snapshot, ACTIVE or RETIRED, beside the form by project; no "
+                    "ARCH-0192 fixes a form by explicit snapshot, ACTIVE or RETIRED, beside the form by project; no "
                             + "surface serves a pinned snapshot yet"),
             Map.entry("ChangeAnalysisService.java#analyzeSnapshot",
-                    "docs/developer/CHANGE_ANALYSIS.md point 2 analyses against an ACTIVE or RETIRED snapshot, and ARCH-0137 fixes the form "
+                    "docs/developer/CHANGE_ANALYSIS.md point 2 analyses against an ACTIVE or RETIRED snapshot, and ARCH-0192 fixes the form "
                             + "by explicit snapshot; no surface serves a pinned baseline yet"),
             Map.entry("ChangeLifecycleQualityService.java#assessDerivedActive",
                     "ARCH-0124 decision 2 gives every quality service a form by project, on its ACTIVE snapshot; the "

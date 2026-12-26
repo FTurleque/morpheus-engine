@@ -14,7 +14,10 @@ import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Deterministic snapshot-coherent lexical search over persisted CURRENT requirements. */
+/**
+ * Deterministic snapshot-coherent lexical search over persisted CURRENT requirements. A search that carries a term
+ * answers by the rank of its matches; without one, the requirements keep the order of their identities.
+ */
 public final class RequirementQueryService {
     private final SpecificationKnowledgeStore snapshotStore;
     private final VersionedRequirementStore requirementStore;
@@ -59,7 +62,7 @@ public final class RequirementQueryService {
         RequirementPage page = requirementStore.pageCurrentRequirementVersions(
                 snapshot.id(),
                 RequirementPageCriteria.lexical(query.terms()),
-                RequirementPageOrder.REQUIREMENT_ID,
+                query.terms().isEmpty() ? RequirementPageOrder.REQUIREMENT_ID : RequirementPageOrder.RELEVANCE,
                 pageRequest.offset(),
                 pageRequest.limit());
         return new RequirementSearchPage(

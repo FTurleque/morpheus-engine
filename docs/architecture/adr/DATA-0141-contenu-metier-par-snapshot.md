@@ -148,5 +148,5 @@ migration forward-only (ADR-0184) et la réécriture des deux stores.
 - Remplace : [ADR-0034](../../project/history/adr/0034-versioned-requirement-persistence.md),
   [ADR-0044](../../project/history/adr/0044-snapshot-business-content-projection.md) · Remplacé par : —
 - Voir aussi : [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) (occurrences versionnées),
-  [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) (lectures),
+  [ADR-0192](ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md) (lectures),
   [ADR-0081](DATA-0081-first-class-acceptance-verification-evidence.md) (critères d'acceptation).
