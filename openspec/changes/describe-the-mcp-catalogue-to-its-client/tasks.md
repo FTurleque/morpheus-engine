@@ -2,8 +2,8 @@
 
 ## 1. Figer l'existant
 
-- [ ] 1.1 Enregistrer en ressource de test les schémas d'entrée servis aujourd'hui (nom, propriétés, types, bornes, obligatoires) et écrire le test de comparaison — exigence : `mcp-catalogue-self-description` › Décrire le catalogue ne change ni un outil ni une réponse ; vérification : test à écrire dans `morpheus-mcp`, vert avant toute édition
-- [ ] 1.2 Relire les réponses du mainteneur (borne des instructions, langue) — vérification : `design.md`, Questions ouvertes
+- [x] 1.1 Enregistrer en ressource de test les schémas d'entrée servis aujourd'hui (nom, propriétés, types, bornes, obligatoires) et écrire le test de comparaison — exigence : `mcp-catalogue-self-description` › Décrire le catalogue ne change ni un outil ni une réponse ; preuve : `ServedToolSchemasTest` (4 tests) vert sur le code non modifié, relevé `transcripts/tool-schemas.txt` de 58 outils écrit par ce test
+- [x] 1.2 Relire les réponses du mainteneur (borne des instructions, langue) — preuve : `design.md`, Questions ouvertes (2 000 caractères, anglais)
 
 ## 2. Le propriétaire des définitions
 
