@@ -5,9 +5,7 @@ import com.morpheus.application.query.compact.CanonicalJsonSerializer;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /** M21 product metadata tools. Update discovery remains CLI-only; MCP performs no file or network I/O. */
 public final class MorpheusProductMcpTools {
@@ -20,18 +18,15 @@ public final class MorpheusProductMcpTools {
         return List.of(
                 tool(
                         INFO_TOOL,
-                        "Return MORPHEUS product/build metadata. This tool performs no network access.",
-                        schema(Map.of(), List.of())),
+                        "Return MORPHEUS product/build metadata. This tool performs no network access."),
                 tool(
                         UPDATE_TOOL,
-                        "Compatibility stub. URI-backed update discovery is CLI-only and this MCP tool performs no file or network I/O.",
-                        schema(Map.of(), List.of())));
+                        "Compatibility stub. URI-backed update discovery is CLI-only and this MCP tool performs no file or network I/O."));
     }
 
-    private McpServerFeatures.SyncToolSpecification tool(String name, String description, Map<String, Object> inputSchema) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, inputSchema).description(description).build();
+    private McpServerFeatures.SyncToolSpecification tool(String name, String description) {
         return McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
+                .tool(new McpToolDefinition(name, description, List.of(), List.of(), McpToolIntent.READ).toTool())
                 .callHandler((exchange, request) -> call(name))
                 .build();
     }
@@ -48,15 +43,5 @@ public final class MorpheusProductMcpTools {
                     "URI-backed update discovery is CLI-only; check_product_update performs no file or network I/O.");
         }
         throw new IllegalArgumentException("unknown M21 MCP tool: " + toolName);
-    }
-
-    private static Map<String, Object> schema(Map<String, Object> properties, List<String> required) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        result.put("type", "object");
-        result.put("properties", Map.copyOf(properties));
-        result.put("required", required);
-        result.put("additionalProperties", false);
-        return Map.copyOf(result);
     }
 }
