@@ -4,7 +4,7 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: add_cross_project_reference
 description: Persist one provenance-preserving cross-project reference observation.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"evidenceId":{"minLength":1,"type":"string"},"portfolioId":{"minLength":1,"type":"string"},"providerId":{"minLength":1,"type":"string"},"relation":{"minLength":1,"type":"string"},"sourceId":{"minLength":1,"type":"string"},"sourceLocator":{"minLength":1,"type":"string"},"sourceProjectId":{"minLength":1,"type":"string"},"sourceType":{"minLength":1,"type":"string"},"targetId":{"minLength":1,"type":"string"},"targetProjectId":{"minLength":1,"type":"string"},"targetType":{"minLength":1,"type":"string"}},"required":["portfolioId","sourceProjectId","sourceType","sourceId","targetProjectId","targetType","targetId","relation","providerId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"evidenceId":{"description":"Evidence identifier (UUID) that supports the reference, as execute_query returns it for the EVIDENCE entity.","minLength":1,"type":"string"},"portfolioId":{"description":"Portfolio identifier (UUID), as create_portfolio returns it or `morpheus portfolio list` prints it.","minLength":1,"type":"string"},"providerId":{"description":"Identifier of the provider that observed the reference, such as openspec.","minLength":1,"type":"string"},"relation":{"description":"Name of the relation from source to target, such as depends-on, 128 characters at most.","minLength":1,"type":"string"},"sourceId":{"description":"Identifier (UUID) of the entity the reference starts from, as find_requirements, list_changes or execute_query returns it.","minLength":1,"type":"string"},"sourceLocator":{"description":"Where the reference was observed, as scheme:value, such as file:openspec/specs/auth/spec.md.","minLength":1,"type":"string"},"sourceProjectId":{"description":"Identifier (UUID) of the project the reference starts from; it must be one of the members get_portfolio_overview returns.","minLength":1,"type":"string"},"sourceType":{"description":"Type of the entity sourceId names, such as REQUIREMENT, SPECIFICATION or CHANGE; compared exactly, case included.","minLength":1,"type":"string"},"targetId":{"description":"Identifier (UUID) of the entity the reference points to, as find_requirements, list_changes or execute_query returns it.","minLength":1,"type":"string"},"targetProjectId":{"description":"Identifier (UUID) of the project the reference points to, different from sourceProjectId; it must be one of the members get_portfolio_overview returns.","minLength":1,"type":"string"},"targetType":{"description":"Type of the entity targetId names, such as REQUIREMENT, SPECIFICATION or CHANGE; compared exactly, case included.","minLength":1,"type":"string"}},"required":["portfolioId","sourceProjectId","sourceType","sourceId","targetProjectId","targetType","targetId","relation","providerId"],"type":"object"}
 
 tool: apply_change_lifecycle_transition
 description: Apply one controlled MORPHEUS lifecycle transition. This is a side-effecting M17 operation requiring WRITE_CHANGE capability, expectedRevision, idempotencyKey and explicit confirmation.
@@ -24,7 +24,7 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: create_portfolio
 description: Create a stable MORPHEUS portfolio identity.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"name":{"minLength":1,"type":"string"}},"required":["name"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"name":{"description":"Name of the portfolio, 256 characters at most.","minLength":1,"type":"string"}},"required":["name"],"type":"object"}
 
 tool: create_saved_view
 description: Persist a versioned query definition, never materialized results.
@@ -128,7 +128,7 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: get_portfolio_overview
 description: Return portfolio members, freshness, reference count and explicit conflicts.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"portfolioId":{"minLength":1,"type":"string"}},"required":["portfolioId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"portfolioId":{"description":"Portfolio identifier (UUID), as create_portfolio returns it or `morpheus portfolio list` prints it.","minLength":1,"type":"string"}},"required":["portfolioId"],"type":"object"}
 
 tool: get_product_info
 description: Return MORPHEUS product/build metadata. This tool performs no network access.
@@ -176,7 +176,7 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: list_portfolio_references
 description: List portfolio-scoped or project-scoped cross-project references.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"maximum":500,"minimum":1,"type":"integer"},"offset":{"minimum":0,"type":"integer"},"portfolioId":{"minLength":1,"type":"string"},"projectId":{"minLength":1,"type":"string"}},"required":["portfolioId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"description":"Largest number of items in the page, 100 by default.","maximum":500,"minimum":1,"type":"integer"},"offset":{"description":"Number of references to skip, 0 by default; a page shorter than the limit is the last one.","minimum":0,"type":"integer"},"portfolioId":{"description":"Portfolio identifier (UUID), as create_portfolio returns it or `morpheus portfolio list` prints it.","minLength":1,"type":"string"},"projectId":{"description":"Identifier (UUID) of the member whose references are listed, as get_portfolio_overview returns it; absent lists those of every member.","minLength":1,"type":"string"}},"required":["portfolioId"],"type":"object"}
 
 tool: list_reasoning_adapters
 description: List optional MORPHEUS reasoning adapters. Listing never activates an adapter or performs network access.
@@ -192,11 +192,11 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: mark_portfolio_project_missing
 description: Mark one portfolio project missing without deleting identity or references.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"portfolioId":{"minLength":1,"type":"string"},"projectId":{"minLength":1,"type":"string"}},"required":["portfolioId","projectId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"portfolioId":{"description":"Portfolio identifier (UUID), as create_portfolio returns it or `morpheus portfolio list` prints it.","minLength":1,"type":"string"},"projectId":{"description":"Identifier (UUID) of the project; it must be one of the members get_portfolio_overview returns.","minLength":1,"type":"string"}},"required":["portfolioId","projectId"],"type":"object"}
 
 tool: observe_portfolio_freshness
 description: Record incremental project freshness for one portfolio member.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"explanation":{"minLength":1,"type":"string"},"portfolioId":{"minLength":1,"type":"string"},"projectId":{"minLength":1,"type":"string"},"revision":{"minLength":1,"type":"string"},"state":{"minLength":1,"type":"string"}},"required":["portfolioId","projectId","state"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"explanation":{"description":"Why this state was recorded, 1024 characters at most.","minLength":1,"type":"string"},"portfolioId":{"description":"Portfolio identifier (UUID), as create_portfolio returns it or `morpheus portfolio list` prints it.","minLength":1,"type":"string"},"projectId":{"description":"Identifier (UUID) of the project; it must be one of the members get_portfolio_overview returns.","minLength":1,"type":"string"},"revision":{"description":"Source revision the observation was made on, such as a Git commit, 512 characters at most.","minLength":1,"type":"string"},"state":{"description":"Freshness observed. One of FRESH, STALE, MISSING, UNKNOWN.","minLength":1,"type":"string"}},"required":["portfolioId","projectId","state"],"type":"object"}
 
 tool: put_policy_override
 description: Create or CAS-update one explicit audited policy override.
@@ -208,7 +208,7 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: register_portfolio_project
 description: Register or refresh one project membership without deriving identity from paths.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"name":{"minLength":1,"type":"string"},"portfolioId":{"minLength":1,"type":"string"},"projectId":{"minLength":1,"type":"string"},"providers":{"minLength":1,"type":"string"},"repository":{"minLength":1,"type":"string"},"workspace":{"minLength":1,"type":"string"}},"required":["portfolioId","projectId","name"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"name":{"description":"Name shown for the project in this portfolio, 256 characters at most.","minLength":1,"type":"string"},"portfolioId":{"description":"Portfolio identifier (UUID), as create_portfolio returns it or `morpheus portfolio list` prints it.","minLength":1,"type":"string"},"projectId":{"description":"MORPHEUS project identifier (UUID) of the project to register, as `morpheus projects list` prints it.","minLength":1,"type":"string"},"providers":{"description":"Provider identifiers observed for the project, separated by commas, such as openspec,structured-markdown. A new registration without it erases the ones recorded.","minLength":1,"type":"string"},"repository":{"description":"Where the project's repository is, as scheme:value, such as git:https://example.org/project.git. A new registration without it erases the one recorded.","minLength":1,"type":"string"},"workspace":{"description":"Path of the project's workspace, recorded as an observation; MORPHEUS neither opens nor checks it here. A new registration without it erases the one recorded.","minLength":1,"type":"string"}},"required":["portfolioId","projectId","name"],"type":"object"}
 
 tool: resolve_external_reference
 description: Resolve one stored external reference live without mutating the published snapshot.
@@ -220,7 +220,7 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: traverse_portfolio
 description: Traverse cross-project references with explicit depth/node/link budgets.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"direction":{"minLength":1,"type":"string"},"maxDepth":{"maximum":8,"minimum":1,"type":"integer"},"maxLinks":{"maximum":5000,"minimum":1,"type":"integer"},"maxNodes":{"maximum":1000,"minimum":1,"type":"integer"},"portfolioId":{"minLength":1,"type":"string"},"startId":{"minLength":1,"type":"string"},"startProjectId":{"minLength":1,"type":"string"},"startType":{"minLength":1,"type":"string"}},"required":["portfolioId","startProjectId","startType","startId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"direction":{"description":"References to follow: OUTGOING, INCOMING or BOTH; BOTH by default.","minLength":1,"type":"string"},"maxDepth":{"description":"Number of references followed from the start, 4 by default.","maximum":8,"minimum":1,"type":"integer"},"maxLinks":{"description":"Number of references after which the traversal stops and says so, 1000 by default.","maximum":5000,"minimum":1,"type":"integer"},"maxNodes":{"description":"Number of entities after which the traversal stops and says so, 250 by default.","maximum":1000,"minimum":1,"type":"integer"},"portfolioId":{"description":"Portfolio identifier (UUID), as create_portfolio returns it or `morpheus portfolio list` prints it.","minLength":1,"type":"string"},"startId":{"description":"Identifier (UUID) of the entity the traversal starts from, as find_requirements, list_changes or execute_query returns it.","minLength":1,"type":"string"},"startProjectId":{"description":"Identifier (UUID) of the project of the starting entity; it must be one of the members get_portfolio_overview returns.","minLength":1,"type":"string"},"startType":{"description":"Type of the entity startId names, such as REQUIREMENT, SPECIFICATION or CHANGE; compared exactly, case included.","minLength":1,"type":"string"}},"required":["portfolioId","startProjectId","startType","startId"],"type":"object"}
 
 tool: update_policy_pack
 description: CAS-update a policy pack by creating a new immutable version.
