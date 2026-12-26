@@ -619,11 +619,17 @@ class ReleasedSchemaUpgradeTest {
             // Ordered by the text of archived_at, the later archive ('.500Z') comes first ('.' sorts before 'Z').
             for (Instant archivedAt : List.of(T0.plusMillis(500), T0)) {
                 boolean keyed = level >= 23;
-                try (PreparedStatement insert = connection.prepareStatement(
-                        "INSERT INTO sync_source_archives(project_id, source_path, fingerprint_sha256, size_bytes, "
-                                + "archived_at, reason, moved_to_path, source_revision" + (keyed ? ", archived_key" : "")
-                                + ") VALUES (?, 'specs/gone.md', ?, 120, ?, 'DELETED', NULL, 'rev-1'"
-                                + (keyed ? ", ?)" : ")"))) {
+                try (PreparedStatement insert = connection.prepareStatement(keyed
+                        ? """
+                        INSERT INTO sync_source_archives(project_id, source_path, fingerprint_sha256, size_bytes,
+                                                         archived_at, reason, moved_to_path, source_revision, archived_key)
+                        VALUES (?, 'specs/gone.md', ?, 120, ?, 'DELETED', NULL, 'rev-1', ?)
+                        """
+                        : """
+                        INSERT INTO sync_source_archives(project_id, source_path, fingerprint_sha256, size_bytes,
+                                                         archived_at, reason, moved_to_path, source_revision)
+                        VALUES (?, 'specs/gone.md', ?, 120, ?, 'DELETED', NULL, 'rev-1')
+                        """)) {
                     insert.setString(1, project.toString());
                     insert.setString(2, SHA256);
                     insert.setString(3, archivedAt.toString());
@@ -715,11 +721,17 @@ class ReleasedSchemaUpgradeTest {
             }
             boolean keyed = level >= 21;
             Instant auditedAt = T0.plusNanos(500_100_000L);
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO policy_audit(id, action, pack_id, version_id, rule_id, scope_kind, scope_id, actor, "
-                            + "reason, at" + (keyed ? ", at_key" : "")
-                            + ") VALUES (?, 'CREATE', ?, ?, NULL, NULL, NULL, 'upgrade-test', 'create', ?"
-                            + (keyed ? ", ?)" : ")"))) {
+            try (PreparedStatement insert = connection.prepareStatement(keyed
+                    ? """
+                    INSERT INTO policy_audit(id, action, pack_id, version_id, rule_id, scope_kind, scope_id, actor,
+                                             reason, at, at_key)
+                    VALUES (?, 'CREATE', ?, ?, NULL, NULL, NULL, 'upgrade-test', 'create', ?, ?)
+                    """
+                    : """
+                    INSERT INTO policy_audit(id, action, pack_id, version_id, rule_id, scope_kind, scope_id, actor,
+                                             reason, at)
+                    VALUES (?, 'CREATE', ?, ?, NULL, NULL, NULL, 'upgrade-test', 'create', ?)
+                    """)) {
                 insert.setString(1, auditId.toString());
                 insert.setString(2, pack.toString());
                 insert.setString(3, packVersionId.toString());
