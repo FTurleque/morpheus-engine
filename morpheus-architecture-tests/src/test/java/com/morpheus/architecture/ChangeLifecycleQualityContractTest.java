@@ -609,7 +609,7 @@ class ChangeLifecycleQualityContractTest {
                 String title,
                 List<String> risks,
                 Provenance provenance) {
-            return new ChangeProposal(
+            return ChangeProposal.notArchived(
                     ChangeId.generate(),
                     projectId,
                     Optional.empty(),

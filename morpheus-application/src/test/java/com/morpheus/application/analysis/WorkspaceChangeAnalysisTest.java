@@ -167,7 +167,7 @@ class WorkspaceChangeAnalysisTest {
             Requirement current = new Requirement(
                     new RequirementId(resolver.resolve(PROVIDER, "requirement", "R-0")), specification.id(),
                     Optional.of("R-0"), "Session expiry", "Sessions expire.", provenance);
-            ChangeProposal change = new ChangeProposal(
+            ChangeProposal change = ChangeProposal.notArchived(
                     new ChangeId(resolver.resolve(PROVIDER, "change", "remember-me")), request.projectId(),
                     Optional.of("remember-me"), "Remember me", "Keep a session", List.of(), List.of(), List.of(),
                     provenance);

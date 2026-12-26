@@ -243,7 +243,7 @@ stateDiagram-v2
 ```
 
 Le statut se décide une fois, à la fin de la lecture ; aucune catégorie ne passe d'un statut à l'autre. `UNSUPPORTED`
-vise les critères d'acceptation, les références externes et les archives, avec `OPTIONAL_CAPABILITY_UNAVAILABLE`. Une
+vise les critères d'acceptation et les références externes, avec `OPTIONAL_CAPABILITY_UNAVAILABLE`. Une
 exigence courante sans scénario rend `SCENARIOS` `PARTIAL`. Quand la sonde ou le budget refuse, toutes les catégories
 demandées sont `FAILED`, y compris celles-là.
 

@@ -93,7 +93,9 @@ public final class PublicPayloads {
                 "intent", item.intent(),
                 "scope", item.scope(),
                 "outOfScope", item.outOfScope(),
-                "risks", item.risks());
+                "risks", item.risks(),
+                "archived", item.filing().archived(),
+                "archivedOn", item.filing().archivedOn().map(Object::toString).orElse(""));
     }
 
     public static Map<String, Object> constraint(Constraint item) {

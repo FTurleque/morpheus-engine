@@ -13,9 +13,10 @@ Lecteurs concernés, tous dans `com.morpheus.provider.openspec` :
 | `OpenSpecSpecificationProvider` | sonde : schéma déclaré, capacités |
 | `OpenSpecSpecificationContentReader` | lecteur de contenu : lit les trois groupes et rend un rapport par catégorie |
 | `OpenSpecCurrentSpecificationReader` | groupe `current` : `openspec/specs/**/spec.md` |
-| `OpenSpecChangeMetadataReader` | groupe `changes` : `proposal.md`, contraintes, décisions de conception, tâches |
+| `OpenSpecChangeMetadataReader` | groupe `changes` : `proposal.md`, contraintes, décisions de conception, tâches, des changements actifs et archivés |
 | `OpenSpecRequirementDeltaReader` | groupe `requirement-deltas` : `openspec/changes/<change>/specs/**/spec.md` |
-| `OpenSpecWorkspaceListing` | énumération des racines de changement et des `spec.md`, vérifiée contre le budget |
+| `OpenSpecWorkspaceListing` | énumération des racines de changement, actives et archivées, et des `spec.md`, vérifiée contre le budget |
+| `OpenSpecChangeRoot` | une racine de changement, son rangement et la date d'archivage que porte son nom |
 | `OpenSpecCodeFences` | masque des blocs de code, partagé par les lecteurs courant et de deltas |
 | `OpenSpecSourceAttribution` | rattachement d'un échec au fichier qui l'a causé |
 | `OpenSpecSpecificationProvider.SOURCE_DIRECTORIES` | les répertoires que lit le provider, que `sync` passe au scan des sources |
@@ -49,20 +50,50 @@ Le lecteur de contenu lit trois groupes indépendamment, pour qu'un groupe en é
 - Les deltas désignent des changements : si le groupe `changes` échoue, `REQUIREMENT_DELTAS` est `FAILED` lui aussi, et
   les deltas ne sont pas tentés.
 - `SCENARIOS` est `PARTIAL` (`PARTIAL_INGESTION`) quand au moins une exigence courante n'a aucun scénario normalisé.
-- Trois catégories ne sont jamais lues et rendent `UNSUPPORTED` (`OPTIONAL_CAPABILITY_UNAVAILABLE` quand elles sont
+- Deux catégories ne sont jamais lues et rendent `UNSUPPORTED` (`OPTIONAL_CAPABILITY_UNAVAILABLE` quand elles sont
   demandées) :
 
   | Catégorie | Raison |
   |---|---|
   | `ACCEPTANCE_CRITERIA` | un scénario OpenSpec n'est pas un critère d'acceptance ; aucune conversion implicite |
   | `EXTERNAL_REFERENCES` | l'ingestion des références externes depuis OpenSpec n'est pas définie |
-  | `ARCHIVES` | la normalisation des archives relève de la projection temporelle |
 
-- Le répertoire `openspec/changes/archive/` n'est jamais lu comme un changement : `OpenSpecWorkspaceListing.changeRoots` l'exclut.
+- `ARCHIVES` compte les changements archivés, décrits ci-dessous ; un espace de travail sans `openspec/changes/archive/`
+  la rend `ABSENT`.
 
 La fixture `experiments/m0/fixtures/openspec-partial` illustre une lecture partielle : `CURRENT_SPECIFICATIONS` et
 `REQUIREMENTS` sont `READ`, `SCENARIOS` est `PARTIAL`, `CHANGES` est `ABSENT`, et un `PARTIAL_INGESTION` est émis ; les
 éléments valides restent publiés.
+
+## Changements actifs et archivés
+
+`OpenSpecWorkspaceListing` rend deux listes de racines (`OpenSpecChangeRoot`), vérifiées contre le budget d'ingestion :
+`activeChangeRoots`, les répertoires de `openspec/changes/` hors `archive`, et `archivedChangeRoots`, ceux de
+`openspec/changes/archive/`. Le nom `archive` est réservé : ce n'est jamais un changement.
+
+```mermaid
+flowchart TD
+    d(["Répertoire sous openspec/changes"]) --> a{"Sous archive ?"}
+    a -->|"non"| actif["Changement actif : métadonnées et deltas lus"]
+    a -->|"oui"| date{"Préfixe de date lisible ?"}
+    date -->|"oui"| hist["Changement archivé daté : métadonnées seules"]
+    date -->|"non"| q["Changement archivé sans date : métadonnées seules"]
+```
+
+- `OpenSpecChangeMetadataReader` lit les archivés par les mêmes règles que les actifs : proposition, contraintes, décisions
+  et tâches. Une archive écrite sous un ancien schéma est lue par les règles en vigueur.
+- `OpenSpecRequirementDeltaReader` ne reçoit que les racines actives : aucun delta archivé n'est lu ni publié, puisque les
+  spécifications courantes le portent déjà.
+- La date d'archivage est le préfixe `AAAA-MM-JJ` du nom du répertoire, quand c'est une date du calendrier. Sinon le
+  changement est archivé sans date ; aucune date n'est inventée.
+- La clé d'un changement archivé est le nom de son répertoire. Son identité est tirée de `archive/<répertoire>` : elle
+  est donc distincte de celle d'un changement actif de même nom, et le changement qu'on archive reçoit une identité
+  nouvelle.
+- Une archive illisible est refusée comme un changement actif illisible : la publication s'arrête et nomme le fichier.
+- L'archive est lue quand `ARCHIVES` ou une catégorie du groupe `changes` est demandée.
+
+Ce que l'historique devient dans un snapshot est décrit dans
+[lecture des changements historiques](specifications/historical-change-reading.md).
 
 ## Décodage des fichiers
 

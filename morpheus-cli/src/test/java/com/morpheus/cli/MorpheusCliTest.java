@@ -848,7 +848,7 @@ class MorpheusCliTest {
         Path workspace = tempDir.resolve("unreadable-changes");
         Path source = RepositoryRoot.fixture("openspec-basic");
         try (var paths = Files.walk(source)) {
-            for (Path path : paths.toList()) {
+            for (Path path : paths.filter(file -> !source.relativize(file).startsWith("openspec/changes/archive")).toList()) {
                 Path target = workspace.resolve(source.relativize(path).toString());
                 if (Files.isDirectory(path)) {
                     Files.createDirectories(target);

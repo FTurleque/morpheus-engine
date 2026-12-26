@@ -192,7 +192,7 @@ class CompactQueryViewContractTest {
         Evidence evidence = evidence("specs/change.md", 10, 20, "sha256:change");
         Provenance provenance = provenance(evidence.id(), "CHANGE-1");
         ChangeId changeId = ChangeId.generate();
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 changeId,
                 projectId,
                 Optional.of("CHANGE-1"),

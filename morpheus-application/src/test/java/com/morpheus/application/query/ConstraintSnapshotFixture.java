@@ -92,7 +92,7 @@ public final class ConstraintSnapshotFixture {
 
     public SnapshotBusinessContentStore content() {
         Provenance provenance = provenance();
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 changeId, projectId, Optional.of("large-change"), "Large change", "Many constraints",
                 List.of(), List.of(), List.of(), provenance);
         SnapshotBusinessContent content = new SnapshotBusinessContent(
@@ -106,7 +106,7 @@ public final class ConstraintSnapshotFixture {
                 List.of(),
                 List.of(),
                 List.of(definition, support));
-        return port(SnapshotBusinessContentStore.class, "findSnapshotContent", Optional.of(content));
+        return port(SnapshotBusinessContentStore.class, "findUnarchivedContent", Optional.of(content));
     }
 
     private Constraint nonBlocking(ConstraintId id) {

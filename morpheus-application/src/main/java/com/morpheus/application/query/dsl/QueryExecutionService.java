@@ -167,7 +167,7 @@ public final class QueryExecutionService {
         if (type == QueryEntityType.PORTFOLIO_MEMBERSHIP || type == QueryEntityType.PORTFOLIO_REFERENCE) {
             throw new IllegalArgumentException(type + " requires portfolio scope");
         }
-        SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.get().id())
+        SnapshotBusinessContent content = contentStore.findUnarchivedContent(snapshot.get().id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.get().id()));
         return switch (type) {

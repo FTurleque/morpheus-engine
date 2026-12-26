@@ -13,6 +13,8 @@ import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.domain.change.ChangeId;
+import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -22,6 +24,7 @@ import com.morpheus.domain.version.SpecificationVersion;
 import com.morpheus.domain.version.SpecificationVersionId;
 import com.morpheus.store.sqlite.adapter.SqliteCompositionStateStore;
 import com.morpheus.store.sqlite.adapter.SqlitePolicyPackStore;
+import com.morpheus.store.sqlite.adapter.SqliteSnapshotBusinessContentStore;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import com.morpheus.store.sqlite.adapter.SqliteSyncStateStore;
 import com.morpheus.store.sqlite.adapter.SqliteVersionedRequirementStore;
@@ -66,7 +69,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * database is still writable.</p>
  *
  * <p>Those rows are written by this test, in the shape of the insert statements of the stores at the tags
- * ({@code v1.0.0}, {@code v1.1.0}, {@code v1.2.0}, {@code v1.2.1}), so every family a later migration touches is
+ * ({@code v1.0.0}, {@code v1.1.0}, {@code v1.2.0}, {@code v1.2.1}, {@code v1.2.4}), so every family a later migration touches is
  * populated at every level. The second factory starts from what the released program itself wrote: one database per
  * level under {@code published-databases/}, produced by the CLI of the tag that shipped the level
  * ({@link PublishedDatabaseUpgrade}). The single-migration tests ({@code SqliteSchemaMigrationTest} and its neighbours)
@@ -77,7 +80,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * level is accepted.</p>
  */
 class ReleasedSchemaUpgradeTest {
-    static final int ROW_SHAPES_KNOWN_THROUGH = 20;
+    static final int ROW_SHAPES_KNOWN_THROUGH = 28;
 
     private static final String LEDGER_SQL = "SELECT version, name, checksum, applied_at FROM schema_migrations ORDER BY version";
     private static final Instant T0 = Instant.parse("2026-06-01T10:00:00Z");
@@ -191,6 +194,7 @@ class ReleasedSchemaUpgradeTest {
     private void readBackThroughTheStores(Path database, Fixture fixture) {
         readBackProjectAndSnapshots(database, fixture);
         readBackSpecificationVersions(database, fixture);
+        readBackChanges(database, fixture);
         readBackSyncState(database, fixture);
         readBackComposition(database, fixture);
         if (fixture.hasPolicies()) {
@@ -226,6 +230,16 @@ class ReleasedSchemaUpgradeTest {
                             fixture.activeSnapshot, fixture.versionB)),
                     versions.findSnapshotVersion(fixture.activeSnapshot),
                     "SqliteVersionedRequirementStore.findSnapshotVersion lost the binding");
+        }
+    }
+
+    private void readBackChanges(Path database, Fixture fixture) {
+        try (var content = new SqliteSnapshotBusinessContentStore(database)) {
+            var active = content.findSnapshotContent(fixture.activeSnapshot).orElseThrow();
+            assertEquals(List.of(fixture.change), active.changes().stream().map(ChangeProposal::id).toList(),
+                    "SqliteSnapshotBusinessContentStore.findSnapshotContent lost the change");
+            assertEquals(ChangeSourceFiling.notArchived(), active.changes().getFirst().filing(),
+                    "a change published before its source filing was recorded must read back as not archived");
         }
     }
 
@@ -431,6 +445,7 @@ class ReleasedSchemaUpgradeTest {
         final PolicyIds.PackId pack = PolicyIds.PackId.generate();
         final PolicyIds.VersionId packVersionId = PolicyIds.VersionId.generate();
         final DomainIdentity auditId = DomainIdentity.generate();
+        final ChangeId change = ChangeId.generate();
         private final PolicyPack.Version packVersion;
 
         Fixture(int level) {
@@ -467,6 +482,7 @@ class ReleasedSchemaUpgradeTest {
         void writeRows(Connection connection) throws SQLException {
             writeProjectAndSnapshots(connection);
             writeSpecificationVersions(connection);
+            writeChange(connection);
             writeSyncState(connection);
             writeComposition(connection);
             if (hasPolicies()) {
@@ -475,8 +491,9 @@ class ReleasedSchemaUpgradeTest {
         }
 
         private void writeProjectAndSnapshots(Connection connection) throws SQLException {
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO projects(id, root_scheme, root_value) VALUES (?, ?, ?)")) {
+            try (PreparedStatement insert = connection.prepareStatement(level >= 28
+                    ? "INSERT INTO projects(id, root_scheme, root_value, provider_id) VALUES (?, ?, ?, 'openspec')"
+                    : "INSERT INTO projects(id, root_scheme, root_value) VALUES (?, ?, ?)")) {
                 insert.setString(1, project.toString());
                 insert.setString(2, "file");
                 insert.setString(3, "workspace-upgrade");
@@ -542,6 +559,36 @@ class ReleasedSchemaUpgradeTest {
             }
         }
 
+        private void writeChange(Connection connection) throws SQLException {
+            String evidence = DomainIdentity.generate().toString();
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO snapshot_business_content(snapshot_id, specification_version_id) VALUES (?, ?)")) {
+                insert.setString(1, activeSnapshot.toString());
+                insert.setString(2, versionB.toString());
+                insert.executeUpdate();
+            }
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO snapshot_evidence(snapshot_id, evidence_id, source_scheme, source_value) "
+                            + "VALUES (?, ?, 'file', 'changes/add-login/proposal.md')")) {
+                insert.setString(1, activeSnapshot.toString());
+                insert.setString(2, evidence);
+                insert.executeUpdate();
+            }
+            try (PreparedStatement insert = connection.prepareStatement("""
+                    INSERT INTO snapshot_changes(
+                        snapshot_id, change_id, project_id, change_key, title, intent,
+                        provider_id, source_scheme, source_value, evidence_id
+                    ) VALUES (?, ?, ?, 'add-login', 'Add login', 'Let a user sign in.',
+                        'openspec', 'file', 'changes/add-login/proposal.md', ?)
+                    """)) {
+                insert.setString(1, activeSnapshot.toString());
+                insert.setString(2, change.toString());
+                insert.setString(3, project.toString());
+                insert.setString(4, evidence);
+                insert.executeUpdate();
+            }
+        }
+
         private void writeSyncState(Connection connection) throws SQLException {
             String columns = "project_id, last_attempt_at, last_successful_sync_at, last_observed_change_at, "
                     + "source_revision, last_successful_mode, pending_full_rebuild_reason, inventory_captured_at, "
@@ -571,7 +618,14 @@ class ReleasedSchemaUpgradeTest {
             }
             // Ordered by the text of archived_at, the later archive ('.500Z') comes first ('.' sorts before 'Z').
             for (Instant archivedAt : List.of(T0.plusMillis(500), T0)) {
-                try (PreparedStatement insert = connection.prepareStatement("""
+                boolean keyed = level >= 23;
+                try (PreparedStatement insert = connection.prepareStatement(keyed
+                        ? """
+                        INSERT INTO sync_source_archives(project_id, source_path, fingerprint_sha256, size_bytes,
+                                                         archived_at, reason, moved_to_path, source_revision, archived_key)
+                        VALUES (?, 'specs/gone.md', ?, 120, ?, 'DELETED', NULL, 'rev-1', ?)
+                        """
+                        : """
                         INSERT INTO sync_source_archives(project_id, source_path, fingerprint_sha256, size_bytes,
                                                          archived_at, reason, moved_to_path, source_revision)
                         VALUES (?, 'specs/gone.md', ?, 120, ?, 'DELETED', NULL, 'rev-1')
@@ -579,6 +633,9 @@ class ReleasedSchemaUpgradeTest {
                     insert.setString(1, project.toString());
                     insert.setString(2, SHA256);
                     insert.setString(3, archivedAt.toString());
+                    if (keyed) {
+                        insert.setString(4, orderKey(archivedAt));
+                    }
                     insert.executeUpdate();
                 }
             }
@@ -662,17 +719,33 @@ class ReleasedSchemaUpgradeTest {
                 insert.setString(5, T0.toString());
                 insert.executeUpdate();
             }
-            try (PreparedStatement insert = connection.prepareStatement("""
-                    INSERT INTO policy_audit(
-                        id, action, pack_id, version_id, rule_id, scope_kind, scope_id, actor, reason, at)
+            boolean keyed = level >= 21;
+            Instant auditedAt = T0.plusNanos(500_100_000L);
+            try (PreparedStatement insert = connection.prepareStatement(keyed
+                    ? """
+                    INSERT INTO policy_audit(id, action, pack_id, version_id, rule_id, scope_kind, scope_id, actor,
+                                             reason, at, at_key)
+                    VALUES (?, 'CREATE', ?, ?, NULL, NULL, NULL, 'upgrade-test', 'create', ?, ?)
+                    """
+                    : """
+                    INSERT INTO policy_audit(id, action, pack_id, version_id, rule_id, scope_kind, scope_id, actor,
+                                             reason, at)
                     VALUES (?, 'CREATE', ?, ?, NULL, NULL, NULL, 'upgrade-test', 'create', ?)
                     """)) {
                 insert.setString(1, auditId.toString());
                 insert.setString(2, pack.toString());
                 insert.setString(3, packVersionId.toString());
-                insert.setString(4, T0.plusNanos(500_100_000L).toString());
+                insert.setString(4, auditedAt.toString());
+                if (keyed) {
+                    insert.setString(5, orderKey(auditedAt));
+                }
                 insert.executeUpdate();
             }
+        }
+
+        /** The order key the stores write since V021 and V023: seconds on 13 digits, a dot, nanoseconds on 9. */
+        private static String orderKey(Instant instant) {
+            return "%013d.%09d".formatted(instant.getEpochSecond(), instant.getNano());
         }
     }
 }

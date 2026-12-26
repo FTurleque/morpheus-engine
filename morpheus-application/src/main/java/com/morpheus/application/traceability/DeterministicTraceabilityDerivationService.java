@@ -2,6 +2,8 @@ package com.morpheus.application.traceability;
 
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
+import com.morpheus.domain.change.ChangeId;
+import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.scenario.Scenario;
@@ -23,8 +25,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
-/** Deterministically derives only traceability relations already encoded by normalized structural references. */
+/**
+ * Deterministically derives only traceability relations already encoded by normalized structural references. An archived
+ * change takes part in none: a traversal reads links without the content that says which change is archived.
+ */
 public final class DeterministicTraceabilityDerivationService {
 
     public List<TraceabilityLink> derive(
@@ -36,6 +42,10 @@ public final class DeterministicTraceabilityDerivationService {
         Objects.requireNonNull(observedAt, "observedAt");
 
         Map<TraceabilityDerivationKey, Set<EvidenceId>> evidenceByKey = new TreeMap<>();
+        Set<ChangeId> archived = content.changes().stream()
+                .filter(change -> change.filing().archived())
+                .map(ChangeProposal::id)
+                .collect(Collectors.toSet());
 
         content.requirements().forEach(requirement -> addFact(
                 evidenceByKey,
@@ -48,7 +58,7 @@ public final class DeterministicTraceabilityDerivationService {
 
         content.scenarios().forEach(scenario -> deriveScenario(evidenceByKey, scenario));
 
-        content.constraints().forEach(constraint -> addFact(
+        content.constraints().stream().filter(item -> !archived.contains(item.changeId())).forEach(constraint -> addFact(
                 evidenceByKey,
                 new TraceabilityDerivationKey(
                         ref(TraceabilityEntityKind.CONSTRAINT, constraint.id().value()),
@@ -57,7 +67,7 @@ public final class DeterministicTraceabilityDerivationService {
                         ref(TraceabilityEntityKind.CHANGE, constraint.changeId().value())),
                 constraint.provenance().evidenceId()));
 
-        content.designDecisions().forEach(decision -> addFact(
+        content.designDecisions().stream().filter(item -> !archived.contains(item.changeId())).forEach(decision -> addFact(
                 evidenceByKey,
                 new TraceabilityDerivationKey(
                         ref(TraceabilityEntityKind.DESIGN_DECISION, decision.id().value()),
@@ -78,7 +88,9 @@ public final class DeterministicTraceabilityDerivationService {
             delta.scenarios().forEach(scenario -> deriveScenario(evidenceByKey, scenario));
         });
 
-        content.acceptanceCriteria().forEach(criterion -> deriveAcceptanceCriterion(evidenceByKey, criterion));
+        content.acceptanceCriteria().stream()
+                .filter(item -> item.changeId().filter(archived::contains).isEmpty())
+                .forEach(criterion -> deriveAcceptanceCriterion(evidenceByKey, criterion));
 
         List<TraceabilityLink> links = new ArrayList<>(evidenceByKey.size());
         Map<TraceabilityLinkId, TraceabilityDerivationKey> keyByLinkId = new HashMap<>();

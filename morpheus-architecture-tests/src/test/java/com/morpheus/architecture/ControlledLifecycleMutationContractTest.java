@@ -325,7 +325,7 @@ class ControlledLifecycleMutationContractTest {
                 Optional.of("change:m17"),
                 Optional.of("revision-m17"),
                 evidence.id());
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 changeId,
                 projectId,
                 Optional.of("m17-controlled-write"),

@@ -14,6 +14,7 @@ import com.morpheus.domain.acceptance.AcceptanceCriterionId;
 import com.morpheus.domain.acceptance.VerificationStatus;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
 import com.morpheus.domain.constraint.ConstraintBlockingMode;
@@ -183,8 +184,15 @@ public final class PublishedSnapshotWorld {
     }
 
     public ChangeProposal change(String key) {
+        return change(key, ChangeSourceFiling.notArchived(), definition);
+    }
+
+    /** A change of the given filing, cited by the given evidence. */
+    public ChangeProposal change(String key, ChangeSourceFiling filing, Evidence cited) {
+        Provenance provenance = new Provenance(new ProviderId("world-provider"), Optional.of("1"), cited.source(),
+                Optional.of("external"), Optional.of("rev-1"), cited.id());
         ChangeProposal created = new ChangeProposal(new ChangeId(next()), projectId, Optional.of(key), "Change " + key,
-                "Intent of " + key, List.of("scope"), List.of("out"), List.of("risk"), provenance());
+                "Intent of " + key, List.of("scope"), List.of("out"), List.of("risk"), filing, provenance);
         changes.add(created);
         return created;
     }

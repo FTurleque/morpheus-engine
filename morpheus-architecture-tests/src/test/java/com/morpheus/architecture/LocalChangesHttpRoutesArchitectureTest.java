@@ -36,7 +36,7 @@ class LocalChangesHttpRoutesArchitectureTest {
         assertTrue(routes.contains("requestDecoder.readRequiredJson(exchange, LifecycleMutationRequest.class)"));
         assertTrue(routes.contains("MorpheusHttpRouteGuards.requireMethod(method, \"POST\")"));
         assertTrue(routes.contains("MorpheusHttpRouteGuards.requireMethod(method, \"GET\")"));
-        assertTrue(routes.contains("service.listChanges(projectId, page(query))"));
+        assertTrue(routes.contains("service.listChanges(projectId, query.booleanValue(ARCHIVED, false), pageOf(query))"));
         assertTrue(routes.contains("service.change(projectId, segments.get(3))"));
         assertTrue(routes.contains("service.constraints(projectId, changeId, page(query))"));
         assertTrue(routes.contains("service.acceptanceCriteria(projectId, changeId, page(query))"));

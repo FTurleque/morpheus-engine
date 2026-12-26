@@ -59,7 +59,7 @@ specification.context	READ	EXPLICITLY_NOT_EXPOSED	get_specification_context	GET 
 requirement.find	READ	requirements find	find_requirements	GET /api/v1/projects/{projectId}/requirements	Lexical requirement search over the ACTIVE snapshot, paged
 requirement.trace	READ	trace-requirement	trace_requirement	GET /api/v1/projects/{projectId}/requirements/{requirementId}/trace	Bounded traceability traversal that declares its truncation reason (ADR-0183)
 change.get	READ	changes get	get_change	GET /api/v1/projects/{projectId}/changes/{changeId}	One change of the ACTIVE snapshot
-change.list	READ	changes list	list_changes	GET /api/v1/projects/{projectId}/changes	Paged changes of the ACTIVE snapshot
+change.list	READ	changes list	list_changes	GET /api/v1/projects/{projectId}/changes	Paged changes of the ACTIVE snapshot; the archived filter (--archived, archived) reads the ones the source archived
 change.constraints	READ	constraints list	get_constraints	GET /api/v1/projects/{projectId}/changes/{changeId}/constraints	Paged constraints of one change
 change.design-decisions	READ	decisions list	get_design_decisions	GET /api/v1/projects/{projectId}/changes/{changeId}/design-decisions	Paged design decisions of one change
 change.implementation-tasks	READ	tasks list	get_implementation_tasks	GET /api/v1/projects/{projectId}/changes/{changeId}/implementation-tasks	Paged implementation tasks of one change

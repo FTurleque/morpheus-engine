@@ -428,7 +428,7 @@ class PolicyEvaluationCostTest {
             List<Constraint> constraints = new ArrayList<>();
             for (ChangeId changeId : List.of(changeA, changeB)) {
                 String key = changeId.equals(changeA) ? "A" : "B";
-                changes.add(new ChangeProposal(
+                changes.add(ChangeProposal.notArchived(
                         changeId, projectId, Optional.of("CHG-PRF-22-" + key), "Change " + key, "Governed change",
                         List.of("requirements"), List.of(), List.of(), provenance));
                 tasks.add(new ImplementationTask(

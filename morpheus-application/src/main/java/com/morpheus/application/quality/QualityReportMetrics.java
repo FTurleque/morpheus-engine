@@ -91,6 +91,14 @@ public record QualityReportMetrics(
         return totalTasks == 0 ? CoverageRatioStatus.UNDEFINED_EMPTY_POPULATION : CoverageRatioStatus.MEASURED;
     }
 
+    /**
+     * The findings of severity WARNING and above, the ones a policy counts. An INFO finding says what the snapshot does
+     * not let anyone observe, or what an author may want to know: it is reported, and it blocks nobody.
+     */
+    public int findingsAboveInformation() {
+        return totalFindings - findingsBySeverity.getOrDefault(DiagnosticSeverity.INFO, 0);
+    }
+
     /** Whether the share of CURRENT requirements that a scenario references is a measurement. */
     public CoverageRatioStatus scenarioCoverageStatus() {
         CoverageRatioStatus population = requirementCoverageStatus();

@@ -247,7 +247,7 @@ public final class StructuredMarkdownSpecificationContentReader implements Speci
         rejectDuplicate(result.changeIdsByKey, key, "change");
         ChangeId id = new ChangeId(identities.resolve(providerId(), "change", parsed.externalId));
         result.changeIdsByKey.put(key, id);
-        result.changes.add(new ChangeProposal(
+        result.changes.add(ChangeProposal.notArchived(
                 id,
                 request.projectId(),
                 Optional.of(key),

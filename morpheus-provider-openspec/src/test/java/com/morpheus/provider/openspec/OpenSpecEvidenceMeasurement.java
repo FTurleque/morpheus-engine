@@ -42,6 +42,8 @@ import java.util.stream.Stream;
  * </ul>
  * <p>Per requirement of the current specifications, it reports the bytes the requirement and its scenarios cite as
  * excerpts, and their ratio to the text of the requirement block they come from.</p>
+ * <p>A second table gives what the session counted of every other cumulative quantity, with the share of its default
+ * bound: raising one bound says nothing of the others.</p>
  */
 final class OpenSpecEvidenceMeasurement {
     private OpenSpecEvidenceMeasurement() {
@@ -52,12 +54,22 @@ final class OpenSpecEvidenceMeasurement {
             throw new IllegalArgumentException("usage: OpenSpecEvidenceMeasurement <workspace root>...");
         }
         System.out.println("| corpus | specs (o) | évidence par extrait (o) | évidence une fois par ligne (o) "
-                + "| dont changements actifs (o, nombre) | compté par la session (o) | exigences "
+                + "| dont changements, archivés compris (o, actifs) | compté par la session (o) | exigences "
                 + "| médiane par exigence (o) | max par exigence (o) | rapport médian au texte "
                 + "| rapport max au texte | groupes en échec |");
         System.out.println("|---|---|---|---|---|---|---|---|---|---|---|---|");
+        List<Measurement> measurements = new ArrayList<>();
         for (String argument : arguments) {
-            System.out.println(measure(Path.of(argument).toAbsolutePath().normalize()).row());
+            Measurement measurement = measure(Path.of(argument).toAbsolutePath().normalize());
+            measurements.add(measurement);
+            System.out.println(measurement.row());
+        }
+        System.out.println();
+        System.out.println("| corpus | changements archivés | fichiers | octets agrégés | lignes | blocs | entités "
+                + "| évidence |");
+        System.out.println("|---|---|---|---|---|---|---|---|");
+        for (Measurement measurement : measurements) {
+            System.out.println(measurement.boundsRow());
         }
     }
 
@@ -104,10 +116,13 @@ final class OpenSpecEvidenceMeasurement {
         } catch (RuntimeException failure) {
             failures.add("current: " + failure.getMessage());
         }
-        List<Path> changeRoots = OpenSpecWorkspaceListing.changeRoots(root, session);
+        List<OpenSpecChangeRoot> changeRoots = OpenSpecWorkspaceListing.activeChangeRoots(root, session);
+        List<OpenSpecChangeRoot> archivedRoots = OpenSpecWorkspaceListing.archivedChangeRoots(root, session);
+        List<OpenSpecChangeRoot> everyRoot = new ArrayList<>(changeRoots);
+        everyRoot.addAll(archivedRoots);
         try {
             evidence.addAll(new OpenSpecChangeMetadataReader().readContained(
-                    root, projectId, OpenSpecEvidenceMeasurement::identity, session, probe, changeRoots)
+                    root, projectId, OpenSpecEvidenceMeasurement::identity, session, probe, everyRoot)
                     .content().evidence());
         } catch (RuntimeException failure) {
             failures.add("changes: " + failure.getMessage());
@@ -170,7 +185,14 @@ final class OpenSpecEvidenceMeasurement {
                 eachLineOnce,
                 eachLineOnceInChanges,
                 changeRoots.size(),
+                archivedRoots.size(),
                 session.evidenceBytes(),
+                List.of(share(session.fileCount(), defaults.maxFiles()),
+                        share(session.aggregateBytes(), defaults.maxAggregateBytes()),
+                        share(session.lineCount(), defaults.maxLines()),
+                        share(session.blockCount(), defaults.maxBlocks()),
+                        share(session.entityCount(), defaults.maxEntities()),
+                        share(session.evidenceBytes(), defaults.maxEvidenceBytes())),
                 perRequirement.size(),
                 median(perRequirement),
                 perRequirement.isEmpty() ? 0 : perRequirement.getLast(),
@@ -186,13 +208,19 @@ final class OpenSpecEvidenceMeasurement {
             long eachLineOnce,
             long eachLineOnceInChanges,
             int activeChanges,
+            int archivedChanges,
             long countedBySession,
+            List<String> sharesOfTheBounds,
             int requirements,
             double medianPerRequirement,
             long maximumPerRequirement,
             double medianRatio,
             double maximumRatio,
             List<String> failures) {
+
+        String boundsRow() {
+            return "| " + corpus + " | " + archivedChanges + " | " + String.join(" | ", sharesOfTheBounds) + " |";
+        }
 
         String row() {
             return String.join(" | ",
@@ -209,6 +237,10 @@ final class OpenSpecEvidenceMeasurement {
                     String.format(java.util.Locale.ROOT, "%.2f", maximumRatio),
                     failures.isEmpty() ? "aucun" : String.join("; ", failures)) + " |";
         }
+    }
+
+    private static String share(long counted, long bound) {
+        return String.format(java.util.Locale.ROOT, "%d (%.0f %%)", counted, 100.0 * counted / bound);
     }
 
     private static DomainIdentity identity(

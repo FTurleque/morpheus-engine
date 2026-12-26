@@ -1,14 +1,17 @@
-# Installer MORPHEUS 1.2.4
+# Installer MORPHEUS 1.2.5
 
-MORPHEUS 1.2.4 est distribué avec son propre runtime Java. **L’utilisateur final n’a besoin ni de Git, ni de Maven, ni d’un JDK.**
+MORPHEUS 1.2.5 est distribué avec son propre runtime Java. **L’utilisateur final n’a besoin ni de Git, ni de Maven, ni d’un JDK.**
+
+> 1.2.5 est en préparation. La version stable publiée est 1.2.4 : tant que 1.2.5 n'est pas publiée, les fichiers à
+> télécharger portent `1.2.4` à la place de `1.2.5`.
 
 ## Windows — installation recommandée
 
-Artefacts publiés :
+Artefacts :
 
 ```text
-MORPHEUS-1.2.4-windows-x64-setup.exe
-MORPHEUS-1.2.4-windows-x64-setup.exe.sha256
+MORPHEUS-1.2.5-windows-x64-setup.exe
+MORPHEUS-1.2.5-windows-x64-setup.exe.sha256
 ```
 
 Le setup est **per-user** et ne demande pas d’élévation administrative.
@@ -39,7 +42,7 @@ Après installation :
 & "$env:LOCALAPPDATA\Programs\MORPHEUS\morpheus.exe" paths
 ```
 
-Version attendue : `1.2.4`.
+Version attendue : `1.2.5`.
 
 Windows remet son environnement à un processus quand il démarre. Avec l'option « Ajouter MORPHEUS au PATH
 utilisateur », la commande `morpheus` est donc reconnue dans les terminaux ouverts après l'installation ; un terminal
@@ -76,9 +79,11 @@ Mettre à jour ou désinstaller MORPHEUS ne supprime pas le knowledge store par 
 
 ## Mise à jour Windows
 
+**Avant de mettre à jour depuis 1.2.4, lire [UPGRADE_1_2_5.md](UPGRADE_1_2_5.md)** : 1.2.5 fait avancer le schéma SQLite à sa première ouverture de la base, et le seul retour possible passe par une sauvegarde prise avant.
+
 **Avant de mettre à jour depuis 1.2.1, lire [UPGRADE_1_2_4.md](UPGRADE_1_2_4.md)** (depuis 1.2.0 ou 1.1.0, lire aussi [UPGRADE_1_2_1.md](UPGRADE_1_2_1.md)) : 1.2.4 fait avancer le schéma SQLite à sa première ouverture de la base, et le seul retour possible passe par une sauvegarde prise avant.
 
-Lancer ensuite le setup 1.2.4 avec le même utilisateur Windows. Le setup conserve le même AppId et remplace les fichiers programme sans supprimer `data`, `config`, `logs` ou `backups`.
+Lancer ensuite le setup avec le même utilisateur Windows. Le setup conserve le même AppId et remplace les fichiers programme sans supprimer `data`, `config`, `logs` ou `backups`.
 
 ### MORPHEUS est en cours d'utilisation
 
@@ -115,9 +120,9 @@ L’état persistant sous `%LOCALAPPDATA%\MORPHEUS` est conservé par défaut.
 Artefacts :
 
 ```text
-morpheus-1.2.4-windows-x64.zip
-morpheus-1.2.4-windows-x64.zip.sha256
-morpheus-1.2.4-windows-x64-release-manifest.json
+morpheus-1.2.5-windows-x64.zip
+morpheus-1.2.5-windows-x64.zip.sha256
+morpheus-1.2.5-windows-x64-release-manifest.json
 ```
 
 Extraire puis lancer :
@@ -133,16 +138,16 @@ Le gestionnaire MCP est inclus sous `integration\configure-mcp-clients.ps1`.
 Artefacts :
 
 ```text
-morpheus-1.2.4-linux-x64.tar.gz
-morpheus-1.2.4-linux-x64.tar.gz.sha256
-morpheus-1.2.4-linux-x64-release-manifest.json
+morpheus-1.2.5-linux-x64.tar.gz
+morpheus-1.2.5-linux-x64.tar.gz.sha256
+morpheus-1.2.5-linux-x64-release-manifest.json
 ```
 
 Vérifier puis extraire :
 
 ```bash
-sha256sum -c morpheus-1.2.4-linux-x64.tar.gz.sha256
-tar -xzf morpheus-1.2.4-linux-x64.tar.gz
+sha256sum -c morpheus-1.2.5-linux-x64.tar.gz.sha256
+tar -xzf morpheus-1.2.5-linux-x64.tar.gz
 ./morpheus/bin/morpheus --version
 ```
 
@@ -231,19 +236,19 @@ Voir [INTEGRATIONS.md](INTEGRATIONS.md).
 Windows :
 
 ```powershell
-Get-FileHash .\MORPHEUS-1.2.4-windows-x64-setup.exe -Algorithm SHA256
-Get-Content .\MORPHEUS-1.2.4-windows-x64-setup.exe.sha256
+Get-FileHash .\MORPHEUS-1.2.5-windows-x64-setup.exe -Algorithm SHA256
+Get-Content .\MORPHEUS-1.2.5-windows-x64-setup.exe.sha256
 ```
 
 Linux :
 
 ```bash
-sha256sum -c morpheus-1.2.4-linux-x64.tar.gz.sha256
+sha256sum -c morpheus-1.2.5-linux-x64.tar.gz.sha256
 ```
 
 ## Signature de l'éditeur (Windows)
 
-L'installeur et le lanceur de MORPHEUS 1.2.4 **ne sont pas signés** par un certificat d'éditeur. Au lancement de
+L'installeur et le lanceur de MORPHEUS 1.2.5 **ne sont pas signés** par un certificat d'éditeur. Au lancement de
 l'installeur, Windows le présente comme provenant d'un **éditeur inconnu**, et SmartScreen peut demander une
 confirmation supplémentaire (« Informations complémentaires », puis « Exécuter quand même »). Ce n'est pas le signe d'un
 fichier altéré : c'est ce que Windows affiche pour tout exécutable non signé.

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Provider-neutral normalized change proposal without M3 temporal projection. */
+/** Provider-neutral normalized change proposal without M3 temporal projection, with its filing in the source. */
 public record ChangeProposal(
         ChangeId id,
         ProjectSpecificationId projectId,
@@ -17,6 +17,7 @@ public record ChangeProposal(
         List<String> scope,
         List<String> outOfScope,
         List<String> risks,
+        ChangeSourceFiling filing,
         Provenance provenance) {
 
     public ChangeProposal {
@@ -28,7 +29,23 @@ public record ChangeProposal(
         scope = normalizedList(scope, "scope");
         outOfScope = normalizedList(outOfScope, "outOfScope");
         risks = normalizedList(risks, "risks");
+        Objects.requireNonNull(filing, "filing");
         Objects.requireNonNull(provenance, "provenance");
+    }
+
+    /** A change of a source that does not keep it among its archived ones. */
+    public static ChangeProposal notArchived(
+            ChangeId id,
+            ProjectSpecificationId projectId,
+            Optional<String> key,
+            String title,
+            String intent,
+            List<String> scope,
+            List<String> outOfScope,
+            List<String> risks,
+            Provenance provenance) {
+        return new ChangeProposal(id, projectId, key, title, intent, scope, outOfScope, risks,
+                ChangeSourceFiling.notArchived(), provenance);
     }
 
     private static Optional<String> normalizeOptional(Optional<String> value, String name) {

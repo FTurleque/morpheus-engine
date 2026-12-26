@@ -6,6 +6,7 @@ import com.morpheus.application.payload.PublicPayloads;
 import com.morpheus.application.quality.ChangeCompletenessAssessment;
 import com.morpheus.application.quality.ChangeCompletenessService;
 import com.morpheus.application.query.ChangeContextQueryService;
+import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.SnapshotPage;
 import com.morpheus.application.query.compact.CompactQueryViewService;
 import com.morpheus.domain.change.ChangeId;
@@ -40,7 +41,11 @@ public final class MorpheusChangeMcpTools {
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
         return List.of(
                 tool("get_change", MorpheusChangeMcpTools::getChange),
-                tool("list_changes", MorpheusChangeMcpTools::listChanges),
+                McpServerFeatures.SyncToolSpecification.builder()
+                        .tool(McpCatalogTool.definition("list_changes"))
+                        .callHandler((exchange, request) -> McpCatalogTool.answerOnceRead(
+                                databasePath, recorder, request.arguments(), MorpheusChangeMcpTools::listChanges))
+                        .build(),
                 tool("get_constraints", MorpheusChangeMcpTools::constraints),
                 tool("get_design_decisions", MorpheusChangeMcpTools::decisions),
                 tool("get_implementation_tasks", MorpheusChangeMcpTools::tasks),
@@ -65,12 +70,16 @@ public final class MorpheusChangeMcpTools {
         return PayloadMap.of("snapshotId", result.snapshot().id().toString(), "change", PublicPayloads.change(change));
     }
 
-    private static Object listChanges(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
+    private static McpCatalogTool.Answer listChanges(Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
-        SnapshotPage<ChangeProposal> result = McpCatalogTool.business(runtime)
-                .listActiveChanges(projectId, McpCatalogTool.page(arguments))
-                .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId));
-        return McpContentPayloads.page(result, result.items().stream().map(PublicPayloads::change).toList());
+        boolean archived = McpArguments.optionalBoolean(arguments, "archived", false);
+        PageRequest page = McpCatalogTool.page(arguments);
+        return (runtime, ignored) -> {
+            SnapshotPage<ChangeProposal> result = McpCatalogTool.business(runtime)
+                    .listActiveChanges(projectId, archived, page)
+                    .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId));
+            return McpContentPayloads.page(result, result.items().stream().map(PublicPayloads::change).toList());
+        };
     }
 
     private static Object constraints(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {

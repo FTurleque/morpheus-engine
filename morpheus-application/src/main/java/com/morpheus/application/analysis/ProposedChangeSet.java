@@ -43,11 +43,12 @@ public record ProposedChangeSet(
         implementationTasks.forEach(item -> requireOwnedByChange(item.changeId(), change.id(), "implementation task", item.id()));
     }
 
+    /** The proposal of a change the source has not archived; an archived one proposes nothing and is unknown here. */
     public static ProposedChangeSet from(NormalizedProjectContent content, ChangeId changeId) {
         Objects.requireNonNull(content, "content");
         Objects.requireNonNull(changeId, "changeId");
         ChangeProposal change = content.changes().stream()
-                .filter(candidate -> candidate.id().equals(changeId))
+                .filter(candidate -> candidate.id().equals(changeId) && !candidate.filing().archived())
                 .findFirst()
                 .orElseThrow(() -> new UnknownChangeException(changeId));
         return new ProposedChangeSet(

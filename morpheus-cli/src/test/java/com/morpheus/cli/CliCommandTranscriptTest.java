@@ -166,6 +166,12 @@ class CliCommandTranscriptTest {
         return List.of(
                 new Case("changes-list-text", State.SYNCED, "changes", "list", "--project", "<project>"),
                 new Case("changes-list-json", State.SYNCED, "--json", "changes", "list", "--project", "<project>"),
+                new Case("changes-list-archived-text", State.SYNCED, "changes", "list", "--project", "<project>",
+                        "--archived"),
+                new Case("changes-list-archived-json", State.SYNCED, "--json", "changes", "list", "--project",
+                        "<project>", "--archived"),
+                new Case("changes-list-archived-refusal", State.EMPTY, "changes", "list", "--project", ABSENT,
+                        "--archived", "maybe"),
                 new Case("changes-get-text", State.SYNCED, "changes", "get", "--project", "<project>",
                         "--change", "<change>"),
                 new Case("changes-get-json", State.SYNCED, "--json", "changes", "get", "--project", "<project>",

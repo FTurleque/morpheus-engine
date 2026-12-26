@@ -112,6 +112,7 @@ class CliOptionRefusalTableTest {
             changes list | dash-value | 2 | MORPHEUS error [2]: --project requires a value
             changes list | blank-value | 2 | MORPHEUS error [2]: --project requires a non-blank value; omit the option to leave it unset
             changes list | positional | 2 | MORPHEUS error [2]: unexpected positional argument: stray
+            changes list | repeated-flag | 2 | MORPHEUS error [2]: duplicate option: --archived
             sync | undeclared | 2 | MORPHEUS error [2]: unknown option: --bogus
             sync | duplicate | 2 | MORPHEUS error [2]: duplicate option: --project
             sync | missing-value | 2 | MORPHEUS error [2]: --project requires a value
@@ -176,7 +177,7 @@ class CliOptionRefusalTableTest {
         rows.put("policy pack get", new Row(List.of("policy", "pack", "get"), "--id", "x", null));
         rows.put("portfolio overview", new Row(List.of("portfolio", "overview"), "--portfolio", PROJECT, null));
         rows.put("views get", new Row(List.of("views", "get"), "--id", "x", null));
-        rows.put("changes list", new Row(List.of("changes", "list"), "--project", PROJECT, null));
+        rows.put("changes list", new Row(List.of("changes", "list"), "--project", PROJECT, "--archived"));
         rows.put("sync", new Row(List.of("sync"), "--project", PROJECT, "--force"));
         rows.put("paths", new Row(List.of("paths"), null, null, null));
         rows.put("update-check", new Row(List.of("update-check"), "--manifest", "m.json", null));

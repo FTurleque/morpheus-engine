@@ -98,7 +98,7 @@ record QualityReportPopulation(
             requirements.add(new Requirement(
                     RequirementId.generate(), specification.id(), Optional.of("REQ-" + index),
                     "Requirement " + index, "MORPHEUS SHALL satisfy requirement " + index + ".", provenance));
-            ChangeProposal change = new ChangeProposal(
+            ChangeProposal change = ChangeProposal.notArchived(
                     ChangeId.generate(), projectId, Optional.of("change-" + index), "Change " + index,
                     "Change " + index + ".", List.of(), List.of(), List.of(), provenance);
             changes.add(change);

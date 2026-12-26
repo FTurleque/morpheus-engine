@@ -79,7 +79,7 @@ class SqliteSnapshotBusinessContentProjectionTest {
         Scenario scenario = new Scenario(
                 ScenarioId.generate(), Optional.of(requirementId), "Pay invoice",
                 List.of("account exists", "invoice is open"), "user pays", "invoice is paid", provenance);
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(), projectId, Optional.of("CHG-1"), "Harden billing", "Make billing deterministic",
                 List.of("billing", "api"), List.of("mobile"), List.of("migration", "rollback"), provenance);
         Constraint constraint = Constraint.withUnknownSemantics(

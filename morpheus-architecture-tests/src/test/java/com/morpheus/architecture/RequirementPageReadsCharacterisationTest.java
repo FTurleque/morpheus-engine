@@ -289,7 +289,7 @@ class RequirementPageReadsCharacterisationTest {
     }
 
     private static ChangeProposal change(int number, String key) {
-        return new ChangeProposal(new ChangeId(identity("0", number)), PROJECT, Optional.of(key), key, "Deliver " + key,
+        return ChangeProposal.notArchived(new ChangeId(identity("0", number)), PROJECT, Optional.of(key), key, "Deliver " + key,
                 List.of("scope"), List.of(), List.of(), PROVENANCE);
     }
 

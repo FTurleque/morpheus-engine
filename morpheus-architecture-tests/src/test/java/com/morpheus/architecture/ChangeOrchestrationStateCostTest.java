@@ -194,7 +194,7 @@ class ChangeOrchestrationStateCostTest {
 
         List<ChangeProposal> changes = new ArrayList<>();
         List<ImplementationTask> tasks = new ArrayList<>();
-        ChangeProposal requested = new ChangeProposal(
+        ChangeProposal requested = ChangeProposal.notArchived(
                 target.changeId(), projectId, Optional.of("CHG-PRF-21"), "Requested change", "Read its state",
                 List.of("requirements"), List.of(), List.of(), provenance);
         changes.add(requested);
@@ -209,7 +209,7 @@ class ChangeOrchestrationStateCostTest {
                 target.unresolvedTarget(), TraceabilityResolutionState.UNRESOLVED, evidenceId));
 
         for (int index = 0; index < otherChanges; index++) {
-            ChangeProposal other = new ChangeProposal(
+            ChangeProposal other = ChangeProposal.notArchived(
                     ChangeId.generate(), projectId, Optional.of("CHG-OTHER-" + index), "Other change " + index,
                     "Another change of the snapshot", List.of("requirements"), List.of(), List.of(), provenance);
             changes.add(other);

@@ -72,7 +72,7 @@ public final class OpenSpecRequirementDeltaReader {
         if (!probe.capabilities().contains(ProviderCapability.READ_CHANGES)) {
             throw new IllegalArgumentException("OpenSpec workspace has no readable changes: " + root);
         }
-        return read(root, identityResolver, budget, probe, OpenSpecWorkspaceListing.changeRoots(root, budget));
+        return read(root, identityResolver, budget, probe, OpenSpecWorkspaceListing.activeChangeRoots(root, budget));
     }
 
     /** Reads the deltas of the given change roots; the caller has already run and charged the probe and enumeration. */
@@ -81,7 +81,7 @@ public final class OpenSpecRequirementDeltaReader {
             EntityIdentityResolver identityResolver,
             ProviderIngestionBudget.Session budget,
             ProviderProbeResult probe,
-            List<Path> changeRoots) {
+            List<OpenSpecChangeRoot> changeRoots) {
         Path root = Objects.requireNonNull(workspaceRoot, "workspaceRoot").toAbsolutePath().normalize();
         Objects.requireNonNull(identityResolver, "identityResolver");
         Objects.requireNonNull(budget, "budget");
@@ -94,13 +94,13 @@ public final class OpenSpecRequirementDeltaReader {
         int skippedRequirements = 0;
         int unclosedCodeFences = 0;
 
-        for (Path changeRoot : changeRoots) {
-            String changeKey = changeRoot.getFileName().toString();
+        for (OpenSpecChangeRoot changeRoot : changeRoots) {
+            String changeKey = changeRoot.key();
             ChangeId changeId = new ChangeId(identityResolver.resolve(
                     OpenSpecSpecificationProvider.ID,
                     "change",
-                    "change:" + changeKey));
-            Path specsRoot = changeRoot.resolve("specs");
+                    "change:" + changeRoot.identityKey()));
+            Path specsRoot = changeRoot.directory().resolve("specs");
             for (Path specificationFile : OpenSpecWorkspaceListing.specificationFiles(
                     specsRoot, budget, "openspec/requirement-deltas")) {
                 FileOutcome outcome = OpenSpecSourceAttribution.attribute(root, specificationFile, () -> normalizeDeltaFile(

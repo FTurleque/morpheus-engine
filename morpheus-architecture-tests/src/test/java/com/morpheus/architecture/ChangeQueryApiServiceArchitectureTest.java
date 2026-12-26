@@ -29,7 +29,7 @@ class ChangeQueryApiServiceArchitectureTest {
         String routes = Files.readString(ProductionSources.mainSource("morpheus-api", "MorpheusChangesHttpRoutes"));
 
         assertTrue(facade.contains("private final MorpheusChangeQueryApiService changeQueryService;"));
-        assertTrue(facade.contains("return changeQueryService.listChanges(projectIdValue, pageRequest);"));
+        assertTrue(facade.contains("return changeQueryService.listChanges(projectIdValue, archived, pageRequest);"));
         assertTrue(facade.contains("return changeQueryService.change(projectIdValue, changeIdValue);"));
         assertTrue(facade.contains("return changeQueryService.constraints(projectIdValue, changeIdValue, pageRequest);"));
         assertTrue(facade.contains("return changeQueryService.acceptanceCriteria(projectIdValue, changeIdValue);"));
@@ -55,7 +55,7 @@ class ChangeQueryApiServiceArchitectureTest {
         assertTrue(routes.contains("private final MorpheusDiagnosticsApiService diagnosticsService;"));
         assertTrue(routes.contains("changeQueryService()"));
         assertTrue(routes.contains("diagnosticsService()"));
-        assertTrue(routes.contains("service.listChanges(projectId, page(query))"));
+        assertTrue(routes.contains("service.listChanges(projectId, query.booleanValue(ARCHIVED, false), pageOf(query))"));
         assertTrue(routes.contains("service.change(projectId, segments.get(3))"));
         assertTrue(routes.contains("service.changeContext(projectId, changeId, depth)"));
         assertTrue(routes.contains("diagnosticsService.changeStatus(projectId, changeId)"));

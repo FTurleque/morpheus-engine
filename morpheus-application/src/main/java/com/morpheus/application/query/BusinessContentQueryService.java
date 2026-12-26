@@ -22,6 +22,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** Deterministic business-content queries over published snapshot projections. */
 public final class BusinessContentQueryService {
@@ -66,13 +67,15 @@ public final class BusinessContentQueryService {
                 .map(snapshot -> change(snapshot, changeId));
     }
 
+    /** The changes of the ACTIVE snapshot: those the source keeps as archived when {@code archived}, the others otherwise. */
     public Optional<SnapshotPage<ChangeProposal>> listActiveChanges(
             ProjectSpecificationId projectId,
+            boolean archived,
             PageRequest pageRequest) {
         Objects.requireNonNull(projectId, "projectId");
         Objects.requireNonNull(pageRequest, "pageRequest");
         return snapshotStore.activeSnapshot(projectId)
-                .map(snapshot -> changes(snapshot, pageRequest));
+                .map(snapshot -> changes(snapshot, archived, pageRequest));
     }
 
     public Optional<SnapshotPage<Constraint>> activeConstraints(
@@ -151,7 +154,7 @@ public final class BusinessContentQueryService {
     private SnapshotItemResult<ChangeProposal> change(
             KnowledgeSnapshotMetadata snapshot,
             ChangeId changeId) {
-        Optional<ChangeProposal> item = content(snapshot).changes().stream()
+        Optional<ChangeProposal> item = everyContent(snapshot).changes().stream()
                 .filter(candidate -> candidate.id().equals(changeId))
                 .findFirst();
         return new SnapshotItemResult<>(snapshot, item);
@@ -159,15 +162,19 @@ public final class BusinessContentQueryService {
 
     private SnapshotPage<ChangeProposal> changes(
             KnowledgeSnapshotMetadata snapshot,
+            boolean archived,
             PageRequest pageRequest) {
-        return page(snapshot, content(snapshot).changes().stream().sorted(CHANGE_ORDER).toList(), pageRequest);
+        Stream<ChangeProposal> matches = archived
+                ? everyContent(snapshot).changes().stream().filter(candidate -> candidate.filing().archived())
+                : content(snapshot).changes().stream();
+        return page(snapshot, matches.sorted(CHANGE_ORDER).toList(), pageRequest);
     }
 
     private SnapshotPage<Constraint> constraints(
             KnowledgeSnapshotMetadata snapshot,
             ChangeId changeId,
             PageRequest pageRequest) {
-        List<Constraint> matches = content(snapshot).constraints().stream()
+        List<Constraint> matches = everyContent(snapshot).constraints().stream()
                 .filter(candidate -> candidate.changeId().equals(changeId))
                 .sorted(CONSTRAINT_ORDER)
                 .toList();
@@ -178,7 +185,7 @@ public final class BusinessContentQueryService {
             KnowledgeSnapshotMetadata snapshot,
             ChangeId changeId,
             PageRequest pageRequest) {
-        List<DesignDecision> matches = content(snapshot).designDecisions().stream()
+        List<DesignDecision> matches = everyContent(snapshot).designDecisions().stream()
                 .filter(candidate -> candidate.changeId().equals(changeId))
                 .sorted(DECISION_ORDER)
                 .toList();
@@ -189,7 +196,7 @@ public final class BusinessContentQueryService {
             KnowledgeSnapshotMetadata snapshot,
             ChangeId changeId,
             PageRequest pageRequest) {
-        List<ImplementationTask> matches = content(snapshot).tasks().stream()
+        List<ImplementationTask> matches = everyContent(snapshot).tasks().stream()
                 .filter(candidate -> candidate.changeId().equals(changeId))
                 .sorted(TASK_ORDER)
                 .toList();
@@ -206,7 +213,7 @@ public final class BusinessContentQueryService {
             KnowledgeSnapshotMetadata snapshot,
             ChangeId changeId,
             PageRequest pageRequest) {
-        List<AcceptanceCriterion> matches = content(snapshot).acceptanceCriteria().stream()
+        List<AcceptanceCriterion> matches = everyContent(snapshot).acceptanceCriteria().stream()
                 .filter(candidate -> candidate.changeId().filter(changeId::equals).isPresent())
                 .sorted(ACCEPTANCE_ORDER)
                 .toList();
@@ -225,9 +232,18 @@ public final class BusinessContentQueryService {
     }
 
     private SnapshotBusinessContent content(KnowledgeSnapshotMetadata snapshot) {
-        return contentStore.findSnapshotContent(snapshot.id())
-                .orElseThrow(() -> new KnowledgeStoreException(
-                        "published snapshot has no business-content projection: " + snapshot.id()));
+        return projected(snapshot, contentStore.findUnarchivedContent(snapshot.id()));
+    }
+
+    /** The content with its archived changes: for a page of them, and for a read that designates one change. */
+    private SnapshotBusinessContent everyContent(KnowledgeSnapshotMetadata snapshot) {
+        return projected(snapshot, contentStore.findSnapshotContent(snapshot.id()));
+    }
+
+    private static SnapshotBusinessContent projected(
+            KnowledgeSnapshotMetadata snapshot, Optional<SnapshotBusinessContent> found) {
+        return found.orElseThrow(() -> new KnowledgeStoreException(
+                "published snapshot has no business-content projection: " + snapshot.id()));
     }
 
     private KnowledgeSnapshotMetadata requirePublished(KnowledgeSnapshotId snapshotId) {

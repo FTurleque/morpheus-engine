@@ -139,7 +139,7 @@ class ConstraintSemanticsPersistenceContractTest {
                 Optional.of("constraint:security-review"),
                 Optional.of("rev-1"),
                 definition.id());
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(), projectId, Optional.of("secure-change"), "Secure change", "Require explicit review",
                 List.of(), List.of(), List.of(), provenance);
         Constraint constraint = new Constraint(

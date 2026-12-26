@@ -37,9 +37,9 @@ morpheus update-check --manifest https://releases.example.invalid/morpheus/stabl
 Format d'un manifeste distant :
 
 ```properties
-version=1.2.4
+version=1.2.5
 channel=stable
-artifactUri=https://releases.example.invalid/morpheus-1.2.4-windows-x64.zip
+artifactUri=https://releases.example.invalid/morpheus-1.2.5-windows-x64.zip
 sha256=<64 caractères hexadécimaux>
 attestationUri=https://github.com/OWNER/REPO/attestations/...
 ```
@@ -111,7 +111,7 @@ checksum != provenance != signature de l'éditeur
 Les trois répondent à trois questions différentes. La somme SHA-256 dit que le fichier téléchargé est celui qui a été
 publié. L'attestation de provenance dit que ce fichier a été construit par le workflow de release, depuis le commit
 tagué. La signature Authenticode d'un binaire Windows dit quel éditeur, validé par une autorité de certification, l'a
-signé — c'est elle que Windows lit au lancement. Les binaires Windows de MORPHEUS 1.2.4 ne portent pas encore de
+signé — c'est elle que Windows lit au lancement. Les binaires Windows de MORPHEUS 1.2.5 ne portent pas encore de
 signature d'éditeur ; voir [INSTALLATION.md](INSTALLATION.md), section « Signature de l'éditeur ».
 
 Les releases produites par le workflow `MORPHEUS Release` reçoivent une attestation GitHub de provenance liée au workflow et au commit tagué. Le champ `attestationUri` rend cette preuve explicitement référençable par le contrat de découverte distant et elle est désormais conservée dans `UpdateCheckResult`.

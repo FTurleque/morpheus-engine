@@ -51,6 +51,11 @@ class MorpheusChangesHttpRoutesContractTest {
             assertEquals(400, unknownQuery.status(), unknownQuery.body());
             assertTrue(unknownQuery.body().contains("unknown query parameter: unexpected"), unknownQuery.body());
 
+            ApiTestSupport.Response unknownArchived = http.get(
+                    server, "/projects/project-1/changes?archived=maybe");
+            assertEquals(400, unknownArchived.status(), unknownArchived.body());
+            assertTrue(unknownArchived.body().contains("archived must be true or false"), unknownArchived.body());
+
             ApiTestSupport.Response invalidDepth = http.get(
                     server, "/projects/project-1/changes/change-1/context?depth=0");
             assertEquals(400, invalidDepth.status(), invalidDepth.body());
@@ -80,6 +85,13 @@ class MorpheusChangesHttpRoutesContractTest {
             ApiTestSupport.Response changes = http.get(server, "/projects/" + projectId + "/changes?limit=1");
             assertEquals(200, changes.status(), changes.body());
             String changeId = http.field(changes.body(), "id");
+            assertTrue(changes.body().contains("\"archived\":false"), changes.body());
+
+            ApiTestSupport.Response archived = http.get(server, "/projects/" + projectId + "/changes?archived=true");
+            assertEquals(200, archived.status(), archived.body());
+            assertTrue(archived.body().contains("\"key\":\"legacy-session-warning\""), archived.body());
+            assertTrue(archived.body().contains("\"archived\":true"), archived.body());
+            assertTrue(archived.body().contains("\"totalMatches\":1"), archived.body());
 
             ApiTestSupport.Response page = http.get(
                     server,

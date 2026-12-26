@@ -122,7 +122,7 @@ class MemorySnapshotBusinessContentStoreTest {
             String specificationTitle) {
         Specification specification = new Specification(new SpecificationId(identity(20)), specificationProject,
                 "sessions", specificationTitle, Optional.empty(), provenance());
-        ChangeProposal change = new ChangeProposal(new ChangeId(identity(21)), changeProject,
+        ChangeProposal change = ChangeProposal.notArchived(new ChangeId(identity(21)), changeProject,
                 Optional.of("CHG-1"), "Expire sessions", "Sessions expire after inactivity",
                 List.of("sessions"), List.of(), List.of(), provenance());
         return new SnapshotBusinessContent(snapshotId, versionId, List.of(specification), List.of(),

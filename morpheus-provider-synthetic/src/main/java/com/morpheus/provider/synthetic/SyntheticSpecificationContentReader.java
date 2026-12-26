@@ -261,7 +261,7 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
         Evidence changeEvidence = evidence(scope, changeExternalId);
         scope.evidence().add(changeEvidence);
         ChangeId changeId = new ChangeId(scope.identities().resolve(providerId(), "change", changeExternalId));
-        changes.add(new ChangeProposal(
+        changes.add(ChangeProposal.notArchived(
                 changeId,
                 request.projectId(),
                 Optional.of(changeKey),

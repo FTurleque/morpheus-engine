@@ -91,7 +91,7 @@ class PublicPayloadConvergenceTest {
 
     /** Keys whose absent value the CLI writes as {@code null} where HTTP and MCP write {@code ""}, by type. */
     static final Map<String, Set<String>> CLI_ABSENT_AS_NULL_KEYS = Map.of(
-            ChangeProposal.class.getSimpleName(), Set.of("key"),
+            ChangeProposal.class.getSimpleName(), Set.of("key", "archivedOn"),
             ImplementationTask.class.getSimpleName(), Set.of("key"),
             AcceptanceCriterion.class.getSimpleName(), Set.of("requirementId", "changeId"));
 
@@ -224,6 +224,10 @@ class PublicPayloadConvergenceTest {
                 http(project + "/changes?limit=100", "/data/items"),
                 mcp("list_changes", Map.of("projectId", projectId, "limit", 100), "/items"),
                 cliAnswer("/items", "changes", "list", "--project", projectId, "--limit", "100")));
+        exposures.add(new Exposure(ChangeProposal.class.getSimpleName(),
+                http(project + "/changes?archived=true&limit=100", "/data/items"),
+                mcp("list_changes", Map.of("projectId", projectId, "archived", true, "limit", 100), "/items"),
+                cliAnswer("/items", "changes", "list", "--project", projectId, "--archived", "--limit", "100")));
         for (String changeId : ids(http(project + "/changes?limit=100", "/data/items").shapes())) {
             String change = project + "/changes/" + changeId;
             Map<String, Object> one = Map.of("projectId", projectId, "changeId", changeId);

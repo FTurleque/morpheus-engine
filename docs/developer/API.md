@@ -160,6 +160,10 @@ GET /api/v1/projects/{projectId}/changes/{changeId}/status
 GET /api/v1/projects/{projectId}/changes/{changeId}/blocking-conditions
 ```
 
+La liste des changements rend ceux qui sont en cours ; `archived=true` rend à la place ceux que la source range parmi ses
+archives. Chaque changement porte `archived` et `archivedOn` (chaîne vide sans date). Une valeur autre que `true` ou
+`false` est refusée (`400`) avant toute lecture.
+
 Contexte NEXUS live :
 
 ```text

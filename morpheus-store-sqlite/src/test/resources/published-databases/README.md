@@ -11,6 +11,7 @@ la version publiée est retrouvée à l'identique, puis relit identités et hist
 | `level-12/` | 12 | 1.0.0 | `v1.0.0` | `51f6a120f3461c8d8c24323f3db8211d28d6cb42` |
 | `level-15/` | 15 | 1.1.0 | `v1.1.0` | `31506029ded1101f0571edeb0d79c59bbf3f68c6` |
 | `level-20/` | 20 | 1.2.1 | `v1.2.1` | `2a8b1ede9cdeb107244b04969726305afc672189` |
+| `level-28/` | 28 | 1.2.4 | `v1.2.4` | `97e5a39abc74b4dda1bb9946c71c62d9beddd5a1` |
 
 1.2.0 a livré le niveau 15, comme 1.1.0 : la base de 1.1.0 le couvre.
 
@@ -20,7 +21,7 @@ déclaré sans base.
 
 ## Comment chaque base a été produite
 
-Le 28/10/2026, sous Linux (WSL, OpenJDK 21.0), avec la CLI construite depuis le tag lui-même et la fixture
+Les niveaux 12, 15 et 20 le 28/10/2026, le niveau 28 le 26/12/2026, sous Linux (WSL, OpenJDK 21.0), avec la CLI construite depuis le tag lui-même et la fixture
 `experiments/m0/fixtures/openspec-basic` **du même tag** :
 
 ```bash

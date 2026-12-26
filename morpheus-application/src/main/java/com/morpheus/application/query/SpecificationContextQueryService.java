@@ -71,7 +71,7 @@ public final class SpecificationContextQueryService {
             KnowledgeSnapshotMetadata snapshot,
             SpecificationId specificationId,
             PageRequest pageRequest) {
-        SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.id())
+        SnapshotBusinessContent content = contentStore.findUnarchivedContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
         Specification specification = content.specifications().stream()

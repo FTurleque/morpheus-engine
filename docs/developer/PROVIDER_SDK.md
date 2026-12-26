@@ -259,7 +259,7 @@ lecteurs du provider. Les limites par défaut, vérifiées avant publication du 
 - 1 Mio par document ;
 - 2 000 fichiers et 32 Mio cumulés ;
 - 100 000 lignes, 100 000 blocs et 100 000 entités ;
-- 4 Mio d’évidence cumulés, qualifiés sur des corpus mesurés (voir
+- 12 Mio d’évidence cumulés, qualifiés sur des corpus mesurés (voir
   [`provider-ingestion-budget`](specifications/provider-ingestion-budget.md)).
 
 La borne par document est appliquée pendant la lecture bornée, avant matérialisation d’une entrée non

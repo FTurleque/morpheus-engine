@@ -6,6 +6,11 @@ import com.morpheus.domain.acceptance.AcceptanceCriterionId;
 import com.morpheus.domain.acceptance.VerificationStatus;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
+import com.morpheus.domain.constraint.Constraint;
+import com.morpheus.domain.constraint.ConstraintId;
+import com.morpheus.domain.decision.DesignDecision;
+import com.morpheus.domain.decision.DesignDecisionId;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecification;
@@ -56,7 +61,7 @@ class AcceptanceTraceabilityDerivationTest {
                 "Invoice retention",
                 "Invoices SHALL remain available for the legal period.",
                 provenance(requirementEvidence, "REQ-RETENTION"));
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(),
                 projectId,
                 Optional.of("extend-retention"),
@@ -132,6 +137,37 @@ class AcceptanceTraceabilityDerivationTest {
         assertTrue(links.stream().noneMatch(link ->
                 link.target().kind() == TraceabilityEntityKind.EVIDENCE
                         && link.target().identity().equals(criterionEvidence.id().value())));
+    }
+
+    @Test
+    void nothingAnArchivedChangeOwnsTakesPartInALink() {
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        Evidence source = evidence("source");
+        Specification specification = new Specification(SpecificationId.generate(), projectId, "billing", "Billing",
+                Optional.empty(), provenance(source, "SPEC"));
+        Requirement requirement = new Requirement(RequirementId.generate(), specification.id(), Optional.of("billing/r"),
+                "R", "It SHALL hold.", provenance(source, "REQ"));
+        ChangeProposal archived = new ChangeProposal(ChangeId.generate(), projectId, Optional.of("old"), "Old", "Past",
+                List.of(), List.of(), List.of(), ChangeSourceFiling.archived(Optional.empty()),
+                provenance(source, "CHANGE"));
+        NormalizedProjectContent content = new NormalizedProjectContent(
+                new ProjectSpecification(projectId, "p", SourceLocator.file("workspace")),
+                List.of(specification), List.of(requirement), List.of(), List.of(archived), List.of(),
+                List.of(Constraint.withUnknownSemantics(
+                        ConstraintId.generate(), archived.id(), "Keep it.", provenance(source, "CONSTRAINT"))),
+                List.of(new DesignDecision(
+                        DesignDecisionId.generate(), archived.id(), "D", "Body", provenance(source, "DECISION"))),
+                List.of(),
+                List.of(new AcceptanceCriterion(AcceptanceCriterionId.generate(), Optional.of(requirement.id()),
+                        Optional.of(archived.id()), "C", "It held.", VerificationStatus.NOT_VERIFIED, List.of(),
+                        provenance(source, "CRITERION"))),
+                List.of(source), List.of());
+
+        List<TraceabilityLink> links = new DeterministicTraceabilityDerivationService().derive(
+                content, ignored -> Optional.of(TraceabilityLinkId.generate()), OBSERVED_AT);
+
+        assertEquals(List.of(TraceabilityRelationType.DERIVES_FROM),
+                links.stream().map(TraceabilityLink::relationType).toList(), "the requirement's own link alone");
     }
 
     @Test

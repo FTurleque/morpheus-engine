@@ -82,7 +82,7 @@ class DecisionReferenceQualityServiceTest {
             new DecisionReferenceQualityService(snapshots, contents, requirements, links, references);
 
     private final KnowledgeSnapshotMetadata active = snapshots.add(KnowledgeSnapshotState.ACTIVE);
-    private final ChangeProposal change = new ChangeProposal(ChangeId.generate(), projectId, Optional.of("change"),
+    private final ChangeProposal change = ChangeProposal.notArchived(ChangeId.generate(), projectId, Optional.of("change"),
             "Change", "Intent", List.of(), List.of(), List.of(), provenance());
     private final DesignDecision traced = decision("Traced");
     private final DesignDecision untraced = decision("Untraced");

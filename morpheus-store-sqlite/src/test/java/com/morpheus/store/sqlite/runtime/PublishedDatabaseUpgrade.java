@@ -14,6 +14,7 @@ import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.store.sqlite.adapter.SqliteCompositionStateStore;
 import com.morpheus.store.sqlite.adapter.SqlitePolicyPackStore;
+import com.morpheus.store.sqlite.adapter.SqliteSnapshotBusinessContentStore;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import com.morpheus.store.sqlite.adapter.SqliteSyncStateStore;
 import com.morpheus.store.sqlite.adapter.SqliteVersionedRequirementStore;
@@ -120,6 +121,15 @@ final class PublishedDatabaseUpgrade {
                     "SqliteSpecificationKnowledgeStore.activeSnapshot returned another snapshot");
             assertEquals(Optional.of(history.snapshotsInOrder.get(history.snapshotsInOrder.size() - 2)),
                     active.predecessorId(), "SqliteSpecificationKnowledgeStore.activeSnapshot lost the predecessor");
+        }
+
+        try (var content = new SqliteSnapshotBusinessContentStore(database)) {
+            for (KnowledgeSnapshotId snapshot : history.snapshotsInOrder) {
+                var changes = content.findSnapshotContent(snapshot).orElseThrow().changes();
+                assertFalse(changes.isEmpty(), "the published fixture holds a change in every snapshot");
+                assertTrue(changes.stream().noneMatch(change -> change.filing().archived()),
+                        "a change published before its source filing was recorded must read back as not archived");
+            }
         }
 
         try (var versions = new SqliteVersionedRequirementStore(database)) {

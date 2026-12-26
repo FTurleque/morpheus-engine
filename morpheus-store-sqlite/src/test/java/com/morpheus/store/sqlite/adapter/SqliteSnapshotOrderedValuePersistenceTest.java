@@ -69,7 +69,7 @@ class SqliteSnapshotOrderedValuePersistenceTest {
         List<String> risks = List.of("migration", "compatibility", "rollback");
         List<String> preconditions = List.of("user is authenticated", "account exists", "invoice is open");
 
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(),
                 projectId,
                 Optional.of("CHG-BILLING"),

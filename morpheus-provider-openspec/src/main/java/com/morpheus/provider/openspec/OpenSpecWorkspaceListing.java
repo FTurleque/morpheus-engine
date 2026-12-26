@@ -16,22 +16,37 @@ final class OpenSpecWorkspaceListing {
     private OpenSpecWorkspaceListing() {
     }
 
-    /** The active change directories under {@code openspec/changes}, sorted; {@code archive} is history, not a change. */
-    static List<Path> changeRoots(Path workspaceRoot, ProviderIngestionBudget.Session budget) {
-        Path changesRoot = workspaceRoot.resolve("openspec/changes");
+    /** The active change directories under {@code openspec/changes}, sorted; {@code archive} is not one of them. */
+    static List<OpenSpecChangeRoot> activeChangeRoots(Path workspaceRoot, ProviderIngestionBudget.Session budget) {
+        return changeDirectories(workspaceRoot, "openspec/changes", budget).stream()
+                .map(OpenSpecChangeRoot::active)
+                .toList();
+    }
+
+    /** The archived change directories under {@code openspec/changes/archive}, sorted. */
+    static List<OpenSpecChangeRoot> archivedChangeRoots(Path workspaceRoot, ProviderIngestionBudget.Session budget) {
+        return changeDirectories(workspaceRoot, "openspec/changes/" + OpenSpecChangeRoot.ARCHIVE, budget).stream()
+                .map(OpenSpecChangeRoot::archived)
+                .toList();
+    }
+
+    private static List<Path> changeDirectories(
+            Path workspaceRoot, String parent, ProviderIngestionBudget.Session budget) {
+        Path changesRoot = workspaceRoot.resolve(parent);
         if (!Files.isDirectory(changesRoot)) {
             return List.of();
         }
+        Path archive = workspaceRoot.resolve("openspec/changes").resolve(OpenSpecChangeRoot.ARCHIVE);
         try (var paths = Files.list(changesRoot)) {
             List<Path> roots = paths
                     .filter(Files::isDirectory)
-                    .filter(path -> !path.getFileName().toString().equals("archive"))
+                    .filter(path -> !path.equals(archive))
                     .limit(budget.remainingFiles() + 1)
                     .toList();
-            budget.requireAdditionalFiles(roots.size(), "openspec/changes");
+            budget.requireAdditionalFiles(roots.size(), parent);
             return roots.stream().sorted().toList();
         } catch (IOException exception) {
-            throw new IllegalStateException("Cannot enumerate OpenSpec changes", exception);
+            throw new IllegalStateException("Cannot enumerate OpenSpec changes under " + parent, exception);
         }
     }
 

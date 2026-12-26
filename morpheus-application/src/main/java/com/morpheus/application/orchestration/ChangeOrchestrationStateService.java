@@ -75,7 +75,7 @@ public final class ChangeOrchestrationStateService {
             return Optional.empty();
         }
         KnowledgeSnapshotMetadata active = snapshot.orElseThrow();
-        SnapshotBusinessContent content = contentStore.findSnapshotContent(active.id())
+        SnapshotBusinessContent content = contentStore.findUnarchivedContent(active.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + active.id()));
         ChangeCompletenessAssessment assessment = completenessService.assessChange(active, content, changeId)

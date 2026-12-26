@@ -242,7 +242,7 @@ class ChangeCompletenessAbsentObservationContractTest {
         }
 
         private static ChangeProposal change(ProjectSpecificationId projectId, String title, Provenance provenance) {
-            return new ChangeProposal(
+            return ChangeProposal.notArchived(
                     ChangeId.generate(), projectId, Optional.empty(), title, title + " intent",
                     List.of(), List.of(), List.of(), provenance);
         }

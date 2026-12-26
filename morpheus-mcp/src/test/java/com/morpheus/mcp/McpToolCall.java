@@ -157,7 +157,7 @@ final class McpToolCall {
                     RequirementId.generate(), specificationId, Optional.of("auth/session-" + index),
                     "Session rule " + index, "The system SHALL apply session rule " + index + "." + "x".repeat(statementPadding), provenance));
         }
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 changeId, projectId, Optional.of("tighten-session"), "Tighten session expiration",
                 "Reduce exposure from idle sessions.", List.of("Session timeout"), List.of(), List.of(), provenance);
         NormalizedProjectContent content = NormalizedProjectContent.withoutAcceptanceCriteria(

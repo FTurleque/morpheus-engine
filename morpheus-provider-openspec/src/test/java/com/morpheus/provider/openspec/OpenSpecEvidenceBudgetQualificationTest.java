@@ -33,9 +33,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The default evidence bound is qualified on corpora larger than the projects it was measured on, and still refuses a
  * corpus beyond it. The measurement and the declared margin are written beside the bound, in
- * {@code ProviderIngestionBudget.DEFAULT}: the largest measured project sits under a third of the bound, and the margin is
- * half of it. The thresholds below are fractions of the bound that lie above that measurement, so the bound is read, not
- * restated.
+ * {@code ProviderIngestionBudget.DEFAULT}: the largest measured project, its archived changes included, sits under the
+ * margin, which is half of the bound. The thresholds below are fractions of the bound that lie above that measurement, so
+ * the bound is read, not restated.
  */
 class OpenSpecEvidenceBudgetQualificationTest {
     private static final Set<ReadCategory> EVERY_READ_GROUP = EnumSet.of(
@@ -50,12 +50,14 @@ class OpenSpecEvidenceBudgetQualificationTest {
 
     private static final int REQUIREMENTS_PER_SPECIFICATION = 20;
     private static final int SCENARIOS_PER_REQUIREMENT = 2;
+    /** What the largest measured project cites, its archived changes included: the measurement of 2026-12-26. */
+    private static final long LARGEST_MEASURED_EVIDENCE_BYTES = 5_201_825;
 
     /**
      * A workspace whose current specifications exceed a quarter of the bound and whose fully cited files (specifications
-     * and proposals) exceed two fifths of it: both lie above the largest measured project. Each change also carries a
-     * design decision, tasks and a delta, so every reader cites, and the scenarios are cited inside their requirement and
-     * their file as the reader cites them.
+     * and proposals) exceed nine twentieths of it: both lie above the largest measured project. A third of what the
+     * changes cite is active and the rest archived. Each change also carries a design decision, tasks and a delta, so
+     * every reader cites, and the scenarios are cited inside their requirement and their file as the reader cites them.
      */
     @Test
     void aCorpusLargerThanTheLargestMeasuredProjectIsRead(@TempDir Path workspace) throws Exception {
@@ -69,12 +71,14 @@ class OpenSpecEvidenceBudgetQualificationTest {
                     "openspec/specs/capability-" + index + "/spec.md", specification("Capability " + index));
         }
         long fullyCitedBytes = specificationBytes;
-        for (int index = 0; fullyCitedBytes < bound * 2 / 5; index++) {
-            String change = "openspec/changes/change-" + index + "/";
-            fullyCitedBytes += write(workspace, change + "proposal.md", proposal("Change " + index));
-            write(workspace, change + "design.md", design("Change " + index));
-            write(workspace, change + "tasks.md", tasks("Change " + index));
-            write(workspace, change + "specs/capability-" + index + "/spec.md", delta("Change " + index));
+        int activeChanges = 0;
+        for (; fullyCitedBytes < bound * 19 / 60; activeChanges++) {
+            fullyCitedBytes += writeChange(workspace, "openspec/changes/change-" + activeChanges, activeChanges);
+        }
+        int archivedChanges = 0;
+        for (; fullyCitedBytes < bound * 9 / 20; archivedChanges++) {
+            int index = activeChanges + archivedChanges;
+            fullyCitedBytes += writeChange(workspace, "openspec/changes/archive/2026-12-26-change-" + index, index);
         }
         ProviderIngestionBudget.Session budget =
                 ProviderIngestionBudget.DEFAULT.open(SafeWorkspaceFileResolver.rootedAt(workspace));
@@ -87,6 +91,11 @@ class OpenSpecEvidenceBudgetQualificationTest {
         }
         assertTrue(result.diagnostics().stream().noneMatch(OpenSpecEvidenceBudgetQualificationTest::isBudgetRefusal),
                 () -> "no budget diagnostic: " + result.diagnostics());
+        assertEquals(archivedChanges, result.content().orElseThrow().changes().stream()
+                .filter(change -> change.filing().archived()).count(), "the archived changes are part of the corpus");
+        assertEquals(activeChanges + archivedChanges, result.content().orElseThrow().changes().size());
+        assertTrue(budget.evidenceBytes() > LARGEST_MEASURED_EVIDENCE_BYTES,
+                "the corpus cites more than the largest measured project: " + budget.evidenceBytes());
         assertTrue(budget.evidenceBytes() >= fullyCitedBytes,
                 "every line of a specification and a proposal is cited: " + budget.evidenceBytes());
         assertTrue(budget.evidenceBytes() <= bound - declaredMargin,
@@ -121,6 +130,16 @@ class OpenSpecEvidenceBudgetQualificationTest {
                 .matcher(message);
         assertTrue(refusal.find(), message);
         assertTrue(Long.parseLong(refusal.group(1)) > bound, message);
+    }
+
+    /** Writes one change and returns the bytes of its proposal, the one of its files the reader cites in full. */
+    private static long writeChange(Path workspace, String directory, int index) throws IOException {
+        String name = "Change " + index;
+        long proposalBytes = write(workspace, directory + "/proposal.md", proposal(name));
+        write(workspace, directory + "/design.md", design(name));
+        write(workspace, directory + "/tasks.md", tasks(name));
+        write(workspace, directory + "/specs/capability-" + index + "/spec.md", delta(name));
+        return proposalBytes;
     }
 
     private static boolean isBudgetRefusal(Diagnostic diagnostic) {
@@ -194,10 +213,14 @@ class OpenSpecEvidenceBudgetQualificationTest {
                 + "\n- **THEN** " + sentence(title + " then") + "\n";
     }
 
-    /** A long, deterministic line, so that the corpus grows in bytes faster than in lines. */
+    /**
+     * A long, deterministic line, so that the corpus grows in bytes faster than in lines: a corpus beyond the evidence
+     * bound must reach that bound before the one on lines.
+     */
     private static String sentence(String subject) {
         return subject.toLowerCase(Locale.ROOT) + " keeps a deterministic and bounded trace of what was read, "
-                + "so that the qualification corpus grows in bytes rather than in lines.";
+                + "so that the qualification corpus grows in bytes rather than in lines, and reaches the bound on the "
+                + "evidence it cites well before the bound on the lines it holds.";
     }
 
     private static long write(Path workspace, String relative, String content) throws IOException {

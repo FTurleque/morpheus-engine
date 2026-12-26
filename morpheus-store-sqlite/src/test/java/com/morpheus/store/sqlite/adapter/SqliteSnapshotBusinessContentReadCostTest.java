@@ -90,7 +90,7 @@ class SqliteSnapshotBusinessContentReadCostTest {
         SnapshotBusinessContent full = content(projectId, 3);
         ChangeProposal middle = full.changes().get(1);
         List<ChangeProposal> changes = new ArrayList<>(full.changes());
-        changes.set(1, new ChangeProposal(middle.id(), middle.projectId(), middle.key(), middle.title(),
+        changes.set(1, ChangeProposal.notArchived(middle.id(), middle.projectId(), middle.key(), middle.title(),
                 middle.intent(), List.of(), List.of(), List.of(), middle.provenance()));
         SnapshotBusinessContent sparse = new SnapshotBusinessContent(
                 full.snapshotId(), full.specificationVersionId(), full.specifications(), full.scenarios(), changes,
@@ -236,7 +236,7 @@ class SqliteSnapshotBusinessContentReadCostTest {
                     ScenarioId.generate(), Optional.of(requirementId), "Scenario " + index,
                     List.of("precondition a of " + index, "precondition b of " + index, "precondition c of " + index),
                     "action " + index, "outcome " + index, provenance));
-            ChangeProposal change = new ChangeProposal(
+            ChangeProposal change = ChangeProposal.notArchived(
                     ChangeId.generate(), projectId, Optional.of("CHG-" + index), "Change " + index, "Intent " + index,
                     List.of("scope b of " + index, "scope a of " + index),
                     List.of("out of scope of " + index),

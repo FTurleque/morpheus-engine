@@ -217,7 +217,7 @@ class ChangeAnalysisServiceTest {
                 provenance());
         ImplementationTask task = new ImplementationTask(TaskId.generate(), changeId, Optional.of("1.1"), "Task", true,
                 provenance());
-        ChangeProposal change = new ChangeProposal(changeId, projectId, Optional.of("change"), "Change", "Intent",
+        ChangeProposal change = ChangeProposal.notArchived(changeId, projectId, Optional.of("change"), "Change", "Intent",
                 List.of(), List.of(), List.of(), provenance());
 
         CompactChangeAnalysisView view = new CompactChangeAnalysisViewService().toView(service.analyzeActive(
@@ -258,7 +258,7 @@ class ChangeAnalysisServiceTest {
     }
 
     private ProposedChangeSet proposal(RequirementDelta... deltas) {
-        ChangeProposal change = new ChangeProposal(changeId, projectId, Optional.of("change"), "Change", "Intent",
+        ChangeProposal change = ChangeProposal.notArchived(changeId, projectId, Optional.of("change"), "Change", "Intent",
                 List.of(), List.of(), List.of(), provenance());
         return new ProposedChangeSet(change, List.of(deltas), List.of(), List.of(), List.of());
     }

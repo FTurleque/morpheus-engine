@@ -245,7 +245,7 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
                     List.of("quality:active-snapshot", "composition:active-snapshot"));
         }
         double actual = switch (config.metric()) {
-            case FINDINGS -> metrics.totalFindings();
+            case FINDINGS -> metrics.findingsAboveInformation();
             case ORPHAN_REQUIREMENTS -> metrics.orphanRequirements();
             case UNCOVERED_TASKS -> metrics.uncoveredTasks();
             case REQUIREMENT_COVERAGE_PERCENT -> metrics.requirementCoverageRatio() * 100.0;

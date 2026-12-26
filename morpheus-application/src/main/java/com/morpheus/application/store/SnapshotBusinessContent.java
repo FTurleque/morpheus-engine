@@ -19,6 +19,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Immutable snapshot-owned projection for non-Requirement normalized business content. */
 public record SnapshotBusinessContent(
@@ -69,6 +70,53 @@ public record SnapshotBusinessContent(
         tasks.forEach(item -> requireKnownChange(item.changeId(), changeIds, "task", item.id()));
         acceptanceCriteria.forEach(item -> item.changeId().ifPresent(changeId ->
                 requireKnownChange(changeId, changeIds, "acceptance criterion", item.id())));
+    }
+
+    /**
+     * This content without the changes the source keeps as archived, the constraints, design decisions, tasks and
+     * acceptance criteria those changes own, and the evidence that only they cite.
+     */
+    public SnapshotBusinessContent withoutArchivedChanges() {
+        Set<ChangeId> archived = new HashSet<>();
+        changes.stream().filter(change -> change.filing().archived()).forEach(change -> archived.add(change.id()));
+        if (archived.isEmpty()) {
+            return this;
+        }
+        Set<EvidenceId> citedByArchived = citedEvidence(archived::contains);
+        citedByArchived.removeAll(citedEvidence(changeId -> !archived.contains(changeId)));
+        return new SnapshotBusinessContent(
+                snapshotId,
+                specificationVersionId,
+                specifications,
+                scenarios,
+                changes.stream().filter(item -> !archived.contains(item.id())).toList(),
+                constraints.stream().filter(item -> !archived.contains(item.changeId())).toList(),
+                designDecisions.stream().filter(item -> !archived.contains(item.changeId())).toList(),
+                tasks.stream().filter(item -> !archived.contains(item.changeId())).toList(),
+                acceptanceCriteria.stream()
+                        .filter(item -> item.changeId().filter(archived::contains).isEmpty())
+                        .toList(),
+                evidence.stream().filter(item -> !citedByArchived.contains(item.id())).toList());
+    }
+
+    /** The evidence cited by the matching changes and by what they own. */
+    private Set<EvidenceId> citedEvidence(Predicate<ChangeId> ofChange) {
+        Set<EvidenceId> cited = new HashSet<>();
+        changes.stream().filter(item -> ofChange.test(item.id()))
+                .forEach(item -> cited.add(item.provenance().evidenceId()));
+        constraints.stream().filter(item -> ofChange.test(item.changeId())).forEach(item -> {
+            cited.add(item.provenance().evidenceId());
+            cited.addAll(item.supportingEvidenceIds());
+        });
+        designDecisions.stream().filter(item -> ofChange.test(item.changeId()))
+                .forEach(item -> cited.add(item.provenance().evidenceId()));
+        tasks.stream().filter(item -> ofChange.test(item.changeId()))
+                .forEach(item -> cited.add(item.provenance().evidenceId()));
+        acceptanceCriteria.stream().filter(item -> item.changeId().filter(ofChange).isPresent()).forEach(item -> {
+            cited.add(item.provenance().evidenceId());
+            cited.addAll(item.verificationEvidenceIds());
+        });
+        return cited;
     }
 
     /** The version the snapshot of this content is bound to, read by the store. */

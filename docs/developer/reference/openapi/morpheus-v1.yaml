@@ -281,9 +281,11 @@ paths:
       - {$ref: '#/components/parameters/ProjectId'}
       - {$ref: '#/components/parameters/Offset'}
       - {$ref: '#/components/parameters/Limit'}
+      - {$ref: '#/components/parameters/Archived'}
     get:
       operationId: listChanges
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      summary: Current changes, or with archived=true the ones the source keeps as archived; each states archived and archivedOn.
+      responses: {'200': {$ref: '#/components/responses/Success'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/changes/{changeId}:
     parameters:
@@ -525,6 +527,7 @@ components:
     SnapshotId: {name: snapshotId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
     Offset: {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
     Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+    Archived: {name: archived, in: query, schema: {type: boolean, default: false}}
     Depth: {name: depth, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 2}}
     MaxAgeMinutes: {name: maxAgeMinutes, in: query, schema: {type: integer, format: int64, minimum: 1, maximum: 525600, default: 60}}
 

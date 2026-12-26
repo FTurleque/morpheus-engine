@@ -384,7 +384,7 @@ class QuerySourceBudgetTest {
         Provenance provenance = new Provenance(
                 new ProviderId("openspec"), Optional.of("1"), SourceLocator.file("specs/a.md"),
                 Optional.of("A-1"), Optional.of("rev"), evidence.id());
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(), projectId, Optional.of("C-1"), "Change", "Intent",
                 List.of(), List.of(), List.of(), provenance);
         return new SnapshotBusinessContent(

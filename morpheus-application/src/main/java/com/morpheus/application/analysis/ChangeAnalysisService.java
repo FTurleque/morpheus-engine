@@ -94,7 +94,7 @@ public final class ChangeAnalysisService {
             throw new KnowledgeStoreException("change analysis cannot cross project boundaries");
         }
 
-        SnapshotBusinessContent baselineContent = contentStore.findSnapshotContent(snapshot.id())
+        SnapshotBusinessContent baselineContent = contentStore.findUnarchivedContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
         Map<SpecificationId, String> specificationKeys = specificationKeys(baselineContent);

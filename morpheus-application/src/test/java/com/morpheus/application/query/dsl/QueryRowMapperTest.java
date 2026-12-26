@@ -68,7 +68,7 @@ class QueryRowMapperTest {
         Scenario scenario = new Scenario(
                 ScenarioId.generate(), Optional.of(requirement.id()), "Pay invoice", List.of("invoice is open"),
                 "user pays", "invoice is paid", provenance);
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(), projectId, Optional.of("CHG-1"), "Harden billing", "Make billing deterministic",
                 List.of("billing"), List.of("mobile"), List.of("migration"), provenance);
         Constraint constraint = Constraint.withUnknownSemantics(

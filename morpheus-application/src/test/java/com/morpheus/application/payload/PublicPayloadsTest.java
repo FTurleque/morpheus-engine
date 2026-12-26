@@ -5,6 +5,7 @@ import com.morpheus.domain.acceptance.AcceptanceCriterionId;
 import com.morpheus.domain.acceptance.VerificationStatus;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintId;
 import com.morpheus.domain.decision.DesignDecision;
@@ -28,6 +29,7 @@ import com.morpheus.domain.version.EntityVersionId;
 import com.morpheus.domain.version.SpecificationVersionId;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -96,13 +98,26 @@ class PublicPayloadsTest {
 
     @Test
     void aChangeShowsItsProjectAndItsLists() {
-        ChangeProposal item = new ChangeProposal(CHANGE, PROJECT, Optional.of("add-remember-me"), "Remember me",
+        ChangeProposal item = ChangeProposal.notArchived(CHANGE, PROJECT, Optional.of("add-remember-me"), "Remember me",
                 "Keep a session", List.of("session"), List.of("sso"), List.of("theft"), PROVENANCE);
 
         assertShape(PublicPayloads.change(item),
                 "id", CHANGE.toString(), "projectId", PROJECT.toString(), "key", "add-remember-me",
                 "title", "Remember me", "intent", "Keep a session", "scope", List.of("session"),
-                "outOfScope", List.of("sso"), "risks", List.of("theft"));
+                "outOfScope", List.of("sso"), "risks", List.of("theft"), "archived", false, "archivedOn", "");
+    }
+
+    @Test
+    void anArchivedChangeShowsTheDateItsSourceGivesAndTheEmptyStringWhenItGivesNone() {
+        assertEquals("2026-03-01", archivedOn(ChangeSourceFiling.archived(Optional.of(LocalDate.of(2026, 3, 1)))));
+        assertEquals("", archivedOn(ChangeSourceFiling.archived(Optional.empty())));
+    }
+
+    private static Object archivedOn(ChangeSourceFiling filing) {
+        var shape = PublicPayloads.change(new ChangeProposal(CHANGE, PROJECT, Optional.empty(), "Remember me",
+                "Keep a session", List.of(), List.of(), List.of(), filing, PROVENANCE));
+        assertEquals(true, shape.get("archived"));
+        return shape.get("archivedOn");
     }
 
     @Test

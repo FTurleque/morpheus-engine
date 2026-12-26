@@ -79,7 +79,7 @@ public final class DecisionReferenceQualityService {
      * report asks it for them and hands them to the other analyses instead of letting each read them again.
      */
     PublishedSnapshotReadings read(KnowledgeSnapshotMetadata snapshot) {
-        SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.id())
+        SnapshotBusinessContent content = contentStore.findUnarchivedContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
         return new PublishedSnapshotReadings(

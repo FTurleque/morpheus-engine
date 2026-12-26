@@ -241,9 +241,10 @@ new|No unresolved query rows|QUERY_ASSERTION|WARNING|<encodedQueryDefinition>|EQ
 
 `QUERY_ASSERTION` utilise une `QueryDefinition` M24 encodée de façon déterministe. Ce champ n’accepte pas de SQL.
 
-`FINDINGS` compte tous les constats du rapport qualité, quelle que soit leur gravité, y compris les constats d'information
-comme `REQUIREMENT_WITHOUT_SCENARIO`. La règle « No findings » bloque donc un projet dont le seul constat est une exigence
-sans scénario. Pour ne juger que les exigences sans lien, prenez la métrique `ORPHAN_REQUIREMENTS`.
+`FINDINGS` compte les constats du rapport qualité de gravité `WARNING` et au-delà. Un constat d'information (`INFO`), comme
+`REQUIREMENT_WITHOUT_SCENARIO`, reste dans le rapport et n'y compte pas : la règle « No findings » ne bloque pas un projet
+dont le seul constat est une exigence sans scénario. La valeur observée peut donc être inférieure au total
+qu'affiche `morpheus quality`. Pour ne juger que les exigences sans lien, prenez la métrique `ORPHAN_REQUIREMENTS`.
 
 ## Scopes
 

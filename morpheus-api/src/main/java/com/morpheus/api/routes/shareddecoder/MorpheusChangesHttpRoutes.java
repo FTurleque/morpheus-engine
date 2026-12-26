@@ -23,6 +23,10 @@ import java.util.Set;
 
 /** Owns local HTTP dispatch for project change reads, context and controlled mutations. */
 public final class MorpheusChangesHttpRoutes {
+    private static final String ARCHIVED = "archived";
+    private static final String OFFSET = "offset";
+    private static final String LIMIT = "limit";
+
     private final MorpheusChangeQueryApiService service;
     private final MorpheusDiagnosticsApiService diagnosticsService;
     private final MorpheusAugmentedContextApiService augmentedContextService;
@@ -92,7 +96,8 @@ public final class MorpheusChangesHttpRoutes {
         }
         MorpheusHttpRouteGuards.requireMethod(method, "GET");
         if (segments.size() == 3) {
-            return ok(service.listChanges(projectId, page(query)));
+            query.rejectUnknown(Set.of(ARCHIVED, OFFSET, LIMIT));
+            return ok(service.listChanges(projectId, query.booleanValue(ARCHIVED, false), pageOf(query)));
         }
         if (segments.size() == 4) {
             query.rejectUnknown(Set.of());
@@ -136,10 +141,14 @@ public final class MorpheusChangesHttpRoutes {
     }
 
     private PageRequest page(MorpheusHttpQuery query) {
-        query.rejectUnknown(Set.of("offset", "limit"));
+        query.rejectUnknown(Set.of(OFFSET, LIMIT));
+        return pageOf(query);
+    }
+
+    private static PageRequest pageOf(MorpheusHttpQuery query) {
         return new PageRequest(
-                query.intValue("offset", 0, 0, Integer.MAX_VALUE),
-                query.intValue("limit", MorpheusApiService.DEFAULT_LIMIT, 1, MorpheusApiService.MAX_LIMIT));
+                query.intValue(OFFSET, 0, 0, Integer.MAX_VALUE),
+                query.intValue(LIMIT, MorpheusApiService.DEFAULT_LIMIT, 1, MorpheusApiService.MAX_LIMIT));
     }
 
     private MorpheusHttpRouteResponse ok(Object data) {

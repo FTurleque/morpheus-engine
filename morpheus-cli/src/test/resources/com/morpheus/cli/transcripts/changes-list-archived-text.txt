@@ -1,0 +1,7 @@
+args: changes list --project <project> --archived
+exit: 0
+stdout:
+snapshotId=<id-1> total=1 hasMore=false
+<id-2>	legacy-session-warning	Legacy session warning	archived
+
+stderr:

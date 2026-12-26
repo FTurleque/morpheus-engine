@@ -123,6 +123,8 @@ public final class CompactQueryTypes {
             List<String> scope,
             List<String> outOfScope,
             List<String> risks,
+            boolean archived,
+            Optional<String> archivedOn,
             ProvenanceView provenance) {
         public ChangeView {
             id = requireNonBlank(id, "id");
@@ -133,6 +135,7 @@ public final class CompactQueryTypes {
             scope = immutableStrings(scope, "scope");
             outOfScope = immutableStrings(outOfScope, "outOfScope");
             risks = immutableStrings(risks, "risks");
+            archivedOn = normalized(archivedOn, "archivedOn");
             Objects.requireNonNull(provenance, "provenance");
         }
     }

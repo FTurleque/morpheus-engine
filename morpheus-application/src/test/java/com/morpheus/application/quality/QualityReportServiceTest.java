@@ -157,7 +157,7 @@ class QualityReportServiceTest {
         @Override public Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId id) {
             Specification specification = new Specification(specificationId, projectId, "spec", "Spec",
                     Optional.empty(), provenance());
-            ChangeProposal change = new ChangeProposal(ChangeId.generate(), projectId, Optional.of("change"), "Change",
+            ChangeProposal change = ChangeProposal.notArchived(ChangeId.generate(), projectId, Optional.of("change"), "Change",
                     "Intent", List.of(), List.of(), List.of(), provenance());
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(),
                     List.of(specification), List.of(), List.of(change), List.of(), List.of(), List.of(), List.of(),

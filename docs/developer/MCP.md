@@ -432,7 +432,7 @@ Les builders vérifient explicitement la présence de la couche M28 avant de pro
 Windows :
 
 ```powershell
-scripts\validate.cmd m28 -Version 1.2.4 -BaseRef origin/main
+scripts\validate.cmd m28 -Version 1.2.5 -BaseRef origin/main
 ```
 
 Le gate couvre notamment :
@@ -455,7 +455,7 @@ setup Windows
 Linux/WSL :
 
 ```bash
-MORPHEUS_M28_BASE_REF=origin/main bash ./scripts/validate-m28.sh 1.2.4
+MORPHEUS_M28_BASE_REF=origin/main bash ./scripts/validate-m28.sh 1.2.5
 ```
 
 Le gate Linux couvre les contrats statiques, la non-régression reactor et le packaging Linux. Les écritures de profils Windows ne sont pas simulées comme une preuve Linux équivalente.

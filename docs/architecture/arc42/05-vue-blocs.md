@@ -11,7 +11,7 @@
 flowchart TB
   USER[Utilisateur / client MCP / client HTTP]
 
-  subgraph M[MORPHEUS ENGINE 1.2.4]
+  subgraph M[MORPHEUS ENGINE 1.2.5]
     CLI[morpheus-cli\nCLI / launcher]
     MCP[morpheus-mcp\nMCP STDIO]
     API[morpheus-api\nHTTP /api/v1]
@@ -189,6 +189,33 @@ flowchart LR
 Les providers intégrés ne passent pas par le SDK : ils implémentent directement les
 ports de l'application ([ADR-0028](../adr/BE-0028-unified-provider-read-contract.md)). Le SDK est la porte
 des plugins externes, et le plugin de référence en est le modèle vérifiable.
+
+Un provider déclare le rangement que sa source donne à un changement (`ChangeSourceFiling`) : le provider OpenSpec publie
+aussi les changements de `openspec/changes/archive/`, archivés et sans leurs deltas d'exigences. L'application ne lit
+aucun chemin pour le savoir, et ses lectures partent des changements non archivés
+([lecture des changements historiques](../../developer/specifications/historical-change-reading.md)).
+
+```mermaid
+flowchart LR
+    subgraph ws["Workspace OpenSpec"]
+        actifs["openspec/changes/*"]
+        archive["openspec/changes/archive/*"]
+    end
+    subgraph provider["Providers et plugins"]
+        listing["OpenSpecWorkspaceListing"]
+        meta["OpenSpecChangeMetadataReader"]
+        delta["OpenSpecRequirementDeltaReader"]
+    end
+    ingestion["ProjectContentIngestion"]
+    changes[("snapshot_changes")]
+    actifs --> listing
+    archive --> listing
+    listing -->|"actifs et archivés"| meta
+    listing -->|"actifs seulement"| delta
+    meta --> ingestion
+    delta --> ingestion
+    ingestion --> changes
+```
 
 Le Provider SDK permet l'ajout de plugins sans exposer des types provider dans
 le domaine. Il tient en deux paquets : le SPI qu'un plugin implémente, et l'hôte

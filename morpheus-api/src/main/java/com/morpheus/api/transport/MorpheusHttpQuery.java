@@ -92,6 +92,16 @@ public final class MorpheusHttpQuery {
         }
     }
 
+    public boolean booleanValue(String name, boolean defaultValue) {
+        String raw = values.get(name);
+        if (raw == null) return defaultValue;
+        return switch (raw) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw ApiFailure.badRequest(name + " must be true or false");
+        };
+    }
+
     public void rejectUnknown(Set<String> allowed) {
         for (String key : values.keySet()) {
             if (!allowed.contains(key)) throw ApiFailure.badRequest("unknown query parameter: " + key);

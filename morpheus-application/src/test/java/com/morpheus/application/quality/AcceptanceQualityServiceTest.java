@@ -112,7 +112,7 @@ class AcceptanceQualityServiceTest {
         Evidence verifiedProof = evidence("verified");
         Evidence failedProof = evidence("failed");
         Provenance provenance = provenance(source);
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(),
                 projectId,
                 Optional.of("quality-change"),
