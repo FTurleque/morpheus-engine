@@ -65,7 +65,7 @@ vaut `null`.
 | `quality` | `scenarioCoverage=` suivi du ratio, ou du statut quand il n'est pas mesuré |
 | `quality --json`, `GET /api/v1/projects/{projectId}/diagnostics` | les quatre membres et les constats |
 | `get_quality_report` | les mêmes membres ; les constats par page |
-| métrique `FINDINGS` d'une règle `QUALITY_THRESHOLD` | compte tout constat, donc aussi celui-ci ; aucune autre métrique de règle ne change |
+| métrique `FINDINGS` d'une règle `QUALITY_THRESHOLD` | ne le compte pas : il est de gravité `INFO` ([constats comptés par une règle](policy-findings-metric.md)) ; aucune autre métrique de règle ne change |
 
 ### Coût
 

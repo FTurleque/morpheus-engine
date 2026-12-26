@@ -275,6 +275,7 @@ components:
         targetState: { type: string, minLength: 1 }
         qualityMetric:
           type: string
+          description: FINDINGS counts the quality findings of severity WARNING and above; an INFO finding does not count.
           enum: [FINDINGS, ORPHAN_REQUIREMENTS, UNCOVERED_TASKS, REQUIREMENT_COVERAGE_PERCENT, TASK_COVERAGE_PERCENT, CHANGES, DECISIONS, EXTERNAL_REFERENCES]
         comparison:
           type: string

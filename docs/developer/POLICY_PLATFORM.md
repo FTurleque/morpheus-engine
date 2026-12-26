@@ -140,9 +140,10 @@ PolicyEvaluation.Fact resolve(PolicyScope scope, PolicyRule rule);
 - les services qualité ;
 - M24 pour `QUERY_ASSERTION`.
 
-La métrique `FINDINGS` est `totalFindings` du rapport qualité : tout code de constat y compte, `INFO` compris. Un code
-ajouté au rapport peut donc changer le verdict d'une règle `FINDINGS` ; les autres métriques nomment leur population et
-n'en dépendent pas ([couverture par les scénarios](specifications/requirement-scenario-coverage.md)).
+La métrique `FINDINGS` compte les constats du rapport qualité de gravité `WARNING` et au-delà
+([constats comptés par une règle](specifications/policy-findings-metric.md)). Un code `INFO` ajouté au rapport ne change donc
+le verdict d'aucune règle ; un code plus grave peut changer celui d'une règle `FINDINGS`. Les autres métriques nomment leur
+population et n'en dépendent pas.
 
 Il n’a pas de référence au `ChangeLifecycleMutationStore` ni au `ControlledChangeLifecycleMutationService`.
 

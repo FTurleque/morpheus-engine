@@ -52,6 +52,11 @@ et par le paramètre `archived=true` de la route HTTP des changements.
   place ; les autres ne changent pas. Une archive très volumineuse peut encore faire refuser une synchronisation que 1.2.4
   acceptait : le refus nomme la borne atteinte, et la dernière publication reste en place.
 
+**Règles de politique.** La métrique `FINDINGS` d'une règle `QUALITY_THRESHOLD` ne compte plus les constats de gravité
+`INFO` : elle compte ceux de gravité `WARNING` et au-delà. Une règle « aucun constat » qui bloquait un projet pour une simple
+information peut donc passer ; une règle qui exige un nombre minimal de constats peut échouer. Le rapport qualité et son
+total ne changent pas. Voir [les packs de règles](POLICY_PACKS.md).
+
 **Changement de forme à connaître.** Chaque changement rendu par la CLI en JSON, par MCP ou par HTTP porte deux champs de
 plus, `archived` et `archivedOn`. `changes get` les affiche aussi en texte. Aucun champ existant ne change.
 

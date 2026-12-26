@@ -167,6 +167,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `workspace-boundary-scan-cost` | [frontière physique de l'espace de travail et coût d'un scan](workspace-boundary-scan-cost.md) | [spec](../../../openspec/specs/workspace-boundary-scan-cost/spec.md) |
 | `change-orchestration-state` | [état d'orchestration d'un changement](change-orchestration-state.md) | [spec](../../../openspec/specs/change-orchestration-state/spec.md) |
 | `policy-evaluation-cost` | [coût d'une évaluation de gouvernance](policy-evaluation-cost.md) | [spec](../../../openspec/specs/policy-evaluation-cost/spec.md) |
+| `policy-findings-metric` | [constats comptés par une règle de politique](policy-findings-metric.md) | changement actif `count-only-warnings-and-errors-in-the-findings-policy-metric` |
 | `release-component-disclosure` | [divulgation des composants d'une release](release-component-disclosure.md) | [spec](../../../openspec/specs/release-component-disclosure/spec.md) |
 | `installer-held-program-recovery` | [programmes qui tiennent une installation ouverte](installer-held-program-recovery.md) | [spec](../../../openspec/specs/installer-held-program-recovery/spec.md) |
 
