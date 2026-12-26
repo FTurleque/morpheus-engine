@@ -60,6 +60,11 @@ MorpheusControlledLifecycleMcpTools    mutation lifecycle contrôlée
 Les définitions des tools du catalogue (noms, descriptions, schémas) sont dans `MorpheusMcpToolCatalog` ; le
 serveur les publie dans cet ordre et refuse de démarrer si l'une n'est servie par aucune classe.
 
+Tout tool, du catalogue ou d'une autre classe, est déclaré par un `McpToolDefinition` : nom, description, paramètres
+décrits, paramètres obligatoires et intention (`READ` ou `WRITE`). Un paramètre sans description est refusé à la
+construction. Ce que le serveur dit de lui-même et la façon d'ajouter un tool sont dans
+[`mcp-catalogue-self-description`](specifications/mcp-catalogue-self-description.md).
+
 Le serveur publie la capability `tools`, active `validateToolInputs=true` et construit les handlers sur les mêmes services applicatifs que la CLI et l’API.
 
 ## 3. Cycle d’une session
@@ -71,9 +76,9 @@ sequenceDiagram
     participant App as Application
 
     Client->>Server: initialize
-    Server-->>Client: capabilities
+    Server-->>Client: capabilities + instructions
     Client->>Server: tools/list
-    Server-->>Client: catalogue + schemas
+    Server-->>Client: catalogue + schemas décrits + readOnlyHint
     Client->>Server: tools/call(name, arguments)
     Server->>Server: validation JSON Schema
     Server->>App: requête ou commande typée
@@ -89,7 +94,7 @@ Un outil qui lit une collection qui ne fait que croître prend `offset` et `limi
 
 ## 4. Lecture, gestion et mutation
 
-La majorité des tools sont read-only. Certaines surfaces administratives ou lifecycle sont explicitement mutantes, mais aucune lecture ne se transforme implicitement en écriture.
+La majorité des tools sont read-only. Certaines surfaces administratives ou lifecycle sont explicitement mutantes, mais aucune lecture ne se transforme implicitement en écriture. Chaque tool l'annonce par l'annotation `readOnlyHint`, que `ServedCatalogueDescribesItselfTest` tient égale à la colonne `intent` du manifeste ; c'est une indication pour le client, pas un contrôle.
 
 ```text
 READ != WRITE

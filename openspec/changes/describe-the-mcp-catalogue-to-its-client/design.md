@@ -206,8 +206,13 @@ Invariants au constructeur compact : `description` de propriété non vide ; cha
 ### D2 : instructions en constante, vérifiées contre les outils servis
 - **Nature** : [DÉCISION]
 - **Exigences servies** : Le serveur MCP donne son mode d'emploi à l'initialisation
-- **Choix** : constante de `MorpheusMcpServer`, noms d'outils référencés par les constantes des classes de capacité.
-- **Alternatives écartées** : fichier de ressource (une lecture de plus au démarrage, sans bénéfice) ; texte généré depuis
+- **Choix** : constante de `MorpheusMcpServer`, noms d'outils écrits en toutes lettres et comparés aux outils servis par
+  le gate ; les descriptions qui citent un outil passent par le même contrôle. Le texte nomme `get_portfolio_overview`,
+  seul outil servi qui rend un `projectId` à qui ne l'a pas déjà donné, et renvoie sinon à l'utilisateur et à
+  `morpheus projects list`. Le changement `let-an-mcp-client-list-projects-and-synchronize-one` remplace cette phrase, et
+  la description partagée de `projectId`, par `list_projects` et `sync_project` : ces outils ne sont pas servis ici.
+- **Alternatives écartées** : noms pris aux constantes des classes de capacité (texte illisible dans le code, visibilité
+  élargie pour rien, le gate voyant déjà un nom disparu) ; fichier de ressource (une lecture de plus au démarrage, sans bénéfice) ; texte généré depuis
   le manifeste (illisible pour un modèle).
 - **Compromis** : le texte se maintient à la main ; le gate empêche qu'il cite un outil disparu.
 - **ADR** : non concerné.
@@ -244,15 +249,16 @@ Invariants au constructeur compact : `description` de propriété non vide ; cha
 |---|---|---|---|
 | Onze copies privées de `schema(...)`, deux ordres d'arguments différents | `MorpheusPolicyMcpTools`, `MorpheusQueryMcpTools`, … (`required, properties`) | `MorpheusProductMcpTools`, `MorpheusReasoningMcpTools`, `MorpheusJarvisOrchestrationMcpTools` (`properties, required`) | D1 |
 | `check_product_update` est servi comme « no-I/O error stub » | `contracts/public-surfaces.tsv`, ligne `product.update-discovery` | `tools/list` | hors périmètre ; à signaler dans la feuille de route (outil sans usage pour un modèle) |
+| Une règle `QUERY_ASSERTION` attend une requête encodée en Base64 qu'aucune surface publique ne rend | `MorpheusPolicyMcpTools`, `MorpheusPolicyApiService`, `MorpheusPolicyCli` (décodage par `QueryDefinitionCodec`) | réponses CLI, MCP et HTTP | hors périmètre ; la description du paramètre le dit |
 
 ## Stratégie de vérification
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Le serveur MCP donne son mode d'emploi à l'initialisation | les trois scénarios | test de `morpheus-mcp` sur `initialize` ; gate | à écrire |
-| Chaque paramètre d'un outil servi est décrit | les deux scénarios | gate dans `morpheus-architecture-tests`, violation plantée | à écrire |
-| Chaque outil servi déclare s'il se borne à lire | les trois scénarios | même gate | à écrire |
-| Décrire le catalogue ne change ni un outil ni une réponse | Schémas comparés avant et après | test de comparaison ; tests existants des outils | à écrire |
+| Le serveur MCP donne son mode d'emploi à l'initialisation | les trois scénarios | `MorpheusMcpServerSelfDescriptionTest` ; `ServedCatalogueDescribesItselfTest`, violation plantée | écrit |
+| Chaque paramètre d'un outil servi est décrit | les deux scénarios | `McpToolDefinitionTest` ; `ServedCatalogueDescribesItselfTest`, violation plantée | écrit |
+| Chaque outil servi déclare s'il se borne à lire | les trois scénarios | `ServedCatalogueDescribesItselfTest`, violation plantée ; `MorpheusMcpServerSelfDescriptionTest` | écrit |
+| Décrire le catalogue ne change ni un outil ni une réponse | les deux scénarios | `ServedToolSchemasTest` ; `McpToolTranscriptTest` | écrit |
 
 ## Documentation durable et diagrammes à mettre à jour
 

@@ -21,6 +21,7 @@
 - [ ] 3.4 Étendre le test du manifeste : la colonne MCP de `project.register` reste un sentinelle, assertion positive sur l'existence de la ligne comprise — exigence : `mcp-project-bootstrap` › Le serveur MCP n'enregistre aucun projet ; vérification : outil planté vu en échec puis retiré
 - [ ] 3.5 Corriger le Javadoc « read-only » de `MorpheusMcpToolCatalog` (écart constaté) — vérification : relecture
 - [ ] 3.6 Créer la page durable `mcp-project-bootstrap.md`, y reporter les trois vues dessinées ; mettre à jour `docs/developer/MCP.md`, arc42 §6.3 et `docs/user/MCP_CLIENTS.md` — vérification : `RepositoryDocumentationCoherenceTest` vert, diagrammes rendus
+- [ ] 3.7 Nommer `list_projects` et `sync_project` dans `MorpheusMcpServer.INSTRUCTIONS`, à la place de la phrase qui renvoie à `morpheus projects list`, et `list_projects` dans la description du paramètre `projectId` (`SharedToolProperties`) ; ajouter les deux outils au relevé `transcripts/tool-schemas.txt` ; retirer l'écart correspondant de `mcp-catalogue-self-description.md` — vérification : `ServedCatalogueDescribesItselfTest`, `MorpheusMcpServerSelfDescriptionTest` et `ServedToolSchemasTest` verts
 
 ## 4. Vérification d'ensemble
 
