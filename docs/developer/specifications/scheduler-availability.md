@@ -45,6 +45,12 @@ protégerait donc rien, et le paquet n'en prend aucun. Le paquet `runtime` ne pr
 test d'architecture, une raison par site : `SqliteDatabaseLease#MONITOR`, `SqliteServerMaintenance.ServerLease#close()` et
 `SqliteTransactionRunner#QUARANTINED`.
 
+`[EXISTANT VÉRIFIÉ]` La base n'est pas la seule attente possible. Sur la façade distante, le fil virtuel d'une requête relit le
+fichier d'identités et écrit le journal d'accès lui-même. Une seule requête à la fois le fait ; les autres l'attendent sur un
+`ReentrantLock` (`MorpheusRemoteIdentitySnapshotCache`, `RotatingOperationalLogFile`), où un fil virtuel rend son porteur. Un
+moniteur l'y laisserait monté : avec Java 21, autant d'attentes que de processeurs suffiraient à taire le serveur le temps d'une
+écriture lente.
+
 ## Diagrammes
 
 | Vue | Type réel | Question | Parties | Exigences | Emplacement |
@@ -181,6 +187,7 @@ texte des sources. La table est exacte dans les deux sens.
 |---|---|---|---|---|
 | R1 | Health answers while a writer holds the database | composants, séquence, états | archive `2026-11-05-keep-the-scheduler-free-while-sqlite-waits` | [`SchedulerAvailabilityUnderSqliteWaitTest`](../../../morpheus-api/src/test/java/com/morpheus/api/SchedulerAvailabilityUnderSqliteWaitTest.java)`#healthIsAnsweredWhileMoreReadsThanCarriersWaitOnABusyDatabase` ; façade : [`RemoteSchedulerAvailabilityUnderSqliteWaitTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/RemoteSchedulerAvailabilityUnderSqliteWaitTest.java)`#statusIsAnsweredWhileMoreBackupsThanCarriersWaitOnABusyDatabase` |
 | R1 | The reads end | séquence, alternatives | idem | mêmes tests, **preuve partielle** : fin attendue, statuts non vérifiés |
+| hors spec | une attente sur un fichier lent ne tient aucun porteur | — | — | [`MorpheusRemoteIdentitySnapshotCacheTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/MorpheusRemoteIdentitySnapshotCacheTest.java)`#requestsWaitingForASlowReloadLeaveTheCarriersToTheOthers` ; Linux seulement : [`RotatingOperationalLogFileTest`](../../../morpheus-application/src/test/java/com/morpheus/application/operability/RotatingOperationalLogFileTest.java)`#writersWaitingForASlowFileLeaveTheCarriersToTheOthers` |
 | R2 | The measurement exists | — | idem | **preuve manquante** dans [ADR-0159](../../architecture/adr/BE-0159-database-work-runs-on-a-bounded-pool-of-platform-threads.md) ; relecture du changement archivé |
 | R3 | A monitor without a reason is refused | activité | idem | [`SqliteStoreAdapterHoldsNoMonitorArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SqliteStoreAdapterHoldsNoMonitorArchitectureTest.java)`#noMethodOfTheStoreAdapterIsSynchronized`, `#noSourceOfTheStoreAdapterTakesAMonitor`, `#theSynchronizedMethodsOfTheStoreRuntimeAreExactlyTheNamedOnes`, `#theStoreRuntimeSourcesTakeExactlyTheNamedMonitors` |
 
