@@ -31,7 +31,13 @@ snapshot, modifier l'état de synchronisation ni accepter de chemin.
 - **GIVEN** un projet synchronisé et un changement proposé dans son workspace
 - **WHEN** un client appelle `analyze_change`
 - **THEN** le résultat porte le même résumé et les mêmes avertissements que la CLI
-- **AND** le snapshot `ACTIVE` et l'état de synchronisation sont inchangés
+- **AND** le snapshot `ACTIVE`, l'état de synchronisation et les liaisons d'identité sont inchangés
+
+#### Scenario: Changement qui propose une exigence nouvelle
+- **GIVEN** un changement dont un delta ajoute une exigence que la base ne connaît pas
+- **WHEN** l'analyse est demandée par MCP, puis par la CLI
+- **THEN** l'exigence figure dans l'analyse sous sa clé externe
+- **AND** aucune ligne n'est ajoutée à la base
 
 #### Scenario: Changement inconnu
 - **WHEN** un client appelle `analyze_change` avec un `changeId` absent du workspace

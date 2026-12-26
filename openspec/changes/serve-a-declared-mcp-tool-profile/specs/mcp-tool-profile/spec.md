@@ -26,19 +26,18 @@ qui n'est pas un profil déclaré DOIT être refusée au lancement, avant toute 
 
 ### Requirement: Un outil hors du profil servi n'est pas appelable
 
-Un appel à un outil qui existe dans le câblage complet mais pas dans le profil servi DOIT (MUST) recevoir un échec nommé
-qui dit que l'outil appartient à un autre profil et comment le lancer. Il NE DOIT PAS (MUST NOT) être exécuté, ni fermer
-la session.
+Un appel à un outil qui existe dans le câblage complet mais pas dans le profil servi DOIT (MUST) recevoir la réponse d'un
+outil inconnu, qui nomme l'outil demandé. Il NE DOIT PAS (MUST NOT) être exécuté, ni fermer la session.
 
 #### Scenario: Outil d'administration sous le profil réduit
 - **GIVEN** un serveur lancé avec `--tools core`
 - **WHEN** un client appelle `create_policy_pack`
-- **THEN** l'appel échoue en nommant le profil qui sert cet outil
+- **THEN** l'appel échoue comme outil inconnu, en nommant `create_policy_pack`
 - **AND** aucun pack n'est créé et la session reste ouverte
 
 #### Scenario: Outil inexistant
 - **WHEN** un client appelle un outil qu'aucun profil ne sert
-- **THEN** l'appel échoue comme outil inconnu, sans mention de profil
+- **THEN** l'appel échoue comme outil inconnu, et la session reste ouverte
 
 ### Requirement: Chaque outil servi appartient à un profil déclaré
 

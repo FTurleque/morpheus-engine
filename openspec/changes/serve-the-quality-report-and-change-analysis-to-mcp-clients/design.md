@@ -50,9 +50,9 @@ Sans objet.
 
 ## Transactions, concurrence et idempotence
 
-Lectures. L'analyse résout des identités par `PersistentEntityIdentityResolver` : [QUESTION] écrit-il des liaisons
-d'identité pendant une analyse ? Si oui, l'intention `READ` de la ligne `change.analysis` est à relire avec le
-mainteneur avant d'exposer l'outil.
+Lectures. [EXISTANT VÉRIFIÉ] `PersistentEntityIdentityResolver` enregistre une liaison (`EntityIdentityBinding`) pour toute
+identité inconnue, et `MorpheusChangeCli#analyzeChange` l'emploie : l'analyse, déclarée `READ`, écrit dans la base. Le cas
+d'usage emploie un résolveur en lecture seule (D5).
 
 ## Sécurité et isolation
 
@@ -189,10 +189,22 @@ sequenceDiagram
 - **Compromis** : aucun.
 - **ADR** : non concerné.
 
+### D5 : l'analyse résout les identités sans en enregistrer
+- **Nature** : [DÉCISION]
+- **Exigences servies** : Le serveur MCP analyse l'impact d'un changement sans rien publier
+- **Choix** : une réalisation d'`EntityIdentityResolver` qui lit les liaisons existantes et donne à une entité inconnue une
+  identité propre à l'appel, jamais persistée. La CLI et MCP passent par elle.
+- **Alternatives écartées** : déclarer `analyze_change` `WRITE` (une analyse n'a pas à écrire) ; annuler la transaction après
+  coup (le port ne le dit pas à l'appelant).
+- **Compromis** : l'identité d'une entité encore inconnue change d'un appel à l'autre ; la réponse la désigne par sa clé
+  externe.
+- **ADR** : ADR-0187, point 1, et ADR-0179, point 7.
+
 ## Écarts constatés
 
 | Constat | Source A | Source B | Traitement proposé |
 |---|---|---|---|
+| L'analyse de la CLI, déclarée `READ`, enregistre des liaisons d'identité | `contracts/public-surfaces.tsv`, ligne `change.analysis` | `PersistentEntityIdentityResolver`, `MorpheusChangeCli` | résolu par D5 |
 | `change.analysis` n'a ni route HTTP ni outil MCP | `contracts/public-surfaces.tsv` | `quality.report`, servi en HTTP sous `project.diagnostics` | MCP ici ; HTTP en exclusion |
 | Le manifeste dit `quality.report` « distinct from project.diagnostics » alors que les deux appellent le même service | `contracts/public-surfaces.tsv` | `MorpheusDiagnosticsApiService#diagnostics` | à clarifier dans la note du manifeste |
 
@@ -211,4 +223,6 @@ Page durable `mcp-quality-and-analysis.md` ; `docs/developer/MCP.md` ; `docs/dev
 
 ## Questions ouvertes
 
-Aucune au-delà de celles de la proposition et de la rubrique Transactions.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Durée : aucune borne propre ; `DEFAULT_HANDLER_DEADLINE` borne tout handler (ADR-0106).

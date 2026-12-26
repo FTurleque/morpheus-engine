@@ -74,5 +74,4 @@ surface sans description de ses entrées. Ce changement comble l'écart.
 
 ## Questions ouvertes
 
-- **Borne d'`instructions`** (mainteneur) : quelle longueur maximale tenir par le gate ? Aucune source ne la fixe.
-- **Langue** (mainteneur) : descriptions en anglais, comme les descriptions d'outils actuelles ? Proposé : oui.
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.

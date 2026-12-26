@@ -69,12 +69,9 @@ capacités ; ce changement supprime l'écart, il n'en crée pas.
 - Tests touchés : `PublicSurfaceManifestCoversEveryServedToolTest`, `ServedToolsAreClaimedOnceTest`, le test de
   `mcp-tool-failure-contract` qui parcourt tous les outils servis.
 - **ADR** : DATA-0144 nomme le sentinelle MCP de `project.sync` comme moyen de contrôle. Le lever sans y toucher rendrait
-  l'ADR faux. ADR à proposer : un ADR consolidé qui remplace DATA-0144 sur ce point (jamais un amendement).
+  l'ADR faux. ADR-0193, consolidé, le remplace et ouvre `sync_project` (toute écriture activée a son ADR, SEC-0187).
 - Dépend de `synchronize-a-project-through-one-application-use-case`.
 
 ## Questions ouvertes
 
-- **Confirmation** (mainteneur) : `sync_project` doit-il exiger un argument explicite, comme les mutations de cycle de vie
-  exigent `--confirm` en CLI ? Proposé : non, la publication est atomique et laisse l'ancien snapshot consultable.
-- **Durée** (mainteneur) : une synchronisation complète du dépôt MORPHEUS a pris 13 s (973 sources, jar 1.2.4,
-  25/12/2026). Faut-il une borne de durée propre à cet outil, et laquelle ? Aucun seuil n'est proposé ici.
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.

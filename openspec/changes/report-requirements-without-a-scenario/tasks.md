@@ -2,11 +2,11 @@
 
 ## 1. Relevés
 
-- [ ] 1.1 Vérifier si un snapshot garde le rapport de catégories du provider, et si le provider Markdown lit des scénarios — vérification : faits écrits dans `design.md` D3 ; question portée au mainteneur si une persistance nouvelle est nécessaire
+- [ ] 1.1 Vérifier que les faits de `design.md` D3 disent encore vrai (aucun store ne garde le rapport de catégories, le provider Markdown lit les scénarios) — vérification : sources relues
 
 ## 2. Le service et le rapport
 
-- [ ] 2.1 Écrire les tests du service (une exigence sans scénario parmi trois, toutes couvertes, scénario d'un autre snapshot, aucune exigence, scénarios non lus) — exigences : `requirement-scenario-coverage` › Une exigence courante sans scénario est un constat du rapport qualité ; La couverture par les scénarios est mesurée ou dite non mesurée ; vérification : tests à écrire dans `morpheus-application`, rouges avant 2.2
+- [ ] 2.1 Écrire les tests du service (une exigence sans scénario parmi trois, toutes couvertes, scénario d'un autre snapshot, aucune exigence, aucun scénario observé) — exigences : `requirement-scenario-coverage` › Une exigence courante sans scénario est un constat du rapport qualité ; La couverture par les scénarios est mesurée ou dite non mesurée ; vérification : tests à écrire dans `morpheus-application`, rouges avant 2.2
 - [ ] 2.2 Écrire le service, ajouter `REQUIREMENT_WITHOUT_SCENARIO` et le champ de métrique, le composer dans `QualityReportService` — vérification : 2.1 passe ; recherche sur le constructeur de `QualityReportService` et de `QualityReportMetrics`, tests compris
 - [ ] 2.3 Écrire le test « scénarios présents, aucun critère » — exigence : `requirement-scenario-coverage` › Un scénario n'est jamais compté comme critère d'acceptation ; vérification : test à écrire, vert
 - [ ] 2.4 Étendre `QualityReportReadCostTest` à la lecture des scénarios — vérification : une lecture, pas une par exigence
@@ -23,7 +23,7 @@
 - [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
 - [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné
 - [ ] 4.5 Lancer `scripts/validate.cmd m19` (Windows) — vérification : relevé lu
-- [ ] 4.6 Lancer `bash scripts/validate-m19.sh` (Linux) — vérification : relevé lu
+- [ ] 4.6 Lancer `bash scripts/validate-m19.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
 
 ## Workflow follow-up
 

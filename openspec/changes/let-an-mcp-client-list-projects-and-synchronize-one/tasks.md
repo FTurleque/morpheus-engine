@@ -3,8 +3,8 @@
 ## 1. Préalables
 
 - [ ] 1.1 Vérifier que `synchronize-a-project-through-one-application-use-case` est livré — vérification : `ProjectSynchronization` existe sur la branche de base
-- [ ] 1.2 Trancher avec le mainteneur les deux questions ouvertes de la proposition (confirmation, borne de durée) — vérification : décisions écrites dans `design.md` avant le groupe 3
-- [ ] 1.3 Proposer l'ADR consolidé qui remplace DATA-0144 (D4), sans le déclarer accepté — vérification : fichier d'ADR au gabarit, `AdrSourceCitationTest` vert ; acceptation par le mainteneur
+- [ ] 1.2 Relire les réponses du mainteneur (confirmation, durée, pagination) — vérification : `design.md`, Questions ouvertes
+- [ ] 1.3 Vérifier qu'ADR-0193 est accepté et que rien ne cite plus DATA-0144 comme en vigueur — vérification : recherche de l'ancien numéro hors de `docs/project/` ; `AdrIndexCoherenceTest` et `AdrSourceCitationTest` verts
 
 ## 2. `list_projects`
 
@@ -29,8 +29,8 @@
 - [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests
 - [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné
 - [ ] 4.5 Lancer le validateur M28 sur Windows (`scripts/validate.cmd m28`) — vérification : relevé lu dans `validation-output/`
-- [ ] 4.6 Lancer le validateur M28 sur Linux (`bash scripts/validate-m28.sh`) — vérification : relevé lu dans `validation-output/`
-- [ ] 4.7 Rejouer à la main, sur le dépôt MORPHEUS, la séquence d'un client : `list_projects`, `sync_project`, `find_requirements` — vérification : transcription consignée par le mainteneur
+- [ ] 4.6 Lancer `bash scripts/validate-m28.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
+- [ ] 4.7 Rejouer par un script, sur une base jetable et le jar construit, la séquence d'un client MCP STDIO contre ce dépôt : `list_projects`, `sync_project`, `find_requirements` — vérification : transcription et durée consignées dans la page durable
 
 ## Workflow follow-up
 

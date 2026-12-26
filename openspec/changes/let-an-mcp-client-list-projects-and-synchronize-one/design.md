@@ -46,8 +46,8 @@ Sans objet : aucun cycle de vie nouveau.
 ## Contrats d'interface
 
 - `list_projects` : aucun argument obligatoire ; `offset` et `limit` facultatifs aux bornes du catalogue
-  (`MorpheusMcpToolCatalog.MAX_LIMIT`) si la liste est paginée comme les autres lectures [PROPOSITION].
-- `sync_project` : `projectId` obligatoire ; `revision` facultatif, comme `--revision`. Pas de `force` [PROPOSITION] :
+  (`MorpheusMcpToolCatalog.MAX_LIMIT`), page au vocabulaire commun (ADR-0151).
+- `sync_project` : `projectId` obligatoire ; `revision` facultatif, comme `--revision`. Pas de `force` :
   la CLI garde seule la reconstruction forcée.
 - Reçu : celui du cas d'usage, sérialisé en JSON canonique par `McpCatalogTool#json`.
 - Manifeste : colonnes MCP de `project.list` et `project.sync` (skill `public-capability`).
@@ -79,8 +79,8 @@ Les deux outils comptent leurs lectures et écritures sur l'`OperationalRecorder
 
 ## Performance et stratégie de mesure
 
-[QUESTION] borne de durée de `sync_project` : voir la proposition. Mesure à consigner par le validateur M28 ou un test de
-durée, sans seuil inventé.
+Aucune borne propre : l'échéance commune des handlers s'applique. La durée d'une synchronisation de ce dépôt est consignée
+par la tâche 4.7, sans seuil.
 
 ## Compatibilité, migration et retour arrière
 
@@ -210,21 +210,21 @@ flowchart LR
 - **ADR** : non concerné.
 
 ### D3 : `sync_project` appelle le cas d'usage, sans `force`
-- **Nature** : [PROPOSITION]
+- **Nature** : [DÉCISION]
 - **Exigences servies** : `mcp-project-bootstrap` › Le serveur MCP synchronise un projet enregistré sur demande explicite
 - **Choix** : déclencheur non forcé ; un appel sans changement rend `published=false`.
 - **Alternatives écartées** : forcer comme HTTP (coût payé à chaque appel d'un assistant qui vérifie par précaution).
 - **Compromis** : une reconstruction forcée reste un geste CLI.
-- **ADR** : non concerné.
+- **ADR** : ADR-0193, points 6 et 8.
 
 ### D4 : lever le sentinelle MCP de `project.sync` passe par un ADR consolidé
 - **Nature** : [DÉCISION]
 - **Exigences servies** : `mcp-project-bootstrap` › Le serveur MCP synchronise un projet enregistré sur demande explicite
-- **Choix** : ADR à proposer, remplaçant DATA-0144 pour que sa liste de contrôles ne cite plus ce sentinelle.
+- **Choix** : ADR-0193, qui remplace DATA-0144 et décide l'écriture par MCP.
 - **Alternatives écartées** : modifier le manifeste seul (l'ADR accepté deviendrait faux) ; amender DATA-0144 (interdit par
   `.claude/rules/adr.md`).
-- **Compromis** : un ADR de plus à écrire avant l'apply.
-- **ADR** : ADR à proposer.
+- **Compromis** : un ADR accepté est un préalable de l'apply.
+- **ADR** : ADR-0193.
 
 ### D5 : le refus d'enregistrer se tient par le manifeste
 - **Nature** : [DÉCISION]
@@ -258,4 +258,11 @@ flowchart LR
 
 ## Questions ouvertes
 
-Aucune au-delà de celles de la proposition.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Confirmation : aucune. La publication est atomique, n'écrit que dans la base de MORPHEUS et garde l'ancien snapshot
+  consultable (ADR-0193).
+- Durée : aucune borne propre. `BoundedStdioServerTransportProvider.DEFAULT_HANDLER_DEADLINE` borne déjà tout handler
+  (ADR-0106).
+- Pagination : `list_projects` rend une page (`offset`, `limit`), comme toute lecture d'une collection qui croît
+  (ADR-0151).

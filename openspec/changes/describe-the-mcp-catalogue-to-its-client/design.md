@@ -260,4 +260,7 @@ Invariants au constructeur compact : `description` de propriété non vide ; cha
 
 ## Questions ouvertes
 
-Aucune au-delà de celles de la proposition.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Borne d'`instructions` : 2 000 caractères, déclarée une fois et lue par le gate.
+- Langue : anglais, comme les descriptions d'outils servies.

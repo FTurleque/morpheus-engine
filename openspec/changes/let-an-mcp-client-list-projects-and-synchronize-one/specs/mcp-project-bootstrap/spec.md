@@ -22,6 +22,11 @@ la CLI et HTTP. L'outil NE DOIT PAS (MUST NOT) écrire dans la base ni lire un w
 - **WHEN** un client appelle `list_projects`
 - **THEN** le résultat est une liste vide et `isError` vaut `false`
 
+#### Scenario: Page suivante
+- **GIVEN** une base où trois projets sont enregistrés
+- **WHEN** un client appelle `list_projects` avec `limit` à deux, puis avec `offset` à deux
+- **THEN** les deux pages rendent chaque projet une seule fois, avec le total et l'indication qu'il en reste ou non
+
 #### Scenario: Argument inconnu
 - **WHEN** un client appelle `list_projects` avec une propriété que le schéma ne déclare pas
 - **THEN** l'appel est refusé comme entrée invalide, sans lecture de la base

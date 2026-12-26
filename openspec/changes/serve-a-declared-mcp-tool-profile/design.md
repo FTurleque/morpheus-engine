@@ -119,9 +119,8 @@ Type : flowchart (activité, adaptation UML) · Portée : cible · Exigences : `
 flowchart TD
     a(["tools/call nom"]) --> servi{"Outil du profil servi ?"}
     servi -->|"oui"| run["Exécuter l'outil"]
-    servi -->|"non"| connu{"Outil d'un autre profil ?"}
-    connu -->|"oui"| autre["Échec nommé : profil qui le sert, option de lancement"]
-    connu -->|"non"| inconnu["Échec : outil inconnu"]
+    servi -->|"non"| inconnu["Échec : outil inconnu"]
+    inconnu --> instr["Les instructions nomment le profil servi et l'option"]
 ```
 
 ## Décisions
@@ -133,35 +132,36 @@ flowchart TD
 - **Alternatives écartées** : variable d'environnement (invisible dans la configuration du client) ; liste d'outils libre
   (autant de combinaisons à tester que de clients).
 - **Compromis** : pas de profil intermédiaire.
-- **ADR** : non concerné tant que le défaut est `all`.
+- **ADR** : non concerné.
 
-### D2 : composition proposée de `core`
-- **Nature** : [PROPOSITION]
+### D2 : composition de `core`
+- **Nature** : [DÉCISION]
 - **Exigences servies** : Chaque outil servi appartient à un profil déclaré
 - **Choix** : les quatorze outils de `MorpheusMcpToolCatalog`, `get_product_info`, les outils de composition en lecture,
   ceux d'orchestration en lecture, ceux de références externes et de contexte augmenté, et les outils de projet du
-  changement `let-an-mcp-client-list-projects-and-synchronize-one`. Hors `core` : portefeuille, requêtes et vues, packs
+  changement `let-an-mcp-client-list-projects-and-synchronize-one`, `get_quality_report` et `analyze_change`. Hors `core` : portefeuille, requêtes et vues, packs
   de règles, raisonnement assisté, mutation de cycle de vie, `check_product_update`.
 - **Alternatives écartées** : lectures seules contre écritures (laisserait toutes les lectures d'administration).
 - **Compromis** : liste à tenir à la main, gardée par le gate.
 - **ADR** : non concerné.
 
-### D3 : le défaut est laissé au mainteneur
-- **Nature** : [QUESTION]
+### D3 : le défaut est `all`
+- **Nature** : [DÉCISION]
 - **Exigences servies** : Le serveur MCP sert le profil d'outils demandé au lancement
-- **Choix** : aucune valeur n'est écrite dans les tâches avant décision.
-- **Alternatives écartées** : —
-- **Compromis** : —
-- **ADR** : à proposer si `core`.
+- **Choix** : sans `--tools`, tous les outils sont servis.
+- **Alternatives écartées** : `core` par défaut (retire des outils à un client déjà configuré, sans qu'il l'ait demandé).
+- **Compromis** : un client qui veut un catalogue court le demande.
+- **ADR** : non concerné.
 
-### D4 : l'échec d'un outil hors profil est servi par le serveur
-- **Nature** : [PROPOSITION]
+### D4 : un outil hors profil est un outil inconnu
+- **Nature** : [DÉCISION]
 - **Exigences servies** : Un outil hors du profil servi n'est pas appelable
-- **Choix** : les outils hors profil ne sont pas enregistrés auprès du SDK ; [QUESTION] le SDK 2.2.1 permet-il de
-  personnaliser la réponse à un outil inconnu ? Sinon, l'exigence se réduit au message d'outil inconnu du SDK, et la
-  distinction passe par les instructions. À vérifier avant 2.3.
-- **Alternatives écartées** : enregistrer tous les outils et refuser à l'appel (ils resteraient listés).
-- **Compromis** : dépend du SDK.
+- **Choix** : les outils hors profil ne sont pas enregistrés auprès du SDK, qui répond lui-même à un nom inconnu.
+  [EXISTANT VÉRIFIÉ] `McpAsyncServer` de `mcp-core` 2.2.1 porte cette réponse (« Unknown tool »), sans point d'extension
+  relevé. Les instructions d'initialisation disent le profil servi et l'option qui sert l'autre.
+- **Alternatives écartées** : enregistrer tous les outils et refuser à l'appel (ils resteraient listés) ; intercepter la
+  trame dans le transport (une règle de catalogue n'a pas sa place dans `morpheus-mcp-transport`).
+- **Compromis** : l'échec ne distingue pas un outil d'un autre profil d'un outil qui n'existe pas.
 - **ADR** : non concerné.
 
 ## Écarts constatés
@@ -184,4 +184,7 @@ Page durable `mcp-tool-profile.md` ; `docs/developer/MCP.md` ; `docs/user/MCP_CL
 
 ## Questions ouvertes
 
-Aucune au-delà de celles de la proposition et de D4.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Défaut : `all`. Un client existant garde tous ses outils ; `core` se demande au lancement.
+- Composition de `core` : celle de D2, plus `get_quality_report` et `analyze_change`.

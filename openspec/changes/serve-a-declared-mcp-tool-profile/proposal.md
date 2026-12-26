@@ -60,9 +60,8 @@ Client MCP ; utilisateur qui configure son client ; l'installeur Windows, qui é
 - Si le défaut devient `core` : **BREAKING** pour un client qui appelle un outil d'administration ; notes de version et
   guide de mise à niveau.
 - Dépend de `describe-the-mcp-catalogue-to-its-client` (instructions, propriétaire des définitions).
-- ADR : à proposer si le défaut devient `core` (contrat public MCP rompu).
+- ADR : non concerné, le défaut `all` ne rompt aucun client.
 
 ## Questions ouvertes
 
-- **Défaut** (mainteneur) : `all` ou `core` ?
-- **Composition de `core`** (mainteneur) : la liste proposée convient-elle ?
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.

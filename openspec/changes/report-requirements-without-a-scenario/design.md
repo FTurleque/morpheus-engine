@@ -158,12 +158,14 @@ flowchart TD
 ### D3 : « non lue » se distingue de « zéro »
 - **Nature** : [DÉCISION]
 - **Exigences servies** : La couverture par les scénarios est mesurée ou dite non mesurée
-- **Choix** : réutiliser `CoverageRatioStatus` ; le service lit, par le snapshot, si la catégorie a été lue. [QUESTION] le
-  snapshot garde-t-il le rapport de catégories du provider ? À vérifier avant 2.1 ; sinon la distinction demande de le
-  persister, et le sujet remonte au mainteneur.
-- **Alternatives écartées** : afficher 0 % pour un provider sans scénarios (faux).
-- **Compromis** : dépend de ce que le snapshot garde.
-- **ADR** : non concerné, sauf persistance nouvelle.
+- **Choix** : une valeur nouvelle de `CoverageRatioStatus` dit qu'aucun scénario n'est observé dans le snapshot ; elle vaut
+  dès que le snapshot a des exigences et aucun scénario, et aucun constat n'est alors émis. [EXISTANT VÉRIFIÉ] aucun store
+  ne garde le `ReadCategoryReport` : `ProjectContentIngestion` s'en sert pour refuser une lecture incomplète, puis l'oublie.
+- **Alternatives écartées** : persister le rapport de catégories (migration pour une seule mesure) ; afficher 0 % (faux pour
+  un provider qui ne lit pas les scénarios).
+- **Compromis** : un projet OpenSpec dont aucune exigence n'a de scénario lit « non mesuré » au lieu de zéro ; le libellé dit
+  que l'absence et la non-lecture ne se distinguent pas.
+- **ADR** : ADR-0124, points 4 et 9.
 
 ### D4 : aucune lecture croisée avec l'acceptation
 - **Nature** : [DÉCISION]
@@ -194,4 +196,7 @@ Page durable `requirement-scenario-coverage.md` ; `docs/user/CLI.md` ; OpenAPI ;
 
 ## Questions ouvertes
 
-Aucune au-delà de celle de la proposition et de D3.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Champ de la mesure : le provider Markdown lit les scénarios. Un snapshot qui n'en porte aucun vaut « non mesuré », sans
+  persistance nouvelle (D3).

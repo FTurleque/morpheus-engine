@@ -7,8 +7,9 @@ d'en déduire. Page durable : `/docs/developer/specifications/requirement-scenar
 
 ### Requirement: Une exigence courante sans scénario est un constat du rapport qualité
 
-Le rapport qualité d'un snapshot DOIT (MUST) porter un constat de code `REQUIREMENT_WITHOUT_SCENARIO` pour chaque exigence
-courante qu'aucun scénario du même snapshot ne référence, dans un ordre déclaré. Le constat DOIT nommer l'exigence. Il NE
+Quand un snapshot porte au moins un scénario, son rapport qualité DOIT (MUST) porter un constat de code
+`REQUIREMENT_WITHOUT_SCENARIO` pour chaque exigence courante qu'aucun scénario du même snapshot ne référence, dans un ordre
+déclaré. Le constat DOIT nommer l'exigence. Il NE
 DOIT PAS (MUST NOT) être émis pour une exigence qu'au moins un scénario référence.
 
 #### Scenario: Une exigence sans scénario parmi trois
@@ -23,15 +24,14 @@ DOIT PAS (MUST NOT) être émis pour une exigence qu'au moins un scénario réf�
 - **THEN** il ne porte aucun constat de ce code
 
 #### Scenario: Scénario d'un autre snapshot
-- **GIVEN** une exigence référencée par un scénario d'un snapshot retiré seulement
+- **GIVEN** une exigence référencée par un scénario d'un snapshot retiré seulement, et un snapshot `ACTIVE` qui porte d'autres scénarios
 - **WHEN** le rapport du snapshot `ACTIVE` est demandé
 - **THEN** le constat est émis pour cette exigence
 
 ### Requirement: La couverture par les scénarios est mesurée ou dite non mesurée
 
 Les métriques du rapport DOIVENT (MUST) porter la part des exigences courantes référencées par au moins un scénario, avec
-un statut. Quand le snapshot n'a aucune exigence, ou que la catégorie des scénarios n'a pas été lue par le provider, le
-statut DOIT dire que la mesure n'existe pas, et aucun nombre NE DOIT (MUST NOT) être affiché comme un ratio.
+un statut. Quand le snapshot n'a aucune exigence, ou ne porte aucun scénario, le statut DOIT dire que la mesure n'existe pas, et aucun nombre NE DOIT (MUST NOT) être affiché comme un ratio.
 
 #### Scenario: Mesure sur un snapshot OpenSpec
 - **GIVEN** un snapshot de quatre exigences dont trois ont un scénario
@@ -43,10 +43,10 @@ statut DOIT dire que la mesure n'existe pas, et aucun nombre NE DOIT (MUST NOT) 
 - **WHEN** le rapport est demandé
 - **THEN** le statut dit une population vide et aucun ratio n'est imprimé
 
-#### Scenario: Scénarios non lus
-- **GIVEN** un snapshot publié par un provider qui n'a pas lu la catégorie des scénarios
+#### Scenario: Aucun scénario observé
+- **GIVEN** un snapshot qui a des exigences et aucun scénario, que le provider ne les lise pas ou que la source n'en ait pas
 - **WHEN** le rapport est demandé
-- **THEN** le statut dit que la mesure n'est pas disponible, et aucun constat `REQUIREMENT_WITHOUT_SCENARIO` n'est émis
+- **THEN** le statut dit qu'aucun scénario n'est observé, et aucun constat `REQUIREMENT_WITHOUT_SCENARIO` n'est émis
 
 ### Requirement: Un scénario n'est jamais compté comme critère d'acceptation
 

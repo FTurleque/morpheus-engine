@@ -82,8 +82,7 @@ Inchangé : l'`OperationalRecorder` reçu en paramètre compte ce que comptaient
 
 ## Performance et stratégie de mesure
 
-Un reçu sans changement lit en plus les décomptes du snapshot `ACTIVE`. [QUESTION] coût à mesurer par le budget M19
-existant de la synchronisation, s'il en existe un ; sinon par un test de coût comptant les appels de port.
+Un reçu sans changement lit en plus les décomptes du snapshot `ACTIVE`. Un test de coût compte les appels de port de ce reçu.
 
 ## Compatibilité, migration et retour arrière
 
@@ -241,4 +240,7 @@ La deuxième branche n'est empruntée que si le déclencheur n'est pas forcé : 
 
 ## Questions ouvertes
 
-Aucune au-delà de celle de la proposition.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Reçu sans changement : les décomptes sont ceux du snapshot `ACTIVE`, sur la CLI comme sur MCP (ADR-0193, point 6).
+- Coût : un test compte les appels de port d'un reçu sans changement ; aucun budget M19 ne porte la synchronisation.

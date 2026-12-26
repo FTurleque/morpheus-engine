@@ -3,7 +3,7 @@
 ## 1. Figer l'existant
 
 - [ ] 1.1 Enregistrer en ressource de test les schémas d'entrée servis aujourd'hui (nom, propriétés, types, bornes, obligatoires) et écrire le test de comparaison — exigence : `mcp-catalogue-self-description` › Décrire le catalogue ne change ni un outil ni une réponse ; vérification : test à écrire dans `morpheus-mcp`, vert avant toute édition
-- [ ] 1.2 Trancher avec le mainteneur la borne de longueur des instructions et la langue des descriptions — vérification : décisions écrites dans `design.md` avant 3.1
+- [ ] 1.2 Relire les réponses du mainteneur (borne des instructions, langue) — vérification : `design.md`, Questions ouvertes
 
 ## 2. Le propriétaire des définitions
 
@@ -26,8 +26,8 @@
 - [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests
 - [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné
 - [ ] 4.5 Lancer `scripts/validate.cmd m28` (Windows) — vérification : relevé lu
-- [ ] 4.6 Lancer `bash scripts/validate-m28.sh` (Linux) — vérification : relevé lu
-- [ ] 4.7 Brancher un client MCP réel et relire ce qu'il affiche des instructions et d'un outil d'écriture — vérification : constat consigné par le mainteneur
+- [ ] 4.6 Lancer `bash scripts/validate-m28.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
+- [ ] 4.7 Initialiser une session STDIO par le client du SDK contre le jar construit, relire `instructions`, puis la définition d'un outil `WRITE` — vérification : réponse consignée dans la page durable
 
 ## Workflow follow-up
 

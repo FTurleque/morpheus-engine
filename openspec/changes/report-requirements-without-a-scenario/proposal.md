@@ -61,5 +61,4 @@ Utilisateur de la CLI ; client HTTP ; packs de règles qui lisent le rapport (`P
 
 ## Questions ouvertes
 
-- **Champ de la mesure** (mainteneur) : le provider Markdown structuré lit-il des scénarios ? Sinon, pour lui, la mesure
-  doit valoir « non mesurée », pas zéro.
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.

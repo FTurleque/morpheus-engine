@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Écrire dans `morpheus-cli` le test « scan incomplet par la CLI » qui lit l'état de synchronisation persisté — exigence : `project-synchronization` › Un scan incomplet clôt le plan en échec sur toute surface ; vérification : test à écrire, rouge avant 2.3 (même nature que `MorpheusCliTest`)
 - [ ] 1.2 Écrire le test « second appel sans changement » sur le reçu texte et JSON — exigence : `project-synchronization` › Le reçu d'une synchronisation qui ne publie rien décrit le snapshot en vigueur ; vérification : test à écrire dans `MorpheusCliTest`, rouge avant 2.4
-- [ ] 1.3 Trancher la question ouverte de la proposition avec le mainteneur — vérification : décision écrite dans `design.md` D3 avant 2.4
+- [ ] 1.3 Relire la réponse du mainteneur sur le reçu sans changement — vérification : `design.md`, Questions ouvertes, et D3 concordent avant 2.4
 
 ## 2. Le cas d'usage et ses deux appelants
 
@@ -26,7 +26,8 @@
 - [ ] 4.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque exigence a une preuve existante ou est marquée « preuve manquante »
 - [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris
 - [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné
-- [ ] 4.5 Lancer `scripts/validate.cmd m21` et `bash scripts/validate-m21.sh` avec la version courante — vérification : une case par système, relevé lu dans `validation-output/`
+- [ ] 4.5 Lancer `scripts/validate.cmd m21` avec la version courante (Windows) — vérification : relevé lu dans `validation-output/`
+- [ ] 4.6 Lancer `bash scripts/validate-m21.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
 
 ## Workflow follow-up
 

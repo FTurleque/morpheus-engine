@@ -60,9 +60,9 @@ Client MCP ; utilisateur de la CLI (sorties inchangées).
 - `morpheus-application` (paquets `quality`, `analysis`), `morpheus-cli`, `morpheus-api`, `morpheus-mcp`,
   `contracts/public-surfaces.tsv`, `docs/developer/MCP.md`, `docs/developer/CHANGE_ANALYSIS.md`.
 - Dépend de `let-an-mcp-client-list-projects-and-synchronize-one` pour la remise du catalogue de providers au serveur MCP.
-- ADR : non concerné.
+- ADR : non concerné ; ADR-0187 (« Lire n'écrit jamais ») et ADR-0179 imposent que l'analyse ne persiste aucune liaison
+  d'identité.
 
 ## Questions ouvertes
 
-- **Durée** (mainteneur) : `analyze_change` relit le workspace à chaque appel ; même question de borne que pour
-  `sync_project`.
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.

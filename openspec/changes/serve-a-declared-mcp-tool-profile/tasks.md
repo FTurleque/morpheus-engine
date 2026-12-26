@@ -3,8 +3,8 @@
 ## 1. Décisions
 
 - [ ] 1.1 Vérifier que `describe-the-mcp-catalogue-to-its-client` est livré — vérification : le propriétaire des définitions d'outils existe
-- [ ] 1.2 Trancher avec le mainteneur le profil par défaut et la composition de `core` — vérification : décisions écrites dans `design.md` D2 et D3 ; ADR proposé si le défaut est `core`
-- [ ] 1.3 Vérifier ce que le SDK 2.2.1 répond à un outil non enregistré et s'il se personnalise — vérification : fait écrit dans `design.md` D4 ; exigence ajustée dans les specs si nécessaire, avant 2.3
+- [ ] 1.2 Relire les réponses du mainteneur (défaut, composition de `core`) — vérification : `design.md` D2, D3 et Questions ouvertes
+- [ ] 1.3 Écrire le test qui constate la réponse du SDK à un outil non enregistré — exigence : `mcp-tool-profile` › Un outil hors du profil servi n'est pas appelable ; vérification : test à écrire dans `morpheus-mcp`, réponse écrite dans `design.md` D4
 
 ## 2. Profil
 
@@ -26,7 +26,7 @@
 - [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
 - [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné
 - [ ] 4.5 Lancer `scripts/validate.cmd m28` (Windows) — vérification : relevé lu
-- [ ] 4.6 Lancer `bash scripts/validate-m28.sh` (Linux) — vérification : relevé lu
+- [ ] 4.6 Lancer `bash scripts/validate-m28.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
 
 ## Workflow follow-up
 

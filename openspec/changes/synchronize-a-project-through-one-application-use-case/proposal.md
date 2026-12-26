@@ -78,5 +78,4 @@ Utilisateur de la CLI ; client HTTP local ; client distant de rôle WRITE ; scri
 
 ## Questions ouvertes
 
-- **Reçu sans changement** (mainteneur, avant l'apply) : décomptes du snapshot `ACTIVE`, comme proposé, ou zéros conservés
-  avec une ligne `unchanged=true` ajoutée ? La seconde voie ne rompt aucun script mais garde un `requirements=0` trompeur.
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.
