@@ -16,7 +16,7 @@
 
 ## 3. Clients et documentation
 
-- [ ] 3.1 Mettre à jour `integration/configure-mcp-clients.ps1` et `configure-mcp-clients-setup.ps1` selon 1.2 — vérification : `scripts/verify-m28-mcp-client-integration.ps1` vert
+- [x] 3.1 Mettre à jour `integration/configure-mcp-clients.ps1` et `configure-mcp-clients-setup.ps1` selon 1.2 — vérification : `scripts/verify-m28-mcp-client-integration.ps1` vert. Le défaut `all` n'impose aucun changement de ces scripts ; vérificateur vert le 2026-12-26
 - [x] 3.2 Créer la page durable, y reporter les deux vues, consigner la taille de `tools/list` par profil ; mettre à jour `docs/developer/MCP.md`, `docs/user/MCP_CLIENTS.md`, `integration/README.md` — vérification : `RepositoryDocumentationCoherenceTest` vert
 
 ## 4. Vérification d'ensemble
@@ -24,7 +24,7 @@
 - [x] 4.1 Lancer `openspec validate serve-a-declared-mcp-tool-profile --strict` — vérification : aucun avertissement
 - [x] 4.2 Compléter la matrice de traçabilité — vérification : chaque exigence a sa preuve
 - [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
-- [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné
+- [x] 4.4 Lancer `archgate check` — vérification : verdict consigné : 14 règles sur 14 le 2026-12-26, dans un clone LF
 - [ ] 4.5 Lancer `scripts/validate.cmd m28` (Windows) — vérification : relevé lu
 - [ ] 4.6 Lancer `bash scripts/validate-m28.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
 
