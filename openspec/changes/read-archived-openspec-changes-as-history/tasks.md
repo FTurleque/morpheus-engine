@@ -32,7 +32,7 @@
 - [x] 5.1 Lancer `openspec validate read-archived-openspec-changes-as-history --strict` — vérification : aucun avertissement
 - [x] 5.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque exigence a sa preuve
 - [ ] 5.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
-- [ ] 5.4 Lancer `archgate check` — vérification : verdict consigné
+- [x] 5.4 Lancer `archgate check` — vérification : verdict consigné (2026-12-26, clone LF de `0ccb04171` : 40 règles, 40 réussies, aucun avertissement)
 - [ ] 5.5 Lancer `scripts/validate.cmd m21` avec la version courante (Windows) — vérification : relevé lu
 - [ ] 5.6 Lancer `bash scripts/validate-m21.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
 - [x] 5.7 Synchroniser ce dépôt dans une base jetable avec le jar construit, puis lister sans filtre et avec `--archived` — vérification : décomptes, durée et écart avec 1.4 consignés dans la page durable
