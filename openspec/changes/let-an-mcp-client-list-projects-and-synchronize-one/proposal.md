@@ -58,7 +58,7 @@ capacités ; ce changement supprime l'écart, il n'en crée pas.
 | Aucun outil MCP ne liste les projets ni ne synchronise | existant vérifié | `contracts/public-surfaces.tsv`, lignes `project.list` et `project.sync` ; `tools/list` du jar 1.2.4, 25/12/2026 |
 | La forme publique d'un projet existe sur deux surfaces | existant vérifié | `MorpheusProjectCli` (`ProjectView`), `GET /api/v1/projects` |
 | Un échec d'outil est un résultat d'outil | exigence | `mcp-tool-failure-contract` › Tool failures are tool results |
-| DATA-0144 cite le sentinelle MCP de `project.sync` parmi ses moyens de contrôle | existant vérifié | `docs/architecture/adr/DATA-0144-…`, section Automated Enforcement |
+| DATA-0144 (archivé) cite le sentinelle MCP de `project.sync` parmi ses moyens de contrôle | existant vérifié | `docs/project/history/adr/`, page de cet ADR, section Automated Enforcement |
 | `sync_project` n'exige pas d'argument de confirmation | proposition à valider | ce changement, question ouverte |
 | L'enregistrement d'un projet reste hors MCP | décision | SEC-0157 : contenu de workspace non fiable, chemin non choisi par le modèle |
 
@@ -68,7 +68,7 @@ capacités ; ce changement supprime l'écart, il n'en crée pas.
   lancement MCP), `contracts/public-surfaces.tsv`, `docs/developer/MCP.md`, `docs/user/MCP_CLIENTS.md`.
 - Tests touchés : `PublicSurfaceManifestCoversEveryServedToolTest`, `ServedToolsAreClaimedOnceTest`, le test de
   `mcp-tool-failure-contract` qui parcourt tous les outils servis.
-- **ADR** : DATA-0144 nomme le sentinelle MCP de `project.sync` comme moyen de contrôle. Le lever sans y toucher rendrait
+- **ADR** : DATA-0144 (archivé) nomme le sentinelle MCP de `project.sync` comme moyen de contrôle. Le lever sans y toucher rendrait
   l'ADR faux. ADR-0193, consolidé, le remplace et ouvre `sync_project` (toute écriture activée a son ADR, SEC-0187).
 - Dépend de `synchronize-a-project-through-one-application-use-case`.
 

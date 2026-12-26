@@ -220,9 +220,9 @@ flowchart LR
 ### D4 : lever le sentinelle MCP de `project.sync` passe par un ADR consolidé
 - **Nature** : [DÉCISION]
 - **Exigences servies** : `mcp-project-bootstrap` › Le serveur MCP synchronise un projet enregistré sur demande explicite
-- **Choix** : ADR-0193, qui remplace DATA-0144 et décide l'écriture par MCP.
-- **Alternatives écartées** : modifier le manifeste seul (l'ADR accepté deviendrait faux) ; amender DATA-0144 (interdit par
-  `.claude/rules/adr.md`).
+- **Choix** : ADR-0193, qui remplace DATA-0144 (archivé) et décide l'écriture par MCP.
+- **Alternatives écartées** : modifier le manifeste seul (l'ADR accepté deviendrait faux) ; amender l'ADR que
+  ADR-0193 remplace (interdit par `.claude/rules/adr.md`).
 - **Compromis** : un ADR accepté est un préalable de l'apply.
 - **ADR** : ADR-0193.
 

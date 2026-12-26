@@ -4,7 +4,7 @@
 
 - [ ] 1.1 Vérifier que `synchronize-a-project-through-one-application-use-case` est livré — vérification : `ProjectSynchronization` existe sur la branche de base
 - [ ] 1.2 Relire les réponses du mainteneur (confirmation, durée, pagination) — vérification : `design.md`, Questions ouvertes
-- [ ] 1.3 Vérifier qu'ADR-0193 est accepté et que rien ne cite plus DATA-0144 comme en vigueur — vérification : recherche de l'ancien numéro hors de `docs/project/` ; `AdrIndexCoherenceTest` et `AdrSourceCitationTest` verts
+- [ ] 1.3 Vérifier qu'ADR-0193 est accepté et que rien ne cite plus DATA-0144 (archivé) comme en vigueur — vérification : recherche de l'ancien numéro hors de `docs/project/` ; `AdrIndexCoherenceTest` et `AdrSourceCitationTest` verts
 
 ## 2. `list_projects`
 
