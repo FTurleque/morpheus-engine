@@ -23,7 +23,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /** Additive M14 read-only tools exposing lifecycle facts and transition decisions to orchestrators. */
-public final class MorpheusJarvisOrchestrationMcpTools {
+public final class MorpheusJarvisOrchestrationMcpTools implements McpToolFamily {
     static final String STATE_TOOL = "get_change_orchestration_state";
     static final String TRANSITION_TOOL = "evaluate_change_transition";
 
@@ -36,9 +36,10 @@ public final class MorpheusJarvisOrchestrationMcpTools {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+    @Override
+    public List<McpToolDefinition> definitions() {
         return List.of(
-                tool(new McpToolDefinition(
+                new McpToolDefinition(
                         STATE_TOOL,
                         "Return the read-only UC-16 orchestration state for one ACTIVE change. Lifecycle is never inferred; supply lifecycleState only when explicitly observed.",
                         List.of(
@@ -51,8 +52,9 @@ public final class MorpheusJarvisOrchestrationMcpTools {
                                         "Why the change was abandoned, when known; refused unless lifecycleState is "
                                                 + "ABANDONED.")),
                         List.of("projectId", "changeId"),
-                        McpToolIntent.READ)),
-                tool(new McpToolDefinition(
+                        McpToolIntent.READ,
+                        McpToolProfile.CORE),
+                new McpToolDefinition(
                         TRANSITION_TOOL,
                         "Evaluate one MORPHEUS lifecycle transition without mutating the change, provider, or snapshot.",
                         List.of(
@@ -74,7 +76,13 @@ public final class MorpheusJarvisOrchestrationMcpTools {
                                         "true permits COMPLETED to VERIFYING, together with allowBackwardTransitions; "
                                                 + "false by default.")),
                         List.of("projectId", "changeId", "fromState", "targetState"),
-                        McpToolIntent.READ)));
+                        McpToolIntent.READ,
+                        McpToolProfile.CORE));
+    }
+
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
     }
 
     private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {

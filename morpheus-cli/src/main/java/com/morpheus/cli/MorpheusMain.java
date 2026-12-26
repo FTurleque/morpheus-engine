@@ -245,7 +245,8 @@ public final class MorpheusMain {
                     nexus,
                     new CliProjectWriteCapabilityResolver(options.layout().databasePath(), PackagedProviders.catalog()),
                     runtime.recorder(),
-                    PackagedProviders.catalog());
+                    PackagedProviders.catalog(),
+                    options.toolProfile());
         } catch (IllegalArgumentException failure) {
             return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {

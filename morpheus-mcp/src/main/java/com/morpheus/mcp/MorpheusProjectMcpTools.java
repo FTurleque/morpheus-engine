@@ -34,7 +34,7 @@ import java.util.Optional;
  * person. A success is answered to a client of the same machine, so it names the workspace and relays each diagnostic
  * as produced; a refusal names no path the caller did not give, as every tool of the server does.</p>
  */
-public final class MorpheusProjectMcpTools {
+public final class MorpheusProjectMcpTools implements McpToolFamily {
     static final String LIST = "list_projects";
     static final String SYNC = "sync_project";
 
@@ -50,29 +50,43 @@ public final class MorpheusProjectMcpTools {
         this.providers = Objects.requireNonNull(providers, "providers");
     }
 
+    @Override
+    public List<McpToolDefinition> definitions() {
+        return List.of(listDefinition(), syncDefinition());
+    }
+
+    private static McpToolDefinition listDefinition() {
+        return new McpToolDefinition(LIST,
+                "List the projects registered in MORPHEUS, with the projectId the other tools take, the "
+                        + "workspace path and the provider that reads it. Start here.",
+                List.of(MorpheusMcpToolCatalog.offset(), MorpheusMcpToolCatalog.limit()),
+                List.of(), McpToolIntent.READ, McpToolProfile.CORE);
+    }
+
+    private static McpToolDefinition syncDefinition() {
+        return new McpToolDefinition(SYNC,
+                "Read again the workspace a project was registered with and publish a new ACTIVE snapshot "
+                        + "if its sources changed; published is false when nothing changed. It writes to "
+                        + "the MORPHEUS database only, never to the workspace. A refusal leaves the "
+                        + "previous ACTIVE snapshot in place.",
+                List.of(
+                        SharedToolProperties.projectId(),
+                        McpToolProperty.nonEmptyText("revision",
+                                "Source revision the workspace is at, such as a Git commit, recorded "
+                                        + "with the snapshot; MORPHEUS does not check it.")),
+                List.of("projectId"), McpToolIntent.WRITE, McpToolProfile.CORE);
+    }
+
+    @Override
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
         return List.of(
                 McpServerFeatures.SyncToolSpecification.builder()
-                        .tool(new McpToolDefinition(LIST,
-                                "List the projects registered in MORPHEUS, with the projectId the other tools take, the "
-                                        + "workspace path and the provider that reads it. Start here.",
-                                List.of(MorpheusMcpToolCatalog.offset(), MorpheusMcpToolCatalog.limit()),
-                                List.of(), McpToolIntent.READ).toTool())
+                        .tool(listDefinition().toTool())
                         .callHandler((exchange, request) -> McpCatalogTool.answerOnceRead(
                                 databasePath, recorder, request.arguments(), MorpheusProjectMcpTools::listing))
                         .build(),
                 McpServerFeatures.SyncToolSpecification.builder()
-                        .tool(new McpToolDefinition(SYNC,
-                                "Read again the workspace a project was registered with and publish a new ACTIVE snapshot "
-                                        + "if its sources changed; published is false when nothing changed. It writes to "
-                                        + "the MORPHEUS database only, never to the workspace. A refusal leaves the "
-                                        + "previous ACTIVE snapshot in place.",
-                                List.of(
-                                        SharedToolProperties.projectId(),
-                                        McpToolProperty.nonEmptyText("revision",
-                                                "Source revision the workspace is at, such as a Git commit, recorded "
-                                                        + "with the snapshot; MORPHEUS does not check it.")),
-                                List.of("projectId"), McpToolIntent.WRITE).toTool())
+                        .tool(syncDefinition().toTool())
                         .callHandler((exchange, request) -> synchronize(request.arguments()))
                         .build());
     }

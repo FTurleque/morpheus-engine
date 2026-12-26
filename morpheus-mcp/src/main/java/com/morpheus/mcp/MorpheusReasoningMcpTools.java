@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /** M27 read-only MCP tools. Adapters are listed and selected explicitly. */
-public final class MorpheusReasoningMcpTools {
+public final class MorpheusReasoningMcpTools implements McpToolFamily {
     static final String LIST_TOOL = "list_reasoning_adapters";
     static final String REASON_TOOL = "reason_with_evidence";
 
@@ -36,15 +36,17 @@ public final class MorpheusReasoningMcpTools {
         this.service = Objects.requireNonNull(service, "service");
     }
 
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+    @Override
+    public List<McpToolDefinition> definitions() {
         return List.of(
-                tool(new McpToolDefinition(
+                new McpToolDefinition(
                         LIST_TOOL,
                         "List optional MORPHEUS reasoning adapters. Listing never activates an adapter or performs network access.",
                         List.of(),
                         List.of(),
-                        McpToolIntent.READ)),
-                tool(new McpToolDefinition(
+                        McpToolIntent.READ,
+                        McpToolProfile.ALL),
+                new McpToolDefinition(
                         REASON_TOOL,
                         "Produce evidence-backed inferences, heuristics and suggestions without mutating published facts. adapterIds must be explicit; an empty list returns facts only.",
                         List.of(
@@ -69,7 +71,13 @@ public final class MorpheusReasoningMcpTools {
                                                 + ReasoningContracts.MAX_CLAIMS + " by default.",
                                         1, ReasoningContracts.MAX_CLAIMS)),
                         List.of("question"),
-                        McpToolIntent.READ)));
+                        McpToolIntent.READ,
+                        McpToolProfile.ALL));
+    }
+
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
     }
 
     private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {

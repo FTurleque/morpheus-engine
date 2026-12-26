@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The server describes each of its tools to a client that knows nothing else: every parameter has a description, every
  * tool says whether it only reads, as the {@code intent} column of {@code contracts/public-surfaces.tsv} does, and
- * every tool named by the instructions or by a description is served.
+ * every tool named by the instructions or by a description is served, in each profile.
  *
  * <p>The assertions read the served values, those of {@code MorpheusMcpServer.toolSpecifications} in the default
  * wiring, not the text of the sources: a tool added by any class is judged the day it is added.</p>
@@ -55,12 +55,18 @@ class ServedCatalogueDescribesItselfTest {
 
     @Test
     void theInstructionsAreWithinTheirBoundAndNameOnlyServedTools() {
-        assertEquals(List.of(), instructionProblems(MorpheusMcpServer.INSTRUCTIONS, names(served())));
+        for (McpToolProfile profile : McpToolProfile.values()) {
+            assertEquals(List.of(),
+                    instructionProblems(MorpheusMcpServer.instructions(profile), names(served(profile))),
+                    () -> "profile " + profile);
+        }
     }
 
     @Test
     void theDescriptionsNameOnlyServedTools() {
-        assertEquals(List.of(), unservedToolsNamedByDescriptions(served()));
+        for (McpToolProfile profile : McpToolProfile.values()) {
+            assertEquals(List.of(), unservedToolsNamedByDescriptions(served(profile)), () -> "profile " + profile);
+        }
     }
 
     @Test
@@ -269,12 +275,16 @@ class ServedCatalogueDescribesItselfTest {
     }
 
     private List<McpSchema.Tool> served() {
+        return served(McpToolProfile.ALL);
+    }
+
+    private List<McpSchema.Tool> served(McpToolProfile profile) {
         List<McpSchema.Tool> tools = MorpheusMcpServer.toolSpecifications(
                         temporaryDirectory.resolve("self-description.db").toAbsolutePath().normalize(),
                         new ExternalReferenceResolverRegistry(List.of()),
                         McpServerTestDefaults.unconfiguredTechnicalContext(),
                         McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop(),
-                        McpServerTestDefaults.noProviders())
+                        McpServerTestDefaults.noProviders(), profile)
                 .stream()
                 .map(McpServerFeatures.SyncToolSpecification::tool)
                 .toList();

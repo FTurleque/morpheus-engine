@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /** Additive M12 read-only MCP tools for snapshot-scoped external references. */
-public final class MorpheusExternalReferenceMcpTools {
+public final class MorpheusExternalReferenceMcpTools implements McpToolFamily {
     static final String LIST_TOOL = "list_external_references";
     static final String RESOLVE_TOOL = "resolve_external_reference";
 
@@ -35,9 +35,10 @@ public final class MorpheusExternalReferenceMcpTools {
         this.resolverRegistry = Objects.requireNonNull(resolverRegistry, "resolverRegistry");
     }
 
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+    @Override
+    public List<McpToolDefinition> definitions() {
         return List.of(
-                tool(new McpToolDefinition(
+                new McpToolDefinition(
                         LIST_TOOL,
                         "List snapshot-scoped external references owned by one entity in the ACTIVE project snapshot.",
                         List.of(
@@ -46,8 +47,9 @@ public final class MorpheusExternalReferenceMcpTools {
                                         "Identifier (UUID) of the entity whose references are listed, such as a "
                                                 + "requirement find_requirements returns or a change list_changes returns.")),
                         List.of("projectId", "ownerId"),
-                        McpToolIntent.READ)),
-                tool(new McpToolDefinition(
+                        McpToolIntent.READ,
+                        McpToolProfile.CORE),
+                new McpToolDefinition(
                         RESOLVE_TOOL,
                         "Resolve one stored external reference live without mutating the published snapshot.",
                         List.of(
@@ -56,7 +58,13 @@ public final class MorpheusExternalReferenceMcpTools {
                                         "External reference identifier (UUID): the id list_external_references returns, "
                                                 + "not the externalId of its target.")),
                         List.of("projectId", "referenceId"),
-                        McpToolIntent.READ)));
+                        McpToolIntent.READ,
+                        McpToolProfile.CORE));
+    }
+
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
     }
 
     private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {

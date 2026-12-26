@@ -33,7 +33,7 @@ import static com.morpheus.mcp.SharedToolProperties.scopeId;
 import static com.morpheus.mcp.SharedToolProperties.scopeKind;
 
 /** Strict M25 MCP policy tools delegating all semantics to shared application services. */
-public final class MorpheusPolicyMcpTools {
+public final class MorpheusPolicyMcpTools implements McpToolFamily {
     static final String CREATE = "create_policy_pack";
     static final String LIST = "list_policy_packs";
     static final String GET = "get_policy_pack";
@@ -61,7 +61,8 @@ public final class MorpheusPolicyMcpTools {
      * The versions and the audit records of a pack only ever grow (one version per update, one record per configuration
      * change), so the tools that list them take a page; {@code get_policy_pack} shares the identifier and does not.
      */
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+    @Override
+    public List<McpToolDefinition> definitions() {
         return List.of(
                 write(CREATE, "Create one versioned provider-neutral policy pack.",
                         List.of(name(), rulesProperty(), actor(), reason()),
@@ -134,14 +135,21 @@ public final class MorpheusPolicyMcpTools {
                         "id"));
     }
 
-    private McpServerFeatures.SyncToolSpecification read(
-            String name, String description, List<McpToolProperty> properties, String... required) {
-        return tool(new McpToolDefinition(name, description, properties, List.of(required), McpToolIntent.READ));
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
     }
 
-    private McpServerFeatures.SyncToolSpecification write(
+    private static McpToolDefinition read(
             String name, String description, List<McpToolProperty> properties, String... required) {
-        return tool(new McpToolDefinition(name, description, properties, List.of(required), McpToolIntent.WRITE));
+        return new McpToolDefinition(
+                name, description, properties, List.of(required), McpToolIntent.READ, McpToolProfile.ALL);
+    }
+
+    private static McpToolDefinition write(
+            String name, String description, List<McpToolProperty> properties, String... required) {
+        return new McpToolDefinition(
+                name, description, properties, List.of(required), McpToolIntent.WRITE, McpToolProfile.ALL);
     }
 
     private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {

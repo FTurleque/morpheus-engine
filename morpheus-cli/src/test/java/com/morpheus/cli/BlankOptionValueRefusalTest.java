@@ -170,7 +170,7 @@ class BlankOptionValueRefusalTest {
         for (String option : List.of("--host", "--port", "--data-dir", "--config-dir", "--db")) {
             launchers.add(new Launcher(option, args -> ApiLaunchOptions.parse(args, Map.of(), properties()), "api"));
         }
-        for (String option : List.of("--data-dir", "--config-dir", "--db")) {
+        for (String option : List.of("--data-dir", "--config-dir", "--db", "--tools")) {
             launchers.add(new Launcher(option, args -> McpLaunchOptions.parse(args, Map.of(), properties()),
                     "mcp", "--stdio"));
         }

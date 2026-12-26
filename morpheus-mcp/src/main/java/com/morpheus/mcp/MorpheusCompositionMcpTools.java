@@ -17,7 +17,7 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /** M18 read-only tools exposing persisted multi-provider composition state and conflicts. */
-public final class MorpheusCompositionMcpTools {
+public final class MorpheusCompositionMcpTools implements McpToolFamily {
     static final String STATUS_TOOL = "get_composition_status";
     static final String CONFLICTS_TOOL = "list_composition_conflicts";
 
@@ -30,20 +30,28 @@ public final class MorpheusCompositionMcpTools {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+    @Override
+    public List<McpToolDefinition> definitions() {
         return List.of(
-                tool(new McpToolDefinition(
+                new McpToolDefinition(
                         STATUS_TOOL,
                         "Return persisted snapshot-scoped multi-provider composition status for the ACTIVE project snapshot.",
                         List.of(SharedToolProperties.projectId()),
                         List.of("projectId"),
-                        McpToolIntent.READ)),
-                tool(new McpToolDefinition(
+                        McpToolIntent.READ,
+                        McpToolProfile.CORE),
+                new McpToolDefinition(
                         CONFLICTS_TOOL,
                         "List explicit persisted multi-provider composition conflicts with provenance-preserving candidates.",
                         List.of(SharedToolProperties.projectId(), PageArguments.offset(), PageArguments.limit()),
                         List.of("projectId"),
-                        McpToolIntent.READ)));
+                        McpToolIntent.READ,
+                        McpToolProfile.CORE));
+    }
+
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
     }
 
     private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {

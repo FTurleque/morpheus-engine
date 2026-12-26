@@ -12,7 +12,10 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -87,6 +90,48 @@ class MorpheusMainTest {
                 new String[]{"mcp", "--stdio", "--db", "state.db"}, Map.of(), properties);
 
         assertEquals(Path.of("state.db").toAbsolutePath().normalize(), options.layout().databasePath());
+    }
+
+    @Test
+    void anMcpLaunchServesEveryToolUnlessItAsksForAProfile() {
+        assertEquals("all", toolProfile());
+        assertEquals("core", toolProfile("--tools", "core"));
+        assertEquals("core", toolProfile("--tools=core"));
+        assertEquals("all", toolProfile("--tools", "all"));
+    }
+
+    private String toolProfile(String... option) {
+        List<String> args = new ArrayList<>(List.of("mcp", "--stdio"));
+        args.addAll(List.of(option));
+        return McpLaunchOptions.parse(args.toArray(String[]::new), Map.of(), properties()).toolProfile();
+    }
+
+    /** The launcher parses before any server exists: a refusal creates nothing. */
+    @Test
+    void anUnknownToolProfileIsAUsageErrorThatNamesTheDeclaredOnesAndCreatesNothing() {
+        for (String[] option : List.of(new String[]{"--tools", "tout"}, new String[]{"--tools=tout"})) {
+            List<String> args = new ArrayList<>(List.of("--data-dir", data().toString(), "mcp", "--stdio"));
+            args.addAll(List.of(option));
+            ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+            int exitCode = MorpheusMain.runMcp(
+                    OperationalRuntime.of(OperationalLogMode.OFF),
+                    args.toArray(String[]::new),
+                    new PrintStream(stderr, true, StandardCharsets.UTF_8),
+                    Map.of(),
+                    properties());
+
+            String refusal = stderr.toString(StandardCharsets.UTF_8);
+            assertEquals(CliExitCode.USAGE.code(), exitCode, refusal);
+            assertTrue(refusal.contains("--tools must be one of [core, all]: tout"), refusal);
+            assertFalse(Files.exists(data()));
+        }
+    }
+
+    @Test
+    void aToolProfileOptionWithoutAValueIsRefusedByName() {
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> toolProfile("--tools"));
+        assertEquals("--tools requires a value: one of [core, all]", refused.getMessage());
     }
 
     @Test

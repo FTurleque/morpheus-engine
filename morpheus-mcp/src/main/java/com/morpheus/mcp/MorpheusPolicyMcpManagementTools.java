@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /** Read-only M25 management surface for policy activation/CAS state discovery. */
-public final class MorpheusPolicyMcpManagementTools {
+public final class MorpheusPolicyMcpManagementTools implements McpToolFamily {
     static final String LIST_ACTIVATIONS = "list_policy_activations";
 
     private final Path databasePath;
@@ -30,13 +30,20 @@ public final class MorpheusPolicyMcpManagementTools {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
-        return List.of(tool(new McpToolDefinition(
+    @Override
+    public List<McpToolDefinition> definitions() {
+        return List.of(new McpToolDefinition(
                 LIST_ACTIVATIONS,
                 "List active policy versions and CAS revisions for one explicit scope.",
                 List.of(SharedToolProperties.scopeKind(), SharedToolProperties.scopeId()),
                 List.of("scopeKind", "scopeId"),
-                McpToolIntent.READ)));
+                McpToolIntent.READ,
+                McpToolProfile.ALL));
+    }
+
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
     }
 
     private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {

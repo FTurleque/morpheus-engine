@@ -9,6 +9,8 @@ import com.morpheus.application.product.ProductMetadata;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.mcp.McpToolDefinition;
+import com.morpheus.mcp.McpToolFamily;
+import com.morpheus.mcp.McpToolProfile;
 import com.morpheus.mcp.MorpheusAcceptanceCriteriaMcpTools;
 import com.morpheus.mcp.MorpheusAugmentedContextMcpTools;
 import com.morpheus.mcp.MorpheusChangeAnalysisMcpTools;
@@ -69,11 +71,12 @@ public final class MorpheusMcpServer {
 
     /** Clients put the instructions in the context of every session, so their length is bounded. */
     public static final int MAX_INSTRUCTIONS_CHARS = 2_000;
-    /**
-     * What a client that knows neither the CLI nor the documentation needs before its first call. A tool is named only
-     * if this server serves it.
-     */
-    public static final String INSTRUCTIONS = """
+    /** The tool profiles a launch may ask for, by their names on the command line. */
+    public static final List<String> TOOL_PROFILES = McpToolProfile.launchNames();
+    /** What a launch that asks for no profile serves: every tool, so that no configured client loses one. */
+    public static final String DEFAULT_TOOL_PROFILE = McpToolProfile.ALL.launchName();
+
+    private static final String READING_INSTRUCTIONS = """
             MORPHEUS answers questions about the specifications of a software project: requirements, changes, \
             constraints, decisions, acceptance criteria and the links between them. Use it to learn what the software \
             must do and why, not to read its source code.
@@ -90,13 +93,35 @@ public final class MorpheusMcpServer {
             and publishes a new snapshot. A list is a page: use offset and limit, and read on while hasMore is true. \
             UNKNOWN means that the information is missing; it is neither a pass nor a failure.
 
-            Writing: most tools only read, but some write; their readOnlyHint is false. sync_project writes to the \
-            MORPHEUS database only and may be called whenever the data is out of date. Call another one, such as those \
-            that create a portfolio, a saved view or a policy pack, only when the user asked for that change. \
-            apply_change_lifecycle_transition also needs the user's explicit confirmation and the revision you expect; \
-            evaluate_change_transition tells whether a transition is allowed without applying it.""";
+            """;
+    private static final String CORE_INSTRUCTIONS = """
+            Writing: sync_project is the only tool here that writes (its readOnlyHint is false). It writes to the \
+            MORPHEUS database only and may be called whenever the data is out of date. evaluate_change_transition \
+            tells whether a transition is allowed; it applies nothing.
+
+            Profile: this server serves the short catalogue, core. Portfolios, saved views, policy packs, reasoning \
+            and applying a transition are not in it: the user gets them by launching it with `--tools all`.""";
+    private static final String ALL_INSTRUCTIONS = """
+            Writing: some tools write; their readOnlyHint is false. sync_project writes to the MORPHEUS database only \
+            and may be called whenever the data is out of date. Call another one, such as those that create a \
+            portfolio, a saved view or a policy pack, only when the user asked for it. \
+            apply_change_lifecycle_transition also needs the user's explicit confirmation and the expected revision; \
+            evaluate_change_transition tells whether a transition is allowed without applying it.
+
+            Profile: this server serves every tool, all; `--tools core` serves a shorter catalogue.""";
 
     private MorpheusMcpServer() {
+    }
+
+    /**
+     * What a client that knows neither the CLI nor the documentation needs before its first call. A tool is named only
+     * if {@code profile} serves it, and the profile served is named with the option that serves the other.
+     */
+    public static String instructions(McpToolProfile profile) {
+        return READING_INSTRUCTIONS + switch (profile) {
+            case CORE -> CORE_INSTRUCTIONS;
+            case ALL -> ALL_INSTRUCTIONS;
+        };
     }
 
     public static McpSyncServer build(Path databasePath) {
@@ -118,7 +143,7 @@ public final class MorpheusMcpServer {
      * A server built without a recorder counts nowhere, and one built without a provider catalog synchronizes no
      * project: only the launcher, which hands the recorder of the process and the providers it packages to
      * {@link #run(Path, ExternalReferenceResolverRegistry, TechnicalContextProvider, ChangeWriteCapabilityResolver,
-     * OperationalRecorder, PublishableProviderCatalog)}, has them.
+     * OperationalRecorder, PublishableProviderCatalog, String)}, has them.
      */
     @SuppressWarnings("java:S106") // System.out is the actual MCP wire-protocol stream, not a log write.
     public static McpSyncServer build(
@@ -133,6 +158,7 @@ public final class MorpheusMcpServer {
                 writeCapabilityResolver,
                 OperationalRecorder.noop(),
                 PublishableProviderCatalog.none(),
+                McpToolProfile.ALL,
                 transport(System.in, System.out));
     }
 
@@ -146,6 +172,7 @@ public final class MorpheusMcpServer {
                 deniedWrites(),
                 OperationalRecorder.noop(),
                 PublishableProviderCatalog.none(),
+                McpToolProfile.ALL,
                 transport(inputStream, outputStream));
     }
 
@@ -166,6 +193,7 @@ public final class MorpheusMcpServer {
             ChangeWriteCapabilityResolver writeCapabilityResolver,
             OperationalRecorder recorder,
             PublishableProviderCatalog providers,
+            McpToolProfile profile,
             BoundedStdioServerTransportProvider transport) {
         Objects.requireNonNull(databasePath, "databasePath");
         Objects.requireNonNull(recorder, "recorder");
@@ -176,11 +204,12 @@ public final class MorpheusMcpServer {
         Objects.requireNonNull(transport, "transport");
         MorpheusMcpRuntime.recoverInterruptedPublications(databasePath, recorder);
         List<McpServerFeatures.SyncToolSpecification> tools = toolSpecifications(
-                databasePath, resolverRegistry, technicalContextProvider, writeCapabilityResolver, recorder, providers);
+                databasePath, resolverRegistry, technicalContextProvider, writeCapabilityResolver, recorder, providers,
+                profile);
 
         return McpServer.sync(transport)
                 .serverInfo(SERVER_NAME, SERVER_VERSION)
-                .instructions(INSTRUCTIONS)
+                .instructions(instructions(profile))
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
                 .validateToolInputs(true)
                 .tools(tools)
@@ -188,7 +217,7 @@ public final class MorpheusMcpServer {
     }
 
     /**
-     * Every tool this server serves, assembled once so a contract test can hold the same list the transport
+     * Every tool of the complete wiring, assembled once so a contract test can hold the same list the transport
      * does. A tool class wired into the server but absent from the failure contract would otherwise be invisible to
      * the tests that exist to catch exactly that.
      */
@@ -199,23 +228,37 @@ public final class MorpheusMcpServer {
             ChangeWriteCapabilityResolver writeCapabilityResolver,
             OperationalRecorder recorder,
             PublishableProviderCatalog providers) {
-        List<McpServerFeatures.SyncToolSpecification> tools = new ArrayList<>(catalogueTools(databasePath, recorder));
-        tools.addAll(new MorpheusProjectMcpTools(databasePath, recorder, providers).specifications());
-        tools.addAll(new MorpheusQualityMcpTools(databasePath, recorder).specifications());
-        tools.addAll(new MorpheusChangeAnalysisMcpTools(databasePath, recorder, providers).specifications());
-        tools.addAll(new MorpheusProductMcpTools().specifications());
-        tools.addAll(new MorpheusPortfolioMcpTools(databasePath, recorder).specifications());
-        tools.addAll(new MorpheusQueryMcpTools(databasePath, recorder).specifications());
-        tools.addAll(new MorpheusPolicyMcpTools(databasePath, recorder).specifications());
-        tools.addAll(new MorpheusPolicyMcpManagementTools(databasePath, recorder).specifications());
-        tools.addAll(new MorpheusReasoningMcpTools(recorder).specifications());
-        tools.addAll(new MorpheusExternalReferenceMcpTools(databasePath, recorder, resolverRegistry).specifications());
-        tools.addAll(new MorpheusAugmentedContextMcpTools(databasePath, recorder, technicalContextProvider)
-                .specifications());
-        tools.addAll(new MorpheusJarvisOrchestrationMcpTools(databasePath, recorder).specifications());
-        tools.addAll(new MorpheusCompositionMcpTools(databasePath, recorder).specifications());
-        tools.addAll(new MorpheusControlledLifecycleMcpTools(databasePath, recorder, writeCapabilityResolver)
-                .specifications());
+        return toolSpecifications(databasePath, resolverRegistry, technicalContextProvider, writeCapabilityResolver,
+                recorder, providers, McpToolProfile.ALL);
+    }
+
+    /** The tools of the complete wiring that {@code profile} serves; the others are not registered at all. */
+    public static List<McpServerFeatures.SyncToolSpecification> toolSpecifications(
+            Path databasePath,
+            ExternalReferenceResolverRegistry resolverRegistry,
+            TechnicalContextProvider technicalContextProvider,
+            ChangeWriteCapabilityResolver writeCapabilityResolver,
+            OperationalRecorder recorder,
+            PublishableProviderCatalog providers,
+            McpToolProfile profile) {
+        List<McpToolFamily> families = List.of(
+                new MorpheusProjectMcpTools(databasePath, recorder, providers),
+                new MorpheusQualityMcpTools(databasePath, recorder),
+                new MorpheusChangeAnalysisMcpTools(databasePath, recorder, providers),
+                new MorpheusProductMcpTools(),
+                new MorpheusPortfolioMcpTools(databasePath, recorder),
+                new MorpheusQueryMcpTools(databasePath, recorder),
+                new MorpheusPolicyMcpTools(databasePath, recorder),
+                new MorpheusPolicyMcpManagementTools(databasePath, recorder),
+                new MorpheusReasoningMcpTools(recorder),
+                new MorpheusExternalReferenceMcpTools(databasePath, recorder, resolverRegistry),
+                new MorpheusAugmentedContextMcpTools(databasePath, recorder, technicalContextProvider),
+                new MorpheusJarvisOrchestrationMcpTools(databasePath, recorder),
+                new MorpheusCompositionMcpTools(databasePath, recorder),
+                new MorpheusControlledLifecycleMcpTools(databasePath, recorder, writeCapabilityResolver));
+        List<McpServerFeatures.SyncToolSpecification> tools =
+                new ArrayList<>(catalogueTools(databasePath, recorder, profile));
+        families.forEach(family -> tools.addAll(family.specifications(profile)));
         return List.copyOf(tools);
     }
 
@@ -233,11 +276,12 @@ public final class MorpheusMcpServer {
     }
 
     /**
-     * The tools {@link MorpheusMcpToolCatalog} defines, in its order, each served by its capability class. A definition
-     * no class serves, and a tool served under a name the catalogue does not define, stop the server from being built.
+     * The tools {@link MorpheusMcpToolCatalog} defines and {@code profile} serves, in the order of the catalogue, each
+     * served by its capability class. A definition no class serves, and a tool served under a name the catalogue does
+     * not define, stop the server from being built, whatever the profile.
      */
     private static List<McpServerFeatures.SyncToolSpecification> catalogueTools(
-            Path databasePath, OperationalRecorder recorder) {
+            Path databasePath, OperationalRecorder recorder, McpToolProfile profile) {
         Map<String, McpServerFeatures.SyncToolSpecification> served = byName(Stream.of(
                         new MorpheusSpecificationMcpTools(databasePath, recorder).specifications(),
                         new MorpheusRequirementMcpTools(databasePath, recorder).specifications(),
@@ -252,7 +296,9 @@ public final class MorpheusMcpServer {
             if (tool == null) {
                 throw new IllegalStateException("catalogue tool served by no capability class: " + definition.name());
             }
-            tools.add(tool);
+            if (profile.serves(definition.profile())) {
+                tools.add(tool);
+            }
         }
         if (!served.isEmpty()) {
             throw new IllegalStateException("tools served as catalogue tools but absent from the catalogue: "
@@ -282,12 +328,14 @@ public final class MorpheusMcpServer {
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver) {
         return run(databasePath, resolverRegistry, technicalContextProvider, writeCapabilityResolver,
-                OperationalRecorder.noop(), PublishableProviderCatalog.none());
+                OperationalRecorder.noop(), PublishableProviderCatalog.none(), DEFAULT_TOOL_PROFILE);
     }
 
     /**
      * Serves STDIO until end of input; every tool call counts what it puts on the database on {@code recorder}, and a
      * project is synchronized through the providers of {@code providers}, which the launcher packages.
+     *
+     * @param toolProfile one of {@link #TOOL_PROFILES}; another name is refused before anything is read or written
      */
     @SuppressWarnings("java:S106") // System.out is the actual MCP wire-protocol stream, not a log write.
     public static int run(
@@ -296,7 +344,9 @@ public final class MorpheusMcpServer {
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
             OperationalRecorder recorder,
-            PublishableProviderCatalog providers) {
+            PublishableProviderCatalog providers,
+            String toolProfile) {
+        McpToolProfile profile = McpToolProfile.named(toolProfile);
         return serve(
                 databasePath,
                 resolverRegistry,
@@ -304,10 +354,15 @@ public final class MorpheusMcpServer {
                 writeCapabilityResolver,
                 recorder,
                 providers,
+                profile,
                 transport(System.in, System.out));
     }
 
     public static int run(Path databasePath, InputStream inputStream, OutputStream outputStream) {
+        return run(databasePath, McpToolProfile.ALL, inputStream, outputStream);
+    }
+
+    static int run(Path databasePath, McpToolProfile profile, InputStream inputStream, OutputStream outputStream) {
         Objects.requireNonNull(inputStream, "inputStream");
         Objects.requireNonNull(outputStream, "outputStream");
         return serve(
@@ -317,6 +372,7 @@ public final class MorpheusMcpServer {
                 deniedWrites(),
                 OperationalRecorder.noop(),
                 PublishableProviderCatalog.none(),
+                profile,
                 transport(inputStream, outputStream));
     }
 
@@ -327,6 +383,7 @@ public final class MorpheusMcpServer {
             ChangeWriteCapabilityResolver writeCapabilityResolver,
             OperationalRecorder recorder,
             PublishableProviderCatalog providers,
+            McpToolProfile profile,
             BoundedStdioServerTransportProvider transport) {
         McpSyncServer server = build(
                 databasePath,
@@ -335,6 +392,7 @@ public final class MorpheusMcpServer {
                 writeCapabilityResolver,
                 recorder,
                 providers,
+                profile,
                 transport);
         try {
             transport.awaitTermination();

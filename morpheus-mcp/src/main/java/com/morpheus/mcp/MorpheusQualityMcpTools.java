@@ -21,7 +21,7 @@ import java.util.function.Function;
  * <p>The report is the one {@code quality --json} prints. Its findings grow with the project, so they are answered one
  * page at a time; everything else, the counts of all the findings included, is in every page.</p>
  */
-public final class MorpheusQualityMcpTools {
+public final class MorpheusQualityMcpTools implements McpToolFamily {
     private final Path databasePath;
     private final OperationalRecorder recorder;
 
@@ -30,18 +30,28 @@ public final class MorpheusQualityMcpTools {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
-        return List.of(McpServerFeatures.SyncToolSpecification.builder()
-                .tool(new McpToolDefinition("get_quality_report",
+    @Override
+    public List<McpToolDefinition> definitions() {
+        return List.of(new McpToolDefinition("get_quality_report",
                         "Return the quality report of the ACTIVE snapshot of one project: requirement and task coverage, "
                                 + "the number of findings by code and severity, and one page of the findings, each with "
                                 + "the entity it is about.",
                         List.of(SharedToolProperties.projectId(),
                                 MorpheusMcpToolCatalog.offset(), MorpheusMcpToolCatalog.limit()),
-                        List.of("projectId"), McpToolIntent.READ).toTool())
+                        List.of("projectId"), McpToolIntent.READ, McpToolProfile.CORE));
+    }
+
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
+    }
+
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
+        return McpServerFeatures.SyncToolSpecification.builder()
+                .tool(definition.toTool())
                 .callHandler((exchange, request) -> McpCatalogTool.answerOnceRead(
                         databasePath, recorder, request.arguments(), MorpheusQualityMcpTools::report))
-                .build());
+                .build();
     }
 
     private static McpCatalogTool.Answer report(Map<String, Object> arguments) {

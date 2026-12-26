@@ -99,7 +99,8 @@ public final class MorpheusMcpToolCatalog {
 
     private static McpToolDefinition tool(
             String name, String description, List<McpToolProperty> properties, String... required) {
-        return new McpToolDefinition(name, description, properties, List.of(required), McpToolIntent.READ);
+        return new McpToolDefinition(
+                name, description, properties, List.of(required), McpToolIntent.READ, McpToolProfile.CORE);
     }
 
     /** The bound {@link McpCatalogTool#page} enforces. */

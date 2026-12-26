@@ -34,7 +34,7 @@ import java.util.Optional;
  * result state ({@link com.morpheus.application.lifecycle.mutation.ChangeLifecycleMutationResultState#successful()}),
  * not from an exception. The body is the same JSON either way: the flag adds a fact, it removes none.</p>
  */
-public final class MorpheusControlledLifecycleMcpTools {
+public final class MorpheusControlledLifecycleMcpTools implements McpToolFamily {
     static final String APPLY_TOOL = "apply_change_lifecycle_transition";
 
     private final Path databasePath;
@@ -48,8 +48,9 @@ public final class MorpheusControlledLifecycleMcpTools {
         this.writeCapability = Objects.requireNonNull(writeCapability, "writeCapability");
     }
 
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
-        McpToolDefinition definition = new McpToolDefinition(
+    @Override
+    public List<McpToolDefinition> definitions() {
+        return List.of(new McpToolDefinition(
                 APPLY_TOOL,
                 "Apply one controlled MORPHEUS lifecycle transition. This is a side-effecting M17 operation requiring WRITE_CHANGE capability, expectedRevision, idempotencyKey and explicit confirmation.",
                 List.of(
@@ -76,11 +77,20 @@ public final class MorpheusControlledLifecycleMcpTools {
                                 "true only once the user has confirmed this transition; false is answered "
                                         + "REQUIRES_CONFIRMATION and applies nothing.")),
                 List.of("projectId", "changeId", "idempotencyKey", "expectedRevision", "targetState", "actor", "confirmed"),
-                McpToolIntent.WRITE);
-        return List.of(McpServerFeatures.SyncToolSpecification.builder()
+                McpToolIntent.WRITE,
+                McpToolProfile.ALL));
+    }
+
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
+    }
+
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
+        return McpServerFeatures.SyncToolSpecification.builder()
                 .tool(definition.toTool())
                 .callHandler((exchange, request) -> call(request.arguments()))
-                .build());
+                .build();
     }
 
     private McpSchema.CallToolResult call(Map<String, Object> rawArguments) {

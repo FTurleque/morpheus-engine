@@ -31,7 +31,7 @@ import static com.morpheus.mcp.SharedToolProperties.scopeId;
 import static com.morpheus.mcp.SharedToolProperties.scopeKind;
 
 /** M24 MCP tools; transport schemas delegate all semantics to the shared application query services. */
-public final class MorpheusQueryMcpTools {
+public final class MorpheusQueryMcpTools implements McpToolFamily {
     static final String EXECUTE_QUERY = "execute_query";
     static final String CREATE_SAVED_VIEW = "create_saved_view";
     static final String LIST_SAVED_VIEWS = "list_saved_views";
@@ -55,7 +55,8 @@ public final class MorpheusQueryMcpTools {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+    @Override
+    public List<McpToolDefinition> definitions() {
         return List.of(
                 read(EXECUTE_QUERY, "Execute one bounded provider-neutral MORPHEUS query.",
                         List.of(scopeKind(), scopeId(), entity(), filter(), sort(), fields(), offset(), limit()),
@@ -91,14 +92,21 @@ public final class MorpheusQueryMcpTools {
                         "id", "format"));
     }
 
-    private McpServerFeatures.SyncToolSpecification read(
-            String name, String description, List<McpToolProperty> properties, String... required) {
-        return tool(new McpToolDefinition(name, description, properties, List.of(required), McpToolIntent.READ));
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
     }
 
-    private McpServerFeatures.SyncToolSpecification write(
+    private static McpToolDefinition read(
             String name, String description, List<McpToolProperty> properties, String... required) {
-        return tool(new McpToolDefinition(name, description, properties, List.of(required), McpToolIntent.WRITE));
+        return new McpToolDefinition(
+                name, description, properties, List.of(required), McpToolIntent.READ, McpToolProfile.ALL);
+    }
+
+    private static McpToolDefinition write(
+            String name, String description, List<McpToolProperty> properties, String... required) {
+        return new McpToolDefinition(
+                name, description, properties, List.of(required), McpToolIntent.WRITE, McpToolProfile.ALL);
     }
 
     private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {

@@ -21,7 +21,7 @@ import java.util.Objects;
  * The change analysis of the MCP server: the impact a change, as the registered workspace proposes it now, would have
  * on the ACTIVE snapshot. It answers what {@code analyze-change --json} prints, and takes no path.
  */
-public final class MorpheusChangeAnalysisMcpTools {
+public final class MorpheusChangeAnalysisMcpTools implements McpToolFamily {
     private final Path databasePath;
     private final OperationalRecorder recorder;
     private final PublishableProviderCatalog providers;
@@ -34,17 +34,27 @@ public final class MorpheusChangeAnalysisMcpTools {
         this.providers = Objects.requireNonNull(providers, "providers");
     }
 
+    @Override
+    public List<McpToolDefinition> definitions() {
+        return List.of(new McpToolDefinition("analyze_change",
+                "Compare one change, read in the registered workspace as it is now, with the ACTIVE snapshot: the "
+                        + "requirements it adds, modifies or removes, what they depend on and what depends on them, and "
+                        + "warnings about what could not be established. It publishes nothing and applies nothing.",
+                List.of(SharedToolProperties.projectId(), SharedToolProperties.changeId(),
+                        MorpheusMcpToolCatalog.depth("requirements the change touches")),
+                List.of("projectId", "changeId"), McpToolIntent.READ, McpToolProfile.CORE));
+    }
+
+    @Override
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
-        return List.of(McpServerFeatures.SyncToolSpecification.builder()
-                .tool(new McpToolDefinition("analyze_change",
-                        "Compare one change, read in the registered workspace as it is now, with the ACTIVE snapshot: the "
-                                + "requirements it adds, modifies or removes, what they depend on and what depends on them, and "
-                                + "warnings about what could not be established. It publishes nothing and applies nothing.",
-                        List.of(SharedToolProperties.projectId(), SharedToolProperties.changeId(),
-                                MorpheusMcpToolCatalog.depth("requirements the change touches")),
-                        List.of("projectId", "changeId"), McpToolIntent.READ).toTool())
+        return definitions().stream().map(this::tool).toList();
+    }
+
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
+        return McpServerFeatures.SyncToolSpecification.builder()
+                .tool(definition.toTool())
                 .callHandler((exchange, request) -> analyze(request.arguments()))
-                .build());
+                .build();
     }
 
     private McpSchema.CallToolResult analyze(Map<String, Object> arguments) {

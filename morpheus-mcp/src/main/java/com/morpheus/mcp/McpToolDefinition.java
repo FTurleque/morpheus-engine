@@ -13,6 +13,9 @@ import java.util.Objects;
  * What a client is told about one MCP tool: its name, its purpose, its described parameters and whether it only reads.
  * Every tool of the server is declared through this type, and no other class builds an {@link McpSchema.Tool}.
  *
+ * <p>{@code profile} is the smallest profile that serves the tool. It decides whether the server registers it and is
+ * not published.</p>
+ *
  * <p>Parameters are published in the order they are declared, so {@code tools/list} reads the same from one process to
  * the next.</p>
  */
@@ -21,7 +24,8 @@ public record McpToolDefinition(
         String description,
         List<McpToolProperty> properties,
         List<String> required,
-        McpToolIntent intent) {
+        McpToolIntent intent,
+        McpToolProfile profile) {
     public McpToolDefinition {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(description, "description");
@@ -31,6 +35,9 @@ public record McpToolDefinition(
         properties = List.copyOf(properties);
         required = List.copyOf(required);
         Objects.requireNonNull(intent, "intent");
+        if (profile == null) {
+            throw new IllegalArgumentException("MCP tool without a profile: " + name);
+        }
         objectSchema(properties, required);
     }
 

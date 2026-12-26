@@ -23,7 +23,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /** Additive M13 read-only MCP tools for MORPHEUS intent augmented by optional technical context. */
-public final class MorpheusAugmentedContextMcpTools {
+public final class MorpheusAugmentedContextMcpTools implements McpToolFamily {
     static final String REQUIREMENT_TOOL = "get_augmented_requirement_context";
     static final String CHANGE_TOOL = "get_augmented_change_context";
 
@@ -38,20 +38,26 @@ public final class MorpheusAugmentedContextMcpTools {
         this.provider = Objects.requireNonNull(provider, "provider");
     }
 
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+    @Override
+    public List<McpToolDefinition> definitions() {
         return List.of(
-                tool(
+                definition(
                         REQUIREMENT_TOOL,
                         "Build live technical context for one ACTIVE requirement. MORPHEUS supplies intent; the external provider owns technical ranking and token budgeting.",
                         SharedToolProperties.requirementId()),
-                tool(
+                definition(
                         CHANGE_TOOL,
                         "Build live technical context for one ACTIVE change. MORPHEUS supplies change intent and facts; the external provider owns technical ranking and token budgeting.",
                         SharedToolProperties.changeId()));
     }
 
-    private McpServerFeatures.SyncToolSpecification tool(String name, String description, McpToolProperty subject) {
-        McpToolDefinition definition = new McpToolDefinition(
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
+    }
+
+    private static McpToolDefinition definition(String name, String description, McpToolProperty subject) {
+        return new McpToolDefinition(
                 name,
                 description,
                 List.of(
@@ -80,10 +86,14 @@ public final class MorpheusAugmentedContextMcpTools {
                         McpToolProperty.flag("explain",
                                 "true asks NEXUS to explain how it chose the context; false by default.")),
                 List.of("projectId", subject.name(), "nexusProject"),
-                McpToolIntent.READ);
+                McpToolIntent.READ,
+                McpToolProfile.CORE);
+    }
+
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
         return McpServerFeatures.SyncToolSpecification.builder()
                 .tool(definition.toTool())
-                .callHandler((exchange, request) -> call(name, request.arguments()))
+                .callHandler((exchange, request) -> call(definition.name(), request.arguments()))
                 .build();
     }
 
