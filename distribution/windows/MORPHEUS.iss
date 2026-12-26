@@ -441,6 +441,123 @@ begin
     '');
 end;
 
+// {localappdata} cannot be redirected by the environment (see IsSmokeOverrideActive): a smoke run that provokes a refusal
+// must not write into the install.log of the machine it runs on.
+function GetInstallLogPath(): String;
+begin
+#ifdef SmokeMode
+  if IsSmokeOverrideActive() and (GetEnv('MORPHEUS_SMOKE_INSTALL_LOG_PATH') <> '') then
+  begin
+    Result := GetEnv('MORPHEUS_SMOKE_INSTALL_LOG_PATH');
+    exit;
+  end;
+#endif
+  Result := ExpandConstant('{localappdata}\MORPHEUS\install.log');
+end;
+
+function InstallReportPath(): String;
+begin
+  Result := ExpandConstant('{tmp}\morpheus-install-report.ini');
+end;
+
+// The engine writes the report: which programs started from {app} are open and which program started them.
+function RunUpdateEngine(Parameters: String; var ResultCode: Integer): Boolean;
+begin
+  DeleteFile(InstallReportPath());
+  Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\update-installation.ps1') + '"' +
+    ' -InstallRoot "' + WizardDirValue() + '"' +
+    ' -ReportPath "' + InstallReportPath() + '"' + Parameters,
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+function ReportedProgramCount(): Integer;
+begin
+  Result := StrToIntDef(GetIniString('Report', 'Programs', '0', InstallReportPath()), 0);
+end;
+
+function DescribeReportedPrograms(): String;
+var
+  I: Integer;
+  Section, Launcher: String;
+begin
+  if GetIniString('Report', 'Listed', '0', InstallReportPath()) <> '1' then
+  begin
+    Result := 'La liste des programmes lancés depuis MORPHEUS n''a pas pu être lue.';
+    exit;
+  end;
+  if ReportedProgramCount() = 0 then
+  begin
+    Result := 'Aucun programme lancé depuis MORPHEUS n''est en cause.';
+    exit;
+  end;
+  Result := 'Programmes lancés depuis MORPHEUS :';
+  for I := 1 to ReportedProgramCount() do
+  begin
+    Section := 'Program' + IntToStr(I);
+    Launcher := GetIniString(Section, 'Launcher', '', InstallReportPath());
+    if Launcher = '' then
+      Launcher := 'un programme inconnu';
+    Result := Result + #13#10 + '  - ' + GetIniString(Section, 'Name', '', InstallReportPath()) +
+      ' (processus : ' + GetIniString(Section, 'Count', '', InstallReportPath()) + '), ouvert par ' + Launcher;
+  end;
+end;
+
+// Asks what to do with the programs that keep the installed files open. They are closed only when the user picks that
+// answer, which is not the default one; the AI client that started them is never closed.
+function ResolveOpenPrograms(var CloseAccepted: Boolean): Boolean;
+var
+  ResultCode: Integer;
+begin
+  CloseAccepted := False;
+  Result := True;
+  while RunUpdateEngine(' -SurveyPrograms', ResultCode) and (ReportedProgramCount() > 0) do
+  begin
+    case TaskDialogMsgBox('MORPHEUS est en cours d''utilisation',
+      DescribeReportedPrograms() + #13#10#13#10 +
+      'Ces programmes tiennent ouverts les fichiers à remplacer.',
+      mbConfirmation,
+      MB_YESNOCANCEL, ['&Réessayer'#13#10'Après avoir fermé ces programmes vous-même.',
+       '&Fermer ces programmes'#13#10'Seuls les programmes nommés ci-dessus sont fermés ; une réponse en cours est interrompue. ' +
+         'Le programme qui les a ouverts reste ouvert ; relancez-le si MORPHEUS n''y répond plus.'], 0) of
+      IDYES:
+        Continue;
+      IDNO:
+        begin
+          CloseAccepted := True;
+          exit;
+        end;
+    else
+      Result := False;
+      exit;
+    end;
+  end;
+end;
+
+function DescribeRefusal(ResultCode: Integer): String;
+var
+  HeldPath, Reason: String;
+  Kept: Boolean;
+begin
+  Kept := GetIniString('Report', 'PreviousVersionKept', '0', InstallReportPath()) = '1';
+  Result := 'MORPHEUS n''a pas pu installer ses fichiers de programme (code ' + IntToStr(ResultCode) + ').';
+  HeldPath := GetIniString('Report', 'HeldPath', '', InstallReportPath());
+  Reason := GetIniString('Report', 'Reason', '', InstallReportPath());
+  if HeldPath <> '' then
+    Result := Result + #13#10 + 'Tenu ouvert par un programme : ' + HeldPath
+  else if Reason <> '' then
+    Result := Result + #13#10 + 'Motif : ' + Reason;
+  Result := Result + #13#10 + DescribeReportedPrograms() + #13#10;
+  if (HeldPath <> '') or (ReportedProgramCount() > 0) then
+    Result := Result + 'Fermez les programmes qui utilisent MORPHEUS (client IA, terminal, serveur), puis relancez l''installation.'
+  else
+    Result := Result + 'Corrigez la cause, puis relancez l''installation.';
+  if Kept then
+    Result := Result + #13#10 +
+      'La version précédente est conservée ; l''installation suivante la rétablit d''abord si besoin.';
+  Result := Result + #13#10 + 'Diagnostic : ' + GetInstallLogPath();
+end;
+
 // Runs before ssInstall: this is the sole mechanism that places MORPHEUS's program files into {app}. [Files]
 // intentionally carries no direct DestDir: "{app}" copy of the payload -- the transactional engine (stage,
 // verify, activate with a journal, roll back on failure, only then remove obsolete files from the previous
@@ -449,9 +566,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
   Parameters: String;
-  PowerShell: String;
-  UpdateScriptPath: String;
-  PayloadZipPath: String;
+  CloseAccepted: Boolean;
 begin
   Result := '';
   NeedsRestart := False;
@@ -479,23 +594,27 @@ begin
   if not FileExists(ExpandConstant('{tmp}\morpheus-payload.zip')) then
     ExtractTemporaryFile('morpheus-payload.zip');
 
-  UpdateScriptPath := ExpandConstant('{tmp}\update-installation.ps1');
-  PayloadZipPath := ExpandConstant('{tmp}\morpheus-payload.zip');
-  PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  // Nobody can answer in a silent install: the engine then refuses by itself, closes nothing and names the programs.
+  CloseAccepted := False;
+  if not WizardSilent() then
+    if not ResolveOpenPrograms(CloseAccepted) then
+    begin
+      Result :=
+        'Installation annulée : aucun programme n''a été fermé et aucun fichier n''a été modifié.' + #13#10 +
+        DescribeReportedPrograms() + #13#10 +
+        'La version précédente reste utilisable.';
+      exit;
+    end;
 
   Parameters :=
-    '-NoProfile -ExecutionPolicy Bypass -File "' + UpdateScriptPath + '"' +
-    ' -InstallRoot "' + WizardDirValue() + '"' +
-    ' -PayloadZip "' + PayloadZipPath + '"' +
+    ' -PayloadZip "' + ExpandConstant('{tmp}\morpheus-payload.zip') + '"' +
     ' -Version "{#MyAppVersion}"' +
-    ' -FailureLogPath "' + ExpandConstant('{localappdata}\MORPHEUS\install.log') + '"';
+    ' -FailureLogPath "' + GetInstallLogPath() + '"';
+  if CloseAccepted then
+    Parameters := Parameters + ' -CloseHeldPrograms';
 
-  if (not Exec(PowerShell, Parameters, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or (ResultCode <> 0) then
-    Result :=
-      'MORPHEUS n''a pas pu installer ses fichiers de programme (code ' + IntToStr(ResultCode) + ').' + #13#10 +
-      'Une installation précédente est conservée. Si MORPHEUS est utilisé (client IA, terminal, serveur), ' +
-      'fermez ces programmes puis relancez l''installation : elle rétablit d''abord la version précédente si besoin.' + #13#10 +
-      'Diagnostic : %LOCALAPPDATA%\MORPHEUS\install.log';
+  if not RunUpdateEngine(Parameters, ResultCode) then
+    Result := DescribeRefusal(ResultCode);
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;

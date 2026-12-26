@@ -129,7 +129,13 @@ Tout plugin qu'un workflow ou un validateur appelle par coordonnées (`groupe:ar
 
 ## Workflows CI
 
-- `ci.yml` — `mvn clean verify` sur `ubuntu-latest` **et** `windows-latest`
+- `ci.yml` — `./mvnw clean verify` sur `ubuntu-latest` (gate M21) **et** `windows-latest` (gate M28) ; une pull request dont
+  tous les fichiers sont admis par `config/documentation-only-paths.txt` garde les deux `clean verify` et saute le gate M28,
+  jamais un contrôle requis. Ne pas élargir cette liste à un chemin exécuté, ni poser un filtre `paths` sur un workflow
+  requis : le contrôle resterait en attente (`DocumentationOnlyLaneContractTest`)
+- `nightly.yml` — lanes planifiées et à la demande. Son job `release-rehearsal` lance le gate M28 avec la commande et le
+  `shell` de `release.yml` : modifier l'un modifie l'autre (`ReleaseGateRehearsalContractTest`). Un tag de release ne se
+  crée que sur un commit dont la répétition est verte (`docs/project/validation/RELEASE_QUALIFICATION.md`)
 - `security.yml` — OWASP **quotidien** (04:17 UTC), sur `main`, `timeout-minutes: 90`
   — la cadence est journalière parce que le refresh de confiance doit tourner plus souvent que
   `DEPENDENCY_CHECK_MAX_CACHE_AGE_HOURS` (72 h) ; un cron hebdomadaire violerait ce budget et est

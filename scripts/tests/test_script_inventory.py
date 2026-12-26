@@ -65,8 +65,8 @@ LAUNCHED_BY_HAND = {
 # a licence. Empty since 2026-10-15: the .sh validators no workflow launched have a lane in nightly.yml.
 NOT_LAUNCHED: dict[str, str] = {}
 
-RUN_FOR_REAL_ON_WINDOWS = ("is itself a verification, run for real on every pull request by the Windows leg of ci.yml "
-                           "through validate-m28.ps1")
+RUN_FOR_REAL_ON_WINDOWS = ("is itself a verification, run for real through validate-m28.ps1 by the Windows leg of "
+                           "ci.yml, on every push to main and every pull request that is not documentation only")
 
 # A script no test of scripts/tests runs.
 NOT_RUN_BY_A_TEST = {

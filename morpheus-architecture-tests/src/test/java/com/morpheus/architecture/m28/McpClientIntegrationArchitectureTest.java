@@ -8,7 +8,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Pattern;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -194,6 +196,38 @@ class McpClientIntegrationArchitectureTest {
         assertTrue(builder.contains("/DUpdateInstallationScript="));
     }
 
+    /**
+     * Closing a server an AI client is using interrupts it, so it is always the user's answer: the switch is passed at one
+     * place, under the variable that only the "close" answer of the dialog sets, and a silent install never asks.
+     */
+    @Test
+    void theInstallerClosesProgramsOnlyAfterTheUserChoseIt() throws IOException {
+        Path root = RepositoryRoot.locate();
+        String installer = Files.readString(root.resolve("distribution/windows/MORPHEUS.iss")).replaceAll("\\s+", " ");
+        String engine = Files.readString(root.resolve("distribution/windows/update-installation.ps1"));
+
+        assertEquals(1, occurrences(installer, "-CloseHeldPrograms"), "the close switch is passed at one place");
+        assertTrue(installer.contains("if CloseAccepted then Parameters := Parameters + ' -CloseHeldPrograms';"),
+                "the close switch depends on the answer of the user");
+        assertEquals(1, occurrences(installer, "CloseAccepted := True"), "one answer accepts the close");
+        assertTrue(installer.contains("IDNO: begin CloseAccepted := True; exit; end;"),
+                "the accepting answer is the second one, 'Fermer ces programmes'");
+        assertTrue(installer.contains("MB_YESNOCANCEL, ['&Réessayer'#13#10") && installer.contains("'&Fermer ces programmes'#13#10"),
+                "the dialog offers to retry, to close and to cancel, in that order");
+        assertTrue(installer.contains("if not WizardSilent() then if not ResolveOpenPrograms(CloseAccepted) then"),
+                "a silent install asks nothing, hence closes nothing");
+        assertEquals(2, occurrences(installer, "ResolveOpenPrograms("), "the dialog has one caller");
+
+        assertTrue(engine.contains("[switch] $CloseHeldPrograms"));
+        assertTrue(engine.contains("if (-not $CloseHeldPrograms) { Assert-NoProgramOpen }"),
+                "without the switch, an open program refuses the installation before any file is moved");
+        assertFalse(engine.contains("CommandLine"), "a command line can carry a secret: the engine does not read it");
+    }
+
+    private static int occurrences(String text, String part) {
+        return text.split(Pattern.quote(part), -1).length - 1;
+    }
+
     @Test
     void portableDistributionsContainTheIntegrationLayer() throws IOException {
         Path root = RepositoryRoot.locate();
@@ -261,6 +295,8 @@ class McpClientIntegrationArchitectureTest {
         assertTrue(installer.contains("MORPHEUS_SMOKE_BACKUP_ROOT"));
         assertTrue(installer.contains("MORPHEUS_SMOKE_CLAUDE_DESKTOP_CONFIG_PATH"));
         assertTrue(installer.contains("MORPHEUS_SMOKE_COPILOT_JETBRAINS_CONFIG_PATH"));
+        assertTrue(installer.contains("MORPHEUS_SMOKE_INSTALL_LOG_PATH"),
+                "a smoke run that provokes a refusal must not write into the real install.log");
         // A smoke build's HKCU uninstall key must never be able to collide with -- or be mistaken for --
         // production's, so a crash mid-test cannot leave a fake install registered as the real product.
         assertTrue(installer.contains("6BF23F0E-6C9B-4B5A-9E51-8B6D1F0C7E42"));

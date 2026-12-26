@@ -1,6 +1,7 @@
 # Projet d'une commande sans `--project` (`cli-project-resolution`)
 
-Spec de référence : portée par le changement actif `answer-help-for-one-command-and-resolve-the-project-from-the-directory`.
+Spec de référence : [`openspec/specs/cli-project-resolution/spec.md`](../../../openspec/specs/cli-project-resolution/spec.md)
+· Changement archivé `2026-12-26-answer-help-for-one-command-and-resolve-the-project-from-the-directory`
 · Relevé du 2026-12-25.
 
 ## Objet et périmètre
@@ -115,7 +116,7 @@ Aucun.
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
-| R1 | Depuis la racine du projet ; Depuis un sous-répertoire | activité | `answer-help-for-one-command-and-resolve-the-project-from-the-directory` | [`CliProjectSelectionTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/CliProjectSelectionTest.java)`#theRootAndADirectoryThreeLevelsUnderItSelectTheProject` ; [`MorpheusHelpInvocationsParseTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusHelpInvocationsParseTest.java)`#aProjectTakenFromTheDirectoryGivesTheAnswerOfTheExplicitOne` (toutes les lectures) |
+| R1 | Depuis la racine du projet ; Depuis un sous-répertoire | activité | `2026-12-26-answer-help-for-one-command-and-resolve-the-project-from-the-directory` | [`CliProjectSelectionTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/CliProjectSelectionTest.java)`#theRootAndADirectoryThreeLevelsUnderItSelectTheProject` ; [`MorpheusHelpInvocationsParseTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusHelpInvocationsParseTest.java)`#aProjectTakenFromTheDirectoryGivesTheAnswerOfTheExplicitOne` (toutes les lectures) |
 | R1 | `--project` explicite | activité | idem | `CliProjectSelectionTest#anExplicitProjectIsUsedWithoutConsultingTheCurrentDirectory` |
 | R1 | (liens, jonctions, casse) | — | idem | `CliProjectSelectionTest#aDirectoryReachedThroughALinkIsUnderTheRootItLeadsTo`, `#theCaseOfAPathFollowsThePlatform` |
 | R2 | Aucun projet ne contient le répertoire | activité | idem | `CliProjectSelectionTest#aDirectoryOutsideEveryRootIsRefusedNamingTheDirectory`, `#aRootIsComparedByWholeNamesAndTheParentOfARootIsNotUnderIt` |
