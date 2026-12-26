@@ -14,16 +14,21 @@ import com.morpheus.application.query.ConstraintEvaluationQueryService;
 import com.morpheus.application.query.PublishedSnapshotWorld;
 import com.morpheus.application.query.dsl.QueryExecutionService;
 import com.morpheus.application.store.PortfolioStore;
+import com.morpheus.domain.diagnostic.DiagnosticSeverity;
 import com.morpheus.domain.portfolio.PortfolioId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
+import com.morpheus.domain.traceability.TraceabilityEntityKind;
+import com.morpheus.domain.traceability.TraceabilityRelationType;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
+import static com.morpheus.application.query.PublishedSnapshotWorld.ref;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
@@ -87,12 +92,9 @@ class QualityThresholdFactTest {
         assertEquals(OptionalDouble.of(0), fact.observedValue());
     }
 
-    /**
-     * FINDINGS counts every finding whatever its severity, so a requirement without a scenario counts there. The
-     * metrics that name a population are not moved by it, and nothing is counted while no scenario is observed.
-     */
+    /** An informational finding is in the quality report and in no policy metric: it blocks nobody. */
     @Test
-    void aRequirementWithoutAScenarioCountsAmongTheFindingsAndInNoOtherMetric() {
+    void aRequirementWithoutAScenarioIsReportedAndCountsInNoMetric() {
         var specification = world.specification("auth");
         var covered = world.requirement(specification.id(), "R1", "shall login").entityVersion().content();
         world.requirement(specification.id(), "R2", "shall logout");
@@ -102,10 +104,28 @@ class QualityThresholdFactTest {
 
         world.scenario(Optional.of(covered.id()));
 
-        assertEquals(2, findingsBefore, "without an observed scenario only the two orphans are findings");
-        assertEquals(findingsBefore + 1, observed(PolicyRule.QualityMetric.FINDINGS));
+        assertEquals(2, findingsBefore, "each orphan requirement is a WARNING, and a WARNING counts");
+        assertEquals(3, quality(world).assessActive(world.projectId()).orElseThrow().metrics().totalFindings(),
+                "the report itself still counts the requirement without a scenario");
+        assertEquals(findingsBefore, observed(PolicyRule.QualityMetric.FINDINGS));
         assertEquals(orphansBefore, observed(PolicyRule.QualityMetric.ORPHAN_REQUIREMENTS));
         assertEquals(coverageBefore, observed(PolicyRule.QualityMetric.REQUIREMENT_COVERAGE_PERCENT));
+    }
+
+    @Test
+    void aSnapshotWhoseOnlyFindingIsInformationalPassesTheNoFindingsRule() {
+        var requirement = world.requirement(world.specification("auth").id(), "R1", "shall login");
+        world.link(ref(TraceabilityEntityKind.CHANGE, world.change("change").id().value()),
+                TraceabilityRelationType.AFFECTS,
+                ref(TraceabilityEntityKind.REQUIREMENT, requirement.entityVersion().content().id().value()));
+        var metrics = quality(world).assessActive(world.projectId()).orElseThrow().metrics();
+
+        PolicyEvaluation.Fact fact = resolve(
+                PolicyRule.QualityMetric.FINDINGS, PolicyRule.Comparison.LTE, 0);
+
+        assertEquals(Map.of(DiagnosticSeverity.INFO, 1), metrics.findingsBySeverity(),
+                "the change is only partially observable, and nothing else is found");
+        assertEquals(PolicyEvaluation.FactState.PASS, fact.state());
     }
 
     private double observed(PolicyRule.QualityMetric metric) {
@@ -143,19 +163,26 @@ class QualityThresholdFactTest {
         var content = world.contentStore();
         var requirements = world.requirementStore();
         var links = world.traceabilityStore();
-        QualityReportService quality = new QualityReportService(
+        return new DefaultPolicyFactResolver(
+                new ConstraintEvaluationQueryService(snapshots, content),
+                new ChangeTransitionEvaluationService(snapshots, content, requirements, links),
+                quality(world),
+                new QueryExecutionService(snapshots, requirements, content, unusedPortfolios()),
+                new CompositionQueryService(snapshots, new NoComposition()));
+    }
+
+    private static QualityReportService quality(PublishedSnapshotWorld world) {
+        var snapshots = world.snapshots();
+        var content = world.contentStore();
+        var requirements = world.requirementStore();
+        var links = world.traceabilityStore();
+        return new QualityReportService(
                 snapshots,
                 new RequirementQualityService(snapshots, requirements, links),
                 new TaskQualityService(snapshots, content, requirements, links),
                 new AcceptanceQualityService(snapshots, content),
                 new ChangeCompletenessService(snapshots, content, requirements, links),
                 new DecisionReferenceQualityService(snapshots, content, requirements, links, world.referenceStore()));
-        return new DefaultPolicyFactResolver(
-                new ConstraintEvaluationQueryService(snapshots, content),
-                new ChangeTransitionEvaluationService(snapshots, content, requirements, links),
-                quality,
-                new QueryExecutionService(snapshots, requirements, content, unusedPortfolios()),
-                new CompositionQueryService(snapshots, new NoComposition()));
     }
 
     private static PortfolioStore unusedPortfolios() {
