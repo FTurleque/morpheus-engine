@@ -295,6 +295,25 @@ Même machine et même tas que ci-dessus, le gate lancé seul, « avant » (`fec
 Le tri ne porte que le rang et les clés d'ordre ; un terme trouvé dans le titre dispense de normaliser l'énoncé et les
 scénarios.
 
+##### Rapport qualité : la couverture par les scénarios (26 décembre 2026)
+
+Le rapport compare aussi les exigences aux scénarios et émet un constat par exigence sans scénario. Il ne lit rien de
+plus (`QualityReportReadCostTest`). La fixture, le protocole et les bornes ne changent pas.
+
+Windows 10, 16 processeurs logiques, JDK 21.0.12, tas de 768 MiB, le gate lancé seul, trois exécutions chacun, les deux
+dernières en alternance ; « avant » est `7e847eee`. D'autres builds chargeaient la machine, surtout pendant ces deux
+dernières :
+
+| Métrique | Avant | Après | Borne |
+|---|---|---|---|
+| `quality_report_first_ms` | 499 ; 987 ; 1339 | 938 ; 1126 ; 867 | |
+| `quality_report_p95_ms` | 423 ; 1102 ; 951 | 571 ; 885 ; 829 | 1,000 ms |
+| `policy_pack_evaluation_p95_ms` | 475 ; 583 ; 681 | 539 ; 1020 ; 1233 | 2,000 ms |
+| `orchestration_state_p95_ms` | 349 ; 903 ; 844 | 760 ; 599 ; 870 | 2,000 ms |
+
+La dispersion de la machine dépasse l'écart entre les deux versions : l'état d'orchestration, qui ne lit pas ce rapport,
+varie du simple au double. Le seul dépassement (1,102 ms) est celui de la version « avant ».
+
 ## 5. Budgets de comportement non temporels
 
 Ces contraintes sont également bloquantes :

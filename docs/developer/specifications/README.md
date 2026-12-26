@@ -80,6 +80,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `traceability-link-read-cost` | [coût de la lecture des liens de traçabilité](traceability-link-read-cost.md) | [spec](../../../openspec/specs/traceability-link-read-cost/spec.md) |
 | `snapshot-content-read-cost` | [coût de la lecture du contenu d'un snapshot](snapshot-content-read-cost.md) | [spec](../../../openspec/specs/snapshot-content-read-cost/spec.md) |
 | `quality-report-traceability-cost` | [coût de la lecture de traçabilité d'un rapport qualité](quality-report-traceability-cost.md) | [spec](../../../openspec/specs/quality-report-traceability-cost/spec.md) |
+| `requirement-scenario-coverage` | [couverture des exigences par les scénarios](requirement-scenario-coverage.md) | changement actif `report-requirements-without-a-scenario` |
 | `external-reference-and-conflict-read-cost` | [coût de la lecture des références externes et de l'état de composition](external-reference-and-conflict-read-cost.md) | [spec](../../../openspec/specs/external-reference-and-conflict-read-cost/spec.md) |
 | `portfolio-reference-reads` | [lecture des références d'un portfolio](portfolio-reference-reads.md) | [spec](../../../openspec/specs/portfolio-reference-reads/spec.md) |
 | `interrupted-publication-recovery` | [reprise des publications interrompues](interrupted-publication-recovery.md) | [spec](../../../openspec/specs/interrupted-publication-recovery/spec.md) |

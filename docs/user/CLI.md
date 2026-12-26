@@ -305,6 +305,13 @@ exigence, ou aucune tâche, le ratio correspondant n'est pas une mesure : la sor
 `requirementCoverageStatus` / `taskCoverageStatus`, qui valent `MEASURED` ou `UNDEFINED_EMPTY_POPULATION`. Une garde de
 CI écrite sur un ratio doit lire son statut d'abord.
 
+`scenarioCoverage` est la part des exigences qu'au moins un scénario référence. Chaque exigence sans scénario est un
+constat d'information `REQUIREMENT_WITHOUT_SCENARIO`, que le JSON nomme par son titre. À la place du nombre, la sortie
+texte imprime `UNDEFINED_EMPTY_POPULATION` quand le snapshot n'a aucune exigence, et `NO_SCENARIO_OBSERVED` quand il n'a
+aucun scénario : la source n'en contient pas, ou le provider ne les lit pas, et MORPHEUS ne sait pas lequel des deux.
+Aucun constat n'est alors émis, et le JSON porte `"scenarioCoverageRatio": null` avec ce statut dans
+`scenarioCoverageStatus`. Un scénario n'est jamais compté comme critère d'acceptation : `acceptance` n'en dépend pas.
+
 ## 14. MINOS — références de code
 
 ```bash

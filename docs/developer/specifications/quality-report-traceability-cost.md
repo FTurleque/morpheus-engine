@@ -41,8 +41,9 @@ liens, et ce que le rapport établit pour chaque sujet est ce que les liens du s
   vers une référence externe, filtrés en mémoire par les racines connues (projet, spécification, scénario, changement,
   contrainte, décision, tâche, exigence courante) : un lien dont la source n'est pas une racine n'est pas compté.
 - **Le contenu et les exigences courantes** `[EXISTANT VÉRIFIÉ]` : le rapport les lit une fois chacun
-  (`DecisionReferenceQualityService.read`, `PublishedSnapshotReadings`) et les remet à ses cinq analyses. Une analyse
-  appelée seule fait ses propres lectures et rend le même résultat (`QualityReportReadCostTest`, `morpheus-application`).
+  (`DecisionReferenceQualityService.read`, `PublishedSnapshotReadings`) et les remet à ses six analyses. La couverture par
+  les scénarios n'existe que dans le rapport ; chacune des cinq autres, appelée seule, fait ses propres lectures et rend
+  le même résultat (`QualityReportReadCostTest`, `morpheus-application`).
   Les éléments de chaque changement sont indexés en un passage (`ChangeOwnedContent`).
 - **Un changement seul** `[EXISTANT VÉRIFIÉ]` : `ChangeCompletenessService.assessChange`, que l'état d'orchestration
   appelle pour un seul changement (`AUD-PRF-21`), garde la lecture `outgoing` de ce changement ; seul le rapport complet
@@ -105,7 +106,7 @@ flowchart LR
     POL["Gouvernance : DefaultPolicyFactResolver"]
     subgraph application["Application : cas d'usage et ports"]
         QR["QualityReportService"]
-        AN["Requirement, Task, Acceptance,<br/>DecisionReference QualityService<br/>et ChangeCompletenessService"]
+        AN["Requirement, Scenario, Task, Acceptance,<br/>DecisionReference QualityService<br/>et ChangeCompletenessService"]
         PT{{"port TraceabilityStore"}}
         PR{{"port VersionedRequirementStore"}}
         PC{{"port SnapshotBusinessContentStore"}}
@@ -141,7 +142,7 @@ sequenceDiagram
     participant Q as QualityReportService
     participant S as SpecificationKnowledgeStore
     participant D as DecisionReferenceQualityService
-    participant N as Quatre autres analyses
+    participant N as Cinq autres analyses
     participant T as TraceabilityStore
     A->>Q: assessSnapshot(snapshot)
     Q->>S: findSnapshot
@@ -161,7 +162,8 @@ sequenceDiagram
 ```
 
 `assessActive` part du snapshot `ACTIVE` et rend une réponse vide s'il n'y en a pas. Le contenu et les exigences sont lus une
-fois puis remis aux cinq analyses ; les critères d'acceptation ne lisent pas la traçabilité.
+fois puis remis aux six analyses ; ni les critères d'acceptation ni la couverture par les scénarios
+([page](requirement-scenario-coverage.md)) ne lisent la traçabilité.
 
 ## Écarts et questions ouvertes
 

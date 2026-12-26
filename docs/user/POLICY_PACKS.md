@@ -241,6 +241,10 @@ new|No unresolved query rows|QUERY_ASSERTION|WARNING|<encodedQueryDefinition>|EQ
 
 `QUERY_ASSERTION` utilise une `QueryDefinition` M24 encodée de façon déterministe. Ce champ n’accepte pas de SQL.
 
+`FINDINGS` compte tous les constats du rapport qualité, quelle que soit leur gravité, y compris les constats d'information
+comme `REQUIREMENT_WITHOUT_SCENARIO`. La règle « No findings » bloque donc un projet dont le seul constat est une exigence
+sans scénario. Pour ne juger que les exigences sans lien, prenez la métrique `ORPHAN_REQUIREMENTS`.
+
 ## Scopes
 
 Une policy activation cible exactement :

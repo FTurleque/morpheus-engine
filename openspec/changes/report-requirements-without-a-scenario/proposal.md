@@ -50,13 +50,14 @@ Utilisateur de la CLI ; client HTTP ; packs de règles qui lisent le rapport (`P
 | Un scénario référence son exigence | existant vérifié | colonne `requirement_id` de `snapshot_scenarios` |
 | Un scénario n'est jamais un critère d'acceptation | exigence | README, « Ce que MORPHEUS ne confond jamais » ; `OpenSpecSpecificationContentReader#report` |
 | Le rapport de ce dépôt ne porte aucun constat | existant vérifié | `quality`, jar 1.2.4, 25/12/2026 |
-| Les codes de constat figurent dans OpenAPI | existant vérifié | `docs/developer/reference/openapi/` contient `ORPHAN_REQUIREMENT` |
+| OpenAPI n'énumère pas les codes de constat | existant vérifié | `getDiagnostics` répond par l'enveloppe `Success`, sans schéma ; seule la métrique de règle `ORPHAN_REQUIREMENTS` y figure |
 | Le constat n'est pas bloquant | décision | invariant « UNKNOWN n'est jamais converti en BLOCKED » |
 
 ## Impact
 
 - `morpheus-application` (paquet `quality`), `morpheus-cli` (`MorpheusQualityCli`), `morpheus-api`, OpenAPI.
-- Un pack de règles existant peut voir un constat de plus : à vérifier dans `docs/developer/POLICY_PLATFORM.md`.
+- La métrique de règle `FINDINGS` compte tout constat : une règle existante sur elle peut changer de verdict (`design.md`, D2).
+  Les autres métriques de règle ne bougent pas.
 - ADR : non concerné (une valeur d'énumération ajoutée à un contrat de lecture).
 
 ## Questions ouvertes

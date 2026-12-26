@@ -21,10 +21,11 @@
 
 ## Composants et frontières
 
-`morpheus-application`, paquet `quality` : un service de couverture par les scénarios, composé par `QualityReportService` ;
-une valeur de plus dans `QualityFindingCode` ; un champ de plus dans `QualityReportMetrics`. Les trois assembleurs du
-rapport (`MorpheusQualityCli`, `MorpheusDiagnosticsApiService`, `PolicyRuntimeServices`) passent le nouveau service.
-Frontière : `LayerDependencyTest`.
+`morpheus-application`, paquet `quality` : `ScenarioQualityService`, composé par `QualityReportService`, et son résultat
+`RequirementScenarioCoverage` ; une valeur de plus dans `QualityFindingCode` et dans `CoverageRatioStatus` ; deux
+décomptes de plus dans `QualityReportMetrics`, qui en déduit le statut et le ratio. Les surfaces appellent
+`QualityReportService.fromStores`, l'assembleur unique : aucune ne connaît le nouveau service.
+Frontières : `LayerDependencyTest`, `QualityAndAnalysisHaveOneAssemblerArchitectureTest`.
 
 ## Modèle de domaine et invariants
 
@@ -40,8 +41,10 @@ Sans objet.
 
 ## Contrats d'interface
 
-`quality` : un champ `scenarioCoverage` dans la ligne texte et dans le JSON [PROPOSITION de nom]. Route de diagnostics :
-même champ, même code de constat, énumération d'OpenAPI complétée. Manifeste : inchangé.
+`quality` : `scenarioCoverage` en fin de ligne texte, suivi du ratio ou du statut. JSON de `quality --json`, de la route de
+diagnostics et de `get_quality_report` : `totalScenarios`, `requirementsWithScenario`, `scenarioCoverageRatio` (`null`
+sans mesure) et `scenarioCoverageStatus`. OpenAPI ne donne ni schéma ni énumération des codes pour `getDiagnostics` : son
+opération reçoit une description, la version du contrat ne change pas (évolution additive, ADR-0066). Manifeste : inchangé.
 
 ## Persistance et intégrité
 
@@ -65,13 +68,17 @@ Sans objet.
 
 ## Performance et stratégie de mesure
 
-Une lecture des scénarios du snapshot de plus, une fois (`quality-report-traceability-cost`). Stratégie :
-`QualityReportReadCostTest` étendu compte cette lecture ; budget M19 du rapport rejoué, sans seuil modifié.
+Aucune lecture de plus : les scénarios sont dans le contenu que le rapport lit déjà une fois. Stratégie :
+`QualityReportReadCostTest` étendu compte les lectures avec des scénarios ; budget M19 du rapport rejoué, sans seuil modifié.
 
 ## Compatibilité, migration et retour arrière
 
-Un lecteur strict de l'énumération des codes voit une valeur nouvelle : à signaler dans les notes de version. Retour
-arrière sans perte.
+À reprendre dans les notes de la version qui livre ce changement (la 1.2.4 est publiée, aucune note suivante n'est ouverte) :
+
+- un lecteur strict des codes de constat ou des membres de `metrics` voit des valeurs nouvelles ;
+- une règle `QUALITY_THRESHOLD` sur `FINDINGS` compte les nouveaux constats et peut passer de `PASS` à `BLOCK`.
+
+Retour arrière sans perte.
 
 ## Diagrammes
 
@@ -105,7 +112,8 @@ flowchart TB
         report["QualityReportService"]
         req["RequirementQualityService"]
         acc["AcceptanceQualityService"]
-        scen["Service de couverture par les scénarios (cible)"]
+        scen["ScenarioQualityService (cible)"]
+        read["PublishedSnapshotReadings"]
     end
     content{{"port du contenu publié"}}
     cli --> report
@@ -113,9 +121,10 @@ flowchart TB
     policy --> report
     report --> req
     report --> acc
+    report --> read
     report -.->|"cible"| scen
-    scen -.-> content
-    acc --> content
+    scen -.-> read
+    read --> content
 ```
 
 Aucune flèche ne relie le nouveau service à `AcceptanceQualityService` : les deux mesures ne se lisent pas l'une l'autre.
@@ -126,11 +135,11 @@ Type : flowchart (activité, adaptation UML) · Portée : cible · Exigences : l
 
 ```mermaid
 flowchart TD
-    d(["Snapshot publié"]) --> lus{"Catégorie des scénarios lue ?"}
-    lus -->|"non"| nd["Statut : mesure non disponible, aucun constat"]
-    lus -->|"oui"| pop{"Au moins une exigence courante ?"}
-    pop -->|"non"| vide["Statut : population vide"]
-    pop -->|"oui"| each["Pour chaque exigence : un scénario la référence ?"]
+    d(["Snapshot publié"]) --> pop{"Au moins une exigence courante ?"}
+    pop -->|"non"| vide(["Statut : population vide, aucun constat"])
+    pop -->|"oui"| lus{"Au moins un scénario ?"}
+    lus -->|"non"| nd(["Statut : aucun scénario observé, aucun constat"])
+    lus -->|"oui"| each{"Pour chaque exigence : un scénario la référence ?"}
     each -->|"non"| f["Constat REQUIREMENT_WITHOUT_SCENARIO"]
     each -->|"oui"| ok["Comptée couverte"]
     f --> m(["Ratio mesuré"])
@@ -142,17 +151,22 @@ flowchart TD
 ### D1 : un service distinct dans le paquet `quality`
 - **Nature** : [DÉCISION]
 - **Exigences servies** : Une exigence courante sans scénario est un constat du rapport qualité
-- **Choix** : service propre, composé comme ses voisins.
-- **Alternatives écartées** : l'ajouter à `AcceptanceQualityService` (mêlerait deux notions que l'exigence 3 sépare).
-- **Compromis** : un sixième collaborateur du rapport, à passer par trois assembleurs.
+- **Choix** : service propre, sans port ni état, que `QualityReportService` tient lui-même et à qui il remet les lectures
+  déjà faites du snapshot.
+- **Alternatives écartées** : l'ajouter à `AcceptanceQualityService` (mêlerait deux notions que l'exigence 3 sépare) ; un
+  sixième paramètre du constructeur (rien à injecter : le service ne lit aucun store).
+- **Compromis** : contrairement à ses voisins, il ne s'évalue pas seul sur un snapshot ; aucun appelant ne le demande.
 - **ADR** : non concerné.
 
 ### D2 : constat informatif
 - **Nature** : [DÉCISION]
 - **Exigences servies** : Une exigence courante sans scénario est un constat du rapport qualité
-- **Choix** : constat d'information, comme `ORPHAN_REQUIREMENT`, hors de toute décision de transition.
-- **Alternatives écartées** : constat bloquant (une absence d'information deviendrait un verdict).
-- **Compromis** : un projet peut l'ignorer.
+- **Choix** : constat de gravité `INFO`, hors de toute décision de transition.
+- **Alternatives écartées** : constat bloquant (une absence d'information deviendrait un verdict) ; gravité `WARNING`, celle
+  d'`ORPHAN_REQUIREMENT` (le constat informe) ; l'exclure de la métrique de règle `FINDINGS` (elle compte `totalFindings`,
+  et une exception par code la rendrait fausse).
+- **Compromis** : un projet peut l'ignorer, sauf s'il a écrit une règle sur `FINDINGS`, qui compte toute gravité ; la page
+  des packs de règles le dit.
 - **ADR** : non concerné.
 
 ### D3 : « non lue » se distingue de « zéro »
@@ -179,20 +193,27 @@ flowchart TD
 
 | Constat | Source A | Source B | Traitement proposé |
 |---|---|---|---|
-| Le rapport qualité est assemblé à trois endroits | `MorpheusQualityCli`, `MorpheusDiagnosticsApiService` | `PolicyRuntimeServices` | traité par `serve-the-quality-report-and-change-analysis-to-mcp-clients` ; ici, les trois sont mis à jour |
+| Le statut se décide sur le snapshot entier ; un snapshot composé peut mêler un provider qui lit les scénarios et un qui ne les lit pas | `QualityReportMetrics` | composition multi-provider | les exigences du second reçoivent le constat ; limite écrite dans la page durable |
+| La description MCP de `get_quality_report` ne nomme pas cette couverture | `MorpheusQualityMcpTools` | réponse de l'outil | aucun ici : `serve-a-declared-mcp-tool-profile` modifie ces définitions au même moment |
 
 ## Stratégie de vérification
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Une exigence courante sans scénario … | les trois | tests du service ; `MorpheusCliTest` ; test d'API des diagnostics | à écrire |
-| La couverture … mesurée ou dite non mesurée | les trois | tests du service | à écrire |
-| Un scénario n'est jamais compté … | Scénarios présents, aucun critère | test de `QualityReportService` | à écrire |
-| coût | — | `QualityReportReadCostTest` étendu | existant, à compléter |
+| Une exigence courante sans scénario est un constat du rapport qualité | Une exigence sans scénario parmi trois | `ScenarioQualityServiceTest#theOneRequirementOfThreeWithoutAScenarioIsTheOneFindingAndItIsNamed` ; `MorpheusCliTest#theOneRequirementOfThreeWithoutAScenarioIsNamedAndTheShareOfTheOthersIsPrinted` ; `MorpheusApiProjectSyncIntegrationTest#theDiagnosticsNameTheRequirementWithoutAScenarioAndTheShareThatHasOne` ; `QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest#theRequirementWithoutAScenarioIsTheSameFindingInBoth` | vert |
+| idem | Toutes les exigences ont un scénario | `ScenarioQualityServiceTest#aSnapshotWhoseRequirementsAllHaveAScenarioHasNoFindingAndAFullCoverage` | vert |
+| idem | Scénario d'un autre snapshot | `ScenarioQualityServiceTest#aScenarioOfARetiredSnapshotDoesNotCoverTheRequirementInTheActiveOne` | vert |
+| La couverture par les scénarios est mesurée ou dite non mesurée | Mesure sur un snapshot OpenSpec | `ScenarioQualityServiceTest#threeRequirementsOfFourWithAScenarioAreThreeQuarters` | vert |
+| idem | Aucune exigence | `ScenarioQualityServiceTest#withoutARequirementThePopulationIsEmptyAndNoRatioIsGiven` ; `MorpheusCliTest#aProjectWithoutRequirementsOrTasksHasNoCoverageMeasurement` | vert |
+| idem | Aucun scénario observé | `ScenarioQualityServiceTest#withoutAnObservedScenarioTheCoverageIsNotMeasuredAndNoRequirementIsBlamed` ; `MorpheusCliTest#aProjectWhoseSourceHasNoScenarioPrintsAStatusAndNoShare` ; `QualityAndChangeAnalysisMcpToolsTest#withoutAnObservedScenarioTheReportGivesNoCoverageAndBlamesNoRequirement` | vert |
+| Un scénario n'est jamais compté comme critère d'acceptation | Scénarios présents, aucun critère | `ScenarioQualityServiceTest#scenariosLeaveTheAcceptanceCoverageWithoutCriteria`, `#aCriterionKeepsItsOwnFindingWhetherItsRequirementHasAScenarioOrNot` | vert |
+| coût | — | `QualityReportReadCostTest#theScenarioCoverageOfManyRequirementsAddsNoRead` | vert |
+| effet sur les règles de politique | — | `QualityThresholdFactTest#aRequirementWithoutAScenarioCountsAmongTheFindingsAndInNoOtherMetric` | vert |
 
 ## Documentation durable et diagrammes à mettre à jour
 
-Page durable `requirement-scenario-coverage.md` ; `docs/user/CLI.md` ; OpenAPI ; notes de version.
+Page durable `requirement-scenario-coverage.md` ; `quality-report-traceability-cost.md` (six analyses) ; `docs/user/CLI.md` ;
+`docs/user/POLICY_PACKS.md` et `docs/developer/POLICY_PLATFORM.md` (métrique `FINDINGS`) ; OpenAPI ; budgets M19 (mesure).
 
 ## Questions ouvertes
 
