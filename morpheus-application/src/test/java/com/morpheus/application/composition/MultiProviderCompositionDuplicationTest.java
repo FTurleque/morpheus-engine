@@ -136,7 +136,7 @@ class MultiProviderCompositionDuplicationTest {
                 requirement.id(), requirement.specificationId(), Optional.of("spec-1"),
                 requirement.title(), requirement.statement(), requirement.provenance());
         ChangeProposal change = base.changes().getFirst();
-        ChangeProposal changeSharingIt = new ChangeProposal(
+        ChangeProposal changeSharingIt = ChangeProposal.notArchived(
                 change.id(), change.projectId(), Optional.of("spec-1"), change.title(), change.intent(),
                 change.scope(), change.outOfScope(), change.risks(), change.provenance());
         var content = new NormalizedProjectContent(
@@ -256,7 +256,7 @@ class MultiProviderCompositionDuplicationTest {
         Scenario scenario = new Scenario(
                 ScenarioId.generate(), Optional.of(requirementId), scenarioTitle, List.of(), "act", "outcome",
                 provenance(provider, evidence, "SC-1"));
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(), project, Optional.of("C-1"), "Change", "Intent", List.of(), List.of(), List.of(),
                 provenance(provider, evidence, "C-1"));
         ChangeId changeId = change.id();

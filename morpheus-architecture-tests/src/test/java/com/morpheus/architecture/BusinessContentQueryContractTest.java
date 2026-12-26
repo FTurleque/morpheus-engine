@@ -111,7 +111,7 @@ class BusinessContentQueryContractTest {
         BusinessContentQueryService query = new BusinessContentQueryService(core, content);
 
         SnapshotPage<ChangeProposal> changes = query
-                .listActiveChanges(fixture.projectId(), new PageRequest(1, 2))
+                .listActiveChanges(fixture.projectId(), false, new PageRequest(1, 2))
                 .orElseThrow();
         assertEquals(fixture.content().changes().subList(1, 3), changes.items());
         assertEquals(3, changes.totalMatches());
@@ -242,7 +242,7 @@ class BusinessContentQueryContractTest {
             BusinessContentQueryService query = new BusinessContentQueryService(snapshots, content);
             assertEquals(
                     fixture.content().changes().subList(0, 2),
-                    query.listActiveChanges(fixture.projectId(), new PageRequest(0, 2)).orElseThrow().items());
+                    query.listActiveChanges(fixture.projectId(), false, new PageRequest(0, 2)).orElseThrow().items());
             assertEquals(
                     fixture.content().specifications().get(0),
                     query.activeSpecification(fixture.projectId(), fixture.specificationId())
@@ -419,7 +419,7 @@ class BusinessContentQueryContractTest {
             Provenance provenance,
             String key,
             String title) {
-        return new ChangeProposal(
+        return ChangeProposal.notArchived(
                 ChangeId.generate(),
                 projectId,
                 Optional.of(key),

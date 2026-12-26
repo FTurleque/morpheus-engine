@@ -211,7 +211,7 @@ class ChangeOrchestrationStateServiceTest {
         private final List<Constraint> constraints = new ArrayList<>();
 
         @Override public Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId id) {
-            ChangeProposal change = new ChangeProposal(changeId, projectId, Optional.of("change"), "Change", "Intent",
+            ChangeProposal change = ChangeProposal.notArchived(changeId, projectId, Optional.of("change"), "Change", "Intent",
                     List.of(), List.of(), List.of(), provenance());
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(), List.of(), List.of(),
                     List.of(change), constraints, List.of(), List.of(), List.of(),

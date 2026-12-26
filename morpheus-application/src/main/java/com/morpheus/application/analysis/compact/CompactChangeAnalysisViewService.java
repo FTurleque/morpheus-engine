@@ -151,6 +151,8 @@ public final class CompactChangeAnalysisViewService {
                 change.scope(),
                 change.outOfScope(),
                 change.risks(),
+                change.filing().archived(),
+                change.filing().archivedOn().map(Object::toString),
                 provenance(change.provenance()));
     }
 

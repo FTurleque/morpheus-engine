@@ -533,7 +533,7 @@ class TaskAcceptanceQualityContractTest {
                 ProjectSpecificationId projectId,
                 String title,
                 Provenance provenance) {
-            return new ChangeProposal(
+            return ChangeProposal.notArchived(
                     ChangeId.generate(),
                     projectId,
                     Optional.empty(),

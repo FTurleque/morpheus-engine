@@ -13,6 +13,8 @@ import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.domain.change.ChangeId;
+import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -22,6 +24,7 @@ import com.morpheus.domain.version.SpecificationVersion;
 import com.morpheus.domain.version.SpecificationVersionId;
 import com.morpheus.store.sqlite.adapter.SqliteCompositionStateStore;
 import com.morpheus.store.sqlite.adapter.SqlitePolicyPackStore;
+import com.morpheus.store.sqlite.adapter.SqliteSnapshotBusinessContentStore;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import com.morpheus.store.sqlite.adapter.SqliteSyncStateStore;
 import com.morpheus.store.sqlite.adapter.SqliteVersionedRequirementStore;
@@ -191,6 +194,7 @@ class ReleasedSchemaUpgradeTest {
     private void readBackThroughTheStores(Path database, Fixture fixture) {
         readBackProjectAndSnapshots(database, fixture);
         readBackSpecificationVersions(database, fixture);
+        readBackChanges(database, fixture);
         readBackSyncState(database, fixture);
         readBackComposition(database, fixture);
         if (fixture.hasPolicies()) {
@@ -226,6 +230,16 @@ class ReleasedSchemaUpgradeTest {
                             fixture.activeSnapshot, fixture.versionB)),
                     versions.findSnapshotVersion(fixture.activeSnapshot),
                     "SqliteVersionedRequirementStore.findSnapshotVersion lost the binding");
+        }
+    }
+
+    private void readBackChanges(Path database, Fixture fixture) {
+        try (var content = new SqliteSnapshotBusinessContentStore(database)) {
+            var active = content.findSnapshotContent(fixture.activeSnapshot).orElseThrow();
+            assertEquals(List.of(fixture.change), active.changes().stream().map(ChangeProposal::id).toList(),
+                    "SqliteSnapshotBusinessContentStore.findSnapshotContent lost the change");
+            assertEquals(ChangeSourceFiling.notArchived(), active.changes().getFirst().filing(),
+                    "a change published before its source filing was recorded must read back as not archived");
         }
     }
 
@@ -431,6 +445,7 @@ class ReleasedSchemaUpgradeTest {
         final PolicyIds.PackId pack = PolicyIds.PackId.generate();
         final PolicyIds.VersionId packVersionId = PolicyIds.VersionId.generate();
         final DomainIdentity auditId = DomainIdentity.generate();
+        final ChangeId change = ChangeId.generate();
         private final PolicyPack.Version packVersion;
 
         Fixture(int level) {
@@ -467,6 +482,7 @@ class ReleasedSchemaUpgradeTest {
         void writeRows(Connection connection) throws SQLException {
             writeProjectAndSnapshots(connection);
             writeSpecificationVersions(connection);
+            writeChange(connection);
             writeSyncState(connection);
             writeComposition(connection);
             if (hasPolicies()) {
@@ -540,6 +556,36 @@ class ReleasedSchemaUpgradeTest {
                     insert.setString(1, project.toString());
                     insert.executeUpdate();
                 }
+            }
+        }
+
+        private void writeChange(Connection connection) throws SQLException {
+            String evidence = DomainIdentity.generate().toString();
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO snapshot_business_content(snapshot_id, specification_version_id) VALUES (?, ?)")) {
+                insert.setString(1, activeSnapshot.toString());
+                insert.setString(2, versionB.toString());
+                insert.executeUpdate();
+            }
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO snapshot_evidence(snapshot_id, evidence_id, source_scheme, source_value) "
+                            + "VALUES (?, ?, 'file', 'changes/add-login/proposal.md')")) {
+                insert.setString(1, activeSnapshot.toString());
+                insert.setString(2, evidence);
+                insert.executeUpdate();
+            }
+            try (PreparedStatement insert = connection.prepareStatement("""
+                    INSERT INTO snapshot_changes(
+                        snapshot_id, change_id, project_id, change_key, title, intent,
+                        provider_id, source_scheme, source_value, evidence_id
+                    ) VALUES (?, ?, ?, 'add-login', 'Add login', 'Let a user sign in.',
+                        'openspec', 'file', 'changes/add-login/proposal.md', ?)
+                    """)) {
+                insert.setString(1, activeSnapshot.toString());
+                insert.setString(2, change.toString());
+                insert.setString(3, project.toString());
+                insert.setString(4, evidence);
+                insert.executeUpdate();
             }
         }
 

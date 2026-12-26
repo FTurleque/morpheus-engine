@@ -18,6 +18,7 @@ import com.morpheus.domain.task.ImplementationTask;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
@@ -130,8 +131,9 @@ final class SqliteSnapshotBusinessContentWriter {
         try (PreparedStatement statement = connection.prepareStatement("""
                 INSERT INTO snapshot_changes(
                     snapshot_id, change_id, project_id, change_key, title, intent,
-                    provider_id, provider_version, source_scheme, source_value, external_id, source_revision, evidence_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    provider_id, provider_version, source_scheme, source_value, external_id, source_revision, evidence_id,
+                    archived_in_source, archived_on
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """)) {
             for (ChangeProposal change : content.changes()) {
                 statement.setString(1, content.snapshotId().toString());
@@ -141,6 +143,8 @@ final class SqliteSnapshotBusinessContentWriter {
                 statement.setString(5, change.title());
                 statement.setString(6, change.intent());
                 bindProvenance(statement, 7, change.provenance());
+                statement.setInt(14, change.filing().archived() ? 1 : 0);
+                statement.setString(15, change.filing().archivedOn().map(LocalDate::toString).orElse(null));
                 statement.addBatch();
             }
             statement.executeBatch();

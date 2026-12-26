@@ -239,7 +239,7 @@ class JarvisOrchestrationContractTest {
                 "M16 orchestration",
                 "JARVIS consumes explicit MORPHEUS constraint policy decisions",
                 provenance);
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(),
                 projectId,
                 Optional.of("m16-orchestration"),

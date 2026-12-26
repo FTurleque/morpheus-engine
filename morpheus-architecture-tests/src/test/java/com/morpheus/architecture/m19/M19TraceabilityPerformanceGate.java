@@ -282,7 +282,7 @@ class M19TraceabilityPerformanceGate {
             traceability.putLinks(snapshotId, links);
             snapshots.activateSnapshot(snapshotId, Optional.empty());
 
-            ChangeProposal change = new ChangeProposal(
+            ChangeProposal change = ChangeProposal.notArchived(
                     changeId, projectId, Optional.of("CHG-M19"), "Analyse a wide change", "M19 analysis gate",
                     List.of("requirements"), List.of(), List.of(), provenance);
             ProposedChangeSet proposal = new ProposedChangeSet(change, deltas, List.of(), List.of(), List.of());

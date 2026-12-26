@@ -83,6 +83,7 @@ public record NormalizedProjectContent(
         }));
 
         Set<ChangeId> changeIds = new HashSet<>();
+        Set<ChangeId> archivedChangeIds = new HashSet<>();
         for (ChangeProposal change : changes) {
             if (!change.projectId().equals(project.id())) {
                 throw new IllegalArgumentException("change belongs to another project: " + change.id());
@@ -90,11 +91,17 @@ public record NormalizedProjectContent(
             if (!changeIds.add(change.id())) {
                 throw new IllegalArgumentException("duplicate change identity: " + change.id());
             }
+            if (change.filing().archived()) {
+                archivedChangeIds.add(change.id());
+            }
         }
 
         Set<RequirementDeltaId> requirementDeltaIds = new HashSet<>();
         for (RequirementDelta delta : requirementDeltas) {
             requireKnownChange(delta.changeId(), changeIds, "requirement delta", delta.id());
+            if (archivedChangeIds.contains(delta.changeId())) {
+                throw new IllegalArgumentException("requirement delta belongs to an archived change: " + delta.id());
+            }
             if (!requirementDeltaIds.add(delta.id())) {
                 throw new IllegalArgumentException("duplicate requirement delta identity: " + delta.id());
             }

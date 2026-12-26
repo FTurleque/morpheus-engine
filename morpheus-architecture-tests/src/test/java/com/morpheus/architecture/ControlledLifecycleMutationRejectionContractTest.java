@@ -57,7 +57,7 @@ class ControlledLifecycleMutationRejectionContractTest {
         Provenance provenance = new Provenance(
                 PROVIDER, Optional.of("1"), SourceLocator.file("m17/rejected.md"),
                 Optional.of("change:rejected"), Optional.empty(), evidence.id());
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 changeId, projectId, Optional.of("rejected"), "Rejected mutation",
                 "A DRAFT change must not jump directly to COMPLETED",
                 List.of(), List.of(), List.of(), provenance);

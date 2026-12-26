@@ -302,7 +302,7 @@ class DeterministicTraceabilityDerivationServiceTest {
                 "The retention job runs",
                 "The invoice remains available",
                 provenance(scenarioEvidence, "SCENARIO-RETENTION"));
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(),
                 projectId,
                 Optional.of("extend-retention"),

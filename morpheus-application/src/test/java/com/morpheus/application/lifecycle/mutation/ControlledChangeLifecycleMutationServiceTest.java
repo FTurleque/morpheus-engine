@@ -3,6 +3,7 @@ package com.morpheus.application.lifecycle.mutation;
 import com.morpheus.domain.change.lifecycle.ChangeLifecyclePolicy;
 import com.morpheus.application.orchestration.ChangeTransitionEvaluationService;
 import com.morpheus.application.query.PageRequest;
+import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotBusinessContent;
@@ -13,6 +14,7 @@ import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.change.lifecycle.ChangeAbandonmentReason;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycle;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleIdempotencyKey;
@@ -68,6 +70,7 @@ class ControlledChangeLifecycleMutationServiceTest {
     private final MutationStore store = new MutationStore();
     private final ChangeTransitionEvaluationService evaluation = new ChangeTransitionEvaluationService(
             snapshots, new Content(), new NoRequirements(), new NoLinks());
+    private ChangeSourceFiling filing = ChangeSourceFiling.notArchived();
     private ChangeWriteCapabilityResolver writeCapability =
             project -> ChangeWriteCapabilityObservation.allowed(WRITER, "Provider explicitly exposes WRITE_CHANGE");
 
@@ -130,6 +133,19 @@ class ControlledChangeLifecycleMutationServiceTest {
         assertEquals(ChangeLifecycleMutationResultState.CONFLICT, result.state());
         assertEquals("Idempotency key was already used for a different lifecycle mutation command", result.reason());
         assertEquals(1, store.attempts.size());
+    }
+
+    @Test
+    void aMutationOfAChangeTheSourceArchivedIsRefusedAsAnUnknownChangeAndPersistsNothing() {
+        filing = ChangeSourceFiling.archived(Optional.empty());
+
+        KnowledgeStoreException refused = assertThrows(KnowledgeStoreException.class, () -> service().apply(
+                command("archived", 0, ChangeLifecycleState.PROPOSED, Optional.empty(), true),
+                ChangeLifecycleMutationPolicy.strict()));
+
+        assertEquals("change lifecycle references a change absent from snapshot " + snapshotId + ": " + changeId,
+                refused.getMessage());
+        assertTrue(store.attempts.isEmpty());
     }
 
     @Test
@@ -400,7 +416,7 @@ class ControlledChangeLifecycleMutationServiceTest {
     private final class Content implements SnapshotBusinessContentStore {
         @Override public Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId id) {
             ChangeProposal change = new ChangeProposal(changeId, projectId, Optional.of("change"), "Change", "Intent",
-                    List.of(), List.of(), List.of(), provenance());
+                    List.of(), List.of(), List.of(), filing, provenance());
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(), List.of(), List.of(),
                     List.of(change), List.of(), List.of(), List.of(), List.of(),
                     List.of(new Evidence(EVIDENCE, SourceLocator.file("changes/c.md"), Optional.empty(),

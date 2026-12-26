@@ -55,7 +55,7 @@ class QualityReportReadCostTest {
 
         service.assessActive(world.projectId()).orElseThrow();
 
-        assertEquals(Map.of("findSnapshotContent", 1, "listCurrentRequirementVersions", 1), reads);
+        assertEquals(Map.of("findUnarchivedContent", 1, "listCurrentRequirementVersions", 1), reads);
     }
 
     @Test
@@ -72,7 +72,7 @@ class QualityReportReadCostTest {
         QualityReport report = service.assessActive(world.projectId()).orElseThrow();
 
         assertEquals(10, report.scenarios().findings().size());
-        assertEquals(Map.of("findSnapshotContent", 1, "listCurrentRequirementVersions", 1), reads);
+        assertEquals(Map.of("findUnarchivedContent", 1, "listCurrentRequirementVersions", 1), reads);
     }
 
     @Test

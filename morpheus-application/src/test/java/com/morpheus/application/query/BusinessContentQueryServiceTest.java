@@ -37,7 +37,7 @@ class BusinessContentQueryServiceTest {
 
         assertTrue(service.activeSpecification(unknown, new SpecificationId(world.next())).isEmpty());
         assertTrue(service.activeChange(unknown, change).isEmpty());
-        assertTrue(service.listActiveChanges(unknown, page).isEmpty());
+        assertTrue(service.listActiveChanges(unknown, false, page).isEmpty());
         assertTrue(service.activeConstraints(unknown, change, page).isEmpty());
         assertTrue(service.activeDesignDecisions(unknown, change, page).isEmpty());
         assertTrue(service.activeImplementationTasks(unknown, change, page).isEmpty());
@@ -93,11 +93,11 @@ class BusinessContentQueryServiceTest {
         ChangeProposal second = world.change("b");
         ChangeProposal third = world.change("c");
 
-        SnapshotPage<ChangeProposal> head = service.listActiveChanges(world.projectId(), new PageRequest(0, 2))
+        SnapshotPage<ChangeProposal> head = service.listActiveChanges(world.projectId(), false, new PageRequest(0, 2))
                 .orElseThrow();
-        SnapshotPage<ChangeProposal> tail = service.listActiveChanges(world.projectId(), new PageRequest(2, 2))
+        SnapshotPage<ChangeProposal> tail = service.listActiveChanges(world.projectId(), false, new PageRequest(2, 2))
                 .orElseThrow();
-        SnapshotPage<ChangeProposal> beyond = service.listActiveChanges(world.projectId(), new PageRequest(7, 2))
+        SnapshotPage<ChangeProposal> beyond = service.listActiveChanges(world.projectId(), false, new PageRequest(7, 2))
                 .orElseThrow();
 
         assertEquals(List.of(first, second), head.items());
@@ -161,7 +161,7 @@ class BusinessContentQueryServiceTest {
         world.withoutContent();
 
         KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
-                () -> service.listActiveChanges(world.projectId(), PageRequest.first(1)));
+                () -> service.listActiveChanges(world.projectId(), false, PageRequest.first(1)));
 
         assertEquals("published snapshot has no business-content projection: " + world.active().id(),
                 refusal.getMessage());

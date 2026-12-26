@@ -59,7 +59,7 @@ public final class SnapshotTransitionEvaluations {
 
     private SnapshotBusinessContent content() {
         if (content == null) {
-            content = contentStore.findSnapshotContent(snapshot.id())
+            content = contentStore.findUnarchivedContent(snapshot.id())
                     .orElseThrow(() -> new KnowledgeStoreException(
                             "published snapshot has no business-content projection: " + snapshot.id()));
         }

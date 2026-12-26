@@ -144,7 +144,7 @@ class QueryExecutionContractTest {
                 EvidenceId.generate(), SourceLocator.file("specs/changes.md"), Optional.empty(), Optional.of("sha256:test"));
         Provenance provenance = provenance(evidence);
         List<ChangeProposal> normalized = changes.stream()
-                .map(item -> new ChangeProposal(
+                .map(item -> ChangeProposal.notArchived(
                         item.id(), item.projectId(), item.key(), item.title(), item.intent(), item.scope(), item.outOfScope(), item.risks(), provenance))
                 .toList();
 
@@ -162,7 +162,7 @@ class QueryExecutionContractTest {
     private ChangeProposal change(ProjectSpecificationId projectId, String id, String key, String title, String intent) {
         Evidence evidence = new Evidence(
                 EvidenceId.generate(), SourceLocator.file("fixture"), Optional.empty(), Optional.empty());
-        return new ChangeProposal(
+        return ChangeProposal.notArchived(
                 ChangeId.parse(id), projectId, Optional.of(key), title, intent,
                 List.of("scope"), List.of(), List.of(), provenance(evidence));
     }

@@ -312,7 +312,7 @@ class DecisionReferenceQualityContractTest {
                     retiredId, retiredVersion, specification(projectId, "retired", retiredProvenance),
                     List.of(), List.of(), retiredEvidence);
 
-            ChangeProposal change = new ChangeProposal(
+            ChangeProposal change = ChangeProposal.notArchived(
                     ChangeId.generate(), projectId, Optional.empty(), "Quality change", "Quality intent",
                     List.of(), List.of(), List.of(), activeProvenance);
             DesignDecision traced = new DesignDecision(

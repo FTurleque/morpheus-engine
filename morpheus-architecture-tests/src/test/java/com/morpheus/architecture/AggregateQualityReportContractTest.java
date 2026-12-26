@@ -290,7 +290,7 @@ class AggregateQualityReportContractTest {
                     "Acceptance quality",
                     "MORPHEUS SHALL distinguish an empty acceptance model from an unavailable model.",
                     provenance);
-            ChangeProposal change = new ChangeProposal(
+            ChangeProposal change = ChangeProposal.notArchived(
                     ChangeId.generate(),
                     projectId,
                     Optional.of("m15-quality"),

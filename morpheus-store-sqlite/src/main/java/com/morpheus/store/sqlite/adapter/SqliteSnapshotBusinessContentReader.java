@@ -6,6 +6,7 @@ import com.morpheus.domain.acceptance.AcceptanceCriterionId;
 import com.morpheus.domain.acceptance.VerificationStatus;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
@@ -37,6 +38,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -196,11 +198,17 @@ final class SqliteSnapshotBusinessContentReader {
                             scope.getOrDefault(changeId.toString(), List.of()),
                             outOfScope.getOrDefault(changeId.toString(), List.of()),
                             risks.getOrDefault(changeId.toString(), List.of()),
+                            mapFiling(result),
                             mapProvenance(result)));
                 }
                 return List.copyOf(items);
             }
         }
+    }
+
+    private static ChangeSourceFiling mapFiling(ResultSet result) throws SQLException {
+        return new ChangeSourceFiling(result.getInt("archived_in_source") == 1,
+                Optional.ofNullable(result.getString("archived_on")).map(LocalDate::parse));
     }
 
     private List<Constraint> readConstraints(KnowledgeSnapshotId snapshotId) throws SQLException {

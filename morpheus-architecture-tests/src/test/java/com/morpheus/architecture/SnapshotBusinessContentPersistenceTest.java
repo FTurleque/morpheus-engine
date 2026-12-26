@@ -248,7 +248,7 @@ class SnapshotBusinessContentPersistenceTest {
         store.putSnapshotContent(fixture.content());
         assertEquals(fixture.content(), store.findSnapshotContent(fixture.snapshotId()).orElseThrow());
 
-        ChangeProposal changed = new ChangeProposal(
+        ChangeProposal changed = ChangeProposal.notArchived(
                 fixture.content().changes().get(0).id(),
                 fixture.projectId(),
                 fixture.content().changes().get(0).key(),
@@ -340,7 +340,7 @@ class SnapshotBusinessContentPersistenceTest {
                 "user pays invoice",
                 "invoice becomes paid",
                 provenance);
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(),
                 projectId,
                 Optional.of("CHG-BILLING"),

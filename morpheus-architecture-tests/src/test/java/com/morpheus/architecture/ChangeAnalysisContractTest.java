@@ -270,7 +270,7 @@ class ChangeAnalysisContractTest {
         assertEquals(KnowledgeSnapshotState.RETIRED,
                 service.analyzeSnapshot(fixture.snapshotId(), fixture.proposal(), 1).baselineSnapshot().state());
 
-        ChangeProposal otherProjectChange = new ChangeProposal(
+        ChangeProposal otherProjectChange = ChangeProposal.notArchived(
                 ChangeId.generate(), ProjectSpecificationId.generate(), Optional.empty(), "Other", "Other intent",
                 List.of(), List.of(), List.of(), fixture.provenance());
         ProposedChangeSet otherProject = new ProposedChangeSet(otherProjectChange, List.of(), List.of(), List.of(), List.of());
@@ -516,7 +516,7 @@ class ChangeAnalysisContractTest {
                     snapshotId, versionId, List.of(specification), List.of(currentScenario),
                     List.of(), List.of(), List.of(), List.of(), List.of(), List.of(evidence));
 
-            ChangeProposal change = new ChangeProposal(
+            ChangeProposal change = ChangeProposal.notArchived(
                     changeId, projectId, Optional.of("CHG-M8"), "Analyze change", "Explain documentary impact",
                     List.of("requirements", "dependencies"), List.of("code"), List.of("missing traceability"), provenance);
             Scenario proposedModifiedScenario = new Scenario(

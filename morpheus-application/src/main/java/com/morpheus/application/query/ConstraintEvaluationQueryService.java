@@ -54,7 +54,7 @@ public final class ConstraintEvaluationQueryService {
             ChangeId changeId,
             ChangeLifecycleState targetState,
             PageRequest pageRequest) {
-        var content = contentStore.findSnapshotContent(snapshot.id())
+        var content = contentStore.findUnarchivedContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
         List<Constraint> matches = content.constraints().stream()

@@ -226,6 +226,8 @@ public final class CompactQueryViewService {
                 change.scope(),
                 change.outOfScope(),
                 change.risks(),
+                change.filing().archived(),
+                change.filing().archivedOn().map(Object::toString),
                 collector.provenance(change.provenance()));
     }
 

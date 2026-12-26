@@ -8,6 +8,7 @@ import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -73,7 +75,7 @@ class BusinessContentQueryBackendParityTest {
         MemorySnapshotBusinessContentStore memoryContent = new MemorySnapshotBusinessContentStore(memoryCore, memoryCore);
         seed(memoryCore, memoryCore, memoryContent, projectId, snapshotId, versionId, projection);
         SnapshotPage<ChangeProposal> memoryPage = new BusinessContentQueryService(memoryCore, memoryContent)
-                .listActiveChanges(projectId, new PageRequest(1, 1))
+                .listActiveChanges(projectId, false, new PageRequest(1, 1))
                 .orElseThrow();
 
         Path database = tempDir.resolve("backend-parity.db");
@@ -83,7 +85,7 @@ class BusinessContentQueryBackendParityTest {
              var content = new SqliteSnapshotBusinessContentStore(database)) {
             seed(snapshots, versions, content, projectId, snapshotId, versionId, projection);
             sqlitePage = new BusinessContentQueryService(snapshots, content)
-                    .listActiveChanges(projectId, new PageRequest(1, 1))
+                    .listActiveChanges(projectId, false, new PageRequest(1, 1))
                     .orElseThrow();
         }
 
@@ -91,6 +93,50 @@ class BusinessContentQueryBackendParityTest {
         assertEquals(projection.changes().subList(1, 2), memoryPage.items());
         assertEquals(3, memoryPage.totalMatches());
         assertEquals(true, memoryPage.hasMore());
+    }
+
+    @Test
+    void memoryAndSqliteKeepWhetherAndWhenTheSourceArchivedAChange() {
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
+        SpecificationVersionId versionId = SpecificationVersionId.generate();
+        Evidence evidence = new Evidence(
+                EvidenceId.generate(), SourceLocator.file("specs/changes.md"), Optional.empty(), Optional.of("sha256:changes"));
+        Provenance provenance = new Provenance(new ProviderId("test-provider"), Optional.empty(), evidence.source(),
+                Optional.empty(), Optional.empty(), evidence.id());
+        ChangeProposal current = change(projectId, provenance, "CHG-1", "Current");
+        ChangeProposal dated = filed(projectId, provenance, "CHG-2",
+                ChangeSourceFiling.archived(Optional.of(LocalDate.of(2026, 3, 1))));
+        ChangeProposal undated = filed(projectId, provenance, "CHG-3", ChangeSourceFiling.archived(Optional.empty()));
+        SnapshotBusinessContent projection = new SnapshotBusinessContent(snapshotId, versionId, List.of(), List.of(),
+                List.of(undated, current, dated), List.of(), List.of(), List.of(), List.of(), List.of(evidence));
+
+        MemorySpecificationKnowledgeStore memoryCore = new MemorySpecificationKnowledgeStore();
+        MemorySnapshotBusinessContentStore memoryContent = new MemorySnapshotBusinessContentStore(memoryCore, memoryCore);
+        seed(memoryCore, memoryCore, memoryContent, projectId, snapshotId, versionId, projection);
+        Path database = tempDir.resolve("backend-parity-archived.db");
+        try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
+             var versions = new SqliteVersionedRequirementStore(database);
+             var content = new SqliteSnapshotBusinessContentStore(database)) {
+            seed(snapshots, versions, content, projectId, snapshotId, versionId, projection);
+
+            assertEquals(memoryContent.findSnapshotContent(snapshotId), content.findSnapshotContent(snapshotId));
+            assertEquals(projection.changes(), content.findSnapshotContent(snapshotId).orElseThrow().changes());
+            assertEquals(memoryContent.findUnarchivedContent(snapshotId), content.findUnarchivedContent(snapshotId));
+            for (boolean archived : List.of(false, true)) {
+                assertEquals(
+                        new BusinessContentQueryService(memoryCore, memoryContent)
+                                .listActiveChanges(projectId, archived, PageRequest.first(1)),
+                        new BusinessContentQueryService(snapshots, content)
+                                .listActiveChanges(projectId, archived, PageRequest.first(1)));
+            }
+        }
+    }
+
+    private static ChangeProposal filed(
+            ProjectSpecificationId projectId, Provenance provenance, String key, ChangeSourceFiling filing) {
+        return new ChangeProposal(ChangeId.generate(), projectId, Optional.of(key), key, "Deliver " + key,
+                List.of("scope"), List.of(), List.of(), filing, provenance);
     }
 
     private void seed(
@@ -122,7 +168,7 @@ class BusinessContentQueryBackendParityTest {
             Provenance provenance,
             String key,
             String title) {
-        return new ChangeProposal(
+        return ChangeProposal.notArchived(
                 ChangeId.generate(),
                 projectId,
                 Optional.of(key),

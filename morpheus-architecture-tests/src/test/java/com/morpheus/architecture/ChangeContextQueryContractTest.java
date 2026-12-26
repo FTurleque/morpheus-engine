@@ -470,7 +470,7 @@ class ChangeContextQueryContractTest {
             SpecificationVersionId versionId,
             String changeTitle) {
         ChangeProposal original = source.changes().getFirst();
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 original.id(),
                 original.projectId(),
                 original.key(),
@@ -649,7 +649,7 @@ class ChangeContextQueryContractTest {
                     "M5 S4",
                     Optional.of("Change context"),
                     provenance);
-            ChangeProposal change = new ChangeProposal(
+            ChangeProposal change = ChangeProposal.notArchived(
                     changeId,
                     projectId,
                     Optional.of("CHG-M5-S4"),

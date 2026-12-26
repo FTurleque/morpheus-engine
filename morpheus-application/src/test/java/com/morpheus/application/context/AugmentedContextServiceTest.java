@@ -143,7 +143,7 @@ class AugmentedContextServiceTest {
         stores.putSnapshot(snapshot);
         Requirement requirement = requirement("Session expiry", "Sessions expire.");
         putRequirement(requirement);
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 ChangeId.generate(), projectId, Optional.of("C-1"), "Shorter sessions", "Reduce exposure",
                 List.of("auth"), List.of(), List.of(), provenance());
         Constraint constraint = Constraint.withUnknownSemantics(

@@ -119,7 +119,7 @@ class ChangeAnalysisTraversalCostTest {
         RequirementDelta modified = new RequirementDelta(
                 RequirementDeltaId.generate(), changeId, RequirementDeltaKind.MODIFIED, "core", rootId,
                 Optional.of("REQ-ROOT"), "Root, proposed", Optional.of("Proposed statement"), List.of(), provenance);
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 changeId, projectId, Optional.of("CHG-PRF-02"), "Analyse a long chain", "Count the store reads",
                 List.of("requirements"), List.of(), List.of(), provenance);
         ProposedChangeSet proposal = new ProposedChangeSet(

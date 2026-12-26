@@ -270,7 +270,9 @@ class ProjectSnapshotImportContractTest {
             assertEquals(snapshotId, active.id().toString());
             assertEquals(KnowledgeSnapshotState.ACTIVE, active.state());
             assertEquals(2, requirements.listRequirementVersions(active.id()).size());
-            assertEquals(1, content.findSnapshotContent(active.id()).orElseThrow().changes().size());
+            assertEquals(List.of(false, true), content.findSnapshotContent(active.id()).orElseThrow().changes().stream()
+                    .map(change -> change.filing().archived()).sorted().toList(), "the fixture archives one of its two changes");
+            assertEquals(1, content.findUnarchivedContent(active.id()).orElseThrow().changes().size());
         }
     }
 }

@@ -181,7 +181,7 @@ class KnowledgeStorePersistenceInvariantsTest {
     }
 
     private ChangeProposal change(ProjectSpecificationId owner, Provenance provenance) {
-        return new ChangeProposal(ChangeId.generate(), owner, Optional.of("C-1"), "Change", "Intent",
+        return ChangeProposal.notArchived(ChangeId.generate(), owner, Optional.of("C-1"), "Change", "Intent",
                 List.of(), List.of(), List.of(), provenance);
     }
 }

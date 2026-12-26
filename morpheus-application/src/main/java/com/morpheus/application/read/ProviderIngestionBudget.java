@@ -28,7 +28,8 @@ public record ProviderIngestionBudget(
      * read in full with every cited line counted once per file, the largest cites 1 241 544 bytes (531 513 bytes of
      * current specifications, the rest from 33 active changes): under a third of the bound. The declared margin is half
      * of the bound: a corpus that cites more than half of it lies beyond what was qualified, and a read beyond the bound
-     * is refused.</p>
+     * is refused. That measurement holds no archived change, although an OpenSpec read cites them: it does not qualify
+     * the bound for a workspace with a large archive.</p>
      */
     public static final ProviderIngestionBudget DEFAULT = new ProviderIngestionBudget(
             1L * 1024 * 1024,

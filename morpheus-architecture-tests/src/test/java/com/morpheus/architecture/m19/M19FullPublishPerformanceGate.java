@@ -378,7 +378,7 @@ class M19FullPublishPerformanceGate {
 
             String changeKey = "CHG-CR-%05d".formatted(index);
             ChangeId changeId = new ChangeId(M19LargeFixtureSupport.deterministicIdentity(1954, index));
-            changes.add(new ChangeProposal(
+            changes.add(ChangeProposal.notArchived(
                     changeId,
                     projectId,
                     Optional.of(changeKey),

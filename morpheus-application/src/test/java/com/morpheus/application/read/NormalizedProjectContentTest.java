@@ -6,6 +6,7 @@ import com.morpheus.domain.acceptance.AcceptanceCriterionId;
 import com.morpheus.domain.acceptance.VerificationStatus;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
 import com.morpheus.domain.constraint.ConstraintBlockingPolicy;
@@ -148,7 +149,7 @@ class NormalizedProjectContentTest {
     void aProposedChangeSetTakesFromTheContentOnlyTheItemsOfItsChange() {
         Fixture fixture = fixture();
         ChangeProposal change = change(fixture);
-        ChangeProposal other = new ChangeProposal(ChangeId.generate(), fixture.project.id(), Optional.of("other"),
+        ChangeProposal other = ChangeProposal.notArchived(ChangeId.generate(), fixture.project.id(), Optional.of("other"),
                 "Other", "Another intent", List.of(), List.of(), List.of(), fixture.provenance);
         Constraint constraint = Constraint.withUnknownSemantics(
                 ConstraintId.generate(), change.id(), "Keep it local.", fixture.provenance);
@@ -283,6 +284,36 @@ class NormalizedProjectContentTest {
                 List.of(),
                 List.of(fixture.evidence),
                 List.of()));
+    }
+
+    @Test
+    void rejectsARequirementDeltaOfAnArchivedChange() {
+        Fixture fixture = fixture();
+        ChangeProposal archived = archivedChange(fixture);
+        RequirementDelta delta = delta(fixture, archived.id(), fixture.requirement.id());
+
+        assertRefused("requirement delta belongs to an archived change: " + delta.id(),
+                () -> NormalizedProjectContent.withoutAcceptanceCriteria(
+                        fixture.project, List.of(fixture.specification), List.of(fixture.requirement), List.of(),
+                        List.of(archived), List.of(delta), List.of(), List.of(), List.of(),
+                        List.of(fixture.evidence), List.of()));
+    }
+
+    @Test
+    void anArchivedChangeProposesNothingAndIsUnknownToAnAnalysisOfTheWorkspace() {
+        Fixture fixture = fixture();
+        ChangeProposal archived = archivedChange(fixture);
+        NormalizedProjectContent content = NormalizedProjectContent.withoutAcceptanceCriteria(
+                fixture.project, List.of(fixture.specification), List.of(fixture.requirement), List.of(),
+                List.of(archived), List.of(), List.of(), List.of(), List.of(), List.of(fixture.evidence), List.of());
+
+        assertRefused("change not found in the workspace: " + archived.id(),
+                () -> ProposedChangeSet.from(content, archived.id()));
+    }
+
+    private static ChangeProposal archivedChange(Fixture fixture) {
+        return new ChangeProposal(ChangeId.generate(), fixture.project.id(), Optional.of("old"), "Old", "Past intent",
+                List.of(), List.of(), List.of(), ChangeSourceFiling.archived(Optional.empty()), fixture.provenance);
     }
 
     @Test
@@ -439,7 +470,7 @@ class NormalizedProjectContentTest {
         Fixture fixture = fixture();
         Provenance invalid = unknownEvidence(fixture);
         ChangeProposal change = change(fixture);
-        ChangeProposal invalidChange = new ChangeProposal(
+        ChangeProposal invalidChange = ChangeProposal.notArchived(
                 change.id(), change.projectId(), change.key(), change.title(), change.intent(), change.scope(),
                 change.outOfScope(), change.risks(), invalid);
 
@@ -572,7 +603,7 @@ class NormalizedProjectContentTest {
     }
 
     private ChangeProposal change(Fixture fixture) {
-        return new ChangeProposal(
+        return ChangeProposal.notArchived(
                 ChangeId.generate(),
                 fixture.project.id(),
                 Optional.of("add-remember-me"),
