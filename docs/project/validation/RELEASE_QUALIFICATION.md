@@ -8,8 +8,8 @@ elle-même, et aucune de ses étapes ne doit être exécutée sur une release fa
 > Ne jamais créer un tag ou une release artificielle pour la fermer. Ce critère est rempli par `v1.2.1`
 > (16/10/2026), la première release publiée par le workflow durci, dont la qualification est consignée dans
 > [`VALIDATION_RELEASE_1.2.1.md`](VALIDATION_RELEASE_1.2.1.md). `v1.2.0` (30/07/2026) lui est antérieure
-> et n'a jamais été qualifiée par ces scripts. La dernière release qualifiée est `v1.2.4` (25/12/2026) :
-> [`VALIDATION_RELEASE_1.2.4.md`](VALIDATION_RELEASE_1.2.4.md).
+> et n'a jamais été qualifiée par ces scripts. La dernière release qualifiée est `v1.2.5` (26/12/2026) :
+> [`VALIDATION_RELEASE_1.2.5.md`](VALIDATION_RELEASE_1.2.5.md).
 
 ## Ce que le pipeline garantit déjà
 
@@ -111,11 +111,11 @@ Le pipeline construit et publie ; il ne vérifie pas ce que GitHub a **réelleme
 le rôle des deux scripts de qualification, à exécuter depuis une machine qui n'est pas le runner :
 
 ```bash
-bash scripts/verify-release-provenance.sh v1.2.4
+bash scripts/verify-release-provenance.sh v1.2.5
 ```
 
 ```powershell
-scripts\verify-release-provenance.ps1 -Tag v1.2.4
+scripts\verify-release-provenance.ps1 -Tag v1.2.5
 ```
 
 Les deux exécutent les mêmes huit contrôles et échouent fermé sur chacun :

@@ -2,9 +2,6 @@
 
 MORPHEUS 1.2.5 est distribué avec son propre runtime Java. **L’utilisateur final n’a besoin ni de Git, ni de Maven, ni d’un JDK.**
 
-> 1.2.5 est en préparation. La version stable publiée est 1.2.4 : tant que 1.2.5 n'est pas publiée, les fichiers à
-> télécharger portent `1.2.4` à la place de `1.2.5`.
-
 ## Windows — installation recommandée
 
 Artefacts :
@@ -88,7 +85,7 @@ Lancer ensuite le setup avec le même utilisateur Windows. Le setup conserve le 
 ### MORPHEUS est en cours d'utilisation
 
 Un client IA garde ouvert le serveur MORPHEUS qu'il a lancé, et Windows ne remplace pas les fichiers d'un programme ouvert.
-À partir de la version qui suit 1.2.4, le setup nomme les programmes lancés depuis MORPHEUS et celui qui les a ouverts,
+À partir de 1.2.5, le setup nomme les programmes lancés depuis MORPHEUS et celui qui les a ouverts,
 puis propose :
 
 - **Réessayer**, après avoir fermé vous-même le client IA, le terminal ou le serveur ;
@@ -281,4 +278,4 @@ Get-AuthenticodeSignature .\MORPHEUS-<version>-windows-x64-setup.exe | Format-Li
 Même signé, un installeur nouvellement publié peut encore déclencher l'avertissement de réputation de SmartScreen : la
 réputation d'un éditeur s'acquiert dans la durée, quel que soit le type de certificat.
 
-La preuve de publication des douze assets de 1.2.4 (provenance, sommes de contrôle, inventaire) est conservée dans [`../project/validation/VALIDATION_RELEASE_1.2.4.md`](../project/validation/VALIDATION_RELEASE_1.2.4.md).
+La preuve de publication des douze assets de 1.2.5 (provenance, sommes de contrôle, inventaire) est conservée dans [`../project/validation/VALIDATION_RELEASE_1.2.5.md`](../project/validation/VALIDATION_RELEASE_1.2.5.md).

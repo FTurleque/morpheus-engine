@@ -4,9 +4,6 @@ Ce guide conduit un utilisateur depuis l’installation jusqu’à une première
 
 ## 1. Installer ou extraire MORPHEUS
 
-> 1.2.5 est en préparation. La version stable publiée est 1.2.4 : tant que 1.2.5 n'est pas publiée, les fichiers à
-> télécharger portent `1.2.4` à la place de `1.2.5`.
-
 La distribution embarque son runtime Java : aucun JDK, Maven ou Git n’est requis chez l’utilisateur final.
 
 ### Windows — recommandé

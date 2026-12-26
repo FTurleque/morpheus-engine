@@ -1,8 +1,8 @@
 # Statut et autorité de la documentation MORPHEUS
 
-Statut : **ACTIF — MORPHEUS 1.2.4 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.5**
+Statut : **ACTIF — MORPHEUS 1.2.5 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.5**
 
-Dernière mise à jour : 25 décembre 2026
+Dernière mise à jour : 26 décembre 2026
 
 ## Hiérarchie d’autorité
 
@@ -73,6 +73,7 @@ docs/project/validation/VALIDATION_R3.md
 docs/user/release-notes/RELEASE_NOTES_1.2.0.md
 docs/user/release-notes/RELEASE_NOTES_1.2.1.md
 docs/user/release-notes/RELEASE_NOTES_1.2.4.md
+docs/user/release-notes/RELEASE_NOTES_1.2.5.md
 integration/README.md
 scripts/README.md
 ```
@@ -128,7 +129,7 @@ La règle « CI NOT USED » appartient exclusivement au protocole historique D2.
 ```text
 Version                    1.2.5
 Java                       21
-Maven Wrapper              3.10.0
+Maven Wrapper              3.10.3
 Maven modules              18
 MCP SDK                    2.2.1
 SQLite JDBC                3.55.0.0
@@ -210,5 +211,5 @@ R3             ✅ 1.2.0 publié
 D2             ✅ qualifié / intégré
 1.2.1          ✅ publié
 1.2.4          ✅ publié
-1.2.5          🔧 baseline de développement active, non publiée
+1.2.5          ✅ publié
 ```
