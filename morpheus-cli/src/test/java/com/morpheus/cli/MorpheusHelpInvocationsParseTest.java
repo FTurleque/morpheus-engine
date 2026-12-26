@@ -213,8 +213,8 @@ class MorpheusHelpInvocationsParseTest {
     }
 
     /**
-     * The same invocation about a change and a requirement the workspace holds: {@code analyze-change} answers an
-     * unknown change with the exit code of a usage refusal.
+     * The same invocation about a change and a requirement the workspace holds, so that the command goes past the
+     * refusal of an absent one.
      */
     private List<String> aboutTheWorkspace(List<String> invocation, List<String> store, Path workspace) {
         List<String> args = new ArrayList<>(invocation);

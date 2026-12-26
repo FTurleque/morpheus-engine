@@ -173,7 +173,7 @@ class NormalizedProjectContentTest {
         assertEquals(List.of(constraint), proposal.constraints());
         assertEquals(List.of(decision), proposal.designDecisions());
         assertEquals(List.of(task), proposal.implementationTasks());
-        assertEquals("normalized content does not contain change: " + unknown, refused.getMessage());
+        assertEquals("change not found in the workspace: " + unknown, refused.getMessage());
     }
 
     @Test

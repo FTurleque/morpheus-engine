@@ -1,6 +1,7 @@
 package com.morpheus.cli.command;
 
 import com.morpheus.application.analysis.ChangeAnalysisWarning;
+import com.morpheus.application.analysis.UnknownChangeException;
 import com.morpheus.application.analysis.WorkspaceChangeAnalysis;
 import com.morpheus.application.analysis.compact.CompactChangeAnalysisViewService;
 import com.morpheus.application.operability.OperationalRecorder;
@@ -235,6 +236,8 @@ public final class MorpheusChangeCli {
                 analysisWarningLines(result.warnings()).forEach(run::printLine);
             }
             return CliExitCode.SUCCESS.code();
+        } catch (UnknownChangeException absent) {
+            throw CliFailure.notFound(absent.getMessage());
         }
     }
 
