@@ -7,4 +7,4 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 |---|---:|---:|---|
 | say-which-programs-hold-an-installation-open | 1 | 14/14 | Intégré localement |
 | run-a-short-lane-for-documentation-only-pull-requests | 1 | 14/14 | Intégré localement |
-| rehearse-the-tag-time-installer-gate-before-tagging | 2 | 0/12 | Prêt |
+| rehearse-the-tag-time-installer-gate-before-tagging | 2 | 12/12 | Intégré localement |
