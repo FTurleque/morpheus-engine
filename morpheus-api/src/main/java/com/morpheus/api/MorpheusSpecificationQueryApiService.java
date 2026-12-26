@@ -38,7 +38,7 @@ public final class MorpheusSpecificationQueryApiService {
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             KnowledgeSnapshotMetadata snapshot = activeSnapshot(runtime, projectId);
-            var content = runtime.content().findSnapshotContent(snapshot.id())
+            var content = runtime.content().findUnarchivedContent(snapshot.id())
                     .orElseThrow(() -> state("published snapshot has no business-content projection: " + snapshot.id()));
             List<Specification> specifications = content.specifications().stream()
                     .sorted(Comparator.comparing(Specification::id))

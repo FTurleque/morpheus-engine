@@ -42,7 +42,7 @@ public final class MorpheusCli {
               sync [--project ID] [--revision REV] [--force]
               sync-status [--project ID] [--max-age-minutes N]
               requirements find [--project ID] [--query TEXT] [--offset N] [--limit N]
-              changes list [--project ID] [--offset N] [--limit N]
+              changes list [--project ID] [--archived] [--offset N] [--limit N]
               changes get [--project ID] --change ID
               constraints list [--project ID] --change ID [--offset N] [--limit N]
               decisions list [--project ID] --change ID [--offset N] [--limit N]

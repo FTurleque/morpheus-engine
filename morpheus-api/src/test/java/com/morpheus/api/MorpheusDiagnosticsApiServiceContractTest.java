@@ -32,7 +32,7 @@ class MorpheusDiagnosticsApiServiceContractTest {
         new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog()).sync(projectId, Optional.of("diagnostics-r1"));
 
         Map<?, ?> changes = (Map<?, ?>) new MorpheusApiService(database, OperationalRecorder.noop(), ApiTestProviders.catalog())
-                .listChanges(projectId, PageRequest.first(1));
+                .listChanges(projectId, false, PageRequest.first(1));
         List<?> items = (List<?>) changes.get("items");
         String changeId = ((Map<?, ?>) items.getFirst()).get("id").toString();
 

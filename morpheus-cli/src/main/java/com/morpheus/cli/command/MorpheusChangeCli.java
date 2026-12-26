@@ -19,6 +19,7 @@ import com.morpheus.domain.task.ImplementationTask;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,7 @@ public final class MorpheusChangeCli {
     private static final String OPT_CHANGE = "change";
     private static final String OPT_OFFSET = "offset";
     private static final String OPT_LIMIT = "limit";
+    private static final String FLAG_ARCHIVED = "archived";
     private static final String MSG_PROJECT_NO_ACTIVE_SNAPSHOT = "project has no ACTIVE snapshot: ";
     private static final Set<String> COMMANDS = Set.of(
             "changes", "constraints", "decisions", "tasks", "change-context", "analyze-change");
@@ -87,7 +89,7 @@ public final class MorpheusChangeCli {
         }
         String subcommand = tokens.getFirst();
         CommandOptions options = CommandOptions.parse(tokens.subList(1, tokens.size()), switch (subcommand) {
-            case "list" -> CommandOptions.Declared.values(OPT_PROJECT, OPT_OFFSET, OPT_LIMIT);
+            case "list" -> CommandOptions.Declared.values(OPT_PROJECT, OPT_OFFSET, OPT_LIMIT).andFlags(FLAG_ARCHIVED);
             case "get" -> CommandOptions.Declared.values(OPT_PROJECT, OPT_CHANGE);
             default -> throw CliFailure.usage("unknown changes subcommand: " + subcommand);
         });
@@ -96,13 +98,14 @@ public final class MorpheusChangeCli {
             ProjectSpecificationId projectId = project.in(runtime);
             BusinessContentQueryService service = new BusinessContentQueryService(runtime.snapshots(), runtime.content());
             if (subcommand.equals("list")) {
-                SnapshotPage<ChangeProposal> page = service.listActiveChanges(projectId, options.page())
+                SnapshotPage<ChangeProposal> page = service
+                        .listActiveChanges(projectId, options.flag(FLAG_ARCHIVED), options.page())
                         .orElseThrow(() -> CliFailure.notFound(MSG_PROJECT_NO_ACTIVE_SNAPSHOT + projectId));
                 PageView<ChangeView> view = new PageView<>(
                         page.snapshot().id().toString(), page.totalMatches(), page.hasMore(),
                         page.items().stream().map(MorpheusChangeCli::changeView).toList());
                 run.printPage(view.snapshotId(), view.totalMatches(), view.hasMore(), view.items(), view,
-                        item -> item.id() + "\t" + item.key().orElse("") + "\t" + item.title());
+                        item -> item.id() + "\t" + item.key().orElse("") + "\t" + item.title() + archivedColumn(item));
                 return CliExitCode.SUCCESS.code();
             }
             if (subcommand.equals("get")) {
@@ -112,7 +115,8 @@ public final class MorpheusChangeCli {
                 ChangeProposal change = result.item().orElseThrow(() -> CliFailure.notFound("change not found: " + changeId));
                 ChangeView view = changeView(change);
                 run.print(view, String.join(System.lineSeparator(),
-                        "id=" + view.id(), "key=" + view.key().orElse(""), "title=" + view.title(), "intent=" + view.intent()));
+                        "id=" + view.id(), "key=" + view.key().orElse(""), "title=" + view.title(), "intent=" + view.intent(),
+                        "archived=" + view.archived(), "archivedOn=" + view.archivedOn().orElse("")));
                 return CliExitCode.SUCCESS.code();
             }
             throw CliFailure.usage("unknown changes subcommand: " + subcommand);
@@ -260,7 +264,14 @@ public final class MorpheusChangeCli {
     }
 
     private static ChangeView changeView(ChangeProposal change) {
-        return new ChangeView(change.id().toString(), change.key(), change.title(), change.intent(), change.scope(), change.outOfScope(), change.risks());
+        return new ChangeView(change.id().toString(), change.key(), change.title(), change.intent(), change.scope(),
+                change.outOfScope(), change.risks(), change.filing().archived(),
+                change.filing().archivedOn().map(LocalDate::toString));
+    }
+
+    /** What a row says of an archived change; the row of any other change ends with its title. */
+    private static String archivedColumn(ChangeView change) {
+        return change.archived() ? "\tarchived" + change.archivedOn().map(on -> "=" + on).orElse("") : "";
     }
 
     private record Listing(CommandOptions options, CliProjectSelection project, ChangeId changeId) {}
@@ -271,7 +282,9 @@ public final class MorpheusChangeCli {
             String intent,
             List<String> scope,
             List<String> outOfScope,
-            List<String> risks) {}
+            List<String> risks,
+            boolean archived,
+            Optional<String> archivedOn) {}
     private record ConstraintView(String id, String changeId, String statement) {}
     private record DecisionView(String id, String changeId, String title, String decision) {}
     private record TaskView(String id, String changeId, Optional<String> key, String title, boolean completed) {}

@@ -1,0 +1,6 @@
+args: --json changes list --project <project> --archived
+exit: 0
+stdout:
+{"snapshotId":"<id-1>","totalMatches":1,"hasMore":false,"items":[{"id":"<id-2>","key":"legacy-session-warning","title":"Legacy session warning","intent":"Documenter un ancien changement archivé utilisé comme fixture historique.","scope":["afficher un avertissement sur une ancienne politique de session."],"outOfScope":[],"risks":[],"archived":true,"archivedOn":null}]}
+
+stderr:

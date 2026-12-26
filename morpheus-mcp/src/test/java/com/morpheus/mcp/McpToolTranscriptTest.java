@@ -290,7 +290,7 @@ class McpToolTranscriptTest {
                 ScenarioId.parse(SCENARIO), Optional.of(requirementId), "Expire an inactive session",
                 List.of("A session is authenticated"), "No activity occurs for 30 minutes",
                 "The system requires authentication again", provenance);
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 changeId, projectId, Optional.of("add-remember-me"), "Add remember-me sessions",
                 "Keep a trusted session longer on request.", List.of("Persistent sessions"),
                 List.of("Single sign-on"), List.of("Stolen device"), provenance);

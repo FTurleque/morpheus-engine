@@ -54,6 +54,17 @@ class MorpheusHttpQueryTest {
     }
 
     @Test
+    void booleanValueReadsTheTwoWordsAndTheDefaultAndRefusesAnythingElse() {
+        assertTrue(MorpheusHttpQuery.parse(null).booleanValue("archived", true));
+        assertTrue(MorpheusHttpQuery.parse("archived=true").booleanValue("archived", false));
+        assertEquals(false, MorpheusHttpQuery.parse("archived=false").booleanValue("archived", true));
+        for (String refused : new String[] {"archived", "archived=", "archived=TRUE", "archived=1"}) {
+            assertBadRequest(() -> MorpheusHttpQuery.parse(refused).booleanValue("archived", false),
+                    "archived must be true or false");
+        }
+    }
+
+    @Test
     void intValueSupportsDefaultAndInclusiveBounds() {
         assertEquals(5, MorpheusHttpQuery.parse(null).intValue("limit", 5, 1, 10));
         assertEquals(1, MorpheusHttpQuery.parse("limit=1").intValue("limit", 5, 1, 10));

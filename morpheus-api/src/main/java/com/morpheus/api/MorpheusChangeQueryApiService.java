@@ -38,12 +38,12 @@ public final class MorpheusChangeQueryApiService {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public Map<String, Object> listChanges(String projectIdValue, PageRequest pageRequest) {
+    public Map<String, Object> listChanges(String projectIdValue, boolean archived, PageRequest pageRequest) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             requireProject(runtime, projectId);
-            SnapshotPage<ChangeProposal> result = business(runtime).listActiveChanges(projectId, pageRequest)
+            SnapshotPage<ChangeProposal> result = business(runtime).listActiveChanges(projectId, archived, pageRequest)
                     .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
             return page(result, result.items().stream().map(PublicPayloads::change).toList());
         }

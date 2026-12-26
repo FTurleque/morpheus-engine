@@ -126,7 +126,7 @@ final class ScriptedWorkspaceProvider implements SpecificationProvider, Specific
             return NormalizedProjectContent.currentSpecificationsOnly(
                     project, List.of(specification), requirements, List.of(), List.of(evidence), warnings);
         }
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 new ChangeId(identities.resolve(ID, "change", "change:scripted")), request.projectId(),
                 Optional.of("scripted"), "Scripted change", "Add requirements", List.of(), List.of(), List.of(), provenance);
         List<RequirementDelta> added = titles(request.workspaceRoot(), CHANGE).stream()

@@ -269,6 +269,7 @@ class MorpheusApiProjectSyncIntegrationTest {
     void aSyncWhoseChangesCannotBeReadIsRefusedByNameAndLeavesTheActiveSnapshot() throws IOException {
         Path database = tempDirectory.resolve("unreadable-changes.db");
         Path workspace = http.copyFixture("openspec-basic", tempDirectory.resolve("unreadable-changes"));
+        deleteTree(workspace.resolve("openspec/changes/archive"));
 
         try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
             ApiTestSupport.Response created = http.postJson(
@@ -288,6 +289,39 @@ class MorpheusApiProjectSyncIntegrationTest {
             assertFalse(refused.body().contains(workspace.toString()), refused.body());
             ApiTestSupport.Response project = http.get(server, "/projects/" + projectId);
             assertTrue(project.body().contains(activeSnapshotId), project.body());
+        }
+    }
+
+    @Test
+    void aSyncWhoseArchivedChangeCannotBeReadIsRefusedByNameAndLeavesTheActiveSnapshot() throws IOException {
+        Path database = tempDirectory.resolve("unreadable-archive.db");
+        Path workspace = http.copyFixture("openspec-basic", tempDirectory.resolve("unreadable-archive"));
+
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
+            ApiTestSupport.Response created = http.postJson(
+                    server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
+            String projectId = http.field(created.body(), "projectId");
+            ApiTestSupport.Response published = http.post(server, "/projects/" + projectId + "/sync");
+            assertEquals(200, published.status(), published.body());
+            String activeSnapshotId = http.field(published.body(), "snapshotId");
+
+            Files.delete(workspace.resolve("openspec/changes/archive/legacy-session-warning/proposal.md"));
+            ApiTestSupport.Response refused = http.post(server, "/projects/" + projectId + "/sync");
+
+            assertEquals(409, refused.status(), refused.body());
+            assertTrue(refused.body().contains("openspec/changes/archive/legacy-session-warning/proposal.md"),
+                    refused.body());
+            assertFalse(refused.body().contains(workspace.toString()), refused.body());
+            ApiTestSupport.Response project = http.get(server, "/projects/" + projectId);
+            assertTrue(project.body().contains(activeSnapshotId), project.body());
+        }
+    }
+
+    private static void deleteTree(Path root) throws IOException {
+        try (var paths = Files.walk(root)) {
+            for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
+            }
         }
     }
 

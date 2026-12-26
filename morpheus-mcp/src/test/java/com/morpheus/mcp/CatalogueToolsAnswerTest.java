@@ -72,6 +72,19 @@ class CatalogueToolsAnswerTest {
         assertFalse(McpToolCall.text(reachedTheStore).contains("distinct terms"), McpToolCall.text(reachedTheStore));
     }
 
+    @Test
+    void anArchivedFilterThatIsNotABooleanIsRefusedBeforeTheDatabaseIsOpened() {
+        Path database = tempDirectory.resolve("never-opened.db");
+        ServedTools served = new ServedTools(database);
+
+        McpSchema.CallToolResult refused = served.call("list_changes",
+                Map.of("projectId", McpToolCall.ABSENT_PROJECT_ID, "archived", "yes"));
+
+        assertTrue(refused.isError());
+        assertContains(McpToolCall.text(refused), "archived must be a boolean when present");
+        assertFalse(Files.exists(database), "a refused filter is decided before the database is opened");
+    }
+
     private static String distinctTerms(int count) {
         return java.util.stream.IntStream.range(0, count).mapToObj(index -> "term" + index)
                 .collect(java.util.stream.Collectors.joining(" "));
@@ -91,6 +104,8 @@ class CatalogueToolsAnswerTest {
         assertContains(requirements, "],\"limit\":" + MorpheusMcpToolCatalog.DEFAULT_LIMIT + ",\"offset\":0,\"query\":\"session\",");
         assertContains(service.execute("get_change", Map.of("projectId", projectId, "changeId", changeId)), fixture.change.title());
         assertContains(service.execute("list_changes", Map.of("projectId", projectId)), fixture.change.title());
+        assertContains(service.execute("list_changes", Map.of("projectId", projectId, "archived", true)),
+                "\"totalMatches\":0");
         assertContains(service.execute("get_constraints", Map.of("projectId", projectId, "changeId", changeId)), fixture.constraint.statement());
 
         String acceptance = service.execute("get_acceptance_criteria", Map.of("projectId", projectId, "changeId", changeId));
@@ -189,7 +204,7 @@ class CatalogueToolsAnswerTest {
                 ScenarioId.generate(), Optional.of(requirementId), "Expire idle session",
                 List.of("A session is authenticated"), "The inactivity timeout elapses",
                 "The session is invalidated", provenance);
-        ChangeProposal change = new ChangeProposal(
+        ChangeProposal change = ChangeProposal.notArchived(
                 changeId, projectId, Optional.of("tighten-session"), "Tighten session expiration",
                 "Reduce exposure from idle sessions.", List.of("Session timeout"), List.of(), List.of(), provenance);
         Constraint constraint = Constraint.withUnknownSemantics(

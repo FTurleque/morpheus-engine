@@ -226,6 +226,14 @@ morpheus decisions list --project <projectId> --change <changeId>
 morpheus tasks list --project <projectId> --change <changeId>
 ```
 
+`changes list` ne rend que les changements en cours. `--archived` rend à la place ceux que la source range parmi ses archives, chacun avec sa date d’archivage quand elle en donne une (pour OpenSpec, les répertoires de `openspec/changes/archive/`) :
+
+```bash
+morpheus changes list --project <projectId> --archived
+```
+
+`--archived` est un drapeau : il ne prend pas de valeur. `changes get` et les listes `constraints`, `decisions`, `tasks` acceptent aussi l’identifiant d’un changement archivé. En JSON, chaque changement porte `archived` et `archivedOn` (`null` sans date). Le rapport `quality`, `policy evaluate`, `query execute` et `analyze-change` ne comptent jamais un changement archivé, et une transition de cycle de vie sur l’un d’eux est refusée comme sur un changement inconnu.
+
 `Scenario != AcceptanceCriterion`.
 
 Le champ `completed` d’une tâche est celui que la source a déclaré. Côté Structured Markdown, un bloc `morpheus task` sans `completed=true|false` est refusé à la synchronisation au lieu d’être publié comme inachevé (format du bloc : [QUICKSTART](QUICKSTART.md#3-préparer-un-workspace-compatible)).

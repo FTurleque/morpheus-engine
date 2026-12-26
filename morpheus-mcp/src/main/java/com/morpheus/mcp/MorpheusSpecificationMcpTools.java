@@ -44,7 +44,7 @@ public final class MorpheusSpecificationMcpTools {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         var snapshot = runtime.snapshots().activeSnapshot(projectId)
                 .orElseThrow(() -> McpCatalogTool.notFound("project has no ACTIVE snapshot: " + projectId));
-        var content = runtime.content().findSnapshotContent(snapshot.id())
+        var content = runtime.content().findUnarchivedContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
         String specificationVersionId = runtime.requirements().findSnapshotVersion(snapshot.id())

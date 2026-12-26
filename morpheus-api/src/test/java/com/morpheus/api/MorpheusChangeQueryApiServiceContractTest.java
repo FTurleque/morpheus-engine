@@ -35,18 +35,18 @@ class MorpheusChangeQueryApiServiceContractTest {
 
         ApiFailure noActiveSnapshot = assertThrows(
                 ApiFailure.class,
-                () -> service.listChanges(projectId, PageRequest.first(1)));
+                () -> service.listChanges(projectId, false, PageRequest.first(1)));
         assertEquals(409, noActiveSnapshot.status());
 
         String missingProjectId = ProjectSpecificationId.generate().toString();
         ApiFailure missingProject = assertThrows(
                 ApiFailure.class,
-                () -> service.listChanges(missingProjectId, PageRequest.first(1)));
+                () -> service.listChanges(missingProjectId, false, PageRequest.first(1)));
         assertEquals(404, missingProject.status());
 
         new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog()).sync(projectId, Optional.of("changes-r1"));
 
-        Map<?, ?> changes = (Map<?, ?>) service.listChanges(projectId, PageRequest.first(1));
+        Map<?, ?> changes = (Map<?, ?>) service.listChanges(projectId, false, PageRequest.first(1));
         assertEquals(1, changes.get("totalMatches"));
         assertEquals(1, ((List<?>) changes.get("items")).size());
         Map<?, ?> listedChange = (Map<?, ?>) ((List<?>) changes.get("items")).getFirst();

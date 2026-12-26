@@ -154,8 +154,8 @@ public final class MorpheusApiService {
         return requirementQueryService.traceRequirement(projectIdValue, requirementIdValue, depth);
     }
 
-    public Map<String, Object> listChanges(String projectIdValue, PageRequest pageRequest) {
-        return changeQueryService.listChanges(projectIdValue, pageRequest);
+    public Map<String, Object> listChanges(String projectIdValue, boolean archived, PageRequest pageRequest) {
+        return changeQueryService.listChanges(projectIdValue, archived, pageRequest);
     }
 
     public Map<String, Object> change(String projectIdValue, String changeIdValue) {
