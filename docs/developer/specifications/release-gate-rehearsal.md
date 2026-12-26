@@ -1,7 +1,8 @@
 # Répétition du gate d'installeur avant le tag (`release-gate-rehearsal`)
 
-Spec de référence : `openspec/specs/release-gate-rehearsal/spec.md`, portée par le changement
-`rehearse-the-tag-time-installer-gate-before-tagging` · Relevé du 2026-12-25 sur `c9fbca773`.
+Spec de référence : [`openspec/specs/release-gate-rehearsal/spec.md`](../../../openspec/specs/release-gate-rehearsal/spec.md)
+· Changement archivé `2026-12-26-rehearse-the-tag-time-installer-gate-before-tagging`
+· Relevé du 2026-12-25 sur `c9fbca773`.
 
 ## Objet et périmètre
 
@@ -122,7 +123,7 @@ La boucle de correction ne consomme aucun numéro de version.
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Répétition sur un commit de main | activité ; D1 | `rehearse-the-tag-time-installer-gate-before-tagging` | [`ReleaseGateRehearsalContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m20/ReleaseGateRehearsalContractTest.java)`#nothingSwitchesTheRehearsedGateOffOrHidesItsVerdict`, `#aRehearsalThatCanSkipOrMaskTheGateIsRefused` ; exécution réelle **manuelle**, après la fusion |
+| R1 | Répétition sur un commit de main | activité ; D1 | `2026-12-26-rehearse-the-tag-time-installer-gate-before-tagging` | [`ReleaseGateRehearsalContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m20/ReleaseGateRehearsalContractTest.java)`#nothingSwitchesTheRehearsedGateOffOrHidesItsVerdict`, `#aRehearsalThatCanSkipOrMaskTheGateIsRefused` ; exécution réelle **manuelle**, après la fusion |
 | R1 | Répétition verte | idem | idem | commande de l'étape exécutée hors installeur sur le poste, voir `tasks.md` 2.3 ; exécution complète **manuelle**, après la fusion |
 | R2 | Argument ajouté à la release seule | composants ; D2 | idem | `#anInvocationThatDivergesIsRefusedAndNamesBothWorkflows` |
 | R2 | Interpréteur différent | idem | idem | même méthode |

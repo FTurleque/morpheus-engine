@@ -1,7 +1,8 @@
 # Voie courte d'une pull request de documentation seule (`documentation-only-change-lane`)
 
-Spec de référence : `openspec/specs/documentation-only-change-lane/spec.md`, portée par le changement
-`run-a-short-lane-for-documentation-only-pull-requests` · Relevé du 2026-12-25 sur `2e0ca72a8`.
+Spec de référence : [`openspec/specs/documentation-only-change-lane/spec.md`](../../../openspec/specs/documentation-only-change-lane/spec.md)
+· Changement archivé `2026-12-26-run-a-short-lane-for-documentation-only-pull-requests`
+· Relevé du 2026-12-25 sur `2e0ca72a8`.
 
 ## Objet et périmètre
 
@@ -102,7 +103,7 @@ Relevé du 2026-12-25 : le script appliqué à chacune des trente dernières fus
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Une page de docs modifiée | activité ; D1, D2 | `run-a-short-lane-for-documentation-only-pull-requests` | [`DocumentationOnlyLaneContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/DocumentationOnlyLaneContractTest.java)`#eachLaneRunsItsSteps`, `#aLaneThatLosesOrGainsAStepIsRefused` ; `test_classify_pull_request_lane.py` › `test_a_page_alone_takes_the_short_lane` ; exécution réelle **manuelle**, après la fusion |
+| R1 | Une page de docs modifiée | activité ; D1, D2 | `2026-12-26-run-a-short-lane-for-documentation-only-pull-requests` | [`DocumentationOnlyLaneContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/DocumentationOnlyLaneContractTest.java)`#eachLaneRunsItsSteps`, `#aLaneThatLosesOrGainsAStepIsRefused` ; `test_classify_pull_request_lane.py` › `test_a_page_alone_takes_the_short_lane` ; exécution réelle **manuelle**, après la fusion |
 | R1 | Un test d'architecture refuse la page | D1 | idem | idem › `#eachLaneRunsItsSteps` (réacteur complet sur les deux jambes) ; `#everyRequiredCheckAlwaysReportsUnderItsName` |
 | R2 | Un fichier Java parmi des pages | activité ; D3 | idem | `test_classify_pull_request_lane.py` › `test_a_java_file_among_pages_takes_the_complete_lane_and_is_named` |
 | R2 | Un workflow modifié | idem | idem | idem › `test_each_path_outside_the_list_takes_the_complete_lane` |

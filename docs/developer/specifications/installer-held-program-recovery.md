@@ -1,7 +1,8 @@
 # Programmes qui tiennent une installation ouverte (`installer-held-program-recovery`)
 
-Spec de référence : `openspec/specs/installer-held-program-recovery/spec.md`, créée à l'archivage du changement actif
-`say-which-programs-hold-an-installation-open` · Relevé du 2026-12-25 sur `2e0ca72a8`.
+Spec de référence : [`openspec/specs/installer-held-program-recovery/spec.md`](../../../openspec/specs/installer-held-program-recovery/spec.md)
+· Changement archivé `2026-12-26-say-which-programs-hold-an-installation-open`
+· Relevé du 2026-12-25 sur `2e0ca72a8`.
 
 ## Objet et périmètre
 
@@ -170,7 +171,7 @@ Scénarios du moteur : `scripts/verify-windows-transactional-upgrade.ps1`, par n
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
-| R1 | Serveurs MCP ouverts par un client IA | déploiement, séquence | `say-which-programs-hold-an-installation-open`, 2.1 | scénario 21 |
+| R1 | Serveurs MCP ouverts par un client IA | déploiement, séquence | `2026-12-26-say-which-programs-hold-an-installation-open`, 2.1 | scénario 21 |
 | R1 | Aucun programme ouvert | séquence | 2.1 | scénarios 21 (relevé vide) et 3 |
 | R1 | Répertoire voisin au nom proche | séquence | 2.1 | scénario 21 ; programme illisible d'un autre répertoire : scénario 30 |
 | R1 | Répertoire que MORPHEUS n'a pas créé | activité | 2.1 | scénario 28 |
