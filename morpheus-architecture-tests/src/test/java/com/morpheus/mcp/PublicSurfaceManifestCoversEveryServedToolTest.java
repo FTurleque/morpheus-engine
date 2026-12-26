@@ -163,7 +163,47 @@ class PublicSurfaceManifestCoversEveryServedToolTest {
                 rows(row("a", "one"), row("b", "two"), row("c", "EXPLICITLY_LOCAL_ONLY"))));
     }
 
+    /**
+     * Which directory MORPHEUS reads is the choice of a person (ADR-0193): the row exists, its MCP cell names no tool
+     * and its note says why. Violation planted on 26 December 2026 and withdrawn: a served {@code register_project}
+     * named by the row passed the comparison above and failed here, by name.
+     */
+    @Test
+    void noServedToolRegistersAProject() throws IOException {
+        assertEquals(List.of(), registrationProblems(PublicSurfaceManifest.rows(RepositoryRoot.locate())));
+    }
+
+    @Test
+    void aToolThatRegistersAProjectAMissingRowAndAMissingReasonAreEachNamed() {
+        String[] exposed = row("project.register", "register_project");
+        String[] unexplained = row("project.register", "EXPLICITLY_NOT_EXPOSED");
+
+        assertEquals(List.of("project.register is served by the tool register_project: the MCP server registers no project"),
+                registrationProblems(rows(exposed)));
+        assertEquals(List.of("the note of project.register does not say why no MCP tool registers a project"),
+                registrationProblems(rows(unexplained)));
+        assertEquals(List.of("the manifest has 0 rows project.register instead of one"),
+                registrationProblems(rows(row("project.list", "list_projects"))));
+    }
+
     // ---------------------------------------------------------------------------------------------
+
+    private static List<String> registrationProblems(List<String[]> rows) {
+        List<String[]> registration = rows.stream()
+                .filter(columns -> columns[PublicSurfaceManifest.CAPABILITY].equals("project.register"))
+                .toList();
+        if (registration.size() != 1) {
+            return List.of("the manifest has " + registration.size() + " rows project.register instead of one");
+        }
+        String cell = registration.getFirst()[PublicSurfaceManifest.MCP].trim();
+        if (!PublicSurfaceManifest.SENTINELS.contains(cell)) {
+            return List.of("project.register is served by the tool " + cell + ": the MCP server registers no project");
+        }
+        String[] columns = registration.getFirst();
+        return columns[columns.length - 1].contains("no MCP tool registers a project because ")
+                ? List.of()
+                : List.of("the note of project.register does not say why no MCP tool registers a project");
+    }
 
     static List<String> problems(Set<String> served, List<String[]> rows) {
         List<String> problems = new ArrayList<>();
@@ -239,7 +279,8 @@ class PublicSurfaceManifestCoversEveryServedToolTest {
                         temporaryDirectory.resolve("manifest-guard.db").toAbsolutePath().normalize(),
                         new ExternalReferenceResolverRegistry(List.of()),
                         McpServerTestDefaults.unconfiguredTechnicalContext(),
-                        McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop())
+                        McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop(),
+                        McpServerTestDefaults.noProviders())
                 .stream()
                 .map(specification -> specification.tool().name())
                 .collect(Collectors.toUnmodifiableSet());

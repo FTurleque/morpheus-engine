@@ -3,8 +3,13 @@ package com.morpheus.cli;
 import com.morpheus.cli.launch.PackagedProviders;
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.application.operability.OperationalLogMode;
+import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
+import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
+import com.morpheus.architecture.McpServerTestDefaults;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.mcp.server.MorpheusMcpServer;
+import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -19,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -26,9 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * ADR-0193: a sync receipt names what was executed, on the CLI and on the HTTP API alike, over one database.
- * A receipt that says {@code published=true} says {@code FULL_REBUILD}; a sync that publishes nothing says
- * {@code INCREMENTAL}. The two surfaces differ on one point only, a sync without change: the CLI publishes
+ * ADR-0193: a sync receipt names what was executed, on the CLI, the HTTP API and the MCP server alike, over one
+ * database. A receipt that says {@code published=true} says {@code FULL_REBUILD}; a sync that publishes nothing says
+ * {@code INCREMENTAL}. The surfaces differ on one point only, a sync without change: the CLI and the MCP server publish
  * nothing, the HTTP sync always publishes.
  */
 class SyncReceiptSaysWhatRanOnEverySurfaceTest {
@@ -98,6 +104,58 @@ class SyncReceiptSaysWhatRanOnEverySurfaceTest {
         }
         assertEquals(value(forced, "requirements"), value(unchanged, "requirements"), unchanged);
         assertEquals(value(forced, "traceLinks"), value(unchanged, "traceLinks"), unchanged);
+    }
+
+    @Test
+    void theMcpServerPublishesAChangeAndNothingElseUnderTheKeysOfTheHttpReceipt() throws Exception {
+        Path dataDirectory = temp.resolve("mcp-receipt-data");
+        Path workspace = copyOfFixture("openspec-basic");
+        Path database = dataDirectory.resolve("morpheus.db");
+        String projectId = value(cli(dataDirectory, "projects", "add", "--workspace", workspace.toString()), "projectId");
+
+        String bootstrap = mcpSync(database, projectId);
+        assertTrue(bootstrap.contains("\"published\":true"), bootstrap);
+        assertTrue(bootstrap.contains("\"mode\":\"FULL_REBUILD\""), bootstrap);
+
+        String unchanged = mcpSync(database, projectId);
+        assertTrue(unchanged.contains("\"published\":false"), unchanged);
+        assertTrue(unchanged.contains("\"mode\":\"INCREMENTAL\""), unchanged);
+
+        touchASpecification(workspace, "mcp edit");
+        String changed = mcpSync(database, projectId);
+        assertTrue(changed.contains("\"published\":true"), changed);
+
+        String http;
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, PackagedProviders.catalog())) {
+            http = post(server, "/api/v1/projects/" + projectId + "/sync");
+        }
+        assertEquals(withoutWhatOnePublicationOwns(http),
+                "{\"apiVersion\":\"v1\",\"data\":" + withoutWhatOnePublicationOwns(changed) + "}");
+    }
+
+    /** The snapshot is new at each publication, and its reason tells why that one was made. */
+    private static String withoutWhatOnePublicationOwns(String receipt) {
+        return receipt.trim()
+                .replaceAll("\"snapshotId\":\"[^\"]+\"", "\"snapshotId\":\"any\"")
+                .replaceAll("\"fullRebuildReason\":\"[A-Z_]+\"", "\"fullRebuildReason\":\"any\"");
+    }
+
+    private static String mcpSync(Path database, String projectId) {
+        McpSchema.CallToolResult result = MorpheusMcpServer.toolSpecifications(
+                        database,
+                        new ExternalReferenceResolverRegistry(List.of()),
+                        McpServerTestDefaults.unconfiguredTechnicalContext(),
+                        McpServerTestDefaults.deniedWriteCapability(),
+                        OperationalRecorder.noop(),
+                        PackagedProviders.catalog())
+                .stream()
+                .filter(specification -> specification.tool().name().equals("sync_project"))
+                .findFirst().orElseThrow()
+                .callHandler().apply(null, McpSchema.CallToolRequest.builder("sync_project")
+                        .arguments(Map.of("projectId", projectId)).build());
+        String text = ((McpSchema.TextContent) result.content().getFirst()).text();
+        assertEquals(false, result.isError(), text);
+        return text;
     }
 
     private String cli(Path dataDirectory, String... command) {

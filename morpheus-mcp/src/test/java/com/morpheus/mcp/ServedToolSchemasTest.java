@@ -94,7 +94,8 @@ class ServedToolSchemasTest {
                 new ExternalReferenceResolverRegistry(List.of()),
                 McpServerTestDefaults.unconfiguredTechnicalContext(),
                 McpServerTestDefaults.deniedWriteCapability(),
-                OperationalRecorder.noop())) {
+                OperationalRecorder.noop(),
+                McpServerTestDefaults.noProviders())) {
             McpSchema.Tool tool = specification.tool();
             schemas.put(tool.name(), parsed(McpJsonDefaults.getMapper().writeValueAsString(tool.inputSchema())));
         }

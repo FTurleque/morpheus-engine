@@ -6,6 +6,7 @@ import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityObservat
 import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityResolver;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.product.ProductMetadata;
+import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.mcp.McpToolDefinition;
 import com.morpheus.mcp.MorpheusAcceptanceCriteriaMcpTools;
@@ -21,6 +22,7 @@ import com.morpheus.mcp.MorpheusPolicyMcpManagementTools;
 import com.morpheus.mcp.MorpheusPolicyMcpTools;
 import com.morpheus.mcp.MorpheusPortfolioMcpTools;
 import com.morpheus.mcp.MorpheusProductMcpTools;
+import com.morpheus.mcp.MorpheusProjectMcpTools;
 import com.morpheus.mcp.MorpheusQueryMcpTools;
 import com.morpheus.mcp.MorpheusReasoningMcpTools;
 import com.morpheus.mcp.MorpheusRequirementMcpTools;
@@ -74,19 +76,21 @@ public final class MorpheusMcpServer {
             constraints, decisions, acceptance criteria and the links between them. Use it to learn what the software \
             must do and why, not to read its source code.
 
-            Getting a projectId: most tools take one. It is the identifier (UUID) MORPHEUS gave the project when its \
-            workspace was registered. Ask the user for it: the command `morpheus projects list` prints it. If you \
-            already hold a portfolioId, get_portfolio_overview returns the projectId of each member. Never guess an \
-            identifier: take it from a previous answer or from the user.
+            Getting a projectId: start with list_projects. It returns the identifier (UUID) most tools take, with the \
+            workspace of each project. A project that is not listed is not registered, and no tool registers one: ask \
+            the user to run `morpheus projects add --workspace <directory>`. Never guess an identifier: take it from a \
+            previous answer or from the user.
 
-            Reading: start with get_current_specification, find_requirements or list_changes, then follow the \
+            Reading: continue with get_current_specification, find_requirements or list_changes, then follow the \
             identifiers they return. Reads describe the ACTIVE snapshot, the last one published by a \
-            synchronization, not the files as they are now; get_sync_status tells how fresh it is. A list is a page: \
-            use offset and limit, and read on while hasMore is true. UNKNOWN means that the information is missing; \
-            it is neither a pass nor a failure.
+            synchronization, not the files as they are now. get_sync_status tells how fresh it is; when it is not \
+            FRESH, or when the specification files changed since, sync_project reads the registered workspace again \
+            and publishes a new snapshot. A list is a page: use offset and limit, and read on while hasMore is true. \
+            UNKNOWN means that the information is missing; it is neither a pass nor a failure.
 
-            Writing: most tools only read, but some write, such as those that create a portfolio, a saved view or a \
-            policy pack; their readOnlyHint is false. Call one only when the user asked for that change. \
+            Writing: most tools only read, but some write; their readOnlyHint is false. sync_project writes to the \
+            MORPHEUS database only and may be called whenever the data is out of date. Call another one, such as those \
+            that create a portfolio, a saved view or a policy pack, only when the user asked for that change. \
             apply_change_lifecycle_transition also needs the user's explicit confirmation and the revision you expect; \
             evaluate_change_transition tells whether a transition is allowed without applying it.""";
 
@@ -109,9 +113,10 @@ public final class MorpheusMcpServer {
     }
 
     /**
-     * A server built without a recorder counts nowhere: the MCP server serves no counters, and only the launcher, which
-     * hands the recorder of the process to {@link #run(Path, ExternalReferenceResolverRegistry, TechnicalContextProvider,
-     * ChangeWriteCapabilityResolver, OperationalRecorder)}, has somewhere to put them.
+     * A server built without a recorder counts nowhere, and one built without a provider catalog synchronizes no
+     * project: only the launcher, which hands the recorder of the process and the providers it packages to
+     * {@link #run(Path, ExternalReferenceResolverRegistry, TechnicalContextProvider, ChangeWriteCapabilityResolver,
+     * OperationalRecorder, PublishableProviderCatalog)}, has them.
      */
     @SuppressWarnings("java:S106") // System.out is the actual MCP wire-protocol stream, not a log write.
     public static McpSyncServer build(
@@ -125,6 +130,7 @@ public final class MorpheusMcpServer {
                 technicalContextProvider,
                 writeCapabilityResolver,
                 OperationalRecorder.noop(),
+                PublishableProviderCatalog.none(),
                 transport(System.in, System.out));
     }
 
@@ -137,6 +143,7 @@ public final class MorpheusMcpServer {
                 disabledNexus(),
                 deniedWrites(),
                 OperationalRecorder.noop(),
+                PublishableProviderCatalog.none(),
                 transport(inputStream, outputStream));
     }
 
@@ -156,16 +163,18 @@ public final class MorpheusMcpServer {
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
             OperationalRecorder recorder,
+            PublishableProviderCatalog providers,
             BoundedStdioServerTransportProvider transport) {
         Objects.requireNonNull(databasePath, "databasePath");
         Objects.requireNonNull(recorder, "recorder");
         Objects.requireNonNull(resolverRegistry, "resolverRegistry");
         Objects.requireNonNull(technicalContextProvider, "technicalContextProvider");
         Objects.requireNonNull(writeCapabilityResolver, "writeCapabilityResolver");
+        Objects.requireNonNull(providers, "providers");
         Objects.requireNonNull(transport, "transport");
         MorpheusMcpRuntime.recoverInterruptedPublications(databasePath, recorder);
         List<McpServerFeatures.SyncToolSpecification> tools = toolSpecifications(
-                databasePath, resolverRegistry, technicalContextProvider, writeCapabilityResolver, recorder);
+                databasePath, resolverRegistry, technicalContextProvider, writeCapabilityResolver, recorder, providers);
 
         return McpServer.sync(transport)
                 .serverInfo(SERVER_NAME, SERVER_VERSION)
@@ -178,16 +187,18 @@ public final class MorpheusMcpServer {
 
     /**
      * Every tool this server serves, assembled once so a contract test can hold the same list the transport
-     * does. A thirteenth tool class wired into the server but absent from the failure contract would otherwise
-     * be invisible to the tests that exist to catch exactly that.
+     * does. A tool class wired into the server but absent from the failure contract would otherwise be invisible to
+     * the tests that exist to catch exactly that.
      */
     public static List<McpServerFeatures.SyncToolSpecification> toolSpecifications(
             Path databasePath,
             ExternalReferenceResolverRegistry resolverRegistry,
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
-            OperationalRecorder recorder) {
+            OperationalRecorder recorder,
+            PublishableProviderCatalog providers) {
         List<McpServerFeatures.SyncToolSpecification> tools = new ArrayList<>(catalogueTools(databasePath, recorder));
+        tools.addAll(new MorpheusProjectMcpTools(databasePath, recorder, providers).specifications());
         tools.addAll(new MorpheusProductMcpTools().specifications());
         tools.addAll(new MorpheusPortfolioMcpTools(databasePath, recorder).specifications());
         tools.addAll(new MorpheusQueryMcpTools(databasePath, recorder).specifications());
@@ -267,23 +278,28 @@ public final class MorpheusMcpServer {
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver) {
         return run(databasePath, resolverRegistry, technicalContextProvider, writeCapabilityResolver,
-                OperationalRecorder.noop());
+                OperationalRecorder.noop(), PublishableProviderCatalog.none());
     }
 
-    /** Serves STDIO until end of input; every tool call counts what it puts on the database on {@code recorder}. */
+    /**
+     * Serves STDIO until end of input; every tool call counts what it puts on the database on {@code recorder}, and a
+     * project is synchronized through the providers of {@code providers}, which the launcher packages.
+     */
     @SuppressWarnings("java:S106") // System.out is the actual MCP wire-protocol stream, not a log write.
     public static int run(
             Path databasePath,
             ExternalReferenceResolverRegistry resolverRegistry,
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
-            OperationalRecorder recorder) {
+            OperationalRecorder recorder,
+            PublishableProviderCatalog providers) {
         return serve(
                 databasePath,
                 resolverRegistry,
                 technicalContextProvider,
                 writeCapabilityResolver,
                 recorder,
+                providers,
                 transport(System.in, System.out));
     }
 
@@ -296,6 +312,7 @@ public final class MorpheusMcpServer {
                 disabledNexus(),
                 deniedWrites(),
                 OperationalRecorder.noop(),
+                PublishableProviderCatalog.none(),
                 transport(inputStream, outputStream));
     }
 
@@ -305,6 +322,7 @@ public final class MorpheusMcpServer {
             TechnicalContextProvider technicalContextProvider,
             ChangeWriteCapabilityResolver writeCapabilityResolver,
             OperationalRecorder recorder,
+            PublishableProviderCatalog providers,
             BoundedStdioServerTransportProvider transport) {
         McpSyncServer server = build(
                 databasePath,
@@ -312,6 +330,7 @@ public final class MorpheusMcpServer {
                 technicalContextProvider,
                 writeCapabilityResolver,
                 recorder,
+                providers,
                 transport);
         try {
             transport.awaitTermination();

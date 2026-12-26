@@ -2,9 +2,12 @@ package com.morpheus.cli.command;
 
 import com.morpheus.application.ingestion.BoundedDiagnostics;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.payload.ProjectPayload;
+import com.morpheus.application.payload.PublicPayloads;
 import com.morpheus.application.provider.ProjectRegistration;
 import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
+import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.sync.IncompleteSourceScanException;
 import com.morpheus.application.sync.ProjectSynchronization;
 import com.morpheus.application.sync.ProjectSynchronizationReceipt;
@@ -73,9 +76,8 @@ public final class MorpheusProjectCli {
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
             return switch (subcommand) {
                 case "list" -> {
-                    List<ProjectView> projects = runtime.snapshots().listProjects().stream()
-                            .map(item -> new ProjectView(
-                                    item.id().toString(), item.rootLocator().value(), item.providerId().value()))
+                    List<ProjectPayload> projects = runtime.snapshots().listProjects().stream()
+                            .map(MorpheusProjectCli::view)
                             .toList();
                     if (run.json()) {
                         run.printJson(projects);
@@ -91,10 +93,11 @@ public final class MorpheusProjectCli {
                     Path workspace = ProjectWorkspace.existingDirectory(options.requiredPath("workspace"));
                     ProjectRegistration.Registered registered =
                             new ProjectRegistration(runtime.snapshots(), providers).register(workspace);
+                    ProjectPayload project = view(registered.project());
                     RegisteredView view = new RegisteredView(
-                            registered.project().id().toString(),
-                            registered.project().rootLocator().value(),
-                            registered.project().providerId().value(),
+                            project.projectId(),
+                            project.workspace(),
+                            project.provider(),
                             registered.otherProviders().stream().map(ProviderId::value).toList());
                     run.print(view,
                             "projectId=" + view.projectId() + System.lineSeparator()
@@ -154,7 +157,10 @@ public final class MorpheusProjectCli {
         run.print(view, String.join(System.lineSeparator(), lines));
     }
 
-    private record ProjectView(String projectId, String workspace, String provider) {}
+    private static ProjectPayload view(ProjectStoreEntry project) {
+        return PublicPayloads.project(project.id(), project.rootLocator(), project.providerId());
+    }
+
     private record RegisteredView(
             String projectId, String workspace, String provider, List<String> otherProviders) {}
     private record SyncView(

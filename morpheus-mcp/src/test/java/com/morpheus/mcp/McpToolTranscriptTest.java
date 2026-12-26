@@ -121,7 +121,8 @@ class McpToolTranscriptTest {
                 new ExternalReferenceResolverRegistry(List.of()),
                 McpServerTestDefaults.unconfiguredTechnicalContext(),
                 McpServerTestDefaults.deniedWriteCapability(),
-                OperationalRecorder.noop());
+                OperationalRecorder.noop(),
+                McpServerTestDefaults.noProviders());
     }
 
     @TestFactory

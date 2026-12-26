@@ -181,7 +181,8 @@ class GrowingCollectionToolsArePageableTest {
                 temporaryDirectory.resolve("guard.db").toAbsolutePath().normalize(),
                 new ExternalReferenceResolverRegistry(List.of()),
                 McpServerTestDefaults.unconfiguredTechnicalContext(),
-                McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop());
+                McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop(),
+                McpServerTestDefaults.noProviders());
         Map<String, Set<String>> served = new LinkedHashMap<>();
         for (McpServerFeatures.SyncToolSpecification specification : specifications) {
             Object properties = specification.tool().inputSchema().get("properties");
@@ -200,6 +201,7 @@ class GrowingCollectionToolsArePageableTest {
         one(map, "get_change", "one change of the active snapshot");
         one(map, "get_change_status", "the observable facts of one change; the lifecycle state is reported unavailable");
         one(map, "get_sync_status", "one freshness record for one project");
+        one(map, "sync_project", "a write answering with the receipt of one synchronization; its diagnostics are bounded in count");
         one(map, "get_product_info", "fixed product metadata");
         one(map, "check_product_update", "a fixed refusal: update discovery is CLI-only and performs no I/O");
         one(map, "create_portfolio", "a write answering with the portfolio it created");

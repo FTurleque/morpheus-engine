@@ -8,8 +8,10 @@ Spec de référence : portée par le changement actif `synchronize-a-project-thr
 Qui exécute la synchronisation d'un projet, ce que son reçu affirme, et l'état laissé après un refus, quelle que soit la
 surface qui la déclenche.
 
-- **Acteurs** : `sync` de la CLI (`MorpheusProjectCli`) et `POST /api/v1/projects/{projectId}/sync`
-  (`MorpheusProjectSyncApiService`), qui appellent `com.morpheus.application.sync.ProjectSynchronization`.
+- **Acteurs** : `sync` de la CLI (`MorpheusProjectCli`), `POST /api/v1/projects/{projectId}/sync`
+  (`MorpheusProjectSyncApiService`) et l'outil MCP `sync_project` (`MorpheusProjectMcpTools`,
+  [`mcp-project-bootstrap.md`](mcp-project-bootstrap.md)), qui appellent
+  `com.morpheus.application.sync.ProjectSynchronization`.
 - **Inclus** : l'enchaînement scan, plan, lecture, publication, clôture ; le reçu ; le refus d'un scan incomplet ; la
   règle qui réserve cet enchaînement au cas d'usage.
 - **Exclus** : ce qu'une lecture incomplète refuse ([`project-ingestion-port.md`](project-ingestion-port.md)) ; la
@@ -36,6 +38,7 @@ l'horloge ; il ne connaît aucun transport et ne garde rien entre deux appels.
 |---|---|---|
 | CLI `sync` | forcé avec `--force` ou sans snapshot `ACTIVE`, sinon non forcé | ne publie rien quand aucune source n'a changé |
 | HTTP | toujours forcé | publie à chaque appel |
+| MCP `sync_project` | forcé sans snapshot `ACTIVE` seulement, sinon non forcé | ne publie rien quand aucune source n'a changé |
 
 `[EXISTANT VÉRIFIÉ]` Aucun exécuteur incrémental n'existe : le cas d'usage le déclare lui-même au planificateur, donc une
 publication se dit toujours `FULL_REBUILD`, avec sa raison (ADR-0193). Un déclencheur non forcé sur un projet sans snapshot
@@ -45,7 +48,8 @@ publication se dit toujours `FULL_REBUILD`, avec sa raison (ADR-0193). Un décle
 
 `[EXISTANT VÉRIFIÉ]` `ProjectSynchronizationReceipt` porte le projet, le snapshot, le mode, sa raison, le nombre de sources,
 d'exigences et de liens, les diagnostics de la lecture et `published`. Son constructeur refuse un reçu publié qui ne serait
-pas une reconstruction complète avec sa raison, et un reçu non publié qui porterait un diagnostic.
+pas une reconstruction complète avec sa raison, et un reçu non publié qui porterait un diagnostic. HTTP et MCP le rendent
+sous les mêmes clés, par `ProjectSynchronizationPublicView` ; seuls les diagnostics diffèrent, filtrés pour HTTP.
 
 Quand rien n'a changé, `snapshotId`, `requirements` et `traceLinks` sont ceux du snapshot `ACTIVE` ; les diagnostics sont
 vides, aucune source n'ayant été lue par le provider. Cette réponse coûte quatre lectures des stores de snapshot. Le
@@ -56,17 +60,18 @@ décompte des liens n'a pas de lecture propre : il charge les liens du snapshot 
 `[EXISTANT VÉRIFIÉ]` Toute exception levée après la préparation du plan le clôt en échec, puis est relancée. Si la clôture
 échoue à son tour, l'appelant reçoit toujours l'échec d'origine, qui porte l'autre en exception supprimée.
 
-| Cas | Exception | CLI | HTTP | État enregistré |
-|---|---|---|---|---|
-| scan incomplet | `IncompleteSourceScanException` | `STATE_ERROR`, échecs locaux | `409 STATE_CONFLICT`, échecs publics | `SCAN_INCOMPLETE` |
-| lecture incomplète | `IncompleteProjectReadException` | `STATE_ERROR` | `409 STATE_CONFLICT` | `BASELINE_INCONSISTENT` |
-| état déplacé par une autre synchronisation | `SyncStateConflictException` | `STATE_ERROR` | `409 STATE_CONFLICT` | celui de l'autre synchronisation, intact |
+| Cas | Exception | CLI | HTTP | MCP | État enregistré |
+|---|---|---|---|---|---|
+| scan incomplet | `IncompleteSourceScanException` | `STATE_ERROR`, échecs locaux | `409 STATE_CONFLICT`, échecs publics | échec d'outil, échecs publics | `SCAN_INCOMPLETE` |
+| lecture incomplète | `IncompleteProjectReadException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | `BASELINE_INCONSISTENT` |
+| état déplacé par une autre synchronisation | `SyncStateConflictException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | celui de l'autre synchronisation, intact |
 
 `IncompleteSourceScanException` expose deux projections, `failures()` et `publicFailures()`, et n'en choisit aucune ; son
-message ne nomme aucune source. Chaque transport compose le sien : un chemin du serveur n'atteint pas un client HTTP.
+message ne nomme aucune source. Chaque transport compose le sien : un chemin du serveur n'atteint pas un client HTTP, ni
+le texte d'un échec d'outil MCP.
 
-L'état d'un scan incomplet reçoit deux écritures, la tentative puis sa clôture : sa révision avance de deux, sur la
-CLI comme sur HTTP.
+L'état d'un scan incomplet reçoit deux écritures, la tentative puis sa clôture : sa révision avance de deux, sur toute
+surface.
 
 ### La règle (R1)
 
@@ -78,7 +83,7 @@ planificateur, donc aucune liste nommée n'existe.
 
 | Vue | Type réel | Question | Parties | Exigences | Emplacement |
 |---|---|---|---|---|---|
-| Composants | flowchart (composants, adaptation UML) | Qui enchaîne la synchronisation ? | CLI et câblage, API HTTP locale et distante, Ingestion et publication | R1 | [ci-dessous](#qui-enchaîne-la-synchronisation-) |
+| Composants | flowchart (composants, adaptation UML) | Qui enchaîne la synchronisation ? | CLI et câblage, API HTTP locale et distante, Serveur MCP, Ingestion et publication | R1 | [ci-dessous](#qui-enchaîne-la-synchronisation-) |
 | Séquence nominale et refus | sequenceDiagram (UML) | Que se passe-t-il du déclenchement au reçu, et sur un scan incomplet ? | surface, cas d'usage, planificateur, publication | R1, R2, R3 | [ci-dessous](#que-se-passe-t-il-du-déclenchement-au-reçu-et-sur-un-scan-incomplet-) |
 
 Non applicables : activité (la seule décision, publier ou non, est l'`alt` de la séquence) ; classes (un record de reçu sans
@@ -94,6 +99,7 @@ flowchart TB
     subgraph surfaces["Surfaces"]
         cli["MorpheusProjectCli"]
         api["MorpheusProjectSyncApiService"]
+        mcp["MorpheusProjectMcpTools"]
     end
     subgraph application["Ingestion et publication"]
         usecase["ProjectSynchronization"]
@@ -105,6 +111,7 @@ flowchart TB
     end
     cli -->|"synchronize"| usecase
     api -->|"synchronize"| usecase
+    mcp -->|"synchronize"| usecase
     usecase -->|"scan"| scanner
     usecase -->|"prepare, complete, fail"| planner
     usecase -->|"read"| ingestion
@@ -121,8 +128,8 @@ Type : sequenceDiagram (UML) · Existant vérifié · Exigences R1, R2, R3.
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Appelant as Utilisateur CLI ou client HTTP
-    participant Surface as MorpheusProjectCli ou MorpheusProjectSyncApiService
+    actor Appelant as Utilisateur CLI, client HTTP ou MCP
+    participant Surface as Surface : CLI, HTTP ou MCP
     participant UC as ProjectSynchronization
     participant Plan as IncrementalSyncService
     participant Pub as ObservedProjectSnapshotPublisher
@@ -133,7 +140,7 @@ sequenceDiagram
     alt scan incomplet
         UC->>Plan: fail(plan)
         UC-->>Surface: IncompleteSourceScanException, deux projections
-        Surface-->>Appelant: STATE_ERROR ou 409, ACTIVE inchangé
+        Surface-->>Appelant: STATE_ERROR, 409 ou échec d'outil, ACTIVE inchangé
     else aucune source changée, déclencheur non forcé
         UC->>Plan: complete(plan)
         UC-->>Surface: reçu published=false, décomptes de l'ACTIVE
@@ -162,8 +169,8 @@ scan incomplet.
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Deux surfaces, un même reçu | composants, séquence | changement actif | [`SyncReceiptSaysWhatRanOnEverySurfaceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/SyncReceiptSaysWhatRanOnEverySurfaceTest.java)`#theTwoSurfacesAnswerTheSameReceiptForOneStateOfTheWorkspace` et `#aPublishedReceiptSaysFullRebuildAndAnUnpublishedOneSaysIncremental` |
-| R1 | Une classe de transport enchaîne les étapes | composants | idem | [`SynchronizationHasOneUseCaseArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SynchronizationHasOneUseCaseArchitectureTest.java)`#noTransportDependsOnTheSynchronizationPlanner` (violation plantée vue rouge, puis retirée) et `#theRuleExaminesTheThreeTransportsAndTheTwoSurfacesThatSynchronize` |
+| R1 | Deux surfaces, un même reçu | composants, séquence | changement actif | [`SyncReceiptSaysWhatRanOnEverySurfaceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/SyncReceiptSaysWhatRanOnEverySurfaceTest.java)`#theTwoSurfacesAnswerTheSameReceiptForOneStateOfTheWorkspace`, `#aPublishedReceiptSaysFullRebuildAndAnUnpublishedOneSaysIncremental` et `#theMcpServerPublishesAChangeAndNothingElseUnderTheKeysOfTheHttpReceipt` |
+| R1 | Une classe de transport enchaîne les étapes | composants | idem | [`SynchronizationHasOneUseCaseArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SynchronizationHasOneUseCaseArchitectureTest.java)`#noTransportDependsOnTheSynchronizationPlanner` (violation plantée vue rouge, puis retirée) et `#theRuleExaminesTheThreeTransportsAndTheClassOfEachThatSynchronizes` |
 | R2 | Scan incomplet par la CLI | séquence | idem | [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#aSyncWhoseScanIsIncompleteClosesItsPlanInFailureAndLeavesTheActiveSnapshot` |
 | R2 | Scan incomplet par HTTP | séquence | idem | [`MorpheusApiProjectSyncIntegrationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusApiProjectSyncIntegrationTest.java)`#aSyncWhoseScanIsIncompleteClosesItsPlanInFailureAndNamesNoServerLocation` ; fichier illisible, sur un système POSIX : [`MorpheusProjectSyncDisclosureTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusProjectSyncDisclosureTest.java) |
 | R3 | Second appel sans changement | séquence | idem | `MorpheusCliTest#aSyncWithoutChangeReportsTheCountsOfTheActiveSnapshotInTextAndInJson` ; coût : `ProjectSynchronizationTest#aSynchronizationWithoutChangeReadsTheSnapshotStoresFourTimesAndWritesNothingToThem` |

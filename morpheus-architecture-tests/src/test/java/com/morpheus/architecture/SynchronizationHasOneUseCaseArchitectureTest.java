@@ -43,7 +43,7 @@ class SynchronizationHasOneUseCaseArchitectureTest {
     }
 
     @Test
-    void theRuleExaminesTheThreeTransportsAndTheTwoSurfacesThatSynchronize() {
+    void theRuleExaminesTheThreeTransportsAndTheClassOfEachThatSynchronizes() {
         for (String transport : TRANSPORTS) {
             assertTrue(PRODUCTION.stream().anyMatch(type -> type.getPackageName().startsWith(transport)),
                     "no production class of " + transport + " is imported");
@@ -54,6 +54,7 @@ class SynchronizationHasOneUseCaseArchitectureTest {
                 .map(JavaClass::getName)
                 .collect(Collectors.toSet());
         assertEquals(Set.of("com.morpheus.api.MorpheusProjectSyncApiService",
-                "com.morpheus.cli.command.MorpheusProjectCli"), synchronizing);
+                "com.morpheus.cli.command.MorpheusProjectCli",
+                "com.morpheus.mcp.MorpheusProjectMcpTools"), synchronizing);
     }
 }

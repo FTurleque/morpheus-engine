@@ -5,8 +5,11 @@ import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.decision.DesignDecision;
+import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.scenario.Scenario;
+import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.task.ImplementationTask;
 import com.morpheus.domain.version.EntityVersion;
@@ -23,6 +26,7 @@ import java.util.Map;
 public final class PublicPayloads {
 
     private static final String ID = "id";
+    private static final String PROJECT_ID = "projectId";
     private static final String TITLE = "title";
     private static final String KEY = "key";
     private static final String CHANGE_ID = "changeId";
@@ -31,10 +35,22 @@ public final class PublicPayloads {
     private PublicPayloads() {
     }
 
+    /** A registered project, with the workspace it was registered with: for a caller of the same machine. */
+    public static ProjectPayload project(ProjectSpecificationId id, SourceLocator root, ProviderId provider) {
+        return new ProjectPayload(id.toString(), root.value(), provider.value());
+    }
+
+    /** The same project for a caller of another machine, to whom a pathname of the server is not told. */
+    public static Map<String, Object> projectWithoutLocation(ProjectSpecificationId id, ProviderId provider) {
+        return PayloadMap.of(
+                PROJECT_ID, id.toString(),
+                "provider", provider.value());
+    }
+
     public static Map<String, Object> specification(Specification item) {
         return PayloadMap.of(
                 ID, item.id().toString(),
-                "projectId", item.projectId().toString(),
+                PROJECT_ID, item.projectId().toString(),
                 KEY, item.key(),
                 TITLE, item.title(),
                 "description", item.description().orElse(""));
@@ -71,7 +87,7 @@ public final class PublicPayloads {
     public static Map<String, Object> change(ChangeProposal item) {
         return PayloadMap.of(
                 ID, item.id().toString(),
-                "projectId", item.projectId().toString(),
+                PROJECT_ID, item.projectId().toString(),
                 KEY, item.key().orElse(""),
                 TITLE, item.title(),
                 "intent", item.intent(),

@@ -61,8 +61,8 @@ public final class MorpheusPortfolioMcpTools {
                         List.of(
                                 portfolioId(),
                                 text("projectId",
-                                        "MORPHEUS project identifier (UUID) of the project to register, as `morpheus "
-                                                + "projects list` prints it."),
+                                        "MORPHEUS project identifier (UUID) of the project to register, returned by "
+                                                + "list_projects."),
                                 text("name", "Name shown for the project in this portfolio, 256 characters at most."),
                                 text("workspace",
                                         "Path of the project's workspace, recorded as an observation; MORPHEUS neither "

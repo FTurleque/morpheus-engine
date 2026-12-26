@@ -7,7 +7,11 @@ import static com.morpheus.mcp.SharedToolProperties.changeId;
 import static com.morpheus.mcp.SharedToolProperties.projectId;
 import static com.morpheus.mcp.SharedToolProperties.requirementId;
 
-/** Exact read-only MCP tool catalog with strict JSON Schema inputs. */
+/**
+ * The tools that read the ACTIVE snapshot and the synchronization state of one project, with strict JSON Schema inputs.
+ * They all read, and they are not every tool of the server: the other capability classes declare their own, some of
+ * which write.
+ */
 public final class MorpheusMcpToolCatalog {
     public static final int DEFAULT_LIMIT = 50;
     public static final int MAX_LIMIT = 100;
@@ -98,11 +102,13 @@ public final class MorpheusMcpToolCatalog {
         return new McpToolDefinition(name, description, properties, List.of(required), McpToolIntent.READ);
     }
 
-    private static McpToolProperty offset() {
+    /** The bound {@link McpCatalogTool#page} enforces. */
+    static McpToolProperty offset() {
         return SharedToolProperties.offset(1_000_000);
     }
 
-    private static McpToolProperty limit() {
+    /** The default and the bounds {@link McpCatalogTool#page} enforces. */
+    static McpToolProperty limit() {
         return SharedToolProperties.limit(DEFAULT_LIMIT, MAX_LIMIT);
     }
 

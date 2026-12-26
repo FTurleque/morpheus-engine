@@ -3,7 +3,6 @@ package com.morpheus.api;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.api.transport.BoundaryFailureMessage;
 import com.morpheus.application.foundation.PayloadMap;
-import com.morpheus.application.ingestion.BoundedDiagnostics;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.provider.ProviderNotPackagedException;
 import com.morpheus.application.provider.PublishableProvider;
@@ -11,6 +10,7 @@ import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.sync.IncompleteSourceScanException;
 import com.morpheus.application.sync.ProjectSynchronization;
+import com.morpheus.application.sync.ProjectSynchronizationPublicView;
 import com.morpheus.application.sync.ProjectSynchronizationReceipt;
 import com.morpheus.application.sync.SyncFreshness;
 import com.morpheus.application.sync.SyncFreshnessService;
@@ -68,17 +68,7 @@ public final class MorpheusProjectSyncApiService {
                     recorder,
                     Clock.systemUTC())
                     .synchronize(projectId, provider, workspace, normalizedRevision, SyncPlan.Trigger.manual().forced());
-            return PayloadMap.of(
-                    "projectId", receipt.projectId().toString(),
-                    "snapshotId", receipt.snapshotId().toString(),
-                    "mode", receipt.mode().name(),
-                    "fullRebuildReason", receipt.fullRebuildReason().map(Enum::name).orElse("none"),
-                    "sourceCount", receipt.sourceCount(),
-                    "requirementCount", receipt.requirementCount(),
-                    "traceabilityLinkCount", receipt.traceabilityLinkCount(),
-                    "diagnosticCount", receipt.diagnostics().size(),
-                    "published", receipt.published(),
-                    "diagnostics", BoundedDiagnostics.remote(receipt.diagnostics()));
+            return ProjectSynchronizationPublicView.remote(receipt);
         } catch (IncompleteSourceScanException incomplete) {
             // The public projection, never failures(): a scan failure carries the pathname the platform put in it,
             // and this route is reachable remotely by a WRITE caller who supplied none of the server's layout.

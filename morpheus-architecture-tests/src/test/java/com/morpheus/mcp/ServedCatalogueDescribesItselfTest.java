@@ -273,7 +273,8 @@ class ServedCatalogueDescribesItselfTest {
                         temporaryDirectory.resolve("self-description.db").toAbsolutePath().normalize(),
                         new ExternalReferenceResolverRegistry(List.of()),
                         McpServerTestDefaults.unconfiguredTechnicalContext(),
-                        McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop())
+                        McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop(),
+                        McpServerTestDefaults.noProviders())
                 .stream()
                 .map(McpServerFeatures.SyncToolSpecification::tool)
                 .toList();

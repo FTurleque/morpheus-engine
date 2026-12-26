@@ -85,7 +85,8 @@ class McpStoreFailureInjectionTest {
                         database,
                         new ExternalReferenceResolverRegistry(List.of()),
                         McpServerTestDefaults.unconfiguredTechnicalContext(),
-                        McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop())
+                        McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop(),
+                        McpServerTestDefaults.noProviders())
                 .stream()
                 .map(specification -> specification.tool().name())
                 .sorted()
@@ -136,6 +137,8 @@ class McpStoreFailureInjectionTest {
         classes.put("AcceptanceCriteria", new MorpheusAcceptanceCriteriaMcpTools(database, OperationalRecorder.noop()).specifications());
         classes.put("SyncStatus", new MorpheusSyncStatusMcpTools(database, OperationalRecorder.noop()).specifications());
         classes.put("Product", new MorpheusProductMcpTools().specifications());
+        classes.put("Project", new MorpheusProjectMcpTools(
+                database, OperationalRecorder.noop(), McpServerTestDefaults.noProviders()).specifications());
         classes.put("Portfolio", new MorpheusPortfolioMcpTools(database, OperationalRecorder.noop()).specifications());
         classes.put("Query", new MorpheusQueryMcpTools(database, OperationalRecorder.noop()).specifications());
         classes.put("Policy", new MorpheusPolicyMcpTools(database, OperationalRecorder.noop()).specifications());

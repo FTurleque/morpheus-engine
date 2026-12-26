@@ -27,7 +27,8 @@ Ce qu'un client MCP qui ne connaît ni la CLI ni la documentation apprend du ser
 
 - **Instructions** : `MorpheusMcpServer.INSTRUCTIONS`, texte anglais sans chemin, identifiant ni contenu de workspace.
   Sa borne est `MorpheusMcpServer.MAX_INSTRUCTIONS_CHARS`. Un nom d'outil y est écrit en toutes lettres et reconnu à son
-  tiret bas.
+  tiret bas. Le point de départ est `list_projects` ; `sync_project` sert quand les données ne sont plus à jour
+  ([`mcp-project-bootstrap`](mcp-project-bootstrap.md)).
 - **Définition d'un outil** : `McpToolDefinition` (nom, description, paramètres, obligatoires, intention) est le seul
   type qui construit un `McpSchema.Tool`. Il publie les paramètres dans l'ordre de leur déclaration.
 - **Refus à la construction** (`IllegalArgumentException`) : un outil ou un paramètre sans description, un paramètre
@@ -50,6 +51,7 @@ ses valeurs admises quand le schéma ne les énumère pas.
 |---|---|---|
 | 2026-12-25 | jar de la version 1.2.4, sans description de paramètre ni annotation | 34 402 |
 | 2026-12-26 | classes de ce changement, 58 outils décrits et annotés | 65 912 |
+| 2026-12-26 | avec `list_projects` et `sync_project`, 60 outils | 67 076 |
 
 La réponse tient dans une trame, bornée par `BoundedStdioServerTransportProvider.DEFAULT_MAX_FRAME_BYTES` (1 Mio).
 
@@ -94,7 +96,7 @@ Type : composants (organigramme, adaptation UML) · Existant vérifié · Exigen
 flowchart TB
     subgraph mcp["Serveur MCP : morpheus-mcp"]
         catalog["MorpheusMcpToolCatalog"]
-        families["Onze classes de capacité hors catalogue"]
+        families["Classes de capacité hors catalogue"]
         shared["SharedToolProperties, PageArguments"]
         definition["McpToolDefinition"]
         server["MorpheusMcpServer<br/>INSTRUCTIONS"]
@@ -179,9 +181,6 @@ toutes les descriptions.
 
 ## Écarts et questions ouvertes
 
-- `[EXISTANT VÉRIFIÉ]` Aucun outil servi ne liste les projets. Les instructions renvoient à l'utilisateur et à
-  `morpheus projects list`, et nomment `get_portfolio_overview` pour qui tient déjà un `portfolioId`. Le changement actif
-  `let-an-mcp-client-list-projects-and-synchronize-one` remplace cette phrase.
 - `[EXISTANT VÉRIFIÉ]` Aucun outil servi ne liste les portfolios : un `portfolioId` vient de `create_portfolio` ou de
   `morpheus portfolio list`.
 - `[EXISTANT VÉRIFIÉ]` Une règle de politique `QUERY_ASSERTION` attend une requête encodée en Base64 qu'aucune surface

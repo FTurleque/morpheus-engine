@@ -79,7 +79,13 @@ class RemoteServerArchitectureTest {
                 "the HTTP project view must name the workspace");
         assertFalse(projects.contains("result.put(\"workspace\", entry.rootLocator().value())"),
                 "the HTTP project view must not expose the absolute workspace pathname");
-        assertTrue(cli.contains("item.id().toString(), item.rootLocator().value(), item.providerId().value()"),
+        assertTrue(projects.contains("PublicPayloads.projectWithoutLocation("),
+                "the HTTP project view must start from the shape that names no location");
+        assertFalse(projects.contains("PublicPayloads.project("),
+                "the HTTP project view must not use the shape that names the workspace pathname");
+        String payloads = Files.readString(ProductionSources.mainSource("morpheus-application", "PublicPayloads"));
+        assertTrue(cli.contains("PublicPayloads.project(project.id(), project.rootLocator(), project.providerId())")
+                        && payloads.contains("new ProjectPayload(id.toString(), root.value(), provider.value())"),
                 "the local CLI must keep the workspace pathname an operator passes back to --workspace");
 
         assertTrue(integrations.contains("IntegrationStatusDisclosure.project("),

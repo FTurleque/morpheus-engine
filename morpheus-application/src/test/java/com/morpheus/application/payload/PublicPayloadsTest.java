@@ -45,6 +45,16 @@ class PublicPayloadsTest {
     private static final ChangeId CHANGE = ChangeId.generate();
 
     @Test
+    void aProjectTellsItsWorkspaceOnlyInTheShapeThatIsNotWithoutLocation() {
+        ProviderId provider = new ProviderId("test");
+
+        assertShape(PublicPayloads.projectWithoutLocation(PROJECT, provider),
+                "projectId", PROJECT.toString(), "provider", "test");
+        assertEquals(new ProjectPayload(PROJECT.toString(), "/work/specs", "test"),
+                PublicPayloads.project(PROJECT, SourceLocator.file("/work/specs"), provider));
+    }
+
+    @Test
     void aSpecificationShowsItsIdentifiersKeyTitleAndDescription() {
         Specification item = new Specification(SPECIFICATION, PROJECT, "auth", "Auth", Optional.empty(), PROVENANCE);
 

@@ -44,6 +44,7 @@ MorpheusRequirementMcpTools            recherche et traçabilité des requiremen
 MorpheusChangeMcpTools                 changes, éléments attachés, contexte et faits de lifecycle
 MorpheusAcceptanceCriteriaMcpTools     critères d'acceptation d'un change
 MorpheusSyncStatusMcpTools             fraîcheur de synchronisation
+MorpheusProjectMcpTools                liste des projets et synchronisation de l'un d'eux
 MorpheusProductMcpTools                version et informations produit
 MorpheusPortfolioMcpTools              portfolios et références inter-projets
 MorpheusQueryMcpTools                  Query DSL / saved views / exports
@@ -90,7 +91,7 @@ Les erreurs de schéma sont rejetées avant l’appel applicatif. Les erreurs m�
 
 Un refus que le service *rend* au lieu de le lever est aussi un résultat en erreur : `apply_change_lifecycle_transition` répond `isError: true` pour `CONFLICT`, `NOT_AUTHORIZED`, `REQUIRES_CONFIRMATION` et `REJECTED`, et `isError: false` pour `APPLIED` et `ALREADY_APPLIED`. Le corps JSON est identique dans les deux cas (`state`, `reason`, `lifecycleState`, `audit`). La partition est `ChangeLifecycleMutationResultState.successful()`, et tout résultat d'erreur est construit par `McpToolFailure` (ADR-0102).
 
-Un outil qui lit une collection qui ne fait que croître prend `offset` et `limit` (50 par défaut, de 1 à 100), parce que le conseil rendu quand une réponse dépasse le cadre d'1 Mio est de « réessayer avec un `limit` plus petit ». Les bornes sont lues et déclarées par `PageArguments`, la page est `PagedEnvelope.slice`, et `GrowingCollectionToolsArePageableTest` refuse tout outil servi qui ne pagine pas sans figurer, avec une raison, dans sa liste d'exemptions (ADR-0151). Aujourd'hui : `get_policy_audit`, `list_policy_pack_versions`, `list_saved_view_versions`. Pour `list_policy_pack_versions` et `list_saved_view_versions`, la borne limite la réponse, pas la lecture. `get_policy_audit` est borné à la source : la page est demandée au store (`PageArguments.request`), qui ne construit que ses enregistrements (ADR-0151).
+Un outil qui lit une collection qui ne fait que croître prend `offset` et `limit` (50 par défaut, de 1 à 100), parce que le conseil rendu quand une réponse dépasse le cadre d'1 Mio est de « réessayer avec un `limit` plus petit ». Les bornes sont lues et déclarées par `PageArguments`, la page est `PagedEnvelope.slice`, et `GrowingCollectionToolsArePageableTest` refuse tout outil servi qui ne pagine pas sans figurer, avec une raison, dans sa liste d'exemptions (ADR-0151). Aujourd'hui : `get_policy_audit`, `list_policy_pack_versions`, `list_projects`, `list_saved_view_versions`. Pour `list_policy_pack_versions`, `list_projects` et `list_saved_view_versions`, la borne limite la réponse, pas la lecture. `get_policy_audit` est borné à la source : la page est demandée au store (`PageArguments.request`), qui ne construit que ses enregistrements (ADR-0151).
 
 ## 4. Lecture, gestion et mutation
 
@@ -104,6 +105,10 @@ reasoning != lifecycle mutation
 saved view query != materialized truth
 export != mutation
 ```
+
+Le tool `sync_project` écrit dans la base de MORPHEUS, jamais dans le workspace : il publie un snapshot du projet désigné
+par `projectId`, sans chemin, sans forçage et sans confirmation (ADR-0193). Aucun tool n'enregistre un projet. Détail et
+refus : [`mcp-project-bootstrap`](specifications/mcp-project-bootstrap.md).
 
 Le tool `apply_change_lifecycle_transition` conserve les garde-fous :
 

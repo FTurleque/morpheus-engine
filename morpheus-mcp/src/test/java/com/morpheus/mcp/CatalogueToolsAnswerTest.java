@@ -231,7 +231,8 @@ class CatalogueToolsAnswerTest {
                     new ExternalReferenceResolverRegistry(List.of()),
                     McpServerTestDefaults.unconfiguredTechnicalContext(),
                     McpServerTestDefaults.deniedWriteCapability(),
-                    OperationalRecorder.noop());
+                    OperationalRecorder.noop(),
+                    McpServerTestDefaults.noProviders());
         }
 
         McpSchema.CallToolResult call(String tool, Map<String, Object> arguments) {

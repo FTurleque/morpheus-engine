@@ -17,8 +17,7 @@ final class SharedToolProperties {
 
     static McpToolProperty projectId() {
         return McpToolProperty.nonEmptyText("projectId",
-                "MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview "
-                        + "returns it for a portfolio member.");
+                "MORPHEUS project identifier (UUID) returned by list_projects; not the name or the path of the project.");
     }
 
     static McpToolProperty changeId() {
@@ -38,8 +37,8 @@ final class SharedToolProperties {
 
     static McpToolProperty scopeId() {
         return McpToolProperty.nonEmptyText("scopeId",
-                "Identifier (UUID) of the project or portfolio that scopeKind names; `morpheus projects list` and "
-                        + "`morpheus portfolio list` print them.");
+                "Identifier (UUID) of the project or portfolio that scopeKind names; list_projects returns those of the "
+                        + "projects, `morpheus portfolio list` prints those of the portfolios.");
     }
 
     static McpToolProperty offset() {

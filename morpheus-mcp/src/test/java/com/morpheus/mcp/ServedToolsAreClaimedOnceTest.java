@@ -42,7 +42,8 @@ class ServedToolsAreClaimedOnceTest {
                 new ExternalReferenceResolverRegistry(List.of()),
                 McpServerTestDefaults.unconfiguredTechnicalContext(),
                 McpServerTestDefaults.deniedWriteCapability(),
-                OperationalRecorder.noop());
+                OperationalRecorder.noop(),
+                McpServerTestDefaults.noProviders());
         int catalogued = new MorpheusMcpToolCatalog().tools().size();
         assertTrue(served.size() > catalogued, "the server publishes no tool beside the " + catalogued
                 + " of the catalogue: too few to be read: " + served.size());

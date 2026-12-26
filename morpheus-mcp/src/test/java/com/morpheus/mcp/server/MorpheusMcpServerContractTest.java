@@ -35,7 +35,8 @@ class MorpheusMcpServerContractTest {
                         new ExternalReferenceResolverRegistry(List.of()),
                         McpServerTestDefaults.unconfiguredTechnicalContext(),
                         McpServerTestDefaults.deniedWriteCapability(),
-                        OperationalRecorder.noop())
+                        OperationalRecorder.noop(),
+                        McpServerTestDefaults.noProviders())
                 .stream()
                 .filter(specification -> catalogued.contains(specification.tool().name()))
                 .toList();

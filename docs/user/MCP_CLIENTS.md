@@ -331,9 +331,33 @@ Une entrée sélectionnée mais non créée peut indiquer :
 - client modifié depuis une installation précédente ;
 - commande cliente ayant dépassé le timeout borné.
 
-## 11. Sécurité et writes
+## 11. Premier échange avec un assistant
 
-Le câblage d’un client ne lui accorde pas automatiquement une capacité d’écriture.
+Enregistrer le projet une fois, depuis un terminal ; c'est le seul geste que l'assistant ne peut pas faire :
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\MORPHEUS\morpheus.exe" projects add --workspace C:\chemin\du\projet
+```
+
+Demander ensuite à l'assistant, par exemple : « Avec MORPHEUS, quelles exigences parlent de la connexion ? » Il enchaîne
+seul :
+
+```text
+list_projects      trouve l'identifiant du projet et son répertoire
+sync_project       lit les spécifications et publie un premier snapshot
+find_requirements  cherche dans ce snapshot
+```
+
+Après une modification des spécifications, lui demander de resynchroniser : `sync_project` relit le répertoire enregistré.
+Sans changement, il ne publie rien et répond `published: false`. Il n'écrit que dans la base de MORPHEUS, jamais dans le
+projet. Votre client peut demander votre accord, car l'outil s'annonce comme une écriture.
+
+Si le projet n'apparaît pas dans `list_projects`, il n'est pas enregistré, ou le client utilise un autre
+`MORPHEUS_DATA_DIR` que le terminal.
+
+## 12. Sécurité et writes
+
+Le câblage d’un client ne lui accorde pas automatiquement la capacité de modifier un changement.
 
 ```text
 READ_CHANGES != WRITE_CHANGE

@@ -149,7 +149,8 @@ class McpFailureContractTest {
                 database(),
                 new ExternalReferenceResolverRegistry(List.of()),
                 McpServerTestDefaults.unconfiguredTechnicalContext(),
-                McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop());
+                McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop(),
+                McpServerTestDefaults.noProviders());
     }
 
     private Path database() {

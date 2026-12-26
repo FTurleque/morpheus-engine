@@ -12,7 +12,7 @@
 sequenceDiagram
   autonumber
   actor U as Utilisateur
-  participant S as CLI / HTTP
+  participant S as CLI / MCP / HTTP
   participant A as Application (un seul cas d'usage)
   participant P as Provider
   participant W as Workspace
@@ -116,6 +116,29 @@ sequenceDiagram
   Client->>Launcher: fermeture STDIO / arrêt processus
   Launcher->>Runtime: shutdown
 ```
+
+Ce qu'un assistant fait seul par ce serveur, et ce qui lui est refusé :
+
+```mermaid
+flowchart LR
+    agent["Assistant de code"]
+    humain["Utilisateur"]
+    subgraph morpheus["MORPHEUS"]
+        lister(["Lister les projets"])
+        rafraichir(["Synchroniser un projet"])
+        lire(["Lire exigences et changements"])
+        enregistrer(["Enregistrer un workspace"])
+    end
+    agent -->|"MCP, lecture"| lister
+    agent -->|"MCP, écriture"| rafraichir
+    agent -->|"MCP, lecture"| lire
+    humain -->|"CLI ou HTTP"| enregistrer
+    agent -.-x|"refusé"| enregistrer
+    lire -.->|"include"| lister
+```
+
+Quel répertoire du poste est lu reste le choix d'une personne : aucun outil n'enregistre un projet, et `sync_project` ne
+prend pas de chemin ([`mcp-project-bootstrap`](../../developer/specifications/mcp-project-bootstrap.md)).
 
 La version **2.0.0** mentionnée dans le build est la version du **SDK Java MCP**,
 pas un numéro de version du protocole à afficher comme contrat produit.

@@ -53,6 +53,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `failure-text-ownership` | [texte d'un échec formé par un seul propriétaire](failure-text-ownership.md) | [spec](../../../openspec/specs/failure-text-ownership/spec.md) |
 | `payload-map-construction` | [construction des cartes de réponse](payload-map-construction.md) | [spec](../../../openspec/specs/payload-map-construction/spec.md) |
 | `mcp-catalogue-self-description` | [ce que le serveur MCP dit de lui-même](mcp-catalogue-self-description.md) | changement actif `describe-the-mcp-catalogue-to-its-client` |
+| `mcp-project-bootstrap` | [découvrir et rafraîchir un projet par MCP](mcp-project-bootstrap.md) | changement actif `let-an-mcp-client-list-projects-and-synchronize-one` |
 | `mcp-tool-failure-contract` | [échec d'un outil MCP et borne d'un appel](mcp-tool-failure-contract.md) | [spec](../../../openspec/specs/mcp-tool-failure-contract/spec.md) |
 | `mcp-peer-launch-command` | [commande de lancement d'un pair MCP](mcp-peer-launch-command.md) | [spec](../../../openspec/specs/mcp-peer-launch-command/spec.md) |
 | `mcp-peer-settings-resolution` | [résolution des réglages d'un pair MCP](mcp-peer-settings-resolution.md) | [spec](../../../openspec/specs/mcp-peer-settings-resolution/spec.md) |
