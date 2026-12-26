@@ -32,7 +32,8 @@
 - [x] 4.2 Compléter la matrice de traçabilité — vérification : chaque exigence a sa preuve
   - Preuve : section « Traçabilité » de `docs/developer/specifications/mcp-quality-and-analysis.md`.
 - [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
-- [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné
+- [x] 4.4 Lancer `archgate check` — vérification : verdict consigné
+  - Preuve : 40 règles sur 40, aucune erreur (2026-12-26, clone en fins de ligne LF de `1a9678e2a`).
 - [ ] 4.5 Lancer `scripts/validate.cmd m28` (Windows) — vérification : relevé lu
 - [ ] 4.6 Lancer `bash scripts/validate-m28.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
 
