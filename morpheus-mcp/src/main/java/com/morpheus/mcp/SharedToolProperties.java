@@ -1,5 +1,8 @@
 package com.morpheus.mcp;
 
+import com.morpheus.domain.change.lifecycle.ChangeAbandonmentReason;
+import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -55,6 +58,16 @@ final class SharedToolProperties {
     static McpToolProperty portfolioId() {
         return McpToolProperty.nonEmptyText("portfolioId",
                 "Portfolio identifier (UUID), as create_portfolio returns it or `morpheus portfolio list` prints it.");
+    }
+
+    static McpToolProperty lifecycleState(String name, String description) {
+        return McpToolProperty.oneOf(name, description,
+                Arrays.stream(ChangeLifecycleState.values()).map(Enum::name).toList());
+    }
+
+    static McpToolProperty abandonmentReason(String name, String description) {
+        return McpToolProperty.oneOf(name, description,
+                Arrays.stream(ChangeAbandonmentReason.values()).map(Enum::name).toList());
     }
 
     /** The admitted values of a parameter whose schema does not list them, for its description. */

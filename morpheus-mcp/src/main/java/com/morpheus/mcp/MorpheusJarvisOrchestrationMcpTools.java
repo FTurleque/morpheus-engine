@@ -16,7 +16,6 @@ import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,21 +38,49 @@ public final class MorpheusJarvisOrchestrationMcpTools {
 
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
         return List.of(
-                tool(
+                tool(new McpToolDefinition(
                         STATE_TOOL,
                         "Return the read-only UC-16 orchestration state for one ACTIVE change. Lifecycle is never inferred; supply lifecycleState only when explicitly observed.",
-                        stateSchema()),
-                tool(
+                        List.of(
+                                SharedToolProperties.projectId(),
+                                SharedToolProperties.changeId(),
+                                SharedToolProperties.lifecycleState("lifecycleState",
+                                        "State in which the caller observed the change, never a guess; absent reports the "
+                                                + "lifecycle as unavailable."),
+                                SharedToolProperties.abandonmentReason("abandonmentReason",
+                                        "Why the change was abandoned, when known; refused unless lifecycleState is "
+                                                + "ABANDONED.")),
+                        List.of("projectId", "changeId"),
+                        McpToolIntent.READ)),
+                tool(new McpToolDefinition(
                         TRANSITION_TOOL,
                         "Evaluate one MORPHEUS lifecycle transition without mutating the change, provider, or snapshot.",
-                        transitionSchema()));
+                        List.of(
+                                SharedToolProperties.projectId(),
+                                SharedToolProperties.changeId(),
+                                SharedToolProperties.lifecycleState("fromState",
+                                        "State the change is in, supplied by the caller: MORPHEUS does not look it up."),
+                                SharedToolProperties.abandonmentReason("fromAbandonmentReason",
+                                        "Why the change was abandoned; required when fromState is ABANDONED and refused "
+                                                + "otherwise."),
+                                SharedToolProperties.lifecycleState("targetState", "State the change would enter."),
+                                SharedToolProperties.abandonmentReason("abandonmentReason",
+                                        "Why the change would be abandoned; only for the targetState ABANDONED, which "
+                                                + "needs it."),
+                                McpToolProperty.flag("allowBackwardTransitions",
+                                        "true permits a return to the previous state, such as PLANNED to DESIGNED; false "
+                                                + "by default."),
+                                McpToolProperty.flag("allowCompletedReopen",
+                                        "true permits COMPLETED to VERIFYING, together with allowBackwardTransitions; "
+                                                + "false by default.")),
+                        List.of("projectId", "changeId", "fromState", "targetState"),
+                        McpToolIntent.READ)));
     }
 
-    private McpServerFeatures.SyncToolSpecification tool(String name, String description, Map<String, Object> schema) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, schema).description(description).build();
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
         return McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
-                .callHandler((exchange, request) -> call(name, request.arguments()))
+                .tool(definition.toTool())
+                .callHandler((exchange, request) -> call(definition.name(), request.arguments()))
                 .build();
     }
 
@@ -131,55 +158,6 @@ public final class MorpheusJarvisOrchestrationMcpTools {
                 lifecycleState(rawState.orElseThrow(), "lifecycleState"),
                 abandonmentReason(rawReason, "abandonmentReason"));
     }
-
-    private static Map<String, Object> stateSchema() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("projectId", stringProperty());
-        properties.put("changeId", stringProperty());
-        properties.put("lifecycleState", lifecycleStateProperty());
-        properties.put("abandonmentReason", abandonmentReasonProperty());
-        return schema(properties, List.of("projectId", "changeId"));
-    }
-
-    private static Map<String, Object> transitionSchema() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("projectId", stringProperty());
-        properties.put("changeId", stringProperty());
-        properties.put("fromState", lifecycleStateProperty());
-        properties.put("fromAbandonmentReason", abandonmentReasonProperty());
-        properties.put("targetState", lifecycleStateProperty());
-        properties.put("abandonmentReason", abandonmentReasonProperty());
-        properties.put("allowBackwardTransitions", Map.of("type", "boolean"));
-        properties.put("allowCompletedReopen", Map.of("type", "boolean"));
-        return schema(properties, List.of("projectId", "changeId", "fromState", "targetState"));
-    }
-
-    private static Map<String, Object> schema(Map<String, Object> properties, List<String> required) {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        schema.put("type", "object");
-        schema.put("properties", Map.copyOf(properties));
-        schema.put("required", required);
-        schema.put("additionalProperties", false);
-        return Map.copyOf(schema);
-    }
-
-    private static Map<String, Object> stringProperty() {
-        return Map.of("type", "string", "minLength", 1);
-    }
-
-    private static Map<String, Object> lifecycleStateProperty() {
-        return Map.of(
-                "type", "string",
-                "enum", java.util.Arrays.stream(ChangeLifecycleState.values()).map(Enum::name).toList());
-    }
-
-    private static Map<String, Object> abandonmentReasonProperty() {
-        return Map.of(
-                "type", "string",
-                "enum", java.util.Arrays.stream(ChangeAbandonmentReason.values()).map(Enum::name).toList());
-    }
-
 
     private ChangeLifecycleState lifecycleState(String value, String name) {
         try {

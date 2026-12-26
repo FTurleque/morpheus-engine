@@ -21,7 +21,6 @@ import io.modelcontextprotocol.spec.McpSchema;
 
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -50,11 +49,36 @@ public final class MorpheusControlledLifecycleMcpTools {
     }
 
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
-        McpSchema.Tool tool = McpSchema.Tool.builder(APPLY_TOOL, schema())
-                .description("Apply one controlled MORPHEUS lifecycle transition. This is a side-effecting M17 operation requiring WRITE_CHANGE capability, expectedRevision, idempotencyKey and explicit confirmation.")
-                .build();
+        McpToolDefinition definition = new McpToolDefinition(
+                APPLY_TOOL,
+                "Apply one controlled MORPHEUS lifecycle transition. This is a side-effecting M17 operation requiring WRITE_CHANGE capability, expectedRevision, idempotencyKey and explicit confirmation.",
+                List.of(
+                        SharedToolProperties.projectId(),
+                        SharedToolProperties.changeId(),
+                        SharedToolProperties.lifecycleState("targetState",
+                                "State to put the change in, from the one MORPHEUS recorded (DRAFT before the first "
+                                        + "transition); evaluate_change_transition tells whether it is allowed."),
+                        SharedToolProperties.abandonmentReason("abandonmentReason",
+                                "Why the change is abandoned; required for the targetState ABANDONED and refused for any "
+                                        + "other."),
+                        McpToolProperty.integer("expectedRevision",
+                                "Lifecycle revision the change is at: 0 before its first transition, then the one the "
+                                        + "last applied transition returned. Another value is refused as CONFLICT, which "
+                                        + "names the current one.",
+                                0),
+                        McpToolProperty.nonEmptyText("idempotencyKey",
+                                "Key the caller chooses for this transition, 200 characters at most. Repeating the call "
+                                        + "with the same key and arguments returns ALREADY_APPLIED and applies nothing."),
+                        McpToolProperty.nonEmptyText("mutationId",
+                                "Identifier (UUIDv7) the caller gives this transition; absent, MORPHEUS generates one."),
+                        McpToolProperty.nonEmptyText("actor", "Who asks for the transition, kept in its audit record."),
+                        McpToolProperty.flag("confirmed",
+                                "true only once the user has confirmed this transition; false is answered "
+                                        + "REQUIRES_CONFIRMATION and applies nothing.")),
+                List.of("projectId", "changeId", "idempotencyKey", "expectedRevision", "targetState", "actor", "confirmed"),
+                McpToolIntent.WRITE);
         return List.of(McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
+                .tool(definition.toTool())
                 .callHandler((exchange, request) -> call(request.arguments()))
                 .build());
     }
@@ -113,36 +137,6 @@ public final class MorpheusControlledLifecycleMcpTools {
             return McpToolFailure.result(expected);
         }
     }
-
-    private static Map<String, Object> schema() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("projectId", stringProperty());
-        properties.put("changeId", stringProperty());
-        properties.put("mutationId", stringProperty());
-        properties.put("idempotencyKey", stringProperty());
-        properties.put("expectedRevision", Map.of("type", "integer", "minimum", 0));
-        properties.put("targetState", Map.of(
-                "type", "string",
-                "enum", java.util.Arrays.stream(ChangeLifecycleState.values()).map(Enum::name).toList()));
-        properties.put("abandonmentReason", Map.of(
-                "type", "string",
-                "enum", java.util.Arrays.stream(ChangeAbandonmentReason.values()).map(Enum::name).toList()));
-        properties.put("actor", stringProperty());
-        properties.put("confirmed", Map.of("type", "boolean"));
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        schema.put("type", "object");
-        schema.put("properties", Map.copyOf(properties));
-        schema.put("required", List.of(
-                "projectId", "changeId", "idempotencyKey", "expectedRevision", "targetState", "actor", "confirmed"));
-        schema.put("additionalProperties", false);
-        return Map.copyOf(schema);
-    }
-
-    private static Map<String, Object> stringProperty() {
-        return Map.of("type", "string", "minLength", 1);
-    }
-
 
     private ChangeLifecycleState lifecycleState(String value) {
         try {
