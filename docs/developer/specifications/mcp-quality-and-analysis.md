@@ -1,6 +1,7 @@
 # Lire la qualité et l'impact d'un changement par MCP (`mcp-quality-and-analysis`)
 
-Spec de référence : portée par le changement actif `serve-the-quality-report-and-change-analysis-to-mcp-clients`.
+Spec de référence : [`openspec/specs/mcp-quality-and-analysis/spec.md`](../../../openspec/specs/mcp-quality-and-analysis/spec.md)
+· Changement archivé `2026-12-26-serve-the-quality-report-and-change-analysis-to-mcp-clients`
 · Relevé du 2026-12-26.
 
 ## Objet et périmètre

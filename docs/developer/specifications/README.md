@@ -52,10 +52,10 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `cli-project-resolution` | [projet d'une commande sans `--project`](cli-project-resolution.md) | [spec](../../../openspec/specs/cli-project-resolution/spec.md) |
 | `failure-text-ownership` | [texte d'un échec formé par un seul propriétaire](failure-text-ownership.md) | [spec](../../../openspec/specs/failure-text-ownership/spec.md) |
 | `payload-map-construction` | [construction des cartes de réponse](payload-map-construction.md) | [spec](../../../openspec/specs/payload-map-construction/spec.md) |
-| `mcp-catalogue-self-description` | [ce que le serveur MCP dit de lui-même](mcp-catalogue-self-description.md) | changement actif `describe-the-mcp-catalogue-to-its-client` |
-| `mcp-project-bootstrap` | [découvrir et rafraîchir un projet par MCP](mcp-project-bootstrap.md) | changement actif `let-an-mcp-client-list-projects-and-synchronize-one` |
-| `mcp-quality-and-analysis` | [lire la qualité et l'impact d'un changement par MCP](mcp-quality-and-analysis.md) | changement actif `serve-the-quality-report-and-change-analysis-to-mcp-clients` |
-| `mcp-tool-profile` | [profil d'outils servi par le serveur MCP](mcp-tool-profile.md) | changement actif `serve-a-declared-mcp-tool-profile` |
+| `mcp-catalogue-self-description` | [ce que le serveur MCP dit de lui-même](mcp-catalogue-self-description.md) | [spec](../../../openspec/specs/mcp-catalogue-self-description/spec.md) |
+| `mcp-project-bootstrap` | [découvrir et rafraîchir un projet par MCP](mcp-project-bootstrap.md) | [spec](../../../openspec/specs/mcp-project-bootstrap/spec.md) |
+| `mcp-quality-and-analysis` | [lire la qualité et l'impact d'un changement par MCP](mcp-quality-and-analysis.md) | [spec](../../../openspec/specs/mcp-quality-and-analysis/spec.md) |
+| `mcp-tool-profile` | [profil d'outils servi par le serveur MCP](mcp-tool-profile.md) | [spec](../../../openspec/specs/mcp-tool-profile/spec.md) |
 | `mcp-tool-failure-contract` | [échec d'un outil MCP et borne d'un appel](mcp-tool-failure-contract.md) | [spec](../../../openspec/specs/mcp-tool-failure-contract/spec.md) |
 | `mcp-peer-launch-command` | [commande de lancement d'un pair MCP](mcp-peer-launch-command.md) | [spec](../../../openspec/specs/mcp-peer-launch-command/spec.md) |
 | `mcp-peer-settings-resolution` | [résolution des réglages d'un pair MCP](mcp-peer-settings-resolution.md) | [spec](../../../openspec/specs/mcp-peer-settings-resolution/spec.md) |
@@ -81,7 +81,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `traceability-link-read-cost` | [coût de la lecture des liens de traçabilité](traceability-link-read-cost.md) | [spec](../../../openspec/specs/traceability-link-read-cost/spec.md) |
 | `snapshot-content-read-cost` | [coût de la lecture du contenu d'un snapshot](snapshot-content-read-cost.md) | [spec](../../../openspec/specs/snapshot-content-read-cost/spec.md) |
 | `quality-report-traceability-cost` | [coût de la lecture de traçabilité d'un rapport qualité](quality-report-traceability-cost.md) | [spec](../../../openspec/specs/quality-report-traceability-cost/spec.md) |
-| `requirement-scenario-coverage` | [couverture des exigences par les scénarios](requirement-scenario-coverage.md) | changement actif `report-requirements-without-a-scenario` |
+| `requirement-scenario-coverage` | [couverture des exigences par les scénarios](requirement-scenario-coverage.md) | [spec](../../../openspec/specs/requirement-scenario-coverage/spec.md) |
 | `external-reference-and-conflict-read-cost` | [coût de la lecture des références externes et de l'état de composition](external-reference-and-conflict-read-cost.md) | [spec](../../../openspec/specs/external-reference-and-conflict-read-cost/spec.md) |
 | `portfolio-reference-reads` | [lecture des références d'un portfolio](portfolio-reference-reads.md) | [spec](../../../openspec/specs/portfolio-reference-reads/spec.md) |
 | `interrupted-publication-recovery` | [reprise des publications interrompues](interrupted-publication-recovery.md) | [spec](../../../openspec/specs/interrupted-publication-recovery/spec.md) |
@@ -109,7 +109,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `operational-runtime-injection` | [injection du runtime opérationnel](operational-runtime-injection.md) | [spec](../../../openspec/specs/operational-runtime-injection/spec.md) |
 | `project-ingestion-port` | [ingestion d'un projet par le port de fournisseur](project-ingestion-port.md) | [spec](../../../openspec/specs/project-ingestion-port/spec.md) |
 | `project-provider-binding` | [provider d'un projet enregistré](project-provider-binding.md) | [spec](../../../openspec/specs/project-provider-binding/spec.md) |
-| `project-synchronization` | [synchronisation d'un projet par un seul cas d'usage](project-synchronization.md) | changement actif `synchronize-a-project-through-one-application-use-case` |
+| `project-synchronization` | [synchronisation d'un projet par un seul cas d'usage](project-synchronization.md) | [spec](../../../openspec/specs/project-synchronization/spec.md) |
 | `text-digest-and-key-derivation` | [empreinte d'un texte et clé stable d'un titre](text-digest-and-key-derivation.md) | [spec](../../../openspec/specs/text-digest-and-key-derivation/spec.md) |
 | `dead-code-refusal` | [refus du code mort et des branches inatteignables](dead-code-refusal.md) | [spec](../../../openspec/specs/dead-code-refusal/spec.md) |
 

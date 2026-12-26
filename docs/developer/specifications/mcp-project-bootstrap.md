@@ -1,6 +1,7 @@
 # Découvrir et rafraîchir un projet par MCP (`mcp-project-bootstrap`)
 
-Spec de référence : portée par le changement actif `let-an-mcp-client-list-projects-and-synchronize-one`.
+Spec de référence : [`openspec/specs/mcp-project-bootstrap/spec.md`](../../../openspec/specs/mcp-project-bootstrap/spec.md)
+· Changement archivé `2026-12-26-let-an-mcp-client-list-projects-and-synchronize-one`
 · Relevé du 2026-12-26.
 
 ## Objet et périmètre

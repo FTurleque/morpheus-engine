@@ -174,8 +174,8 @@ instruction et la plupart des paramètres d'outils n'ont pas de description ; la
 scénarios et ne replie pas les accents ; `--help` après une commande est une erreur d'usage et chaque commande exige
 `--project` ; les changements archivés ne sont pas lus ; deux tags n'ont produit aucune release.
 
-Quatorze changements OpenSpec portent ce lot. Les changements 6, 7, 10, 11, 12, 13 et 14 sont archivés sous
-`openspec/changes/archive/` ; les autres sont actifs sous `openspec/changes/`, et leur avancement se lit dans leur
+Quatorze changements OpenSpec portent ce lot. Les changements 1 à 8 et 10 à 14 sont archivés sous
+`openspec/changes/archive/` ; le changement 9 est actif sous `openspec/changes/`, et son avancement se lit dans son
 `tasks.md`.
 
 ### Un assistant autonome
@@ -186,7 +186,7 @@ Quatorze changements OpenSpec portent ce lot. Les changements 6, 7, 10, 11, 12, 
 | 2 | `let-an-mcp-client-list-projects-and-synchronize-one` | outils MCP `list_projects` et `sync_project` | 1, et ADR-0193 |
 | 3 | `describe-the-mcp-catalogue-to-its-client` | instructions MCP, description de chaque paramètre, annotation de lecture seule | — |
 | 4 | `serve-the-quality-report-and-change-analysis-to-mcp-clients` | outils MCP `get_quality_report` et `analyze_change` ; un assembleur par lecture | 2 |
-| 5 | `serve-a-declared-mcp-tool-profile` | option `--tools` à deux profils, `core` et `all` | 3 ; le profil par défaut reste à décider |
+| 5 | `serve-a-declared-mcp-tool-profile` | option `--tools` à deux profils, `core` et `all` | 3 ; `all` est le profil par défaut |
 
 ### Trouver et comprendre
 

@@ -1,6 +1,8 @@
 # Ce que le serveur MCP dit de lui-même (`mcp-catalogue-self-description`)
 
-Spec de référence : portée par le changement actif `describe-the-mcp-catalogue-to-its-client`. · Relevé du 2026-12-26.
+Spec de référence : [`openspec/specs/mcp-catalogue-self-description/spec.md`](../../../openspec/specs/mcp-catalogue-self-description/spec.md)
+· Changement archivé `2026-12-26-describe-the-mcp-catalogue-to-its-client`
+· Relevé du 2026-12-26.
 
 ## Objet et périmètre
 
@@ -203,7 +205,7 @@ le dernier porte sur les instructions et sur toutes les descriptions.
 
 | Exigence | Scénario | Diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Initialisation d'un client | composants | `describe-the-mcp-catalogue-to-its-client` | [`MorpheusMcpServerSelfDescriptionTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/server/MorpheusMcpServerSelfDescriptionTest.java)`#initializeTellsWhereAProjectIdentifierComesFromWhatIsReadAndThatSomeToolsWrite` |
+| R1 | Initialisation d'un client | composants | `2026-12-26-describe-the-mcp-catalogue-to-its-client` | [`MorpheusMcpServerSelfDescriptionTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/server/MorpheusMcpServerSelfDescriptionTest.java)`#initializeTellsWhereAProjectIdentifierComesFromWhatIsReadAndThatSomeToolsWrite` |
 | R1 | Les instructions citent un outil retiré | activité | idem | [`ServedCatalogueDescribesItselfTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/ServedCatalogueDescribesItselfTest.java)`#theInstructionsAreWithinTheirBoundAndNameOnlyServedTools`, `#instructionsThatNameNoToolOrAToolNoLongerServedAreRefused` |
 | R1 | Texte à la borne et au-delà | activité | idem | même classe : `#instructionsPassAtTheBoundAndAreRefusedOneCharacterPast` |
 | R2 | Catalogue complet | activité | idem | même classe : `#everyParameterOfEveryServedToolIsDescribed` |
