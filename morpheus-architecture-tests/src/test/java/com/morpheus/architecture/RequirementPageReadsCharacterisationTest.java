@@ -27,6 +27,8 @@ import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.scenario.Scenario;
+import com.morpheus.domain.scenario.ScenarioId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -74,7 +76,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the requirements of one published version - on the memory store and on the SQLite store, over requirements that
  * hold what a naive SQL translation of the match gets wrong: upper-case accented and non-Latin letters, the SQL
  * wildcards {@code %} and {@code _}, a backslash, a requirement without a key, terms found in two different fields,
- * and a term that would only match across the boundary of two fields. The identities are chosen so that the text order
+ * a term that would only match across the boundary of two fields, and a wildcard that only a scenario holds. The
+ * identities are chosen so that the text order
  * of their canonical form and the order of {@link java.util.UUID#compareTo} disagree: half of them carry a most
  * significant half whose top bit is set.
  *
@@ -96,6 +99,10 @@ class RequirementPageReadsCharacterisationTest {
     private static final Provenance PROVENANCE = new Provenance(
             new ProviderId("page-fixture"), Optional.of("1"), EVIDENCE.source(), Optional.empty(),
             Optional.of("revision-1"), EVIDENCE.id());
+    /** The only text of ALPHA-9 that holds a percent sign. */
+    private static final Scenario PERCENT_SCENARIO = new Scenario(new ScenarioId(identity("0", 912)),
+            Optional.of(new RequirementId(identity("5", 9))), "Half used", List.of(), "A client asks", "It reads 50%",
+            PROVENANCE);
     private static final ChangeProposal CHANGE_ON_A = change(910, "CHG-A");
     private static final ChangeProposal CHANGE_ON_B = change(911, "CHG-B");
 
@@ -130,14 +137,16 @@ class RequirementPageReadsCharacterisationTest {
             assertSearch(backend, "ÉLÈVES", 0, 10, List.of("REQ-SCHOOL"), 1);
             assertSearch(backend, "συστημα", 0, 10, List.of("REQ-OMEGA"), 1);
             assertSearch(backend, "ωμέγα", 0, 10, List.of("REQ-OMEGA"), 1);
-            assertSearch(backend, "ecole", 0, 10, List.of(), 0);
+            assertSearch(backend, "ecole", 0, 10, List.of("REQ-SCHOOL"), 1);
+            assertSearch(backend, "publiqué", 0, 10, List.of("REQ-SCHOOL"), 1);
+            assertSearch(backend, "ecolle", 0, 10, List.of(), 0);
         }
     }
 
     @Test
     void aSqlWildcardOrABackslashMatchesOnlyItself() {
         for (Backend backend : backends()) {
-            assertSearch(backend, "%", 0, 10, List.of("REQ-PERCENT"), 1);
+            assertSearch(backend, "%", 0, 10, List.of("REQ-PERCENT", "ALPHA-9"), 2);
             assertSearch(backend, "100%", 0, 10, List.of("REQ-PERCENT"), 1);
             assertSearch(backend, "_", 0, 10, List.of("snake_case"), 1);
             assertSearch(backend, "e_c", 0, 10, List.of("snake_case"), 1);
@@ -314,7 +323,7 @@ class RequirementPageReadsCharacterisationTest {
             requirements.putRequirementVersion(ROWS.getFirst().record(ACTIVE, ACTIVE_VERSION, TemporalState.PROPOSED));
             content.putSnapshotContent(new SnapshotBusinessContent(ACTIVE, ACTIVE_VERSION,
                     List.of(specification(SPEC_A, "SPEC-A"), specification(SPEC_B, "SPEC-B")),
-                    List.of(), List.of(CHANGE_ON_A, CHANGE_ON_B), List.of(), List.of(), List.of(), List.of(),
+                    List.of(PERCENT_SCENARIO), List.of(CHANGE_ON_A, CHANGE_ON_B), List.of(), List.of(), List.of(), List.of(),
                     List.of(EVIDENCE)));
             traceability.putLinks(ACTIVE, List.of(
                     affects(920, CHANGE_ON_A, "f", 2),

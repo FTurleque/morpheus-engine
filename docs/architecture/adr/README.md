@@ -85,7 +85,6 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md) | Findings de qualité explicables et faits tri-état | **Acceptée** |
 | [ADR-0133](GEN-0133-toolchain-java-21-et-maven-wrapper.md) | Toolchain de build : Java 21 et Maven par Wrapper épinglé | **Acceptée** |
 | [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) | L'état temporel est une donnée normalisée, portée par des occurrences versionnées | **Acceptée** |
-| [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) | Lectures métier et recherche sur le snapshot publié | **Acceptée** |
 | [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) | Contenu métier persisté par snapshot en tables typées | **Acceptée** |
 | [ADR-0142](DATA-0142-references-externes.md) | Références externes : persistées par snapshot, résolues sur demande, observées sans mutation | **Acceptée** |
 | [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) | Snapshots versionnés, activation atomique, récupération et concurrence bornées | **Acceptée** |
@@ -122,6 +121,7 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) | Rester local-first et sans LLM obligatoire, avec des diagnostics locaux et expurgés | **Acceptée** |
 | [ADR-0190](GEN-0190-tenir-le-registre-d-adr-avec-trois-gabarits.md) | Tenir le registre d'ADR au format Archgate, avec trois gabarits et l'archive dans l'historique du projet | **Acceptée** |
 | [ADR-0191](BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md) | Déclarer les capacités d'un provider à la sonde, sans en faire un critère de choix | **Acceptée** |
+| [ADR-0192](ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md) | Lectures métier et recherche ordonnée sur le snapshot publié | **Acceptée** |
 
 Les preuves de qualification de chaque jalon sont dans [`../../project/validation/`](../../project/validation/README.md).
 

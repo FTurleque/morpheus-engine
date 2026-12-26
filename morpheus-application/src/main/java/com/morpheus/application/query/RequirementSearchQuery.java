@@ -9,9 +9,10 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * Deterministic lexical query over requirement key, title and statement. A requirement matches when its corpus holds
- * every term, so a repeated term adds nothing and the number of distinct terms is bounded: each term is one more
- * substring search per requirement read.
+ * Deterministic lexical query over the corpus of a requirement: its key, title and statement, and the texts of its
+ * scenarios, without regard to case or diacritics. A requirement matches when its corpus holds every term, so a
+ * repeated term adds nothing and the number of distinct terms is bounded: each term is one more substring search per
+ * requirement read.
  */
 public record RequirementSearchQuery(String text) {
     public static final int MAX_TERMS = 32;

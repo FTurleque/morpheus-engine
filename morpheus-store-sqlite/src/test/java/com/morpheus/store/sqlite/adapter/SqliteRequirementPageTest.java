@@ -72,7 +72,7 @@ class SqliteRequirementPageTest {
             RequirementVersionRecord negative = current.get(2);
 
             assertEquals(new RequirementPage(List.of(school), 1), requirements.pageCurrentRequirementVersions(
-                    SNAPSHOT, RequirementPageCriteria.lexical(List.of("école")), RequirementPageOrder.REQUIREMENT_ID,
+                    SNAPSHOT, RequirementPageCriteria.lexical(List.of("ecole")), RequirementPageOrder.REQUIREMENT_ID,
                     0, 10));
             assertEquals(new RequirementPage(List.of(percent), 1), requirements.pageCurrentRequirementVersions(
                     SNAPSHOT, RequirementPageCriteria.lexical(List.of("%")), RequirementPageOrder.REQUIREMENT_ID, 0, 10));
@@ -92,7 +92,7 @@ class SqliteRequirementPageTest {
     }
 
     @Test
-    void theCorpusFunctionIsRegisteredOnTheConnectionAnOperationScopeLends() {
+    void theRankFunctionIsRegisteredOnTheConnectionAnOperationScopeLends() {
         Path database = tempDir.resolve("scoped.db");
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var requirements = new SqliteVersionedRequirementStore(database)) {
@@ -103,46 +103,65 @@ class SqliteRequirementPageTest {
         try (SqliteOperationRuntime runtime = SqliteOperationRuntime.open(database, recorder)) {
             VersionedRequirementStore requirements = runtime.requirements();
             RequirementPage page = requirements.pageCurrentRequirementVersions(SNAPSHOT,
-                    RequirementPageCriteria.lexical(List.of("élèves")), RequirementPageOrder.REQUIREMENT_ID, 0, 10);
+                    RequirementPageCriteria.lexical(List.of("eleves")), RequirementPageOrder.REQUIREMENT_ID, 0, 10);
             assertEquals(1, page.totalMatches());
             assertEquals("REQ-SCHOOL", page.items().getFirst().entityVersion().content().key().orElseThrow());
         }
     }
 
     @Test
-    void theMatchFunctionDecidesWithTheApplicationsCorpusAndItsDefinitionOfAMatch() throws Exception {
+    void theRankFunctionAnswersWithTheApplicationsDefinitionOfAMatchAndOfItsRank() throws Exception {
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
-            SqliteVersionedRequirementStore.registerCorpusFunction(connection);
+            SqliteVersionedRequirementStore.registerRankFunction(connection);
+            List<Integer> ranks = new java.util.ArrayList<>();
             for (List<String> terms : List.of(
-                    List.of("école"), List.of("élèves", "100%"), List.of("école", "absent"), List.of("100%", "école", "élèves"))) {
-                boolean expected = RequirementPageCriteria.corpusHoldsEveryTerm(
-                        RequirementPageCriteria.corpus(Optional.empty(), "ÉCOLE", "100% Élèves"), terms);
+                    List.of("ecole"), List.of("eleves", "100%"), List.of("ecole", "absent"),
+                    List.of("100%", "ecole", "eleves", "refusee"))) {
+                int expected = RequirementPageCriteria.rank(
+                        Optional.empty(), "ÉCOLE", "100% Élèves", List.of("Inscription refusée"), terms);
                 try (PreparedStatement statement = connection.prepareStatement(
-                        "SELECT " + SqliteVersionedRequirementStore.MATCH_FUNCTION + "(?, ?, ?, ?)")) {
+                        "SELECT " + SqliteVersionedRequirementStore.RANK_FUNCTION + "(?, ?, ?, ?, ?)")) {
                     statement.setString(1, null);
                     statement.setString(2, "ÉCOLE");
                     statement.setString(3, "100% Élèves");
-                    statement.setString(4, String.join("\u001F", terms));
+                    statement.setString(4, "Inscription refusée");
+                    statement.setString(5, String.join("\u001F", terms));
                     try (ResultSet result = statement.executeQuery()) {
                         assertTrue(result.next());
-                        assertEquals(expected ? 1 : 0, result.getInt(1), terms.toString());
+                        assertEquals(expected, result.getInt(1), terms.toString());
+                        ranks.add(expected);
                     }
                 }
             }
+            assertEquals(List.of(1, 2, 0, 3), ranks, "the terms cover every rank and the refusal");
         }
     }
 
     @Test
-    void theStatementCallsTheMatchFunctionOncePerRowWhateverTheNumberOfTerms() {
+    void theStatementCallsTheRankFunctionOncePerRowWhateverTheNumberOfTerms() {
         for (RequirementPageOrder order : RequirementPageOrder.values()) {
             String searching = SqliteVersionedRequirementStore.pageSql(true, true, order);
 
-            assertEquals(1, occurrences(searching, SqliteVersionedRequirementStore.MATCH_FUNCTION),
-                    "the corpus of a row is built by one call, with every term in one parameter: " + searching);
-            assertEquals(6, occurrences(searching, "?"),
-                    "snapshot, specification, terms, limit, offset and the anchor snapshot: " + searching);
+            assertEquals(1, occurrences(searching, SqliteVersionedRequirementStore.RANK_FUNCTION),
+                    "the corpus of a row is read by one call, with every term in one parameter: " + searching);
+            assertEquals(order.byRank() ? 7 : 8, occurrences(searching, "?"), "the snapshot of the scenarios, terms, "
+                    + "snapshot, specification, the snapshot of a page that walks its index, limit, offset and the "
+                    + "anchor snapshot: " + searching);
+            assertEquals(1, occurrences(searching, "snapshot_scenarios"),
+                    "the scenarios of the snapshot are read once, not once per requirement: " + searching);
             assertEquals(0, occurrences(SqliteVersionedRequirementStore.pageSql(false, false, order),
-                    SqliteVersionedRequirementStore.MATCH_FUNCTION));
+                    "snapshot_scenarios"), "a page without a term reads no scenario");
+            assertEquals(0, occurrences(SqliteVersionedRequirementStore.pageSql(false, false, order),
+                    SqliteVersionedRequirementStore.RANK_FUNCTION));
+        }
+    }
+
+    @Test
+    void withoutATermTheOrderByRelevanceIsTheReadByRequirementIdentity() {
+        for (boolean bySpecification : new boolean[] {false, true}) {
+            assertEquals(
+                    SqliteVersionedRequirementStore.pageSql(bySpecification, false, RequirementPageOrder.REQUIREMENT_ID),
+                    SqliteVersionedRequirementStore.pageSql(bySpecification, false, RequirementPageOrder.RELEVANCE));
         }
     }
 
@@ -160,7 +179,8 @@ class SqliteRequirementPageTest {
             RequirementPageCriteria criteria = RequirementPageCriteria.lexical(terms);
 
             List<RequirementVersionRecord> expected = current.stream()
-                    .filter(record -> criteria.matches(record.entityVersion().content()))
+                    .filter(record -> criteria.rank(record.entityVersion().content(), List.of())
+                            != RequirementPageCriteria.NO_MATCH)
                     .toList();
             RequirementPage page = requirements.pageCurrentRequirementVersions(
                     SNAPSHOT, criteria, RequirementPageOrder.REQUIREMENT_ID, 0, 10);

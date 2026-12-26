@@ -16,6 +16,8 @@ import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -30,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /** Reference in-memory implementation of the local MORPHEUS storage contracts. */
 public final class MemorySpecificationKnowledgeStore
@@ -41,6 +44,7 @@ public final class MemorySpecificationKnowledgeStore
     private final Map<ProjectSpecificationId, Long> specificationVersionSequences = new HashMap<>();
     private final Map<KnowledgeSnapshotId, SnapshotSpecificationVersionBinding> snapshotVersionBindings = new HashMap<>();
     private final Map<EntityVersionId, RequirementVersionRecord> requirementVersions = new HashMap<>();
+    private final Map<KnowledgeSnapshotId, Map<RequirementId, List<String>>> scenarioTexts = new HashMap<>();
 
     @Override
     public synchronized void putProject(ProjectStoreEntry project) {
@@ -364,15 +368,24 @@ public final class MemorySpecificationKnowledgeStore
         Objects.requireNonNull(criteria, "criteria");
         Objects.requireNonNull(order, "order");
         VersionedRequirementStore.requireValidPage(offset, limit);
-        List<RequirementVersionRecord> matches = requirementVersions.values().stream()
-                .filter(record -> record.snapshotId().equals(snapshotId))
-                .filter(record -> record.entityVersion().temporalState() == TemporalState.CURRENT)
-                .filter(record -> criteria.matches(record.entityVersion().content()))
-                .sorted(order.comparator())
-                .toList();
-        int from = Math.min(offset, matches.size());
-        int to = (int) Math.min((long) from + limit, matches.size());
-        return new RequirementPage(matches.subList(from, to), matches.size());
+        Map<RequirementId, List<String>> texts = scenarioTexts.getOrDefault(snapshotId, Map.of());
+        return RequirementPage.select(
+                requirementVersions.values().stream()
+                        .filter(record -> record.snapshotId().equals(snapshotId))
+                        .filter(record -> record.entityVersion().temporalState() == TemporalState.CURRENT),
+                record -> texts.getOrDefault(record.entityVersion().content().id(), List.of()),
+                criteria, order, offset, limit);
+    }
+
+    /**
+     * Keeps what the scenarios of a snapshot add to the search of its requirements. The content store of the same
+     * snapshots calls it; SQLite needs no such hand-over, its two stores reading one database.
+     */
+    synchronized void searchScenariosOf(KnowledgeSnapshotId snapshotId, List<Scenario> scenarios) {
+        scenarioTexts.put(snapshotId, scenarios.stream()
+                .filter(scenario -> scenario.requirementId().isPresent())
+                .collect(Collectors.groupingBy(scenario -> scenario.requirementId().orElseThrow(),
+                        Collectors.mapping(RequirementPageCriteria::scenarioText, Collectors.toList()))));
     }
 
     @Override

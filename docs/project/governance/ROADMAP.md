@@ -174,9 +174,9 @@ instruction et la plupart des paramètres d'outils n'ont pas de description ; la
 scénarios et ne replie pas les accents ; `--help` après une commande est une erreur d'usage et chaque commande exige
 `--project` ; les changements archivés ne sont pas lus ; deux tags n'ont produit aucune release.
 
-Quatorze changements OpenSpec actifs portent ce lot, sous `openspec/changes/`. Les changements 13 et 14 sont réalisés ;
-l'avancement des autres se lit dans leur `tasks.md`. Chaque proposition porte ses questions ouvertes ; elles se tranchent
-avant l'apply.
+Quatorze changements OpenSpec portent ce lot. Les changements 6, 7, 13 et 14 sont archivés sous
+`openspec/changes/archive/` ; les autres sont actifs sous `openspec/changes/`, et leur avancement se lit dans leur
+`tasks.md`.
 
 ### Un assistant autonome
 

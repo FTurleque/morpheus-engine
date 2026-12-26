@@ -46,7 +46,7 @@ that is a wildcard in SQL MUST match only itself; and every term MUST be found f
 #### Scenario: A percent sign is a percent sign
 
 - **WHEN** the query term is `%`
-- **THEN** only the requirements whose key, title or statement contain that character match
+- **THEN** only the requirements whose search corpus contains that character match
 
 #### Scenario: An offset beyond the total
 
@@ -56,7 +56,7 @@ that is a wildcard in SQL MUST match only itself; and every term MUST be found f
 #### Scenario: The public contract is untouched
 
 - **WHEN** the change is built
-- **THEN** the convergence gates pass with no edit to the surface manifest or to an OpenAPI file
+- **THEN** the convergence gates pass with no edit to the surface manifest or to an OpenAPI path, parameter or schema; only a description may change
 
 ### Requirement: The order of a requirement page SHALL be declared and total
 
@@ -172,3 +172,75 @@ A store that evaluates a requirement search MUST build the searched corpus of a 
 - **WHEN** the page and its total are read
 - **THEN** the corpus of each CURRENT row read is built once
 - **AND** the page and total equal those of the in-memory store for the same search
+
+### Requirement: Le corpus de recherche d'une exigence inclut ses scénarios
+
+Le corpus dans lequel un terme est cherché DOIT (MUST) réunir, pour une exigence, sa clé, son titre, son énoncé, et le
+titre, l'action et le résultat attendu de chaque scénario du même snapshot qui la référence. Un scénario qui ne référence
+aucune exigence NE DOIT PAS (MUST NOT) entrer dans le corpus d'une exigence.
+
+#### Scenario: Un terme présent seulement dans un scénario
+- **GIVEN** un snapshot publié où un terme figure dans le résultat attendu d'un scénario et nulle part dans la clé, le titre ou l'énoncé de son exigence
+- **WHEN** ce terme est cherché
+- **THEN** l'exigence est rendue, sur le store mémoire et sur le store SQLite
+
+#### Scenario: Deux termes répartis entre l'énoncé et un scénario
+- **GIVEN** une exigence dont l'énoncé porte un terme et dont un scénario porte l'autre
+- **WHEN** les deux termes sont cherchés ensemble
+- **THEN** l'exigence est rendue
+
+#### Scenario: Un scénario sans exigence
+- **GIVEN** un scénario qui ne référence aucune exigence et qui porte un terme absent de toute exigence
+- **WHEN** ce terme est cherché
+- **THEN** la page est vide et le total vaut zéro
+
+#### Scenario: Un scénario d'un autre snapshot
+- **GIVEN** un terme présent seulement dans un scénario d'un snapshot retiré
+- **WHEN** ce terme est cherché dans le snapshot `ACTIVE`
+- **THEN** l'exigence n'est pas rendue
+
+### Requirement: Un terme correspond sans tenir compte des signes diacritiques
+
+La normalisation appliquée au corpus et aux termes DOIT (MUST) replier les signes diacritiques en plus de la casse : une
+lettre accentuée et sa lettre de base correspondent l'une à l'autre, dans les deux sens. Le repli DOIT être le même sur
+chaque store livré, et NE DOIT PAS (MUST NOT) changer le texte rendu d'une exigence.
+
+#### Scenario: Requête sans accent, texte accentué
+- **GIVEN** une exigence dont l'énoncé contient « spécification »
+- **WHEN** `specification` est cherché
+- **THEN** l'exigence est rendue sur les deux stores, et son énoncé est rendu avec ses accents
+
+#### Scenario: Requête accentuée, texte sans accent
+- **GIVEN** une exigence dont le titre contient « specification »
+- **WHEN** « spécification » est cherché
+- **THEN** l'exigence est rendue sur les deux stores
+
+#### Scenario: Le nombre de termes reste borné après repli
+- **GIVEN** une recherche dont deux termes ne diffèrent que par un accent
+- **WHEN** elle est exécutée
+- **THEN** les deux termes comptent pour un seul terme distinct au regard de la borne déclarée
+
+### Requirement: Une recherche avec termes ordonne ses résultats par rang de pertinence
+
+Quand une recherche d'exigences porte au moins un terme, ses résultats DOIVENT (MUST) être ordonnés par rang, puis par
+l'ordre d'identité déclaré. Rang 1 : chaque terme figure dans le titre ou la clé. Rang 2 : chaque terme figure dans le
+titre, la clé ou l'énoncé. Rang 3 : les autres correspondances. L'ordre DOIT rester total et identique sur chaque store.
+
+#### Scenario: Titre avant énoncé
+- **GIVEN** deux exigences qui correspondent au terme cherché, l'une par son titre, l'autre par son seul énoncé, la seconde ayant la plus petite identité
+- **WHEN** le terme est cherché
+- **THEN** l'exigence qui correspond par son titre est rendue la première, sur le store mémoire et sur SQLite
+
+#### Scenario: Plusieurs termes répartis
+- **GIVEN** une exigence dont le titre porte un terme et l'énoncé l'autre, et une exigence dont le titre porte les deux
+- **WHEN** les deux termes sont cherchés
+- **THEN** la seconde est de rang 1 et précède la première, de rang 2
+
+#### Scenario: Égalité de rang
+- **GIVEN** trois exigences de même rang
+- **WHEN** la recherche est paginée avec une limite de un
+- **THEN** les trois pages rendent chacune une exigence, dans l'ordre d'identité, sans répétition ni omission
+
+#### Scenario: Lecture sans terme
+- **WHEN** les exigences sont lues sans aucun terme
+- **THEN** l'ordre est celui d'avant ce changement

@@ -232,7 +232,7 @@ paths:
       - {$ref: '#/components/parameters/ProjectId'}
       - name: query
         in: query
-        description: Whitespace-separated terms, all required. At most 32 distinct terms count; a repeated term counts once, and a longer search is refused with 400.
+        description: Whitespace-separated terms, all required, each searched in the key, title, statement and scenarios of a requirement without regard to case or accents. Results are ordered by where the terms are found (title or key, then statement, then scenarios), then by requirement identity; without a term, by requirement identity. At most 32 distinct terms count; a repeated term counts once, and a longer search is refused with 400.
         schema: {type: string, default: '', maxLength: 8192}
       - {$ref: '#/components/parameters/Offset'}
       - {$ref: '#/components/parameters/Limit'}

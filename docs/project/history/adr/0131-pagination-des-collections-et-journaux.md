@@ -166,11 +166,11 @@ continuent d'être écrites : elles sont la trace qu'une source a disparu.
 
 ## References
 
-- [ADR-0137](../../../architecture/adr/ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) — requête lexicale déterministe
+- [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) — requête lexicale déterministe
 - [ADR-0106](../../../architecture/adr/BE-0106-inbound-bound-is-defensive-outbound-bound-is-a-defect.md) — borne entrante défensive, borne
   sortante comme défaut
 - [ADR-0124](../../../architecture/adr/ARCH-0124-qualite-findings-et-faits-tri-etat.md) — une réponse dit ce qu'elle n'a pas pu observer
 - [ADR-0110](DATA-0110-a-copy-is-kept-before-the-schema-advances.md) — une copie est gardée avant que le schéma avance
-- [ADR-0137](../../../architecture/adr/ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) — lectures métier sur le snapshot publié
+- [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) — lectures métier sur le snapshot publié
 - [ADR-0123](../../../architecture/adr/ARCH-0123-vues-compactes-et-json-canonique.md) — vues compactes et JSON canonique
 - `contracts/public-surfaces.tsv`

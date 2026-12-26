@@ -59,7 +59,7 @@ context: |
   - Hexagonal : application définit les ports, les adaptateurs dépendent vers l'intérieur et ne
     s'appellent pas entre eux ; les exceptions sont des listes nommées par un test
     (.claude/rules/architecture.md).
-  - Une lecture métier ne voit que des snapshots publiés (ARCH-0137) ; une publication est complète et
+  - Une lecture métier ne voit que des snapshots publiés (ARCH-0192) ; une publication est complète et
     s'active atomiquement, l'état publié restant en place après un échec (DATA-0143, DATA-0144).
   - Lire n'écrit jamais ; une écriture a son intention explicite, sa révision attendue (CAS) et son refus
     nommé (SEC-0187). Pas de last-write-wins.

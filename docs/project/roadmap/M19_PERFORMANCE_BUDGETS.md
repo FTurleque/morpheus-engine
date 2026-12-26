@@ -246,6 +246,55 @@ lancé à la main sur `main`, runners GitHub, sans JFR) :
 | `orchestration_state_p95_ms` | 178 | 264 | 2,000 ms |
 
 
+##### Recherche d'exigences : la fixture porte des scénarios (25 décembre 2026)
+
+La recherche lit aussi les scénarios de chaque exigence et replie les accents (ADR-0192). La fixture de
+`M19QueryPerformanceGate#tenThousandRequirementSqliteQueryStaysWithinFrozenBudgetAndOrderingIsStable` porte donc 30,000
+scénarios accentués, trois par exigence : sans eux, le gate ne jugerait pas ce que la recherche lit. Les 10,000
+exigences, la page, le protocole et la borne ne changent pas ; la comparaison avec les mesures antérieures est entre
+deux corpus différents.
+
+Windows 10, 16 processeurs logiques, JDK 21.0.12, tas de 768 MiB, le gate lancé seul, machine partagée avec d'autres
+builds ; « avant » est `206299c3`, sur la fixture sans scénarios :
+
+| Métrique | Avant (trois exécutions) | Première écriture | Après (deux exécutions) | Borne |
+|---|---|---|---|---|
+| `requirement_query_p95_ms` | 104 ; 65 ; 101 | 525 | 245 ; 327 | 1,000 ms |
+| `requirement_query_last_page_p95_ms` | 201 ; 124 ; 133 | 802 | 235 ; 360 | 1,000 ms |
+| `requirement_query_no_match_p95_ms` | 133 ; 131 ; 220 | 977 | 318 ; 261 | 1,000 ms |
+
+La première écriture tenait la borne de justesse : elle décidait chaque ligne deux fois, une pour le total et une pour la
+page, et décomposait chaque corpus entier. L'énoncé décide maintenant chaque ligne une fois, et le repli lit une table
+pour les caractères courants.
+
+Mesures par les validateurs, même jour, `0073e171`, verdict PASS sur les deux plateformes :
+
+| Métrique | `validate-m19.ps1`, Windows 10 | `validate-m19.sh`, WSL Ubuntu, même machine | Borne |
+|---|---|---|---|
+| `requirement_query_p95_ms` | 249 | 290 | 1,000 ms |
+| `requirement_query_last_page_p95_ms` | 361 | 327 | 1,000 ms |
+| `requirement_query_no_match_p95_ms` | 222 | 300 | 1,000 ms |
+
+##### Recherche d'exigences : les résultats par pertinence (25 décembre 2026)
+
+Une recherche avec termes trie ses correspondances sur leur rang, qu'aucun index ne porte (ADR-0192). Le même gate mesure
+une quatrième lecture, `requirement_query_scenario_match_last_page_p95_ms` : la dernière page d'un terme que seuls les
+scénarios portent, donc chaque texte de chaque exigence lu, puis les 10,000 correspondances triées. La fixture, le
+protocole et la borne ne changent pas.
+
+Même machine et même tas que ci-dessus, le gate lancé seul, « avant » (`feca943a`, avec la quatrième lecture) et « après »
+(`328a7ce7`) en alternance, trois exécutions chacun :
+
+| Métrique | Avant | Après | Borne |
+|---|---|---|---|
+| `requirement_query_p95_ms` | 288 ; 244 ; 218 | 208 ; 183 ; 208 | 1,000 ms |
+| `requirement_query_last_page_p95_ms` | 277 ; 244 ; 220 | 209 ; 197 ; 304 | 1,000 ms |
+| `requirement_query_scenario_match_last_page_p95_ms` | 310 ; 259 ; 203 | 227 ; 314 ; 216 | 1,000 ms |
+| `requirement_query_no_match_p95_ms` | 252 ; 219 ; 241 | 209 ; 224 ; 202 | 1,000 ms |
+
+Le tri ne porte que le rang et les clés d'ordre ; un terme trouvé dans le titre dispense de normaliser l'énoncé et les
+scénarios.
+
 ## 5. Budgets de comportement non temporels
 
 Ces contraintes sont également bloquantes :
