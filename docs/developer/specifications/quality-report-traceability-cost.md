@@ -177,10 +177,10 @@ fois puis remis aux cinq analyses ; les critères d'acceptation ne lisent pas la
   corrigé » : 8 262 ms de p95 sur Windows et 3 385 ms sur la lane Linux avant les sprints 5 et 6. La mesure après
   correction est dans la section « Rapport qualité : borne encore manquée, puis correction » du même document.
 - Pas d'ADR : méthodes de port internes, aucun format persisté (`.claude/rules/adr.md`).
-- `[EXISTANT VÉRIFIÉ]` **Deux capacités du manifeste, un seul rapport.** `contracts/public-surfaces.tsv` déclare
-  `project.diagnostics` (HTTP) et `quality.report` (CLI) comme distinctes ; `MorpheusDiagnosticsApiService.diagnostics` et
-  `MorpheusQualityCli` rendent pourtant le même rapport de `QualityReportService`, projeté par
-  `CompactQualityReportService`. `[QUESTION]` Le manifeste doit-il les réunir en une capacité à deux surfaces ?
+- `[EXISTANT VÉRIFIÉ]` **Deux capacités du manifeste, un seul rapport.** `contracts/public-surfaces.tsv` nomme
+  `project.diagnostics` (HTTP) et `quality.report` (CLI, et MCP par page de constats) ; leurs notes disent que c'est le même
+  rapport, assemblé par `QualityReportService.fromStores` et projeté par `CompactQualityReportService`. `[QUESTION]` Le
+  manifeste doit-il les réunir en une seule capacité ?
 
 ## Traçabilité
 

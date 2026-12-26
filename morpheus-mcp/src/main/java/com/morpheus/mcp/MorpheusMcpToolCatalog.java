@@ -112,7 +112,7 @@ public final class MorpheusMcpToolCatalog {
         return SharedToolProperties.limit(DEFAULT_LIMIT, MAX_LIMIT);
     }
 
-    private static McpToolProperty depth(String start) {
+    static McpToolProperty depth(String start) {
         return McpToolProperty.integer("depth",
                 "Number of traceability links followed from the " + start + ", " + DEFAULT_DEPTH + " by default.",
                 1, MAX_DEPTH);

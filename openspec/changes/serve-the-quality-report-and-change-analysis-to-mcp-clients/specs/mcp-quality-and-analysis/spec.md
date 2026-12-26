@@ -8,13 +8,20 @@ l'identique de la CLI. Page durable : `/docs/developer/specifications/mcp-qualit
 ### Requirement: Le serveur MCP rend le rapport qualité du snapshot en vigueur
 
 Le serveur MCP DOIT (MUST) servir un outil `get_quality_report` qui rend, pour un `projectId`, le rapport qualité du
-snapshot `ACTIVE`, avec le même contenu que `quality --json`. L'outil NE DOIT PAS (MUST NOT) écrire dans la base ni lire le
-workspace.
+snapshot `ACTIVE`, avec le même contenu que `quality --json`. Les constats, dont le nombre croît avec le projet, DOIVENT
+(MUST) être rendus par page ; les métriques, qui comptent tous les constats, sont entières dans chaque page. L'outil NE DOIT
+PAS (MUST NOT) écrire dans la base ni lire le workspace.
 
 #### Scenario: Projet synchronisé
 - **GIVEN** un projet dont le snapshot `ACTIVE` existe
+- **WHEN** un client appelle `get_quality_report` et lit les pages de constats jusqu'à la dernière
+- **THEN** le résultat porte les mêmes métriques et les mêmes constats, dans le même ordre, que `quality --json` sur la même
+  base
+
+#### Scenario: Projet dont les constats dépassent une page
+- **GIVEN** un snapshot `ACTIVE` qui porte plus de constats que la limite demandée
 - **WHEN** un client appelle `get_quality_report`
-- **THEN** le résultat porte les mêmes métriques et les mêmes constats que `quality --json` sur la même base
+- **THEN** la page ne dépasse pas la limite, dit le nombre total de constats et qu'il en reste
 
 #### Scenario: Projet sans snapshot
 - **GIVEN** un projet enregistré jamais synchronisé
@@ -38,6 +45,11 @@ snapshot, modifier l'état de synchronisation ni accepter de chemin.
 - **WHEN** l'analyse est demandée par MCP, puis par la CLI
 - **THEN** l'exigence figure dans l'analyse sous sa clé externe
 - **AND** aucune ligne n'est ajoutée à la base
+
+#### Scenario: Synchronisation après une analyse
+- **GIVEN** un changement analysé dont un delta ajoute une exigence que la base ne connaît pas
+- **WHEN** le projet est synchronisé
+- **THEN** chaque entité déjà connue garde son identité, et l'exigence nouvelle en reçoit une, enregistrée
 
 #### Scenario: Changement inconnu
 - **WHEN** un client appelle `analyze_change` avec un `changeId` absent du workspace

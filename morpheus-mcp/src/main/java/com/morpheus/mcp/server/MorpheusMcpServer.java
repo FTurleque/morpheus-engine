@@ -11,6 +11,7 @@ import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.mcp.McpToolDefinition;
 import com.morpheus.mcp.MorpheusAcceptanceCriteriaMcpTools;
 import com.morpheus.mcp.MorpheusAugmentedContextMcpTools;
+import com.morpheus.mcp.MorpheusChangeAnalysisMcpTools;
 import com.morpheus.mcp.MorpheusChangeMcpTools;
 import com.morpheus.mcp.MorpheusCompositionMcpTools;
 import com.morpheus.mcp.MorpheusControlledLifecycleMcpTools;
@@ -23,6 +24,7 @@ import com.morpheus.mcp.MorpheusPolicyMcpTools;
 import com.morpheus.mcp.MorpheusPortfolioMcpTools;
 import com.morpheus.mcp.MorpheusProductMcpTools;
 import com.morpheus.mcp.MorpheusProjectMcpTools;
+import com.morpheus.mcp.MorpheusQualityMcpTools;
 import com.morpheus.mcp.MorpheusQueryMcpTools;
 import com.morpheus.mcp.MorpheusReasoningMcpTools;
 import com.morpheus.mcp.MorpheusRequirementMcpTools;
@@ -199,6 +201,8 @@ public final class MorpheusMcpServer {
             PublishableProviderCatalog providers) {
         List<McpServerFeatures.SyncToolSpecification> tools = new ArrayList<>(catalogueTools(databasePath, recorder));
         tools.addAll(new MorpheusProjectMcpTools(databasePath, recorder, providers).specifications());
+        tools.addAll(new MorpheusQualityMcpTools(databasePath, recorder).specifications());
+        tools.addAll(new MorpheusChangeAnalysisMcpTools(databasePath, recorder, providers).specifications());
         tools.addAll(new MorpheusProductMcpTools().specifications());
         tools.addAll(new MorpheusPortfolioMcpTools(databasePath, recorder).specifications());
         tools.addAll(new MorpheusQueryMcpTools(databasePath, recorder).specifications());

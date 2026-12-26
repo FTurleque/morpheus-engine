@@ -127,18 +127,26 @@ flowchart LR
         lister(["Lister les projets"])
         rafraichir(["Synchroniser un projet"])
         lire(["Lire exigences et changements"])
+        juger(["Lire le rapport qualité"])
+        analyser(["Analyser l'impact d'un changement"])
         enregistrer(["Enregistrer un workspace"])
     end
     agent -->|"MCP, lecture"| lister
     agent -->|"MCP, écriture"| rafraichir
     agent -->|"MCP, lecture"| lire
+    agent -->|"MCP, lecture"| juger
+    agent -->|"MCP, lecture"| analyser
     humain -->|"CLI ou HTTP"| enregistrer
     agent -.-x|"refusé"| enregistrer
     lire -.->|"include"| lister
+    juger -.->|"include"| lister
+    analyser -.->|"include"| lister
 ```
 
 Quel répertoire du poste est lu reste le choix d'une personne : aucun outil n'enregistre un projet, et `sync_project` ne
-prend pas de chemin ([`mcp-project-bootstrap`](../../developer/specifications/mcp-project-bootstrap.md)).
+prend pas de chemin ([`mcp-project-bootstrap`](../../developer/specifications/mcp-project-bootstrap.md)). Analyser un
+changement relit le workspace sans rien écrire
+([`mcp-quality-and-analysis`](../../developer/specifications/mcp-quality-and-analysis.md)).
 
 La version **2.0.0** mentionnée dans le build est la version du **SDK Java MCP**,
 pas un numéro de version du protocole à afficher comme contrat produit.

@@ -23,7 +23,7 @@
 
 - **Cible** : une fabrique du rapport dans `com.morpheus.application.quality` (à partir des ports, comme le fait déjà
   `PolicyRuntimeServices`) ; un cas d'usage d'analyse dans `com.morpheus.application.analysis`.
-- **Cible** : une classe de capacité MCP pour les deux outils (ADR-0149), dans `com.morpheus.mcp`.
+- **Cible** : une classe de capacité MCP par outil (ADR-0149), dans `com.morpheus.mcp` (D3).
 - Frontières : `AdapterCompositionRootArchitectureTest` ; `project-ingestion-port` › No transport class SHALL construct a
   specification provider ; `change-analysis-traversal-cost`.
 
@@ -41,8 +41,8 @@ Sans objet.
 
 ## Contrats d'interface
 
-`get_quality_report` : `projectId`. `analyze_change` : `projectId`, `changeId`, `depth` facultatif aux bornes de
-`MorpheusMcpToolCatalog` (`DEFAULT_DEPTH`, `MAX_DEPTH`). Réponses : les JSON compacts existants. Manifeste : deux colonnes.
+`get_quality_report` : `projectId`, `offset` et `limit` facultatifs (D6). `analyze_change` : `projectId`, `changeId`, `depth` facultatif aux bornes de
+`MorpheusMcpToolCatalog` (`DEFAULT_DEPTH`, `MAX_DEPTH`). Réponses : les JSON compacts existants, `findings` en page pour le rapport. Manifeste : deux colonnes.
 
 ## Persistance et intégrité
 
@@ -102,7 +102,8 @@ flowchart TB
         qcli["MorpheusQualityCli"]
         ccli["MorpheusChangeCli"]
         api["MorpheusDiagnosticsApiService"]
-        mcp["Classe de capacité MCP (cible)"]
+        qmcp["MorpheusQualityMcpTools (cible)"]
+        amcp["MorpheusChangeAnalysisMcpTools (cible)"]
     end
     subgraph app["Application"]
         policy["PolicyRuntimeServices"]
@@ -118,9 +119,9 @@ flowchart TB
     qcli -.->|"cible"| qfab
     api -.->|"cible"| qfab
     policy -.->|"cible"| qfab
-    mcp -.-> qfab
+    qmcp -.-> qfab
     ccli -.->|"cible"| ause
-    mcp -.-> ause
+    amcp -.-> ause
     qfab -.-> qsvc
     ause -.-> asvc
 ```
@@ -172,12 +173,14 @@ sequenceDiagram
 - **Compromis** : aucun.
 - **ADR** : non concerné.
 
-### D3 : une classe de capacité MCP pour les deux outils
-- **Nature** : [PROPOSITION]
+### D3 : une classe de capacité MCP par outil
+- **Nature** : [DÉCISION]
 - **Exigences servies** : les deux premières
-- **Choix** : une famille « diagnostics » ; si le manifeste les range dans deux familles, deux classes.
-- **Alternatives écartées** : les ajouter à `MorpheusChangeMcpTools` (qui n'a pas de provider).
-- **Compromis** : à ajuster selon ADR-0149.
+- **Choix** : `MorpheusQualityMcpTools` et `MorpheusChangeAnalysisMcpTools`, parce que le manifeste range les deux lectures
+  dans deux familles (`quality.report`, `change.analysis`), comme la CLI.
+- **Alternatives écartées** : une classe « diagnostics » pour les deux ; les ajouter à `MorpheusChangeMcpTools` (qui n'a pas
+  de provider).
+- **Compromis** : deux classes d'un outil.
 - **ADR** : ADR-0149 couvre.
 
 ### D4 : règle ArchUnit
@@ -200,22 +203,35 @@ sequenceDiagram
   externe.
 - **ADR** : ADR-0187, point 1, et ADR-0179, point 7.
 
+### D6 : les constats du rapport sont paginés, l'analyse ne l'est pas
+- **Nature** : [DÉCISION]
+- **Exigences servies** : les deux premières
+- **Choix** : `findings` est une page commune (`PagedEnvelope`), les autres membres sont entiers. `analyze_change` a une
+  exemption motivée dans `GrowingCollectionToolsArePageableTest` : sa taille suit le changement, pas le projet.
+- **Alternatives écartées** : rendre le rapport entier (153 416 octets sur ce dépôt pour 291 constats, soit la trame de
+  1 Mio atteinte vers 2 000 constats) ; tronquer la liste sans la paginer.
+- **Compromis** : la forme de `findings` diffère de celle de la CLI ; chaque page recalcule le rapport.
+- **ADR** : ADR-0151 couvre.
+
 ## Écarts constatés
 
 | Constat | Source A | Source B | Traitement proposé |
 |---|---|---|---|
 | L'analyse de la CLI, déclarée `READ`, enregistre des liaisons d'identité | `contracts/public-surfaces.tsv`, ligne `change.analysis` | `PersistentEntityIdentityResolver`, `MorpheusChangeCli` | résolu par D5 |
 | `change.analysis` n'a ni route HTTP ni outil MCP | `contracts/public-surfaces.tsv` | `quality.report`, servi en HTTP sous `project.diagnostics` | MCP ici ; HTTP en exclusion |
-| Le manifeste dit `quality.report` « distinct from project.diagnostics » alors que les deux appellent le même service | `contracts/public-surfaces.tsv` | `MorpheusDiagnosticsApiService#diagnostics` | à clarifier dans la note du manifeste |
+| Le manifeste dit `quality.report` « distinct from project.diagnostics » alors que les deux appellent le même service | `contracts/public-surfaces.tsv` | `MorpheusDiagnosticsApiService#diagnostics` | clarifié dans les notes des deux lignes |
 
 ## Stratégie de vérification
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Le serveur MCP rend le rapport qualité … | les deux | tests de `morpheus-mcp` ; comparaison avec `quality --json` | à écrire |
-| Le serveur MCP analyse l'impact … | les trois | tests de `morpheus-mcp` | à écrire |
-| … un seul assembleur | Un transport construit le rapport | règle ArchUnit, violation plantée | à écrire |
-| idem | Sorties inchangées | `CliCommandTranscriptTest` | existant |
+| Le serveur MCP rend le rapport qualité … | Projet synchronisé | `QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest`, `QualityAndChangeAnalysisMcpToolsTest` | vert |
+| idem | Projet dont les constats dépassent une page ; Projet sans snapshot | `QualityAndChangeAnalysisMcpToolsTest` | vert |
+| Le serveur MCP analyse l'impact … | Analyse d'un changement proposé | `QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest`, `QualityAndChangeAnalysisMcpToolsTest` | vert |
+| idem | Changement qui propose une exigence nouvelle ; Synchronisation après une analyse | `AnalyzeChangeWritesNothingTest`, `QualityAndChangeAnalysisMcpToolsTest`, `WorkspaceChangeAnalysisTest` | vert |
+| idem | Changement inconnu ; Profondeur hors bornes | `QualityAndChangeAnalysisMcpToolsTest` | vert |
+| … un seul assembleur | Un transport construit le rapport | `QualityAndAnalysisHaveOneAssemblerArchitectureTest`, deux violations plantées | vert |
+| idem | Sorties inchangées | `CliCommandTranscriptTest` | vert |
 
 ## Documentation durable et diagrammes à mettre à jour
 

@@ -2,7 +2,6 @@ package com.morpheus.mcp;
 
 import com.morpheus.application.identity.IdentityCollisionException;
 import com.morpheus.application.identity.IdentityContinuityException;
-import com.morpheus.application.ingestion.BoundedDiagnostics;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.payload.PublicPayloads;
@@ -21,7 +20,6 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
@@ -92,8 +90,7 @@ public final class MorpheusProjectMcpTools {
         } catch (IncompleteSourceScanException incomplete) {
             return McpToolFailure.refusal("source scan is incomplete: " + incomplete.publicFailures());
         } catch (IncompleteProjectReadException refused) {
-            return McpToolFailure.refusal(ServerLocationDisclosure.relayableText(refused) + "\ndiagnostics: "
-                    + McpCatalogTool.json(BoundedDiagnostics.remote(refused.providerErrors())));
+            return McpToolFailure.incompleteRead(refused);
         } catch (IllegalStateException | SyncStateConflictException | IdentityCollisionException
                 | IdentityContinuityException | SnapshotValidationException refused) {
             return McpToolFailure.refusal(ServerLocationDisclosure.relayableText(refused));
@@ -104,10 +101,9 @@ public final class MorpheusProjectMcpTools {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         Optional<String> revision = McpArguments.optionalString(arguments, "revision");
         return (runtime, ignored) -> {
-            ProjectStoreEntry project = runtime.snapshots().findProject(projectId)
-                    .orElseThrow(() -> McpCatalogTool.notFound("project not found: " + projectId));
+            ProjectStoreEntry project = McpProjectWorkspace.requireProject(runtime, projectId);
             PublishableProvider provider = providers.providerOf(project);
-            Path workspace = workspaceOf(project);
+            Path workspace = McpProjectWorkspace.of(project);
             SyncPlan.Trigger trigger = runtime.snapshots().activeSnapshot(projectId).isEmpty()
                     ? SyncPlan.Trigger.manual().forced()
                     : SyncPlan.Trigger.manual();
@@ -122,18 +118,5 @@ public final class MorpheusProjectMcpTools {
                     Clock.systemUTC())
                     .synchronize(projectId, provider, workspace, revision, trigger));
         };
-    }
-
-    private static Path workspaceOf(ProjectStoreEntry project) {
-        if (!project.rootLocator().scheme().equals("file")) {
-            throw new IllegalStateException("project workspace is not a local directory: " + project.id()
-                    + " is registered with the scheme " + project.rootLocator().scheme());
-        }
-        Path workspace = Path.of(project.rootLocator().value()).toAbsolutePath().normalize();
-        if (!Files.isDirectory(workspace)) {
-            throw new IllegalStateException("project workspace is no longer a directory: " + project.id()
-                    + "; " + LIST + " gives the path it was registered with");
-        }
-        return workspace;
     }
 }

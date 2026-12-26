@@ -52,6 +52,7 @@ ses valeurs admises quand le schéma ne les énumère pas.
 | 2026-12-25 | jar de la version 1.2.4, sans description de paramètre ni annotation | 34 402 |
 | 2026-12-26 | classes de ce changement, 58 outils décrits et annotés | 65 912 |
 | 2026-12-26 | avec `list_projects` et `sync_project`, 60 outils | 67 076 |
+| 2026-12-26 | avec `get_quality_report` et `analyze_change`, 62 outils | 68 982 |
 
 La réponse tient dans une trame, bornée par `BoundedStdioServerTransportProvider.DEFAULT_MAX_FRAME_BYTES` (1 Mio).
 
