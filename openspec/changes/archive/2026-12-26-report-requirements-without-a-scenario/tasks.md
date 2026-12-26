@@ -20,7 +20,7 @@
 
 - [x] 4.1 Lancer `openspec validate report-requirements-without-a-scenario --strict` — vérification : « is valid », aucun avertissement
 - [x] 4.2 Compléter la matrice de traçabilité — vérification : chaque scénario a sa preuve nommée dans `design.md` et dans la page durable
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
+- [x] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes — preuve : 2026-12-26, arbre propre sur `e06088f73`, lancé par le validateur M28 : 6230 tests sous Windows et 6230 sous Linux, 0 échec, 22 sautés sous Windows, 1344 d'architecture
 - [x] 4.4 Lancer `archgate check` — vérification : `b3904a1c`, clone LF, 14 règles sur 14, aucun avertissement
 - [x] 4.5 Lancer `scripts/validate.cmd m19` (Windows) — vérification : `b3904a1c`, 26/12/2026, PASS, 6 179 tests, `quality_report_p95_ms=771` pour 1 000
 - [x] 4.6 Lancer `bash scripts/validate-m19.sh` avec la version courante (Linux) — vérification : `b3904a1c`, 26/12/2026, clone LF dans WSL retiré ensuite, PASS, 6 179 tests, `quality_report_p95_ms=538` pour 1 000 ; le script ne prend pas de version

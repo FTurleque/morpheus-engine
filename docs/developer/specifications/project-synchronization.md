@@ -1,6 +1,7 @@
 # Synchronisation d'un projet (`project-synchronization`)
 
-Spec de référence : portée par le changement actif `synchronize-a-project-through-one-application-use-case`.
+Spec de référence : [`openspec/specs/project-synchronization/spec.md`](../../../openspec/specs/project-synchronization/spec.md)
+· Changement archivé `2026-12-26-synchronize-a-project-through-one-application-use-case`
 · Relevé du 2026-12-26 sur `2e8f0ffca`.
 
 ## Objet et périmètre

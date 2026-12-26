@@ -1,6 +1,8 @@
 # Couverture des exigences par les scénarios (`requirement-scenario-coverage`)
 
-Spec de référence : portée par le changement actif `report-requirements-without-a-scenario`. · Relevé du 2026-12-26.
+Spec de référence : [`openspec/specs/requirement-scenario-coverage/spec.md`](../../../openspec/specs/requirement-scenario-coverage/spec.md)
+· Changement archivé `2026-12-26-report-requirements-without-a-scenario`
+· Relevé du 2026-12-26.
 
 ## Objet et périmètre
 

@@ -1,6 +1,8 @@
 # Profil d'outils servi par le serveur MCP (`mcp-tool-profile`)
 
-Spec de référence : portée par le changement actif `serve-a-declared-mcp-tool-profile`. · Relevé du 2026-12-26.
+Spec de référence : [`openspec/specs/mcp-tool-profile/spec.md`](../../../openspec/specs/mcp-tool-profile/spec.md)
+· Changement archivé `2026-12-26-serve-a-declared-mcp-tool-profile`
+· Relevé du 2026-12-26.
 
 ## Objet et périmètre
 
@@ -148,7 +150,7 @@ Aucune branche ne distingue un outil d'un autre profil d'un outil inexistant.
 
 | Exigence | Scénario | Diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Profil réduit ; Profil complet | composants | `serve-a-declared-mcp-tool-profile` | [`MorpheusMcpServerToolProfileTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/server/MorpheusMcpServerToolProfileTest.java)`#theShortProfileListsNoAdministrationToolAndTheCompleteOneAddsThem` ; [`MorpheusMcpToolProfileStdioIntegrationTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusMcpToolProfileStdioIntegrationTest.java)`#theLaunchOptionDecidesTheCatalogueAndNoOptionServesTheCompleteOne` ; [`EveryServedToolBelongsToAProfileTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/EveryServedToolBelongsToAProfileTest.java)`#theCompleteProfileHoldsEveryToolOfTheManifestAndThoseOfTheShortOne` |
+| R1 | Profil réduit ; Profil complet | composants | `2026-12-26-serve-a-declared-mcp-tool-profile` | [`MorpheusMcpServerToolProfileTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/server/MorpheusMcpServerToolProfileTest.java)`#theShortProfileListsNoAdministrationToolAndTheCompleteOneAddsThem` ; [`MorpheusMcpToolProfileStdioIntegrationTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusMcpToolProfileStdioIntegrationTest.java)`#theLaunchOptionDecidesTheCatalogueAndNoOptionServesTheCompleteOne` ; [`EveryServedToolBelongsToAProfileTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/EveryServedToolBelongsToAProfileTest.java)`#theCompleteProfileHoldsEveryToolOfTheManifestAndThoseOfTheShortOne` |
 | R1 | Profil inconnu | composants | idem | `MorpheusMcpToolProfileStdioIntegrationTest#anUnknownProfileEndsTheProcessWithAUsageErrorAndAnEmptyProtocolStream` ; [`MorpheusMainTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusMainTest.java)`#anUnknownToolProfileIsAUsageErrorThatNamesTheDeclaredOnesAndCreatesNothing` ; `DuplicateOptionRefusalTest`, `BlankOptionValueRefusalTest` |
 | R2 | Outil d'administration sous le profil réduit | activité | idem | `MorpheusMcpServerToolProfileTest#aToolOutsideTheProfileAnswersAsAnUnknownToolRunsNothingAndLeavesTheSessionOpen`, `#theSameCallCreatesThePackUnderTheCompleteProfile` |
 | R2 | Outil inexistant | activité | idem | `MorpheusMcpServerToolProfileTest#aToolNoProfileServesAnswersTheSameWayInBoth` |
