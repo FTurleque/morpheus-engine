@@ -87,12 +87,12 @@ figé dans cette documentation d'architecture.
 | Surface | Contrat stable |
 |---------|---------------|
 | HTTP | URI versionnée `/api/v1` |
-| MCP | serveur natif STDIO basé sur le SDK Java MCP 2.0.0 |
+| MCP | serveur natif STDIO basé sur le SDK Java MCP 2.2.1 |
 | CLI | surface locale versionnée par le produit et ses contrats |
 | Provider SDK | contrats d'extension derrière `morpheus-provider-sdk` |
 | SQLite | migrations forward-only contrôlées par le schema manager |
 
-La valeur **2.0.0** est la version du SDK MCP utilisé par le build ; elle ne
+La valeur **2.2.1** est la version du SDK MCP utilisé par le build ; elle ne
 doit pas être présentée comme un numéro de version du protocole MORPHEUS.
 
 ---

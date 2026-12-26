@@ -13,7 +13,7 @@ sequenceDiagram
   autonumber
   actor U as Utilisateur
   participant S as CLI / MCP / HTTP
-  participant A as Application
+  participant A as Application (un seul cas d'usage)
   participant P as Provider
   participant W as Workspace
   participant K as Snapshot services
@@ -21,6 +21,8 @@ sequenceDiagram
 
   U->>S: demande de synchronisation
   S->>A: use case sync
+  A->>W: scan des sources
+  A->>DB: tentative enregistrée
   A->>P: lecture via contrat provider
   P->>W: lecture bornée des sources
   W-->>P: contenu source
@@ -30,9 +32,15 @@ sequenceDiagram
   K->>DB: activation atomique si valide
   DB-->>K: snapshot actif
   K-->>A: résultat de sync
-  A-->>S: résultat structuré
+  A->>DB: clôture de la tentative
+  A-->>S: reçu
   S-->>U: succès / diagnostics
 ```
+
+La séquence est écrite une fois, dans l'application : une surface choisit le déclencheur et met en forme le reçu. Un scan
+incomplet ou une lecture refusée clôt la tentative en échec sur toute surface ; sans source changée et sans demande
+forcée, rien n'est publié et le reçu décrit le snapshot actif
+([`project-synchronization`](../../developer/specifications/project-synchronization.md)).
 
 Invariants :
 
@@ -109,7 +117,38 @@ sequenceDiagram
   Launcher->>Runtime: shutdown
 ```
 
-La version **2.0.0** mentionnée dans le build est la version du **SDK Java MCP**,
+Ce qu'un assistant fait seul par ce serveur, et ce qui lui est refusé :
+
+```mermaid
+flowchart LR
+    agent["Assistant de code"]
+    humain["Utilisateur"]
+    subgraph morpheus["MORPHEUS"]
+        lister(["Lister les projets"])
+        rafraichir(["Synchroniser un projet"])
+        lire(["Lire exigences et changements"])
+        juger(["Lire le rapport qualité"])
+        analyser(["Analyser l'impact d'un changement"])
+        enregistrer(["Enregistrer un workspace"])
+    end
+    agent -->|"MCP, lecture"| lister
+    agent -->|"MCP, écriture"| rafraichir
+    agent -->|"MCP, lecture"| lire
+    agent -->|"MCP, lecture"| juger
+    agent -->|"MCP, lecture"| analyser
+    humain -->|"CLI ou HTTP"| enregistrer
+    agent -.-x|"refusé"| enregistrer
+    lire -.->|"include"| lister
+    juger -.->|"include"| lister
+    analyser -.->|"include"| lister
+```
+
+Quel répertoire du poste est lu reste le choix d'une personne : aucun outil n'enregistre un projet, et `sync_project` ne
+prend pas de chemin ([`mcp-project-bootstrap`](../../developer/specifications/mcp-project-bootstrap.md)). Analyser un
+changement relit le workspace sans rien écrire
+([`mcp-quality-and-analysis`](../../developer/specifications/mcp-quality-and-analysis.md)).
+
+La version **2.2.1** mentionnée dans le build est la version du **SDK Java MCP**,
 pas un numéro de version du protocole à afficher comme contrat produit.
 
 ---

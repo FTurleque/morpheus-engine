@@ -18,7 +18,7 @@ est portée par le snapshot demandé, pas par une modification des occurrences. 
 Une autre voie d'écriture a été étudiée (ADR-0035, ADR-0036) : appliquer puis promouvoir un lot de `RequirementDelta`,
 et revenir en arrière par des deltas calculés. Elle est écartée : aucune commande, route ou outil ne l'offre, et des
 services d'écriture sans appelant sont du code mort (constat AUD-QUA-27). Revenir à un état antérieur passe par une
-nouvelle publication complète de ses sources (`ProjectSnapshotImportService.publishFull`, ADR-0144).
+nouvelle publication complète de ses sources (`ProjectSnapshotImportService.publishFull`, ADR-0193).
 
 ## Decision
 
@@ -43,7 +43,7 @@ baseline : une seule voie d'écriture reste à garantir.
 6. **Frontières** : aucune table propre ; `com.morpheus.application.history` ne dépend que du domaine, de
    `SpecificationKnowledgeStore` et `VersionedRequirementStore`.
 
-Périmètre : lecture de l'historique dans l'application. Hors périmètre : ordre d'une publication (ADR-0144).
+Périmètre : lecture de l'historique dans l'application. Hors périmètre : ordre d'une publication (ADR-0193).
 
 ## Do's and Don'ts
 

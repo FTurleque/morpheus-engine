@@ -1,8 +1,12 @@
 package com.morpheus.application.quality;
 
+import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.SnapshotBusinessContent;
+import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
+import com.morpheus.application.store.TraceabilityStore;
+import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.diagnostic.DiagnosticSeverity;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -25,6 +29,7 @@ public final class QualityReportService {
     private final AcceptanceQualityService acceptanceQuality;
     private final ChangeCompletenessService changeCompleteness;
     private final DecisionReferenceQualityService decisionReferenceQuality;
+    private final ScenarioQualityService scenarioQuality = new ScenarioQualityService();
 
     public QualityReportService(
             SpecificationKnowledgeStore snapshotStore,
@@ -39,6 +44,23 @@ public final class QualityReportService {
         this.acceptanceQuality = Objects.requireNonNull(acceptanceQuality, "acceptanceQuality");
         this.changeCompleteness = Objects.requireNonNull(changeCompleteness, "changeCompleteness");
         this.decisionReferenceQuality = Objects.requireNonNull(decisionReferenceQuality, "decisionReferenceQuality");
+    }
+
+    /** The report over one set of stores: every analysis it aggregates reads the same ones. */
+    public static QualityReportService fromStores(
+            SpecificationKnowledgeStore snapshots,
+            VersionedRequirementStore requirements,
+            SnapshotBusinessContentStore content,
+            TraceabilityStore traceability,
+            ExternalReferenceStore externalReferences) {
+        return new QualityReportService(
+                snapshots,
+                new RequirementQualityService(snapshots, requirements, traceability),
+                new TaskQualityService(snapshots, content, requirements, traceability),
+                new AcceptanceQualityService(snapshots, content),
+                new ChangeCompletenessService(snapshots, content, requirements, traceability),
+                new DecisionReferenceQualityService(
+                        snapshots, content, requirements, traceability, externalReferences));
     }
 
     public Optional<QualityReport> assessActive(ProjectSpecificationId projectId) {
@@ -70,6 +92,7 @@ public final class QualityReportService {
         Set<DomainIdentity> currentRequirements = readings.currentRequirementIdentities();
         RequirementTraceabilityCoverage requirements =
                 requirementQuality.assess(snapshot, readings.currentRequirements());
+        RequirementScenarioCoverage scenarios = scenarioQuality.assess(readings);
         TaskRequirementCoverage tasks = taskQuality.assess(snapshot, content, currentRequirements);
         AcceptanceCoverageAssessment acceptance = acceptanceQuality.assess(snapshot, content);
         ChangeCompletenessReport changes = changeCompleteness.assess(snapshot, content, currentRequirements);
@@ -77,6 +100,7 @@ public final class QualityReportService {
 
         List<QualityFinding> findings = QualityReport.expectedFindings(
                 requirements,
+                scenarios,
                 tasks,
                 acceptance,
                 changes,
@@ -88,6 +112,8 @@ public final class QualityReportService {
                 requirements.linkedRequirements(),
                 requirements.orphanRequirements(),
                 requirements.coverageRatio(),
+                scenarios.totalScenarios(),
+                scenarios.requirementsWithScenario(),
                 tasks.totalTasks(),
                 tasks.coveredTasks(),
                 tasks.uncoveredTasks(),
@@ -103,6 +129,7 @@ public final class QualityReportService {
         return new QualityReport(
                 snapshot,
                 requirements,
+                scenarios,
                 tasks,
                 acceptance,
                 changes,

@@ -11,14 +11,13 @@ import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 
 /** M18 read-only tools exposing persisted multi-provider composition state and conflicts. */
-public final class MorpheusCompositionMcpTools {
+public final class MorpheusCompositionMcpTools implements McpToolFamily {
     static final String STATUS_TOOL = "get_composition_status";
     static final String CONFLICTS_TOOL = "list_composition_conflicts";
 
@@ -31,23 +30,34 @@ public final class MorpheusCompositionMcpTools {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+    @Override
+    public List<McpToolDefinition> definitions() {
         return List.of(
-                tool(
+                new McpToolDefinition(
                         STATUS_TOOL,
                         "Return persisted snapshot-scoped multi-provider composition status for the ACTIVE project snapshot.",
-                        schema(false)),
-                tool(
+                        List.of(SharedToolProperties.projectId()),
+                        List.of("projectId"),
+                        McpToolIntent.READ,
+                        McpToolProfile.CORE),
+                new McpToolDefinition(
                         CONFLICTS_TOOL,
                         "List explicit persisted multi-provider composition conflicts with provenance-preserving candidates.",
-                        schema(true)));
+                        List.of(SharedToolProperties.projectId(), PageArguments.offset(), PageArguments.limit()),
+                        List.of("projectId"),
+                        McpToolIntent.READ,
+                        McpToolProfile.CORE));
     }
 
-    private McpServerFeatures.SyncToolSpecification tool(String name, String description, Map<String, Object> schema) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, schema).description(description).build();
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
+    }
+
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
         return McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
-                .callHandler((exchange, request) -> call(name, request.arguments()))
+                .tool(definition.toTool())
+                .callHandler((exchange, request) -> call(definition.name(), request.arguments()))
                 .build();
     }
 
@@ -78,21 +88,4 @@ public final class MorpheusCompositionMcpTools {
                 PayloadMap.of("snapshotId", state.snapshotId(), "primaryProviderId", state.primaryProviderId()),
                 PageArguments.slice(arguments, state::conflicts, Function.identity()));
     }
-
-    private Map<String, Object> schema(boolean paged) {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("projectId", Map.of("type", "string", "minLength", 1));
-        if (paged) {
-            properties.putAll(PageArguments.properties());
-        }
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        schema.put("type", "object");
-        schema.put("properties", Map.copyOf(properties));
-        schema.put("required", List.of("projectId"));
-        schema.put("additionalProperties", false);
-        return Map.copyOf(schema);
-    }
-
-
 }

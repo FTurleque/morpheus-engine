@@ -78,7 +78,7 @@ courant.
    (`!= DomainIdentity`), `SpecificationVersionId` et `TemporalState`. Une identité admet plusieurs occurrences.
 4. **Version métier** : `SpecificationVersion` (`ProjectSpecificationId`, `sequence` optionnelle > 0, `providerVersion`,
    `sourceRevision`, `createdAt`, `predecessor` optionnel, jamais elle-même) n'est pas un `KnowledgeSnapshot` ; la créer
-   ou la réutiliser relève d'une politique explicite. `ProjectSnapshotImportService.publishFull()` (ADR-0144) en crée
+   ou la réutiliser relève d'une politique explicite. `ProjectSnapshotImportService.publishFull()` (ADR-0193) en crée
    une par tentative, à séquence locale unique gardée même `FAILED`, de prédécesseur la version `ACTIVE`.
 5. **Vue courante** : `VersionedRequirementStore.listCurrentRequirementVersions` et `currentRequirement` filtrent sur
    `CURRENT` seul ; deux `CURRENT` d'une identité sont rejetés. `get_current_specification` n'incorpore aucun delta
@@ -157,7 +157,7 @@ perd les propositions concurrentes et l'historique.
   [ADR-0121](ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md) (modèle normalisé),
   [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) (persistance),
   [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) (snapshots),
-  [ADR-0144](DATA-0144-publication-complete-cli-et-http.md) (publication),
+  [ADR-0193](DATA-0193-publication-complete-par-un-seul-cas-d-usage.md) (publication),
   [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) (identité),
   [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) (deltas).
 - Remplace : [ADR-0006](../../project/history/adr/0006-current-vs-proposed-state.md), [ADR-0031](../../project/history/adr/0031-explicit-temporal-projection-and-entity-version.md) · Remplacé par : —

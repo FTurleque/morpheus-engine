@@ -212,6 +212,8 @@ class CliCommandTranscriptTest {
                         "--change", "<change>"),
                 new Case("analyze-change-refusal", State.SYNCED, "analyze-change", "--project", "<project>",
                         "--change", "<change>", "--depth", "21"),
+                new Case("analyze-change-absent-change", State.SYNCED, "analyze-change", "--project", "<project>",
+                        "--change", ABSENT),
                 new Case("analyze-change-absent-project", State.EMPTY, "analyze-change", "--project", ABSENT,
                         "--change", ABSENT),
                 new Case("quality-text", State.SYNCED, "quality", "--project", "<project>"),

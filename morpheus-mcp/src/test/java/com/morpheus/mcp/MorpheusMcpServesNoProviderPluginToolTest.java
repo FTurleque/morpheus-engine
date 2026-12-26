@@ -33,7 +33,8 @@ class MorpheusMcpServesNoProviderPluginToolTest {
                 new ExternalReferenceResolverRegistry(List.of()),
                 McpServerTestDefaults.unconfiguredTechnicalContext(),
                 McpServerTestDefaults.deniedWriteCapability(),
-                OperationalRecorder.noop());
+                OperationalRecorder.noop(),
+                McpServerTestDefaults.noProviders());
         Set<String> names = new TreeSet<>();
         served.forEach(specification -> names.add(specification.tool().name()));
         return names;

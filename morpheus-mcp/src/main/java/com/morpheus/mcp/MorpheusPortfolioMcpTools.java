@@ -21,8 +21,6 @@ import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,8 +29,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.morpheus.mcp.SharedToolProperties.names;
+import static com.morpheus.mcp.SharedToolProperties.portfolioId;
+
 /** M23 MCP tools for explicit portfolio registry and bounded cross-project intelligence. */
-public final class MorpheusPortfolioMcpTools {
+public final class MorpheusPortfolioMcpTools implements McpToolFamily {
     static final String CREATE = "create_portfolio";
     static final String REGISTER_PROJECT = "register_portfolio_project";
     static final String MARK_MISSING = "mark_portfolio_project_missing";
@@ -51,41 +52,123 @@ public final class MorpheusPortfolioMcpTools {
         this.recorder = Objects.requireNonNull(recorder, "recorder");
     }
 
-    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+    @Override
+    public List<McpToolDefinition> definitions() {
         return List.of(
-                tool(CREATE, "Create a stable MORPHEUS portfolio identity.", schema(required("name"), strings("name"))),
-                tool(REGISTER_PROJECT, "Register or refresh one project membership without deriving identity from paths.",
-                        schema(required("portfolioId", "projectId", "name"), strings(
-                                "portfolioId", "projectId", "name", "workspace", "repository", "providers"))),
-                tool(MARK_MISSING, "Mark one portfolio project missing without deleting identity or references.",
-                        schema(required("portfolioId", "projectId"), strings("portfolioId", "projectId"))),
-                tool(OBSERVE_FRESHNESS, "Record incremental project freshness for one portfolio member.",
-                        schema(required("portfolioId", "projectId", "state"), strings(
-                                "portfolioId", "projectId", "state", "revision", "explanation"))),
-                tool(ADD_REFERENCE, "Persist one provenance-preserving cross-project reference observation.",
-                        schema(required(
-                                        "portfolioId", "sourceProjectId", "sourceType", "sourceId",
-                                        "targetProjectId", "targetType", "targetId", "relation", "providerId"),
-                                strings(
-                                        "portfolioId", "sourceProjectId", "sourceType", "sourceId",
-                                        "targetProjectId", "targetType", "targetId", "relation", "providerId",
-                                        "sourceLocator", "evidenceId"))),
-                tool(OVERVIEW, "Return portfolio members, freshness, reference count and explicit conflicts.",
-                        schema(required("portfolioId"), strings("portfolioId"))),
-                tool(REFERENCES, "List portfolio-scoped or project-scoped cross-project references.",
-                        pagedSchema(required("portfolioId"), strings("portfolioId", "projectId"))),
-                tool(TRAVERSE, "Traverse cross-project references with explicit depth/node/link budgets.",
-                        traversalSchema()));
+                write(CREATE, "Create a stable MORPHEUS portfolio identity.",
+                        List.of(text("name", "Name of the portfolio, 256 characters at most.")),
+                        "name"),
+                write(REGISTER_PROJECT, "Register or refresh one project membership without deriving identity from paths.",
+                        List.of(
+                                portfolioId(),
+                                text("projectId",
+                                        "MORPHEUS project identifier (UUID) of the project to register, returned by "
+                                                + "list_projects."),
+                                text("name", "Name shown for the project in this portfolio, 256 characters at most."),
+                                text("workspace",
+                                        "Path of the project's workspace, recorded as an observation; MORPHEUS neither "
+                                                + "opens nor checks it here. A new registration without it erases the one "
+                                                + "recorded."),
+                                text("repository",
+                                        "Where the project's repository is, as scheme:value, such as "
+                                                + "git:https://example.org/project.git. A new registration without it "
+                                                + "erases the one recorded."),
+                                text("providers",
+                                        "Provider identifiers observed for the project, separated by commas, such as "
+                                                + "openspec,structured-markdown. A new registration without it erases the "
+                                                + "ones recorded.")),
+                        "portfolioId", "projectId", "name"),
+                write(MARK_MISSING, "Mark one portfolio project missing without deleting identity or references.",
+                        List.of(portfolioId(), member("projectId", "the project")),
+                        "portfolioId", "projectId"),
+                write(OBSERVE_FRESHNESS, "Record incremental project freshness for one portfolio member.",
+                        List.of(
+                                portfolioId(),
+                                member("projectId", "the project"),
+                                text("state", "Freshness observed. One of " + names(PortfolioFreshnessState.values()) + "."),
+                                text("revision",
+                                        "Source revision the observation was made on, such as a Git commit, 512 characters "
+                                                + "at most."),
+                                text("explanation", "Why this state was recorded, 1024 characters at most.")),
+                        "portfolioId", "projectId", "state"),
+                write(ADD_REFERENCE, "Persist one provenance-preserving cross-project reference observation.",
+                        List.of(
+                                portfolioId(),
+                                member("sourceProjectId", "the project the reference starts from"),
+                                entityType("sourceType", "sourceId"),
+                                entityId("sourceId", "the reference starts from"),
+                                member("targetProjectId", "the project the reference points to, different from sourceProjectId"),
+                                entityType("targetType", "targetId"),
+                                entityId("targetId", "the reference points to"),
+                                text("relation",
+                                        "Name of the relation from source to target, such as depends-on, 128 characters at "
+                                                + "most."),
+                                text("providerId",
+                                        "Identifier of the provider that observed the reference, such as openspec."),
+                                text("sourceLocator",
+                                        "Where the reference was observed, as scheme:value, such as "
+                                                + "file:openspec/specs/auth/spec.md."),
+                                text("evidenceId",
+                                        "Evidence identifier (UUID) that supports the reference, as execute_query returns "
+                                                + "it for the EVIDENCE entity.")),
+                        "portfolioId", "sourceProjectId", "sourceType", "sourceId",
+                        "targetProjectId", "targetType", "targetId", "relation", "providerId"),
+                read(OVERVIEW, "Return portfolio members, freshness, reference count and explicit conflicts.",
+                        List.of(portfolioId()),
+                        "portfolioId"),
+                read(REFERENCES, "List portfolio-scoped or project-scoped cross-project references.",
+                        List.of(
+                                portfolioId(),
+                                text("projectId",
+                                        "Identifier (UUID) of the member whose references are listed, as "
+                                                + "get_portfolio_overview returns it; absent lists those of every member."),
+                                McpToolProperty.integer("offset",
+                                        "Number of references to skip, 0 by default; a page shorter than the limit is the "
+                                                + "last one.",
+                                        0),
+                                SharedToolProperties.limit(100, PortfolioQueryService.MAX_PAGE_SIZE)),
+                        "portfolioId"),
+                read(TRAVERSE, "Traverse cross-project references with explicit depth/node/link budgets.",
+                        List.of(
+                                portfolioId(),
+                                member("startProjectId", "the project of the starting entity"),
+                                entityType("startType", "startId"),
+                                entityId("startId", "the traversal starts from"),
+                                text("direction",
+                                        "References to follow: OUTGOING, INCOMING or BOTH; BOTH by default."),
+                                McpToolProperty.integer("maxDepth",
+                                        "Number of references followed from the start, 4 by default.",
+                                        1, PortfolioTraversalService.MAX_DEPTH),
+                                McpToolProperty.integer("maxNodes",
+                                        "Number of entities after which the traversal stops and says so, 250 by default.",
+                                        1, PortfolioTraversalService.MAX_NODES),
+                                McpToolProperty.integer("maxLinks",
+                                        "Number of references after which the traversal stops and says so, 1000 by default.",
+                                        1, PortfolioTraversalService.MAX_LINKS)),
+                        "portfolioId", "startProjectId", "startType", "startId"));
     }
 
-    private McpServerFeatures.SyncToolSpecification tool(
-            String name,
-            String description,
-            Map<String, Object> inputSchema) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, inputSchema).description(description).build();
+    @Override
+    public List<McpServerFeatures.SyncToolSpecification> specifications() {
+        return definitions().stream().map(this::tool).toList();
+    }
+
+    private static McpToolDefinition read(
+            String name, String description, List<McpToolProperty> properties, String... required) {
+        return new McpToolDefinition(
+                name, description, properties, List.of(required), McpToolIntent.READ, McpToolProfile.ALL);
+    }
+
+    private static McpToolDefinition write(
+            String name, String description, List<McpToolProperty> properties, String... required) {
+        return new McpToolDefinition(
+                name, description, properties, List.of(required), McpToolIntent.WRITE, McpToolProfile.ALL);
+    }
+
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
         return McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
-                .callHandler((exchange, request) -> call(name, request.arguments()))
+                .tool(definition.toTool())
+                .callHandler((exchange, request) -> call(definition.name(), request.arguments()))
                 .build();
     }
 
@@ -184,44 +267,24 @@ public final class MorpheusPortfolioMcpTools {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    private static Map<String, Object> traversalSchema() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.putAll(strings(
-                "portfolioId", "startProjectId", "startType", "startId", "direction"));
-        properties.put("maxDepth", Map.of("type", "integer", "minimum", 1, "maximum", PortfolioTraversalService.MAX_DEPTH));
-        properties.put("maxNodes", Map.of("type", "integer", "minimum", 1, "maximum", PortfolioTraversalService.MAX_NODES));
-        properties.put("maxLinks", Map.of("type", "integer", "minimum", 1, "maximum", PortfolioTraversalService.MAX_LINKS));
-        return schema(required("portfolioId", "startProjectId", "startType", "startId"), properties);
+    private static McpToolProperty text(String name, String description) {
+        return McpToolProperty.nonEmptyText(name, description);
     }
 
-    private static Map<String, Object> pagedSchema(List<String> required, Map<String, Object> strings) {
-        Map<String, Object> properties = new LinkedHashMap<>(strings);
-        properties.put("offset", Map.of("type", "integer", "minimum", 0));
-        properties.put("limit", Map.of("type", "integer", "minimum", 1, "maximum", PortfolioQueryService.MAX_PAGE_SIZE));
-        return schema(required, properties);
+    private static McpToolProperty member(String name, String project) {
+        return text(name,
+                "Identifier (UUID) of " + project + "; it must be one of the members get_portfolio_overview returns.");
     }
 
-    private static Map<String, Object> schema(List<String> required, Map<String, Object> properties) {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        schema.put("type", "object");
-        schema.put("properties", Map.copyOf(properties));
-        schema.put("required", required);
-        schema.put("additionalProperties", false);
-        return Map.copyOf(schema);
+    private static McpToolProperty entityType(String name, String entityId) {
+        return text(name,
+                "Type of the entity " + entityId + " names, such as REQUIREMENT, SPECIFICATION or CHANGE; compared "
+                        + "exactly, case included.");
     }
 
-    private static Map<String, Object> strings(String... names) {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        for (String name : names) {
-            properties.put(name, Map.of("type", "string", "minLength", 1));
-        }
-        return properties;
+    private static McpToolProperty entityId(String name, String role) {
+        return text(name,
+                "Identifier (UUID) of the entity " + role + ", as find_requirements, list_changes or execute_query "
+                        + "returns it.");
     }
-
-    private static List<String> required(String... names) {
-        return List.of(names);
-    }
-
-
 }

@@ -110,7 +110,7 @@ enregistré comme seul projet ; sous Linux, dans un clone en fins de ligne LF. L
 
 ## Écarts et questions ouvertes
 
-- `[EXISTANT VÉRIFIÉ]` `analyze-change` répond à un changement inconnu par le code `2` (erreur d'usage), et non `3`.
+Aucun.
 
 ## Traçabilité
 

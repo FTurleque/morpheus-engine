@@ -1,11 +1,9 @@
 package com.morpheus.cli.command;
 
-import com.morpheus.application.analysis.ChangeAnalysisService;
 import com.morpheus.application.analysis.ChangeAnalysisWarning;
-import com.morpheus.application.analysis.ProposedChangeSet;
+import com.morpheus.application.analysis.UnknownChangeException;
+import com.morpheus.application.analysis.WorkspaceChangeAnalysis;
 import com.morpheus.application.analysis.compact.CompactChangeAnalysisViewService;
-import com.morpheus.application.identity.PersistentEntityIdentityResolver;
-import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.query.BusinessContentQueryService;
@@ -219,12 +217,10 @@ public final class MorpheusChangeCli {
             ProjectSpecificationId projectId = project.in(runtime);
             var provider = ProjectWorkspace.providerOf(runtime, providers, projectId);
             Path workspace = ProjectWorkspace.of(runtime, projectId);
-            var normalized = new ProjectContentIngestion(provider.reader()).read(
-                    workspace, projectId, new PersistentEntityIdentityResolver(runtime.identities()));
-            ProposedChangeSet proposal = ProposedChangeSet.from(normalized, changeId);
-            var result = new ChangeAnalysisService(
-                    runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability())
-                    .analyzeActive(proposal, depth)
+            var result = new WorkspaceChangeAnalysis(
+                    runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability(),
+                    runtime.identities())
+                    .analyze(projectId, provider, workspace, changeId, depth)
                     .orElseThrow(() -> CliFailure.notFound(MSG_PROJECT_NO_ACTIVE_SNAPSHOT + projectId));
             if (run.json()) {
                 run.printLine(new CompactChangeAnalysisViewService().toJson(result));
@@ -240,6 +236,8 @@ public final class MorpheusChangeCli {
                 analysisWarningLines(result.warnings()).forEach(run::printLine);
             }
             return CliExitCode.SUCCESS.code();
+        } catch (UnknownChangeException absent) {
+            throw CliFailure.notFound(absent.getMessage());
         }
     }
 

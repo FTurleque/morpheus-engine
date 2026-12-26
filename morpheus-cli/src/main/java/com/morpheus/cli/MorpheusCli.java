@@ -150,8 +150,9 @@ public final class MorpheusCli {
                   Update discovery is explicit and read-only: no startup network call, download, or automatic install.
 
                 MCP:
-                  morpheus [--data-dir PATH] [--config-dir PATH] [--db PATH] mcp --stdio
+                  morpheus [--data-dir PATH] [--config-dir PATH] [--db PATH] mcp --stdio [--tools core|all]
                   STDIO mode reserves stdout for the MCP protocol; --json is not valid in MCP mode.
+                  Without --tools, every tool is served; core serves a shorter catalogue, without administration.
 
                 API local:
                   morpheus [--data-dir PATH] [--config-dir PATH] [--db PATH] api [--host HOST] [--port PORT]

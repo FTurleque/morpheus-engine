@@ -181,7 +181,8 @@ class GrowingCollectionToolsArePageableTest {
                 temporaryDirectory.resolve("guard.db").toAbsolutePath().normalize(),
                 new ExternalReferenceResolverRegistry(List.of()),
                 McpServerTestDefaults.unconfiguredTechnicalContext(),
-                McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop());
+                McpServerTestDefaults.deniedWriteCapability(), OperationalRecorder.noop(),
+                McpServerTestDefaults.noProviders());
         Map<String, Set<String>> served = new LinkedHashMap<>();
         for (McpServerFeatures.SyncToolSpecification specification : specifications) {
             Object properties = specification.tool().inputSchema().get("properties");
@@ -200,6 +201,7 @@ class GrowingCollectionToolsArePageableTest {
         one(map, "get_change", "one change of the active snapshot");
         one(map, "get_change_status", "the observable facts of one change; the lifecycle state is reported unavailable");
         one(map, "get_sync_status", "one freshness record for one project");
+        one(map, "sync_project", "a write answering with the receipt of one synchronization; its diagnostics are bounded in count");
         one(map, "get_product_info", "fixed product metadata");
         one(map, "check_product_update", "a fixed refusal: update discovery is CLI-only and performs no I/O");
         one(map, "create_portfolio", "a write answering with the portfolio it created");
@@ -247,7 +249,12 @@ class GrowingCollectionToolsArePageableTest {
                 + " requirements, constraints, decisions and tasks of one change, for which no count bound was found and whose"
                 + " text fields have no size written down. Worst case by arithmetic, not measured; whether a snapshot holds"
                 + " that many links is not established");
-        unbounded(map, "list_saved_views", "views of one scope are refused past QueryBudgets.MAX_SAVED_VIEWS_PER_SCOPE (250)"
+        unbounded(map, "analyze_change", "one change with the requirements, constraints, decisions and tasks it proposes and,"
+                + " for each requirement it touches, the dependencies of the same bounded traversal as trace_requirement"
+                + " (MAX_NODES 1000, MAX_LINKS 5000 per requirement and direction): the change bounds the answer, not the"
+                + " project, but no count bound was found for the items of a change. Measured on this repository on 26"
+                + " December 2026: 60 137 bytes for the largest of its 12 changes, at depth 2 and at depth 20");
+        unbounded(map, "list_saved_views","views of one scope are refused past QueryBudgets.MAX_SAVED_VIEWS_PER_SCOPE (250)"
                 + " and each carries its query definition, whose encoded expression may reach"
                 + " QueryBudgets.MAX_ENCODED_EXPRESSION_BYTES (16 KiB): 250 times 16 KiB is above the 1 MiB frame."
                 + " Worst case by arithmetic, not measured");

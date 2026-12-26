@@ -23,7 +23,7 @@ import static com.morpheus.application.query.PublishedSnapshotWorld.ref;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * A quality report runs five analyses over one snapshot and reads its content and its current requirements once for all
+ * A quality report runs six analyses over one snapshot and reads its content and its current requirements once for all
  * of them, and what it reports is what each analysis says of that snapshot on its own.
  *
  * <p>Each analysis read both again: four reads of the whole content and four of every current requirement for one
@@ -55,6 +55,23 @@ class QualityReportReadCostTest {
 
         service.assessActive(world.projectId()).orElseThrow();
 
+        assertEquals(Map.of("findSnapshotContent", 1, "listCurrentRequirementVersions", 1), reads);
+    }
+
+    @Test
+    void theScenarioCoverageOfManyRequirementsAddsNoRead() {
+        var specification = world.specification("auth");
+        for (int index = 0; index < 20; index++) {
+            RequirementId requirement = world.requirement(specification.id(), "R" + index, "shall " + index)
+                    .entityVersion().content().id();
+            if (index % 2 == 0) {
+                world.scenario(Optional.of(requirement));
+            }
+        }
+
+        QualityReport report = service.assessActive(world.projectId()).orElseThrow();
+
+        assertEquals(10, report.scenarios().findings().size());
         assertEquals(Map.of("findSnapshotContent", 1, "listCurrentRequirementVersions", 1), reads);
     }
 

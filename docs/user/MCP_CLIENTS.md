@@ -96,6 +96,31 @@ Exemple conceptuel :
 }
 ```
 
+### Servir un catalogue d'outils plus court
+
+Sans autre option, le serveur sert tous ses outils, et c'est ce que l'installation configure. Un client qui charge toute la
+liste dans son contexte peut demander un catalogue plus court en ajoutant `--tools core` aux arguments :
+
+```json
+"args": ["mcp", "--stdio", "--tools", "core"]
+```
+
+Pour un client configuré en ligne de commande, l'option se place à la fin : `… mcp --stdio --tools core`.
+
+| Valeur | Ce qui est servi |
+|---|---|
+| `core` | lire les projets, exigences, changements, décisions, liens, qualité, impact, composition et contexte ; synchroniser un projet |
+| `all` (par défaut) | ce que sert `core`, plus les portefeuilles, les requêtes et vues enregistrées, les packs de règles, le raisonnement assisté et l'application d'une transition de cycle de vie |
+
+- Une autre valeur fait refuser le démarrage, avec les valeurs admises sur la sortie d'erreur.
+- L'assistant apprend au début de la session quel catalogue est servi. L'appel d'un outil qui n'en fait pas partie échoue
+  comme celui d'un outil inconnu, et la session continue.
+- Ce choix réduit ce qui est proposé à l'assistant ; **ce n'est pas un contrôle d'accès**. Le droit d'écrire reste contrôlé
+  par MORPHEUS (section 12).
+- L'installation n'ajoute jamais l'option d'elle-même, et une mise à jour au même emplacement garde celle que vous avez
+  ajoutée. À la désinstallation, l'entrée ainsi modifiée d'un fichier JSON est conservée : retirez-la vous-même.
+- Relancez le client après la modification.
+
 ## 3. GitHub Copilot dans IntelliJ / JetBrains
 
 Le gestionnaire fusionne `servers.morpheus` dans :
@@ -331,9 +356,33 @@ Une entrée sélectionnée mais non créée peut indiquer :
 - client modifié depuis une installation précédente ;
 - commande cliente ayant dépassé le timeout borné.
 
-## 11. Sécurité et writes
+## 11. Premier échange avec un assistant
 
-Le câblage d’un client ne lui accorde pas automatiquement une capacité d’écriture.
+Enregistrer le projet une fois, depuis un terminal ; c'est le seul geste que l'assistant ne peut pas faire :
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\MORPHEUS\morpheus.exe" projects add --workspace C:\chemin\du\projet
+```
+
+Demander ensuite à l'assistant, par exemple : « Avec MORPHEUS, quelles exigences parlent de la connexion ? » Il enchaîne
+seul :
+
+```text
+list_projects      trouve l'identifiant du projet et son répertoire
+sync_project       lit les spécifications et publie un premier snapshot
+find_requirements  cherche dans ce snapshot
+```
+
+Après une modification des spécifications, lui demander de resynchroniser : `sync_project` relit le répertoire enregistré.
+Sans changement, il ne publie rien et répond `published: false`. Il n'écrit que dans la base de MORPHEUS, jamais dans le
+projet. Votre client peut demander votre accord, car l'outil s'annonce comme une écriture.
+
+Si le projet n'apparaît pas dans `list_projects`, il n'est pas enregistré, ou le client utilise un autre
+`MORPHEUS_DATA_DIR` que le terminal.
+
+## 12. Sécurité et writes
+
+Le câblage d’un client ne lui accorde pas automatiquement la capacité de modifier un changement.
 
 ```text
 READ_CHANGES != WRITE_CHANGE

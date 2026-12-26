@@ -3,19 +3,15 @@ package com.morpheus.api;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.api.transport.BoundaryFailureMessage;
 import com.morpheus.application.foundation.PayloadMap;
-import com.morpheus.application.identity.PersistentEntityIdentityResolver;
-import com.morpheus.application.ingestion.BoundedDiagnostics;
-import com.morpheus.application.ingestion.ObservedProjectSnapshotPublisher;
-import com.morpheus.application.ingestion.ProjectContentIngestion;
-import com.morpheus.application.ingestion.ProjectSnapshotImportResult;
-import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.provider.ProviderNotPackagedException;
 import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.store.ProjectStoreEntry;
-import com.morpheus.application.sync.IncrementalSyncService;
-import com.morpheus.application.sync.LocalSourceInventoryScanner;
+import com.morpheus.application.sync.IncompleteSourceScanException;
+import com.morpheus.application.sync.ProjectSynchronization;
+import com.morpheus.application.sync.ProjectSynchronizationPublicView;
+import com.morpheus.application.sync.ProjectSynchronizationReceipt;
 import com.morpheus.application.sync.SyncFreshness;
 import com.morpheus.application.sync.SyncFreshnessService;
 import com.morpheus.application.sync.SyncPlan;
@@ -26,13 +22,14 @@ import java.lang.Object;
 import java.lang.String;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Owns project synchronization orchestration and synchronization API views. */
+/** Authorizes the workspace of a project, asks the application to synchronize it, and owns the synchronization API views. */
 public final class MorpheusProjectSyncApiService {
     private static final String UNKNOWN_VALUE = "unknown";
 
@@ -61,52 +58,21 @@ public final class MorpheusProjectSyncApiService {
             ProjectStoreEntry project = requireProject(runtime, projectId);
             PublishableProvider provider = registeredProvider(project);
             Path workspace = projectWorkspace(project);
-            Instant attemptedAt = Instant.now();
-            var scan = new LocalSourceInventoryScanner(recorder).scan(
-                    workspace,
-                    projectId,
-                    normalizedRevision,
-                    attemptedAt,
-                    provider.sourceDirectories());
-            IncrementalSyncService syncService = new IncrementalSyncService(runtime.syncState(), recorder);
-            SyncPlan plan = syncService.prepare(scan, SyncPlan.Trigger.manual().forced(), attemptedAt);
-            if (!scan.complete()) {
-                syncService.fail(plan, Instant.now());
-                // The public projection, never scan.failures(): a scan failure carries the pathname the
-                // platform put in it, and this route is reachable remotely by a WRITE caller who supplied
-                // none of the server's layout.
-                throw ApiFailure.conflict("source scan is incomplete: " + scan.publicFailures());
-            }
-
-            try {
-                var normalized = new ProjectContentIngestion(provider.reader()).read(
-                        workspace,
-                        projectId,
-                        new PersistentEntityIdentityResolver(runtime.identities()));
-                ProjectSnapshotImportResult imported = new ObservedProjectSnapshotPublisher(
-                        new ProjectSnapshotImportService(
-                                runtime.snapshots(),
-                                runtime.requirements(),
-                                runtime.content(),
-                                runtime.traceability()),
-                        recorder)
-                        .publishFull(normalized, normalizedRevision, Instant.now());
-                syncService.complete(plan, Instant.now());
-                return PayloadMap.of(
-                        "projectId", projectId.toString(),
-                        "snapshotId", imported.snapshot().id().toString(),
-                        "mode", plan.mode().name(),
-                        "fullRebuildReason", plan.fullRebuildReason().map(Enum::name).orElse("none"),
-                        "sourceCount", scan.inventory().orElseThrow().entries().size(),
-                        "requirementCount", imported.requirementCount(),
-                        "traceabilityLinkCount", imported.traceabilityLinkCount(),
-                        "diagnosticCount", imported.diagnostics().size(),
-                        "published", true,
-                        "diagnostics", BoundedDiagnostics.remote(imported.diagnostics()));
-            } catch (RuntimeException failure) {
-                syncService.fail(plan, Instant.now());
-                throw failure;
-            }
+            ProjectSynchronizationReceipt receipt = new ProjectSynchronization(
+                    runtime.snapshots(),
+                    runtime.requirements(),
+                    runtime.content(),
+                    runtime.traceability(),
+                    runtime.identities(),
+                    runtime.syncState(),
+                    recorder,
+                    Clock.systemUTC())
+                    .synchronize(projectId, provider, workspace, normalizedRevision, SyncPlan.Trigger.manual().forced());
+            return ProjectSynchronizationPublicView.remote(receipt);
+        } catch (IncompleteSourceScanException incomplete) {
+            // The public projection, never failures(): a scan failure carries the pathname the platform put in it,
+            // and this route is reachable remotely by a WRITE caller who supplied none of the server's layout.
+            throw ApiFailure.conflict("source scan is incomplete: " + incomplete.publicFailures());
         } catch (SyncStateConflictException overtaken) {
             // Another sync of this project moved the state first; this one must not overwrite it.
             throw ApiFailure.conflict(BoundaryFailureMessage.safe(overtaken));

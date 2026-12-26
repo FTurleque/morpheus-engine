@@ -6,6 +6,10 @@ MORPHEUS exposes a native MCP server over STDIO:
 morpheus mcp --stdio
 ```
 
+This command serves every tool, and it is the one the manager writes. To serve a shorter catalogue, add `--tools core`
+to the arguments of the client entry yourself: the manager never adds it, and an update at the same location keeps it. The
+profile only reduces what is offered to the model; it is not an access control.
+
 ## Windows
 
 The portable archive and Windows setup include:

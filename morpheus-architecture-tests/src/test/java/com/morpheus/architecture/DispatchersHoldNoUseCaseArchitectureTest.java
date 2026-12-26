@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * package. A dispatch class may name of {@code com.morpheus.application..}, {@code com.morpheus.provider..} and
  * {@code com.morpheus.store..} only the types of its adapter's list: {@link #CLI_ALLOWANCE}, the operational runtime
  * the launcher hands on, the product version and the bound the help text prints; {@link #MCP_ALLOWANCE}, the recorder,
- * the product version and the integration types the server passes to the capability classes. A command or a tool
- * written in a dispatch class has a use case to call, and fails here naming the class and the type.</p>
+ * the product version, the provider catalogue and the integration types the server passes to the capability classes. A
+ * command or a tool written in a dispatch class has a use case to call, and fails here naming the class and the type.</p>
  *
  * <p>The rule is a dependency, so it is read on the compiled classes; the source of each dispatch class is read too,
  * for every type of those packages it names by its qualified name, because a compile-time constant
@@ -64,6 +64,7 @@ class DispatchersHoldNoUseCaseArchitectureTest {
             APPLICATION + ".lifecycle.mutation.ChangeWriteCapabilityResolver",
             APPLICATION + ".operability.OperationalRecorder",
             APPLICATION + ".product.ProductMetadata",
+            APPLICATION + ".provider.PublishableProviderCatalog",
             APPLICATION + ".reference.ExternalReferenceResolverRegistry");
 
     private static final JavaClasses PRODUCTION = new ClassFileImporter()

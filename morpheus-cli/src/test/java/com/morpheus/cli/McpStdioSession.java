@@ -8,6 +8,8 @@ import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
@@ -50,17 +52,28 @@ final class McpStdioSession implements AutoCloseable {
         this.stderrDrain = Thread.ofPlatform().daemon().name("mcp-stdio-stderr").start(this::drainStderr);
     }
 
-    static McpStdioSession start(Path database) throws IOException {
+    /** The launch is {@code --db <database> mcp --stdio}, followed by {@code launchOptions}. */
+    static McpStdioSession start(Path database, String... launchOptions) throws IOException {
         String testClasspath = System.getProperty(
                 "surefire.test.class.path",
                 System.getProperty("java.class.path"));
-        return new McpStdioSession(new ProcessBuilder(
+        List<String> command = new ArrayList<>(List.of(
                 javaExecutable().toString(),
                 "-cp", testClasspath,
                 MorpheusMain.class.getName(),
                 "--db", database.toString(),
-                "mcp", "--stdio")
-                .start());
+                "mcp", "--stdio"));
+        command.addAll(List.of(launchOptions));
+        return new McpStdioSession(new ProcessBuilder(command).start());
+    }
+
+    /** What the process still wrote on its standard output, once it has ended by itself. */
+    List<String> remainingOutput() throws InterruptedException {
+        assertTrue(process.waitFor(TERMINATION_TIMEOUT.toSeconds(), TimeUnit.SECONDS),
+                "MCP process did not terminate; stderr=" + stderr());
+        stdoutDrain.join(DRAIN_TIMEOUT.toMillis());
+        stderrDrain.join(DRAIN_TIMEOUT.toMillis());
+        return responses.stream().flatMap(Optional::stream).toList();
     }
 
     Process process() {

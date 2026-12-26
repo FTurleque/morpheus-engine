@@ -49,7 +49,7 @@ public record ProposedChangeSet(
         ChangeProposal change = content.changes().stream()
                 .filter(candidate -> candidate.id().equals(changeId))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("normalized content does not contain change: " + changeId));
+                .orElseThrow(() -> new UnknownChangeException(changeId));
         return new ProposedChangeSet(
                 change,
                 content.requirementDeltas().stream().filter(item -> item.changeId().equals(changeId)).toList(),

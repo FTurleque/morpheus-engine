@@ -2,7 +2,6 @@ package com.morpheus.mcp;
 
 import com.morpheus.application.query.PageRequest;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -31,7 +30,7 @@ import java.util.function.Supplier;
  * <p>Four tools read it: the audit journal, the policy pack versions and the saved-view versions, and
  * {@code list_composition_conflicts}, whose bounds it already applied and which now takes them from here. Other
  * tools still spell their own bounds, on purpose and unguarded: {@code MorpheusPortfolioMcpTools} (default 100,
- * maximum {@code PortfolioQueryService.MAX_PAGE_SIZE}, 500), the query tools ({@code queryProperties()}: default 100,
+ * maximum {@code PortfolioQueryService.MAX_PAGE_SIZE}, 500), the query tools ({@code MorpheusQueryMcpTools}: default 100,
  * maximum {@code QueryBudgets.MAX_PAGE_SIZE}, and an {@code offset} whose schema declares no maximum although the code
  * enforces {@code Integer.MAX_VALUE}), and the catalog tools ({@code MorpheusMcpToolCatalog} and
  * {@code McpCatalogTool}: 50 and 100, {@code offset} up to 1 000 000). They differ in value, so an equality guard
@@ -55,12 +54,14 @@ final class PageArguments {
                 McpArguments.optionalInt(arguments, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT));
     }
 
-    /** The two schema properties, with the same bounds {@link #slice} enforces. */
-    static Map<String, Object> properties() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("offset", Map.of("type", "integer", "minimum", 0, "maximum", Integer.MAX_VALUE));
-        properties.put("limit", Map.of("type", "integer", "minimum", 1, "maximum", MAX_LIMIT));
-        return properties;
+    /** The schema property, with the bound {@link #slice} enforces. */
+    static McpToolProperty offset() {
+        return SharedToolProperties.offset(Integer.MAX_VALUE);
+    }
+
+    /** The schema property, with the default and the bounds {@link #slice} enforces. */
+    static McpToolProperty limit() {
+        return SharedToolProperties.limit(DEFAULT_LIMIT, MAX_LIMIT);
     }
 
     /**
@@ -71,7 +72,7 @@ final class PageArguments {
      * {@code validateToolInputs(true)} (pinned by
      * {@code McpFailureContractTest#theServerArmsSchemaValidationForEveryToolItServes}), and the SDK (mcp-core,
      * {@code McpAsyncServer.toolsCallRequestHandler}) validates the arguments against the published schema
-     * before it calls the handler. {@link #properties()} publishes the bounds this method enforces
+     * before it calls the handler. {@link #offset()} and {@link #limit()} publish the bounds this method enforces
      * ({@code GrowingCollectionToolsPagingTest#theBoundsAreEnforcedByTheHandlerAndAnnouncedByTheSchemaAlike}), so a
      * served call with {@code limit = 0} is refused by the SDK before any handler runs, and no store is opened
      * for it.</p>

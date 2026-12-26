@@ -189,7 +189,7 @@ class DuplicateOptionRefusalTest {
         for (String option : List.of("--host", "--port", "--data-dir", "--config-dir", "--db")) {
             launchers.add(new Launcher(option, args -> ApiLaunchOptions.parse(args, Map.of(), properties()), "api"));
         }
-        for (String option : LAYOUT) {
+        for (String option : List.of("--data-dir", "--config-dir", "--db", "--tools")) {
             launchers.add(new Launcher(option, args -> McpLaunchOptions.parse(args, Map.of(), properties()),
                     "mcp", "--stdio"));
         }
@@ -284,6 +284,7 @@ class DuplicateOptionRefusalTest {
             case "--host" -> ordinal == 1 ? "127.0.0.1" : "localhost";
             case "--port" -> String.valueOf(8764 + ordinal);
             case "--max-concurrent" -> String.valueOf(ordinal);
+            case "--tools" -> ordinal == 1 ? "core" : "all";
             default -> tempDirectory.resolve("launcher-" + ordinal).toString();
         };
     }

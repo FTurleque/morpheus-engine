@@ -263,10 +263,11 @@ Ne pas résoudre côté client par last-write-wins implicite.
 
 # 7. Baseline
 
-```text
-OpenAPI          1.7.0
-MCP              22 read-only + 1 write
-```
+La version du contrat HTTP est celle que déclare `info.version` dans
+[`morpheus-v1.yaml`](../developer/reference/openapi/morpheus-v1.yaml).
+
+Les outils MCP, et ceux qui écrivent, sont ceux que nomme la colonne `mcp` du manifeste des surfaces publiques
+([`contracts/public-surfaces.tsv`](../../contracts/public-surfaces.tsv)).
 
 # 8. Documentation développeur
 

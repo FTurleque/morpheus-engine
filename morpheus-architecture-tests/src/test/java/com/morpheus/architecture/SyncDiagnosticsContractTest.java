@@ -1,6 +1,8 @@
 package com.morpheus.architecture;
 
 import com.morpheus.application.ingestion.BoundedDiagnostics;
+import com.morpheus.application.sync.ProjectSynchronizationPublicView;
+import com.morpheus.application.sync.ProjectSynchronizationReceipt;
 import com.morpheus.domain.diagnostic.Diagnostic;
 import com.morpheus.domain.diagnostic.DiagnosticCode;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -32,11 +34,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>It also holds the one choice the HTTP adapter makes: a remote WRITE caller reaches the sync route, so no class of
  * {@code com.morpheus.api} may relay the local projection, and the sync service relays the remote one. These are
  * bytecode rules ({@code .claude/rules/architecture.md}: the intention is "no call", which a text search would only
- * approximate).</p>
+ * approximate). Violation planted on 26 December 2026 and withdrawn: the sync service answering
+ * {@code ProjectSynchronizationPublicView.local} failed both rules. That each view applies the projection of its name is
+ * held by {@code ProjectSynchronizationPublicViewTest}.</p>
  *
  * <p>What it does not cover: that the remote projection is applied to the value the route actually serializes rather
  * than computed and dropped — the integration test proves it, with a title the location predicate refuses; and
- * adapters outside {@code com.morpheus.api}: the CLI relays the local projection by design.</p>
+ * adapters outside {@code com.morpheus.api}: the CLI and the MCP server relay the local projection by design.</p>
  */
 class SyncDiagnosticsContractTest {
     private final JavaClasses classes = new ClassFileImporter().importPackages("com.morpheus");
@@ -46,6 +50,8 @@ class SyncDiagnosticsContractTest {
         noClasses()
                 .that().resideInAPackage("com.morpheus.api..")
                 .should().callMethod(BoundedDiagnostics.class, "local", List.class)
+                .orShould().callMethod(
+                        ProjectSynchronizationPublicView.class, "local", ProjectSynchronizationReceipt.class)
                 .because("POST /projects/{id}/sync is reachable by a remote WRITE caller; HTTP relays the allowlisted "
                         + "projection, never the diagnostics as produced")
                 .check(classes);
@@ -55,7 +61,8 @@ class SyncDiagnosticsContractTest {
     void theHttpSyncServiceRelaysTheRemoteProjection() {
         classes()
                 .that().haveFullyQualifiedName("com.morpheus.api.MorpheusProjectSyncApiService")
-                .should().callMethod(BoundedDiagnostics.class, "remote", List.class)
+                .should().callMethod(
+                        ProjectSynchronizationPublicView.class, "remote", ProjectSynchronizationReceipt.class)
                 .because("the sync answer names what was skipped, through the remote-safe projection")
                 .check(classes);
     }

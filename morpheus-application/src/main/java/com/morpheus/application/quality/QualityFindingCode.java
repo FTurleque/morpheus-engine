@@ -3,6 +3,7 @@ package com.morpheus.application.quality;
 /** Stable machine-readable quality findings emitted by MORPHEUS intelligence. */
 public enum QualityFindingCode {
     ORPHAN_REQUIREMENT,
+    REQUIREMENT_WITHOUT_SCENARIO,
     IMPLEMENTATION_TASK_WITHOUT_REQUIREMENT,
     ACCEPTANCE_COVERAGE_UNAVAILABLE,
     ACCEPTANCE_CRITERION_NOT_VERIFIED,

@@ -15,6 +15,16 @@ analysis != promotion
 Le code est dans `com.morpheus.application.analysis` : `ChangeAnalysisService` produit un `ChangeAnalysisResult`, fait de
 `RequirementChangeImpact`, de `ChangeDependencyImpact`, de `ChangeAnalysisWarning` et d'un `ChangeAnalysisSummary`.
 
+## De la demande au résultat
+
+`WorkspaceChangeAnalysis` est le seul enchaînement : il lit le workspace enregistré par le provider du projet, en extrait le
+`ProposedChangeSet` et le confronte au snapshot `ACTIVE`. `analyze-change` (CLI) et `analyze_change` (MCP) l'appellent et
+rendent le même JSON ; aucun transport ne construit `ChangeAnalysisService`, et l'analyse n'a pas de route HTTP.
+
+La lecture résout les identités par `ReadOnlyEntityIdentityResolver` : une entité que la base connaît garde la sienne, une
+entité inconnue en reçoit une le temps de l'appel, jamais enregistrée. Dans le résultat, une exigence seulement proposée
+se reconnaît donc à sa clé, pas à son identifiant.
+
 ## Règles
 
 Leur numéro est cité par des tests : ne pas les renuméroter.
@@ -94,11 +104,16 @@ Deux limites à connaître :
   mémoire/SQLite, déterminisme après réouverture de SQLite.
 - `ApplicationTechnologyBoundaryArchitectureTest` (`morpheus-architecture-tests`) : l'horloge murale n'est lue que par les
   classes de l'application qu'il nomme ; aucune n'est dans le paquet de l'analyse.
+- `AnalyzeChangeWritesNothingTest` (`morpheus-cli`) : l'analyse laisse la base inchangée, octet pour octet, et la
+  synchronisation qui suit garde toutes les identités.
+- `QualityAndAnalysisHaveOneAssemblerArchitectureTest` (`morpheus-architecture-tests`) : aucun transport ne construit
+  `ChangeAnalysisService`.
 - `MorpheusCliTest` (`morpheus-cli`) : la CLI restitue `TRACEABILITY_TRAVERSAL_TRUNCATED`.
 - Revue : aucune persistance du résultat, aucune inférence sémantique, aucun parcours de structure de code.
 
 ## Voir aussi
 
+- [L'analyse servie par MCP](specifications/mcp-quality-and-analysis.md) : arguments, refus, tailles, diagrammes.
 - [Coût de la traversée de l'analyse](specifications/change-analysis-traversal-cost.md).
 - [ADR-0081](../architecture/adr/DATA-0081-first-class-acceptance-verification-evidence.md) (critères d'acceptation),
   [ADR-0118](../architecture/adr/ARCH-0118-tracabilite-typee-et-taxonomie-controlee.md) (taxonomie des relations),

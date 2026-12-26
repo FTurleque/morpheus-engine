@@ -62,9 +62,7 @@ class PageBoundsAgreementTest {
         assertEquals(PageRequest.MAX_LIMIT, PageArguments.MAX_LIMIT,
                 "PageArguments.MAX_LIMIT is the catalog's by construction; it no longer equals PageRequest.MAX_LIMIT");
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> limit = (Map<String, Object>) PageArguments.properties().get("limit");
-        assertEquals(PageRequest.MAX_LIMIT, limit.get("maximum"), "the schema must publish the maximum the application enforces");
+        assertEquals(PageRequest.MAX_LIMIT, PageArguments.limit().schema().get("maximum"), "the schema must publish the maximum the application enforces");
 
         assertDoesNotThrow(() -> new PageRequest(0, PageRequest.MAX_LIMIT));
         IllegalArgumentException refusedByRequest = assertThrows(

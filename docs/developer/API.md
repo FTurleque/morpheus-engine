@@ -373,7 +373,7 @@ API health smoke   PASS
 ```
 
 Code testé : `7e8caacff567f51354fcb88bd7505a6d135071c0`.  
-OpenAPI M18 : **1.7.0**. Le candidat M19 ajoute séparément le contrat **1.8.0** et reste pré-gate jusqu'à sa qualification.
+OpenAPI M18 : **1.7.0**. La version du contrat servi est `info.version` de [`morpheus-v1.yaml`](reference/openapi/morpheus-v1.yaml).
 Preuve : [`../project/validation/VALIDATION_M18.md`](../project/validation/VALIDATION_M18.md).
 
 ## 18. Voir aussi

@@ -114,7 +114,7 @@ class PublicPayloadConvergenceTest {
         server = MorpheusHttpServer.start(database, "127.0.0.1", 0, PackagedProviders.catalog());
         tools = MorpheusMcpServer.toolSpecifications(database, new ExternalReferenceResolverRegistry(List.of()),
                 McpServerTestDefaults.unconfiguredTechnicalContext(), McpServerTestDefaults.deniedWriteCapability(),
-                OperationalRecorder.noop());
+                OperationalRecorder.noop(), McpServerTestDefaults.noProviders());
     }
 
     @AfterAll

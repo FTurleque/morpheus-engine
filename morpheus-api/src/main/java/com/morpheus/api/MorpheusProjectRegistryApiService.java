@@ -3,6 +3,7 @@ package com.morpheus.api;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.api.transport.BoundaryFailureMessage;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.payload.PublicPayloads;
 import com.morpheus.application.provider.ProjectRegistration;
 import com.morpheus.application.provider.ProviderRegistrationRefusedException;
 import com.morpheus.application.provider.PublishableProviderCatalog;
@@ -88,10 +89,9 @@ public final class MorpheusProjectRegistryApiService {
      * operator passes back to {@code --workspace}.</p>
      */
     private Map<String, Object> project(ApiRuntime runtime, ProjectStoreEntry entry) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("projectId", entry.id().toString());
+        Map<String, Object> result = new LinkedHashMap<>(
+                PublicPayloads.projectWithoutLocation(entry.id(), entry.providerId()));
         result.put("workspaceName", workspaceName(entry.rootLocator()));
-        result.put("provider", entry.providerId().value());
         result.put(
                 "activeSnapshotId",
                 runtime.snapshots().activeSnapshot(entry.id()).map(snapshot -> snapshot.id().toString()).orElse("none"));

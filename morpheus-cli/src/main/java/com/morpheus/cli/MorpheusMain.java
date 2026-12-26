@@ -244,7 +244,9 @@ public final class MorpheusMain {
                     minos.resolverRegistry(),
                     nexus,
                     new CliProjectWriteCapabilityResolver(options.layout().databasePath(), PackagedProviders.catalog()),
-                    runtime.recorder());
+                    runtime.recorder(),
+                    PackagedProviders.catalog(),
+                    options.toolProfile());
         } catch (IllegalArgumentException failure) {
             return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {

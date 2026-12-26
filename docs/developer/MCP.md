@@ -18,7 +18,12 @@ morpheus-mcp -> application -> domain / stores / providers
 ```bash
 morpheus mcp --stdio
 morpheus --db /path/to/morpheus.db mcp --stdio
+morpheus mcp --stdio --tools core
 ```
+
+`--tools core|all` choisit le profil d'outils servi ; sans l'option, tous les outils le sont. Le profil est lu par
+`McpLaunchOptions`, déclaré par chaque outil et appliqué à l'assemblage du serveur : vue et tailles dans
+[`mcp-tool-profile`](specifications/mcp-tool-profile.md).
 
 Contrat transport :
 
@@ -44,6 +49,9 @@ MorpheusRequirementMcpTools            recherche et traçabilité des requiremen
 MorpheusChangeMcpTools                 changes, éléments attachés, contexte et faits de lifecycle
 MorpheusAcceptanceCriteriaMcpTools     critères d'acceptation d'un change
 MorpheusSyncStatusMcpTools             fraîcheur de synchronisation
+MorpheusProjectMcpTools                liste des projets et synchronisation de l'un d'eux
+MorpheusQualityMcpTools                rapport qualité du snapshot ACTIVE
+MorpheusChangeAnalysisMcpTools         impact d'un change lu dans le workspace enregistré
 MorpheusProductMcpTools                version et informations produit
 MorpheusPortfolioMcpTools              portfolios et références inter-projets
 MorpheusQueryMcpTools                  Query DSL / saved views / exports
@@ -60,6 +68,12 @@ MorpheusControlledLifecycleMcpTools    mutation lifecycle contrôlée
 Les définitions des tools du catalogue (noms, descriptions, schémas) sont dans `MorpheusMcpToolCatalog` ; le
 serveur les publie dans cet ordre et refuse de démarrer si l'une n'est servie par aucune classe.
 
+Tout tool, du catalogue ou d'une autre classe, est déclaré par un `McpToolDefinition` : nom, description, paramètres
+décrits, paramètres obligatoires, intention (`READ` ou `WRITE`) et profil (`CORE` ou `ALL`). Un paramètre sans description
+et un tool sans profil sont refusés à la construction. Un tool hors du profil servi n'est pas enregistré : le SDK répond
+à son appel comme à un nom inconnu. Ce que le serveur dit de lui-même et la façon d'ajouter un tool sont dans
+[`mcp-catalogue-self-description`](specifications/mcp-catalogue-self-description.md).
+
 Le serveur publie la capability `tools`, active `validateToolInputs=true` et construit les handlers sur les mêmes services applicatifs que la CLI et l’API.
 
 ## 3. Cycle d’une session
@@ -71,9 +85,9 @@ sequenceDiagram
     participant App as Application
 
     Client->>Server: initialize
-    Server-->>Client: capabilities
+    Server-->>Client: capabilities + instructions
     Client->>Server: tools/list
-    Server-->>Client: catalogue + schemas
+    Server-->>Client: catalogue + schemas décrits + readOnlyHint
     Client->>Server: tools/call(name, arguments)
     Server->>Server: validation JSON Schema
     Server->>App: requête ou commande typée
@@ -85,11 +99,11 @@ Les erreurs de schéma sont rejetées avant l’appel applicatif. Les erreurs m�
 
 Un refus que le service *rend* au lieu de le lever est aussi un résultat en erreur : `apply_change_lifecycle_transition` répond `isError: true` pour `CONFLICT`, `NOT_AUTHORIZED`, `REQUIRES_CONFIRMATION` et `REJECTED`, et `isError: false` pour `APPLIED` et `ALREADY_APPLIED`. Le corps JSON est identique dans les deux cas (`state`, `reason`, `lifecycleState`, `audit`). La partition est `ChangeLifecycleMutationResultState.successful()`, et tout résultat d'erreur est construit par `McpToolFailure` (ADR-0102).
 
-Un outil qui lit une collection qui ne fait que croître prend `offset` et `limit` (50 par défaut, de 1 à 100), parce que le conseil rendu quand une réponse dépasse le cadre d'1 Mio est de « réessayer avec un `limit` plus petit ». Les bornes sont lues et déclarées par `PageArguments`, la page est `PagedEnvelope.slice`, et `GrowingCollectionToolsArePageableTest` refuse tout outil servi qui ne pagine pas sans figurer, avec une raison, dans sa liste d'exemptions (ADR-0151). Aujourd'hui : `get_policy_audit`, `list_policy_pack_versions`, `list_saved_view_versions`. Pour `list_policy_pack_versions` et `list_saved_view_versions`, la borne limite la réponse, pas la lecture. `get_policy_audit` est borné à la source : la page est demandée au store (`PageArguments.request`), qui ne construit que ses enregistrements (ADR-0151).
+Un outil qui lit une collection qui ne fait que croître prend `offset` et `limit` (50 par défaut, de 1 à 100), parce que le conseil rendu quand une réponse dépasse le cadre d'1 Mio est de « réessayer avec un `limit` plus petit ». Les bornes sont lues et déclarées par `PageArguments`, la page est `PagedEnvelope.slice`, et `GrowingCollectionToolsArePageableTest` refuse tout outil servi qui ne pagine pas sans figurer, avec une raison, dans sa liste d'exemptions (ADR-0151). Aujourd'hui : `get_policy_audit`, `get_quality_report` (ses constats), `list_policy_pack_versions`, `list_projects`, `list_saved_view_versions`. Pour tous sauf `get_policy_audit`, la borne limite la réponse, pas la lecture. `get_policy_audit` est borné à la source : la page est demandée au store (`PageArguments.request`), qui ne construit que ses enregistrements (ADR-0151).
 
 ## 4. Lecture, gestion et mutation
 
-La majorité des tools sont read-only. Certaines surfaces administratives ou lifecycle sont explicitement mutantes, mais aucune lecture ne se transforme implicitement en écriture.
+La majorité des tools sont read-only. Certaines surfaces administratives ou lifecycle sont explicitement mutantes, mais aucune lecture ne se transforme implicitement en écriture. Chaque tool l'annonce par l'annotation `readOnlyHint`, que `ServedCatalogueDescribesItselfTest` tient égale à la colonne `intent` du manifeste ; c'est une indication pour le client, pas un contrôle.
 
 ```text
 READ != WRITE
@@ -99,6 +113,14 @@ reasoning != lifecycle mutation
 saved view query != materialized truth
 export != mutation
 ```
+
+Le tool `sync_project` écrit dans la base de MORPHEUS, jamais dans le workspace : il publie un snapshot du projet désigné
+par `projectId`, sans chemin, sans forçage et sans confirmation (ADR-0193). Aucun tool n'enregistre un projet. Détail et
+refus : [`mcp-project-bootstrap`](specifications/mcp-project-bootstrap.md).
+
+Le tool `get_quality_report` rend le rapport de la commande `quality`, constats par page. Le tool `analyze_change` relit le
+workspace enregistré, comme `sync_project`, mais n'écrit rien : ni snapshot, ni état de synchronisation, ni liaison
+d'identité. Détail, refus et tailles : [`mcp-quality-and-analysis`](specifications/mcp-quality-and-analysis.md).
 
 Le tool `apply_change_lifecycle_transition` conserve les garde-fous :
 

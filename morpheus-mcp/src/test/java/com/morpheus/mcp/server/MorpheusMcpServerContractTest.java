@@ -3,6 +3,7 @@ package com.morpheus.mcp.server;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.mcp.McpServerTestDefaults;
+import com.morpheus.mcp.McpToolDefinition;
 import com.morpheus.mcp.MorpheusMcpToolCatalog;
 import com.morpheus.mcp.MorpheusRequirementMcpTools;
 import io.modelcontextprotocol.server.McpSyncServer;
@@ -27,14 +28,15 @@ class MorpheusMcpServerContractTest {
     @Test
     void buildsSdkSpecificationsForEveryM10Tool() {
         MorpheusMcpToolCatalog catalog = new MorpheusMcpToolCatalog();
-        List<String> catalogued = catalog.tools().stream().map(MorpheusMcpToolCatalog.ToolDefinition::name).toList();
+        List<String> catalogued = catalog.tools().stream().map(McpToolDefinition::name).toList();
 
         var specifications = MorpheusMcpServer.toolSpecifications(
                         tempDirectory.resolve("morpheus.db"),
                         new ExternalReferenceResolverRegistry(List.of()),
                         McpServerTestDefaults.unconfiguredTechnicalContext(),
                         McpServerTestDefaults.deniedWriteCapability(),
-                        OperationalRecorder.noop())
+                        OperationalRecorder.noop(),
+                        McpServerTestDefaults.noProviders())
                 .stream()
                 .filter(specification -> catalogued.contains(specification.tool().name()))
                 .toList();

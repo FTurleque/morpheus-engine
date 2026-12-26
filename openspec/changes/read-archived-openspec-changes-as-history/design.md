@@ -57,7 +57,7 @@ publiée n'est modifiée (DATA-0184). Les snapshots existants se lisent comme en
 
 ## Transactions, concurrence et idempotence
 
-Inchangé : publication complète et atomique (DATA-0143, DATA-0144).
+Inchangé : publication complète et atomique (DATA-0143, DATA-0193).
 
 ## Sécurité et isolation
 

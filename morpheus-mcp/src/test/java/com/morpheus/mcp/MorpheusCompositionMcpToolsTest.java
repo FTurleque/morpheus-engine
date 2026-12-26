@@ -51,8 +51,8 @@ class MorpheusCompositionMcpToolsTest {
         Map<String, Object> conflicts = properties(specifications, MorpheusCompositionMcpTools.CONFLICTS_TOOL);
         Map<String, Object> status = properties(specifications, MorpheusCompositionMcpTools.STATUS_TOOL);
 
-        assertEquals(PageArguments.properties().get("offset"), conflicts.get("offset"));
-        assertEquals(PageArguments.properties().get("limit"), conflicts.get("limit"));
+        assertEquals(PageArguments.offset().describedSchema(), conflicts.get("offset"));
+        assertEquals(PageArguments.limit().describedSchema(), conflicts.get("limit"));
         assertEquals(Set.of("projectId"), status.keySet());
     }
 

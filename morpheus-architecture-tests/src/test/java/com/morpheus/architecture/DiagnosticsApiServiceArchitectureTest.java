@@ -35,7 +35,7 @@ class DiagnosticsApiServiceArchitectureTest {
         assertFalse(facade.contains("private Object finding(QualityFinding"));
 
         assertTrue(diagnostics.contains("final class MorpheusDiagnosticsApiService"));
-        assertTrue(diagnostics.contains("new QualityReportService("));
+        assertTrue(diagnostics.contains("QualityReportService.fromStores("));
         assertTrue(diagnostics.contains("new ChangeCompletenessService("));
         assertTrue(diagnostics.contains("private ChangeCompletenessAssessment completeness("));
         assertTrue(diagnostics.contains("private Object lifecycleFacts("));

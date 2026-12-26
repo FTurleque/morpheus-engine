@@ -31,6 +31,10 @@ public record CompactQualityReportView(
             int orphanRequirements,
             double requirementCoverageRatio,
             String requirementCoverageStatus,
+            int totalScenarios,
+            int requirementsWithScenario,
+            Optional<Double> scenarioCoverageRatio,
+            String scenarioCoverageStatus,
             int totalTasks,
             int coveredTasks,
             int uncoveredTasks,
@@ -47,6 +51,8 @@ public record CompactQualityReportView(
 
         public MetricsView {
             requirementCoverageStatus = requireNonBlank(requirementCoverageStatus, "requirementCoverageStatus");
+            scenarioCoverageRatio = Objects.requireNonNull(scenarioCoverageRatio, "scenarioCoverageRatio");
+            scenarioCoverageStatus = requireNonBlank(scenarioCoverageStatus, "scenarioCoverageStatus");
             taskCoverageStatus = requireNonBlank(taskCoverageStatus, "taskCoverageStatus");
             acceptanceCoverageStatus = requireNonBlank(acceptanceCoverageStatus, "acceptanceCoverageStatus");
             lifecycleAggregationStatus = requireNonBlank(lifecycleAggregationStatus, "lifecycleAggregationStatus");

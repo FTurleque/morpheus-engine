@@ -1,6 +1,9 @@
 package com.morpheus.mcp;
 
 import com.morpheus.application.foundation.FailureText;
+import com.morpheus.application.ingestion.BoundedDiagnostics;
+import com.morpheus.application.ingestion.IncompleteProjectReadException;
+import com.morpheus.application.security.ServerLocationDisclosure;
 
 import io.modelcontextprotocol.spec.McpSchema;
 
@@ -23,6 +26,12 @@ final class McpToolFailure {
 
     static McpSchema.CallToolResult result(RuntimeException failure) {
         return refusal(FailureText.of(failure));
+    }
+
+    /** A workspace the provider could not read whole: the errors it reported follow, without a path of the server. */
+    static McpSchema.CallToolResult incompleteRead(IncompleteProjectReadException refused) {
+        return refusal(ServerLocationDisclosure.relayableText(refused) + "\ndiagnostics: "
+                + McpCatalogTool.json(BoundedDiagnostics.remote(refused.providerErrors())));
     }
 
     /** {@code body} is passed through unchanged: a structured refusal must not lose a field on its way to the agent. */

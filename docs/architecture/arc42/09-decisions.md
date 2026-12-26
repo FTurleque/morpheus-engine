@@ -69,7 +69,7 @@ Lecture, analyse, qualité, synchronisation et plateformes métier.
 | Historique publié : lecture et comparaison, la baseline ne change que par publication complète et activation | [ADR-0176](../adr/DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) |
 | Dériver, persister et parcourir la traçabilité par snapshot, sans inférence et sous budget | [ADR-0183](../adr/ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) |
 | Lectures métier et recherche ordonnée sur le snapshot publié | [ADR-0192](../adr/ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md) |
-| Publication complète d'un snapshot, en CLI comme en HTTP | [ADR-0144](../adr/DATA-0144-publication-complete-cli-et-http.md) |
+| Publication complète d'un snapshot, par un seul cas d'usage en CLI, HTTP et MCP | [ADR-0193](../adr/DATA-0193-publication-complete-par-un-seul-cas-d-usage.md) |
 | Composition multi-provider provider-neutral, déterministe et explicable | [ADR-0084](../adr/ARCH-0084-provider-neutral-multi-provider-composition.md) |
 | Interroger, sauvegarder et exporter par un langage de requête neutre et borné | [ADR-0092](../adr/ARCH-0092-provider-neutral-query-dsl-saved-views-reporting.md) |
 | Automatiser la gouvernance par des policy packs déclaratifs, versionnés et neutres | [ADR-0093](../adr/ARCH-0093-provider-neutral-policy-packs-governance-automation.md) |

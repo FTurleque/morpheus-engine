@@ -3,15 +3,11 @@ package com.morpheus.api;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
-import com.morpheus.application.quality.AcceptanceQualityService;
 import com.morpheus.application.quality.ChangeCompletenessAssessment;
 import com.morpheus.application.quality.ChangeCompletenessService;
-import com.morpheus.application.quality.DecisionReferenceQualityService;
 import com.morpheus.application.quality.QualityFinding;
 import com.morpheus.application.quality.QualityReport;
 import com.morpheus.application.quality.QualityReportService;
-import com.morpheus.application.quality.RequirementQualityService;
-import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.quality.compact.CompactQualityReportService;
 import com.morpheus.application.quality.compact.CompactQualityReportView;
 import com.morpheus.application.store.ProjectStoreEntry;
@@ -73,15 +69,10 @@ public final class MorpheusDiagnosticsApiService {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             activeSnapshot(runtime, projectId);
-            QualityReportService service = new QualityReportService(
-                    runtime.snapshots(),
-                    new RequirementQualityService(runtime.snapshots(), runtime.requirements(), runtime.traceability()),
-                    new TaskQualityService(runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability()),
-                    new AcceptanceQualityService(runtime.snapshots(), runtime.content()),
-                    new ChangeCompletenessService(runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability()),
-                    new DecisionReferenceQualityService(
-                            runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability(), runtime.externalReferences()));
-            QualityReport report = service.assessActive(projectId)
+            QualityReport report = QualityReportService.fromStores(
+                    runtime.snapshots(), runtime.requirements(), runtime.content(), runtime.traceability(),
+                    runtime.externalReferences())
+                    .assessActive(projectId)
                     .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
             return new CompactQualityReportService().view(report);
         }

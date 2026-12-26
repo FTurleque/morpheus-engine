@@ -7,6 +7,7 @@ import com.morpheus.application.quality.DecisionReferenceQualityReport;
 import com.morpheus.application.quality.LifecycleQualityAggregationStatus;
 import com.morpheus.application.quality.QualityReport;
 import com.morpheus.application.quality.QualityReportMetrics;
+import com.morpheus.application.quality.RequirementScenarioCoverage;
 import com.morpheus.application.quality.RequirementTraceabilityCoverage;
 import com.morpheus.application.quality.TaskRequirementCoverage;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -33,7 +34,8 @@ class QualityReportSnapshotCoherenceTest {
 
         RequirementTraceabilityCoverage wrongRequirements =
                 new RequirementTraceabilityCoverage(second, 0, 0, 0, 1.0, List.of());
-        TaskRequirementCoverage tasks = new TaskRequirementCoverage(first, 0, 0, 0, 1.0, List.of());
+        RequirementScenarioCoverage scenarios = new RequirementScenarioCoverage(first, 0, 0, 0, List.of());
+        TaskRequirementCoverage tasks =new TaskRequirementCoverage(first, 0, 0, 0, 1.0, List.of());
         AcceptanceCoverageAssessment acceptance = new AcceptanceCoverageAssessment(
                 first,
                 AcceptanceCoverageStatus.NO_CRITERIA,
@@ -46,6 +48,7 @@ class QualityReportSnapshotCoherenceTest {
         QualityReportMetrics metrics = new QualityReportMetrics(
                 0,
                 0, 0, 0, 1.0,
+                0, 0,
                 0, 0, 0, 1.0,
                 AcceptanceCoverageStatus.NO_CRITERIA,
                 0, 0, 0,
@@ -54,6 +57,7 @@ class QualityReportSnapshotCoherenceTest {
         IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> new QualityReport(
                 first,
                 wrongRequirements,
+                scenarios,
                 tasks,
                 acceptance,
                 changes,

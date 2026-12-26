@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /** Stable aggregate metrics over one published quality report. */
 public record QualityReportMetrics(
@@ -14,6 +15,8 @@ public record QualityReportMetrics(
         int linkedRequirements,
         int orphanRequirements,
         double requirementCoverageRatio,
+        int totalScenarios,
+        int requirementsWithScenario,
         int totalTasks,
         int coveredTasks,
         int uncoveredTasks,
@@ -31,6 +34,8 @@ public record QualityReportMetrics(
         requireNonNegative(totalRequirements, "totalRequirements");
         requireNonNegative(linkedRequirements, "linkedRequirements");
         requireNonNegative(orphanRequirements, "orphanRequirements");
+        requireNonNegative(totalScenarios, "totalScenarios");
+        requireNonNegative(requirementsWithScenario, "requirementsWithScenario");
         requireNonNegative(totalTasks, "totalTasks");
         requireNonNegative(coveredTasks, "coveredTasks");
         requireNonNegative(uncoveredTasks, "uncoveredTasks");
@@ -84,6 +89,21 @@ public record QualityReportMetrics(
     /** Whether {@link #taskCoverageRatio()} measures anything; see {@link #requirementCoverageStatus()}. */
     public CoverageRatioStatus taskCoverageStatus() {
         return totalTasks == 0 ? CoverageRatioStatus.UNDEFINED_EMPTY_POPULATION : CoverageRatioStatus.MEASURED;
+    }
+
+    /** Whether the share of CURRENT requirements that a scenario references is a measurement. */
+    public CoverageRatioStatus scenarioCoverageStatus() {
+        CoverageRatioStatus population = requirementCoverageStatus();
+        return population == CoverageRatioStatus.MEASURED && totalScenarios == 0
+                ? CoverageRatioStatus.NO_SCENARIO_OBSERVED
+                : population;
+    }
+
+    /** The share of CURRENT requirements that a scenario references, absent when it is not a measurement. */
+    public Optional<Double> scenarioCoverageRatio() {
+        return scenarioCoverageStatus() == CoverageRatioStatus.MEASURED
+                ? Optional.of((double) requirementsWithScenario / totalRequirements)
+                : Optional.empty();
     }
 
     private static Map<QualityFindingCode, Integer> immutableCodeCounts(

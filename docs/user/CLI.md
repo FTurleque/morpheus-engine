@@ -117,6 +117,15 @@ morpheus sync-status --project <projectId>
 
 Une synchronisation publiée est conservatrice : un candidat défaillant ne remplace pas l’ancien snapshot `ACTIVE`.
 
+Le reçu dit ce qui a été fait. `published=true` : un snapshot vient d’être publié, `mode=FULL_REBUILD`, et
+`fullRebuildReason` dit pourquoi. `published=false` : aucune source n’a changé depuis la dernière synchronisation, rien
+n’est publié, `mode=INCREMENTAL`. Dans les deux cas, `snapshotId`, `requirements` et `traceLinks` décrivent le snapshot
+`ACTIVE`, donc ce que les autres commandes rendent. `--force` publie même quand rien n’a changé.
+
+Quand une source ne peut pas être lue ou que son dossier manque, la commande est refusée (`source scan is incomplete`, code
+de sortie 4, `STATE_ERROR`) avant toute lecture. L’échec est enregistré, l’ancien snapshot `ACTIVE` reste en service et la
+synchronisation suivante publie en entier.
+
 La lecture d’un workspace est bornée en volume : taille d’un document, nombre de fichiers, octets lus, lignes, blocs,
 entités et évidence citée, comptés sur toute la lecture. Une ligne citée plusieurs fois dans un même fichier (par la
 spécification, son exigence et son scénario) ne compte qu’une fois. Les bornes sont fixes et ne se règlent pas.
@@ -296,6 +305,13 @@ exigence, ou aucune tâche, le ratio correspondant n'est pas une mesure : la sor
 `requirementCoverageStatus` / `taskCoverageStatus`, qui valent `MEASURED` ou `UNDEFINED_EMPTY_POPULATION`. Une garde de
 CI écrite sur un ratio doit lire son statut d'abord.
 
+`scenarioCoverage` est la part des exigences qu'au moins un scénario référence. Chaque exigence sans scénario est un
+constat d'information `REQUIREMENT_WITHOUT_SCENARIO`, que le JSON nomme par son titre. À la place du nombre, la sortie
+texte imprime `UNDEFINED_EMPTY_POPULATION` quand le snapshot n'a aucune exigence, et `NO_SCENARIO_OBSERVED` quand il n'a
+aucun scénario : la source n'en contient pas, ou le provider ne les lit pas, et MORPHEUS ne sait pas lequel des deux.
+Aucun constat n'est alors émis, et le JSON porte `"scenarioCoverageRatio": null` avec ce statut dans
+`scenarioCoverageStatus`. Un scénario n'est jamais compté comme critère d'acceptation : `acceptance` n'en dépend pas.
+
 ## 14. MINOS — références de code
 
 ```bash
@@ -412,10 +428,10 @@ REJECTED
 
 ```bash
 morpheus api [--host HOST] [--port PORT]
-morpheus mcp --stdio
+morpheus mcp --stdio [--tools core|all]
 ```
 
-Defaults API : `127.0.0.1:8765`, base `/api/v1`, contrat OpenAPI candidat M19 **1.8.0**.
+Defaults API : `127.0.0.1:8765`, base `/api/v1`, contrat OpenAPI **1.8.0**.
 
 ### Qui peut appeler l'API locale
 
@@ -456,15 +472,22 @@ HTTP GET /api/v1/readiness
 HTTP GET /api/v1/metrics
 ```
 
-Catalogue MCP M18 : **22 tools read-only + 1 tool write explicite**.
+La plupart des outils MCP sont en lecture seule ; chacun annonce par `readOnlyHint` s'il lit ou s'il écrit. Le catalogue
+est celui de la colonne `mcp` du manifeste des surfaces publiques
+([`contracts/public-surfaces.tsv`](../../contracts/public-surfaces.tsv)).
 
 En mode MCP, `--json` n’est pas applicable : `stdout` est réservé au protocole MCP.
+
+`--tools core` sert un catalogue d'outils plus court, sans l'administration des portefeuilles, des vues et des packs de
+règles ; `--tools all`, le défaut, sert tous les outils. Une autre valeur est une erreur d'usage (code 2). Ce que chaque
+valeur sert et comment la demander dans un client : [MCP_CLIENTS.md](MCP_CLIENTS.md#servir-un-catalogue-doutils-plus-court).
 
 Codes de sortie de `morpheus mcp --stdio` (ADR-0106), alignés sur la table du §19 :
 
 | Code | Nom | Signification |
 |---:|---|---|
 | 0 | `SUCCESS` | le client a fermé `stdin` : fin de session normale |
+| 2 | `USAGE` | la ligne de lancement est mal formée ; rien n'est écrit sur `stdout` |
 | 5 | `IO_ERROR` | le transport a fermé la session en échec (trame entrante hors borne, JSON-RPC invalide, `stdout` rompu, file sortante saturée, traitement d’un message resté bloqué au-delà de sa borne de sécurité de neuf minutes), ou l’attente a été interrompue avant la fin de `stdin` |
 
 Une **réponse** qui dépasserait la borne de trame (1 Mio) ne ferme pas la session : le client reçoit à la place
@@ -492,7 +515,7 @@ reste celui d'un état refusé ; l'échec est compté dans le journal opération
 Un code `4` peut s'accompagner d'un JSON valide : `policy evaluate` et `policy dry-run` rendent `4` sur une décision `BLOCK` ou `UNKNOWN` (`0` sur `PASS` et `WARN`) et impriment toujours la décision.
 
 `2` est réservé à un appel mal formé. Un refus qui porte sur l'état rend `3` ou `4` : `3` quand un identifiant passé
-en argument ne désigne rien (policy pack ou version de pack, override, règle absente de la version active, saved view,
+en argument ne désigne rien (projet, changement, policy pack ou version de pack, override, règle absente de la version active, saved view,
 portefeuille, fichier d'identités distant, principal) ; `4` quand ce qui est désigné existe mais que la relation ou
 l'état résultant exigé par l'opération est refusé (pack non actif dans le scope, projet non membre du portefeuille,
 principal déjà présent, dernier `ADMIN` actif révoqué, rétrogradé ou laissé expiré par `migrate-legacy`).

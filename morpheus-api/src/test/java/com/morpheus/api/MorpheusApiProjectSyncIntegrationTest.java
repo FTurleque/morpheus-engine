@@ -1,6 +1,11 @@
 package com.morpheus.api;
 
 import com.morpheus.api.local.MorpheusHttpServer;
+import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.sync.ProjectSyncState;
+import com.morpheus.application.sync.SyncPlan;
+import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.store.sqlite.runtime.SqliteOperationRuntime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
@@ -13,6 +18,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -137,7 +143,48 @@ class MorpheusApiProjectSyncIntegrationTest {
     }
 
     @Test
-    void aSyncRefusedForInvalidContentIsTheDeclaredConflictThatNamesTheFileRelativeToTheWorkspace() throws IOException {
+    void theDiagnosticsNameTheRequirementWithoutAScenarioAndTheShareThatHasOne() throws IOException {
+        Path workspace = Files.createDirectories(tempDirectory.resolve("bare-requirement"));
+        Files.createDirectories(workspace.resolve("openspec/specs/session"));
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: spec-driven\n", StandardCharsets.UTF_8);
+        Files.writeString(workspace.resolve("openspec/specs/session/spec.md"), """
+                # Session Specification
+
+                ## Requirements
+
+                ### Requirement: Expiration
+                The system SHALL expire a session.
+
+                #### Scenario: Expire
+                - **WHEN** the user is inactive
+                - **THEN** the session expires
+
+                ### Requirement: Revocation
+                The system SHALL revoke a session.
+                """, StandardCharsets.UTF_8);
+
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(
+                tempDirectory.resolve("bare-requirement.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
+            ApiTestSupport.Response created = http.postJson(
+                    server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
+            assertEquals(201, created.status(), created.body());
+            String projectId = http.field(created.body(), "projectId");
+            ApiTestSupport.Response synced = http.post(server, "/projects/" + projectId + "/sync");
+            assertEquals(200, synced.status(), synced.body());
+
+            ApiTestSupport.Response diagnostics = http.get(server, "/projects/" + projectId + "/diagnostics");
+
+            assertEquals(200, diagnostics.status(), diagnostics.body());
+            assertTrue(diagnostics.body().contains("\"totalScenarios\":1,\"requirementsWithScenario\":1,"
+                    + "\"scenarioCoverageRatio\":0.5,\"scenarioCoverageStatus\":\"MEASURED\""), diagnostics.body());
+            assertTrue(diagnostics.body().contains("\"REQUIREMENT_WITHOUT_SCENARIO\":1"), diagnostics.body());
+            assertTrue(diagnostics.body().contains("\"requirementTitle\":\"Revocation\""), diagnostics.body());
+            assertFalse(diagnostics.body().contains("\"requirementTitle\":\"Expiration\""), diagnostics.body());
+        }
+    }
+
+    @Test
+    void aSyncRefusedForInvalidContentIsTheDeclaredConflictThatNamesTheFileRelativeToTheWorkspace()throws IOException {
         Path database = tempDirectory.resolve("invalid-content.db");
         Path workspace = Files.createDirectories(tempDirectory.resolve("untitled-openspec"));
         Files.createDirectories(workspace.resolve("openspec/specs/broken"));
@@ -241,6 +288,43 @@ class MorpheusApiProjectSyncIntegrationTest {
             assertFalse(refused.body().contains(workspace.toString()), refused.body());
             ApiTestSupport.Response project = http.get(server, "/projects/" + projectId);
             assertTrue(project.body().contains(activeSnapshotId), project.body());
+        }
+    }
+
+    /** The plan of the refused sync is closed: its attempt is recorded once when it is planned, once when it fails. */
+    @Test
+    void aSyncWhoseScanIsIncompleteClosesItsPlanInFailureAndNamesNoServerLocation() throws IOException {
+        Path database = tempDirectory.resolve("incomplete-scan.db");
+        Path workspace = http.copyFixture("openspec-basic", tempDirectory.resolve("incomplete-scan"));
+
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
+            ApiTestSupport.Response created = http.postJson(
+                    server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
+            String projectId = http.field(created.body(), "projectId");
+            ApiTestSupport.Response published = http.post(server, "/projects/" + projectId + "/sync");
+            assertEquals(200, published.status(), published.body());
+            ProjectSyncState before = syncState(database, projectId);
+
+            Files.move(workspace.resolve("openspec"), workspace.resolve("moved-away"));
+            ApiTestSupport.Response refused = http.post(server, "/projects/" + projectId + "/sync");
+
+            assertEquals(409, refused.status(), refused.body());
+            assertTrue(refused.body().contains("\"code\":\"STATE_CONFLICT\""), refused.body());
+            assertTrue(refused.body().contains("source scan is incomplete: "), refused.body());
+            assertTrue(refused.body().contains("SOURCE_ROOT_MISSING"), refused.body());
+            assertFalse(refused.body().contains(tempDirectory.getFileName().toString()), refused.body());
+            ProjectSyncState after = syncState(database, projectId);
+            assertEquals(Optional.of(SyncPlan.FullRebuildReason.SCAN_INCOMPLETE), after.pendingFullRebuildReason());
+            assertEquals(before.lastSuccessfulSyncAt(), after.lastSuccessfulSyncAt());
+            assertEquals(before.revision() + 2, after.revision(), "the plan of a refused sync is closed in failure");
+            ApiTestSupport.Response project = http.get(server, "/projects/" + projectId);
+            assertTrue(project.body().contains(http.field(published.body(), "snapshotId")), project.body());
+        }
+    }
+
+    private static ProjectSyncState syncState(Path database, String projectId) {
+        try (SqliteOperationRuntime runtime = SqliteOperationRuntime.open(database, OperationalRecorder.noop())) {
+            return runtime.syncState().findSyncState(ProjectSpecificationId.parse(projectId)).orElseThrow();
         }
     }
 

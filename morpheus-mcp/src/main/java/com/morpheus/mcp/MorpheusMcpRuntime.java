@@ -1,6 +1,7 @@
 package com.morpheus.mcp;
 
 import com.morpheus.application.composition.CompositionStateStore;
+import com.morpheus.application.identity.EntityIdentityStore;
 import com.morpheus.application.lifecycle.mutation.ChangeLifecycleMutationStore;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.policy.PolicyEvaluationService;
@@ -67,6 +68,10 @@ public final class MorpheusMcpRuntime implements AutoCloseable {
 
     ExternalReferenceStore externalReferences() {
         return operation.externalReferences();
+    }
+
+    EntityIdentityStore identities() {
+        return operation.identities();
     }
 
     SyncStateStore syncState() {

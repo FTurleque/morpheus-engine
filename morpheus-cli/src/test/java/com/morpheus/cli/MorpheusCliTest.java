@@ -1,8 +1,11 @@
 package com.morpheus.cli;
 
 import com.morpheus.application.operability.OperationalLogMode;
+import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.query.RequirementSearchQuery;
+import com.morpheus.application.sync.ProjectSyncState;
+import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.cli.command.CliExitCode;
 import com.morpheus.cli.command.CliLayout;
 import com.morpheus.cli.launch.ApiLaunchOptions;
@@ -10,6 +13,7 @@ import com.morpheus.cli.launch.McpLaunchOptions;
 import com.morpheus.cli.launch.RemoteApiLaunchOptions;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
+import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.traceability.TraceabilityEntityKind;
 import com.morpheus.domain.traceability.TraceabilityEntityRef;
@@ -19,6 +23,7 @@ import com.morpheus.domain.traceability.TraceabilityLinkOrigin;
 import com.morpheus.domain.traceability.TraceabilityRelationType;
 import com.morpheus.domain.traceability.TraceabilityResolutionState;
 import com.morpheus.store.sqlite.adapter.SqliteTraceabilityStore;
+import com.morpheus.store.sqlite.runtime.SqliteOperationRuntime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -439,8 +444,11 @@ class MorpheusCliTest {
         assertEquals(0, text.exitCode(), text.stderr());
         assertTrue(text.stdout().contains(" requirementCoverage=UNDEFINED_EMPTY_POPULATION "), text.stdout());
         assertTrue(text.stdout().contains(" taskCoverage=UNDEFINED_EMPTY_POPULATION "), text.stdout());
+        assertTrue(text.stdout().contains(" scenarioCoverage=UNDEFINED_EMPTY_POPULATION"), text.stdout());
         assertFalse(text.stdout().contains("Coverage=1.0"), text.stdout());
         assertEquals(0, json.exitCode(), json.stderr());
+        assertTrue(json.stdout().contains(
+                "\"scenarioCoverageRatio\":null,\"scenarioCoverageStatus\":\"UNDEFINED_EMPTY_POPULATION\""), json.stdout());
         assertTrue(json.stdout().contains("\"requirementCoverageStatus\":\"UNDEFINED_EMPTY_POPULATION\""), json.stdout());
         assertTrue(json.stdout().contains("\"taskCoverageStatus\":\"UNDEFINED_EMPTY_POPULATION\""), json.stdout());
         assertTrue(json.stdout().contains("\"requirementCoverageRatio\":1.0"),
@@ -448,11 +456,11 @@ class MorpheusCliTest {
     }
 
     /**
-     * For a project that has requirements, the quality JSON keeps every field it had, with the same type; the two
-     * statuses are the only addition.
+     * For a project that has requirements, the quality JSON keeps every field it had, with the same type; the
+     * statuses and the scenario coverage are the only additions.
      */
     @Test
-    void aProjectWithRequirementsKeepsItsQualityFieldsAndGainsOnlyTheStatuses() {
+    void aProjectWithRequirementsKeepsItsQualityFieldsAndGainsOnlyTheStatusesAndTheScenarioCoverage() {
         Path data = tempDir.resolve("measured-quality-data");
         String projectId = value(invokeWithData(
                 data, "projects", "add", "--workspace", RepositoryRoot.fixture("openspec-basic").toString()).stdout(), "projectId");
@@ -473,14 +481,88 @@ class MorpheusCliTest {
         }
         assertEquals(new java.util.TreeSet<>(List.of("acceptanceCoverageStatus", "coveredTasks", "findingsBy",
                         "lifecycleAggregationStatus", "linkedRequirements", "orphanRequirements", "requirementCoverageRatio",
-                        "requirementCoverageStatus", "taskCoverageRatio", "taskCoverageStatus", "totalChanges",
-                        "totalDesignDecisions", "totalExternalReferences", "totalFindings", "totalRequirements", "totalTasks",
-                        "uncoveredTasks")), keys);
+                        "requirementCoverageStatus", "requirementsWithScenario", "scenarioCoverageRatio",
+                        "scenarioCoverageStatus", "taskCoverageRatio", "taskCoverageStatus", "totalChanges",
+                        "totalDesignDecisions", "totalExternalReferences", "totalFindings", "totalRequirements",
+                        "totalScenarios", "totalTasks", "uncoveredTasks")), keys);
         assertTrue(json.stdout().matches("(?s).*\"requirementCoverageRatio\":[0-9.]+,.*"), json.stdout());
         assertTrue(json.stdout().contains("\"requirementCoverageStatus\":\"MEASURED\""), json.stdout());
         assertTrue(json.stdout().matches("(?s).*\"taskCoverageRatio\":[0-9.]+,\"taskCoverageStatus\":\"MEASURED\".*"),
                 json.stdout());
         assertTrue(text.stdout().matches("(?s).* requirementCoverage=[0-9.]+ .*"), text.stdout());
+    }
+
+    @Test
+    void theOneRequirementOfThreeWithoutAScenarioIsNamedAndTheShareOfTheOthersIsPrinted() throws Exception {
+        String specification = """
+                # Session Specification
+
+                ## Requirements
+
+                ### Requirement: Expiration
+                The system SHALL expire a session.
+
+                #### Scenario: Expire
+                - **WHEN** the user is inactive
+                - **THEN** the session expires
+
+                ### Requirement: Revocation
+                The system SHALL revoke a session.
+
+                ### Requirement: Refresh
+                The system SHALL refresh a session.
+
+                #### Scenario: Refresh
+                - **WHEN** the user acts
+                - **THEN** the timer restarts
+                """;
+        Path data = tempDir.resolve("scenario-data");
+        String projectId = synchronizedSpecification("scenario-workspace", data, specification);
+
+        Invocation text = invokeWithData(data, "quality", "--project", projectId);
+        Invocation json = invokeWithData(data, "--json", "quality", "--project", projectId);
+
+        assertEquals(0, text.exitCode(), text.stderr());
+        assertTrue(text.stdout().contains(" scenarioCoverage=0.666"), text.stdout());
+        assertEquals(0, json.exitCode(), json.stderr());
+        assertTrue(json.stdout().contains("\"totalScenarios\":2,\"requirementsWithScenario\":2,"), json.stdout());
+        assertTrue(json.stdout().contains("\"REQUIREMENT_WITHOUT_SCENARIO\":1"), json.stdout());
+        assertTrue(json.stdout().contains("\"requirementTitle\":\"Revocation\""), json.stdout());
+        assertFalse(json.stdout().contains("\"requirementTitle\":\"Refresh\""), json.stdout());
+    }
+
+    @Test
+    void aProjectWhoseSourceHasNoScenarioPrintsAStatusAndNoShare() throws Exception {
+        Path data = tempDir.resolve("no-scenario-data");
+        String projectId = synchronizedSpecification("no-scenario-workspace", data, """
+                # Session Specification
+
+                ## Requirements
+
+                ### Requirement: Expiration
+                The system SHALL expire a session.
+                """);
+
+        Invocation text = invokeWithData(data, "quality", "--project", projectId);
+        Invocation json = invokeWithData(data, "--json", "quality", "--project", projectId);
+
+        assertTrue(text.stdout().contains(" scenarioCoverage=NO_SCENARIO_OBSERVED"), text.stdout());
+        assertTrue(json.stdout().contains(
+                "\"scenarioCoverageRatio\":null,\"scenarioCoverageStatus\":\"NO_SCENARIO_OBSERVED\""), json.stdout());
+        assertFalse(json.stdout().contains("REQUIREMENT_WITHOUT_SCENARIO"), json.stdout());
+    }
+
+    private String synchronizedSpecification(String workspaceName, Path data, String specification) throws Exception {
+        Path workspace = tempDir.resolve(workspaceName);
+        Files.createDirectories(workspace.resolve("openspec/specs/session"));
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: spec-driven\n");
+        Files.writeString(workspace.resolve("openspec/specs/session/spec.md"), specification);
+        Invocation add = invokeWithData(data, "projects", "add", "--workspace", workspace.toString());
+        assertEquals(0, add.exitCode(), add.stderr());
+        String projectId = value(add.stdout(), "projectId");
+        Invocation sync = invokeWithData(data, "sync", "--project", projectId);
+        assertEquals(0, sync.exitCode(), sync.stderr());
+        return projectId;
     }
 
     /**
@@ -586,7 +668,7 @@ class MorpheusCliTest {
         assertTrue(unchanged.stdout().contains("mode=INCREMENTAL"), unchanged.stdout());
         assertTrue(unchanged.stdout().contains("fullRebuildReason=none"), unchanged.stdout());
         assertTrue(unchanged.stdout().contains("published=false"), unchanged.stdout());
-        assertTrue(unchanged.stdout().contains("requirements=0"), unchanged.stdout());
+        assertEquals(value(first.stdout(), "requirements"), value(unchanged.stdout(), "requirements"), unchanged.stdout());
         assertEquals(bootstrapSnapshot, value(unchanged.stdout(), "snapshotId"));
 
         Invocation forced = invokeWithData(data, "sync", "--project", projectId, "--force");
@@ -636,6 +718,63 @@ class MorpheusCliTest {
         Invocation statusAfter = invokeWithData(data, "--json", "sync-status", "--project", projectId);
         assertEquals(0, statusAfter.exitCode(), statusAfter.stderr());
         assertTrue(statusAfter.stdout().contains("\"lastSuccessfulMode\":\"FULL_REBUILD\""), statusAfter.stdout());
+    }
+
+    @Test
+    void aSyncWithoutChangeReportsTheCountsOfTheActiveSnapshotInTextAndInJson() {
+        Path data = tempDir.resolve("unchanged-counts-data");
+        String projectId = value(invokeWithData(data, "projects", "add", "--workspace",
+                RepositoryRoot.fixture("openspec-basic").toString()).stdout(), "projectId");
+        Invocation first = invokeWithData(data, "sync", "--project", projectId);
+        assertEquals(0, first.exitCode(), first.stderr());
+        assertNotEquals("0", value(first.stdout(), "requirements"), first.stdout());
+        assertNotEquals("0", value(first.stdout(), "traceLinks"), first.stdout());
+
+        Invocation text = invokeWithData(data, "sync", "--project", projectId);
+        Invocation json = invokeWithData(data, "--json", "sync", "--project", projectId);
+
+        assertEquals(0, text.exitCode(), text.stderr());
+        assertEquals("false", value(text.stdout(), "published"), text.stdout());
+        for (String described : List.of("snapshotId", "sources", "requirements", "traceLinks")) {
+            assertEquals(value(first.stdout(), described), value(text.stdout(), described), text.stdout());
+        }
+        assertEquals(0, json.exitCode(), json.stderr());
+        assertTrue(json.stdout().contains("\"requirementCount\":" + value(first.stdout(), "requirements")
+                + ",\"traceabilityLinkCount\":" + value(first.stdout(), "traceLinks") + ",\"diagnosticCount\":0,\"published\":false"),
+                json.stdout());
+    }
+
+    /** The plan of the refused sync is closed: its attempt is recorded once when it is planned, once when it fails. */
+    @Test
+    void aSyncWhoseScanIsIncompleteClosesItsPlanInFailureAndLeavesTheActiveSnapshot() throws Exception {
+        Path data = tempDir.resolve("incomplete-scan-data");
+        Path workspace = copyOfFixture("openspec-basic");
+        ProjectSpecificationId projectId = ProjectSpecificationId.parse(value(invokeWithData(
+                data, "projects", "add", "--workspace", workspace.toString()).stdout(), "projectId"));
+        Invocation published = invokeWithData(data, "sync", "--project", projectId.toString());
+        assertEquals(0, published.exitCode(), published.stderr());
+        ProjectSyncState before = syncState(data, projectId);
+
+        Files.move(workspace.resolve("openspec"), workspace.resolve("moved-away"));
+        Invocation refused = invokeWithData(data, "sync", "--project", projectId.toString());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("source scan is incomplete: "), refused.stderr());
+        assertTrue(refused.stderr().contains("SOURCE_ROOT_MISSING"), refused.stderr());
+        assertEquals("", refused.stdout());
+        ProjectSyncState after = syncState(data, projectId);
+        assertEquals(Optional.of(SyncPlan.FullRebuildReason.SCAN_INCOMPLETE), after.pendingFullRebuildReason());
+        assertEquals(before.lastSuccessfulSyncAt(), after.lastSuccessfulSyncAt());
+        assertEquals(before.revision() + 2, after.revision(), "the plan of a refused sync is closed in failure");
+        Invocation changes = invokeWithData(data, "changes", "list", "--project", projectId.toString());
+        assertTrue(changes.stdout().contains("snapshotId=" + value(published.stdout(), "snapshotId")), changes.stdout());
+    }
+
+    private static ProjectSyncState syncState(Path data, ProjectSpecificationId projectId) {
+        try (SqliteOperationRuntime runtime =
+                     SqliteOperationRuntime.open(data.resolve("morpheus.db"), OperationalRecorder.noop())) {
+            return runtime.syncState().findSyncState(projectId).orElseThrow();
+        }
     }
 
     private Path copyOfFixture(String name) throws IOException {
