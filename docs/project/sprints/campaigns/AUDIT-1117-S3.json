@@ -1,0 +1,27 @@
+{
+  "campaign": "AUDIT-1117-S3",
+  "approved": true,
+  "parallel": 1,
+  "decisions": {
+    "date": "2026-12-22",
+    "perimetre": "AUD-SEC-26 seul ; sa livraison solde AUD-SEC-22 et le sprint 3. Reste du sprint 11 exclu.",
+    "adr": "Clarifier le point 3 de SEC-0171 et SECURITY.md ; aucun nouvel ADR.",
+    "suivi": "docs/sprints/ et campaign.json locaux, non versionnes, exclus par .git/info/exclude.",
+    "preuves": "Test rouge avant correctif ; CI Linux et Windows verte sur le commit fusionne.",
+    "approbation": "Suivi local seulement : aucun push, aucune PR, aucune suppression Docker."
+  },
+  "sprints": [
+    {
+      "id": "SPR-03",
+      "changes": [
+        {
+          "id": "create-the-local-capability-file-private-from-its-creation",
+          "after": [],
+          "locks": [
+            "local-capability"
+          ]
+        }
+      ]
+    }
+  ]
+}
