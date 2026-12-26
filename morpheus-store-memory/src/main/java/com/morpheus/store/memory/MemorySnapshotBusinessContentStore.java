@@ -5,7 +5,6 @@ import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
-import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 
@@ -14,15 +13,18 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Reference in-memory adapter for snapshot-owned non-Requirement business content. */
+/**
+ * Reference in-memory adapter for snapshot-owned non-Requirement business content. The requirement search reads the
+ * scenarios it holds, so it hands them to the store that holds the requirements of the same snapshots.
+ */
 public final class MemorySnapshotBusinessContentStore implements SnapshotBusinessContentStore {
     private final SpecificationKnowledgeStore snapshotStore;
-    private final VersionedRequirementStore versionStore;
+    private final MemorySpecificationKnowledgeStore versionStore;
     private final Map<KnowledgeSnapshotId, SnapshotBusinessContent> contents = new HashMap<>();
 
     public MemorySnapshotBusinessContentStore(
             SpecificationKnowledgeStore snapshotStore,
-            VersionedRequirementStore versionStore) {
+            MemorySpecificationKnowledgeStore versionStore) {
         this.snapshotStore = Objects.requireNonNull(snapshotStore, "snapshotStore");
         this.versionStore = Objects.requireNonNull(versionStore, "versionStore");
     }
@@ -46,6 +48,7 @@ public final class MemorySnapshotBusinessContentStore implements SnapshotBusines
             return;
         }
         contents.put(content.snapshotId(), content);
+        versionStore.searchScenariosOf(content.snapshotId(), content.scenarios());
     }
 
     @Override

@@ -10,15 +10,19 @@ import com.morpheus.application.query.RequirementSearchPage;
 import com.morpheus.application.query.RequirementSearchQuery;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.RequirementVersionRecord;
+import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
+import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.scenario.Scenario;
+import com.morpheus.domain.scenario.ScenarioId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -30,6 +34,7 @@ import com.morpheus.domain.version.EntityVersionId;
 import com.morpheus.domain.version.SpecificationVersion;
 import com.morpheus.domain.version.SpecificationVersionId;
 import com.morpheus.store.sqlite.adapter.SqlitePolicyPackStore;
+import com.morpheus.store.sqlite.adapter.SqliteSnapshotBusinessContentStore;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import com.morpheus.store.sqlite.adapter.SqliteVersionedRequirementStore;
 import org.junit.jupiter.api.Test;
@@ -55,6 +60,8 @@ class M19QueryPerformanceGate {
     private static final int WARMUP_ITERATIONS = 1;
     private static final int MEASURED_ITERATIONS = 5;
     private static final int QUERY_PAGE = 50;
+    /** The specifications of this repository hold a little under three scenarios per requirement. */
+    private static final int SCENARIOS_PER_REQUIREMENT = 3;
     private static final Instant T0 = Instant.parse("2026-07-26T18:00:00Z");
 
     @TempDir
@@ -73,7 +80,8 @@ class M19QueryPerformanceGate {
                 M19LargeFixtureSupport.deterministicIdentity(1910, 4));
 
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
-             var requirements = new SqliteVersionedRequirementStore(database)) {
+             var requirements = new SqliteVersionedRequirementStore(database);
+             var content = new SqliteSnapshotBusinessContentStore(database)) {
             snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/query-large"), new ProviderId("openspec")));
             requirements.putSpecificationVersion(new SpecificationVersion(
                     versionId,
@@ -98,6 +106,7 @@ class M19QueryPerformanceGate {
                         specificationId,
                         index));
             }
+            content.putSnapshotContent(scenarioContent(snapshotId, versionId));
             snapshots.activateSnapshot(snapshotId, Optional.empty());
 
             RequirementQueryService service = new RequirementQueryService(snapshots, requirements);
@@ -107,6 +116,9 @@ class M19QueryPerformanceGate {
             measure("requirement_query_last_page_p95_ms", service, projectId,
                     new RequirementSearchQuery("common-marker"),
                     new PageRequest(requirementCount - QUERY_PAGE, QUERY_PAGE), requirementCount, QUERY_PAGE, false);
+            measure("requirement_query_scenario_match_last_page_p95_ms", service, projectId,
+                    new RequirementSearchQuery("consigné"),
+                    new PageRequest(requirementCount - QUERY_PAGE, QUERY_PAGE), requirementCount, QUERY_PAGE, false);
             measure("requirement_query_no_match_p95_ms", service, projectId,
                     new RequirementSearchQuery("absent-marker"),
                     new PageRequest(0, QUERY_PAGE), 0, 0, false);
@@ -114,9 +126,10 @@ class M19QueryPerformanceGate {
     }
 
     /*
-     * Three reads share the requirement query budget: the first page of the matches, the last page, which reads a
-     * page deep in the ordered matches, and a query that matches nothing, which evaluates the predicate over every
-     * CURRENT row and keeps none of them.
+     * Four reads share the requirement query budget: the first page of the matches, the last page, which reads a
+     * page deep in the ordered matches, the last page of a term only the scenarios hold, which reads every text of
+     * every requirement and then orders all of them, and a query that matches nothing, which evaluates the predicate
+     * over every CURRENT row and keeps none of them.
      */
     private void measure(
             String metric,
@@ -151,6 +164,30 @@ class M19QueryPerformanceGate {
         System.out.println("M19_METRIC " + metric + "=" + p95 / 1_000_000L);
         assertTrue(p95 <= QUERY_BUDGET_NANOS,
                 () -> metric + ": requirement query p95 exceeded frozen 1000ms budget: " + p95 / 1_000_000L + " ms");
+    }
+
+    /** Accented scenarios, so that every read folds the diacritics of the corpus it searches. */
+    private SnapshotBusinessContent scenarioContent(KnowledgeSnapshotId snapshotId, SpecificationVersionId versionId) {
+        Evidence evidence = new Evidence(
+                new EvidenceId(M19LargeFixtureSupport.deterministicIdentity(1914, 0)),
+                SourceLocator.file("specs/scenarios.md"), Optional.empty(), Optional.of("sha256:m19-scenarios"));
+        Provenance provenance = new Provenance(new ProviderId("m19-large"), Optional.of("1"), evidence.source(),
+                Optional.empty(), Optional.of("revision-query-large"), evidence.id());
+        List<Scenario> scenarios = new ArrayList<>(
+                M19LargeFixtureSupport.GATE_REQUIREMENTS * SCENARIOS_PER_REQUIREMENT);
+        for (int index = 0; index < M19LargeFixtureSupport.GATE_REQUIREMENTS * SCENARIOS_PER_REQUIREMENT; index++) {
+            int requirement = index / SCENARIOS_PER_REQUIREMENT;
+            scenarios.add(new Scenario(
+                    new ScenarioId(M19LargeFixtureSupport.deterministicIdentity(1915, index)),
+                    Optional.of(new RequirementId(M19LargeFixtureSupport.deterministicIdentity(1911, requirement))),
+                    "Une requête refusée est nommée %05d".formatted(index),
+                    List.of(),
+                    "Un client authentifié envoie une requête dont l'en-tête dépasse la limite déclarée par le serveur",
+                    "Le serveur répond par un refus nommé, l'événement est consigné et aucune donnée n'est modifiée",
+                    provenance));
+        }
+        return new SnapshotBusinessContent(snapshotId, versionId, List.of(), scenarios, List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(evidence));
     }
 
     private RequirementVersionRecord requirementRecord(

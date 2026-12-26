@@ -10,7 +10,7 @@ files: ["morpheus-application/pom.xml", "morpheus-application/src/main/java/**/*
 
 ## Context
 
-Les lectures métier (ADR-0137), l'[analyse de changement](../../developer/CHANGE_ANALYSIS.md) et le rapport de qualité
+Les lectures métier (ADR-0192), l'[analyse de changement](../../developer/CHANGE_ANALYSIS.md) et le rapport de qualité
 (ADR-0124) rendent des objets applicatifs riches. Les scripts, les agents et les transports ont besoin d'une forme
 stable : mêmes champs, même ordre, mêmes octets pour une même réponse.
 
@@ -150,7 +150,7 @@ les surfaces, que des clients peuvent comparer : cela demande une nouvelle `sche
 - Vues arc42 : [section 9, décisions](../arc42/09-decisions.md).
 - Étude ou PR : [VALIDATION_M5](../../project/validation/VALIDATION_M5.md), [VALIDATION_M8](../../project/validation/VALIDATION_M8.md).
 - Voir aussi : [ADR-0124](ARCH-0124-qualite-findings-et-faits-tri-etat.md) (qualité),
-  [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) (lectures),
+  [ADR-0192](ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md) (lectures),
   [ADR-0179](ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md) (MCP),
   [ADR-0180](ARCH-0180-garder-chaque-moteur-autonome-derriere-un-contrat-explicite.md) (rôle de NEXUS),
   [ADR-0183](ARCH-0183-deriver-persister-et-parcourir-la-tracabilite-par-snapshot.md) (traversée).

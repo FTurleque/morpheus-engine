@@ -58,8 +58,19 @@ class SqliteQueryPlanGuardTest {
     private static final List<Guarded> GUARDED = List.of(
             Guarded.served("requirement-versions.current", SqliteVersionedRequirementStore.LIST_CURRENT_SQL),
             Guarded.served("requirement-versions.count-current", SqliteVersionedRequirementStore.COUNT_CURRENT_SQL),
-            Guarded.searching("requirement-versions.page-by-terms",
+            new Guarded("requirement-versions.page-by-terms",
                     SqliteVersionedRequirementStore.pageSql(false, true, RequirementPageOrder.REQUIREMENT_ID),
+                    "the texts of the scenarios are grouped by requirement in a temporary tree sized by the scenarios of "
+                            + "the one snapshot searched, and no index holds them by requirement",
+                    "idx_requirement_versions_current_by_requirement"),
+            new Guarded("requirement-versions.page-by-relevance",
+                    SqliteVersionedRequirementStore.pageSql(false, true, RequirementPageOrder.RELEVANCE),
+                    "beside the groups of the scenario texts, the matches of the one snapshot searched are sorted on their "
+                            + "rank, which depends on the terms so that no index holds it: the sort carries the rank and "
+                            + "the order keys, and the versions of the page are read after it",
+                    "requirement_versions USING INDEX idx_requirement_versions_current_"),
+            Guarded.searching("requirement-versions.page-without-a-term",
+                    SqliteVersionedRequirementStore.pageSql(false, false, RequirementPageOrder.REQUIREMENT_ID),
                     "idx_requirement_versions_current_by_requirement"),
             Guarded.searching("requirement-versions.page-of-a-specification",
                     SqliteVersionedRequirementStore.pageSql(true, false, RequirementPageOrder.REQUIREMENT_ID),
@@ -152,12 +163,51 @@ class SqliteQueryPlanGuardTest {
 
         List<String> problems = new ArrayList<>();
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath())) {
-            SqliteVersionedRequirementStore.registerCorpusFunction(connection);
+            SqliteVersionedRequirementStore.registerRankFunction(connection);
             for (Guarded guarded : GUARDED) {
                 problems.addAll(problems(connection, guarded));
             }
         }
         assertEquals(List.of(), problems);
+    }
+
+    @Test
+    void aSearchReadsTheScenariosOnceAndSortsNothingButTheirGroupsAndTheRanks() throws Exception {
+        Path database = tempDir.resolve("search-plan.db");
+        try (var ignored = new SqliteSpecificationKnowledgeStore(database)) {
+            // The constructor applies every migration.
+        }
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath());
+             Statement statement = connection.createStatement()) {
+            SqliteVersionedRequirementStore.registerRankFunction(connection);
+            for (RequirementPageOrder order : RequirementPageOrder.values()) {
+                List<String> plan = new ArrayList<>();
+                try (ResultSet rows = statement.executeQuery(
+                        "EXPLAIN QUERY PLAN " + SqliteVersionedRequirementStore.pageSql(false, true, order))) {
+                    while (rows.next()) {
+                        plan.add(rows.getString("detail"));
+                    }
+                }
+                assertEquals(order == RequirementPageOrder.RELEVANCE
+                                ? List.of("USE TEMP B-TREE FOR GROUP BY", "USE TEMP B-TREE FOR ORDER BY")
+                                : List.of("USE TEMP B-TREE FOR GROUP BY"),
+                        plan.stream().filter(line -> line.contains("USE TEMP B-TREE")).toList(),
+                        "a page by identity keeps the order of its index, a page by relevance sorts its ranks once: "
+                                + plan);
+                if (order == RequirementPageOrder.RELEVANCE) {
+                    assertTrue(plan.stream().anyMatch(
+                            line -> line.startsWith("SEARCH page ") && line.contains("entity_version_id=?")),
+                            "the versions of the page are read by their key, after the sort: " + plan);
+                }
+                assertEquals(1, plan.stream().filter(line -> line.equals("MATERIALIZE matches")).count(),
+                        "the total and the page read one evaluation of the search: " + plan);
+                assertEquals(1, plan.stream().filter(line -> line.startsWith("SEARCH snapshot_scenarios")).count(),
+                        "the scenarios are searched once, by the snapshot: " + plan);
+                assertTrue(plan.stream().filter(line -> line.contains("scenario_texts"))
+                        .noneMatch(line -> line.startsWith("SCAN")),
+                        "the grouped texts are found by requirement, not walked for each one: " + plan);
+            }
+        }
     }
 
     @Test

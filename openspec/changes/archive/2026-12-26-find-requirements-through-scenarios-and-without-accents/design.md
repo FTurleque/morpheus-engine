@@ -53,10 +53,10 @@ changement de schéma.
 
 ## Persistance et intégrité
 
-[PROPOSITION] Aucune table ni colonne. La lecture SQLite joint, pour chaque ligne candidate, les scénarios de
-`snapshot_scenarios` où `snapshot_id` et `requirement_id` correspondent. [QUESTION] un index sur
-`(snapshot_id, requirement_id)` existe-t-il ? S'il manque, l'ajouter est une migration nouvelle (jamais une migration
-publiée modifiée) : à vérifier dans les migrations avant d'écrire les tâches du store, et à signaler au mainteneur.
+[DÉCISION] Aucune table, colonne ni index. [EXISTANT VÉRIFIÉ] `snapshot_scenarios` (V007) a pour clé primaire
+`(snapshot_id, scenario_id)` et une colonne `requirement_id` facultative ; aucun index ne porte
+`(snapshot_id, requirement_id)`. La recherche lit donc une fois les scénarios du snapshot par le préfixe de la clé
+primaire, les groupe par exigence, puis évalue chaque ligne candidate : jamais une lecture par exigence.
 
 ## Transactions, concurrence et idempotence
 
@@ -213,7 +213,7 @@ Aucune colonne n'est ajoutée. La colonne de `requirement_versions` qui porte l'
 - **Alternatives écartées** : un paramètre `--in scenarios` (trois surfaces, manifeste et OpenAPI à faire bouger pour un
   réglage que personne ne voudra désactiver) ; un outil de recherche de scénarios distinct (un outil MCP de plus).
 - **Compromis** : plus de résultats pour un terme courant ; l'ordre reste celui de l'identité, sans pertinence.
-- **ADR** : non concerné.
+- **ADR** : ADR-0192.
 
 ### D2 : corpus calculé à la lecture, sans migration
 - **Nature** : [PROPOSITION], sous réserve de la mesure
@@ -224,7 +224,7 @@ Aucune colonne n'est ajoutée. La colonne de `requirement_versions` qui porte l'
 - **Alternatives écartées** : colonne de corpus matérialisée à la publication (migration, version produit, guide
   UPGRADE) ; FTS5 (ci-dessus).
 - **Compromis** : coût de lecture ; repli prévu en question ouverte.
-- **ADR** : non concerné tant qu'aucun format persisté ne change ; ADR à proposer si la matérialisation est retenue.
+- **ADR** : ADR-0192, point 8.
 
 ### D3 : le repli des diacritiques vit dans `RequirementPageCriteria#normalize`
 - **Nature** : [DÉCISION]
@@ -234,7 +234,7 @@ Aucune colonne n'est ajoutée. La colonne de `requirement_versions` qui porte l'
 - **Alternatives écartées** : repli côté SQLite (ASCII seulement, c'est ce que l'exigence existante écarte) ; dépendance
   ICU (absente, non justifiée).
 - **Compromis** : deux termes distincts par un accent deviennent un seul terme ; c'est l'effet voulu.
-- **ADR** : non concerné.
+- **ADR** : ADR-0192.
 
 ### D4 : le scénario « A percent sign is a percent sign » parle du corpus
 - **Nature** : [DÉCISION]
@@ -243,7 +243,7 @@ Aucune colonne n'est ajoutée. La colonne de `requirement_versions` qui porte l'
   « whose search corpus contains »). Sans cela, l'exigence ajoutée la contredirait sans qu'aucune validation le voie.
 - **Alternatives écartées** : laisser le texte (contradiction silencieuse entre deux exigences).
 - **Compromis** : une exigence écrite en anglais est modifiée en anglais ; elle garde sa langue et son titre.
-- **ADR** : non concerné.
+- **ADR** : ADR-0192.
 
 ## Écarts constatés
 
@@ -268,4 +268,8 @@ description OpenAPI du paramètre `query`.
 
 ## Questions ouvertes
 
-Aucune au-delà de celles de la proposition.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Coût : tenir le budget M19 est une condition de livraison. S'il est dépassé, réduire le coût de lecture ; ni budget
+  relevé, ni migration dans ce changement. À défaut, le changement est rendu bloqué, mesures à l'appui.
+- Champ d'application : le filtre `contains` du DSL de requête reste inchangé.

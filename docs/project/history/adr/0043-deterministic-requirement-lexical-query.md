@@ -1,6 +1,6 @@
 # ADR-0043 — Recherche lexicale déterministe et pagination des requirements
 
-> **Archivée.** Cette décision est consolidée dans [ADR-0137](../../../architecture/adr/ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md). Ce texte n'est plus en vigueur et n'est pas tenu à jour.
+> **Archivée.** Cette décision est consolidée dans [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md). Ce texte n'est plus en vigueur et n'est pas tenu à jour.
 
 - Statut : **Remplacée par ADR-0137**
 - Date : 2026-07-23

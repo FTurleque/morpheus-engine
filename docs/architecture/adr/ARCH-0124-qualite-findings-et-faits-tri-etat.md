@@ -104,7 +104,7 @@ inventée.
 1. **Findings** : `QualityFinding`, trié par sujet, code puis message, jamais persisté, pas plus qu'un rapport ; les
    services n'en rendent que de `DETERMINISTIC`.
 2. **Snapshot** : `ACTIVE` par projet (`Optional.empty()` sans lui), `ACTIVE` ou `RETIRED` explicite, exigences
-   `CURRENT` seules ; sans projection métier, échec (ADR-0137).
+   `CURRENT` seules ; sans projection métier, échec (ADR-0192).
 3. **Couverture** : exigence sans lien direct → `ORPHAN_REQUIREMENT` ; tâche sans `AFFECTS` publié vers une exigence
    `CURRENT` → `IMPLEMENTATION_TASK_WITHOUT_REQUIREMENT` ; un finding par critère non vérifié, selon son
    `VerificationStatus`.
@@ -208,7 +208,7 @@ Dans `morpheus-architecture-tests`, sauf mention contraire :
   [ADR-0082](DATA-0082-explicit-constraint-semantics-and-blocking-policy.md) (contraintes),
   [ADR-0119](BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) (cycle de vie),
   [ADR-0123](ARCH-0123-vues-compactes-et-json-canonique.md) (vue compacte),
-  [ADR-0137](ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) (lectures),
+  [ADR-0192](ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md) (lectures),
   [ADR-0142](DATA-0142-references-externes.md) (références externes),
   [ADR-0189](SEC-0189-rester-local-first-sans-llm-avec-des-diagnostics-expurges.md) (pas de LLM).
 - Remplace : [ADR-0048](../../project/history/adr/0048-quality-findings-and-requirement-coverage.md), [ADR-0049](../../project/history/adr/0049-task-requirement-coverage-and-acceptance-gap.md), [ADR-0050](../../project/history/adr/0050-change-completeness-and-lifecycle-quality.md), [ADR-0051](../../project/history/adr/0051-decision-and-external-reference-quality.md), [ADR-0052](../../project/history/adr/0052-aggregate-quality-report-and-compact-view.md) · Remplacé par : —

@@ -105,6 +105,6 @@ Deux limites à connaître :
   [ADR-0123](../architecture/adr/ARCH-0123-vues-compactes-et-json-canonique.md) (vue compacte et JSON canonique),
   [ADR-0124](../architecture/adr/ARCH-0124-qualite-findings-et-faits-tri-etat.md) (faits tri-état),
   [ADR-0136](../architecture/adr/ARCH-0136-etat-temporel-et-occurrences-versionnees.md) (courant et proposé),
-  [ADR-0137](../architecture/adr/ARCH-0137-lectures-et-recherche-sur-le-snapshot-publie.md) (snapshot des lectures),
+  [ADR-0192](../architecture/adr/ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md) (snapshot des lectures),
   [ADR-0141](../architecture/adr/DATA-0141-contenu-metier-par-snapshot.md) (contenu par snapshot).
 - Preuve : [VALIDATION_M8](../project/validation/VALIDATION_M8.md).
