@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -234,7 +235,7 @@ class ServedCatalogueDescribesItselfTest {
     /** The parameters of a schema and of the objects its arrays and maps hold, in the order of their names. */
     private static void collect(Map<?, ?> schema, String prefix, List<Parameter> parameters) {
         if (schema.get("properties") instanceof Map<?, ?> properties) {
-            for (Object name : new TreeSet<>(properties.keySet())) {
+            for (Object name : properties.keySet().stream().sorted(Comparator.comparing(Object::toString)).toList()) {
                 Map<?, ?> property = (Map<?, ?>) properties.get(name);
                 Object description = property.get("description");
                 parameters.add(new Parameter(prefix + name, description == null ? "" : description.toString()));
