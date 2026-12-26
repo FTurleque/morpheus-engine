@@ -11,7 +11,7 @@
 
 - [x] 2.1 Écrire la fixture OpenSpec avec archive et les tests du provider (archive lue, deltas archivés non publiés, archive illisible) — exigence : `historical-change-reading` › Un changement archivé est publié comme historique ; vérification : tests à écrire dans `morpheus-provider-openspec`, rouges avant 2.2
 - [x] 2.2 Faire lister et lire les racines archivées, rapporter `ARCHIVES` lue, retirer le message de report — vérification : 2.1 passe ; `ProviderAntiLockInTest` vert
-- [ ] 2.3 Reporter la vue « Activité ou décision » dans `docs/developer/OPENSPEC_PROVIDER.md` — vérification : diagramme rendu
+- [x] 2.3 Reporter la vue « Activité ou décision » dans `docs/developer/OPENSPEC_PROVIDER.md` — vérification : diagramme rendu — preuve : rendu avec Mermaid Chart le 2026-12-26, sans erreur
 
 ## 3. Modèle et stores
 
@@ -33,10 +33,8 @@
 
 - [x] 5.1 Lancer `openspec validate read-archived-openspec-changes-as-history --strict` — vérification : aucun avertissement
 - [x] 5.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque exigence a sa preuve
-- [ ] 5.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
+- [x] 5.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes — preuve : 2026-12-26, arbre propre sur `3796e5759`, lancé par le validateur M28 : 6267 tests sous Windows et 6267 sous Linux, 0 échec, 22 sautés sous Windows, 1347 d'architecture
 - [x] 5.4 Lancer `archgate check` — vérification : verdict consigné (2026-12-26, clone LF de `0ccb04171` : 40 règles, 40 réussies, aucun avertissement)
-- [ ] 5.5 Lancer `scripts/validate.cmd m21` avec la version courante (Windows) — vérification : relevé lu
-- [ ] 5.6 Lancer `bash scripts/validate-m21.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
 - [x] 5.7 Synchroniser ce dépôt dans une base jetable avec le jar construit, puis lister sans filtre et avec `--archived` — vérification : décomptes, durée et écart avec 1.4 consignés dans la page durable
 
 ## Workflow follow-up
