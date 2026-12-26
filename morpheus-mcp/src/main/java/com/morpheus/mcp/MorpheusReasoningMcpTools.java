@@ -1,5 +1,6 @@
 package com.morpheus.mcp;
 
+import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.SuppressedFailureFamily;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
@@ -12,7 +13,6 @@ import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,24 +38,44 @@ public final class MorpheusReasoningMcpTools {
 
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
         return List.of(
-                tool(
+                tool(new McpToolDefinition(
                         LIST_TOOL,
                         "List optional MORPHEUS reasoning adapters. Listing never activates an adapter or performs network access.",
-                        schema(Map.of(), List.of())),
-                tool(
+                        List.of(),
+                        List.of(),
+                        McpToolIntent.READ)),
+                tool(new McpToolDefinition(
                         REASON_TOOL,
                         "Produce evidence-backed inferences, heuristics and suggestions without mutating published facts. adapterIds must be explicit; an empty list returns facts only.",
-                        reasoningSchema()));
+                        List.of(
+                                McpToolProperty.nonEmptyText("question",
+                                        "What to reason about.", ReasoningContracts.MAX_QUESTION_CHARS),
+                                evidenceProperty(),
+                                new McpToolProperty("adapterIds",
+                                        "Identifiers of the adapters to run, " + ReasoningContracts.MAX_ADAPTERS
+                                                + " at most, as list_reasoning_adapters returns them. Absent or empty "
+                                                + "runs none and returns the facts only.",
+                                        PayloadMap.of(
+                                                "type", "array",
+                                                "maxItems", ReasoningContracts.MAX_ADAPTERS,
+                                                "uniqueItems", true,
+                                                "items", PayloadMap.of("type", "string", "minLength", 1, "maxLength", 128))),
+                                stringMap("parameters",
+                                        "Settings handed as they are to every selected adapter, by name; the built-in "
+                                                + "adapter reads none.",
+                                        ReasoningContracts.MAX_PARAMETER_ENTRIES),
+                                McpToolProperty.integer("maxClaims",
+                                        "Largest number of inferences, heuristics and suggestions returned in all, "
+                                                + ReasoningContracts.MAX_CLAIMS + " by default.",
+                                        1, ReasoningContracts.MAX_CLAIMS)),
+                        List.of("question"),
+                        McpToolIntent.READ)));
     }
 
-    private McpServerFeatures.SyncToolSpecification tool(
-            String name,
-            String description,
-            Map<String, Object> inputSchema) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, inputSchema).description(description).build();
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
         return McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
-                .callHandler((exchange, request) -> call(name, request.arguments()))
+                .tool(definition.toTool())
+                .callHandler((exchange, request) -> call(definition.name(), request.arguments()))
                 .build();
     }
 
@@ -118,39 +138,34 @@ public final class MorpheusReasoningMcpTools {
     }
 
 
-    private static Map<String, Object> reasoningSchema() {
-        Map<String, Object> evidenceItem = schema(
-                Map.of(
-                        "id", Map.of("type", "string", "minLength", 1, "maxLength", 128),
-                        "kind", Map.of("type", "string", "enum", List.of(
-                                "PUBLISHED_FACT", "SOURCE_EXCERPT", "POLICY_RESULT", "EXTERNAL_CONTEXT", "OBSERVATION")),
-                        "subject", Map.of("type", "string", "minLength", 1, "maxLength", 512),
-                        "statement", Map.of("type", "string", "minLength", 1, "maxLength", ReasoningContracts.MAX_STATEMENT_CHARS),
-                        "provenance", Map.of("type", "object", "additionalProperties", Map.of("type", "string"),
-                                "maxProperties", ReasoningContracts.MAX_PROVENANCE_ENTRIES)),
-                List.of("id", "kind", "subject", "statement"));
-        return schema(
-                Map.of(
-                        "question", Map.of("type", "string", "minLength", 1,
-                                "maxLength", ReasoningContracts.MAX_QUESTION_CHARS),
-                        "evidence", Map.of("type", "array", "maxItems", ReasoningContracts.MAX_EVIDENCE,
-                                "items", evidenceItem),
-                        "adapterIds", Map.of("type", "array", "maxItems", ReasoningContracts.MAX_ADAPTERS,
-                                "uniqueItems", true, "items", Map.of("type", "string", "minLength", 1, "maxLength", 128)),
-                        "parameters", Map.of("type", "object", "maxProperties", ReasoningContracts.MAX_PARAMETER_ENTRIES,
-                                "additionalProperties", Map.of("type", "string")),
-                        "maxClaims", Map.of("type", "integer", "minimum", 1, "maximum", ReasoningContracts.MAX_CLAIMS)),
-                List.of("question"));
+    private static McpToolProperty evidenceProperty() {
+        List<McpToolProperty> item = List.of(
+                McpToolProperty.nonEmptyText("id",
+                        "Identifier the caller gives this evidence, unique in the call; a claim cites it.", 128),
+                McpToolProperty.oneOf("kind",
+                        "What the evidence is. Only a PUBLISHED_FACT, something MORPHEUS published, is returned among the "
+                                + "facts.",
+                        List.of("PUBLISHED_FACT", "SOURCE_EXCERPT", "POLICY_RESULT", "EXTERNAL_CONTEXT", "OBSERVATION")),
+                McpToolProperty.nonEmptyText("subject",
+                        "What the evidence is about, such as a requirement identifier.", 512),
+                McpToolProperty.nonEmptyText("statement",
+                        "What the evidence says.", ReasoningContracts.MAX_STATEMENT_CHARS),
+                stringMap("provenance",
+                        "Where the evidence comes from, by name, such as a source path or a snapshotId.",
+                        ReasoningContracts.MAX_PROVENANCE_ENTRIES));
+        return new McpToolProperty("evidence",
+                "Facts and observations the adapters reason on; MORPHEUS adds none of its own, so pass here what its "
+                        + "other tools returned.",
+                PayloadMap.of(
+                        "type", "array",
+                        "maxItems", ReasoningContracts.MAX_EVIDENCE,
+                        "items", McpToolDefinition.objectSchema(item, List.of("id", "kind", "subject", "statement"))));
     }
 
-    private static Map<String, Object> schema(Map<String, Object> properties, List<String> required) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        result.put("type", "object");
-        result.put("properties", Map.copyOf(properties));
-        result.put("required", required);
-        result.put("additionalProperties", false);
-        return Map.copyOf(result);
+    private static McpToolProperty stringMap(String name, String description, int maxProperties) {
+        return new McpToolProperty(name, description, PayloadMap.of(
+                "type", "object",
+                "maxProperties", maxProperties,
+                "additionalProperties", PayloadMap.of("type", "string")));
     }
-
 }
