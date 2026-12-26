@@ -314,6 +314,14 @@ dernières :
 La dispersion de la machine dépasse l'écart entre les deux versions : l'état d'orchestration, qui ne lit pas ce rapport,
 varie du simple au double. Le seul dépassement (1,102 ms) est celui de la version « avant ».
 
+Mesures par les validateurs, même jour, `b3904a1c`, verdict PASS sur les deux plateformes :
+
+| Métrique | `validate-m19.ps1`, Windows 10 | `validate-m19.sh`, WSL Ubuntu, même machine | Borne |
+|---|---|---|---|
+| `quality_report_p95_ms` | 771 | 538 | 1,000 ms |
+| `policy_pack_evaluation_p95_ms` | 749 | 712 | 2,000 ms |
+| `orchestration_state_p95_ms` | 408 | 288 | 2,000 ms |
+
 ## 5. Budgets de comportement non temporels
 
 Ces contraintes sont également bloquantes :
