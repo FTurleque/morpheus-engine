@@ -201,7 +201,9 @@ class CliProjectSelectionTest {
         if (!WINDOWS) {
             return Files.createSymbolicLink(link, target);
         }
-        Process process = new ProcessBuilder("cmd.exe", "/d", "/c", "mklink", "/J", link.toString(), target.toString())
+        Path shell = Path.of(System.getenv("SystemRoot"), "System32", "cmd.exe");
+        Process process = new ProcessBuilder(
+                shell.toString(), "/d", "/c", "mklink", "/J", link.toString(), target.toString())
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .start();
