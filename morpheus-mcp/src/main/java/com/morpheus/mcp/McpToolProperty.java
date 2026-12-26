@@ -35,11 +35,11 @@ public record McpToolProperty(String name, String description, Map<String, Objec
                 name, description, PayloadMap.of("type", "string", "minLength", 1, "maxLength", maxLength));
     }
 
-    static McpToolProperty integer(String name, String description, long minimum) {
+    static McpToolProperty integer(String name, String description, int minimum) {
         return new McpToolProperty(name, description, PayloadMap.of("type", "integer", "minimum", minimum));
     }
 
-    static McpToolProperty integer(String name, String description, long minimum, long maximum) {
+    static McpToolProperty integer(String name, String description, int minimum, int maximum) {
         return new McpToolProperty(
                 name, description, PayloadMap.of("type", "integer", "minimum", minimum, "maximum", maximum));
     }

@@ -1,5 +1,6 @@
 package com.morpheus.mcp;
 
+import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
 import com.morpheus.application.query.dsl.PortfolioQueryScope;
@@ -7,6 +8,7 @@ import com.morpheus.application.query.dsl.ProjectQueryScope;
 import com.morpheus.application.query.dsl.QueryBudgets;
 import com.morpheus.application.query.dsl.QueryDefinition;
 import com.morpheus.application.query.dsl.QueryDslParser;
+import com.morpheus.application.query.dsl.QueryEntityType;
 import com.morpheus.application.query.dsl.QueryPublicViews;
 import com.morpheus.application.query.dsl.QueryScope;
 import com.morpheus.application.query.export.QueryExportFormat;
@@ -19,11 +21,14 @@ import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+
+import static com.morpheus.mcp.SharedToolProperties.names;
+import static com.morpheus.mcp.SharedToolProperties.scopeId;
+import static com.morpheus.mcp.SharedToolProperties.scopeKind;
 
 /** M24 MCP tools; transport schemas delegate all semantics to the shared application query services. */
 public final class MorpheusQueryMcpTools {
@@ -52,31 +57,54 @@ public final class MorpheusQueryMcpTools {
 
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
         return List.of(
-                tool(EXECUTE_QUERY, "Execute one bounded provider-neutral MORPHEUS query.", querySchema(false)),
-                tool(CREATE_SAVED_VIEW, "Persist a versioned query definition, never materialized results.", querySchema(true)),
-                tool(LIST_SAVED_VIEWS, "List active saved views for one explicit project or portfolio scope.", scopeSchema()),
-                tool(GET_SAVED_VIEW, "Read one saved view by stable identity.", idSchema(false)),
-                tool(LIST_SAVED_VIEW_VERSIONS, "List immutable saved-view revisions in ascending order, one page at a time (offset, limit; default 50, maximum 100).", versionsSchema()),
-                tool(UPDATE_SAVED_VIEW, "CAS-update one saved-view definition using expectedRevision.", updateSchema()),
-                tool(ARCHIVE_SAVED_VIEW, "CAS-archive one saved view without deleting revision history.", idSchema(true)),
-                tool(EXECUTE_SAVED_VIEW, "Execute the current stored query definition of one active saved view.", idSchema(false)),
-                tool(EXPORT_QUERY, "Export the complete bounded query view as canonical JSON, CSV or Markdown. An export is always complete"
+                read(EXECUTE_QUERY, "Execute one bounded provider-neutral MORPHEUS query.",
+                        List.of(scopeKind(), scopeId(), entity(), filter(), sort(), fields(), offset(), limit()),
+                        "scopeKind", "scopeId", "entity"),
+                write(CREATE_SAVED_VIEW, "Persist a versioned query definition, never materialized results.",
+                        List.of(name(), scopeKind(), scopeId(), entity(), filter(), sort(), fields(), offset(), limit()),
+                        "name", "scopeKind", "scopeId", "entity"),
+                read(LIST_SAVED_VIEWS, "List active saved views for one explicit project or portfolio scope.",
+                        List.of(scopeKind(), scopeId()),
+                        "scopeKind", "scopeId"),
+                read(GET_SAVED_VIEW, "Read one saved view by stable identity.", List.of(savedViewId()), "id"),
+                read(LIST_SAVED_VIEW_VERSIONS, "List immutable saved-view revisions in ascending order, one page at a time (offset, limit; default 50, maximum 100).",
+                        List.of(savedViewId(), PageArguments.offset(), PageArguments.limit()),
+                        "id"),
+                write(UPDATE_SAVED_VIEW, "CAS-update one saved-view definition using expectedRevision.",
+                        List.of(savedViewId(), expectedRevision(), name(), entity(), filter(), sort(), fields(), offset(), limit()),
+                        "id", "expectedRevision", "name", "entity"),
+                write(ARCHIVE_SAVED_VIEW, "CAS-archive one saved view without deleting revision history.",
+                        List.of(savedViewId(), expectedRevision()),
+                        "id", "expectedRevision"),
+                read(EXECUTE_SAVED_VIEW, "Execute the current stored query definition of one active saved view.",
+                        List.of(savedViewId()),
+                        "id"),
+                read(EXPORT_QUERY, "Export the complete bounded query view as canonical JSON, CSV or Markdown. An export is always complete"
                         + " (at most " + QueryBudgets.MAX_EXPORT_ROWS + " rows, refused above): it takes no offset or limit."
                         + " Over MCP a response past 1 MiB is refused (MCP_RESPONSE_TOO_LARGE) and this export cannot be paged: read the"
                         + " rows with execute_query, page by page, or export with the CLI (export query) or HTTP (POST /api/v1/exports).",
-                        exportQuerySchema()),
-                tool(EXPORT_SAVED_VIEW, "Export one active saved view as canonical JSON, CSV or Markdown. The export is always complete: it"
-                        + " ignores the page stored with the view.", exportSavedViewSchema()));
+                        List.of(scopeKind(), scopeId(), entity(), filter(), sort(), fields(), formatProperty()),
+                        "scopeKind", "scopeId", "entity", "format"),
+                read(EXPORT_SAVED_VIEW, "Export one active saved view as canonical JSON, CSV or Markdown. The export is always complete: it"
+                        + " ignores the page stored with the view.",
+                        List.of(savedViewId(), formatProperty()),
+                        "id", "format"));
     }
 
-    private McpServerFeatures.SyncToolSpecification tool(
-            String name,
-            String description,
-            Map<String, Object> inputSchema) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, inputSchema).description(description).build();
+    private McpServerFeatures.SyncToolSpecification read(
+            String name, String description, List<McpToolProperty> properties, String... required) {
+        return tool(new McpToolDefinition(name, description, properties, List.of(required), McpToolIntent.READ));
+    }
+
+    private McpServerFeatures.SyncToolSpecification write(
+            String name, String description, List<McpToolProperty> properties, String... required) {
+        return tool(new McpToolDefinition(name, description, properties, List.of(required), McpToolIntent.WRITE));
+    }
+
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
         return McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
-                .callHandler((exchange, request) -> call(name, request.arguments()))
+                .tool(definition.toTool())
+                .callHandler((exchange, request) -> call(definition.name(), request.arguments()))
                 .build();
     }
 
@@ -168,100 +196,57 @@ public final class MorpheusQueryMcpTools {
         }
     }
 
-    private static Map<String, Object> querySchema(boolean nameRequired) {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.putAll(scopeProperties());
-        properties.putAll(queryProperties());
-        if (nameRequired) {
-            properties.put("name", Map.of("type", "string", "minLength", 1, "maxLength", QueryBudgets.MAX_SAVED_VIEW_NAME));
-        }
-        List<String> required = nameRequired
-                ? List.of("name", "scopeKind", "scopeId", "entity")
-                : List.of("scopeKind", "scopeId", "entity");
-        return schema(required, properties);
+    private static McpToolProperty savedViewId() {
+        return McpToolProperty.nonEmptyText("id",
+                "Saved view identifier (UUID) returned by list_saved_views or create_saved_view.");
     }
 
-    private static Map<String, Object> updateSchema() {
-        Map<String, Object> properties = new LinkedHashMap<>(queryProperties());
-        properties.put("id", Map.of("type", "string", "minLength", 1));
-        properties.put("expectedRevision", Map.of("type", "integer", "minimum", 1));
-        properties.put("name", Map.of("type", "string", "minLength", 1, "maxLength", QueryBudgets.MAX_SAVED_VIEW_NAME));
-        return schema(List.of("id", "expectedRevision", "name", "entity"), properties);
+    private static McpToolProperty expectedRevision() {
+        return McpToolProperty.integer("expectedRevision",
+                "Current revision of the view, as get_saved_view returns it; another value is refused as stale.", 1);
     }
 
-    private static Map<String, Object> scopeSchema() {
-        return schema(List.of("scopeKind", "scopeId"), scopeProperties());
+    private static McpToolProperty name() {
+        return McpToolProperty.nonEmptyText("name", "Name of the saved view.", QueryBudgets.MAX_SAVED_VIEW_NAME);
     }
 
-    private static Map<String, Object> idSchema(boolean revision) {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("id", Map.of("type", "string", "minLength", 1));
-        if (revision) {
-            properties.put("expectedRevision", Map.of("type", "integer", "minimum", 1));
-        }
-        return schema(revision ? List.of("id", "expectedRevision") : List.of("id"), properties);
+    private static McpToolProperty entity() {
+        return McpToolProperty.nonEmptyText("entity",
+                "What the query returns. One of " + names(QueryEntityType.values())
+                        + "; the last two only in a PORTFOLIO scope.");
     }
 
-    /** A saved view gains one immutable revision per update, so its history takes a page. */
-    private static Map<String, Object> versionsSchema() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("id", Map.of("type", "string", "minLength", 1));
-        properties.putAll(PageArguments.properties());
-        return schema(List.of("id"), properties);
+    private static McpToolProperty filter() {
+        return new McpToolProperty("filter",
+                "Condition on fields: `field OPERATOR value` with EQ, NEQ, CONTAINS, STARTS_WITH, ENDS_WITH, "
+                        + "IN [a, b] or EXISTS (no value), combined by and(...), or(...) and not(...). Quote a value that "
+                        + "holds spaces, as in and(title CONTAINS \"session expiry\", key EXISTS). CONTAINS, STARTS_WITH "
+                        + "and ENDS_WITH apply to text fields only. Absent keeps every entity.",
+                PayloadMap.of("type", "string", "maxLength", QueryBudgets.MAX_ENCODED_EXPRESSION_BYTES));
     }
 
-    private static Map<String, Object> exportQuerySchema() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.putAll(scopeProperties());
-        properties.putAll(queryShapeProperties());
-        properties.put("format", formatProperty());
-        return schema(List.of("scopeKind", "scopeId", "entity", "format"), properties);
+    private static McpToolProperty sort() {
+        return McpToolProperty.nonEmptyText("sort",
+                "Order of the rows: field:asc or field:desc, separated by commas, " + QueryBudgets.MAX_SORT_FIELDS
+                        + " fields at most.");
     }
 
-    private static Map<String, Object> exportSavedViewSchema() {
-        return schema(
-                List.of("id", "format"),
-                Map.of("id", Map.of("type", "string", "minLength", 1), "format", formatProperty()));
+    private static McpToolProperty fields() {
+        return McpToolProperty.nonEmptyText("fields",
+                "Names of the fields to return, separated by commas, " + QueryBudgets.MAX_PROJECTION_FIELDS
+                        + " at most. Absent returns every field of the entity, which shows the names that filter, sort "
+                        + "and fields accept.");
     }
 
-    /** What a query selects, without the page it is read in: all an export takes. */
-    private static Map<String, Object> queryShapeProperties() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("entity", Map.of("type", "string", "minLength", 1));
-        properties.put("filter", Map.of("type", "string", "maxLength", QueryBudgets.MAX_ENCODED_EXPRESSION_BYTES));
-        properties.put("sort", Map.of("type", "string", "minLength", 1));
-        properties.put("fields", Map.of("type", "string", "minLength", 1));
-        return properties;
+    private static McpToolProperty offset() {
+        return SharedToolProperties.offset();
     }
 
-    private static Map<String, Object> queryProperties() {
-        Map<String, Object> properties = new LinkedHashMap<>(queryShapeProperties());
-        properties.put("offset", Map.of("type", "integer", "minimum", 0));
-        properties.put("limit", Map.of("type", "integer", "minimum", 1, "maximum", QueryBudgets.MAX_PAGE_SIZE));
-        return properties;
+    private static McpToolProperty limit() {
+        return SharedToolProperties.limit(QUERY_DEFAULT_LIMIT, QueryBudgets.MAX_PAGE_SIZE);
     }
 
-    private static Map<String, Object> scopeProperties() {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("scopeKind", Map.of("type", "string", "enum", List.of("PROJECT", "PORTFOLIO")));
-        properties.put("scopeId", Map.of("type", "string", "minLength", 1));
-        return properties;
+    private static McpToolProperty formatProperty() {
+        return McpToolProperty.oneOf("format", "Format of the exported text.", List.of("JSON", "CSV", "MARKDOWN"));
     }
-
-    private static Map<String, Object> formatProperty() {
-        return Map.of("type", "string", "enum", List.of("JSON", "CSV", "MARKDOWN"));
-    }
-
-    private static Map<String, Object> schema(List<String> required, Map<String, Object> properties) {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        schema.put("type", "object");
-        schema.put("properties", Map.copyOf(properties));
-        schema.put("required", required);
-        schema.put("additionalProperties", false);
-        return Map.copyOf(schema);
-    }
-
-
-
 }

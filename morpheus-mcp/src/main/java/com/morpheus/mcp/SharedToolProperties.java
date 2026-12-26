@@ -6,6 +6,9 @@ import java.util.stream.Collectors;
 
 /** The parameters several tool families take, described once. */
 final class SharedToolProperties {
+    private static final String OFFSET =
+            "Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.";
+
     private SharedToolProperties() {
     }
 
@@ -36,10 +39,12 @@ final class SharedToolProperties {
                         + "`morpheus portfolio list` print them.");
     }
 
+    static McpToolProperty offset() {
+        return McpToolProperty.integer("offset", OFFSET, 0);
+    }
+
     static McpToolProperty offset(int maximum) {
-        return McpToolProperty.integer("offset",
-                "Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.",
-                0, maximum);
+        return McpToolProperty.integer("offset", OFFSET, 0, maximum);
     }
 
     static McpToolProperty limit(int defaultLimit, int maximum) {

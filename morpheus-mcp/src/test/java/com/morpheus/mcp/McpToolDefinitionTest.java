@@ -61,7 +61,7 @@ class McpToolDefinitionTest {
         assertEquals(
                 Map.of("description", "Words to find.", "type", "string", "minLength", 1), properties.get("query"));
         assertEquals(
-                Map.of("description", "Page size, 50 by default.", "type", "integer", "minimum", 1L, "maximum", 100L),
+                Map.of("description", "Page size, 50 by default.", "type", "integer", "minimum", 1, "maximum", 100),
                 properties.get("limit"));
     }
 

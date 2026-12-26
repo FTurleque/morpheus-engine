@@ -77,7 +77,7 @@ public final class MorpheusMcpToolCatalog {
                             McpToolProperty.integer("maxAgeMinutes",
                                     "Age in minutes up to which the last successful synchronization still counts as FRESH, "
                                             + DEFAULT_MAX_AGE_MINUTES + " by default; an older one is STALE.",
-                                    1, MAX_MAX_AGE_MINUTES)),
+                                    1, Math.toIntExact(MAX_MAX_AGE_MINUTES))),
                     "projectId")
     );
 
