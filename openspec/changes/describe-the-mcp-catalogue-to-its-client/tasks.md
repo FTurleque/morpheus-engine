@@ -10,7 +10,7 @@
 - [x] 2.1 Écrire `McpToolDefinition`, `McpToolProperty`, `McpToolIntent` et leurs tests (description vide refusée, obligatoire inconnu refusé) — exigence : `mcp-catalogue-self-description` › Chaque paramètre d'un outil servi est décrit ; preuve : `McpToolDefinitionTest` (6 tests) vert
 - [x] 2.2 Faire déclarer les quatorze outils de `MorpheusMcpToolCatalog` par `McpToolDefinition`, descriptions de paramètres et intention comprises — preuve : `ServedToolSchemasTest` et `MorpheusMcpToolCatalogTest` verts
 - [x] 2.3 Convertir les onze classes de capacité hors catalogue, une famille par commit, en supprimant leur `schema(...)` privé — preuve : `ServedToolSchemasTest` vert après chaque famille ; `McpSchema.Tool.builder` n'a plus qu'un site en production, `McpToolDefinition#toTool`
-- [ ] 2.4 Reporter les vues « Composants » et « Domaine et ports » dans la page durable `mcp-catalogue-self-description.md`, créée et indexée — vérification : diagrammes rendus, `RepositoryDocumentationCoherenceTest` vert. Fait : page créée et indexée, test vert (16 tests) ; reste : le rendu, aucun outil Mermaid local
+- [x] 2.4 Reporter les vues « Composants » et « Domaine et ports » dans la page durable `mcp-catalogue-self-description.md`, créée et indexée — preuve : `RepositoryDocumentationCoherenceTest` vert ; les trois diagrammes de la page rendus sans erreur par `mermaid-cli`, images relues (2026-12-26)
 
 ## 3. Instructions et gate
 
