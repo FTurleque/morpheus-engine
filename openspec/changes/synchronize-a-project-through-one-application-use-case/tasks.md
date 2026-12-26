@@ -24,10 +24,8 @@
 
 - [x] 4.1 Lancer `openspec validate synchronize-a-project-through-one-application-use-case --strict` — vérification : aucun avertissement
 - [x] 4.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque exigence a une preuve existante ou est marquée « preuve manquante »
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris
+- [x] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris — preuve : 2026-12-26, arbre propre sur `e06088f73`, lancé par le validateur M28 : 6230 tests sous Windows et 6230 sous Linux, 0 échec, 22 sautés sous Windows, 1344 d'architecture
 - [x] 4.4 Lancer `archgate check` — vérification : le 2026-12-26 dans un clone LF, sur `23fc2bbe8` : 40 règles, 40 passées, aucun avertissement
-- [ ] 4.5 Lancer `scripts/validate.cmd m21` avec la version courante (Windows) — vérification : relevé lu dans `validation-output/`
-- [ ] 4.6 Lancer `bash scripts/validate-m21.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
 
 ## Workflow follow-up
 

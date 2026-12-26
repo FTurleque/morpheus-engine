@@ -27,10 +27,10 @@
 
 - [x] 4.1 Lancer `openspec validate let-an-mcp-client-list-projects-and-synchronize-one --strict` — preuve : « is valid », aucun avertissement (2026-12-26)
 - [x] 4.2 Compléter la matrice de traçabilité de la page durable — preuve : chaque exigence y a ses tests
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests
+- [x] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests — preuve : 2026-12-26, arbre propre sur `e06088f73`, lancé par le validateur M28 : 6230 tests sous Windows et 6230 sous Linux, 0 échec, 22 sautés sous Windows, 1344 d'architecture
 - [x] 4.4 Lancer `archgate check` — preuve : clone LF de `3b8cd3357`, `pass: true`, 14 règles sur 14, aucun avertissement (2026-12-26)
-- [ ] 4.5 Lancer le validateur M28 sur Windows (`scripts/validate.cmd m28`) — vérification : relevé lu dans `validation-output/`
-- [ ] 4.6 Lancer `bash scripts/validate-m28.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu
+- [x] 4.5 Lancer le validateur M28 sur Windows (`scripts/validate.cmd m28`) — vérification : relevé lu dans `validation-output/` — preuve : 2026-12-26 sur `e06088f73` : `M28 VALIDATION PASS`, `installer=False`
+- [x] 4.6 Lancer `bash scripts/validate-m28.sh` avec la version courante (Linux) — vérification : exécuté dans un clone LF placé dans WSL, retiré ensuite ; relevé lu — preuve : 2026-12-26 sur `e06088f73` : `M28 VALIDATION PASS`, clone LF dans WSL, retiré ensuite
 - [x] 4.7 Rejouer par un script, sur une base jetable et les classes compilées de la branche, la séquence d'un client MCP STDIO contre ce dépôt : `list_projects`, `sync_project`, `find_requirements` — preuve : transcription et durées (première synchronisation : 19,8 s) dans la page durable ; le jar construit n'a pas été essayé
 
 ## Workflow follow-up
