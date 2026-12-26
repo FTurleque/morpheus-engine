@@ -6,12 +6,16 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -163,5 +167,49 @@ class RotatingOperationalLogFileTest {
         try (Stream<Path> entries = Files.list(directory)) {
             return entries.map(entry -> entry.getFileName().toString()).sorted().toList();
         }
+    }
+
+    /**
+     * Requests write their record on their own virtual thread. One write that waits for the disk makes the next ones wait
+     * for the file, and those must not keep a carrier: the carriers are as many as the processors, and a server whose
+     * carriers all wait for one file answers nobody. A named pipe nobody reads yet stands for the disk that does not answer.
+     */
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    void writersWaitingForASlowFileLeaveTheCarriersToTheOthers() throws Exception {
+        Path pipe = temporaryDirectory.resolve("slow.jsonl");
+        assertEquals(0, new ProcessBuilder("mkfifo", pipe.toString()).start().waitFor());
+        RotatingOperationalLogFile log = RotatingOperationalLogFile.openFile(pipe, 1024 * 1024, 1, metrics);
+        int writers = Runtime.getRuntime().availableProcessors() + 2;
+        CountDownLatch arrived = new CountDownLatch(writers);
+        CountDownLatch elsewhere = new CountDownLatch(1);
+        List<Thread> requests = new ArrayList<>();
+        try {
+            for (int number = 0; number < writers; number++) {
+                OperationalEvent event = event("event-" + number, Map.of());
+                requests.add(Thread.ofVirtual().start(() -> {
+                    arrived.countDown();
+                    log.emit(event);
+                }));
+            }
+            arrived.await(2, TimeUnit.SECONDS);
+            TimeUnit.MILLISECONDS.sleep(200);
+
+            Thread.ofVirtual().start(elsewhere::countDown);
+
+            assertTrue(elsewhere.await(5, TimeUnit.SECONDS),
+                    "a request that writes nothing must run while the others wait for the file");
+        } finally {
+            // Opened for reading and writing, so that opening never waits and every writer finds a reader.
+            try (RandomAccessFile reader = new RandomAccessFile(pipe.toFile(), "rw")) {
+                for (Thread request : requests) {
+                    request.join(TimeUnit.SECONDS.toMillis(30));
+                }
+                for (int number = 0; number < writers; number++) {
+                    assertTrue(reader.readLine().contains("event-"), "every record reaches the file whole");
+                }
+            }
+        }
+        assertEquals(Map.of(), metrics.snapshot().counters());
     }
 }

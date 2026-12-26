@@ -5,6 +5,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -83,5 +87,66 @@ class MorpheusRemoteIdentitySnapshotCacheTest {
         now.set(10);
         assertTrue(cache.authenticate(credential.token()).isPresent());
         assertEquals(2, loads.get());
+    }
+
+    /**
+     * A request that waits for a slow reload gives its carrier back. The carriers are as many as the processors: requests
+     * that waited while holding one would leave none to a request that needs no identity reload.
+     */
+    @Test
+    void requestsWaitingForASlowReloadLeaveTheCarriersToTheOthers() throws Exception {
+        Path authFile = temp.resolve("slow-auth.txt");
+        var credential = MorpheusRemoteIdentityFile.create(authFile, "reader", MorpheusRemoteRole.READ);
+        CountDownLatch reloading = new CountDownLatch(1);
+        CountDownLatch diskAnswers = new CountDownLatch(1);
+        MorpheusRemoteIdentitySnapshotCache cache = new MorpheusRemoteIdentitySnapshotCache(
+                authFile,
+                Duration.ofHours(1),
+                path -> {
+                    reloading.countDown();
+                    awaitUninterrupted(diskAnswers);
+                    return MorpheusRemoteIdentityFile.load(path);
+                },
+                System::nanoTime);
+        AtomicInteger authenticated = new AtomicInteger();
+        List<Thread> requests = new ArrayList<>();
+        CountDownLatch elsewhere = new CountDownLatch(1);
+        try {
+            int moreThanTheCarriers = Runtime.getRuntime().availableProcessors() + 2;
+            CountDownLatch arrived = new CountDownLatch(moreThanTheCarriers);
+            Thread reloader = Thread.ofPlatform().start(() -> cache.authenticate(credential.token()));
+            requests.add(reloader);
+            assertTrue(reloading.await(10, TimeUnit.SECONDS), "the reload has started");
+            for (int number = 0; number < moreThanTheCarriers; number++) {
+                requests.add(Thread.ofVirtual().start(() -> {
+                    arrived.countDown();
+                    if (cache.authenticate(credential.token()).isPresent()) {
+                        authenticated.incrementAndGet();
+                    }
+                }));
+            }
+            arrived.await(2, TimeUnit.SECONDS);
+            TimeUnit.MILLISECONDS.sleep(200);
+
+            Thread.ofVirtual().start(elsewhere::countDown);
+
+            assertTrue(elsewhere.await(5, TimeUnit.SECONDS),
+                    "a request that needs no reload must run while the others wait for one");
+        } finally {
+            diskAnswers.countDown();
+            for (Thread request : requests) {
+                request.join(TimeUnit.SECONDS.toMillis(30));
+            }
+        }
+        assertEquals(requests.size() - 1, authenticated.get(), "every waiting request is answered once the disk is");
+    }
+
+    private static void awaitUninterrupted(CountDownLatch latch) {
+        try {
+            assertTrue(latch.await(30, TimeUnit.SECONDS), "the test releases the reload");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(interrupted);
+        }
     }
 }
