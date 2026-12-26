@@ -428,7 +428,7 @@ REJECTED
 
 ```bash
 morpheus api [--host HOST] [--port PORT]
-morpheus mcp --stdio
+morpheus mcp --stdio [--tools core|all]
 ```
 
 Defaults API : `127.0.0.1:8765`, base `/api/v1`, contrat OpenAPI candidat M19 **1.8.0**.
@@ -478,11 +478,16 @@ est celui de la colonne `mcp` du manifeste des surfaces publiques
 
 En mode MCP, `--json` n’est pas applicable : `stdout` est réservé au protocole MCP.
 
+`--tools core` sert un catalogue d'outils plus court, sans l'administration des portefeuilles, des vues et des packs de
+règles ; `--tools all`, le défaut, sert tous les outils. Une autre valeur est une erreur d'usage (code 2). Ce que chaque
+valeur sert et comment la demander dans un client : [MCP_CLIENTS.md](MCP_CLIENTS.md#servir-un-catalogue-doutils-plus-court).
+
 Codes de sortie de `morpheus mcp --stdio` (ADR-0106), alignés sur la table du §19 :
 
 | Code | Nom | Signification |
 |---:|---|---|
 | 0 | `SUCCESS` | le client a fermé `stdin` : fin de session normale |
+| 2 | `USAGE` | la ligne de lancement est mal formée ; rien n'est écrit sur `stdout` |
 | 5 | `IO_ERROR` | le transport a fermé la session en échec (trame entrante hors borne, JSON-RPC invalide, `stdout` rompu, file sortante saturée, traitement d’un message resté bloqué au-delà de sa borne de sécurité de neuf minutes), ou l’attente a été interrompue avant la fin de `stdin` |
 
 Une **réponse** qui dépasserait la borne de trame (1 Mio) ne ferme pas la session : le client reçoit à la place

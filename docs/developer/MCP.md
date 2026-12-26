@@ -18,7 +18,12 @@ morpheus-mcp -> application -> domain / stores / providers
 ```bash
 morpheus mcp --stdio
 morpheus --db /path/to/morpheus.db mcp --stdio
+morpheus mcp --stdio --tools core
 ```
+
+`--tools core|all` choisit le profil d'outils servi ; sans l'option, tous les outils le sont. Le profil est lu par
+`McpLaunchOptions`, déclaré par chaque outil et appliqué à l'assemblage du serveur : vue et tailles dans
+[`mcp-tool-profile`](specifications/mcp-tool-profile.md).
 
 Contrat transport :
 
@@ -64,8 +69,9 @@ Les définitions des tools du catalogue (noms, descriptions, schémas) sont dans
 serveur les publie dans cet ordre et refuse de démarrer si l'une n'est servie par aucune classe.
 
 Tout tool, du catalogue ou d'une autre classe, est déclaré par un `McpToolDefinition` : nom, description, paramètres
-décrits, paramètres obligatoires et intention (`READ` ou `WRITE`). Un paramètre sans description est refusé à la
-construction. Ce que le serveur dit de lui-même et la façon d'ajouter un tool sont dans
+décrits, paramètres obligatoires, intention (`READ` ou `WRITE`) et profil (`CORE` ou `ALL`). Un paramètre sans description
+et un tool sans profil sont refusés à la construction. Un tool hors du profil servi n'est pas enregistré : le SDK répond
+à son appel comme à un nom inconnu. Ce que le serveur dit de lui-même et la façon d'ajouter un tool sont dans
 [`mcp-catalogue-self-description`](specifications/mcp-catalogue-self-description.md).
 
 Le serveur publie la capability `tools`, active `validateToolInputs=true` et construit les handlers sur les mêmes services applicatifs que la CLI et l’API.

@@ -25,13 +25,16 @@ Ce qu'un client MCP qui ne connaît ni la CLI ni la documentation apprend du ser
 
 `[EXISTANT VÉRIFIÉ]` :
 
-- **Instructions** : `MorpheusMcpServer.INSTRUCTIONS`, texte anglais sans chemin, identifiant ni contenu de workspace.
-  Sa borne est `MorpheusMcpServer.MAX_INSTRUCTIONS_CHARS`. Un nom d'outil y est écrit en toutes lettres et reconnu à son
+- **Instructions** : `MorpheusMcpServer.instructions(profil)`, un texte anglais par profil d'outils servi
+  ([`mcp-tool-profile`](mcp-tool-profile.md)), sans chemin, identifiant ni contenu de workspace.
+  Leur borne est `MorpheusMcpServer.MAX_INSTRUCTIONS_CHARS`. Un nom d'outil y est écrit en toutes lettres et reconnu à son
   tiret bas. Le point de départ est `list_projects` ; `sync_project` sert quand les données ne sont plus à jour
   ([`mcp-project-bootstrap`](mcp-project-bootstrap.md)).
-- **Définition d'un outil** : `McpToolDefinition` (nom, description, paramètres, obligatoires, intention) est le seul
-  type qui construit un `McpSchema.Tool`. Il publie les paramètres dans l'ordre de leur déclaration.
-- **Refus à la construction** (`IllegalArgumentException`) : un outil ou un paramètre sans description, un paramètre
+- **Définition d'un outil** : `McpToolDefinition` (nom, description, paramètres, obligatoires, intention, profil) est le
+  seul type qui construit un `McpSchema.Tool`. Il publie les paramètres dans l'ordre de leur déclaration ; le profil n'est
+  pas publié.
+- **Refus à la construction** (`IllegalArgumentException`) : un outil ou un paramètre sans description, un outil sans
+  profil, un paramètre
   déclaré deux fois, un nom obligatoire qui n'est pas un paramètre. Le serveur ne démarre pas avec une telle définition.
 - **Paramètres partagés** : `SharedToolProperties` et `PageArguments` décrivent une fois `projectId`, `changeId`, `offset`,
   `limit` et les autres paramètres que plusieurs familles prennent. Une borne ou une valeur par défaut citée par une
@@ -40,8 +43,8 @@ Ce qu'un client MCP qui ne connaît ni la CLI ni la documentation apprend du ser
 
 ### Ajouter un outil
 
-Déclarer dans sa classe de capacité un `McpToolDefinition`, reprendre les paramètres de `SharedToolProperties` quand ils
-existent, écrire la ligne du manifeste avec la même intention, puis compléter le relevé `tool-schemas.txt` que
+Déclarer dans les `definitions()` de sa classe de capacité un `McpToolDefinition`, avec le plus petit profil qui sert
+l'outil (`ALL` sauf décision contraire), reprendre les paramètres de `SharedToolProperties` quand ils existent, écrire la ligne du manifeste avec la même intention, puis compléter le relevé `tool-schemas.txt` que
 `ServedToolSchemasTest` compare. Une description dit ce que la valeur désigne, quel outil ou quelle commande la rend, et
 ses valeurs admises quand le schéma ne les énumère pas.
 
@@ -100,7 +103,7 @@ flowchart TB
         families["Classes de capacité hors catalogue"]
         shared["SharedToolProperties, PageArguments"]
         definition["McpToolDefinition"]
-        server["MorpheusMcpServer<br/>INSTRUCTIONS"]
+        server["MorpheusMcpServer<br/>instructions(profil)"]
     end
     subgraph sdk["SDK MCP"]
         builder["McpSchema.Tool.Builder"]
@@ -135,6 +138,7 @@ classDiagram
         +List~McpToolProperty~ properties
         +List~String~ required
         +McpToolIntent intent
+        +McpToolProfile profile
         +inputSchema() Map
         ~toTool() Tool
     }
@@ -149,12 +153,19 @@ classDiagram
         READ
         WRITE
     }
+    class McpToolProfile {
+        <<enumeration>>
+        CORE
+        ALL
+        +serves(McpToolProfile) boolean
+    }
     McpToolDefinition "1" *-- "0..*" McpToolProperty
     McpToolDefinition --> "1" McpToolIntent
+    McpToolDefinition --> "1" McpToolProfile
 ```
 
 Au constructeur compact : les deux descriptions sont non vides, un nom de paramètre est unique, chaque nom de `required`
-est un paramètre.
+est un paramètre, le profil est donné.
 
 ### Comment le gate juge-t-il un outil servi ?
 
@@ -177,8 +188,8 @@ flowchart TD
     cite -->|"oui"| ok(["Passe"])
 ```
 
-Chaque losange est un test distinct : un défaut n'en cache pas un autre. Le dernier porte sur les instructions et sur
-toutes les descriptions.
+Chaque losange est un test distinct : un défaut n'en cache pas un autre. Les deux derniers sont jugés dans chaque profil ;
+le dernier porte sur les instructions et sur toutes les descriptions.
 
 ## Écarts et questions ouvertes
 

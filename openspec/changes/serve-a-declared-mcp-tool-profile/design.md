@@ -70,8 +70,9 @@ Consigner la taille de `tools/list` par profil dans la page durable, datée. Auc
 
 ## Compatibilité, migration et retour arrière
 
-Avec `all` par défaut : aucun changement pour un client existant. Avec `core` par défaut : les scripts de configuration
-doivent écrire `--tools all` pour une installation existante, ou la rupture est assumée et notée.
+Avec `all` par défaut : aucun changement pour un client existant, et les scripts de configuration des clients restent tels
+quels, leur commande `mcp --stdio` servant tous les outils. Retour arrière : retirer `--tools` de la configuration du
+client.
 
 ## Diagrammes
 
@@ -141,8 +142,13 @@ flowchart TD
   ceux d'orchestration en lecture, ceux de références externes et de contexte augmenté, et les outils de projet du
   changement `let-an-mcp-client-list-projects-and-synchronize-one`, `get_quality_report` et `analyze_change`. Hors `core` : portefeuille, requêtes et vues, packs
   de règles, raisonnement assisté, mutation de cycle de vie, `check_product_update`.
-- **Alternatives écartées** : lectures seules contre écritures (laisserait toutes les lectures d'administration).
-- **Compromis** : liste à tenir à la main, gardée par le gate.
+- **Porteur** : `McpToolDefinition.profile`, le plus petit profil qui sert l'outil. Le type du SDK ne porte pas cette
+  valeur : une classe de capacité rend ses définitions à côté de ses gestionnaires (`McpToolFamily`), et le serveur filtre
+  sur les définitions.
+- **Alternatives écartées** : lectures seules contre écritures (laisserait toutes les lectures d'administration) ; une
+  liste d'outils par profil (seconde déclaration à tenir) ; le profil dans `_meta` de l'outil publié (du texte de plus
+  dans la réponse que le changement réduit).
+- **Compromis** : composition tenue à la main, gardée par le gate.
 - **ADR** : non concerné.
 
 ### D3 : le défaut est `all`
@@ -157,8 +163,9 @@ flowchart TD
 - **Nature** : [DÉCISION]
 - **Exigences servies** : Un outil hors du profil servi n'est pas appelable
 - **Choix** : les outils hors profil ne sont pas enregistrés auprès du SDK, qui répond lui-même à un nom inconnu.
-  [EXISTANT VÉRIFIÉ] `McpAsyncServer` de `mcp-core` 2.2.1 porte cette réponse (« Unknown tool »), sans point d'extension
-  relevé. Les instructions d'initialisation disent le profil servi et l'option qui sert l'autre.
+  [EXISTANT VÉRIFIÉ] `mcp-core` 2.2.1 répond par une erreur JSON-RPC, sans point d'extension relevé : code `-32602`,
+  message fixe `Unknown tool: invalid_tool_name`, donnée `Tool not found: <nom demandé>`. C'est la donnée qui nomme
+  l'outil. La requête suivante est servie (`MorpheusMcpServerToolProfileTest`). Les instructions d'initialisation disent le profil servi et l'option qui sert l'autre.
 - **Alternatives écartées** : enregistrer tous les outils et refuser à l'appel (ils resteraient listés) ; intercepter la
   trame dans le transport (une règle de catalogue n'a pas sa place dans `morpheus-mcp-transport`).
 - **Compromis** : l'échec ne distingue pas un outil d'un autre profil d'un outil qui n'existe pas.
@@ -174,9 +181,11 @@ flowchart TD
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| … sert le profil demandé | les trois | tests de `McpLaunchOptions` et de `morpheus-mcp` | à écrire |
-| Un outil hors du profil … | les deux | tests de `morpheus-mcp` | à écrire |
-| Chaque outil … profil déclaré | les deux | gate dans `morpheus-architecture-tests`, violation plantée | à écrire |
+| … sert le profil demandé | les trois | `MorpheusMainTest`, `MorpheusMcpToolProfileStdioIntegrationTest`, `MorpheusMcpServerToolProfileTest` | écrite |
+| Un outil hors du profil … | les deux | `MorpheusMcpServerToolProfileTest` | écrite |
+| Chaque outil … profil déclaré | les deux | `EveryServedToolBelongsToAProfileTest`, violations plantées ; `ServedCatalogueDescribesItselfTest` | écrite |
+
+La matrice complète, scénario par scénario, est dans la page durable.
 
 ## Documentation durable et diagrammes à mettre à jour
 

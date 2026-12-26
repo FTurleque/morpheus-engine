@@ -55,6 +55,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `mcp-catalogue-self-description` | [ce que le serveur MCP dit de lui-même](mcp-catalogue-self-description.md) | changement actif `describe-the-mcp-catalogue-to-its-client` |
 | `mcp-project-bootstrap` | [découvrir et rafraîchir un projet par MCP](mcp-project-bootstrap.md) | changement actif `let-an-mcp-client-list-projects-and-synchronize-one` |
 | `mcp-quality-and-analysis` | [lire la qualité et l'impact d'un changement par MCP](mcp-quality-and-analysis.md) | changement actif `serve-the-quality-report-and-change-analysis-to-mcp-clients` |
+| `mcp-tool-profile` | [profil d'outils servi par le serveur MCP](mcp-tool-profile.md) | changement actif `serve-a-declared-mcp-tool-profile` |
 | `mcp-tool-failure-contract` | [échec d'un outil MCP et borne d'un appel](mcp-tool-failure-contract.md) | [spec](../../../openspec/specs/mcp-tool-failure-contract/spec.md) |
 | `mcp-peer-launch-command` | [commande de lancement d'un pair MCP](mcp-peer-launch-command.md) | [spec](../../../openspec/specs/mcp-peer-launch-command/spec.md) |
 | `mcp-peer-settings-resolution` | [résolution des réglages d'un pair MCP](mcp-peer-settings-resolution.md) | [spec](../../../openspec/specs/mcp-peer-settings-resolution/spec.md) |

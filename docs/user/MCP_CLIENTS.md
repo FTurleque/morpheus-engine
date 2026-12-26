@@ -96,6 +96,31 @@ Exemple conceptuel :
 }
 ```
 
+### Servir un catalogue d'outils plus court
+
+Sans autre option, le serveur sert tous ses outils, et c'est ce que l'installation configure. Un client qui charge toute la
+liste dans son contexte peut demander un catalogue plus court en ajoutant `--tools core` aux arguments :
+
+```json
+"args": ["mcp", "--stdio", "--tools", "core"]
+```
+
+Pour un client configuré en ligne de commande, l'option se place à la fin : `… mcp --stdio --tools core`.
+
+| Valeur | Ce qui est servi |
+|---|---|
+| `core` | lire les projets, exigences, changements, décisions, liens, qualité, impact, composition et contexte ; synchroniser un projet |
+| `all` (par défaut) | ce que sert `core`, plus les portefeuilles, les requêtes et vues enregistrées, les packs de règles, le raisonnement assisté et l'application d'une transition de cycle de vie |
+
+- Une autre valeur fait refuser le démarrage, avec les valeurs admises sur la sortie d'erreur.
+- L'assistant apprend au début de la session quel catalogue est servi. L'appel d'un outil qui n'en fait pas partie échoue
+  comme celui d'un outil inconnu, et la session continue.
+- Ce choix réduit ce qui est proposé à l'assistant ; **ce n'est pas un contrôle d'accès**. Le droit d'écrire reste contrôlé
+  par MORPHEUS (section 12).
+- L'installation n'ajoute jamais l'option d'elle-même, et une mise à jour au même emplacement garde celle que vous avez
+  ajoutée. À la désinstallation, l'entrée ainsi modifiée d'un fichier JSON est conservée : retirez-la vous-même.
+- Relancez le client après la modification.
+
 ## 3. GitHub Copilot dans IntelliJ / JetBrains
 
 Le gestionnaire fusionne `servers.morpheus` dans :
