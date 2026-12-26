@@ -465,7 +465,9 @@ HTTP GET /api/v1/readiness
 HTTP GET /api/v1/metrics
 ```
 
-Catalogue MCP M18 : **22 tools read-only + 1 tool write explicite**.
+La plupart des outils MCP sont en lecture seule ; chacun annonce par `readOnlyHint` s'il lit ou s'il écrit. Le catalogue
+est celui de la colonne `mcp` du manifeste des surfaces publiques
+([`contracts/public-surfaces.tsv`](../../contracts/public-surfaces.tsv)).
 
 En mode MCP, `--json` n’est pas applicable : `stdout` est réservé au protocole MCP.
 

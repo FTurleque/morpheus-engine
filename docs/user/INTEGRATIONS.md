@@ -265,8 +265,10 @@ Ne pas résoudre côté client par last-write-wins implicite.
 
 ```text
 OpenAPI          1.7.0
-MCP              22 read-only + 1 write
 ```
+
+Les outils MCP, et ceux qui écrivent, sont ceux que nomme la colonne `mcp` du manifeste des surfaces publiques
+([`contracts/public-surfaces.tsv`](../../contracts/public-surfaces.tsv)).
 
 # 8. Documentation développeur
 

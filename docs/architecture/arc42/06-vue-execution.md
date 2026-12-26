@@ -148,7 +148,7 @@ prend pas de chemin ([`mcp-project-bootstrap`](../../developer/specifications/mc
 changement relit le workspace sans rien écrire
 ([`mcp-quality-and-analysis`](../../developer/specifications/mcp-quality-and-analysis.md)).
 
-La version **2.0.0** mentionnée dans le build est la version du **SDK Java MCP**,
+La version **2.2.1** mentionnée dans le build est la version du **SDK Java MCP**,
 pas un numéro de version du protocole à afficher comme contrat produit.
 
 ---
