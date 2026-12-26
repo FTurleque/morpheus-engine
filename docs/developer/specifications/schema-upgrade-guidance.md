@@ -193,7 +193,7 @@ sauf mention contraire.
 
 ## Sources
 
-- Guides : `docs/user/UPGRADE_1_1.md`, `UPGRADE_1_2.md`, `UPGRADE_1_2_1.md`, `UPGRADE_1_2_4.md`.
+- Guides : `docs/user/UPGRADE_1_1.md`, `UPGRADE_1_2.md`, `UPGRADE_1_2_1.md`, `UPGRADE_1_2_4.md`, `UPGRADE_1_2_5.md`.
 - Test complémentaire : [`ReleasedSchemaLevelsDeclarationTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ReleasedSchemaLevelsDeclarationTest.java).
 - Archives OpenSpec : `2026-10-16-state-the-schema-upgrade-and-its-way-back`, `2026-10-16-back-up-before-a-schema-migration`,
   `2026-11-04-record-the-sprint-15-medium-decisions`.

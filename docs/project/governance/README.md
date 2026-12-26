@@ -4,7 +4,7 @@ Les documents de ce groupe servent à piloter et auditer le projet. Ils ne sont 
 
 ## Pilotage
 
-- [`ROADMAP.md`](ROADMAP.md) — état global courant, baseline C0→D2 livrée et priorité active (corrective 1.2.4) ;
+- [`ROADMAP.md`](ROADMAP.md) — état global courant, baseline C0→D2 livrée et priorité active (corrective 1.2.5) ;
 - [`DOCUMENTATION_STATUS.md`](DOCUMENTATION_STATUS.md) — autorité des documents actifs, ADR et preuves historiques ;
 - [`../roadmap/README.md`](../roadmap/README.md) — index des plans d’exécution ;
 - [`../roadmap/POST_M14_EXECUTION.md`](../roadmap/POST_M14_EXECUTION.md) — roadmap détaillée D0 + M15→M20 (historique) ;
@@ -14,7 +14,7 @@ Les documents de ce groupe servent à piloter et auditer le projet. Ils ne sont 
 
 La roadmap opérationnelle d’un jalon reste la source de vérité pendant son exécution. Pour l’état d’intégration courant des jalons déjà livrés, `ROADMAP.md` prévaut sur une instruction de merge conservée dans une preuve historique.
 
-Baseline livrée : **C0 à M28, R1/R2/R3 (MORPHEUS 1.2.0 publié) et D2 (Post-R3 Repository Hardening) validés et intégrés**. Aucun milestone n'est actuellement en cours : la baseline **1.2.4**, publiée et qualifiée, est une passe corrective et de durcissement — voir `ROADMAP.md` pour le détail à jour.
+Baseline livrée : **C0 à M28, R1/R2/R3 (MORPHEUS 1.2.0 publié) et D2 (Post-R3 Repository Hardening) validés et intégrés**. Aucun milestone n'est actuellement en cours : la baseline **1.2.5**, qui suit la release 1.2.4 publiée et qualifiée, est une passe corrective et de durcissement — voir `ROADMAP.md` pour le détail à jour.
 
 Référence M18 (historique — ne plus présenter comme le dernier jalon intégré) :
 
