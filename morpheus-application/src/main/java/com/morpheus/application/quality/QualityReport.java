@@ -10,6 +10,7 @@ import java.util.Objects;
 public record QualityReport(
         KnowledgeSnapshotMetadata snapshot,
         RequirementTraceabilityCoverage requirements,
+        RequirementScenarioCoverage scenarios,
         TaskRequirementCoverage tasks,
         AcceptanceCoverageAssessment acceptance,
         ChangeCompletenessReport changes,
@@ -21,6 +22,7 @@ public record QualityReport(
     public QualityReport {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(requirements, "requirements");
+        Objects.requireNonNull(scenarios, "scenarios");
         Objects.requireNonNull(tasks, "tasks");
         Objects.requireNonNull(acceptance, "acceptance");
         Objects.requireNonNull(changes, "changes");
@@ -29,6 +31,7 @@ public record QualityReport(
         Objects.requireNonNull(metrics, "metrics");
 
         requireSameSnapshot(snapshot, requirements.snapshot(), "requirements");
+        requireSameSnapshot(snapshot, scenarios.snapshot(), "scenarios");
         requireSameSnapshot(snapshot, tasks.snapshot(), "tasks");
         requireSameSnapshot(snapshot, acceptance.snapshot(), "acceptance");
         requireSameSnapshot(snapshot, changes.snapshot(), "changes");
@@ -42,6 +45,7 @@ public record QualityReport(
 
         List<QualityFinding> expected = expectedFindings(
                 requirements,
+                scenarios,
                 tasks,
                 acceptance,
                 changes,
@@ -57,6 +61,11 @@ public record QualityReport(
                 || metrics.orphanRequirements() != requirements.orphanRequirements()
                 || Double.compare(metrics.requirementCoverageRatio(), requirements.coverageRatio()) != 0) {
             throw new IllegalArgumentException("requirement metrics must match RequirementTraceabilityCoverage");
+        }
+        if (metrics.totalRequirements() != scenarios.totalRequirements()
+                || metrics.totalScenarios() != scenarios.totalScenarios()
+                || metrics.requirementsWithScenario() != scenarios.requirementsWithScenario()) {
+            throw new IllegalArgumentException("scenario metrics must match RequirementScenarioCoverage");
         }
         if (metrics.totalTasks() != tasks.totalTasks()
                 || metrics.coveredTasks() != tasks.coveredTasks()
@@ -80,12 +89,14 @@ public record QualityReport(
 
     static List<QualityFinding> expectedFindings(
             RequirementTraceabilityCoverage requirements,
+            RequirementScenarioCoverage scenarios,
             TaskRequirementCoverage tasks,
             AcceptanceCoverageAssessment acceptance,
             ChangeCompletenessReport changes,
             DecisionReferenceQualityReport decisionsAndReferences) {
         List<QualityFinding> result = new ArrayList<>();
         result.addAll(requirements.findings());
+        result.addAll(scenarios.findings());
         result.addAll(tasks.findings());
         result.addAll(acceptance.findings());
         changes.changes().forEach(change -> result.addAll(change.findings()));

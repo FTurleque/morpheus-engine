@@ -480,6 +480,14 @@ paths:
     parameters: [{$ref: '#/components/parameters/ProjectId'}]
     get:
       operationId: getDiagnostics
+      description: >-
+        Quality report of the ACTIVE snapshot. Each coverage ratio of metrics is
+        read with its status: scenarioCoverageRatio is null unless
+        scenarioCoverageStatus is MEASURED, and the status is
+        UNDEFINED_EMPTY_POPULATION without a requirement and NO_SCENARIO_OBSERVED
+        without a scenario. A requirement that no scenario references is an INFO
+        finding of code REQUIREMENT_WITHOUT_SCENARIO. A reader must accept a finding
+        code it does not know. A scenario is never counted as an acceptance criterion.
       responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/external-references:

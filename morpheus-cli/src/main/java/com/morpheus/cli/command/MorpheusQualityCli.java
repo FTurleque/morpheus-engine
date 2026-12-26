@@ -60,7 +60,9 @@ public final class MorpheusQualityCli {
                         + coverage(metrics.requirementCoverageStatus(), metrics.requirementCoverageRatio())
                         + " tasks=" + metrics.totalTasks()
                         + " taskCoverage=" + coverage(metrics.taskCoverageStatus(), metrics.taskCoverageRatio())
-                        + " acceptance=" + metrics.acceptanceCoverageStatus());
+                        + " acceptance=" + metrics.acceptanceCoverageStatus()
+                        + " scenarioCoverage=" + metrics.scenarioCoverageRatio().map(Object::toString)
+                                .orElse(metrics.scenarioCoverageStatus().name()));
             }
             return CliExitCode.SUCCESS.code();
         }

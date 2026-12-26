@@ -30,6 +30,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What an MCP client reads of the quality of a snapshot and of the impact of a change, and that neither writes. */
@@ -76,8 +77,21 @@ class QualityAndChangeAnalysisMcpToolsTest {
                 .flatMap(page -> ((List<?>) page.get("items")).stream()).toList());
     }
 
+    /** The scripted provider publishes no scenario, as a provider that does not read them would. */
     @Test
-    void theReportIsReadFromTheSnapshotWithoutTheWorkspaceAndWritesNothing() throws IOException {
+    void withoutAnObservedScenarioTheReportGivesNoCoverageAndBlamesNoRequirement() throws IOException {
+        Map<?, ?> metrics = (Map<?, ?>) answered("get_quality_report", Map.of("projectId", projectId)).get("metrics");
+
+        assertEquals(0, metrics.get("totalScenarios"));
+        assertTrue(metrics.containsKey("scenarioCoverageRatio"), metrics.toString());
+        assertNull(metrics.get("scenarioCoverageRatio"));
+        assertEquals("NO_SCENARIO_OBSERVED", metrics.get("scenarioCoverageStatus"));
+        assertFalse(((Map<?, ?>) metrics.get("findingsByCode")).containsKey("REQUIREMENT_WITHOUT_SCENARIO"),
+                metrics.toString());
+    }
+
+    @Test
+    void theReportIsReadFromTheSnapshotWithoutTheWorkspaceAndWritesNothing()throws IOException {
         Files.delete(workspace.resolve(ScriptedWorkspaceProvider.SOURCE));
         int reads = provider.reads;
         Path before = Files.copy(database, temporaryDirectory.resolve("before.db"));

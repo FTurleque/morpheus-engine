@@ -25,8 +25,8 @@ import org.junit.jupiter.api.Test;
  * halves:</p>
  *
  * <ol>
- *   <li>no main source compares {@code totalRequirements()} or {@code totalTasks()} with zero or one, in either order,
- *   and the name of the old private predicate does not come back;</li>
+ *   <li>no main source compares {@code totalRequirements()}, {@code totalTasks()} or {@code totalScenarios()} with zero
+ *   or one, in either order, and the name of the old private predicate does not come back;</li>
  *   <li>every main source outside {@code com.morpheus.application.quality} that reads a coverage ratio of the metrics
  *   also reads its status, and none reads the {@code coverageRatio()} of the per-population records, which carry the
  *   same filler without a status.</li>
@@ -38,13 +38,14 @@ import org.junit.jupiter.api.Test;
 class CoverageRatioHasOneEmptyPopulationPredicateTest {
 
     private static final Pattern COMPARED_WITH_ZERO = Pattern.compile(
-            "\\btotal(Requirements|Tasks)\\(\\)\\s*(==|!=|<=|>=|<|>)\\s*[01][lL]?\\b"
-                    + "|\\b[01][lL]?\\s*(==|!=|<=|>=|<|>)\\s*[\\w.()]*\\btotal(Requirements|Tasks)\\(\\)");
+            "\\btotal(Requirements|Tasks|Scenarios)\\(\\)\\s*(==|!=|<=|>=|<|>)\\s*[01][lL]?\\b"
+                    + "|\\b[01][lL]?\\s*(==|!=|<=|>=|<|>)\\s*[\\w.()]*\\btotal(Requirements|Tasks|Scenarios)\\(\\)");
     /** The per-population records carry the same 1.0 filler and no status: they are read inside the quality package only. */
     private static final Pattern STATUSLESS_RATIO = Pattern.compile("\\.\\s*coverageRatio\\s*\\(\\s*\\)");
     private static final Pattern OLD_PREDICATE = Pattern.compile("\\bemptyRatioPopulation\\b");
     private static final Map<String, String> STATUS_OF = Map.of(
             "requirementCoverageRatio()", "requirementCoverageStatus()",
+            "scenarioCoverageRatio()", "scenarioCoverageStatus()",
             "taskCoverageRatio()", "taskCoverageStatus()");
     private static final String PRODUCER_PACKAGE = "package com.morpheus.application.quality;";
 
@@ -55,8 +56,9 @@ class CoverageRatioHasOneEmptyPopulationPredicateTest {
                 .filter(entry -> entry.getKey().endsWith("/QualityReportMetrics.java"))
                 .map(Map.Entry::getValue).findFirst().orElseThrow();
         assertTrue(metrics.contains("public CoverageRatioStatus requirementCoverageStatus()")
+                && metrics.contains("public CoverageRatioStatus scenarioCoverageStatus()")
                 && metrics.contains("public CoverageRatioStatus taskCoverageStatus()"),
-                "QualityReportMetrics no longer declares the two statuses: the rule would be vacuous");
+                "QualityReportMetrics no longer declares the three statuses: the rule would be vacuous");
 
         List<String> violations = violations(sources);
 
@@ -85,7 +87,11 @@ class CoverageRatioHasOneEmptyPopulationPredicateTest {
                 violations(Map.of("A.java", copy.replace("m.totalTasks() == 0", "1 <= m.totalTasks()"))));
         assertEquals(List.of("A.java:4 compares a population with zero"),
                 violations(Map.of("A.java", copy.replace("m.totalTasks() == 0", "m.totalTasks() == 0L"))));
-        assertEquals(List.of("A.java:4 reads a coverage ratio that has no status"), violations(Map.of("A.java",
+        assertEquals(List.of("A.java:4 compares a population with zero"),
+                violations(Map.of("A.java", copy.replace("m.totalTasks() == 0", "m.totalScenarios() == 0"))));
+        assertEquals(List.of("A.java reads scenarioCoverageRatio() without scenarioCoverageStatus()"),
+                violations(Map.of("A.java", bareRatio.replace("requirementCoverageRatio", "scenarioCoverageRatio"))));
+        assertEquals(List.of("A.java:4 reads a coverage ratio that has no status"),violations(Map.of("A.java",
                 bareRatio.replace("m.requirementCoverageRatio()", "r.requirements().coverageRatio()"))));
         assertEquals(List.of("A.java reads requirementCoverageRatio() without requirementCoverageStatus()"),
                 violations(Map.of("A.java", bareRatio)));

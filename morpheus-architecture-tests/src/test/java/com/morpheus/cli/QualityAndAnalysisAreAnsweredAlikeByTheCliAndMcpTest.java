@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -66,7 +67,49 @@ class QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest {
         }
     }
 
-    private Map<String, Object> report(int offset) throws IOException {
+    @Test
+    void theRequirementWithoutAScenarioIsTheSameFindingInBoth() throws IOException {
+        Path workspace = Files.createDirectories(temp.resolve("workspace"));
+        Files.createDirectories(workspace.resolve("openspec/specs/session"));
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: spec-driven\n");
+        Files.writeString(workspace.resolve("openspec/specs/session/spec.md"), """
+                # Session Specification
+
+                ## Requirements
+
+                ### Requirement: Expiration
+                The system SHALL expire a session.
+
+                #### Scenario: Expire
+                - **WHEN** the user is inactive
+                - **THEN** the session expires
+
+                ### Requirement: Revocation
+                The system SHALL revoke a session.
+                """);
+        project = cli("projects", "add", "--workspace", workspace.toString()).lines()
+                .filter(line -> line.startsWith("projectId=")).findFirst().orElseThrow()
+                .substring("projectId=".length());
+        cli("sync", "--project", project);
+
+        Map<String, Object> printed = document(cli("--json", "quality", "--project", project));
+        Map<String, Object> answered = document(mcp("get_quality_report", Map.of("projectId", project)));
+
+        assertEquals(printed.get("metrics"), answered.get("metrics"));
+        List<?> findings = withoutScenario((List<?>) printed.get("findings"));
+        assertEquals(1, findings.size(), printed.toString());
+        assertEquals("Revocation",
+                ((Map<?, ?>) ((Map<?, ?>) findings.getFirst()).get("details")).get("requirementTitle"));
+        assertEquals(findings, withoutScenario((List<?>) ((Map<?, ?>) answered.get("findings")).get("items")));
+    }
+
+    private static List<?> withoutScenario(List<?> findings) {
+        return findings.stream()
+                .filter(finding -> "REQUIREMENT_WITHOUT_SCENARIO".equals(((Map<?, ?>) finding).get("code")))
+                .toList();
+    }
+
+    private Map<String, Object> report(int offset)throws IOException {
         return document(mcp("get_quality_report", Map.of("projectId", project, "offset", offset, "limit", 2)));
     }
 

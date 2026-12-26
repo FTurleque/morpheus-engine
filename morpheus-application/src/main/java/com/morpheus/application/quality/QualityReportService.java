@@ -29,6 +29,7 @@ public final class QualityReportService {
     private final AcceptanceQualityService acceptanceQuality;
     private final ChangeCompletenessService changeCompleteness;
     private final DecisionReferenceQualityService decisionReferenceQuality;
+    private final ScenarioQualityService scenarioQuality = new ScenarioQualityService();
 
     public QualityReportService(
             SpecificationKnowledgeStore snapshotStore,
@@ -91,6 +92,7 @@ public final class QualityReportService {
         Set<DomainIdentity> currentRequirements = readings.currentRequirementIdentities();
         RequirementTraceabilityCoverage requirements =
                 requirementQuality.assess(snapshot, readings.currentRequirements());
+        RequirementScenarioCoverage scenarios = scenarioQuality.assess(readings);
         TaskRequirementCoverage tasks = taskQuality.assess(snapshot, content, currentRequirements);
         AcceptanceCoverageAssessment acceptance = acceptanceQuality.assess(snapshot, content);
         ChangeCompletenessReport changes = changeCompleteness.assess(snapshot, content, currentRequirements);
@@ -98,6 +100,7 @@ public final class QualityReportService {
 
         List<QualityFinding> findings = QualityReport.expectedFindings(
                 requirements,
+                scenarios,
                 tasks,
                 acceptance,
                 changes,
@@ -109,6 +112,8 @@ public final class QualityReportService {
                 requirements.linkedRequirements(),
                 requirements.orphanRequirements(),
                 requirements.coverageRatio(),
+                scenarios.totalScenarios(),
+                scenarios.requirementsWithScenario(),
                 tasks.totalTasks(),
                 tasks.coveredTasks(),
                 tasks.uncoveredTasks(),
@@ -124,6 +129,7 @@ public final class QualityReportService {
         return new QualityReport(
                 snapshot,
                 requirements,
+                scenarios,
                 tasks,
                 acceptance,
                 changes,

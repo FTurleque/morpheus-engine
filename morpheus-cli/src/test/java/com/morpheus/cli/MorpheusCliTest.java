@@ -444,8 +444,11 @@ class MorpheusCliTest {
         assertEquals(0, text.exitCode(), text.stderr());
         assertTrue(text.stdout().contains(" requirementCoverage=UNDEFINED_EMPTY_POPULATION "), text.stdout());
         assertTrue(text.stdout().contains(" taskCoverage=UNDEFINED_EMPTY_POPULATION "), text.stdout());
+        assertTrue(text.stdout().contains(" scenarioCoverage=UNDEFINED_EMPTY_POPULATION"), text.stdout());
         assertFalse(text.stdout().contains("Coverage=1.0"), text.stdout());
         assertEquals(0, json.exitCode(), json.stderr());
+        assertTrue(json.stdout().contains(
+                "\"scenarioCoverageRatio\":null,\"scenarioCoverageStatus\":\"UNDEFINED_EMPTY_POPULATION\""), json.stdout());
         assertTrue(json.stdout().contains("\"requirementCoverageStatus\":\"UNDEFINED_EMPTY_POPULATION\""), json.stdout());
         assertTrue(json.stdout().contains("\"taskCoverageStatus\":\"UNDEFINED_EMPTY_POPULATION\""), json.stdout());
         assertTrue(json.stdout().contains("\"requirementCoverageRatio\":1.0"),
@@ -453,11 +456,11 @@ class MorpheusCliTest {
     }
 
     /**
-     * For a project that has requirements, the quality JSON keeps every field it had, with the same type; the two
-     * statuses are the only addition.
+     * For a project that has requirements, the quality JSON keeps every field it had, with the same type; the
+     * statuses and the scenario coverage are the only additions.
      */
     @Test
-    void aProjectWithRequirementsKeepsItsQualityFieldsAndGainsOnlyTheStatuses() {
+    void aProjectWithRequirementsKeepsItsQualityFieldsAndGainsOnlyTheStatusesAndTheScenarioCoverage() {
         Path data = tempDir.resolve("measured-quality-data");
         String projectId = value(invokeWithData(
                 data, "projects", "add", "--workspace", RepositoryRoot.fixture("openspec-basic").toString()).stdout(), "projectId");
@@ -478,14 +481,88 @@ class MorpheusCliTest {
         }
         assertEquals(new java.util.TreeSet<>(List.of("acceptanceCoverageStatus", "coveredTasks", "findingsBy",
                         "lifecycleAggregationStatus", "linkedRequirements", "orphanRequirements", "requirementCoverageRatio",
-                        "requirementCoverageStatus", "taskCoverageRatio", "taskCoverageStatus", "totalChanges",
-                        "totalDesignDecisions", "totalExternalReferences", "totalFindings", "totalRequirements", "totalTasks",
-                        "uncoveredTasks")), keys);
+                        "requirementCoverageStatus", "requirementsWithScenario", "scenarioCoverageRatio",
+                        "scenarioCoverageStatus", "taskCoverageRatio", "taskCoverageStatus", "totalChanges",
+                        "totalDesignDecisions", "totalExternalReferences", "totalFindings", "totalRequirements",
+                        "totalScenarios", "totalTasks", "uncoveredTasks")), keys);
         assertTrue(json.stdout().matches("(?s).*\"requirementCoverageRatio\":[0-9.]+,.*"), json.stdout());
         assertTrue(json.stdout().contains("\"requirementCoverageStatus\":\"MEASURED\""), json.stdout());
         assertTrue(json.stdout().matches("(?s).*\"taskCoverageRatio\":[0-9.]+,\"taskCoverageStatus\":\"MEASURED\".*"),
                 json.stdout());
         assertTrue(text.stdout().matches("(?s).* requirementCoverage=[0-9.]+ .*"), text.stdout());
+    }
+
+    @Test
+    void theOneRequirementOfThreeWithoutAScenarioIsNamedAndTheShareOfTheOthersIsPrinted() throws Exception {
+        String specification = """
+                # Session Specification
+
+                ## Requirements
+
+                ### Requirement: Expiration
+                The system SHALL expire a session.
+
+                #### Scenario: Expire
+                - **WHEN** the user is inactive
+                - **THEN** the session expires
+
+                ### Requirement: Revocation
+                The system SHALL revoke a session.
+
+                ### Requirement: Refresh
+                The system SHALL refresh a session.
+
+                #### Scenario: Refresh
+                - **WHEN** the user acts
+                - **THEN** the timer restarts
+                """;
+        Path data = tempDir.resolve("scenario-data");
+        String projectId = synchronizedSpecification("scenario-workspace", data, specification);
+
+        Invocation text = invokeWithData(data, "quality", "--project", projectId);
+        Invocation json = invokeWithData(data, "--json", "quality", "--project", projectId);
+
+        assertEquals(0, text.exitCode(), text.stderr());
+        assertTrue(text.stdout().contains(" scenarioCoverage=0.666"), text.stdout());
+        assertEquals(0, json.exitCode(), json.stderr());
+        assertTrue(json.stdout().contains("\"totalScenarios\":2,\"requirementsWithScenario\":2,"), json.stdout());
+        assertTrue(json.stdout().contains("\"REQUIREMENT_WITHOUT_SCENARIO\":1"), json.stdout());
+        assertTrue(json.stdout().contains("\"requirementTitle\":\"Revocation\""), json.stdout());
+        assertFalse(json.stdout().contains("\"requirementTitle\":\"Refresh\""), json.stdout());
+    }
+
+    @Test
+    void aProjectWhoseSourceHasNoScenarioPrintsAStatusAndNoShare() throws Exception {
+        Path data = tempDir.resolve("no-scenario-data");
+        String projectId = synchronizedSpecification("no-scenario-workspace", data, """
+                # Session Specification
+
+                ## Requirements
+
+                ### Requirement: Expiration
+                The system SHALL expire a session.
+                """);
+
+        Invocation text = invokeWithData(data, "quality", "--project", projectId);
+        Invocation json = invokeWithData(data, "--json", "quality", "--project", projectId);
+
+        assertTrue(text.stdout().contains(" scenarioCoverage=NO_SCENARIO_OBSERVED"), text.stdout());
+        assertTrue(json.stdout().contains(
+                "\"scenarioCoverageRatio\":null,\"scenarioCoverageStatus\":\"NO_SCENARIO_OBSERVED\""), json.stdout());
+        assertFalse(json.stdout().contains("REQUIREMENT_WITHOUT_SCENARIO"), json.stdout());
+    }
+
+    private String synchronizedSpecification(String workspaceName, Path data, String specification) throws Exception {
+        Path workspace = tempDir.resolve(workspaceName);
+        Files.createDirectories(workspace.resolve("openspec/specs/session"));
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: spec-driven\n");
+        Files.writeString(workspace.resolve("openspec/specs/session/spec.md"), specification);
+        Invocation add = invokeWithData(data, "projects", "add", "--workspace", workspace.toString());
+        assertEquals(0, add.exitCode(), add.stderr());
+        String projectId = value(add.stdout(), "projectId");
+        Invocation sync = invokeWithData(data, "sync", "--project", projectId);
+        assertEquals(0, sync.exitCode(), sync.stderr());
+        return projectId;
     }
 
     /**

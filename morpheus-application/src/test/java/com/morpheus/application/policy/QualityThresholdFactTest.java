@@ -87,6 +87,31 @@ class QualityThresholdFactTest {
         assertEquals(OptionalDouble.of(0), fact.observedValue());
     }
 
+    /**
+     * FINDINGS counts every finding whatever its severity, so a requirement without a scenario counts there. The
+     * metrics that name a population are not moved by it, and nothing is counted while no scenario is observed.
+     */
+    @Test
+    void aRequirementWithoutAScenarioCountsAmongTheFindingsAndInNoOtherMetric() {
+        var specification = world.specification("auth");
+        var covered = world.requirement(specification.id(), "R1", "shall login").entityVersion().content();
+        world.requirement(specification.id(), "R2", "shall logout");
+        double findingsBefore = observed(PolicyRule.QualityMetric.FINDINGS);
+        double orphansBefore = observed(PolicyRule.QualityMetric.ORPHAN_REQUIREMENTS);
+        double coverageBefore = observed(PolicyRule.QualityMetric.REQUIREMENT_COVERAGE_PERCENT);
+
+        world.scenario(Optional.of(covered.id()));
+
+        assertEquals(2, findingsBefore, "without an observed scenario only the two orphans are findings");
+        assertEquals(findingsBefore + 1, observed(PolicyRule.QualityMetric.FINDINGS));
+        assertEquals(orphansBefore, observed(PolicyRule.QualityMetric.ORPHAN_REQUIREMENTS));
+        assertEquals(coverageBefore, observed(PolicyRule.QualityMetric.REQUIREMENT_COVERAGE_PERCENT));
+    }
+
+    private double observed(PolicyRule.QualityMetric metric) {
+        return resolve(metric, PolicyRule.Comparison.GTE, 0).observedValue().orElseThrow();
+    }
+
     @Test
     void aProjectWithoutAnActiveSnapshotIsUnknownAndAPortfolioDoesNotApply() {
         PolicyRule rule = rule(PolicyRule.QualityMetric.CHANGES, PolicyRule.Comparison.EQ, 0);

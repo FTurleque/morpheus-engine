@@ -143,7 +143,48 @@ class MorpheusApiProjectSyncIntegrationTest {
     }
 
     @Test
-    void aSyncRefusedForInvalidContentIsTheDeclaredConflictThatNamesTheFileRelativeToTheWorkspace() throws IOException {
+    void theDiagnosticsNameTheRequirementWithoutAScenarioAndTheShareThatHasOne() throws IOException {
+        Path workspace = Files.createDirectories(tempDirectory.resolve("bare-requirement"));
+        Files.createDirectories(workspace.resolve("openspec/specs/session"));
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: spec-driven\n", StandardCharsets.UTF_8);
+        Files.writeString(workspace.resolve("openspec/specs/session/spec.md"), """
+                # Session Specification
+
+                ## Requirements
+
+                ### Requirement: Expiration
+                The system SHALL expire a session.
+
+                #### Scenario: Expire
+                - **WHEN** the user is inactive
+                - **THEN** the session expires
+
+                ### Requirement: Revocation
+                The system SHALL revoke a session.
+                """, StandardCharsets.UTF_8);
+
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(
+                tempDirectory.resolve("bare-requirement.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
+            ApiTestSupport.Response created = http.postJson(
+                    server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
+            assertEquals(201, created.status(), created.body());
+            String projectId = http.field(created.body(), "projectId");
+            ApiTestSupport.Response synced = http.post(server, "/projects/" + projectId + "/sync");
+            assertEquals(200, synced.status(), synced.body());
+
+            ApiTestSupport.Response diagnostics = http.get(server, "/projects/" + projectId + "/diagnostics");
+
+            assertEquals(200, diagnostics.status(), diagnostics.body());
+            assertTrue(diagnostics.body().contains("\"totalScenarios\":1,\"requirementsWithScenario\":1,"
+                    + "\"scenarioCoverageRatio\":0.5,\"scenarioCoverageStatus\":\"MEASURED\""), diagnostics.body());
+            assertTrue(diagnostics.body().contains("\"REQUIREMENT_WITHOUT_SCENARIO\":1"), diagnostics.body());
+            assertTrue(diagnostics.body().contains("\"requirementTitle\":\"Revocation\""), diagnostics.body());
+            assertFalse(diagnostics.body().contains("\"requirementTitle\":\"Expiration\""), diagnostics.body());
+        }
+    }
+
+    @Test
+    void aSyncRefusedForInvalidContentIsTheDeclaredConflictThatNamesTheFileRelativeToTheWorkspace()throws IOException {
         Path database = tempDirectory.resolve("invalid-content.db");
         Path workspace = Files.createDirectories(tempDirectory.resolve("untitled-openspec"));
         Files.createDirectories(workspace.resolve("openspec/specs/broken"));
