@@ -2,7 +2,7 @@
 
 MORPHEUS est un **Specification & Intent Intelligence Engine** local-first. Il normalise, versionne, compose et expose les faits de spécification et d’intention via CLI, MCP STDIO et API HTTP.
 
-Version stable publiée : **MORPHEUS 1.2.4**. Ces pages décrivent **1.2.5**, en préparation : ses fichiers seront ceux de sa publication, et ceux de la release publiée portent `1.2.4`.
+Version stable publiée : **MORPHEUS 1.2.5** (26 décembre 2026).
 Avant de mettre à jour, lire le guide de la version installée vers la suivante : [UPGRADE_1_2_4.md](UPGRADE_1_2_4.md) depuis 1.2.1, [UPGRADE_1_2_5.md](UPGRADE_1_2_5.md) depuis 1.2.4. Chacune fait avancer le schéma de la base.
 
 ## Capacités principales
@@ -125,7 +125,7 @@ MORPHEUS préfère `UNAVAILABLE` ou `UNKNOWN` à un fait inventé.
 - [Team / Remote Server](TEAM_REMOTE_SERVER.md)
 - [Assisted Reasoning](ASSISTED_REASONING.md)
 - [Plugins provider](PROVIDER_PLUGINS.md)
-- [Upgrade 1.2.5](UPGRADE_1_2_5.md) — version en préparation, fait avancer le schéma SQLite (V029) : sauvegarde obligatoire avant d'installer
+- [Upgrade 1.2.5](UPGRADE_1_2_5.md) — fait avancer le schéma SQLite (V029) : sauvegarde obligatoire avant d'installer
 - [Upgrade 1.2.4](UPGRADE_1_2_4.md) — fait avancer le schéma SQLite (V028) : sauvegarde obligatoire avant d'installer
 - [Upgrade 1.2.1](UPGRADE_1_2_1.md) — fait avancer le schéma SQLite : sauvegarde obligatoire avant d'installer
 - [Upgrade 1.2](UPGRADE_1_2.md)

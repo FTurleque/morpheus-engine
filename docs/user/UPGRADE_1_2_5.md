@@ -1,9 +1,9 @@
 # Mise à niveau vers MORPHEUS 1.2.5
 
-Statut : **ACTIVE — MORPHEUS 1.2.5 EN PRÉPARATION**
+Statut : **ACTIVE — MORPHEUS 1.2.5 PUBLIÉ**
 
-Ce guide couvre la mise à niveau depuis MORPHEUS 1.2.4 vers MORPHEUS 1.2.5, qui n'est pas encore publiée. Il décrit ce que
-la version en préparation fait de la base ; la date et les fichiers à télécharger seront ceux de sa publication.
+Ce guide couvre la mise à niveau depuis MORPHEUS 1.2.4 vers MORPHEUS 1.2.5, publiée le
+26 décembre 2026.
 
 **À lire avant d'installer.** Cette version fait avancer le schéma SQLite. La première ouverture de la base par 1.2.5 la
 migre, et un programme plus ancien refuse ensuite de l'ouvrir. Le seul retour supporté passe par une sauvegarde prise

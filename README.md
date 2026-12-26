@@ -69,14 +69,14 @@ Les distributions embarquent leur runtime Java : aucun JDK n’est à installer.
 Windows :
 
 ```powershell
-MORPHEUS-1.2.4-windows-x64-setup.exe
+MORPHEUS-1.2.5-windows-x64-setup.exe
 morpheus --version
 ```
 
 Linux :
 
 ```bash
-tar -xzf morpheus-1.2.4-linux-x64.tar.gz
+tar -xzf morpheus-1.2.5-linux-x64.tar.gz
 ./morpheus/bin/morpheus --version
 ```
 
@@ -150,7 +150,7 @@ Point d’entrée : [`docs/README.md`](docs/README.md).
 
 ## État du projet
 
-Version stable publiée : **1.2.4** (25 décembre 2026). Elle fait avancer le schéma SQLite : avant une mise à niveau depuis 1.2.1, lire [`docs/user/UPGRADE_1_2_4.md`](docs/user/UPGRADE_1_2_4.md). Le code de `main` porte **1.2.5**, en préparation et non publiée ([guide de mise à niveau](docs/user/UPGRADE_1_2_5.md)).
+Version stable publiée : **1.2.5** (26 décembre 2026). Elle fait avancer le schéma SQLite : avant une mise à niveau depuis 1.2.4, lire [`docs/user/UPGRADE_1_2_5.md`](docs/user/UPGRADE_1_2_5.md).
 
 L’état détaillé — release, baseline technique, modules, gates de qualité et chaîne d’approvisionnement — est dans [`CONTRIBUTING.md`](CONTRIBUTING.md) ; la politique de sécurité dans [`SECURITY.md`](SECURITY.md).
 
