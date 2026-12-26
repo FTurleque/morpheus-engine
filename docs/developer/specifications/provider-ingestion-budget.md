@@ -1,7 +1,7 @@
 # Budget d'ingestion d'un provider (`provider-ingestion-budget`)
 
 Spec de référence : [`openspec/specs/provider-ingestion-budget/spec.md`](../../../openspec/specs/provider-ingestion-budget/spec.md)
-et changement actif `read-archived-openspec-changes-as-history`, qui modifie R2.
+· R2 modifiée par le changement archivé `2026-12-26-read-archived-openspec-changes-as-history`.
 · Relevé du 2026-11-16 sur `968431af` ; borne d'évidence requalifiée le 2026-12-26.
 · Vues relevées le 2026-12-24 sur `9edf499a`.
 
@@ -294,8 +294,8 @@ sans valeur mesurée. Le provider synthétique suit le même chemin ; un total d
 - Les autres bornes de `DEFAULT` (fichiers, agrégat, lignes, blocs, entités) n'ont pas été qualifiées sur ces corpus ;
   elles y tiennent. `[QUESTION]` Celle des lignes, 100 000, est au-delà de la moitié pour deux corpus sur trois : au rapport
   mesuré entre lignes lues et évidence, un projet l'atteint avant la borne d'évidence.
-- `minos-code-intelligence` et `nexus-context-engine` déclarent un schéma `detailed-uml` sans `derives: spec-driven` : la
-  sonde du provider les refuse (`NO_PROVIDER_FOUND`, ADR-0169) avant toute borne.
+- Un espace dont le schéma de projet ne déclare pas `derives: spec-driven` est refusé par la sonde du provider
+  (`NO_PROVIDER_FOUND`, ADR-0169) avant toute borne : l'outil de mesure, lui, le lit.
 
 ## Traçabilité
 

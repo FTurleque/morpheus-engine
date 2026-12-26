@@ -158,9 +158,9 @@ historical validation evidence is never rewritten
 current documentation must match repository facts
 ```
 
-## NEXT — lot « premier contact » (proposé, non numéroté)
+## NEXT — lot « premier contact » (réalisé, non numéroté)
 
-Proposition du 25 décembre 2026, à valider par le mainteneur. Ni numéro de milestone ni release cible ne sont déclarés :
+Lot validé par le mainteneur le 25 décembre 2026. Ni numéro de milestone ni release cible ne sont déclarés :
 les deux restent à décider, et un milestone appellerait son quadruplet (suite d'architecture, validateurs, plan, preuve).
 
 Question de sortie :
@@ -174,9 +174,7 @@ instruction et la plupart des paramètres d'outils n'ont pas de description ; la
 scénarios et ne replie pas les accents ; `--help` après une commande est une erreur d'usage et chaque commande exige
 `--project` ; les changements archivés ne sont pas lus ; deux tags n'ont produit aucune release.
 
-Quatorze changements OpenSpec portent ce lot. Les changements 1 à 8 et 10 à 14 sont archivés sous
-`openspec/changes/archive/` ; le changement 9 est actif sous `openspec/changes/`, et son avancement se lit dans son
-`tasks.md`.
+Quatorze changements OpenSpec portent ce lot. Tous sont archivés sous `openspec/changes/archive/`.
 
 ### Un assistant autonome
 
@@ -195,7 +193,7 @@ Quatorze changements OpenSpec portent ce lot. Les changements 1 à 8 et 10 à 14
 | 6 | `find-requirements-through-scenarios-and-without-accents` | scénarios dans le corpus de recherche, repli des accents | — |
 | 7 | `order-requirement-search-results-by-relevance` | résultats d'une recherche par rang lisible | 6 pour le troisième rang |
 | 8 | `report-requirements-without-a-scenario` | constat et mesure de couverture par les scénarios dans le rapport qualité | — |
-| 9 | `read-archived-openspec-changes-as-history` | changements archivés publiés comme historiques, lus sur demande | cadrage du modèle temporel, ADR et migration SQLite |
+| 9 | `read-archived-openspec-changes-as-history` | changements archivés publiés comme historiques, lus sur demande | migration SQLite V029, portée par 1.2.5 |
 
 ### Premiers gestes en ligne de commande
 

@@ -1,6 +1,7 @@
 # Lecture des changements historiques (`historical-change-reading`)
 
-Spec de référence : changement actif `read-archived-openspec-changes-as-history`
+Spec de référence : [`openspec/specs/historical-change-reading/spec.md`](../../../openspec/specs/historical-change-reading/spec.md)
+· Changement archivé `2026-12-26-read-archived-openspec-changes-as-history`
 · Relevé du 2026-12-26.
 
 ## Objet et périmètre

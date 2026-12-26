@@ -1,6 +1,7 @@
 # Constats comptés par une règle de politique (`policy-findings-metric`)
 
-Spec de référence : changement actif `count-only-warnings-and-errors-in-the-findings-policy-metric`
+Spec de référence : [`openspec/specs/policy-findings-metric/spec.md`](../../../openspec/specs/policy-findings-metric/spec.md)
+· Changement archivé `2026-12-26-count-only-warnings-and-errors-in-the-findings-policy-metric`
 · Relevé du 2026-12-26.
 
 ## Objet et périmètre
