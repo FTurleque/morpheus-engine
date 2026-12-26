@@ -1,8 +1,12 @@
 package com.morpheus.application.quality;
 
+import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.SnapshotBusinessContent;
+import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
+import com.morpheus.application.store.TraceabilityStore;
+import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.diagnostic.DiagnosticSeverity;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -39,6 +43,23 @@ public final class QualityReportService {
         this.acceptanceQuality = Objects.requireNonNull(acceptanceQuality, "acceptanceQuality");
         this.changeCompleteness = Objects.requireNonNull(changeCompleteness, "changeCompleteness");
         this.decisionReferenceQuality = Objects.requireNonNull(decisionReferenceQuality, "decisionReferenceQuality");
+    }
+
+    /** The report over one set of stores: every analysis it aggregates reads the same ones. */
+    public static QualityReportService fromStores(
+            SpecificationKnowledgeStore snapshots,
+            VersionedRequirementStore requirements,
+            SnapshotBusinessContentStore content,
+            TraceabilityStore traceability,
+            ExternalReferenceStore externalReferences) {
+        return new QualityReportService(
+                snapshots,
+                new RequirementQualityService(snapshots, requirements, traceability),
+                new TaskQualityService(snapshots, content, requirements, traceability),
+                new AcceptanceQualityService(snapshots, content),
+                new ChangeCompletenessService(snapshots, content, requirements, traceability),
+                new DecisionReferenceQualityService(
+                        snapshots, content, requirements, traceability, externalReferences));
     }
 
     public Optional<QualityReport> assessActive(ProjectSpecificationId projectId) {

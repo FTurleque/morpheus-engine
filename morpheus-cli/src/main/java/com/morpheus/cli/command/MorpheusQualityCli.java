@@ -1,14 +1,9 @@
 package com.morpheus.cli.command;
 
 import com.morpheus.application.operability.OperationalRecorder;
-import com.morpheus.application.quality.AcceptanceQualityService;
-import com.morpheus.application.quality.ChangeCompletenessService;
 import com.morpheus.application.quality.CoverageRatioStatus;
-import com.morpheus.application.quality.DecisionReferenceQualityService;
 import com.morpheus.application.quality.QualityReport;
 import com.morpheus.application.quality.QualityReportService;
-import com.morpheus.application.quality.RequirementQualityService;
-import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.quality.compact.CompactQualityReportService;
 import com.morpheus.domain.project.ProjectSpecificationId;
 
@@ -49,15 +44,10 @@ public final class MorpheusQualityCli {
         CliProjectSelection project = run.project(options);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
             ProjectSpecificationId projectId = project.in(runtime);
-            QualityReportService service = new QualityReportService(
-                    runtime.snapshots(),
-                    new RequirementQualityService(runtime.snapshots(), runtime.requirements(), runtime.traceability()),
-                    new TaskQualityService(runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability()),
-                    new AcceptanceQualityService(runtime.snapshots(), runtime.content()),
-                    new ChangeCompletenessService(runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability()),
-                    new DecisionReferenceQualityService(
-                            runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability(), runtime.externalReferences()));
-            QualityReport report = service.assessActive(projectId)
+            QualityReport report = QualityReportService.fromStores(
+                    runtime.snapshots(), runtime.requirements(), runtime.content(), runtime.traceability(),
+                    runtime.externalReferences())
+                    .assessActive(projectId)
                     .orElseThrow(() -> CliFailure.notFound("project has no ACTIVE snapshot: " + projectId));
             if (run.json()) {
                 run.printLine(new CompactQualityReportService().toJson(report));

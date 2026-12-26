@@ -2,12 +2,7 @@ package com.morpheus.application.policy;
 
 import com.morpheus.application.composition.CompositionQueryService;
 import com.morpheus.application.orchestration.ChangeTransitionEvaluationService;
-import com.morpheus.application.quality.AcceptanceQualityService;
-import com.morpheus.application.quality.ChangeCompletenessService;
-import com.morpheus.application.quality.DecisionReferenceQualityService;
 import com.morpheus.application.quality.QualityReportService;
-import com.morpheus.application.quality.RequirementQualityService;
-import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.query.ConstraintEvaluationQueryService;
 import com.morpheus.application.query.dsl.QueryExecutionService;
 import com.morpheus.application.composition.CompositionStateStore;
@@ -55,14 +50,8 @@ public record PolicyRuntimeServices(PolicyPackService registry, PolicyEvaluation
         ConstraintEvaluationQueryService constraints = new ConstraintEvaluationQueryService(snapshots, content);
         ChangeTransitionEvaluationService lifecycle = new ChangeTransitionEvaluationService(
                 snapshots, content, requirements, traceability);
-        QualityReportService quality = new QualityReportService(
-                snapshots,
-                new RequirementQualityService(snapshots, requirements, traceability),
-                new TaskQualityService(snapshots, content, requirements, traceability),
-                new AcceptanceQualityService(snapshots, content),
-                new ChangeCompletenessService(snapshots, content, requirements, traceability),
-                new DecisionReferenceQualityService(
-                        snapshots, content, requirements, traceability, externalReferences));
+        QualityReportService quality = QualityReportService.fromStores(
+                snapshots, requirements, content, traceability, externalReferences);
         return new PolicyRuntimeServices(
                 new PolicyPackService(policies),
                 new PolicyEvaluationService(
