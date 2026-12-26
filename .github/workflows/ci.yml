@@ -82,6 +82,29 @@ jobs:
               ;;
           esac
 
+      # A pull request that changes documentation only does not need the installers built and installed: nothing the M28
+      # gate adds to `mvnw clean verify` reads those pages. The classifier compares the changed files with
+      # config/documentation-only-paths.txt as the base commit declares it, and every doubt gives the complete lane:
+      # another event, an unreadable list or comparison, one file outside the list. Were the script itself not to run,
+      # the output would stay empty and the M28 step, conditioned on "not documentation-only", would run too.
+      # The job keeps its name and its verdict in both lanes: branch protection requires them, and a path filter on
+      # the trigger would leave the required check pending. DocumentationOnlyLaneContractTest holds the two steps.
+      - name: Choose the lane of this run on Windows
+        id: lane
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python -B scripts/classify-pull-request-lane.py "--event=$EVENT_NAME" "--base=$BASE_SHA" ||
+            echo "Complete lane: the classifier did not run"
+
+      - name: Run the reactor on Windows for a documentation-only pull request
+        if: runner.os == 'Windows' && steps.lane.outputs.lane == 'documentation-only'
+        shell: powershell
+        run: .\mvnw.cmd -B -ntp clean verify
+
       # scripts\validate-m28.ps1 chains M28 -> R2 -> M27 only (this lane costs roughly 17 minutes of
       # runner time, spread 12-29 across the 53 successful runs sampled on 10/09/2026 -- quote the spread,
       # not a point value, because ordinary variance here is wider than the figure itself. An earlier
@@ -93,9 +116,9 @@ jobs:
       # historical chain that would be disproportionate for a PR. It replaces the old M21-only gate: M28's
       # own chain already runs M27's full reactor verify, so a separate M21-only step would just repeat that
       # build. A wiring regression in MORPHEUS.iss's wizard/detection/transactional-upgrade/uninstall path
-      # is caught here, on every PR, not only at release time.
+      # is caught here, on every PR that can cause one and on every push to main, not only at release time.
       - name: Run full M28 gate on Windows (Setup.exe wizard, transactional upgrade, MCP smoke)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.lane.outputs.lane != 'documentation-only'
         shell: powershell
         run: .\scripts\validate-m28.ps1 -Version 1.2.4
 
