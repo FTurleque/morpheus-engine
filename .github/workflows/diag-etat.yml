@@ -1,0 +1,38 @@
+name: diag etat distant (temporaire)
+on:
+  push:
+    branches: [diag/etat-serveur-distant]
+permissions:
+  contents: read
+jobs:
+  mesure:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        essai: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - shell: bash
+        run: |
+          ./mvnw -B -ntp -q install -DskipTests -pl morpheus-api -am
+          mkdir -p diag
+          "$JAVA_HOME/bin/jfr" configure --input profile --output diag/etat.jfc jdk.VirtualThreadPinned#threshold=1ms jdk.FileRead#threshold=5ms jdk.FileWrite#threshold=5ms jdk.JavaMonitorEnter#threshold=5ms jdk.ThreadPark#threshold=20ms jdk.SocketRead#threshold=20ms jdk.ClassLoad#enabled=true jdk.ClassLoad#threshold=2ms
+          root="$(pwd -W)"
+          for i in 1 2 3; do
+            JAVA_TOOL_OPTIONS="-XX:StartFlightRecording=settings=$root/diag/etat.jfc,filename=$root/diag/etat-$i-%p.jfr,dumponexit=true" ./mvnw -B -ntp surefire:test@default-test -pl morpheus-api > diag/log-$i.txt 2>&1 || true
+            grep -E "remote-scheduler|DBG. probe" diag/log-$i.txt || true
+          done
+          find diag -name '*.jfr' -size -3000k -delete
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diag-${{ matrix.essai }}
+          path: diag
+          retention-days: 2

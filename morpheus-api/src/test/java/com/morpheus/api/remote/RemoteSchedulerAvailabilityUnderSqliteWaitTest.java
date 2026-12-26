@@ -102,6 +102,7 @@ class RemoteSchedulerAvailabilityUnderSqliteWaitTest {
                         // A probe that cannot even connect is the failure being measured, not a reason to stop measuring.
                         refused.add(unanswered.getClass().getSimpleName());
                     }
+                    System.out.println("[DBG] probe " + probe + " started " + started / 1000 + " ended " + System.nanoTime() / 1000);
                     statusMillis.add(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
                 }
 

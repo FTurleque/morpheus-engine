@@ -73,7 +73,9 @@ final class MorpheusRemoteIdentitySnapshotCache {
     private List<MorpheusRemoteIdentityFile.Identity> reload(long now) {
         for (int attempt = 0; attempt < 3; attempt++) {
             FileStamp before = readStamp(authFile);
+            long dbg = System.nanoTime();
             List<MorpheusRemoteIdentityFile.Identity> identities = List.copyOf(loader.load(authFile));
+            System.out.println("[DBG] reload " + (System.nanoTime() - dbg) / 1000 + " us, since last load " + (snapshot.get() == null ? -1 : (now - snapshot.get().loadedAtNanos()) / 1000000) + " ms, at " + dbg / 1000);
             FileStamp after = readStamp(authFile);
             if (before.equals(after)) {
                 snapshot.set(new Snapshot(after, now, identities));

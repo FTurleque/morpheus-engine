@@ -258,6 +258,7 @@ public final class MorpheusRemoteHttpServer implements AutoCloseable {
     }
 
     private void serve(HttpExchange exchange) throws IOException {
+        long t0 = System.nanoTime(); long t1 = 0, t2 = 0, t3 = 0;
         String requestId = UUID.randomUUID().toString();
         responses.applySecurityHeaders(exchange.getResponseHeaders(), requestId);
         runtime.recordRequest();
@@ -282,6 +283,7 @@ public final class MorpheusRemoteHttpServer implements AutoCloseable {
                 authenticationConcurrency.release();
             }
 
+            t1 = System.nanoTime();
             MorpheusRemoteRoutePolicy.Authorization route =
                     authorize(exchange.getRequestMethod(), exchange.getRequestURI().getRawPath());
             attributed = new RemoteAccessJournal.Request(
@@ -307,7 +309,9 @@ public final class MorpheusRemoteHttpServer implements AutoCloseable {
 
             if (route.names("server/status")) {
                 requireMethod(exchange, "GET");
+                t2 = System.nanoTime();
                 serveStatus(exchange);
+                t3 = System.nanoTime();
                 return;
             }
 
@@ -353,9 +357,12 @@ public final class MorpheusRemoteHttpServer implements AutoCloseable {
             // request went to a connection being closed.
             int status = exchange.getResponseCode();
             exchange.close();
+            long t4 = System.nanoTime();
             if (attributed != null) {
                 accessJournal.completed(attributed, status);
             }
+            long t5 = System.nanoTime();
+            System.out.println("[DBG] served " + exchange.getRequestMethod() + " " + exchange.getRequestURI() + " in " + t0 / 1000 + " auth " + (t1 - t0) / 1000 + " route " + (t2 - t1) / 1000 + " send " + (t3 - t2) / 1000 + " close " + (t4 - t3) / 1000 + " journal " + (t5 - t4) / 1000 + " " + Thread.currentThread());
         }
     }
 
