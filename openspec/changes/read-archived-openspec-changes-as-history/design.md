@@ -12,6 +12,14 @@
   `snapshot_changes` n'a pas de colonne équivalente.
 - [EXISTANT VÉRIFIÉ] Sur ce dépôt, 150 des 169 répertoires d'archive portent proposition, conception, specs et tâches.
 
+### Relevé de cadrage
+
+- [EXISTANT VÉRIFIÉ] Aucune exigence de `openspec-provider-reading` ni de `provider-ingestion-budget` ne dit que l'archive
+  n'est pas lue : aucun MODIFIED n'est nécessaire à ce titre.
+- [CONTRADICTION] `provider-ingestion-budget` › « The default evidence budget is qualified on measured corpora » veut que ce
+  dépôt soit lu avec la marge déclarée, la moitié de la borne d'évidence. Archive comprise, il en occupe 54 % : voir
+  « Point à trancher ».
+
 ## Exigences couvertes
 
 | Capacité | Exigence (titre exact) | Rubriques de conception qui y répondent |
@@ -79,6 +87,10 @@ Le reçu de synchronisation compte les sources de l'archive dans `sources`.
 
 L'archive multiplie les fichiers lus. Stratégie : mesurer la synchronisation de ce dépôt avant et après (13 s et
 973 sources le 25/12/2026), et confronter le nombre de fichiers au budget d'ingestion. Aucun seuil n'est proposé.
+
+Mesure du 2026-12-26 avant le changement, sous Windows, jar construit sur `ad52f10d2`, base jetable : 1 052 sources,
+493 exigences, 1 977 liens, 7 changements listés ; première synchronisation 20,8 s à froid, puis 7,4 s et 6,7 s avec
+`--force` ; `quality` 1,2 s ; base de 16 568 320 octets. La mesure après le changement est dans la page durable.
 
 ## Compatibilité, migration et retour arrière
 
@@ -257,8 +269,52 @@ Les deux colonnes sont ajoutées ; une ligne antérieure à la migration vaut «
   tâches et critères de changements non archivés) ; toute lecture, toute mesure et toute transition part d'elle, sauf la
   lecture filtrée. Chaque appelant de `findSnapshotContent` est relevé et classé.
 - **Alternatives écartées** : un filtre par service (un service oublié ferait remonter 169 changements archivés).
+- **Relevé des appelants de `findSnapshotContent`** au 2026-12-26 ; `ArchivedChangesReaderArchitectureTest` le tient :
+
+  | Classe | Appelants | Ce qu'ils lisent |
+  |---|---|---|
+  | Vue non archivée | `ChangeAnalysisService`, `ChangeOrchestrationStateService`, `SnapshotTransitionEvaluations`, `AcceptanceQualityService`, `ChangeCompletenessService`, `DecisionReferenceQualityService`, `TaskQualityService`, `ConstraintEvaluationQueryService`, `SpecificationContextQueryService`, `QueryExecutionService`, `MorpheusSpecificationQueryApiService`, `MorpheusSpecificationMcpTools`, et `BusinessContentQueryService` pour ses listes par défaut | `findUnarchivedContent` |
+  | Lecture filtrée ou désignée | `BusinessContentQueryService` (filtre `archived`, contenu d'un changement nommé), `ChangeContextQueryService`, `CompactQueryViewService` (preuves de la réponse) | `findSnapshotContent` |
+  | Publication | `ProjectSnapshotImportService` écrit le contenu entier par `putSnapshotContent` | aucune lecture |
+  | Lecture indirecte | politiques (évaluation des contraintes, requêtes, qualité), portfolio (requêtes), mutation du cycle de vie (évaluation des transitions), `WorkspaceChangeAnalysis` et `ReadOnlyEntityIdentityResolver` (par `ChangeAnalysisService` et `ProposedChangeSet`), recherche d'exigences (ne lit aucun changement) | la vue de leur service |
+
+- **Hors du port** : `ProposedChangeSet` traite un changement archivé de l'espace de travail comme inconnu, et la dérivation
+  de traçabilité ne crée aucun lien depuis ce qu'il possède.
+- **Lecture désignée** : `changes get`, `change-context` et les listes d'un changement nommé répondent aussi pour un changement
+  archivé, sinon la liste filtrée rendrait des identifiants qu'aucune lecture n'ouvre.
 - **Compromis** : une lecture de plus à expliquer dans la page durable.
 - **ADR** : non concerné.
+
+### D6 : un changement archivé a l'identité de son répertoire d'archive
+- **Nature** : [DÉCISION]
+- **Exigences servies** : Un changement archivé est publié comme historique
+- **Choix** : l'identité est tirée de `archive/<répertoire>`, la clé affichée reste le nom du répertoire.
+- **Alternatives écartées** : tirer l'identité du nom sans date (deux archives du même nom, ou un actif et un archivé de même
+  nom, se confondraient).
+- **Compromis** : un changement qu'on archive reçoit une identité nouvelle.
+- **ADR** : non concerné.
+
+### D7 : les catégories qu'une publication exige ne changent pas
+- **Nature** : [DÉCISION]
+- **Exigences servies** : Un changement archivé est publié comme historique
+- **Choix** : l'archive est lue avec les catégories de changements ; `ProjectContentIngestion` ne demande pas `ARCHIVES`.
+- **Alternatives écartées** : la demander à tous (les providers qui n'ont pas d'archive la rapporteraient non supportée).
+- **Compromis** : une archive illisible se voit dans l'état des catégories de changements, qui refuse la publication.
+- **ADR** : non concerné.
+
+## Point à trancher
+
+[CONTRADICTION] La réponse « budget : celui par défaut, les deltas archivés n'étant pas lus » suppose que l'archive sans ses
+deltas tient dans la borne. Mesurée le 2026-12-26 (4 194 304 octets d'évidence), elle n'y tient pas toujours :
+
+| Espace de travail | Archivés | Évidence (octets) | Part de la borne |
+|---|---|---|---|
+| ce dépôt | 177 | 2 267 161 | 54 %, au-delà de la marge déclarée |
+| `nexus-context-engine` | 50 | 1 343 950 | 32 % |
+| `minos-code-intelligence` | 254 | 5 185 610 | 124 %, synchronisation refusée |
+
+Recommandation : porter la borne d'évidence à 12 Mio au moins, avec la requalification que demande `provider-ingestion-budget`,
+avant de publier 1.2.5. La borne n'est pas modifiée ici.
 
 ## Écarts constatés
 
@@ -271,9 +327,9 @@ Les deux colonnes sont ajoutées ; une ligne antérieure à la migration vaut «
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Un changement archivé est publié comme historique | les trois | tests du provider sur une fixture avec archive ; `ProviderAntiLockInTest` | à écrire |
-| Une lecture … que sur demande | les trois | tests par surface ; `PublicPayloadConvergenceTest` ; parité des stores | à écrire |
-| Un changement historique ne compte pas … | les deux | tests de `morpheus-application` (qualité, cycle de vie) | à écrire |
+| Un changement archivé est publié comme historique | les quatre | `OpenSpecArchivedChangesTest`, `NormalizedProjectContentTest`, `MorpheusApiProjectSyncIntegrationTest`, `BusinessContentQueryBackendParityTest`, `ProviderAntiLockInTest` | écrit |
+| Une lecture … que sur demande | les quatre | `ArchivedChangesStayOutOfCurrentWorkTest`, `ArchivedChangesReaderArchitectureTest`, transcriptions de la CLI et de MCP, `MorpheusChangesHttpRoutesContractTest`, `PublicPayloadConvergenceTest` | écrit |
+| Un changement historique ne compte pas … | les deux | `ArchivedChangesStayOutOfCurrentWorkTest`, `ControlledChangeLifecycleMutationServiceTest` | écrit |
 
 ## Documentation durable et diagrammes à mettre à jour
 

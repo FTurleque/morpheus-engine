@@ -109,6 +109,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `operational-runtime-injection` | [injection du runtime opérationnel](operational-runtime-injection.md) | [spec](../../../openspec/specs/operational-runtime-injection/spec.md) |
 | `project-ingestion-port` | [ingestion d'un projet par le port de fournisseur](project-ingestion-port.md) | [spec](../../../openspec/specs/project-ingestion-port/spec.md) |
 | `project-provider-binding` | [provider d'un projet enregistré](project-provider-binding.md) | [spec](../../../openspec/specs/project-provider-binding/spec.md) |
+| `historical-change-reading` | [lecture des changements historiques](historical-change-reading.md) | changement actif `read-archived-openspec-changes-as-history` |
 | `project-synchronization` | [synchronisation d'un projet par un seul cas d'usage](project-synchronization.md) | changement actif `synchronize-a-project-through-one-application-use-case` |
 | `text-digest-and-key-derivation` | [empreinte d'un texte et clé stable d'un titre](text-digest-and-key-derivation.md) | [spec](../../../openspec/specs/text-digest-and-key-derivation/spec.md) |
 | `dead-code-refusal` | [refus du code mort et des branches inatteignables](dead-code-refusal.md) | [spec](../../../openspec/specs/dead-code-refusal/spec.md) |

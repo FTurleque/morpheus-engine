@@ -83,6 +83,17 @@ plusieurs fois.
   « Par exigence » compte le bloc de l'exigence et les blocs de ses scénarios, rapportés au texte du bloc. Une ligne par
   fichier, le plus gros corpus occupe moins d'un tiers de la borne ; il occupait 237 % de l'ancienne borne de 512 Kio,
   que le comptage fusionné seul ne suffisait donc pas à qualifier.
+- `[EXISTANT VÉRIFIÉ]` Mesure du 2026-12-26, même outil, changements archivés compris (contraintes, décisions et tâches ;
+  leurs deltas ne sont pas lus) :
+
+  | Corpus | changements archivés | évidence une fois par ligne (o) | part de la borne |
+  |---|---|---|---|
+  | `morpheus-engine` | 177 | 2 267 161 | 54 % |
+  | `nexus-context-engine` | 50 | 1 343 950 | 32 % |
+  | `minos-code-intelligence` | 254 | 5 185 610 | 124 % |
+
+  La borne n'est donc pas qualifiée pour un espace de travail à grande archive : `morpheus-engine` est lu au-delà de la
+  marge déclarée, et la lecture de `minos-code-intelligence` est refusée.
 - `[EXISTANT VÉRIFIÉ]` La qualification se rejoue sans les projets mesurés :
   `OpenSpecEvidenceBudgetQualificationTest` génère un espace de travail dont les spécifications dépassent le quart de la
   borne et les fichiers cités en entier les deux cinquièmes, au-dessus du plus gros corpus mesuré ; il le lit avec
