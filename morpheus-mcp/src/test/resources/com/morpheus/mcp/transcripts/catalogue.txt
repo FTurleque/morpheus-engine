@@ -139,7 +139,7 @@ description: Return MORPHEUS product/build metadata. This tool performs no netwo
 inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{},"required":[],"type":"object"}
 
 tool: get_quality_report
-description: Return the quality report of the ACTIVE snapshot of one project: requirement and task coverage, the number of findings by code and severity, and one page of the findings, each with the entity it is about.
+description: Return the quality report of the ACTIVE snapshot of one project: requirement, scenario and task coverage, the number of findings by code and severity, and one page of the findings, each with the entity it is about.
 inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"description":"Largest number of items in the page, 50 by default.","maximum":100,"minimum":1,"type":"integer"},"offset":{"description":"Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.","maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID) returned by list_projects; not the name or the path of the project.","minLength":1,"type":"string"}},"required":["projectId"],"type":"object"}
 
 tool: get_saved_view

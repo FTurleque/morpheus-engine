@@ -33,8 +33,8 @@ public final class MorpheusQualityMcpTools implements McpToolFamily {
     @Override
     public List<McpToolDefinition> definitions() {
         return List.of(new McpToolDefinition("get_quality_report",
-                        "Return the quality report of the ACTIVE snapshot of one project: requirement and task coverage, "
-                                + "the number of findings by code and severity, and one page of the findings, each with "
+                        "Return the quality report of the ACTIVE snapshot of one project: requirement, scenario and task "
+                                + "coverage, the number of findings by code and severity, and one page of the findings, each with "
                                 + "the entity it is about.",
                         List.of(SharedToolProperties.projectId(),
                                 MorpheusMcpToolCatalog.offset(), MorpheusMcpToolCatalog.limit()),

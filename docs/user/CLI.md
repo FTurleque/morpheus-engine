@@ -431,7 +431,7 @@ morpheus api [--host HOST] [--port PORT]
 morpheus mcp --stdio [--tools core|all]
 ```
 
-Defaults API : `127.0.0.1:8765`, base `/api/v1`, contrat OpenAPI candidat M19 **1.8.0**.
+Defaults API : `127.0.0.1:8765`, base `/api/v1`, contrat OpenAPI **1.8.0**.
 
 ### Qui peut appeler l'API locale
 
