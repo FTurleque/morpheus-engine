@@ -62,11 +62,11 @@ class OpenSpecSpecificationContentReaderTest {
         assertEquals(1, count(result, ReadCategory.CURRENT_SPECIFICATIONS));
         assertEquals(2, count(result, ReadCategory.REQUIREMENTS));
         assertEquals(2, count(result, ReadCategory.SCENARIOS));
-        assertEquals(1, count(result, ReadCategory.CHANGES));
+        assertEquals(2, count(result, ReadCategory.CHANGES), "one active change and one archived");
         assertEquals(3, count(result, ReadCategory.REQUIREMENT_DELTAS));
         assertEquals(2, count(result, ReadCategory.CONSTRAINTS));
         assertEquals(2, count(result, ReadCategory.DESIGN_DECISIONS));
-        assertEquals(8, count(result, ReadCategory.IMPLEMENTATION_TASKS));
+        assertEquals(9, count(result, ReadCategory.IMPLEMENTATION_TASKS));
         assertTrue(result.diagnostics().isEmpty());
     }
 
@@ -103,9 +103,9 @@ class OpenSpecSpecificationContentReaderTest {
         assertEquals(1, count(result, ReadCategory.CURRENT_SPECIFICATIONS));
         assertEquals(1, count(result, ReadCategory.REQUIREMENTS));
         assertEquals(1, count(result, ReadCategory.SCENARIOS));
-        assertEquals(1, count(result, ReadCategory.CHANGES));
+        assertEquals(2, count(result, ReadCategory.CHANGES), "one active change and one archived");
         assertEquals(2, count(result, ReadCategory.REQUIREMENT_DELTAS));
-        assertEquals(3, count(result, ReadCategory.IMPLEMENTATION_TASKS));
+        assertEquals(5, count(result, ReadCategory.IMPLEMENTATION_TASKS));
     }
 
     @Test
@@ -384,8 +384,8 @@ class OpenSpecSpecificationContentReaderTest {
         assertEquals(ReadCategoryStatus.READ, status(result, ReadCategory.SCENARIOS));
         assertEquals(ReadCategoryStatus.UNSUPPORTED, status(result, ReadCategory.ACCEPTANCE_CRITERIA));
         assertEquals(ReadCategoryStatus.UNSUPPORTED, status(result, ReadCategory.EXTERNAL_REFERENCES));
-        assertEquals(ReadCategoryStatus.UNSUPPORTED, status(result, ReadCategory.ARCHIVES));
-        assertEquals(3, result.diagnostics().stream()
+        assertEquals(ReadCategoryStatus.READ, status(result, ReadCategory.ARCHIVES));
+        assertEquals(2, result.diagnostics().stream()
                 .filter(diagnostic -> diagnostic.code() == DiagnosticCode.OPTIONAL_CAPABILITY_UNAVAILABLE)
                 .count());
     }

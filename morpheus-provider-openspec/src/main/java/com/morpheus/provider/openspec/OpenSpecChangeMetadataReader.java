@@ -80,7 +80,7 @@ public final class OpenSpecChangeMetadataReader {
             EntityIdentityResolver identityResolver,
             ProviderIngestionBudget.Session budget,
             ProviderProbeResult probe,
-            List<Path> changeRoots) {
+            List<OpenSpecChangeRoot> changeRoots) {
         List<RuntimeException> rejected = new ArrayList<>();
         NormalizedProjectContent content = normalize(
                 workspaceRoot, projectId, identityResolver, budget, probe, changeRoots, rejected::add);
@@ -114,7 +114,7 @@ public final class OpenSpecChangeMetadataReader {
         }
         return normalize(
                 root, projectId, identityResolver, budget, probe,
-                OpenSpecWorkspaceListing.changeRoots(root, budget), rejectChange);
+                OpenSpecWorkspaceListing.activeChangeRoots(root, budget), rejectChange);
     }
 
     /** Normalizes the given change roots of a workspace whose probe and enumeration the caller has already charged. */
@@ -124,7 +124,7 @@ public final class OpenSpecChangeMetadataReader {
             EntityIdentityResolver identityResolver,
             ProviderIngestionBudget.Session budget,
             ProviderProbeResult probe,
-            List<Path> changeRoots,
+            List<OpenSpecChangeRoot> changeRoots,
             Consumer<RuntimeException> rejectChange) {
         Path root = Objects.requireNonNull(workspaceRoot, "workspaceRoot").toAbsolutePath().normalize();
         Objects.requireNonNull(projectId, "projectId");
@@ -138,14 +138,14 @@ public final class OpenSpecChangeMetadataReader {
         List<ImplementationTask> tasks = new ArrayList<>();
         List<Evidence> evidence = new ArrayList<>();
 
-        for (Path changeRoot : changeRoots) {
+        for (OpenSpecChangeRoot changeRoot : changeRoots) {
             List<ChangeProposal> changeProposals = new ArrayList<>();
             List<Constraint> changeConstraints = new ArrayList<>();
             List<DesignDecision> changeDecisions = new ArrayList<>();
             List<ImplementationTask> changeTasks = new ArrayList<>();
             List<Evidence> changeEvidence = new ArrayList<>();
             try {
-                OpenSpecSourceAttribution.attribute(root, changeRoot.resolve("proposal.md"), () -> normalizeChange(
+                OpenSpecSourceAttribution.attribute(root, changeRoot.directory().resolve("proposal.md"), () -> normalizeChange(
                         root, changeRoot, projectId, identityResolver,
                         changeProposals, changeConstraints, changeDecisions, changeTasks, changeEvidence, budget));
             } catch (ProviderIngestionLimitException limit) {
@@ -187,7 +187,7 @@ public final class OpenSpecChangeMetadataReader {
 
     private void normalizeChange(
             Path workspaceRoot,
-            Path changeRoot,
+            OpenSpecChangeRoot change,
             ProjectSpecificationId projectId,
             EntityIdentityResolver identities,
             List<ChangeProposal> changes,
@@ -196,7 +196,9 @@ public final class OpenSpecChangeMetadataReader {
             List<ImplementationTask> tasks,
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
-        String changeKey = changeRoot.getFileName().toString();
+        Path changeRoot = change.directory();
+        String changeKey = change.key();
+        String identityKey = change.identityKey();
         Path proposalFile = changeRoot.resolve("proposal.md");
         if (!Files.isRegularFile(proposalFile)) {
             throw new IllegalArgumentException("OpenSpec change has no proposal.md: " + changeKey);
@@ -204,7 +206,7 @@ public final class OpenSpecChangeMetadataReader {
 
         List<String> proposalLines = OpenSpecSourceText.readAllLines(workspaceRoot, proposalFile, budget);
         SourceLocator proposalSource = locator(workspaceRoot, proposalFile);
-        String changeExternalId = "change:" + changeKey;
+        String changeExternalId = "change:" + identityKey;
         // Two proposal dialects (ADR-0028; docs/developer/OPENSPEC_PROVIDER.md): the original `# Proposal: <title>` and
         // `## Intent`, and the OpenSpec CLI templates, whose `# Proposal` has no title and whose motivation is `## Why`.
         String title = proposalTitle(proposalLines).orElse(changeKey);
@@ -229,17 +231,18 @@ public final class OpenSpecChangeMetadataReader {
                 scope,
                 outOfScope,
                 risks,
+                change.filing(),
                 OpenSpecEvidence.provenance(changeExternalId, proposalSource, changeEvidence.id())));
 
-        normalizeConstraints(changeKey, changeId, proposalLines, proposalSource, identities, constraints, evidence, budget);
+        normalizeConstraints(identityKey, changeId, proposalLines, proposalSource, identities, constraints, evidence, budget);
         OpenSpecSourceAttribution.attribute(workspaceRoot, changeRoot.resolve("design.md"), () -> normalizeDecisions(
-                workspaceRoot, changeRoot, changeKey, changeId, identities, decisions, evidence, budget));
+                workspaceRoot, changeRoot, identityKey, changeId, identities, decisions, evidence, budget));
         OpenSpecSourceAttribution.attribute(workspaceRoot, changeRoot.resolve("tasks.md"), () -> normalizeTasks(
-                workspaceRoot, changeRoot, changeKey, changeId, identities, tasks, evidence, budget));
+                workspaceRoot, change, changeId, identities, tasks, evidence, budget));
     }
 
     private void normalizeConstraints(
-            String changeKey,
+            String identityKey,
             ChangeId changeId,
             List<String> lines,
             SourceLocator source,
@@ -250,7 +253,7 @@ public final class OpenSpecChangeMetadataReader {
         List<LineItem> items = bulletSectionItems(lines, "## Constraints");
         for (int index = 0; index < items.size(); index++) {
             LineItem item = items.get(index);
-            String externalId = "constraint:" + changeKey + ":" + (index + 1);
+            String externalId = "constraint:" + identityKey + ":" + (index + 1);
             Evidence itemEvidence = OpenSpecEvidence.evidence(
                     identities, externalId, source, lines, item.lineNumber(), item.lineNumber(), budget);
             evidence.add(itemEvidence);
@@ -265,7 +268,7 @@ public final class OpenSpecChangeMetadataReader {
     private void normalizeDecisions(
             Path workspaceRoot,
             Path changeRoot,
-            String changeKey,
+            String identityKey,
             ChangeId changeId,
             EntityIdentityResolver identities,
             List<DesignDecision> decisions,
@@ -293,7 +296,7 @@ public final class OpenSpecChangeMetadataReader {
             if (decision.isBlank()) {
                 throw new IllegalArgumentException("OpenSpec design decision has no body: " + title);
             }
-            String externalId = "design-decision:" + changeKey + ":" + StableKey.fromTitle(title);
+            String externalId = "design-decision:" + identityKey + ":" + StableKey.fromTitle(title);
             Evidence itemEvidence = OpenSpecEvidence.evidence(identities, externalId, source, lines, start + 1, end, budget);
             evidence.add(itemEvidence);
             decisions.add(new DesignDecision(
@@ -307,14 +310,13 @@ public final class OpenSpecChangeMetadataReader {
 
     private void normalizeTasks(
             Path workspaceRoot,
-            Path changeRoot,
-            String changeKey,
+            OpenSpecChangeRoot change,
             ChangeId changeId,
             EntityIdentityResolver identities,
             List<ImplementationTask> tasks,
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
-        Path tasksFile = changeRoot.resolve("tasks.md");
+        Path tasksFile = change.directory().resolve("tasks.md");
         if (!Files.isRegularFile(tasksFile)) {
             return;
         }
@@ -327,13 +329,13 @@ public final class OpenSpecChangeMetadataReader {
                 continue;
             }
             ordinal++;
-            String externalId = "task:" + changeKey + ":" + ordinal;
+            String externalId = "task:" + change.identityKey() + ":" + ordinal;
             Evidence itemEvidence = OpenSpecEvidence.evidence(identities, externalId, source, lines, index + 1, index + 1, budget);
             evidence.add(itemEvidence);
             tasks.add(new ImplementationTask(
                     new TaskId(identities.resolve(OpenSpecSpecificationProvider.ID, "task", externalId)),
                     changeId,
-                    Optional.of(changeKey + "/task-" + ordinal),
+                    Optional.of(change.key() + "/task-" + ordinal),
                     matcher.group(2).trim(),
                     !matcher.group(1).isBlank(),
                     OpenSpecEvidence.provenance(externalId, source, itemEvidence.id())));

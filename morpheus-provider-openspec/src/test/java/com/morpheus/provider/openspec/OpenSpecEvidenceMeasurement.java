@@ -104,10 +104,13 @@ final class OpenSpecEvidenceMeasurement {
         } catch (RuntimeException failure) {
             failures.add("current: " + failure.getMessage());
         }
-        List<Path> changeRoots = OpenSpecWorkspaceListing.changeRoots(root, session);
+        List<OpenSpecChangeRoot> changeRoots = OpenSpecWorkspaceListing.activeChangeRoots(root, session);
+        List<OpenSpecChangeRoot> archivedRoots = OpenSpecWorkspaceListing.archivedChangeRoots(root, session);
+        List<OpenSpecChangeRoot> everyRoot = new ArrayList<>(changeRoots);
+        everyRoot.addAll(archivedRoots);
         try {
             evidence.addAll(new OpenSpecChangeMetadataReader().readContained(
-                    root, projectId, OpenSpecEvidenceMeasurement::identity, session, probe, changeRoots)
+                    root, projectId, OpenSpecEvidenceMeasurement::identity, session, probe, everyRoot)
                     .content().evidence());
         } catch (RuntimeException failure) {
             failures.add("changes: " + failure.getMessage());

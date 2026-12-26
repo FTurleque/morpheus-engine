@@ -154,8 +154,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         Set<ReadCategory> requested = request.requestedCategories();
 
         boolean needCurrent = requested.stream().anyMatch(CURRENT_CATEGORIES::contains);
-        boolean needChanges = requested.stream().anyMatch(CHANGE_CATEGORIES::contains)
-                || requested.contains(ReadCategory.REQUIREMENT_DELTAS);
+        boolean needChangeMetadata = requested.stream().anyMatch(CHANGE_CATEGORIES::contains);
         boolean needDeltas = requested.contains(ReadCategory.REQUIREMENT_DELTAS);
 
         if (needCurrent && probe.capabilities().contains(ProviderCapability.READ_CURRENT_SPECIFICATIONS)) {
@@ -179,41 +178,26 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
             }
         }
 
-        boolean changesReadable = needChanges && probe.capabilities().contains(ProviderCapability.READ_CHANGES);
-        List<Path> changeRoots = changesReadable
-                ? OpenSpecWorkspaceListing.changeRoots(request.workspaceRoot(), budget)
+        List<OpenSpecChangeRoot> activeRoots = (needChangeMetadata || needDeltas)
+                && probe.capabilities().contains(ProviderCapability.READ_CHANGES)
+                ? OpenSpecWorkspaceListing.activeChangeRoots(request.workspaceRoot(), budget)
                 : List.of();
-        if (changesReadable) {
-            try {
-                OpenSpecChangeMetadataReader.ContainedRead read = changeReader.readContained(
-                        request.workspaceRoot(), request.projectId(), identityResolver, budget, probe, changeRoots);
-                NormalizedProjectContent changes = read.content();
-                state.changes.addAll(changes.changes());
-                state.constraints.addAll(changes.constraints());
-                state.designDecisions.addAll(changes.designDecisions());
-                state.tasks.addAll(changes.tasks());
-                state.evidence.addAll(changes.evidence());
-                addDistinct(diagnostics, changes.diagnostics());
-                for (RuntimeException rejected : read.rejectedChanges()) {
-                    addDistinct(diagnostics, List.of(invalidSource("changes", rejected)));
-                }
-                state.rejectedChanges = read.rejectedChanges().size();
-                state.changeFailed = state.rejectedChanges > 0 && state.changes.isEmpty();
-            } catch (ProviderIngestionLimitException exception) {
-                throw exception;
-            } catch (RuntimeException exception) {
-                requireAttributedToASource(exception);
-                state.changeFailed = true;
-                addDistinct(diagnostics, List.of(invalidSource("changes", exception)));
-            }
-        }
+        List<OpenSpecChangeRoot> archivedRoots = (needChangeMetadata || requested.contains(ReadCategory.ARCHIVES))
+                && probe.capabilities().contains(ProviderCapability.READ_ARCHIVES)
+                ? OpenSpecWorkspaceListing.archivedChangeRoots(request.workspaceRoot(), budget)
+                : List.of();
+        int rejectedActive = readChanges(activeRoots, request, identityResolver, probe, diagnostics, budget, state);
+        state.rejectedArchives = readChanges(
+                archivedRoots, request, identityResolver, probe, diagnostics, budget, state);
+        state.rejectedChanges = rejectedActive + state.rejectedArchives;
+        state.changeFailed = state.rejectedChanges > 0 && state.changes.isEmpty();
 
         if (needDeltas
                 && !state.changeFailed
                 && probe.capabilities().contains(ProviderCapability.READ_CHANGES)) {
             try {
                 OpenSpecRequirementDeltaReader.ReadResult deltas = deltaReader.read(
-                        request.workspaceRoot(), identityResolver, budget, probe, changeRoots);
+                        request.workspaceRoot(), identityResolver, budget, probe, activeRoots);
                 // A delta of a rejected change would reference a change that is not published.
                 Set<ChangeId> readChanges = new HashSet<>();
                 state.changes.forEach(change -> readChanges.add(change.id()));
@@ -245,6 +229,33 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         return state;
     }
 
+    /** Adds what the changes of the given directories state, and returns how many of them were rejected. */
+    private int readChanges(
+            List<OpenSpecChangeRoot> changeRoots,
+            ProviderReadRequest request,
+            EntityIdentityResolver identityResolver,
+            ProviderProbeResult probe,
+            List<Diagnostic> diagnostics,
+            ProviderIngestionBudget.Session budget,
+            ReadState state) {
+        if (changeRoots.isEmpty()) {
+            return 0;
+        }
+        OpenSpecChangeMetadataReader.ContainedRead read = changeReader.readContained(
+                request.workspaceRoot(), request.projectId(), identityResolver, budget, probe, changeRoots);
+        NormalizedProjectContent changes = read.content();
+        state.changes.addAll(changes.changes());
+        state.constraints.addAll(changes.constraints());
+        state.designDecisions.addAll(changes.designDecisions());
+        state.tasks.addAll(changes.tasks());
+        state.evidence.addAll(changes.evidence());
+        addDistinct(diagnostics, changes.diagnostics());
+        for (RuntimeException rejected : read.rejectedChanges()) {
+            addDistinct(diagnostics, List.of(invalidSource("changes", rejected)));
+        }
+        return read.rejectedChanges().size();
+    }
+
     /**
      * A failure of a file fails its group; any other failure is a defect or a failure of a collaborator such as the
      * identity store, which no category status describes, and leaves the read.
@@ -274,10 +285,26 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
             case EXTERNAL_REFERENCES -> unsupported(
                     category,
                     "OpenSpec external-reference ingestion is not defined in M2-S6");
-            case ARCHIVES -> unsupported(
-                    category,
-                    "archive normalization is deferred to M3 temporal projection");
+            case ARCHIVES -> archiveReport(category, state);
         };
+    }
+
+    private ReadCategoryReport archiveReport(ReadCategory category, ReadState state) {
+        int count = Math.toIntExact(state.changes.stream().filter(change -> change.filing().archived()).count());
+        if (state.rejectedArchives == 0) {
+            return ReadCategoryReport.of(
+                    category,
+                    count == 0 ? ReadCategoryStatus.ABSENT : ReadCategoryStatus.READ,
+                    count);
+        }
+        return count == 0
+                ? failed(category, "every archived change was rejected")
+                : new ReadCategoryReport(
+                        category,
+                        ReadCategoryStatus.PARTIAL,
+                        count,
+                        List.of(DiagnosticCode.PARTIAL_INGESTION, DiagnosticCode.INVALID_SOURCE),
+                        Optional.of("at least one archived change was rejected"));
     }
 
     private ReadCategoryReport currentReport(
@@ -494,6 +521,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         private boolean changeFailed;
         private boolean deltaFailed;
         private int rejectedChanges;
+        private int rejectedArchives;
         private int droppedRequirementDeltas;
         private int skippedRequirementDeltas;
         private int unclosedCodeFences;
