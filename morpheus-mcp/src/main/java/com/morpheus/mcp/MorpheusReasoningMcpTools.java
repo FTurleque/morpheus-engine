@@ -60,7 +60,7 @@ public final class MorpheusReasoningMcpTools {
                                                 "maxItems", ReasoningContracts.MAX_ADAPTERS,
                                                 "uniqueItems", true,
                                                 "items", PayloadMap.of("type", "string", "minLength", 1, "maxLength", 128))),
-                                stringMap("parameters",
+                                namedTexts("parameters",
                                         "Settings handed as they are to every selected adapter, by name; the built-in "
                                                 + "adapter reads none.",
                                         ReasoningContracts.MAX_PARAMETER_ENTRIES),
@@ -150,7 +150,7 @@ public final class MorpheusReasoningMcpTools {
                         "What the evidence is about, such as a requirement identifier.", 512),
                 McpToolProperty.nonEmptyText("statement",
                         "What the evidence says.", ReasoningContracts.MAX_STATEMENT_CHARS),
-                stringMap("provenance",
+                namedTexts("provenance",
                         "Where the evidence comes from, by name, such as a source path or a snapshotId.",
                         ReasoningContracts.MAX_PROVENANCE_ENTRIES));
         return new McpToolProperty("evidence",
@@ -162,7 +162,7 @@ public final class MorpheusReasoningMcpTools {
                         "items", McpToolDefinition.objectSchema(item, List.of("id", "kind", "subject", "statement"))));
     }
 
-    private static McpToolProperty stringMap(String name, String description, int maxProperties) {
+    private static McpToolProperty namedTexts(String name, String description, int maxProperties) {
         return new McpToolProperty(name, description, PayloadMap.of(
                 "type", "object",
                 "maxProperties", maxProperties,
