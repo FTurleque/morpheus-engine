@@ -1,6 +1,7 @@
 # Aide d'une commande de la CLI (`cli-command-help`)
 
-Spec de référence : portée par le changement actif `answer-help-for-one-command-and-resolve-the-project-from-the-directory`.
+Spec de référence : [`openspec/specs/cli-command-help/spec.md`](../../../openspec/specs/cli-command-help/spec.md)
+· Changement archivé `2026-12-26-answer-help-for-one-command-and-resolve-the-project-from-the-directory`
 · Relevé du 2026-12-25.
 
 ## Objet et périmètre
@@ -108,7 +109,7 @@ sequenceDiagram
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
-| R1 | Une commande à un mot ; Une famille de commandes | composants | `answer-help-for-one-command-and-resolve-the-project-from-the-directory` | [`CliCommandTranscriptTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/CliCommandTranscriptTest.java) (transcriptions `help-sync`, `help-policy`) ; [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#theHelpOfACommandIsItsUsageLinesAloneInTheOrderOfTheWholeHelp` |
+| R1 | Une commande à un mot ; Une famille de commandes | composants | `2026-12-26-answer-help-for-one-command-and-resolve-the-project-from-the-directory` | [`CliCommandTranscriptTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/CliCommandTranscriptTest.java) (transcriptions `help-sync`, `help-policy`) ; [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#theHelpOfACommandIsItsUsageLinesAloneInTheOrderOfTheWholeHelp` |
 | R1 | L'aide générale est inchangée | — | idem | `CliCommandTranscriptTest` (transcription `help`) |
 | R2 | Option d'aide seule ; Option d'aide parmi d'autres | séquence | idem | `MorpheusCliTest#aHelpOptionAfterACommandAnswersItsHelpAndRunsNothing`, `#aRequestForTheHelpOfALauncherStartsNoServer` |
 | R2 | Option globale sans valeur ; Valeur d'option égale à `-h` | séquence | idem | `MorpheusCliTest#aHelpOptionGivenAsAValueDoesNotAskForTheHelp` |

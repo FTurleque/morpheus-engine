@@ -1,6 +1,8 @@
 # Ordre et titres de l'aide de la CLI (`cli-help-organization`)
 
-Spec de référence : portée par le changement actif `group-the-embedded-help-by-use`. · Relevé du 2026-12-26.
+Spec de référence : [`openspec/specs/cli-help-organization/spec.md`](../../../openspec/specs/cli-help-organization/spec.md)
+· Changement archivé `2026-12-26-group-the-embedded-help-by-use`
+· Relevé du 2026-12-26.
 
 ## Objet et périmètre
 
@@ -83,7 +85,7 @@ d'usage ; `CliCommandPathsTest` refuse en plus une commande déclarée sans lign
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
-| R1 | Aide générale ; Un titre reprend un jalon | activité | `group-the-embedded-help-by-use`, 2.1 | [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#noLineOfTheHelpNamesAMilestoneOfTheProject` |
+| R1 | Aide générale ; Un titre reprend un jalon | activité | `2026-12-26-group-the-embedded-help-by-use`, 2.1 | [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#noLineOfTheHelpNamesAMilestoneOfTheProject` |
 | R2 | Ordre des sections | activité | idem, 2.1 et 2.2 | `MorpheusCliTest#theSectionsOfTheHelpFollowTheOrderOfUse`, `#theHelpOfACommandTakesNothingFromTheSectionsThatDocumentNoInvocation`, `#everyLineOfTheHelpEndsWithTheSeparatorOfThePlatform` |
 | R2 | Lignes d'usage conservées | activité | idem, 2.2 (comparaison chiffrée) | [`CliCommandTranscriptTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/CliCommandTranscriptTest.java) (transcription `help`) ; [`CliCommandPathsTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/CliCommandPathsTest.java)`#everyDeclaredPathIsInAUsageLineOfTheEmbeddedHelp` |
 

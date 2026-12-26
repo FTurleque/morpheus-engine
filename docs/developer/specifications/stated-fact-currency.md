@@ -2,7 +2,7 @@
 
 Spec de référence : [`openspec/specs/stated-fact-currency/spec.md`](../../../openspec/specs/stated-fact-currency/spec.md)
 · Changements : archive `2026-11-06-compare-every-document-that-states-a-fact-to-its-source` (R1 à R4) ;
-  `keep-the-installer-names-of-user-guides-current` (R5).
+  `2026-12-26-keep-the-installer-names-of-user-guides-current` (R5).
 · Relevé du 2026-11-06 sur `8c038add`.
 · Vues relevées le 2026-12-24 sur `9edf499a`.
 
@@ -187,7 +187,7 @@ les noms refusés d'une lecture sont rendus ensemble.
 | R3 | Un paquet qu'un changement propose de créer | idem | idem | idem |
 | R3 | Une marque restée après la création | idem | idem | idem |
 | R3 | Une autre formulation n'est pas une marque | idem | idem | idem |
-| R5 | Guide à la version courante | « Comment le gate juge-t-il… » | `keep-the-installer-names-of-user-guides-current` | `UserGuideInstallerNamesTest#everyInstallerNameOfAnActiveUserPageCarriesTheRootPomVersion` ; `#aGuideAtTheRootPomVersionIsAccepted` |
+| R5 | Guide à la version courante | « Comment le gate juge-t-il… » | `2026-12-26-keep-the-installer-names-of-user-guides-current` | `UserGuideInstallerNamesTest#everyInstallerNameOfAnActiveUserPageCarriesTheRootPomVersion` ; `#aGuideAtTheRootPomVersionIsAccepted` |
 | R5 | Guide resté à une version passée | idem | idem | `UserGuideInstallerNamesTest#aGuideLeftAtAPastVersionIsRefusedWithItsPageLineAndVersion` |
 | R5 | Guide de mise à niveau | idem | idem | `UserGuideInstallerNamesTest#anUpgradeGuideAndAReleaseNoteKeepTheNamesOfTheirRelease` ; `#everyExemptionByNameStillDesignatesAPage` |
 | R5 | Aucun nom d'installeur trouvé | idem | idem | `UserGuideInstallerNamesTest#pagesThatNameNoVersionedInstallerAreRefusedAsAnEmptyScan` |
