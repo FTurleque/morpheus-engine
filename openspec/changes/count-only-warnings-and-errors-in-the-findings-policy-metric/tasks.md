@@ -15,7 +15,7 @@
 
 - [x] 3.1 Lancer `openspec validate count-only-warnings-and-errors-in-the-findings-policy-metric --strict` — vérification : aucun avertissement
 - [ ] 3.2 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes
-- [ ] 3.3 Lancer `archgate check` — vérification : verdict consigné, sur un arbre LF
+- [x] 3.3 Lancer `archgate check` — vérification : 2026-12-26, clone LF de `c52625e` : 40 règles, 40 réussies, aucun avertissement
 
 ## Workflow follow-up
 
