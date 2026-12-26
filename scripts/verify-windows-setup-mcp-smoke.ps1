@@ -160,7 +160,9 @@ try {
         Assert-True ($Refusal.Contains('held: ' + $InstallDir) -and $Refusal.Contains('the previous version is kept')) "install.log does not name the held file and the version kept: $Refusal"
         Assert-True (-not $Refusal.Contains('--stdio')) 'install.log carries a command line.'
         $RefusedMessage = Get-Content -Raw -LiteralPath $RefusedLog
-        Assert-True ($RefusedMessage.Contains($Launcher)) 'The message of the installer does not name the launcher.'
+        # Windows spells one program powershell.exe or powershell.EXE, depending on how it was started.
+        $Shown = ($RefusedMessage -split '\r?\n' | Select-String -SimpleMatch 'MORPHEUS' | Select-Object -Last 12) -join ' | '
+        Assert-True ($RefusedMessage -match ('ouvert par ' + [regex]::Escape($Launcher))) "The message of the installer does not name the launcher ${Launcher}: $Shown"
         Assert-True ($RefusedMessage.Contains('Tenu ouvert par un programme : ' + $InstallDir) -and $RefusedMessage.Contains('est conserv')) 'The message of the installer does not name the held file and the version kept.'
         Assert-True ((Get-Content -Raw -LiteralPath (Join-Path $InstallDir '.morpheus-install.json')) -eq $MarkerBefore) 'A refused upgrade changed the installation.'
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $InstallDir '.install-journal.json'))) 'A refused upgrade started a transaction.'
