@@ -3,6 +3,7 @@ package com.morpheus.mcp;
 import com.morpheus.application.context.AugmentedContextService;
 import com.morpheus.application.context.TechnicalContextOptions;
 import com.morpheus.application.context.TechnicalContextProvider;
+import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalExecution;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
@@ -15,7 +16,6 @@ import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -43,17 +43,46 @@ public final class MorpheusAugmentedContextMcpTools {
                 tool(
                         REQUIREMENT_TOOL,
                         "Build live technical context for one ACTIVE requirement. MORPHEUS supplies intent; the external provider owns technical ranking and token budgeting.",
-                        schema("requirementId")),
+                        SharedToolProperties.requirementId()),
                 tool(
                         CHANGE_TOOL,
                         "Build live technical context for one ACTIVE change. MORPHEUS supplies change intent and facts; the external provider owns technical ranking and token budgeting.",
-                        schema("changeId")));
+                        SharedToolProperties.changeId()));
     }
 
-    private McpServerFeatures.SyncToolSpecification tool(String name, String description, Map<String, Object> schema) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, schema).description(description).build();
+    private McpServerFeatures.SyncToolSpecification tool(String name, String description, McpToolProperty subject) {
+        McpToolDefinition definition = new McpToolDefinition(
+                name,
+                description,
+                List.of(
+                        SharedToolProperties.projectId(),
+                        subject,
+                        McpToolProperty.nonEmptyText("nexusProject",
+                                "Identifier or name of the same project in NEXUS, the external context engine, which its "
+                                        + "operator knows; not the MORPHEUS projectId."),
+                        McpToolProperty.integer("tokenBudget",
+                                "Largest size of the returned context, in tokens counted by NEXUS, "
+                                        + TechnicalContextOptions.DEFAULT_TOKEN_BUDGET + " by default.",
+                                1, TechnicalContextOptions.MAX_TOKEN_BUDGET),
+                        new McpToolProperty("requestedSources",
+                                "Kinds of source to take the context from; absent or empty leaves the choice to NEXUS.",
+                                PayloadMap.of(
+                                        "type", "array",
+                                        "uniqueItems", true,
+                                        "items", PayloadMap.of(
+                                                "type", "string",
+                                                "enum", TechnicalContextOptions.ALLOWED_SOURCES.stream().sorted().toList()))),
+                        new McpToolProperty("constraints",
+                                "Constraints handed to NEXUS as they are, by name; NEXUS defines the names it accepts. "
+                                        + "They are not the constraints of a change, which MORPHEUS sends itself.",
+                                PayloadMap.of(
+                                        "type", "object", "additionalProperties", PayloadMap.of("type", "string"))),
+                        McpToolProperty.flag("explain",
+                                "true asks NEXUS to explain how it chose the context; false by default.")),
+                List.of("projectId", subject.name(), "nexusProject"),
+                McpToolIntent.READ);
         return McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
+                .tool(definition.toTool())
                 .callHandler((exchange, request) -> call(name, request.arguments()))
                 .build();
     }
@@ -107,34 +136,6 @@ public final class MorpheusAugmentedContextMcpTools {
         Map<String, String> constraints = McpArguments.stringMap(arguments, "constraints");
         boolean explain = McpArguments.optionalBoolean(arguments, "explain", false);
         return new TechnicalContextOptions(nexusProject, tokenBudget, sources, constraints, explain);
-    }
-
-    private static Map<String, Object> schema(String subjectIdName) {
-        Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("projectId", stringProperty());
-        properties.put(subjectIdName, stringProperty());
-        properties.put("nexusProject", stringProperty());
-        properties.put("tokenBudget", Map.of(
-                "type", "integer", "minimum", 1, "maximum", TechnicalContextOptions.MAX_TOKEN_BUDGET));
-        properties.put("requestedSources", Map.of(
-                "type", "array",
-                "uniqueItems", true,
-                "items", Map.of("type", "string", "enum", TechnicalContextOptions.ALLOWED_SOURCES.stream().sorted().toList())));
-        properties.put("constraints", Map.of(
-                "type", "object",
-                "additionalProperties", Map.of("type", "string")));
-        properties.put("explain", Map.of("type", "boolean"));
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        schema.put("type", "object");
-        schema.put("properties", properties);
-        schema.put("required", List.of("projectId", subjectIdName, "nexusProject"));
-        schema.put("additionalProperties", false);
-        return Map.copyOf(schema);
-    }
-
-    private static Map<String, Object> stringProperty() {
-        return Map.of("type", "string", "minLength", 1);
     }
 
     /** The source vocabulary is case-insensitive on this surface and normalised through the root locale. */
