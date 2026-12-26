@@ -158,7 +158,7 @@ flowchart TD
 | Constat | Source A | Source B | Traitement proposé |
 |---|---|---|---|
 | `docs/user/CLI.md` ne suit pas l'ordre de l'aide : composition avant les exigences et les changements, puis critères, contraintes, analyse, qualité, MINOS, NEXUS, JARVIS, transition de cycle de vie, API et MCP, codes de sortie ; requêtes, portefeuilles, packs de règles, plugins et serveur distant n'y ont pas de section | `docs/user/CLI.md` | `MorpheusCli#printHelp` | ordre de la page gardé : le mainteneur ne l'a pas demandé et ses sections numérotées sont citées par leur numéro ; la page dit l'ordre de l'aide |
-| `reason help` imprime « (M27, read-only) » | `MorpheusReasoningCli` | exigence sur `morpheus help` | hors périmètre (`MorpheusCli` seul) ; signalé au pilote |
+| `reason help` a son propre texte, dont le titre portait un jalon | `MorpheusReasoningCli` | exigence sur `morpheus help` | titre sans jalon ; le même test lit les deux aides |
 
 ## Stratégie de vérification
 

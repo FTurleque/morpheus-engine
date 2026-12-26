@@ -121,6 +121,9 @@ class MorpheusCliTest {
         assertTrue(lines.size() > HELP_SECTIONS.size(), "the help yielded too few lines to be a guard: " + lines);
         assertEquals(List.of(), lines.stream().filter(line -> MILESTONE.matcher(line).find()).toList(),
                 "the help speaks to a user, who does not know the milestones of the project");
+        List<String> reasoning = invoke("reason", "help").stdout().lines().toList();
+        assertTrue(reasoning.size() > 1, "the help of the reasoning family yielded too few lines: " + reasoning);
+        assertEquals(List.of(), reasoning.stream().filter(line -> MILESTONE.matcher(line).find()).toList());
     }
 
     @Test

@@ -59,7 +59,7 @@ final class MorpheusReasoningCli {
     }
 
     private int help(PrintStream out) {
-        out.println("Evidence-backed assisted reasoning (M27, read-only):");
+        out.println("Evidence-backed assisted reasoning (read-only):");
         out.println("  morpheus [--json] reason adapters");
         out.println("  morpheus [--json] reason analyze --question TEXT [--evidence SPEC] [--adapter ID] [--param k=v] [--max-claims N]");
         out.println("  evidence SPEC = id|kind|subject|statement[|key=value,key=value]");
