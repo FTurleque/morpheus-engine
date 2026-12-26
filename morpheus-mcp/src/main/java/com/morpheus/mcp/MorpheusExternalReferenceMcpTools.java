@@ -37,26 +37,32 @@ public final class MorpheusExternalReferenceMcpTools {
 
     public List<McpServerFeatures.SyncToolSpecification> specifications() {
         return List.of(
-                tool(LIST_TOOL,
+                tool(new McpToolDefinition(
+                        LIST_TOOL,
                         "List snapshot-scoped external references owned by one entity in the ACTIVE project snapshot.",
-                        schema(List.of("projectId", "ownerId"), Map.of(
-                                "projectId", stringId(),
-                                "ownerId", stringId()))),
-                tool(RESOLVE_TOOL,
+                        List.of(
+                                SharedToolProperties.projectId(),
+                                McpToolProperty.nonEmptyText("ownerId",
+                                        "Identifier (UUID) of the entity whose references are listed, such as a "
+                                                + "requirement find_requirements returns or a change list_changes returns.")),
+                        List.of("projectId", "ownerId"),
+                        McpToolIntent.READ)),
+                tool(new McpToolDefinition(
+                        RESOLVE_TOOL,
                         "Resolve one stored external reference live without mutating the published snapshot.",
-                        schema(List.of("projectId", "referenceId"), Map.of(
-                                "projectId", stringId(),
-                                "referenceId", stringId()))));
+                        List.of(
+                                SharedToolProperties.projectId(),
+                                McpToolProperty.nonEmptyText("referenceId",
+                                        "External reference identifier (UUID): the id list_external_references returns, "
+                                                + "not the externalId of its target.")),
+                        List.of("projectId", "referenceId"),
+                        McpToolIntent.READ)));
     }
 
-    private McpServerFeatures.SyncToolSpecification tool(
-            String name,
-            String description,
-            Map<String, Object> schema) {
-        McpSchema.Tool tool = McpSchema.Tool.builder(name, schema).description(description).build();
+    private McpServerFeatures.SyncToolSpecification tool(McpToolDefinition definition) {
         return McpServerFeatures.SyncToolSpecification.builder()
-                .tool(tool)
-                .callHandler((exchange, request) -> call(name, request.arguments()))
+                .tool(definition.toTool())
+                .callHandler((exchange, request) -> call(definition.name(), request.arguments()))
                 .build();
     }
 
@@ -131,20 +137,4 @@ public final class MorpheusExternalReferenceMcpTools {
         result.put("historyCount", reference.history().size());
         return result;
     }
-
-
-    private static Map<String, Object> schema(List<String> required, Map<String, Object> properties) {
-        Map<String, Object> schema = new LinkedHashMap<>();
-        schema.put("$schema", "https://json-schema.org/draft/2020-12/schema");
-        schema.put("type", "object");
-        schema.put("properties", properties);
-        schema.put("required", required);
-        schema.put("additionalProperties", false);
-        return Map.copyOf(schema);
-    }
-
-    private static Map<String, Object> stringId() {
-        return Map.of("type", "string", "minLength", 1);
-    }
-
 }

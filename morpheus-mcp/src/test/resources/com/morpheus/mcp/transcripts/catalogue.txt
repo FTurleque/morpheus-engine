@@ -156,7 +156,7 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: list_external_references
 description: List snapshot-scoped external references owned by one entity in the ACTIVE project snapshot.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"ownerId":{"minLength":1,"type":"string"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId","ownerId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"ownerId":{"description":"Identifier (UUID) of the entity whose references are listed, such as a requirement find_requirements returns or a change list_changes returns.","minLength":1,"type":"string"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId","ownerId"],"type":"object"}
 
 tool: list_policy_activations
 description: List active policy versions and CAS revisions for one explicit scope.
@@ -212,7 +212,7 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: resolve_external_reference
 description: Resolve one stored external reference live without mutating the published snapshot.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"projectId":{"minLength":1,"type":"string"},"referenceId":{"minLength":1,"type":"string"}},"required":["projectId","referenceId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"},"referenceId":{"description":"External reference identifier (UUID): the id list_external_references returns, not the externalId of its target.","minLength":1,"type":"string"}},"required":["projectId","referenceId"],"type":"object"}
 
 tool: trace_requirement
 description: Return bounded deterministic traceability context for one CURRENT requirement.
