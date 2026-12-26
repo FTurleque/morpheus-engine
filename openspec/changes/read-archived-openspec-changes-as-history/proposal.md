@@ -12,13 +12,13 @@ intention. Le README promet pourtant de distinguer ce qui est en vigueur, propos
 
 ## What Changes
 
-- Le provider OpenSpec lit chaque répertoire de `openspec/changes/archive/` comme un changement **historique**, avec sa
-  proposition, ses décisions et ses tâches.
-- Les lectures de changements acceptent un filtre d'état temporel ; par défaut elles ne rendent que les changements
-  actifs, comme aujourd'hui.
-- Un changement historique porte sa date d'archivage, lue du préfixe du répertoire.
+- Le provider OpenSpec lit chaque répertoire de `openspec/changes/archive/` comme un changement **archivé dans la source**,
+  avec sa proposition, ses décisions et ses tâches.
+- Les lectures de changements acceptent un filtre « archivés » ; par défaut elles ne rendent que les changements non
+  archivés, comme aujourd'hui.
+- Un changement archivé porte sa date d'archivage, lue du préfixe du répertoire, ou aucune date.
 - La catégorie `ARCHIVES` est rapportée lue par le provider OpenSpec.
-- **Effet coûteux à inverser** : le caractère historique d'un changement doit être persisté ; `snapshot_changes` n'a pas de
+- **Effet coûteux à inverser** : le rangement d'un changement dans sa source doit être persisté ; `snapshot_changes` n'a pas de
   colonne pour cela. Une migration SQLite nouvelle est à prévoir, avec parité `store-memory`, montée de version produit et
   guide UPGRADE.
 
@@ -49,7 +49,8 @@ des changements.
 - Le lien « cette exigence vient de ce changement » : il demande de rapprocher un delta archivé d'une exigence courante ;
   à spécifier ensuite, une fois l'historique lisible.
 - Les providers Markdown et synthétique : ils rapportent `ARCHIVES` selon leur propre format, inchangé.
-- Le cycle de vie des changements (`ChangeLifecycleState.ARCHIVED`) : dimension distincte de l'état temporel.
+- Le cycle de vie des changements (`ChangeLifecycleState.ARCHIVED`) et l'état temporel (`TemporalState`) : le rangement
+  dans la source n'est ni l'un ni l'autre, et aucun des deux n'en est déduit (ADR-0121, ADR-0136).
 
 ## Acteurs et surfaces concernés
 
@@ -65,22 +66,19 @@ Utilisateur de la CLI, client MCP, client HTTP local et distant de rôle READ.
 | `ChangeProposal` ne porte aucun état temporel | existant vérifié | Javadoc « without M3 temporal projection » |
 | `snapshot_changes` n'a pas de colonne d'état temporel | existant vérifié | migrations de `morpheus-store-sqlite` |
 | 169 changements archivés, 0 rendu | existant vérifié | `changes list`, jar 1.2.4, 25/12/2026 |
-| Un historique n'apparaît jamais dans une lecture par défaut | décision | invariant « proposé n'est pas en vigueur », étendu |
-| L'archive de ce dépôt tient dans le budget d'ingestion | question ouverte | `ProviderIngestionBudget.DEFAULT` ; à mesurer |
+| Le rangement est un fait observé dans la source, comme la case cochée d'une tâche, pas un `TemporalState` | décision | ADR-0121 points 1 et 3 ; ADR-0136 points 1 et 2 ; ADR-0141 point 5 |
+| Un changement archivé n'apparaît jamais dans une lecture par défaut | décision | invariant « proposé n'est pas en vigueur », étendu |
+| L'archive de ce dépôt tient dans le budget d'ingestion | existant vérifié | 169 répertoires, 502 propositions, conceptions et tâches, 42 744 lignes, 3,2 Mo le 25/12/2026, face à `ProviderIngestionBudget.DEFAULT` |
 
 ## Impact
 
 - Modules : `morpheus-provider-openspec`, `morpheus-domain`, `morpheus-application`, `morpheus-store-sqlite`,
   `morpheus-store-memory`, `morpheus-cli`, `morpheus-mcp`, `morpheus-api`.
 - Contrats : `contracts/public-surfaces.tsv` (notes), OpenAPI (paramètre de filtre), schéma d'entrée de `list_changes`.
-- ADR à proposer : où vit l'état temporel d'un changement (format persisté, coûteux à inverser).
+- ADR : non concerné ; ADR-0121, ADR-0136, ADR-0141 et ADR-0184 restent respectés.
 - Au-delà d'une quarantaine de fichiers : découpage par partie à proposer au mainteneur (provider, puis modèle et stores,
   puis surfaces).
 
 ## Questions ouvertes
 
-- **Modèle** (mainteneur, avant toute tâche de code) : l'état temporel est-il un composant de `ChangeProposal`, ou un
-  attribut de son occurrence dans le snapshot, comme pour les exigences (`temporal_state` de `requirement_versions`) ?
-- **Budget** (mainteneur, après mesure) : l'archive de ce dépôt s'ajoute à 973 sources déjà lues. Si le budget par défaut
-  est dépassé, faut-il un budget propre à l'archive, ou une lecture bornée aux N changements les plus récents ?
-- **Date** : un répertoire d'archive sans préfixe de date est-il refusé, ou lu avec une date inconnue ?
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.

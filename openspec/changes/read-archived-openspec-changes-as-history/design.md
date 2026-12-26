@@ -24,7 +24,7 @@
 
 - `morpheus-provider-openspec` : `OpenSpecWorkspaceListing` gagne la liste des racines archivées ;
   `OpenSpecChangeMetadataReader` les lit comme les actives ; `OpenSpecRequirementDeltaReader` ne les lit pas.
-- `morpheus-domain` et `morpheus-application` : état temporel d'un changement (voir question de modèle).
+- `morpheus-domain` : `ChangeProposal` porte son rangement dans la source ; `morpheus-application` : le filtre des lectures.
 - Stores : parité `store-memory` et `store-sqlite`.
 - Surfaces : `MorpheusChangeCli`, `MorpheusChangeMcpTools`, routes des changements de `morpheus-api`.
 - Frontières : neutralité provider (un consommateur de port ne sait pas que l'historique vient d'un répertoire) ;
@@ -32,8 +32,9 @@
 
 ## Modèle de domaine et invariants
 
-[QUESTION] voir la proposition. Invariant commun aux deux options : un changement `HISTORICAL` n'a aucun delta publié et
-n'est jamais la cible d'une transition.
+`ChangeSourceFiling` dit si la source range le changement parmi les archivés et, si elle la donne, à quelle date. Invariants
+au constructeur : une date n'existe que pour un changement archivé. `NormalizedProjectContent` refuse un delta d'exigence
+dont le changement est archivé. Ni `TemporalState` ni `ChangeLifecycleState` n'en est déduit.
 
 ## Traitements et interactions
 
@@ -41,19 +42,20 @@ Voir la séquence.
 
 ## États et transitions
 
-Un changement est lu `PROPOSED` (actif) ou `HISTORICAL` (archivé) à chaque publication, d'après son emplacement. Il n'y a
-pas de transition persistée entre les deux : le snapshot suivant le relit.
+Un changement est lu archivé ou non à chaque publication ; il n'y a pas de transition persistée entre les deux : le
+snapshot suivant le relit.
 
 ## Contrats d'interface
 
-Filtre d'état temporel sur `changes list` (CLI), `list_changes` (MCP) et la route de liste des changements (HTTP) ;
-champ d'état et date d'archivage dans la forme publique d'un changement, par `PublicPayloads`. Manifeste et OpenAPI
+Filtre booléen « archivés » sur `changes list` (CLI, `--archived`), `list_changes` (MCP, `archived`) et la route de liste des
+changements (HTTP, `archived`) ; rangement et date d'archivage dans la forme publique d'un changement, par `PublicPayloads`. Manifeste et OpenAPI
 bougent ensemble (skill `public-capability`).
 
 ## Persistance et intégrité
 
-[PROPOSITION] Une migration nouvelle ajoute à `snapshot_changes` l'état temporel et la date d'archivage. Aucune migration
-publiée n'est modifiée (DATA-0184). Les snapshots existants se lisent comme entièrement non historiques.
+[DÉCISION] Une migration nouvelle ajoute à `snapshot_changes` le rangement dans la source et la date d'archivage. Aucune
+migration publiée n'est modifiée (DATA-0184). Les snapshots existants se lisent comme entièrement non archivés. Le niveau 28
+publié par 1.2.4 est d'abord déclaré dans l'historique des schémas publiés.
 
 ## Transactions, concurrence et idempotence
 
@@ -67,8 +69,7 @@ que pour les changements actifs.
 ## Gestion des erreurs et reprise
 
 Un changement archivé illisible suit la règle des changements actifs (`project-ingestion-port` › An incomplete read SHALL
-NOT be published). [QUESTION] faut-il au contraire tolérer une archive ancienne mal formée par un diagnostic ? À trancher
-avec la question de date.
+NOT be published) : la publication est refusée et nomme le fichier.
 
 ## Observabilité
 
@@ -92,9 +93,9 @@ Les lectures par défaut rendent ce qu'elles rendaient. Retour arrière après m
 | Composants | flowchart (composants) | Quelles parties voient passer l'historique ? | Providers et plugins, Ingestion et publication, Persistance, surfaces | les trois | page durable ; arc42 §5.4 |
 | Séquence nominale et refus | sequenceDiagram (UML) | Comment une liste demande-t-elle l'historique ? | surfaces, Requêtes et analyse, Persistance | Une lecture de changements ne rend l'historique que sur demande | page durable |
 | Activité ou décision | flowchart (activité) | Comment un répertoire de changement est-il classé à la lecture ? | Providers et plugins | Un changement archivé est publié comme historique | `docs/developer/OPENSPEC_PROVIDER.md` |
-| Domaine et ports | classDiagram (UML) | Non applicable à ce stade : dépend de la question de modèle ; à dessiner une fois tranchée | | | |
+| Domaine et ports | classDiagram (UML) | Quel type porte le rangement, et avec quel invariant ? | Domaine | Un changement archivé est publié comme historique | page durable |
 | États | stateDiagram-v2 (UML) | Non applicable : deux états sans transition persistée | | | |
-| Persistance | erDiagram (entité-relation) | Non applicable à ce stade : une colonne ajoutée, à dessiner avec la migration | | | |
+| Persistance | erDiagram (entité-relation) | Que porte de plus la ligne d'un changement ? | Persistance | Un changement archivé est publié comme historique | page durable |
 | Paquets et modules | flowchart (paquets) | Non applicable : aucune arête nouvelle | | | |
 | Cas d'utilisation | flowchart (cas d'utilisation) | Non applicable : aucune commande ni outil nouveau, un filtre | | | |
 | Déploiement | flowchart (déploiement) | Non applicable | | | |
@@ -147,13 +148,13 @@ sequenceDiagram
     alt filtre invalide
         S-->>A: entrée invalide, aucune lecture
     else sans filtre
-        S->>Q: page des changements non historiques
+        S->>Q: page des changements non archivés
         Q->>St: lire
         St-->>A: changements actifs seulement
-    else filtre historique
-        S->>Q: page des changements historiques
+    else filtre archived
+        S->>Q: page des changements archivés
         Q->>St: lire
-        St-->>A: changements historiques, état et date
+        St-->>A: changements archivés, rangement et date
     end
 ```
 
@@ -166,9 +167,51 @@ flowchart TD
     d(["Répertoire sous openspec/changes"]) --> a{"Sous archive ?"}
     a -->|"non"| actif["Changement actif : métadonnées et deltas lus"]
     a -->|"oui"| date{"Préfixe de date lisible ?"}
-    date -->|"oui"| hist["Changement HISTORICAL daté : métadonnées seules"]
-    date -->|"non"| q["Question ouverte : refus ou date inconnue"]
+    date -->|"oui"| hist["Changement archivé daté : métadonnées seules"]
+    date -->|"non"| q["Changement archivé sans date : métadonnées seules"]
 ```
+
+### Quel type porte le rangement, et avec quel invariant ?
+
+Type : classDiagram (UML, classes) · Portée : cible · Exigences : `historical-change-reading` › Un changement archivé est publié comme historique
+
+```mermaid
+classDiagram
+    class ChangeProposal {
+        <<record>>
+        +ChangeId id
+        +ChangeSourceFiling filing
+    }
+    class ChangeSourceFiling {
+        <<record>>
+        +boolean archived
+        +Optional~LocalDate~ archivedOn
+    }
+    class RequirementDelta {
+        <<record>>
+        +ChangeId changeId
+    }
+    ChangeProposal --> "1" ChangeSourceFiling
+    RequirementDelta ..> ChangeProposal : jamais archivé
+```
+
+`archivedOn` n'est présent que si `archived` est vrai.
+
+### Que porte de plus la ligne d'un changement ?
+
+Type : erDiagram (entité-relation) · Portée : cible · Exigences : `historical-change-reading` › Un changement archivé est publié comme historique
+
+```mermaid
+erDiagram
+    snapshot_changes {
+        text snapshot_id PK
+        text change_id PK
+        integer archived_in_source "défaut 0"
+        text archived_on "facultatif"
+    }
+```
+
+Les deux colonnes sont ajoutées ; une ligne antérieure à la migration vaut « non archivé ».
 
 ## Décisions
 
@@ -184,25 +227,38 @@ flowchart TD
 - **Nature** : [DÉCISION]
 - **Exigences servies** : Un changement archivé est publié comme historique
 - **Choix** : le lecteur de deltas ne reçoit pas les racines archivées.
-- **Alternatives écartées** : les publier `HISTORICAL` (volume, et rapprochement avec les exigences courantes non défini).
+- **Alternatives écartées** : les publier comme deltas archivés (volume, et rapprochement avec les exigences courantes non défini).
 - **Compromis** : le lien exigence → changement d'origine reste à faire.
 - **ADR** : non concerné.
 
 ### D3 : l'historique est un filtre, pas une liste à part
-- **Nature** : [PROPOSITION]
+- **Nature** : [DÉCISION]
 - **Exigences servies** : Une lecture de changements ne rend l'historique que sur demande
 - **Choix** : un paramètre sur les lectures existantes.
 - **Alternatives écartées** : commande et outil dédiés (une ligne de manifeste et un outil MCP de plus).
 - **Compromis** : un paramètre de plus sur trois surfaces.
 - **ADR** : non concerné.
 
-### D4 : l'état temporel est persisté
-- **Nature** : [PROPOSITION], suspendue à la question de modèle
+### D4 : le rangement dans la source est un fait du changement, persisté
+- **Nature** : [DÉCISION]
 - **Exigences servies** : les trois
-- **Choix** : colonne par migration nouvelle.
-- **Alternatives écartées** : déduire l'état du chemin source à chaque lecture (un consommateur de port dépendrait du format OpenSpec).
+- **Choix** : `ChangeSourceFiling` sur `ChangeProposal`, deux colonnes par une migration nouvelle. Le provider déclare ce que
+  son format range ; le cœur ne lit aucun chemin.
+- **Alternatives écartées** : un `TemporalState.HISTORICAL` sur le changement ou son occurrence (ADR-0121 et ADR-0136
+  interdisent de déduire l'état temporel d'un dossier `archive`, ADR-0141 d'en inventer un) ; déduire l'archivage du chemin
+  source à chaque lecture (un consommateur de port dépendrait du format OpenSpec).
 - **Compromis** : migration, version produit, guide UPGRADE.
-- **ADR** : ADR à proposer.
+- **ADR** : ADR-0121, ADR-0136, ADR-0141 et ADR-0184 respectés.
+
+### D5 : l'exclusion par défaut se tient en un seul endroit
+- **Nature** : [DÉCISION]
+- **Exigences servies** : Une lecture de changements ne rend l'historique que sur demande ; Un changement historique ne compte pas comme travail en cours
+- **Choix** : l'application fournit la vue « non archivée » du contenu d'un snapshot (changements, contraintes, décisions,
+  tâches et critères de changements non archivés) ; toute lecture, toute mesure et toute transition part d'elle, sauf la
+  lecture filtrée. Chaque appelant de `findSnapshotContent` est relevé et classé.
+- **Alternatives écartées** : un filtre par service (un service oublié ferait remonter 169 changements archivés).
+- **Compromis** : une lecture de plus à expliquer dans la page durable.
+- **ADR** : non concerné.
 
 ## Écarts constatés
 
@@ -226,4 +282,10 @@ guide UPGRADE de la version qui porte la migration.
 
 ## Questions ouvertes
 
-Aucune au-delà de celles de la proposition ; les trois se tranchent avant le groupe 2 des tâches.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Modèle : le rangement dans la source est un fait structurel de `ChangeProposal`, sans état temporel (D4).
+- Budget : celui par défaut, les deltas archivés n'étant pas lus.
+- Date : un répertoire sans préfixe de date est lu, sa date est absente.
+- Archive mal formée : même règle qu'un changement actif, la publication est refusée et nomme le fichier.
+- Version : la migration part avec 1.2.5.
