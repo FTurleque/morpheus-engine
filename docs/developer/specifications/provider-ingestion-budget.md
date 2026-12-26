@@ -1,7 +1,8 @@
 # Budget d'ingestion d'un provider (`provider-ingestion-budget`)
 
 Spec de référence : [`openspec/specs/provider-ingestion-budget/spec.md`](../../../openspec/specs/provider-ingestion-budget/spec.md)
-· Relevé du 2026-11-16 sur `968431af`.
+et changement actif `read-archived-openspec-changes-as-history`, qui modifie R2.
+· Relevé du 2026-11-16 sur `968431af` ; borne d'évidence requalifiée le 2026-12-26.
 · Vues relevées le 2026-12-24 sur `9edf499a`.
 
 ## Objet et périmètre
@@ -27,7 +28,7 @@ plusieurs fois.
 | Alias | Exigence (titre exact) | En bref | Nature |
 |---|---|---|---|
 | R1 | A cumulative budget refusal names the whole read, not the file being read | un total de session dépassé se dit « pour toute la lecture » et nomme le fichier comme l'endroit de l'arrêt ; une grandeur d'un seul document nomme ce document comme la cause | `[EXIGENCE]` |
-| R2 | The default evidence budget is qualified on measured corpora | la borne d'évidence par défaut admet les corpus de qualification avec la marge déclarée et refuse toujours au-delà, sans rien publier | `[EXIGENCE]` |
+| R2 | The default evidence budget is qualified on measured corpora | la borne d'évidence par défaut admet les corpus de qualification, changements archivés compris, avec la marge déclarée et refuse toujours au-delà, sans rien publier | `[EXIGENCE]` |
 | R3 | The synthetic and structured Markdown providers word a refusal of a whole read the same way | un refus de budget et un refus de source illisible portent le même code, les mêmes clés de détail et la même raison de catégorie chez les deux providers ; seuls le provider, le groupe et la cause relayée changent | `[EXIGENCE]` (archive `2026-12-18-share-whole-read-refusals-and-openspec-evidence-between-readers`) |
 
 ## Comportement détaillé
@@ -65,13 +66,13 @@ plusieurs fois.
   quel que soit le nombre de citations qui la couvrent. Un refus ne compte rien et ne retient aucune ligne. Le Markdown
   structuré et le provider synthétique comptent un fichier d'évidence entier (`readEvidence`) ou un bloc
   (`addEvidenceFragment(fragment, source)`).
-- `[EXISTANT VÉRIFIÉ]` La borne d'évidence de `DEFAULT` vaut 4 Mio, commune aux trois providers. Son commentaire écrit
+- `[EXISTANT VÉRIFIÉ]` La borne d'évidence de `DEFAULT` vaut 12 Mio, commune aux trois providers. Son commentaire écrit
   la mesure qui la fonde, sa date et la marge déclarée : **la moitié de la borne**. Un corpus qui cite plus de la moitié
   de la borne sort de ce qui a été qualifié ; au-delà de la borne, la lecture est refusée comme pour toute grandeur
   cumulative. La lecture d'évidence d'un fichier entier reste bornée par la borne par document : un fichier d'évidence
   du Markdown structuré ou du provider synthétique est lu jusqu'au plus petit de `maxDocumentBytes` et de la borne
   d'évidence, soit 1 Mio avec `DEFAULT`.
-- `[EXISTANT VÉRIFIÉ]` Mesure du 2026-11-16 (`OpenSpecEvidenceMeasurement`, outil de test ; arbres de travail lus en
+- `[EXISTANT VÉRIFIÉ]` Mesure du 2026-11-16, sans les changements archivés, face à la borne de 4 Mio de cette date (`OpenSpecEvidenceMeasurement`, outil de test ; arbres de travail lus en
   lecture seule, borne hors d'atteinte pour lire chaque corpus en entier) :
 
   | Corpus | specs (o) | évidence par extrait (o) | évidence une fois par ligne (o) | dont changements actifs (o) | exigences | médiane / max par exigence (o) | rapport au texte, médian / max |
@@ -84,21 +85,26 @@ plusieurs fois.
   fichier, le plus gros corpus occupe moins d'un tiers de la borne ; il occupait 237 % de l'ancienne borne de 512 Kio,
   que le comptage fusionné seul ne suffisait donc pas à qualifier.
 - `[EXISTANT VÉRIFIÉ]` Mesure du 2026-12-26, même outil, changements archivés compris (contraintes, décisions et tâches ;
-  leurs deltas ne sont pas lus) :
+  leurs deltas ne sont pas lus). C'est elle qui qualifie la borne de 12 Mio. Chaque grandeur est donnée avec sa part de la
+  borne de `DEFAULT` :
 
-  | Corpus | changements archivés | évidence une fois par ligne (o) | part de la borne |
-  |---|---|---|---|
-  | `morpheus-engine` | 177 | 2 267 161 | 54 % |
-  | `nexus-context-engine` | 50 | 1 343 950 | 32 % |
-  | `minos-code-intelligence` | 254 | 5 185 610 | 124 % |
+  | Corpus | changements archivés | fichiers | octets agrégés | lignes | blocs | entités | évidence (o) |
+  |---|---|---|---|---|---|---|---|
+  | `morpheus-engine` | 183 | 667 (33 %) | 4 163 700 (12 %) | 60 126 (60 %) | 5 111 (5 %) | 10 222 (10 %) | 2 277 806 (18 %) |
+  | `nexus-context-engine` | 52 | 215 (11 %) | 2 238 810 (7 %) | 19 311 (19 %) | 2 079 (2 %) | 4 158 (4 %) | 1 376 688 (11 %) |
+  | `minos-code-intelligence` | 258 | 822 (41 %) | 7 427 145 (22 %) | 72 316 (72 %) | 7 627 (8 %) | 15 254 (15 %) | 5 201 825 (41 %) |
 
-  La borne n'est donc pas qualifiée pour un espace de travail à grande archive : `morpheus-engine` est lu au-delà de la
-  marge déclarée, et la lecture de `minos-code-intelligence` est refusée.
+  L'évidence des trois corpus tient sous la marge. L'outil mesure un espace de travail même quand la sonde du provider en
+  refuse le schéma : voir Écarts.
+- `[EXISTANT VÉRIFIÉ]` Synchronisation de bout en bout du 2026-12-26, sous Windows, avec le jar construit, une base jetable
+  et la taille de tas par défaut de la JVM : une copie de `minos-code-intelligence` (`29975f807`), dont le schéma déclare en
+  plus `derives: spec-driven`, est publiée en 89 s à froid puis 30 s avec `--force`, pour 670 exigences, 6 changements
+  actifs et 258 archivés ; le tas occupé n'a pas dépassé 452 Mio, pour 768 Mio réservés.
 - `[EXISTANT VÉRIFIÉ]` La qualification se rejoue sans les projets mesurés :
   `OpenSpecEvidenceBudgetQualificationTest` génère un espace de travail dont les spécifications dépassent le quart de la
-  borne et les fichiers cités en entier les deux cinquièmes, au-dessus du plus gros corpus mesuré ; il le lit avec
-  `DEFAULT` et exige que tout soit lu sous la marge. Un second espace, au-delà de la borne, est refusé sans rien
-  publier.
+  borne et les fichiers cités en entier les neuf vingtièmes, changements actifs et archivés compris, au-dessus du plus gros
+  corpus mesuré ; il le lit avec `DEFAULT` et exige que tout soit lu sous la marge. Un second espace, au-delà de la borne,
+  est refusé sans rien publier.
 
 ### Un refus de lecture complète, écrit une fois (R3)
 
@@ -286,7 +292,10 @@ sans valeur mesurée. Le provider synthétique suit le même chemin ; un total d
   `WholeReadRefusal` : l'y aligner changerait le diagnostic d'une lecture OpenSpec refusée. Laissé à une décision du
   mainteneur.
 - Les autres bornes de `DEFAULT` (fichiers, agrégat, lignes, blocs, entités) n'ont pas été qualifiées sur ces corpus ;
-  elles y tiennent.
+  elles y tiennent. `[QUESTION]` Celle des lignes, 100 000, est au-delà de la moitié pour deux corpus sur trois : au rapport
+  mesuré entre lignes lues et évidence, un projet l'atteint avant la borne d'évidence.
+- `minos-code-intelligence` et `nexus-context-engine` déclarent un schéma `detailed-uml` sans `derives: spec-driven` : la
+  sonde du provider les refuse (`NO_PROVIDER_FOUND`, ADR-0169) avant toute borne.
 
 ## Traçabilité
 

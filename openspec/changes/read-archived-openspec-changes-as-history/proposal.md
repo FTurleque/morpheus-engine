@@ -34,9 +34,10 @@ analyse ; CLI et câblage ; Serveur MCP ; API HTTP locale et distante.
 
 ### Modified Capabilities
 
-Aucune exigence existante n'est réécrite ici. `openspec-provider-reading` et `provider-ingestion-budget` s'appliquent à la
-lecture de l'archive ; leur texte est à relire avant l'apply (tâche 1.1) : si l'une dit que l'archive n'est pas lue, elle
-sera modifiée dans ce changement avant toute implémentation.
+- `provider-ingestion-budget` : le corpus qui qualifie la borne d'évidence comprend les changements archivés ; la borne passe
+  de 4 à 12 Mio (décision du mainteneur du 2026-12-26, `design.md`, D8).
+
+`openspec-provider-reading` s'applique à la lecture de l'archive sans être réécrite (tâche 1.1).
 
 ## Périmètre et exclusions
 

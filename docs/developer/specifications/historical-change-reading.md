@@ -183,9 +183,8 @@ erDiagram
 
 ## Écarts connus
 
-- L'archive compte dans le budget d'ingestion ([budget d'un provider](provider-ingestion-budget.md)). La borne d'évidence
-  par défaut, 4 Mio, est qualifiée sur des corpus sans archive : avec la sienne, ce dépôt en occupe 54 % le 2026-12-26,
-  au-delà de la marge déclarée, et un projet de 254 changements archivés la dépasse, donc sa lecture est refusée.
+- L'archive compte dans le budget d'ingestion. La borne d'évidence est qualifiée archives comprises ; celle des lignes ne
+  l'est pas, et le plus gros corpus mesuré en occupe 72 % ([budget d'un provider](provider-ingestion-budget.md)).
 - Un changement qui passe à l'archive reçoit une identité nouvelle : son nom de répertoire change avec la date.
 
 ## Mesures du 2026-12-26

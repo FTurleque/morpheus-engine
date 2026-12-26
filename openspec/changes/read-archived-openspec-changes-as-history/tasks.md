@@ -26,6 +26,8 @@
 - [x] 4.2 Écrire la vue non archivée (D5) et y faire passer les appelants relevés en 1.3 ; ajouter le filtre à la CLI, à `list_changes` et à la route HTTP ; mettre à jour manifeste et OpenAPI — vérification : 4.1 passe ; gates de convergence verts
 - [x] 4.3 Écrire puis faire passer les tests « rapport qualité » et « transition sur un historique » — exigence : `historical-change-reading` › Un changement historique ne compte pas comme travail en cours ; vérification : tests à écrire dans `morpheus-application`
 - [x] 4.4 Créer la page durable, y reporter les vues dessinées, mettre à jour arc42 §5.4 et `docs/user/CLI.md` — vérification : `RepositoryDocumentationCoherenceTest` vert
+- [x] 4.5 Mesurer les trois espaces de travail réels, archives comprises, et porter la borne d'évidence à 12 Mio avec son corpus de qualification — exigence : `provider-ingestion-budget` › The default evidence budget is qualified on measured corpora ; vérification : relevé du 2026-12-26 dans `design.md`, D8 ; `OpenSpecEvidenceBudgetQualificationTest` et `RepositorySpecificationCorpusFitsTheDefaultBudgetTest` verts
+- [x] 4.6 Synchroniser le plus gros des trois avec le jar construit et une base jetable — vérification : durée et tas consignés dans `docs/developer/specifications/provider-ingestion-budget.md` ; faite sur une copie dont le schéma déclare `derives: spec-driven`, que l'original ne déclare pas
 
 ## 5. Vérification d'ensemble
 

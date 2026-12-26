@@ -17,8 +17,8 @@
 - [EXISTANT VÉRIFIÉ] Aucune exigence de `openspec-provider-reading` ni de `provider-ingestion-budget` ne dit que l'archive
   n'est pas lue : aucun MODIFIED n'est nécessaire à ce titre.
 - [CONTRADICTION] `provider-ingestion-budget` › « The default evidence budget is qualified on measured corpora » veut que ce
-  dépôt soit lu avec la marge déclarée, la moitié de la borne d'évidence. Archive comprise, il en occupe 54 % : voir
-  « Point à trancher ».
+  dépôt soit lu avec la marge déclarée, la moitié de la borne d'évidence. Archive comprise, il occupe 54 % d'une borne de
+  4 Mio : résolu par D8.
 
 ## Exigences couvertes
 
@@ -27,6 +27,7 @@
 | `historical-change-reading` | Un changement archivé est publié comme historique | D1, D2, §Persistance |
 | `historical-change-reading` | Une lecture de changements ne rend l'historique que sur demande | D3, §Contrats |
 | `historical-change-reading` | Un changement historique ne compte pas comme travail en cours | D4 |
+| `provider-ingestion-budget` | The default evidence budget is qualified on measured corpora | D8 |
 
 ## Composants et frontières
 
@@ -302,19 +303,24 @@ Les deux colonnes sont ajoutées ; une ligne antérieure à la migration vaut «
 - **Compromis** : une archive illisible se voit dans l'état des catégories de changements, qui refuse la publication.
 - **ADR** : non concerné.
 
-## Point à trancher
+### D8 : la borne d'évidence passe de 4 à 12 Mio
+- **Nature** : [DÉCISION] Tranché par le mainteneur le 2026-12-26 : 12 Mio.
+- **Exigences servies** : The default evidence budget is qualified on measured corpora (MODIFIED)
+- **Choix** : `ProviderIngestionBudget.DEFAULT` porte 12 Mio d'évidence ; la marge déclarée reste la moitié. Relevé du
+  2026-12-26, archives comprises :
 
-[CONTRADICTION] La réponse « budget : celui par défaut, les deltas archivés n'étant pas lus » suppose que l'archive sans ses
-deltas tient dans la borne. Mesurée le 2026-12-26 (4 194 304 octets d'évidence), elle n'y tient pas toujours :
+  | Espace de travail | Archivés | Évidence (octets) | Part de 4 Mio | Part de 12 Mio |
+  |---|---|---|---|---|
+  | ce dépôt | 183 | 2 277 806 | 54 % | 18 % |
+  | `nexus-context-engine` | 52 | 1 376 688 | 33 % | 11 % |
+  | `minos-code-intelligence` | 258 | 5 201 825 | 124 % | 41 % |
 
-| Espace de travail | Archivés | Évidence (octets) | Part de la borne |
-|---|---|---|---|
-| ce dépôt | 177 | 2 267 161 | 54 %, au-delà de la marge déclarée |
-| `nexus-context-engine` | 50 | 1 343 950 | 32 % |
-| `minos-code-intelligence` | 254 | 5 185 610 | 124 %, synchronisation refusée |
-
-Recommandation : porter la borne d'évidence à 12 Mio au moins, avec la requalification que demande `provider-ingestion-budget`,
-avant de publier 1.2.5. La borne n'est pas modifiée ici.
+- **Alternatives écartées** : garder 4 Mio (l'exigence n'est plus tenue pour ce dépôt, et un projet à grande archive est
+  refusé) ; ne pas compter l'archive (une lecture de provider ne serait plus bornée par ce qu'elle cite).
+- **Compromis** : une lecture peut citer trois fois plus de texte avant d'être refusée.
+- **Reste ouvert** : [QUESTION] la borne de 100 000 lignes n'est pas changée ; `minos-code-intelligence` en occupe 72 % et ce
+  dépôt 60 %. Elle devient la première qu'un projet qui grandit atteindra.
+- **ADR** : non concerné.
 
 ## Écarts constatés
 
@@ -329,6 +335,7 @@ avant de publier 1.2.5. La borne n'est pas modifiée ici.
 |---|---|---|---|
 | Un changement archivé est publié comme historique | les quatre | `OpenSpecArchivedChangesTest`, `NormalizedProjectContentTest`, `MorpheusApiProjectSyncIntegrationTest`, `BusinessContentQueryBackendParityTest`, `ProviderAntiLockInTest` | écrit |
 | Une lecture … que sur demande | les quatre | `ArchivedChangesStayOutOfCurrentWorkTest`, `ArchivedChangesReaderArchitectureTest`, transcriptions de la CLI et de MCP, `MorpheusChangesHttpRoutesContractTest`, `PublicPayloadConvergenceTest` | écrit |
+| The default evidence budget is qualified … | les trois | `OpenSpecEvidenceBudgetQualificationTest`, `RepositorySpecificationCorpusFitsTheDefaultBudgetTest` | écrit |
 | Un changement historique ne compte pas … | les deux | `ArchivedChangesStayOutOfCurrentWorkTest`, `ControlledChangeLifecycleMutationServiceTest` | écrit |
 
 ## Documentation durable et diagrammes à mettre à jour
@@ -341,7 +348,8 @@ guide UPGRADE de la version qui porte la migration.
 Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
 
 - Modèle : le rangement dans la source est un fait structurel de `ChangeProposal`, sans état temporel (D4).
-- Budget : celui par défaut, les deltas archivés n'étant pas lus.
+- Budget : celui par défaut, les deltas archivés n'étant pas lus. Révisé le 2026-12-26 après mesure : la borne d'évidence
+  par défaut passe à 12 Mio (D8).
 - Date : un répertoire sans préfixe de date est lu, sa date est absente.
 - Archive mal formée : même règle qu'un changement actif, la publication est refusée et nomme le fichier.
 - Version : la migration part avec 1.2.5.

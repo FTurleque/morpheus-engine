@@ -48,8 +48,9 @@ et par le paramètre `archived=true` de la route HTTP des changements.
 
 - Un changement archivé dont la proposition est illisible fait refuser la synchronisation, comme un changement en cours. Le
   refus nomme le fichier, et la dernière publication reste en place.
-- L'archive compte dans les bornes de lecture d'un projet. Une archive très volumineuse peut faire refuser une
-  synchronisation que 1.2.4 acceptait ; le refus nomme la borne atteinte, et la dernière publication reste en place.
+- L'archive compte dans les bornes de lecture d'un projet. La borne sur le texte cité passe de 4 à 12 Mio pour lui faire
+  place ; les autres ne changent pas. Une archive très volumineuse peut encore faire refuser une synchronisation que 1.2.4
+  acceptait : le refus nomme la borne atteinte, et la dernière publication reste en place.
 
 **Changement de forme à connaître.** Chaque changement rendu par la CLI en JSON, par MCP ou par HTTP porte deux champs de
 plus, `archived` et `archivedOn`. `changes get` les affiche aussi en texte. Aucun champ existant ne change.
