@@ -69,13 +69,19 @@ jobs:
   windows-release:
     name: signed-provenance (windows-x64)
     runs-on: windows-latest
-    # ci.yml's Windows leg already runs the full M28 gate (scripts\validate-m28.ps1) on every push to
-    # main and every PR, so by the time a tag exists on main this has normally already passed on this
-    # exact commit. Running it again here (before the release artifact is even built) is deliberate
-    # defense-in-depth: a release must never depend on trusting that upstream CI history is intact,
+    # The release rehearsal of nightly.yml runs this same M28 gate, by the same interpreter and with the same
+    # arguments, and a tag is created only on a commit whose rehearsal is green
+    # (docs/project/validation/RELEASE_QUALIFICATION.md): ReleaseGateRehearsalContractTest refuses two invocations
+    # that differ by more than the origin of the version. ci.yml's Windows leg runs the gate on every push to main
+    # too, without -BaseRef. Running it again here (before the release artifact is even built) is deliberate
+    # defense-in-depth: a release must never depend on trusting that upstream history is intact,
     # unbypassed, or correctly attributed to this exact commit -- it re-proves the wizard/transactional-
     # upgrade/uninstall wiring directly in the pipeline that is about to publish.
-    timeout-minutes: 45
+    #
+    # Whole-job duration of v1.2.4: 29.5 minutes; the gate alone took up to 29.4 minutes on the runs of ci.yml from 24
+    # to 25/12/2026, and its interrupted-upgrade scenarios add about ten, not measured on a runner yet: some 41
+    # minutes at worst. Twice that, rounded up to the ten: a tag must not be lost to a slow runner.
+    timeout-minutes: 90
     permissions:
       contents: read
 

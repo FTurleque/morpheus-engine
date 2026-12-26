@@ -51,7 +51,8 @@ Mainteneur ; CI.
 | La répétition exécute `validate-m20` | existant vérifié | `.github/workflows/nightly.yml`, job `release-rehearsal` |
 | Le tag exécute le gate M28 avec `-BaseRef origin/main` | existant vérifié | `.github/workflows/release.yml`, étape « Run full M28 gate before release » |
 | La CI exécute le gate M28 sans `-BaseRef` | existant vérifié | `.github/workflows/ci.yml`, étape « Run full M28 gate on Windows » |
-| Ce que `-BaseRef` change dans le gate | question ouverte | à lire dans `scripts/validate-m28.ps1` avant les tâches |
+| `-BaseRef` vaut `origin/main` par défaut ; il sert à `git diff --check` contre la base | existant vérifié | `scripts/validate-m28.ps1`, `scripts/validate-r2.ps1`, `scripts/validate-m27.ps1` |
+| Le shell de l'étape compte : le même script se comporte autrement sous `pwsh` et sous Windows PowerShell 5.1 | existant vérifié | `release.yml`, étape en `shell: powershell` |
 | La cause exacte des deux refus | existant vérifié par leurs correctifs, non rejoué | commits de correction de l'installeur cités par la validation 1.2.4 |
 
 ## Impact
@@ -62,7 +63,4 @@ ADR : non concerné.
 
 ## Questions ouvertes
 
-- **`-BaseRef`** (à lever en tâche 1.1) : que compare le gate avec ce paramètre, et un commit de `main` non tagué peut-il
-  l'exercer à l'identique ?
-- **Coût** (mainteneur) : le gate M28 complet dure de l'ordre du quart d'heure d'après le commentaire de `ci.yml` ;
-  l'ajouter à chaque nuit, ou seulement sur `workflow_dispatch` ?
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.

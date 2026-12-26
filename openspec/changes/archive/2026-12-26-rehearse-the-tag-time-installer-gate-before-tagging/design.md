@@ -169,6 +169,8 @@ La boucle de correction ne consomme plus de numéro de version.
 |---|---|---|---|
 | Le commentaire de `release.yml` dit que le gate « a normalement déjà passé sur ce commit exact » en CI | `release.yml`, job `windows-release` | `ci.yml` : arguments différents | corriger le commentaire avec ce changement |
 | `ci.yml` porte la version en dur (`1.2.4`) alors que la lane nocturne la lit du POM | `ci.yml` | `nightly.yml` | hors périmètre ; à signaler |
+| « La commande qui décide d'une publication n'est jamais exécutée avant que le tag existe » : la cible `r3` de la lane nocturne Windows lance déjà ce gate, par le dispatcher et `validate-r3.ps1`, avec la même base | `proposal.md` | `nightly.yml`, job `windows-validators` ; `scripts/validate-r3.ps1` | la répétition reste utile : `r3` n'est pas tenue égale à la release (interpréteur, arguments) et refuse une branche qui modifie un workflow ; le coût nocturne en double est à arbitrer par le mainteneur |
+| La limite de 45 minutes de `windows-release` laissait 4 minutes au pire cas estimé (gate 29,4 min, scénarios de mise à jour interrompue 10 min, reste du job 1,1 min) | `release.yml` | durées des exécutions de la CI | portée à 90 minutes, justification dans le commentaire ; un tag ne doit pas être perdu par un délai |
 
 ## Stratégie de vérification
 
@@ -185,4 +187,8 @@ Page durable `release-gate-rehearsal.md` ; `docs/project/validation/RELEASE_QUAL
 
 ## Questions ouvertes
 
-Aucune au-delà de celles de la proposition.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- `-BaseRef` : un commit de `main` non tagué exerce le gate à l'identique, la valeur par défaut étant celle du tag. Le contrat
+  compare aussi le `shell` de l'étape.
+- Coût : le gate s'exécute chaque nuit et sur `workflow_dispatch`.

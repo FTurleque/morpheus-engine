@@ -313,7 +313,15 @@ en une étape, dit ce que sont les fichiers en place, pour qu'un retour arrière
 
 Une restauration qui échoue garde le journal et le rollback ; le lancement suivant la reprend. Un journal illisible, ou
 écrit par 1.2.1 (`activating`), ne prouve rien : seuls les fichiers en place, le staging et le rollback décident.
-Un refus écrit sa raison dans `%LOCALAPPDATA%\MORPHEUS\install.log`, seule trace que Setup laisse du moteur, lancé masqué.
+Dans chaque passe, `morpheus.exe` part le premier et revient le dernier : sa présence dit que la version en place est
+entière. Un client IA qui relance son serveur dès qu'il s'arrête ne le peut plus une fois ce fichier mis de côté.
+
+Avant de remplacer, Setup relève les programmes lancés depuis `{app}` (`-SurveyPrograms`) et demande : réessayer, les
+fermer, ou annuler. Il ne passe `-CloseHeldPrograms` qu'après la deuxième réponse ; le client IA n'est jamais fermé. Sans ce
+commutateur, donc en mode silencieux, le moteur attend puis refuse sans rien fermer ni déplacer. Un refus écrit sa raison,
+le fichier tenu et les programmes relevés dans `%LOCALAPPDATA%\MORPHEUS\install.log`, et dans un rapport INI (`-ReportPath`)
+que Setup, qui lance le moteur masqué, affiche. Détail :
+[programmes qui tiennent une installation ouverte](specifications/installer-held-program-recovery.md).
 
 Setup lance ses scripts par Windows PowerShell 5.1, qui hérite du `PSModulePath` du terminal d'origine. Chaque script
 place d'abord les modules de sa propre édition (`$PSHOME\Modules`) : ceux de PowerShell 7 n'y fonctionnent pas.
@@ -359,6 +367,8 @@ variables d’environnement seules. Plutôt que de renoncer à tester la sélect
   `_STATE_PATH`, `_LOG_PATH`, `_BACKUP_ROOT`, `_CLAUDE_DESKTOP_CONFIG_PATH`,
   `_COPILOT_JETBRAINS_CONFIG_PATH`) et les repasse en `-DataRoot`/`-ConfigRoot`/`-StatePath`/`-LogPath`/
   `-BackupRoot`/`-ClaudeDesktopConfigPath`/`-CopilotJetBrainsConfigPath` au script appelé ;
+- `GetInstallLogPath` lit de même `MORPHEUS_SMOKE_INSTALL_LOG_PATH` : une fumée qui provoque un refus n'écrit pas dans
+  l'`install.log` de la machine ;
 - tout le code lisant ces variables est entouré de `#ifdef SmokeMode` : un build de production (sans ce
   define) ne contient tout simplement pas ce chemin de code, même si les variables d’environnement sont
   présentes sur la machine ;
@@ -370,7 +380,8 @@ variables d’environnement seules. Plutôt que de renoncer à tester la sélect
 production. `scripts/verify-windows-setup-mcp-smoke.ps1` l’utilise pour dérouler le chemin de code réel
 (wizard → détection → sélection via `/MORPHEUSMCPCLIENTS` → `CurStepChanged` → `configure-mcp-clients-setup.ps1`
 → gestionnaire → écriture) contre un faux Claude Desktop sandboxé, preuve incluse que les entrées MCP
-étrangères et les propriétés non liées sont préservées, que l’opération est idempotente, qu’une entrée
+étrangères et les propriétés non liées sont préservées, que l’opération est idempotente, qu’une mise à jour silencieuse
+est refusée tant qu’un serveur MCP est ouvert et réussit une fois ce serveur fermé, qu’une entrée
 modifiée manuellement survit à la désinstallation, et qu’une entrée possédée non modifiée est retirée
 proprement — sans jamais toucher la vraie configuration Claude Desktop de la machine.
 

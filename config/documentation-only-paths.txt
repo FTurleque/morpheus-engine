@@ -1,0 +1,20 @@
+# The paths a pull request may change and still take the documentation-only lane of ci.yml, which runs
+# `mvnw clean verify` on Windows in place of the M28 gate and its installers. The only declaration of these paths.
+#
+# scripts/classify-pull-request-lane.py reads this file at the base commit of the pull request: a path that no line
+# admits, or that a `!` line takes back, gives the complete lane. DocumentationOnlyLaneContractTest refuses a line that
+# admits a source, a script, a build or workflow file, a public contract, or a page the M28 gate reads.
+#
+# One pattern per line: `dir/**` is everything below dir, `*` stays inside one path segment, `!` takes back.
+docs/**
+openspec/**
+*.md
+
+# A public contract, read by validate-m27.
+!docs/developer/reference/openapi/**
+# Archgate rules: executable TypeScript that lives beside the decision records.
+!docs/architecture/adr/*.rules.ts
+# The pages the M28 gate reads.
+!docs/user/MCP_CLIENTS.md
+!docs/project/roadmap/M28_EXECUTION.md
+!docs/project/validation/VALIDATION_M28.md
