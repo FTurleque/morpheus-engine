@@ -178,7 +178,7 @@ class RotatingOperationalLogFileTest {
     @EnabledOnOs(OS.LINUX)
     void writersWaitingForASlowFileLeaveTheCarriersToTheOthers() throws Exception {
         Path pipe = temporaryDirectory.resolve("slow.jsonl");
-        assertEquals(0, new ProcessBuilder("mkfifo", pipe.toString()).start().waitFor());
+        assertEquals(0, new ProcessBuilder("/usr/bin/mkfifo", pipe.toString()).start().waitFor());
         RotatingOperationalLogFile log = RotatingOperationalLogFile.openFile(pipe, 1024 * 1024, 1, metrics);
         int writers = Runtime.getRuntime().availableProcessors() + 2;
         CountDownLatch arrived = new CountDownLatch(writers);
