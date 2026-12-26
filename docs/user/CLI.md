@@ -117,6 +117,15 @@ morpheus sync-status --project <projectId>
 
 Une synchronisation publiée est conservatrice : un candidat défaillant ne remplace pas l’ancien snapshot `ACTIVE`.
 
+Le reçu dit ce qui a été fait. `published=true` : un snapshot vient d’être publié, `mode=FULL_REBUILD`, et
+`fullRebuildReason` dit pourquoi. `published=false` : aucune source n’a changé depuis la dernière synchronisation, rien
+n’est publié, `mode=INCREMENTAL`. Dans les deux cas, `snapshotId`, `requirements` et `traceLinks` décrivent le snapshot
+`ACTIVE`, donc ce que les autres commandes rendent. `--force` publie même quand rien n’a changé.
+
+Quand une source ne peut pas être lue ou que son dossier manque, la commande est refusée (`source scan is incomplete`, code
+de sortie 4, `STATE_ERROR`) avant toute lecture. L’échec est enregistré, l’ancien snapshot `ACTIVE` reste en service et la
+synchronisation suivante publie en entier.
+
 La lecture d’un workspace est bornée en volume : taille d’un document, nombre de fichiers, octets lus, lignes, blocs,
 entités et évidence citée, comptés sur toute la lecture. Une ligne citée plusieurs fois dans un même fichier (par la
 spécification, son exigence et son scénario) ne compte qu’une fois. Les bornes sont fixes et ne se règlent pas.

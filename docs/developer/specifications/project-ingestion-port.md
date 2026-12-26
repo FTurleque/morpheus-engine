@@ -11,8 +11,8 @@ par `ProjectContentIngestion`, celui du fournisseur avec lequel le projet a ét�
 ([`project-provider-binding.md`](project-provider-binding.md)). Ce chemin refuse par son nom une lecture incomplète,
 publie telle quelle une lecture complète, et laisse au module du fournisseur les répertoires qu'il lit.
 
-- **Acteurs** : la synchronisation HTTP (`MorpheusProjectSyncApiService`), les commandes CLI `sync` et `analyze change`
-  (`MorpheusProjectCli`, `MorpheusChangeCli`), le catalogue `PublishableProviderCatalog` que le câblage du processus
+- **Acteurs** : la synchronisation (`ProjectSynchronization`, qu'appellent la route HTTP et la commande `sync` :
+  [`project-synchronization.md`](project-synchronization.md)), la commande CLI `analyze change` (`MorpheusChangeCli`), le catalogue `PublishableProviderCatalog` que le câblage du processus
   construit, les fournisseurs OpenSpec, Markdown structuré et synthétique.
 - **Inclus** : `ProjectContentIngestion`, `IncompleteProjectReadException`, l'enregistrement de l'échec de synchronisation,
   les deux règles de la frontière des transports.
@@ -64,21 +64,21 @@ la réponse HTTP d'un refus ne porte que le texte.
 
 ### L'échec enregistré et l'instantané actif (R2)
 
-`[EXISTANT VÉRIFIÉ]` Dans `MorpheusProjectSyncApiService` et `MorpheusProjectCli`, la lecture et la publication sont dans un
-`try` ; toute `RuntimeException` appelle `syncService.fail(plan, …)` puis est relancée. La publication n'a pas eu lieu :
+`[EXISTANT VÉRIFIÉ]` Dans `ProjectSynchronization`, toute `RuntimeException` levée après la préparation du plan, donc un refus
+de lecture, clôt le plan en échec (`IncrementalSyncService.fail`) puis est relancée. La publication n'a pas eu lieu :
 l'instantané actif est celui d'avant. Côté HTTP, les diagnostics relayés passent par `BoundedDiagnostics.remote`.
 
 ### Les répertoires et le fournisseur inscrit (R1, R4, R6, R7, R8)
 
 `[EXISTANT VÉRIFIÉ]` Chaque module de fournisseur déclare ses répertoires (`OpenSpecSpecificationProvider.SOURCE_DIRECTORIES`,
-`StructuredMarkdownSpecificationProvider.SOURCE_DIRECTORIES`) ; le catalogue les remet avec le lecteur, et les transports
-passent ceux du fournisseur du projet au scanneur. Un transport ne construit aucun fournisseur ni lecteur : le câblage
+`StructuredMarkdownSpecificationProvider.SOURCE_DIRECTORIES`) ; le catalogue les remet avec le lecteur, et la
+synchronisation passe ceux du fournisseur du projet au scanneur. Un transport ne construit aucun fournisseur ni lecteur : le câblage
 du processus construit le catalogue une fois (`PackagedProviders`), et la règle sur le bytecode de R8 le tient.
 `analyze change` lit aussi par l'ingestion, par le lecteur du fournisseur du projet, mais n'enregistre aucune
 synchronisation.
 
 `[EXISTANT VÉRIFIÉ]` Un projet dont le fournisseur n'est pas dans le catalogue du launcher est refusé par son nom avant
-toute lecture : HTTP `409`, CLI `STATE_ERROR`. Le refus ne passe pas par `syncService.fail`, qui exige l'inventaire
+toute lecture : HTTP `409`, CLI `STATE_ERROR`. Le refus ne passe pas par la clôture d'un plan, qui exige l'inventaire
 scanné sous les répertoires du fournisseur : l'état de synchronisation n'enregistre pas ce refus.
 
 ## Diagrammes
@@ -108,34 +108,38 @@ flowchart TD
     K -->|"non"| U{"Catégorie UNSUPPORTED ?"}
     U -->|"oui"| W["publiée + avertissement qui la nomme"]
     U -->|"non"| P["publiée telle que rendue par le port"]
-    X --> F["syncService.fail : synchronisation enregistrée en échec<br/>instantané actif inchangé"]
+    X --> F["IncrementalSyncService.fail : synchronisation enregistrée en échec<br/>instantané actif inchangé"]
 ```
 
 ### Qui lit un projet, et par quel chemin ?
 
 Type : sequenceDiagram (UML).
-Existant vérifié. Il répond à R1 et R4 : les trois transports qui lisent passent par l'ingestion, jamais par un type
-de fournisseur hors du port.
+Existant vérifié. Il répond à R1 et R4 : une synchronisation lit par l'ingestion, jamais par un type de fournisseur hors du
+port. `analyze change` lit par la même ingestion, sans scan ni plan.
 
 ```mermaid
 sequenceDiagram
     participant T as Transport (api ou cli)
     participant K as PublishableProviderCatalog
+    participant U as ProjectSynchronization
     participant I as ProjectContentIngestion
     participant P as SpecificationContentReader (fournisseur)
     participant S as ProjectSnapshotImportService
     T->>K: providerOf(projet)
     K-->>T: lecteur et répertoires du fournisseur inscrit
-    T->>T: scanne ces répertoires
-    T->>I: read(workspace, projectId, résolveur d'identités)
+    T->>U: synchronize(projet, fournisseur, workspace)
+    U->>U: scanne ces répertoires
+    U->>I: read(workspace, projectId, résolveur d'identités)
     I->>P: read(requête des huit catégories)
     P-->>I: ProviderReadResult
     alt lecture complète ou publiable
-        I-->>T: NormalizedProjectContent
-        T->>S: publishFull(contenu)
+        I-->>U: NormalizedProjectContent
+        U->>S: publishFull(contenu)
+        U-->>T: reçu
     else lecture incomplète
-        I-->>T: IncompleteProjectReadException (409 ou STATE_ERROR)
-        T->>T: syncService.fail(plan)
+        I-->>U: IncompleteProjectReadException
+        U->>U: plan clos en échec
+        U-->>T: IncompleteProjectReadException (409 ou STATE_ERROR)
     end
 ```
 
@@ -147,13 +151,15 @@ Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences
 flowchart LR
     subgraph cli["CLI et câblage"]
         packaged["launch.PackagedProviders"]
-        project["MorpheusProjectCli<br/>MorpheusChangeCli"]
+        project["MorpheusProjectCli"]
+        change["MorpheusChangeCli"]
     end
     subgraph api["API HTTP locale et distante"]
         sync["MorpheusProjectSyncApiService"]
     end
     subgraph app["Ingestion et publication"]
         catalog["PublishableProviderCatalog<br/>PublishableProvider"]
+        synchronization["ProjectSynchronization"]
         ingestion["ProjectContentIngestion"]
         port{{"port SpecificationContentReader"}}
     end
@@ -166,8 +172,11 @@ flowchart LR
     packaged -->|"construit"| markdown
     project -->|"providerOf(projet)"| catalog
     sync -->|"providerOf(projet)"| catalog
-    project --> ingestion
-    sync --> ingestion
+    change -->|"providerOf(projet)"| catalog
+    project --> synchronization
+    sync --> synchronization
+    synchronization --> ingestion
+    change --> ingestion
     ingestion -->|"read"| port
     openspec -->|"implémente"| port
     markdown -->|"implémente"| port
@@ -227,9 +236,6 @@ lecteur dont l'identifiant n'est pas celui de son fournisseur.
 
 ## Écarts et questions ouvertes
 
-- **Preuve manquante : « the sync MUST be recorded as failed ».** Aucun test ne lit l'état de synchronisation après un
-  refus : les tests vérifient le message, le code (`409`, `STATE_ERROR`) et l'instantané actif inchangé, pas la
-  synchronisation enregistrée en échec. La preuve est le code (`syncService.fail`), relu le 2026-11-04.
 - **Preuve manquante : refus par le serveur distant.** Le scénario « The refusal over HTTP discloses no server path »
   vise la requête passée par le serveur remote. Les tests asserts l'absence du chemin de l'espace de travail
   (`assertFalse(body.contains(workspace))`) sur le serveur **local**
@@ -241,8 +247,7 @@ lecteur dont l'identifiant n'est pas celui de son fournisseur.
   l'agrégateur strict (tâche 3.5 archivée). Preuves voisines : la moitié « tel que rendu par le port » est tenue par
   `ProjectContentIngestionTest#aReadWhoseCategoriesAreReadOrAbsentIsPublishedAsTheProviderReturnedIt`, et une
   re-synchronisation sans changement de source ne republie rien
-  (`MorpheusCliTest#firstSyncBootstrapsThenRepeatedSyncsStayIncrementalUntilForceIsRequested` : `published=false`,
-  `requirements=0`) ; ce n'est pas la comparaison de deux publications complètes.
+  (`MorpheusCliTest#firstSyncBootstrapsThenRepeatedSyncsStayIncrementalUntilForceIsRequested` : `published=false`) ; ce n'est pas la comparaison de deux publications complètes.
 - `[EXISTANT VÉRIFIÉ]` Dans le code de production, les lecteurs OpenSpec et Markdown structuré sont construits par le seul
   câblage du processus ; le lecteur synthétique ne passe par l'ingestion que dans les tests.
 - **Preuve manquante : « the sync state records the failure » pour un fournisseur non embarqué** (voir le comportement
@@ -256,7 +261,7 @@ lecteur dont l'identifiant n'est pas celui de son fournisseur.
 | R1 | A sync reads through the port | séquence | archive `2026-10-25-ingest-a-project-through-the-provider-port` | [`MorpheusApiProjectSyncIntegrationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusApiProjectSyncIntegrationTest.java)`#registersSyncsQueriesAndReopensEntireHeadlessSurface` ; [`ProjectContentIngestionTest`](../../../morpheus-application/src/test/java/com/morpheus/application/ingestion/ProjectContentIngestionTest.java)`#aReadWhoseCategoriesAreReadOrAbsentIsPublishedAsTheProviderReturnedIt` |
 | R1 | A transport depends on a reader outside the port | séquence | idem | [`TransportsReadAProjectThroughTheProviderPortTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/TransportsReadAProjectThroughTheProviderPortTest.java)`#aTransportReachesAProviderOnlyThroughThePort` |
 | R1 | The same path with another provider | séquence | idem | [`ProviderAntiLockInTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/ProviderAntiLockInTest.java)`#oneProviderNeutralPublicationPublishesEachOfTheThreeFormats` |
-| R2 | One group of sources cannot be read | organigramme | idem | `MorpheusApiProjectSyncIntegrationTest#aSyncWhoseChangesCannotBeReadIsRefusedByNameAndLeavesTheActiveSnapshot` ; CLI : [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#aSyncWhoseChangesCannotBeReadIsRefusedByNameAndLeavesTheActiveSnapshot` ; unitaire : `ProjectContentIngestionTest#aFailedCategoryRefusesThePublicationAndNamesIt` ; « enregistrée en échec » : **preuve manquante** |
+| R2 | One group of sources cannot be read | organigramme | idem | `MorpheusApiProjectSyncIntegrationTest#aSyncWhoseChangesCannotBeReadIsRefusedByNameAndLeavesTheActiveSnapshot` ; CLI : [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#aSyncWhoseChangesCannotBeReadIsRefusedByNameAndLeavesTheActiveSnapshot` ; unitaire : `ProjectContentIngestionTest#aFailedCategoryRefusesThePublicationAndNamesIt` ; « enregistrée en échec » : [`ProjectSynchronizationTest`](../../../morpheus-application/src/test/java/com/morpheus/application/sync/ProjectSynchronizationTest.java)`#aReadThatFailsClosesThePlanAndLeavesTheActiveSnapshot` |
 | R2 | A category that is simply absent | organigramme | idem | `MorpheusApiProjectSyncIntegrationTest#aSyncOfAWorkspaceWithoutAnyChangePublishesItsSpecifications` |
 | R2 | A requirement the provider could not normalize | organigramme | idem | `MorpheusApiProjectSyncIntegrationTest#aSyncNamesTheRequirementItSkippedWithoutNamingTheServerWorkspace` ; `MorpheusCliTest#aSyncNamesTheRequirementItSkippedAndTheFenceThatWasNeverClosed` ; `ProjectContentIngestionTest#aCategoryPartialForAnotherReasonIsPublishedWithItsDiagnostics` |
 | R2 | A category the provider does not support | organigramme | idem | `ProjectContentIngestionTest#anUnsupportedCategoryIsPublishedAndNamedByAWarning` et `#anUnsupportedCategoryTheProviderAlreadyNamedIsNotNamedTwice` |

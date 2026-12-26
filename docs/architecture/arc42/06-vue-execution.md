@@ -12,8 +12,8 @@
 sequenceDiagram
   autonumber
   actor U as Utilisateur
-  participant S as CLI / MCP / HTTP
-  participant A as Application
+  participant S as CLI / HTTP
+  participant A as Application (un seul cas d'usage)
   participant P as Provider
   participant W as Workspace
   participant K as Snapshot services
@@ -21,6 +21,8 @@ sequenceDiagram
 
   U->>S: demande de synchronisation
   S->>A: use case sync
+  A->>W: scan des sources
+  A->>DB: tentative enregistrée
   A->>P: lecture via contrat provider
   P->>W: lecture bornée des sources
   W-->>P: contenu source
@@ -30,9 +32,15 @@ sequenceDiagram
   K->>DB: activation atomique si valide
   DB-->>K: snapshot actif
   K-->>A: résultat de sync
-  A-->>S: résultat structuré
+  A->>DB: clôture de la tentative
+  A-->>S: reçu
   S-->>U: succès / diagnostics
 ```
+
+La séquence est écrite une fois, dans l'application : une surface choisit le déclencheur et met en forme le reçu. Un scan
+incomplet ou une lecture refusée clôt la tentative en échec sur toute surface ; sans source changée et sans demande
+forcée, rien n'est publié et le reçu décrit le snapshot actif
+([`project-synchronization`](../../developer/specifications/project-synchronization.md)).
 
 Invariants :
 

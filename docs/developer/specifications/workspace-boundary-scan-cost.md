@@ -84,7 +84,7 @@ système externe).
 
 ### Qui lance un scan, et qui décide de la frontière ?
 
-Type : composants · Existant vérifié (`LocalSourceInventoryScanner.scan`, `scanInternal`, et ses deux appelants) · Exigences R1, R5.
+Type : composants · Existant vérifié (`LocalSourceInventoryScanner.scan`, `scanInternal`, et son appelant `ProjectSynchronization`) · Exigences R1, R5.
 
 ```mermaid
 flowchart LR
@@ -95,6 +95,7 @@ flowchart LR
         PC["MorpheusProjectCli"]
     end
     subgraph ING["Ingestion et publication : sync"]
+        UC["ProjectSynchronization"]
         SC["LocalSourceInventoryScanner"]
         W["SourceRootWalk"]
         B["ScanWorkspaceBoundary<br/>une instance par scan"]
@@ -103,8 +104,9 @@ flowchart LR
         R["SourceInventoryScanResult"]
     end
     FS[("espace de travail local")]
-    AS -->|"scan"| SC
-    PC -->|"scan"| SC
+    AS -->|"synchronize"| UC
+    PC -->|"synchronize"| UC
+    UC -->|"scan"| SC
     SC -->|"une marche par racine"| W
     W -->|"avant et après lecture"| B
     W -->|"réserve, épuise"| BU
@@ -114,7 +116,7 @@ flowchart LR
     SC -->|"complete ou incomplete"| R
 ```
 
-La CLI et l'API emploient le même scanner : la frontière ne dépend pas du transport. Seule `ScanWorkspaceBoundary` décide
+La CLI et l'API scannent par le même cas d'usage : la frontière ne dépend pas du transport. Seule `ScanWorkspaceBoundary` décide
 qu'un chemin sort de l'espace, et seule `SourceFingerprint` lit un contenu. Un refus rend un résultat `incomplete`, jamais
 un inventaire partiel présenté comme complet.
 
