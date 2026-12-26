@@ -4,10 +4,19 @@
 
 ## Contexte
 
-- [EXISTANT VÉRIFIÉ] `MorpheusCli#printHelp` écrit un bloc de tête (usage, commandes de base, variables d'environnement,
-  codes de sortie) puis `MODES_AND_FAMILIES`, ligne à ligne.
+- [EXISTANT VÉRIFIÉ] Avant ce changement, `MorpheusCli` répartit le texte en quatre constantes : `HEADER` (titre et forme
+  générale), `COMMANDS` (commandes de base), `ENVIRONMENT_AND_EXIT_CODES` et `MODES_AND_FAMILIES`. `printHelp` imprime les
+  trois premières telles quelles (fin de ligne `\n`), puis la quatrième ligne à ligne (séparateur de la plateforme).
+- [EXISTANT VÉRIFIÉ] `help <mots>` filtre les lignes de `COMMANDS` et celles de `MODES_AND_FAMILIES` qui commencent par
+  `morpheus` (capacité `cli-command-help`).
+- [EXISTANT VÉRIFIÉ] Huit titres portent un identifiant de jalon : les sept de la proposition et « Assisted reasoning (M27,
+  read-only) ». Aucune ligne explicative n'en porte.
 - [EXISTANT VÉRIFIÉ] `CliCommandTranscriptTest` et `MorpheusCliTest#theHelpBranchWritesTheWholeHelpForEveryFormOfTheHelpRequest`
   tiennent le texte.
+- [EXISTANT VÉRIFIÉ] Lecteurs de l'aide dans le dépôt : aucun ne lit par position de ligne. Lisent un **titre** :
+  `MorpheusCliTest`, `MorpheusMainTest`, `ProductionIntegrityContractTest` (M21), `ProviderPluginPlatformContractTest`
+  (M22) et les validateurs `validate-m23` à `validate-m26` et `validate-r2`, `.ps1` et `.sh`. Lisent des lignes d'usage
+  quel que soit leur ordre : `MorpheusHelpInvocationsParseTest`, `CliCommandPathsTest`, `distribution/build-portable.*`.
 
 ## Exigences couvertes
 
@@ -18,7 +27,8 @@
 
 ## Composants et frontières
 
-`MorpheusCli` seul. Frontière : la branche de l'aide reste l'unique auteur du texte.
+`MorpheusCli` seul écrit le texte. Frontière : la branche de l'aide reste l'unique auteur du texte. Les tests et les
+validateurs qui citent un titre suivent le nouveau titre ; `CliCommandRun#printText`, sans appelant, est retiré.
 
 ## Modèle de domaine et invariants
 
@@ -62,8 +72,10 @@ Sans objet : texte constant.
 
 ## Compatibilité, migration et retour arrière
 
-Un script qui lit l'aide par position de ligne serait rompu ; aucun n'est connu dans le dépôt (à vérifier par une
-recherche, tâche 1.1). Retour arrière : remettre l'ancienne transcription.
+Un script qui lit l'aide par position de ligne, ou qui cherche un titre portant un jalon, est rompu ; dans le dépôt, seuls
+les lecteurs de titres du contexte le sont, et ils suivent dans le même changement. Sous Windows, les premières lignes de
+l'aide se terminent par le séparateur de la plateforme, comme les suivantes (D4). Retour arrière : remettre l'ancien
+texte, l'ancienne transcription et les titres cités.
 
 ## Diagrammes
 
@@ -107,6 +119,9 @@ flowchart TD
 - **Choix** : commandes de base ; composition ; critères et contraintes ; requêtes, vues et exports ; portefeuilles ; packs
   de règles ; mutation de cycle de vie ; orchestration ; MINOS et NEXUS ; plugins de provider ; intégrité du produit ;
   MCP ; API locale ; serveur distant ; variables d'environnement et codes de sortie en fin.
+- **Raisonnement assisté** : la section « Assisted reasoning (read-only) », que cette liste ne nomme pas, se place après les
+  portefeuilles et avant les packs de règles : elle ne fait qu'analyser, et l'analyse vient entre la lecture et la
+  gouvernance dans l'ordre de la proposition.
 - **Alternatives écartées** : ordre alphabétique (sépare lecture et écriture d'un même sujet).
 - **Compromis** : un ordre est toujours discutable ; il est déclaré une fois dans le test.
 - **ADR** : non concerné.
@@ -128,19 +143,30 @@ flowchart TD
 - **Compromis** : preuve ponctuelle, consignée dans la PR.
 - **ADR** : non concerné.
 
+### D4 : toute l'aide est imprimée ligne à ligne
+- **Nature** : [DÉCISION]
+- **Exigences servies** : Les sections de l'aide suivent l'ordre d'usage déclaré
+- **Choix** : chaque ligne se termine par le séparateur de la plateforme. Les variables et les codes de sortie, passés en
+  fin de texte, gardent leur propre constante, que `help <mots>` ne lit pas.
+- **Alternatives écartées** : garder deux façons d'imprimer (les fins de ligne changeraient deux fois dans un même texte
+  sous Windows).
+- **Compromis** : sous Windows, les octets des premières lignes changent ; leur texte non.
+- **ADR** : non concerné.
+
 ## Écarts constatés
 
 | Constat | Source A | Source B | Traitement proposé |
 |---|---|---|---|
-| `docs/user/CLI.md` suit-il l'ordre de l'aide ? | `docs/user/CLI.md` | `MorpheusCli#printHelp` | à relever en 1.1 ; aligné en 2.3 si le mainteneur le souhaite |
+| `docs/user/CLI.md` ne suit pas l'ordre de l'aide : composition avant les exigences et les changements, puis critères, contraintes, analyse, qualité, MINOS, NEXUS, JARVIS, transition de cycle de vie, API et MCP, codes de sortie ; requêtes, portefeuilles, packs de règles, plugins et serveur distant n'y ont pas de section | `docs/user/CLI.md` | `MorpheusCli#printHelp` | ordre de la page gardé : le mainteneur ne l'a pas demandé et ses sections numérotées sont citées par leur numéro ; la page dit l'ordre de l'aide |
+| `reason help` a son propre texte, dont le titre portait un jalon | `MorpheusReasoningCli` | exigence sur `morpheus help` | titre sans jalon ; le même test lit les deux aides |
 
 ## Stratégie de vérification
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| L'aide embarquée ne nomme aucun jalon | les deux | test de `morpheus-cli`, violation plantée | à écrire |
-| Les sections … ordre d'usage déclaré | Ordre des sections | même test | à écrire |
-| idem | Lignes d'usage conservées | comparaison consignée dans la PR ; gate de `public-surface-convergence` | manuel ; existant |
+| L'aide embarquée ne nomme aucun jalon | les deux | `MorpheusCliTest#noLineOfTheHelpNamesAMilestoneOfTheProject`, vu en échec sur l'ancien texte puis sur une ligne explicative plantée | vert |
+| Les sections … ordre d'usage déclaré | Ordre des sections | `MorpheusCliTest#theSectionsOfTheHelpFollowTheOrderOfUse`, vu en échec de même | vert |
+| idem | Lignes d'usage conservées | comparaison chiffrée dans `tasks.md`, 2.2 ; `CliCommandPathsTest#everyDeclaredPathIsInAUsageLineOfTheEmbeddedHelp` | égales ; vert |
 
 ## Documentation durable et diagrammes à mettre à jour
 
@@ -148,4 +174,6 @@ Page durable `cli-help-organization.md` ; `docs/user/CLI.md`.
 
 ## Questions ouvertes
 
-Aucune au-delà de celle de la proposition.
+Tranchées par le mainteneur le 2026-12-25, à la préparation de la campagne PREMIER-CONTACT :
+
+- Ordre des sections : celui de D1.

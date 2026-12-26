@@ -46,6 +46,9 @@ public final class MorpheusServerCli {
     }
 
     public static boolean handles(String[] args) {
+        if (GlobalArgs.askForHelp(args)) {
+            return false;
+        }
         for (int index = 0; index < args.length; index++) {
             String token = args[index];
             if (token.equals("--json")) continue;

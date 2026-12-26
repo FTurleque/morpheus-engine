@@ -174,7 +174,7 @@ instruction et la plupart des paramètres d'outils n'ont pas de description ; la
 scénarios et ne replie pas les accents ; `--help` après une commande est une erreur d'usage et chaque commande exige
 `--project` ; les changements archivés ne sont pas lus ; deux tags n'ont produit aucune release.
 
-Quatorze changements OpenSpec portent ce lot. Les changements 6, 7, 13 et 14 sont archivés sous
+Quatorze changements OpenSpec portent ce lot. Les changements 6, 7, 10, 11, 12, 13 et 14 sont archivés sous
 `openspec/changes/archive/` ; les autres sont actifs sous `openspec/changes/`, et leur avancement se lit dans leur
 `tasks.md`.
 
@@ -212,8 +212,7 @@ Quatorze changements OpenSpec portent ce lot. Les changements 6, 7, 13 et 14 son
 | 13 | `rehearse-the-tag-time-installer-gate-before-tagging` | le gate d'installeur du tag exécuté par la répétition, et un contrat qui les tient alignés | — |
 | 14 | `run-a-short-lane-for-documentation-only-pull-requests` | voie CI courte pour une pull request de documentation seule, classement qui échoue fermé | — |
 
-Le changement 9 est le plus lourd : il touche le domaine, les deux stores et trois surfaces, et porte une migration. Le
-changement 12 n'attend rien et peut partir le premier.
+Le changement 9 est le plus lourd : il touche le domaine, les deux stores et trois surfaces, et porte une migration.
 
 ## LATER — relevé, sans changement OpenSpec
 

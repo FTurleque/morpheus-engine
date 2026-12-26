@@ -11,10 +11,10 @@ Windows  .\morpheus\morpheus.exe <commande>
 Linux    ./morpheus/bin/morpheus <commande>
 ```
 
-JAR autonome pour usage développeur :
+JAR autonome pour usage développeur ; `<version>` est celle que rend `morpheus --version` :
 
 ```bash
-java -jar morpheus-cli-0.1.0-SNAPSHOT-all.jar <commande>
+java -jar morpheus-cli-<version>-all.jar <commande>
 ```
 
 Dans les exemples, `morpheus` désigne le launcher correspondant à la plateforme.
@@ -48,11 +48,20 @@ Les options globales doivent précéder la commande.
 
 ```bash
 morpheus help
+morpheus help sync
+morpheus sync --help
 morpheus version
 morpheus --version
 morpheus paths
 morpheus --json version
 ```
+
+`help` suivi d’une commande n’imprime que ses lignes d’usage ; `--help` ou `-h` après une commande fait de même, sans
+lire ses autres options ni l’exécuter. `help policy` rend toute la famille `policy`. Une commande inconnue est refusée
+(code `2`). `reason help` et `reason --help` ajoutent la grammaire des preuves.
+
+`help` range les commandes par usage : commandes de base, lecture et analyse, gouvernance, intégrations, serveurs. Les
+variables d’environnement et les codes de sortie ferment le texte.
 
 ## 4. Identités
 
@@ -65,7 +74,25 @@ DomainIdentity != SourceLocator != ExternalReference
 provider identifier != DomainIdentity
 ```
 
-Après `projects add`, conserver le `projectId` retourné.
+### Projet d’une commande
+
+Depuis le dossier d’un projet enregistré, ou l’un de ses sous-dossiers, `--project` peut être omis : la commande travaille
+sur le projet dont la racine contient le dossier courant.
+
+```bash
+cd /path/to/project
+morpheus sync
+morpheus requirements find --query "session"
+```
+
+- Aucun projet ne contient le dossier, ou plusieurs le contiennent (racines imbriquées) : la commande est refusée (code
+  `2`). Dans le second cas elle nomme les identifiants ; en passer un par `--project`.
+- `--project` donné est toujours celui qui sert, quel que soit le dossier courant.
+- `--project` reste obligatoire pour `lifecycle apply` et `composition sync` ; une commande qui accepte `--portfolio`
+  demande toujours l’un des deux.
+
+L’aide marque l’option facultative par des crochets : `sync [--project ID]`. `morpheus projects list` rend les
+identifiants.
 
 ## 5. Projets
 

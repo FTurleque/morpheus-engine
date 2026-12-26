@@ -22,8 +22,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -36,7 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The guard reads both embedded helps as printed ({@code morpheus help} and {@code morpheus reason help}), expands
  * every usage line into the invocations it documents -- optional groups dropped, <em>every</em> branch of a command
  * alternative ({@code get|versions}) and of a parenthesised group ({@code (--project ID | --portfolio ID)}) kept,
- * placeholders filled -- and runs each one. A usage refusal (exit code 2) means the help documents an invocation the
+ * placeholders filled -- and runs each one. An optional {@code [--project ID]} is exercised both given and left out;
+ * left out, the refusal to find a project around the current directory is answered by registering one there. A usage refusal (exit code 2) means the help documents an invocation the
  * parser refuses. Server launch lines are handed to their launch-option parser instead of being started. A placeholder
  * the guard cannot fill fails the test rather than skipping the line, so a new help line is covered the day it is
  * written.</p>
@@ -63,6 +69,13 @@ class MorpheusHelpInvocationsParseTest {
     @TempDir
     Path tempDir;
 
+    private static final String OPTIONAL_PROJECT = "[--project ID]";
+    private static final String NO_PROJECT_HERE = "no registered project has the current directory";
+    /** What an usage line carries when its command must be told its project: it writes, or takes a portfolio. */
+    private static final List<String> PROJECT_ALWAYS_GIVEN = List.of("--expected-revision", "--confirm", "--portfolio");
+
+    private static final String IDENTITY = "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}";
+
     private int runs;
 
     @Test
@@ -81,6 +94,68 @@ class MorpheusHelpInvocationsParseTest {
         }
 
         assertEquals(List.of(), refused, "the help documents invocations the parser refuses");
+    }
+
+    /**
+     * The commands that take their project from the current directory are exactly those whose usage line says so, and
+     * none of them writes against an expected revision, asks for a confirmation or takes a portfolio.
+     */
+    @Test
+    void onlyTheLinesThatMakeTheProjectOptionalTakeItFromTheCurrentDirectory() throws IOException {
+        List<String> documented = new ArrayList<>();
+        List<String> resolving = new ArrayList<>();
+        List<String> silent = new ArrayList<>();
+        for (String line : documentedLines(help())) {
+            if (!line.contains("--project ID")) {
+                continue;
+            }
+            boolean mustBeGiven = PROJECT_ALWAYS_GIVEN.stream().anyMatch(line::contains);
+            if (line.contains(OPTIONAL_PROJECT) && !mustBeGiven) {
+                documented.add(line);
+            }
+            String without = invocations(line.replace(OPTIONAL_PROJECT, "")
+                    .replaceAll("\\(--project ID \\| --portfolio ID\\)", "").replace(" --project ID", "")).getFirst();
+            String refusal = run(arguments(without), tempDir).refusal().orElse("");
+            if (refusal.contains(NO_PROJECT_HERE)) {
+                resolving.add(line);
+            } else if (!refusal.contains("--project") && !line.contains(OPTIONAL_PROJECT)) {
+                silent.add(line + " -> " + refusal);
+            }
+        }
+
+        assertFalse(documented.isEmpty(), "no usage line makes --project optional any more");
+        assertEquals(documented, resolving);
+        assertEquals(List.of(), silent, "a line that requires --project must refuse its absence by that name");
+    }
+
+    /** One run per resolving usage line: from under the root, the answer is the one {@code --project} obtains. */
+    @Test
+    void aProjectTakenFromTheDirectoryGivesTheAnswerOfTheExplicitOne() throws IOException {
+        Path workspace = workspace("compared");
+        Path nested = Files.createDirectories(workspace.resolve("a/b/c"));
+        List<String> store = List.of("--data-dir", tempDir.resolve("compared-data").toString());
+        String project = register(store, workspace);
+
+        Run synced = run(with(store, "sync", "--force"), nested);
+        assertEquals(CliExitCode.SUCCESS.code(), synced.exitCode(), synced.err());
+        assertTrue(synced.out().contains(project), synced.out());
+
+        int succeeded = 0;
+        for (String line : documentedLines(help())) {
+            if (!line.contains(OPTIONAL_PROJECT) || line.contains("--portfolio") || line.startsWith("morpheus sync ")) {
+                continue;
+            }
+            List<String> args = new ArrayList<>(with(store, "--json"));
+            args.addAll(arguments(invocations(line.replace(OPTIONAL_PROJECT, "")).getFirst()));
+            args = aboutTheWorkspace(args, store, workspace);
+            Run resolved = run(args, nested);
+            Run explicit = run(with(args, "--project", project), tempDir);
+
+            assertEquals(comparable(explicit), comparable(resolved), line);
+            assertNotEquals(CliExitCode.USAGE.code(), resolved.exitCode(), line + " -> " + resolved.err());
+            succeeded += resolved.exitCode() == CliExitCode.SUCCESS.code() ? 1 : 0;
+        }
+        assertTrue(succeeded >= 5, "too few commands answered to compare anything: " + succeeded);
     }
 
     @Test
@@ -125,6 +200,60 @@ class MorpheusHelpInvocationsParseTest {
         assertEquals(2, usages.commandBlock());
     }
 
+    private static List<String> with(List<String> first, String... others) {
+        List<String> args = new ArrayList<>(first);
+        args.addAll(List.of(others));
+        return args;
+    }
+
+    private String register(List<String> store, Path workspace) {
+        Run added = run(with(store, "projects", "add", "--workspace", workspace.toString()), tempDir);
+        assertEquals(CliExitCode.SUCCESS.code(), added.exitCode(), added.err());
+        return firstIdentity(added.out());
+    }
+
+    /**
+     * The same invocation about a change and a requirement the workspace holds: {@code analyze-change} answers an
+     * unknown change with the exit code of a usage refusal.
+     */
+    private List<String> aboutTheWorkspace(List<String> invocation, List<String> store, Path workspace) {
+        List<String> args = new ArrayList<>(invocation);
+        for (Map.Entry<String, List<String>> held : Map.of("--change", List.of("changes", "list"),
+                "--requirement", List.of("requirements", "find")).entrySet()) {
+            int option = args.indexOf(held.getKey());
+            if (option >= 0) {
+                run(with(store, "sync"), workspace);
+                Run listed = run(with(with(store, "--json"), held.getValue().toArray(String[]::new)), workspace);
+                Matcher id = Pattern.compile("\"(?:id|changeId|requirementId)\"\\s*:\\s*\"(" + IDENTITY + ")\"").matcher(listed.out());
+                assertTrue(id.find(), listed.toString());
+                args.set(option + 1, id.group(1));
+            }
+        }
+        return args;
+    }
+
+    private static String firstIdentity(String text) {
+        Matcher identity = Pattern.compile(IDENTITY).matcher(text);
+        assertTrue(identity.find(), text);
+        return identity.group();
+    }
+
+    /** The age of a snapshot grows between two runs. */
+    private static Run comparable(Run run) {
+        return new Run(run.exitCode(), run.out().replaceAll("(?i)(\"[a-z]*(age|at)[a-z]*\"\\s*:\\s*)[^,}]+", "$1x"), run.err());
+    }
+
+    private Path workspace(String name) throws IOException {
+        Path source = RepositoryRoot.fixture("openspec-basic");
+        Path target = tempDir.resolve(name);
+        try (Stream<Path> files = Files.walk(source)) {
+            for (Path file : files.toList()) {
+                Files.copy(file, target.resolve(source.relativize(file).toString()));
+            }
+        }
+        return target;
+    }
+
     private Optional<String> refusal(String usage) throws IOException {
         List<String> args = arguments(usage);
         String command = args.getFirst();
@@ -135,16 +264,28 @@ class MorpheusHelpInvocationsParseTest {
         // lines cannot change a verdict.
         List<String> invocation = new ArrayList<>(List.of("--data-dir", tempDir.resolve("data-" + ++runs).toString()));
         invocation.addAll(args);
-        ByteArrayOutputStream errBytes = new ByteArrayOutputStream();
-        int exitCode;
-        try (PrintStream out = new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
-             PrintStream err = new PrintStream(errBytes, true, StandardCharsets.UTF_8)) {
-            exitCode = MorpheusMain.run(OperationalRuntime.of(OperationalLogMode.OFF), invocation.toArray(String[]::new), out, err, Map.of(), properties());
+        Run run = run(invocation, tempDir);
+        if (run.refusal().filter(message -> message.contains(NO_PROJECT_HERE)).isPresent()) {
+            Path workspace = workspace("workspace-" + runs);
+            List<String> store = invocation.subList(0, 2);
+            register(store, workspace);
+            run = run(aboutTheWorkspace(invocation, store, workspace), workspace);
         }
-        String message = errBytes.toString(StandardCharsets.UTF_8).trim();
-        return exitCode == CliExitCode.USAGE.code()
-                ? Optional.of(message)
-                : Optional.empty();
+        return run.refusal();
+    }
+
+    private Run run(List<String> args, Path currentDirectory) {
+        ByteArrayOutputStream outBytes = new ByteArrayOutputStream();
+        ByteArrayOutputStream errBytes = new ByteArrayOutputStream();
+        Properties properties = properties();
+        properties.setProperty("user.dir", currentDirectory.toString());
+        int exitCode;
+        try (PrintStream out = new PrintStream(outBytes, true, StandardCharsets.UTF_8);
+             PrintStream err = new PrintStream(errBytes, true, StandardCharsets.UTF_8)) {
+            exitCode = MorpheusMain.run(OperationalRuntime.of(OperationalLogMode.OFF), args.toArray(String[]::new), out, err,
+                    Map.of("MORPHEUS_DATA_DIR", tempDir.resolve("default-data").toString()), properties);
+        }
+        return new Run(exitCode, outBytes.toString(StandardCharsets.UTF_8), errBytes.toString(StandardCharsets.UTF_8).trim());
     }
 
     private Optional<String> launchRefusal(List<String> args) {
@@ -223,8 +364,22 @@ class MorpheusHelpInvocationsParseTest {
      */
     static Usages documentedUsages(String help) {
         List<String> invocations = new ArrayList<>();
-        boolean commands = false;
         int commandBlock = 0;
+        for (UsageLine line : usageLines(help)) {
+            List<String> expanded = invocations(line.text());
+            invocations.addAll(expanded);
+            commandBlock += line.inCommandBlock() ? expanded.size() : 0;
+        }
+        return new Usages(List.copyOf(invocations), commandBlock);
+    }
+
+    private static List<String> documentedLines(String help) {
+        return usageLines(help).stream().map(UsageLine::text).toList();
+    }
+
+    private static List<UsageLine> usageLines(String help) {
+        List<UsageLine> lines = new ArrayList<>();
+        boolean commands = false;
         for (String raw : help.replace("\r\n", "\n").split("\n")) {
             String line = raw.trim();
             if (line.isEmpty()) {
@@ -235,21 +390,19 @@ class MorpheusHelpInvocationsParseTest {
                 continue;
             }
             if (line.startsWith("morpheus ") && !line.contains("<command>")) {
-                invocations.addAll(invocations(line));
+                lines.add(new UsageLine(line, false));
             } else if (commands) {
-                List<String> expanded = invocations("morpheus " + line);
-                invocations.addAll(expanded);
-                commandBlock += expanded.size();
+                lines.add(new UsageLine("morpheus " + line, true));
             }
         }
-        return new Usages(List.copyOf(invocations), commandBlock);
+        return List.copyOf(lines);
     }
 
-    /** Optional groups dropped; every branch of a parenthesised group or of a command word kept; a value keeps its first. */
+    /** Optional groups dropped, except {@code [--project ID]} which is kept and dropped; every branch of a parenthesised group or of a command word kept; a value keeps its first. */
     static List<String> invocations(String line) {
         StringBuilder kept = new StringBuilder();
         int depth = 0;
-        for (char character : line.toCharArray()) {
+        for (char character : line.replace(OPTIONAL_PROJECT, "(--project ID | )").toCharArray()) {
             if (character == '[') {
                 depth++;
             } else if (character == ']') {
@@ -307,6 +460,15 @@ class MorpheusHelpInvocationsParseTest {
         properties.setProperty("user.home", tempDir.resolve("home").toString());
         properties.setProperty("os.name", "Linux");
         return properties;
+    }
+
+    private record UsageLine(String text, boolean inCommandBlock) {
+    }
+
+    private record Run(int exitCode, String out, String err) {
+        Optional<String> refusal() {
+            return exitCode == CliExitCode.USAGE.code() ? Optional.of(err) : Optional.empty();
+        }
     }
 
     record Usages(List<String> invocations, int commandBlock) {

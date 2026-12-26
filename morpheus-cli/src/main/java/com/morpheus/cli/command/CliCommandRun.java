@@ -41,11 +41,13 @@ public final class CliCommandRun {
 
     private final boolean json;
     private final CliLayout layout;
+    private final Properties properties;
     private final PrintStream out;
 
-    private CliCommandRun(boolean json, CliLayout layout, PrintStream out) {
+    private CliCommandRun(boolean json, CliLayout layout, Properties properties, PrintStream out) {
         this.json = json;
         this.layout = layout;
+        this.properties = properties;
         this.out = out;
     }
 
@@ -73,7 +75,7 @@ public final class CliCommandRun {
             jsonOutput = global.json();
             CliLayout layout = CliLayout.resolve(
                     global.dataDirectory(), global.configDirectory(), global.databasePath(), environment, properties);
-            return command.run(global.remaining(), new CliCommandRun(jsonOutput, layout, out));
+            return command.run(global.remaining(), new CliCommandRun(jsonOutput, layout, properties, out));
         } catch (RuntimeException failure) {
             return refuse(err, jsonOutput, recorder, failure);
         }
@@ -160,6 +162,11 @@ public final class CliCommandRun {
         return layout;
     }
 
+    /** The project a command works on: the one of {@code --project}, or the one around the current directory. */
+    CliProjectSelection project(CommandOptions options) {
+        return CliProjectSelection.of(options, properties);
+    }
+
     public Path databasePath() {
         return layout.databasePath();
     }
@@ -175,11 +182,6 @@ public final class CliCommandRun {
 
     public void printLine(String line) {
         out.println(line);
-    }
-
-    /** {@code text} as it is, with no line separator added. */
-    public void printText(String text) {
-        out.print(text);
     }
 
     /** A page in canonical JSON, or its snapshot line and one line per item as text. */

@@ -101,7 +101,7 @@ if [[ "$SKIP_PORTABLE" != true ]]; then
     grep -Fxq "$entry" "$OUTPUT/shaded-entries.txt" || { echo "M24 packaged runtime is missing $entry" >&2; exit 1; }
   done
   HELP="$($LAUNCHER help)"
-  [[ "$HELP" == *'Query DSL / saved views / reporting (M24)'* ]] || { echo 'Packaged M24 CLI help smoke failed' >&2; exit 1; }
+  [[ "$HELP" == *'Query DSL / saved views / reporting:'* ]] || { echo 'Packaged M24 CLI help smoke failed' >&2; exit 1; }
   printf '%s\n' 'M24 classes + V014 + CLI help packaging proof: PASS'
 
   # MORPHEUS creates and hardens its own data directory, so the gate must not pre-create it: a directory made

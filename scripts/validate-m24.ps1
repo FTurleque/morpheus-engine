@@ -248,7 +248,7 @@ if (-not $SkipPortable) {
         if ($entries -notcontains $entry) { throw "M24 packaged runtime is missing $entry" }
     }
     $help = (& $launcher help) -join "`n"
-    if ($LASTEXITCODE -ne 0 -or $help -notmatch 'Query DSL / saved views / reporting \(M24\)') {
+    if ($LASTEXITCODE -ne 0 -or $help -notmatch 'Query DSL / saved views / reporting:') {
         throw "Packaged M24 CLI help smoke failed: $help"
     }
     Write-Host 'M24 classes + V014 + CLI help packaging proof: PASS'

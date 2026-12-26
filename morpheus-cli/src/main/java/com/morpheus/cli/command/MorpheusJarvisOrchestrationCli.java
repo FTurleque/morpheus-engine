@@ -58,9 +58,10 @@ public final class MorpheusJarvisOrchestrationCli {
                 case "transition-check" -> notValidForThisAction(options, "lifecycle");
                 default -> throw new IllegalArgumentException("unknown change-orchestration action: " + action);
             }
-            ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required("project"));
+            CliProjectSelection project = CliProjectSelection.of(options, properties);
             ChangeId changeId = ChangeId.parse(options.required("change"));
             try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
+                ProjectSpecificationId projectId = project.in(runtime);
                 if (runtime.snapshots().findProject(projectId).isEmpty()) {
                     throw new IllegalStateException("project not found: " + projectId);
                 }

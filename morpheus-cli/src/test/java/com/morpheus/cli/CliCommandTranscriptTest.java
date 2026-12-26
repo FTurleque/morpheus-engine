@@ -103,6 +103,9 @@ class CliCommandTranscriptTest {
     private static List<Case> dispatcherCases() {
         return List.of(
                 new Case("help", State.EMPTY, "help"),
+                new Case("help-sync", State.EMPTY, "help", "sync"),
+                new Case("help-policy", State.EMPTY, "help", "policy"),
+                new Case("help-unknown", State.EMPTY, "help", "frobnicate"),
                 new Case("version-text", State.EMPTY, "version"),
                 new Case("version-json", State.EMPTY, "--json", "version"),
                 new Case("unknown-command-text", State.EMPTY, "does-not-exist"),

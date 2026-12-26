@@ -46,8 +46,9 @@ public final class MorpheusQualityCli {
 
     private int quality(List<String> tokens, CliCommandRun run) {
         CommandOptions options = CommandOptions.parse(tokens, CommandOptions.Declared.values(OPT_PROJECT));
-        ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required(OPT_PROJECT));
+        CliProjectSelection project = run.project(options);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            ProjectSpecificationId projectId = project.in(runtime);
             QualityReportService service = new QualityReportService(
                     runtime.snapshots(),
                     new RequirementQualityService(runtime.snapshots(), runtime.requirements(), runtime.traceability()),

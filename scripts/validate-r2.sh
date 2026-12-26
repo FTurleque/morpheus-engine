@@ -126,8 +126,8 @@ if [[ "$SKIP_PORTABLE" != true ]]; then
   done
 
   HELP="$($LAUNCHER help)"
-  [[ "$HELP" == *'Policy packs / governance automation (M25)'* ]] || { echo 'Packaged M25 help surface is missing' >&2; exit 1; }
-  [[ "$HELP" == *'Team / remote server (M26, opt-in)'* ]] || { echo 'Packaged M26 help surface is missing' >&2; exit 1; }
+  [[ "$HELP" == *'Policy packs / governance automation:'* ]] || { echo 'Packaged M25 help surface is missing' >&2; exit 1; }
+  [[ "$HELP" == *'Team / remote server (opt-in):'* ]] || { echo 'Packaged M26 help surface is missing' >&2; exit 1; }
   printf '%s\n' 'Packaged M25 policy + M26 remote classes, migration and CLI surfaces: PASS'
   PACKAGED_M25_M26=PASS
 fi

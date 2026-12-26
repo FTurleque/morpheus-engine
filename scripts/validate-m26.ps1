@@ -178,7 +178,7 @@ if (-not $SkipPortable) {
         if ($entries -notcontains $entry) { throw "M26 packaged runtime is missing $entry" }
     }
     $help = (& $launcher help) -join "`n"
-    if ($LASTEXITCODE -ne 0 -or $help -notmatch 'Team / remote server \(M26, opt-in\)') { throw "Packaged M26 CLI help smoke failed: $help" }
+    if ($LASTEXITCODE -ne 0 -or $help -notmatch 'Team / remote server \(opt-in\):') { throw "Packaged M26 CLI help smoke failed: $help" }
     Write-Host 'M26 TLS/auth/server/maintenance classes + CLI help packaging proof: PASS'
     Assert-PackagedM26 -Launcher $launcher
 }

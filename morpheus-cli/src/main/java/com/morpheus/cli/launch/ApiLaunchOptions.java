@@ -3,6 +3,7 @@ package com.morpheus.cli.launch;
 import com.morpheus.api.local.LoopbackHostPolicy;
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.cli.command.CliLayout;
+import com.morpheus.cli.command.GlobalArgs;
 import com.morpheus.cli.command.OptionOccurrence;
 import com.morpheus.cli.command.OptionValue;
 
@@ -19,6 +20,9 @@ import java.util.Set;
 public record ApiLaunchOptions(CliLayout layout, String host, int port) {
 
     public static boolean isApiCommand(String[] args) {
+        if (GlobalArgs.askForHelp(args)) {
+            return false;
+        }
         for (int index = 0; index < args.length; index++) {
             String token = args[index];
             if (token.equals("--json")) {

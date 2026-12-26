@@ -28,7 +28,8 @@ succès. Elle NE DOIT PAS (MUST NOT) ouvrir la base ni écrire sur la sortie d'e
 
 Un appel dont les mots de commande sont suivis de `--help` ou `-h` DOIT (MUST) produire la même sortie et le même code que
 `help` suivi de ces mots. Les autres options de l'appel NE DOIVENT PAS (MUST NOT) être lues ni validées, et la commande NE
-DOIT PAS être exécutée.
+DOIT PAS être exécutée. Un `-h` placé juste après une option de la commande est la valeur de cette option et NE DOIT PAS être
+lu comme une demande d'aide. `reason --help` garde le texte de `reason help`, qui porte la grammaire de ses preuves.
 
 #### Scenario: Option d'aide seule
 - **WHEN** `morpheus sync --help` est appelé
@@ -41,6 +42,14 @@ DOIT PAS être exécutée.
 #### Scenario: Option globale sans valeur
 - **WHEN** `morpheus --db` est appelé sans valeur
 - **THEN** la commande est refusée par la ligne d'erreur d'usage et aucun texte d'aide n'est écrit
+
+#### Scenario: Valeur d'option égale à `-h`
+- **WHEN** `morpheus requirements find --query -h` est appelé
+- **THEN** la commande est exécutée avec la valeur `-h`, et aucun texte d'aide n'est écrit
+
+#### Scenario: Aide propre à `reason`
+- **WHEN** `morpheus reason --help` est appelé
+- **THEN** la sortie est celle de `morpheus reason help`
 
 ### Requirement: L'aide d'une commande inconnue est refusée
 

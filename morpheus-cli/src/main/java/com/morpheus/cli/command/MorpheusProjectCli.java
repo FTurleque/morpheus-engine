@@ -115,11 +115,12 @@ public final class MorpheusProjectCli {
     private int sync(List<String> tokens, CliCommandRun run) {
         CommandOptions options = CommandOptions.parse(tokens,
                 CommandOptions.Declared.values(OPT_PROJECT, "revision").andFlags(OPT_FORCE));
-        ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required(OPT_PROJECT));
+        CliProjectSelection project = run.project(options);
         Optional<String> revision = options.optional("revision");
         boolean force = options.flag(OPT_FORCE);
 
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            ProjectSpecificationId projectId = project.in(runtime);
             PublishableProvider provider = ProjectWorkspace.providerOf(runtime, providers, projectId);
             Path workspace = ProjectWorkspace.of(runtime, projectId);
             Instant attemptedAt = Instant.now();

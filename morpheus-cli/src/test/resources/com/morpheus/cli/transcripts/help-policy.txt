@@ -1,0 +1,18 @@
+args: help policy
+exit: 0
+stdout:
+  morpheus [--json] policy pack create --name NAME --rules RULES --actor NAME --reason TEXT
+  morpheus [--json] policy pack list
+  morpheus [--json] policy pack get|versions --id ID
+  morpheus [--json] policy pack update --id ID --expected-revision N --name NAME --rules RULES --actor NAME --reason TEXT
+  morpheus [--json] policy activate --id ID --version ID (--project ID | --portfolio ID) --expected-revision N --actor NAME --reason TEXT
+  morpheus [--json] policy deactivate --id ID (--project ID | --portfolio ID) --expected-revision N --actor NAME --reason TEXT
+  morpheus [--json] policy activations (--project ID | --portfolio ID)
+  morpheus [--json] policy override put --id ID --rule ID --mode DISABLE|FORCE_WARN|FORCE_BLOCK (--project ID | --portfolio ID) --expected-revision N --actor NAME --reason TEXT
+  morpheus [--json] policy override remove --id ID --rule ID (--project ID | --portfolio ID) --expected-revision N --actor NAME --reason TEXT
+  morpheus [--json] policy override list (--project ID | --portfolio ID)
+  morpheus [--json] policy evaluate (--project ID | --portfolio ID) [--id ID]
+  morpheus [--json] policy dry-run --id ID --version ID (--project ID | --portfolio ID)
+  morpheus [--json] policy audit --id ID
+
+stderr:

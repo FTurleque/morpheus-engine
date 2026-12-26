@@ -43,9 +43,10 @@ public final class MorpheusSyncStatusCli {
 
     private int syncStatus(List<String> tokens, CliCommandRun run) {
         CommandOptions options = CommandOptions.parse(tokens, CommandOptions.Declared.values(OPT_PROJECT, "max-age-minutes"));
-        ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required(OPT_PROJECT));
+        CliProjectSelection project = run.project(options);
         long maxAgeMinutes = options.longValue("max-age-minutes", 60L, 1L, 525600L);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            ProjectSpecificationId projectId = project.in(runtime);
             SyncFreshness freshness = new SyncFreshnessService(runtime.syncState())
                     .assess(projectId, Instant.now(), Duration.ofMinutes(maxAgeMinutes));
             SyncStatusView view = new SyncStatusView(

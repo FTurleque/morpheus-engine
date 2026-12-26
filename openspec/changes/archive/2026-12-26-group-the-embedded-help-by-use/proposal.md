@@ -55,4 +55,4 @@ Utilisateur de la CLI.
 
 ## Questions ouvertes
 
-- **Ordre** (mainteneur) : l'ordre proposé en D1 convient-il ?
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.

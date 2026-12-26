@@ -72,11 +72,8 @@ Utilisateur de la CLI ; scripts (inchangés tant qu'ils passent `--project`).
   `cli-argument-base` et de `public-surface-convergence`.
 - Contrats : `contracts/public-surfaces.tsv` inchangé (aucun chemin de commande nouveau hors forme d'aide) ;
   `docs/user/CLI.md` et `docs/user/QUICKSTART.md` à mettre à jour.
-- ADR : non concerné (aucun format persisté, aucun contrat rompu : ce qui était refusé devient accepté).
+- ADR : non concerné, ADR-0186 reste vrai (aucun format persisté, aucun contrat rompu : ce qui était refusé devient accepté).
 
 ## Questions ouvertes
 
-- **`sync` implicite** (mainteneur) : `sync` écrit. Proposé : oui, il ne publie que depuis le répertoire où l'on se
-  trouve. Alternative : lectures seules.
-- **Aide d'une commande** (mainteneur) : lignes d'usage seules, comme proposé, ou aussi les lignes explicatives de la
-  section de l'aide générale qui la contient ?
+Aucune : les réponses sont dans `design.md`, rubrique Questions ouvertes.

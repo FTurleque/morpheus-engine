@@ -30,8 +30,8 @@ et ce qu'une extraction hors d'un distributeur doit laisser intact.
 
 - **Distribution CLI** : `MorpheusMain.run` refuse d'abord un chemin non déclaré (`CliCommandPaths.refusalOf`), puis
   parcourt une liste ordonnée de capacités ; la première qui revendique le chemin le sert ; la branche par défaut
-  (`MorpheusCli`) ne sert que l'aide, tout le texte de l'aide générale compris (usage, commandes de base, modes
-  `mcp`/`api`/serveur distant et familles de commandes) : `MorpheusMain` n'écrit rien sur la sortie standard. `api` et
+  (`MorpheusCli`) ne sert que l'aide, tout le texte de l'aide générale compris (usage, commandes de base, familles de
+  commandes, modes `mcp`/`api`/serveur distant) : `MorpheusMain` n'écrit rien sur la sortie standard. `api` et
   `mcp` sont lancés avant la distribution.
 - **Distribution MCP** : `MorpheusMcpServer.toolSpecifications(...)` assemble les outils des classes de capacité ; un
   outil du catalogue servi par aucune classe, ou par deux, empêche la construction du serveur

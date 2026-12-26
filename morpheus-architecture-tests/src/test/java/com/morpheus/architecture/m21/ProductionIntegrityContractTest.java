@@ -98,7 +98,7 @@ class ProductionIntegrityContractTest {
         String compositionMcp = readJavaTree(root.resolve("morpheus-mcp/src/main/java"));
         String lifecycleCli = readJavaTree(root.resolve("morpheus-cli/src/main/java"));
 
-        assertTrue(embeddedHelp.contains("Product integrity (M21)"));
+        assertTrue(embeddedHelp.contains("Product integrity:"));
         assertTrue(productCli.contains("update-check"));
         assertTrue(mcp.contains("get_product_info"));
         assertTrue(mcp.contains("check_product_update"));

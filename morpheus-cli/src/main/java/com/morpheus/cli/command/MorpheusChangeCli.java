@@ -93,8 +93,9 @@ public final class MorpheusChangeCli {
             case "get" -> CommandOptions.Declared.values(OPT_PROJECT, OPT_CHANGE);
             default -> throw CliFailure.usage("unknown changes subcommand: " + subcommand);
         });
-        ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required(OPT_PROJECT));
+        CliProjectSelection project = run.project(options);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            ProjectSpecificationId projectId = project.in(runtime);
             BusinessContentQueryService service = new BusinessContentQueryService(runtime.snapshots(), runtime.content());
             if (subcommand.equals("list")) {
                 SnapshotPage<ChangeProposal> page = service.listActiveChanges(projectId, options.page())
@@ -121,11 +122,12 @@ public final class MorpheusChangeCli {
     }
 
     private int constraints(List<String> tokens, CliCommandRun run) {
-        Listing listing = listing("constraints", tokens);
+        Listing listing = listing("constraints", tokens, run);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            ProjectSpecificationId projectId = listing.project().in(runtime);
             SnapshotPage<Constraint> page = new BusinessContentQueryService(runtime.snapshots(), runtime.content())
-                    .activeConstraints(listing.projectId(), listing.changeId(), listing.options().page())
-                    .orElseThrow(() -> CliFailure.notFound(MSG_PROJECT_NO_ACTIVE_SNAPSHOT + listing.projectId()));
+                    .activeConstraints(projectId, listing.changeId(), listing.options().page())
+                    .orElseThrow(() -> CliFailure.notFound(MSG_PROJECT_NO_ACTIVE_SNAPSHOT + projectId));
             PageView<ConstraintView> view = new PageView<>(page.snapshot().id().toString(), page.totalMatches(), page.hasMore(),
                     page.items().stream().map(item -> new ConstraintView(item.id().toString(), item.changeId().toString(), item.statement())).toList());
             run.printPage(view.snapshotId(), view.totalMatches(), view.hasMore(), view.items(), view,
@@ -135,11 +137,12 @@ public final class MorpheusChangeCli {
     }
 
     private int decisions(List<String> tokens, CliCommandRun run) {
-        Listing listing = listing("decisions", tokens);
+        Listing listing = listing("decisions", tokens, run);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            ProjectSpecificationId projectId = listing.project().in(runtime);
             SnapshotPage<DesignDecision> page = new BusinessContentQueryService(runtime.snapshots(), runtime.content())
-                    .activeDesignDecisions(listing.projectId(), listing.changeId(), listing.options().page())
-                    .orElseThrow(() -> CliFailure.notFound(MSG_PROJECT_NO_ACTIVE_SNAPSHOT + listing.projectId()));
+                    .activeDesignDecisions(projectId, listing.changeId(), listing.options().page())
+                    .orElseThrow(() -> CliFailure.notFound(MSG_PROJECT_NO_ACTIVE_SNAPSHOT + projectId));
             PageView<DecisionView> view = new PageView<>(page.snapshot().id().toString(), page.totalMatches(), page.hasMore(),
                     page.items().stream().map(item -> new DecisionView(item.id().toString(), item.changeId().toString(), item.title(), item.decision())).toList());
             run.printPage(view.snapshotId(), view.totalMatches(), view.hasMore(), view.items(), view,
@@ -149,11 +152,12 @@ public final class MorpheusChangeCli {
     }
 
     private int tasks(List<String> tokens, CliCommandRun run) {
-        Listing listing = listing("tasks", tokens);
+        Listing listing = listing("tasks", tokens, run);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            ProjectSpecificationId projectId = listing.project().in(runtime);
             SnapshotPage<ImplementationTask> page = new BusinessContentQueryService(runtime.snapshots(), runtime.content())
-                    .activeImplementationTasks(listing.projectId(), listing.changeId(), listing.options().page())
-                    .orElseThrow(() -> CliFailure.notFound(MSG_PROJECT_NO_ACTIVE_SNAPSHOT + listing.projectId()));
+                    .activeImplementationTasks(projectId, listing.changeId(), listing.options().page())
+                    .orElseThrow(() -> CliFailure.notFound(MSG_PROJECT_NO_ACTIVE_SNAPSHOT + projectId));
             PageView<TaskView> view = new PageView<>(page.snapshot().id().toString(), page.totalMatches(), page.hasMore(),
                     page.items().stream().map(item -> new TaskView(
                             item.id().toString(), item.changeId().toString(), item.key(), item.title(), item.completed())).toList());
@@ -164,23 +168,24 @@ public final class MorpheusChangeCli {
     }
 
     /** The options of {@code <command> list}: a project, a change and a page, nothing else. */
-    private static Listing listing(String command, List<String> tokens) {
+    private static Listing listing(String command, List<String> tokens, CliCommandRun run) {
         if (tokens.isEmpty() || !tokens.getFirst().equals("list")) {
             throw CliFailure.usage(command + " requires subcommand: list");
         }
         CommandOptions options = CommandOptions.parse(tokens.subList(1, tokens.size()),
                 CommandOptions.Declared.values(OPT_PROJECT, OPT_CHANGE, OPT_OFFSET, OPT_LIMIT));
-        ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required(OPT_PROJECT));
+        CliProjectSelection project = run.project(options);
         ChangeId changeId = ChangeId.parse(options.required(OPT_CHANGE));
-        return new Listing(options, projectId, changeId);
+        return new Listing(options, project, changeId);
     }
 
     private int changeContext(List<String> tokens, CliCommandRun run) {
         CommandOptions options = CommandOptions.parse(tokens, CommandOptions.Declared.values(OPT_PROJECT, OPT_CHANGE, "depth"));
-        ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required(OPT_PROJECT));
+        CliProjectSelection project = run.project(options);
         ChangeId changeId = ChangeId.parse(options.required(OPT_CHANGE));
         int depth = options.intValue("depth", 2, 1, 20);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            ProjectSpecificationId projectId = project.in(runtime);
             var result = new ChangeContextQueryService(
                     runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability(), runtime.externalReferences())
                     .active(projectId, changeId, depth, Set.of())
@@ -207,10 +212,11 @@ public final class MorpheusChangeCli {
 
     private int analyzeChange(List<String> tokens, CliCommandRun run) {
         CommandOptions options = CommandOptions.parse(tokens, CommandOptions.Declared.values(OPT_PROJECT, OPT_CHANGE, "depth"));
-        ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required(OPT_PROJECT));
+        CliProjectSelection project = run.project(options);
         ChangeId changeId = ChangeId.parse(options.required(OPT_CHANGE));
         int depth = options.intValue("depth", 2, 1, 20);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            ProjectSpecificationId projectId = project.in(runtime);
             var provider = ProjectWorkspace.providerOf(runtime, providers, projectId);
             Path workspace = ProjectWorkspace.of(runtime, projectId);
             var normalized = new ProjectContentIngestion(provider.reader()).read(
@@ -259,7 +265,7 @@ public final class MorpheusChangeCli {
         return new ChangeView(change.id().toString(), change.key(), change.title(), change.intent(), change.scope(), change.outOfScope(), change.risks());
     }
 
-    private record Listing(CommandOptions options, ProjectSpecificationId projectId, ChangeId changeId) {}
+    private record Listing(CommandOptions options, CliProjectSelection project, ChangeId changeId) {}
     private record ChangeView(
             String id,
             Optional<String> key,

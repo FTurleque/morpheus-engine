@@ -1,0 +1,6 @@
+args: help sync
+exit: 0
+stdout:
+  sync [--project ID] [--revision REV] [--force]
+
+stderr:

@@ -57,10 +57,11 @@ public final class MorpheusRequirementCli {
         }
         CommandOptions options = CommandOptions.parse(tokens.subList(1, tokens.size()),
                 CommandOptions.Declared.values(OPT_PROJECT, "query", "offset", "limit"));
-        ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required(OPT_PROJECT));
+        CliProjectSelection project = run.project(options);
         PageRequest pageRequest = options.page();
         RequirementSearchQuery query = new RequirementSearchQuery(options.optional("query").orElse(""));
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            ProjectSpecificationId projectId = project.in(runtime);
             RequirementSearchPage result = new RequirementQueryService(runtime.snapshots(), runtime.requirements())
                     .findActive(projectId, query, pageRequest)
                     .orElseThrow(() -> CliFailure.notFound("project has no ACTIVE snapshot: " + projectId));
@@ -79,10 +80,11 @@ public final class MorpheusRequirementCli {
 
     private int traceRequirement(List<String> tokens, CliCommandRun run) {
         CommandOptions options = CommandOptions.parse(tokens, CommandOptions.Declared.values(OPT_PROJECT, "requirement", "depth"));
-        ProjectSpecificationId projectId = ProjectSpecificationId.parse(options.required(OPT_PROJECT));
+        CliProjectSelection project = run.project(options);
         RequirementId requirementId = RequirementId.parse(options.required("requirement"));
         int depth = options.intValue("depth", 2, 1, 20);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
+            ProjectSpecificationId projectId = project.in(runtime);
             var result = new TraceRequirementQueryService(
                     runtime.snapshots(), runtime.requirements(), runtime.traceability(), runtime.externalReferences())
                     .active(projectId, requirementId, depth, Set.of())

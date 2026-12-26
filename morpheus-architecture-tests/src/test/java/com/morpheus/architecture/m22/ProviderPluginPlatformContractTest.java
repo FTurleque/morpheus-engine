@@ -90,7 +90,7 @@ class ProviderPluginPlatformContractTest {
         assertFalse(cliPom.contains("morpheus-provider-reference"), "reference plugin must remain external to launcher runtime");
         assertTrue(surfaces.contains("provider.plugins.discover\tREAD\tprovider-plugins discover\tEXPLICITLY_NOT_EXPOSED\tGET /api/v1/provider-plugins/discover"));
         assertTrue(surfaces.contains("provider.plugins.probe\tWRITE\tprovider-plugins probe\tEXPLICITLY_NOT_EXPOSED\tPOST /api/v1/provider-plugins/probe"));
-        assertTrue(embeddedHelp.contains("Provider plugins (M22, explicit only)"));
+        assertTrue(embeddedHelp.contains("Provider plugins (explicit only):"));
         ProviderPluginToolDeclarations.assertNoneDeclared();
         assertTrue(http.contains("new MorpheusProviderPluginHttpRoutes("));
         assertTrue(http.contains("providerPluginProbeEnabled, operabilityService.recorder());"),

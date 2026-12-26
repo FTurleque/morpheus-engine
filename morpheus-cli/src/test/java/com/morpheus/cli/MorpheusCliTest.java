@@ -5,6 +5,9 @@ import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.query.RequirementSearchQuery;
 import com.morpheus.cli.command.CliExitCode;
 import com.morpheus.cli.command.CliLayout;
+import com.morpheus.cli.launch.ApiLaunchOptions;
+import com.morpheus.cli.launch.McpLaunchOptions;
+import com.morpheus.cli.launch.RemoteApiLaunchOptions;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -31,13 +34,39 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MorpheusCliTest {
+    /** The order of use: first steps, reading, analysis, governance, integrations, servers, then the process contract. */
+    private static final List<String> HELP_SECTIONS = List.of(
+            "Usage:",
+            "Commands:",
+            "Multi-provider composition:",
+            "Acceptance criteria / verification:",
+            "Constraint semantics / policy:",
+            "Query DSL / saved views / reporting:",
+            "Portfolio intelligence:",
+            "Assisted reasoning (read-only):",
+            "Policy packs / governance automation:",
+            "Controlled lifecycle mutations (write, opt-in):",
+            "JARVIS / orchestration contract (read-only):",
+            "MINOS / external references:",
+            "NEXUS / augmented context:",
+            "Provider plugins (explicit only):",
+            "Product integrity:",
+            "MCP:",
+            "API local:",
+            "Team / remote server (opt-in):",
+            "Environment overrides:",
+            "Exit codes:");
+    private static final Pattern MILESTONE = Pattern.compile("\\bM\\d+\\b");
+
     @TempDir
     Path tempDir;
 
@@ -75,14 +104,179 @@ class MorpheusCliTest {
             assertEquals(0, direct.exitCode(), label);
             assertTrue(direct.stderr().isEmpty(), label);
             for (String section : new String[] {
-                    "Usage:", "\nMCP:\n", "\nAPI local:\n", "\nTeam / remote server (M26, opt-in):\n",
-                    "\nPolicy packs / governance automation (M25):\n", "\nQuery DSL / saved views / reporting (M24):\n",
+                    "Usage:", "\nMCP:\n", "\nAPI local:\n", "\nTeam / remote server (opt-in):\n",
+                    "\nPolicy packs / governance automation:\n", "\nQuery DSL / saved views / reporting:\n",
                     "\nJARVIS / orchestration contract (read-only):\n"}) {
                 assertTrue(direct.stdout().contains(section), label + " lacks " + section.strip());
             }
             assertEquals(launched.stdout(), direct.stdout(), label);
             assertEquals(0, launched.exitCode(), label);
         }
+    }
+
+    @Test
+    void noLineOfTheHelpNamesAMilestoneOfTheProject() {
+        List<String> lines = invoke("help").stdout().lines().toList();
+
+        assertTrue(lines.size() > HELP_SECTIONS.size(), "the help yielded too few lines to be a guard: " + lines);
+        assertEquals(List.of(), lines.stream().filter(line -> MILESTONE.matcher(line).find()).toList(),
+                "the help speaks to a user, who does not know the milestones of the project");
+        List<String> reasoning = invoke("reason", "help").stdout().lines().toList();
+        assertTrue(reasoning.size() > 1, "the help of the reasoning family yielded too few lines: " + reasoning);
+        assertEquals(List.of(), reasoning.stream().filter(line -> MILESTONE.matcher(line).find()).toList());
+    }
+
+    @Test
+    void theSectionsOfTheHelpFollowTheOrderOfUse() {
+        List<String> titles = invoke("help").stdout().lines()
+                .filter(line -> !line.startsWith(" ") && line.endsWith(":"))
+                .toList();
+
+        assertIterableEquals(HELP_SECTIONS, titles);
+    }
+
+    @Test
+    void everyLineOfTheHelpEndsWithTheSeparatorOfThePlatform() {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (PrintStream out = new PrintStream(bytes, true, StandardCharsets.UTF_8)) {
+            assertEquals(0, new MorpheusCli(OperationalRuntime.of(OperationalLogMode.OFF)).run(new String[] {"help"},
+                    out, out, Map.of(), properties(System.getProperty("os.name"), tempDir.resolve("home"))));
+        }
+        String help = bytes.toString(StandardCharsets.UTF_8);
+
+        assertEquals(String.join(System.lineSeparator(), help.lines().toList()) + System.lineSeparator(), help);
+    }
+
+    /** What a command prints as its help is an invocation: a variable or an exit code of the whole help never is. */
+    @Test
+    void theHelpOfACommandTakesNothingFromTheSectionsThatDocumentNoInvocation() {
+        List<String> whole = invoke("help").stdout().lines().toList();
+        List<String> closing = whole.subList(whole.indexOf("Environment overrides:"), whole.size()).stream()
+                .filter(line -> !line.isBlank()).toList();
+        assertTrue(closing.contains("  MORPHEUS_DB") && closing.contains("  0 success"), closing.toString());
+
+        for (String path : CliCommandPaths.paths()) {
+            List<String> help = invoke(prefixed("help", List.of(path.split(" ")))).stdout().lines().toList();
+            assertEquals(List.of(), help.stream().filter(closing::contains).toList(), path);
+        }
+        for (String word : List.of("MORPHEUS_DB", "0", "success")) {
+            assertEquals(CliExitCode.USAGE.code(), invoke("help", word).exitCode(), word);
+        }
+    }
+
+    /** The words after {@code help} name a path or the beginning of one, compared by whole words. */
+    @Test
+    void theHelpOfACommandIsItsUsageLinesAloneInTheOrderOfTheWholeHelp() {
+        List<String> whole = invoke("help").stdout().lines().toList();
+
+        for (List<String> words : List.of(List.of("sync"), List.of("policy"), List.of("policy", "pack"),
+                List.of("policy", "pack", "versions"), List.of("server"), List.of("views", "execute"),
+                List.of("reason"), List.of("reason", "analyze"), List.of("api"), List.of("mcp"), List.of("help"))) {
+            Invocation help = invoke(prefixed("help", words));
+            List<String> lines = help.stdout().lines().toList();
+
+            assertEquals(0, help.exitCode(), help.stderr());
+            assertEquals("", help.stderr());
+            assertFalse(lines.isEmpty(), words + " has no usage line");
+            assertEquals(whole.stream().filter(lines::contains).toList(), lines, "the order of the whole help");
+        }
+        assertEquals(1, invoke("help", "sync").stdout().lines().count(), "sync-status is another command");
+        assertTrue(invoke("help", "policy", "pack", "versions").stdout().contains("policy pack get|versions"));
+        assertEquals(List.of(), CliCommandPaths.paths().stream()
+                .filter(path -> invoke(prefixed("help", List.of(path.split(" ")))).stdout().isBlank())
+                .toList(), "declared paths whose help is empty");
+    }
+
+    @Test
+    void theHelpOfAnUnknownCommandIsRefusedNamingItsWordsWithoutTheWholeHelp() {
+        for (List<String> words : List.of(List.of("frobnicate"), List.of("policy", "frobnicate"),
+                List.of("sync", "extra"), List.of("poli"))) {
+            Invocation refused = invoke(prefixed("help", words));
+
+            assertEquals(CliExitCode.USAGE.code(), refused.exitCode(), refused.stderr());
+            assertEquals("", refused.stdout());
+            assertEquals("MORPHEUS error [2]: unknown command: " + String.join(" ", words) + "\n", refused.stderr());
+        }
+    }
+
+    @Test
+    void theHelpOfACommandIsTheSameTextUnderTheJsonOption() {
+        assertEquals(invoke("help", "sync"), invoke("--json", "help", "sync"));
+        assertEquals(invoke("help", "sync"), invoke("sync", "--help", "--json"));
+    }
+
+    /**
+     * The help is asked by {@code --help} or {@code -h} after the words of any command: the answer is the one of
+     * {@code help} followed by the words, the other options are neither read nor checked, and nothing is created.
+     */
+    @Test
+    void aHelpOptionAfterACommandAnswersItsHelpAndRunsNothing() {
+        Path data = tempDir.resolve("never-created");
+        for (String path : CliCommandPaths.paths()) {
+            if (path.equals("help")) {
+                continue;
+            }
+            List<String> words = List.of(path.split(" "));
+            Invocation expected = invoke(prefixed("help", words));
+            for (List<String> options : List.of(List.of("--help"), List.of("-h"),
+                    List.of("--project", "abc", "--help"), List.of("--bogus", "--help"), List.of("--force", "x", "-h"))) {
+                List<String> args = new java.util.ArrayList<>(words);
+                args.addAll(options);
+                assertEquals(expected, invokeWithData(data, args.toArray(String[]::new)), String.join(" ", args));
+            }
+        }
+        assertFalse(Files.exists(data), "the help of a command must create nothing");
+        assertEquals(invoke("help", "policy", "pack"), invoke("policy", "pack", "--help"));
+        assertEquals(invoke("help", "server", "backup"), invoke("--data-dir=" + data, "server", "backup", "--help"));
+        assertEquals(invoke("help", "frobnicate"), invoke("frobnicate", "--help"));
+    }
+
+    /** {@code -h} right after an option is its value; {@code --help} never is one, since no value starts with two dashes. */
+    @Test
+    void aHelpOptionGivenAsAValueDoesNotAskForTheHelp() {
+        Path data = tempDir.resolve("value-data");
+        String project = "01920000-0000-7000-8000-0000000000ff";
+
+        Invocation search = invokeWithData(data, "requirements", "find", "--project", project, "--query", "-h");
+        Invocation layoutValue = invoke("sync", "--db", "--help");
+        Invocation missingValue = invoke("--db");
+
+        assertEquals(CliExitCode.NOT_FOUND.code(), search.exitCode(), search.stderr());
+        for (Invocation refused : List.of(layoutValue, missingValue)) {
+            assertEquals(CliExitCode.USAGE.code(), refused.exitCode());
+            assertEquals("", refused.stdout());
+            assertEquals("MORPHEUS error [2]: --db requires a value\n", refused.stderr());
+        }
+    }
+
+    /** {@code reason} answers these two forms itself, with the grammar of its evidence. */
+    @Test
+    void theHelpOfTheReasoningFamilyKeepsItsOwnTextForItsOwnForms() {
+        Invocation own = invoke("reason", "help");
+
+        assertTrue(own.stdout().contains("evidence SPEC ="), own.stdout());
+        assertEquals(own, invoke("reason", "--help"));
+    }
+
+    /** The launchers ask whether the arguments are theirs before the CLI is asked: a request for help never is. */
+    @Test
+    void aRequestForTheHelpOfALauncherStartsNoServer() {
+        for (String[] args : new String[][] {{"api", "--help"}, {"api", "--remote", "--help"}, {"mcp", "-h"},
+                {"mcp", "--stdio", "x", "-h"}, {"help", "api", "--remote"}, {"help", "mcp"}}) {
+            String label = String.join(" ", args);
+            assertFalse(ApiLaunchOptions.isApiCommand(args), label);
+            assertFalse(RemoteApiLaunchOptions.isRemoteApiCommand(args), label);
+            assertFalse(McpLaunchOptions.isMcpCommand(args), label);
+        }
+        assertTrue(ApiLaunchOptions.isApiCommand(new String[] {"api"}));
+        assertTrue(RemoteApiLaunchOptions.isRemoteApiCommand(new String[] {"api", "--remote"}));
+        assertTrue(McpLaunchOptions.isMcpCommand(new String[] {"mcp", "--stdio"}));
+    }
+
+    private static String[] prefixed(String first, List<String> words) {
+        List<String> args = new java.util.ArrayList<>(List.of(first));
+        args.addAll(words);
+        return args.toArray(String[]::new);
     }
 
     @Test
