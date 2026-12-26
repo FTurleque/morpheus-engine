@@ -5,6 +5,8 @@
 
 ## Contexte
 
+Les deux premiers constats décrivent le code avant ce changement.
+
 - [EXISTANT VÉRIFIÉ] `MorpheusProjectCli#sync` enchaîne `LocalSourceInventoryScanner#scan`,
   `IncrementalSyncService#prepare`, `ProjectContentIngestion#read`, `ObservedProjectSnapshotPublisher#publishFull`,
   `IncrementalSyncService#complete` ou `#fail`.
@@ -24,10 +26,11 @@
 
 ## Composants et frontières
 
-- **Cible** : `com.morpheus.application.sync.ProjectSynchronization` (nom [PROPOSITION]), construit avec les ports qu'il
+- **Cible** : `com.morpheus.application.sync.ProjectSynchronization`, construit avec les ports qu'il
   consomme (`SpecificationKnowledgeStore`, `VersionedRequirementStore`, store de contenu, de traçabilité, d'identités,
-  `SyncStateStore`), l'`OperationalRecorder` et le `PublishableProvider` du projet. Il rend un record
-  `ProjectSynchronizationReceipt`.
+  `SyncStateStore`), l'`OperationalRecorder` et une `java.time.Clock` (ADR-0150 : l'application ne lit pas l'horloge
+  murale). `synchronize` reçoit le projet, son `PublishableProvider`, le workspace autorisé, la révision et le déclencheur,
+  et rend un record `ProjectSynchronizationReceipt`. Rien n'y est propre à la CLI ni à HTTP.
 - `MorpheusProjectCli` et `MorpheusProjectSyncApiService` gardent : lecture des arguments, résolution du workspace et du
   provider (déjà propres à chaque transport : `ProjectWorkspace`, racines autorisées de l'API), mise en forme.
 - Frontières : `LayerDependencyTest` (application ne connaît aucun adaptateur) ; `ApplicationTechnologyBoundaryArchitectureTest`
@@ -37,12 +40,15 @@
 
 `ProjectSynchronizationReceipt` : `projectId`, `snapshotId`, `mode`, `fullRebuildReason`, `sourceCount`,
 `requirementCount`, `traceabilityLinkCount`, `diagnostics`, `published`. Invariant tenu au constructeur compact :
-`published == false` implique que `snapshotId` est celui du snapshot `ACTIVE` lu, jamais un identifiant candidat.
+`published` équivaut à `mode == FULL_REBUILD` avec une raison, et un reçu non publié ne porte aucun diagnostic. Que
+`snapshotId` soit celui du snapshot `ACTIVE` lu, jamais un identifiant candidat, est tenu par `ProjectSynchronization` et
+ses tests : un record ne peut pas le vérifier.
 
 ## Traitements et interactions
 
 Voir la séquence. Le déclencheur (`forced` ou non) est un paramètre : la CLI passe `force || aucun ACTIVE`, l'API passe
-toujours `forced`, comme aujourd'hui.
+toujours `forced`, comme aujourd'hui. Le cas d'usage déclare lui-même l'absence d'exécuteur incrémental, et refuse avant
+toute écriture un déclencheur non forcé sur un projet sans `ACTIVE`.
 
 ## États et transitions
 
@@ -51,7 +57,7 @@ l'appelant de `fail` est unifié.
 
 ## Contrats d'interface
 
-- CLI : `sync --project ID [--revision REV] [--force]`, lignes `clé=valeur` du reçu, inchangées de forme.
+- CLI : `sync [--project ID] [--revision REV] [--force]`, lignes `clé=valeur` du reçu, inchangées de forme.
 - HTTP : `POST /api/v1/projects/{projectId}/sync`, `docs/developer/reference/openapi/` inchangé.
 - Manifeste : ligne `project.sync` inchangée par ce changement.
 
@@ -74,7 +80,8 @@ aucune. Le contenu du workspace reste non fiable (SEC-0157).
 ## Gestion des erreurs et reprise
 
 Toute sortie par exception après `prepare` passe par `fail`, y compris le scan incomplet. Le snapshot `ACTIVE` reste en
-place (DATA-0143, DATA-0193).
+place (DATA-0143, DATA-0193). Un échec de `fail` est ajouté en exception supprimée à l'échec d'origine, qui reste celui
+que reçoit l'appelant ; les deux copies laissaient l'échec de `fail` le remplacer.
 
 ## Observabilité
 
@@ -82,7 +89,9 @@ Inchangé : l'`OperationalRecorder` reçu en paramètre compte ce que comptaient
 
 ## Performance et stratégie de mesure
 
-Un reçu sans changement lit en plus les décomptes du snapshot `ACTIVE`. Un test de coût compte les appels de port de ce reçu.
+Un reçu sans changement lit en plus les décomptes du snapshot `ACTIVE`. Un test de coût compte les appels de port de ce reçu : quatre. Le
+décompte des liens les charge tous, `TraceabilityStore` n'ayant pas de lecture qui compte ; l'ajouter est une proposition
+séparée.
 
 ## Compatibilité, migration et retour arrière
 
@@ -184,7 +193,7 @@ La deuxième branche n'est empruntée que si le déclencheur n'est pas forcé : 
 - **Alternatives écartées** : une classe partagée dans `morpheus-cli` (l'API dépendrait d'un adaptateur frère, interdit) ;
   un port `ProjectSynchronizer` (aucune entrée-sortie nouvelle ni remplacement probable : ports examinés,
   `SyncStateStore`, `SpecificationKnowledgeStore`, `SpecificationContentReader`).
-- **Compromis** : le constructeur porte six collaborateurs, comme les deux copies actuelles.
+- **Compromis** : le constructeur porte six stores, l'enregistreur et l'horloge, comme en employaient les deux copies.
 - **ADR** : non concerné.
 
 ### D2 : `fail` est appelé par le cas d'usage, pas par le transport
@@ -192,17 +201,18 @@ La deuxième branche n'est empruntée que si le déclencheur n'est pas forcé : 
 - **Exigences servies** : `project-synchronization` › Un scan incomplet clôt le plan en échec sur toute surface
 - **Choix** : toute sortie anormale après `prepare` clôt le plan.
 - **Alternatives écartées** : aligner la CLI à la main (la divergence reviendrait à la prochaine copie).
-- **Compromis** : l'état persisté d'un scan incomplet change pour la CLI.
+- **Compromis** : l'état persisté d'un scan incomplet change pour la CLI. `prepare` écrivait déjà `SCAN_INCOMPLETE` ; la
+  clôture ajoute sa propre écriture, donc la révision de l'état avance de deux au lieu d'un.
 - **ADR** : non concerné.
 
 ### D3 : décomptes du snapshot `ACTIVE` dans le reçu sans changement
-- **Nature** : [PROPOSITION] (voir la question ouverte de la proposition)
+- **Nature** : [DÉCISION] du mainteneur (voir les questions ouvertes ; ADR-0193, point 6)
 - **Exigences servies** : `project-synchronization` › Le reçu d'une synchronisation qui ne publie rien décrit le snapshot en vigueur
 - **Choix** : lire les décomptes du snapshot `ACTIVE`.
 - **Alternatives écartées** : zéros et ligne `unchanged=true` (ne rompt rien, garde un chiffre faux) ; omettre les deux
   lignes (rompt les lecteurs positionnels).
 - **Compromis** : une lecture de plus ; valeurs différentes pour un script qui comparait à zéro.
-- **ADR** : non concerné ; DATA-0193 fixe le sens de `mode`, pas ces décomptes.
+- **ADR** : DATA-0193, dont le point 6 fixe ces décomptes.
 
 ### D4 : règle ArchUnit, pas assertion textuelle
 - **Nature** : [DÉCISION]
@@ -210,8 +220,8 @@ La deuxième branche n'est empruntée que si le déclencheur n'est pas forcé : 
 - **Choix** : aucune classe de `com.morpheus.cli..`, `com.morpheus.api..`, `com.morpheus.mcp..` ne dépend
   d'`IncrementalSyncService` ; intention : la séquence a un seul propriétaire (skill `enforcement-choice`).
 - **Alternatives écartées** : assertion sur le texte des sources (fragile au renommage).
-- **Compromis** : `MorpheusCompositionCli`, hors périmètre, doit être vérifié : s'il dépend du planificateur, il entre dans
-  une liste nommée qui ne fait que rétrécir.
+- **Compromis** : aucun. `MorpheusCompositionCli`, hors périmètre, ne dépend pas du planificateur : la règle n'a pas
+  d'exception, donc pas de liste nommée.
 - **ADR** : non concerné.
 
 ## Écarts constatés
@@ -227,10 +237,10 @@ La deuxième branche n'est empruntée que si le déclencheur n'est pas forcé : 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
 | Une synchronisation est exécutée par un seul cas d'usage applicatif | Deux surfaces, un même reçu | `SyncReceiptSaysWhatRanOnEverySurfaceTest` | existant |
-| idem | Une classe de transport enchaîne les étapes | règle ArchUnit et sa violation plantée | à écrire |
-| Un scan incomplet clôt le plan en échec sur toute surface | Scan incomplet par la CLI | test de `morpheus-cli` sur l'état persisté | à écrire |
-| idem | Scan incomplet par HTTP | `MorpheusApiProjectSyncIntegrationTest` | existant, à compléter |
-| Le reçu … décrit le snapshot en vigueur | Second appel sans changement | `MorpheusCliTest`, transcription | à écrire |
+| idem | Une classe de transport enchaîne les étapes | `SynchronizationHasOneUseCaseArchitectureTest` et sa violation plantée | écrit |
+| Un scan incomplet clôt le plan en échec sur toute surface | Scan incomplet par la CLI | `MorpheusCliTest`, état persisté | écrit |
+| idem | Scan incomplet par HTTP | `MorpheusApiProjectSyncIntegrationTest` | complété |
+| Le reçu … décrit le snapshot en vigueur | Second appel sans changement | `MorpheusCliTest`, transcription | écrit |
 | idem | Premier appel sur un projet sans snapshot | `MorpheusCliTest` | existant |
 
 ## Documentation durable et diagrammes à mettre à jour
