@@ -31,9 +31,9 @@ class MorpheusMcpToolCatalogTest {
                 "get_change_status",
                 "get_blocking_conditions",
                 "get_sync_status"),
-                catalog.tools().stream().map(MorpheusMcpToolCatalog.ToolDefinition::name).toList());
+                catalog.tools().stream().map(McpToolDefinition::name).toList());
 
-        for (MorpheusMcpToolCatalog.ToolDefinition tool : catalog.tools()) {
+        for (McpToolDefinition tool : catalog.tools()) {
             assertEquals("object", tool.inputSchema().get("type"));
             assertEquals(false, tool.inputSchema().get("additionalProperties"));
             assertFalse(((Map<?, ?>) tool.inputSchema().get("properties")).isEmpty());
@@ -63,7 +63,7 @@ class MorpheusMcpToolCatalogTest {
     @Test
     void theCurrentSpecificationToolDescribesWhatItActuallyReturns() {
         MorpheusMcpToolCatalog catalog = new MorpheusMcpToolCatalog();
-        MorpheusMcpToolCatalog.ToolDefinition tool = catalog.require("get_current_specification");
+        McpToolDefinition tool = catalog.require("get_current_specification");
 
         Map<?, ?> properties = properties(tool);
         Map<?, ?> neighbour = properties(catalog.require("list_changes"));
@@ -83,7 +83,7 @@ class MorpheusMcpToolCatalogTest {
         assertEquals("unknown MCP tool: write_requirement", failure.getMessage());
     }
 
-    private Map<?, ?> properties(MorpheusMcpToolCatalog.ToolDefinition definition) {
+    private Map<?, ?> properties(McpToolDefinition definition) {
         return (Map<?, ?>) definition.inputSchema().get("properties");
     }
 }

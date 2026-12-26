@@ -11,6 +11,7 @@ import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.specification.SpecificationId;
+import com.morpheus.mcp.McpToolDefinition;
 import com.morpheus.mcp.MorpheusMcpToolCatalog;
 import com.morpheus.store.sqlite.adapter.SqliteSnapshotBusinessContentStore;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
@@ -49,7 +50,7 @@ class MorpheusMcpServerOversizedResponseTest {
         assertTrue(guidance.contains("offset") && guidance.contains("limit"), guidance);
         assertTrue(guidance.contains("smaller limit"), guidance);
         assertTrue(guidance.length() <= BoundedStdioServerTransportProvider.MAX_GUIDANCE_CHARS, guidance);
-        for (MorpheusMcpToolCatalog.ToolDefinition tool : new MorpheusMcpToolCatalog().tools()) {
+        for (McpToolDefinition tool : new MorpheusMcpToolCatalog().tools()) {
             assertFalse(guidance.contains(tool.name()), () -> "the guidance must not name " + tool.name());
         }
     }

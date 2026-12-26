@@ -64,11 +64,11 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: find_requirements
 description: Find CURRENT requirements in the ACTIVE snapshot using deterministic lexical search over their key, title, statement and scenarios. Every term is required; case and accents are ignored. Results are ordered by where the terms are found: title or key, then statement, then scenarios.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"maximum":100,"minimum":1,"type":"integer"},"offset":{"maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"minLength":1,"type":"string"},"query":{"type":"string"}},"required":["projectId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"description":"Largest number of items in the page, 50 by default.","maximum":100,"minimum":1,"type":"integer"},"offset":{"description":"Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.","maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"},"query":{"description":"Words to find, separated by spaces, 32 distinct words at most; a requirement must contain all of them. Absent or blank returns every requirement.","type":"string"}},"required":["projectId"],"type":"object"}
 
 tool: get_acceptance_criteria
 description: List explicit persisted acceptance criteria for one change with verification status and evidence; never converts scenarios or test presence into acceptance facts.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"minLength":1,"type":"string"},"limit":{"maximum":100,"minimum":1,"type":"integer"},"offset":{"maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"description":"Change identifier (UUID) returned by list_changes; not the change key or its folder name.","minLength":1,"type":"string"},"limit":{"description":"Largest number of items in the page, 50 by default.","maximum":100,"minimum":1,"type":"integer"},"offset":{"description":"Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.","maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
 
 tool: get_augmented_change_context
 description: Build live technical context for one ACTIVE change. MORPHEUS supplies change intent and facts; the external provider owns technical ranking and token budgeting.
@@ -80,15 +80,15 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: get_blocking_conditions
 description: Return deterministic completeness findings and observable blocker facts for one change.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"minLength":1,"type":"string"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"description":"Change identifier (UUID) returned by list_changes; not the change key or its folder name.","minLength":1,"type":"string"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
 
 tool: get_change
 description: Return one normalized change proposal from the ACTIVE snapshot.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"minLength":1,"type":"string"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"description":"Change identifier (UUID) returned by list_changes; not the change key or its folder name.","minLength":1,"type":"string"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
 
 tool: get_change_context
 description: Return bounded deterministic context and traceability for one change.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"minLength":1,"type":"string"},"depth":{"maximum":20,"minimum":1,"type":"integer"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"description":"Change identifier (UUID) returned by list_changes; not the change key or its folder name.","minLength":1,"type":"string"},"depth":{"description":"Number of traceability links followed from the change, 2 by default.","maximum":20,"minimum":1,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
 
 tool: get_change_orchestration_state
 description: Return the read-only UC-16 orchestration state for one ACTIVE change. Lifecycle is never inferred; supply lifecycleState only when explicitly observed.
@@ -96,7 +96,7 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: get_change_status
 description: Return observable lifecycle facts without inferring a lifecycle state that is not persisted.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"minLength":1,"type":"string"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"description":"Change identifier (UUID) returned by list_changes; not the change key or its folder name.","minLength":1,"type":"string"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
 
 tool: get_composition_status
 description: Return persisted snapshot-scoped multi-provider composition status for the ACTIVE project snapshot.
@@ -104,19 +104,19 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: get_constraints
 description: List constraints explicitly attached to one change.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"minLength":1,"type":"string"},"limit":{"maximum":100,"minimum":1,"type":"integer"},"offset":{"maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"description":"Change identifier (UUID) returned by list_changes; not the change key or its folder name.","minLength":1,"type":"string"},"limit":{"description":"Largest number of items in the page, 50 by default.","maximum":100,"minimum":1,"type":"integer"},"offset":{"description":"Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.","maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
 
 tool: get_current_specification
 description: Return the ACTIVE snapshot of one project: its identifiers and entity counts, and one page of its specifications, each with its full description.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"maximum":100,"minimum":1,"type":"integer"},"offset":{"maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"description":"Largest number of items in the page, 50 by default.","maximum":100,"minimum":1,"type":"integer"},"offset":{"description":"Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.","maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId"],"type":"object"}
 
 tool: get_design_decisions
 description: List design decisions explicitly attached to one change.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"minLength":1,"type":"string"},"limit":{"maximum":100,"minimum":1,"type":"integer"},"offset":{"maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"description":"Change identifier (UUID) returned by list_changes; not the change key or its folder name.","minLength":1,"type":"string"},"limit":{"description":"Largest number of items in the page, 50 by default.","maximum":100,"minimum":1,"type":"integer"},"offset":{"description":"Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.","maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
 
 tool: get_implementation_tasks
 description: List implementation tasks explicitly attached to one change.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"minLength":1,"type":"string"},"limit":{"maximum":100,"minimum":1,"type":"integer"},"offset":{"maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"changeId":{"description":"Change identifier (UUID) returned by list_changes; not the change key or its folder name.","minLength":1,"type":"string"},"limit":{"description":"Largest number of items in the page, 50 by default.","maximum":100,"minimum":1,"type":"integer"},"offset":{"description":"Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.","maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId","changeId"],"type":"object"}
 
 tool: get_policy_audit
 description: Read immutable policy configuration audit records, oldest first, one page at a time (offset, limit; default 50, maximum 100).
@@ -140,15 +140,15 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: get_specification_context
 description: Return bounded CURRENT requirements and associated scenarios/changes for one specification.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"maximum":100,"minimum":1,"type":"integer"},"offset":{"maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"minLength":1,"type":"string"},"specificationId":{"minLength":1,"type":"string"}},"required":["projectId","specificationId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"description":"Largest number of items in the page, 50 by default.","maximum":100,"minimum":1,"type":"integer"},"offset":{"description":"Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.","maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"},"specificationId":{"description":"Specification identifier (UUID) returned by get_current_specification; not the specification key.","minLength":1,"type":"string"}},"required":["projectId","specificationId"],"type":"object"}
 
 tool: get_sync_status
 description: Return persisted synchronization freshness for one project.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"maxAgeMinutes":{"maximum":525600,"minimum":1,"type":"integer"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"maxAgeMinutes":{"description":"Age in minutes up to which the last successful synchronization still counts as FRESH, 60 by default; an older one is STALE.","maximum":525600,"minimum":1,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId"],"type":"object"}
 
 tool: list_changes
 description: List normalized change proposals from the ACTIVE snapshot.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"maximum":100,"minimum":1,"type":"integer"},"offset":{"maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"minLength":1,"type":"string"}},"required":["projectId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"limit":{"description":"Largest number of items in the page, 50 by default.","maximum":100,"minimum":1,"type":"integer"},"offset":{"description":"Number of items to skip, 0 by default; add the limit to it to read the next page while hasMore is true.","maximum":1000000,"minimum":0,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"}},"required":["projectId"],"type":"object"}
 
 tool: list_composition_conflicts
 description: List explicit persisted multi-provider composition conflicts with provenance-preserving candidates.
@@ -216,7 +216,7 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: trace_requirement
 description: Return bounded deterministic traceability context for one CURRENT requirement.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"depth":{"maximum":20,"minimum":1,"type":"integer"},"projectId":{"minLength":1,"type":"string"},"requirementId":{"minLength":1,"type":"string"}},"required":["projectId","requirementId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"depth":{"description":"Number of traceability links followed from the requirement, 2 by default.","maximum":20,"minimum":1,"type":"integer"},"projectId":{"description":"MORPHEUS project identifier (UUID), as `morpheus projects list` prints it or get_portfolio_overview returns it for a portfolio member.","minLength":1,"type":"string"},"requirementId":{"description":"Requirement identifier (UUID) returned by find_requirements; not the requirement key.","minLength":1,"type":"string"}},"required":["projectId","requirementId"],"type":"object"}
 
 tool: traverse_portfolio
 description: Traverse cross-project references with explicit depth/node/link budgets.

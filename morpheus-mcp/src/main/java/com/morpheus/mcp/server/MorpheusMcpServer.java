@@ -7,6 +7,7 @@ import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityResolver
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.product.ProductMetadata;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
+import com.morpheus.mcp.McpToolDefinition;
 import com.morpheus.mcp.MorpheusAcceptanceCriteriaMcpTools;
 import com.morpheus.mcp.MorpheusAugmentedContextMcpTools;
 import com.morpheus.mcp.MorpheusChangeMcpTools;
@@ -203,7 +204,7 @@ public final class MorpheusMcpServer {
                 .flatMap(List::stream)
                 .toList());
         List<McpServerFeatures.SyncToolSpecification> tools = new ArrayList<>();
-        for (MorpheusMcpToolCatalog.ToolDefinition definition : new MorpheusMcpToolCatalog().tools()) {
+        for (McpToolDefinition definition : new MorpheusMcpToolCatalog().tools()) {
             McpServerFeatures.SyncToolSpecification tool = served.remove(definition.name());
             if (tool == null) {
                 throw new IllegalStateException("catalogue tool served by no capability class: " + definition.name());

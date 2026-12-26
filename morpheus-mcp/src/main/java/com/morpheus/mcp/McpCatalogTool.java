@@ -41,12 +41,8 @@ final class McpCatalogTool {
         Answer read(Map<String, Object> arguments);
     }
 
-    /** The published definition of {@code name}: its description and its input schema. */
     static McpSchema.Tool definition(String name) {
-        MorpheusMcpToolCatalog.ToolDefinition definition = CATALOG.require(name);
-        return McpSchema.Tool.builder(definition.name(), definition.inputSchema())
-                .description(definition.description())
-                .build();
+        return CATALOG.require(name).toTool();
     }
 
     /** One call: a text answer, or the refusal of an argument or of an absent entity. */
