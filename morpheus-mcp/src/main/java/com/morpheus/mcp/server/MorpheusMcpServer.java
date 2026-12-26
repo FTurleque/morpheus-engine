@@ -63,6 +63,33 @@ public final class MorpheusMcpServer {
     public static final String OVERSIZED_RESPONSE_GUIDANCE =
             "paginated read tools accept offset and limit: retry with a smaller limit, then page with offset";
 
+    /** Clients put the instructions in the context of every session, so their length is bounded. */
+    public static final int MAX_INSTRUCTIONS_CHARS = 2_000;
+    /**
+     * What a client that knows neither the CLI nor the documentation needs before its first call. A tool is named only
+     * if this server serves it.
+     */
+    public static final String INSTRUCTIONS = """
+            MORPHEUS answers questions about the specifications of a software project: requirements, changes, \
+            constraints, decisions, acceptance criteria and the links between them. Use it to learn what the software \
+            must do and why, not to read its source code.
+
+            Getting a projectId: most tools take one. It is the identifier (UUID) MORPHEUS gave the project when its \
+            workspace was registered. Ask the user for it: the command `morpheus projects list` prints it. If you \
+            already hold a portfolioId, get_portfolio_overview returns the projectId of each member. Never guess an \
+            identifier: take it from a previous answer or from the user.
+
+            Reading: start with get_current_specification, find_requirements or list_changes, then follow the \
+            identifiers they return. Reads describe the ACTIVE snapshot, the last one published by a \
+            synchronization, not the files as they are now; get_sync_status tells how fresh it is. A list is a page: \
+            use offset and limit, and read on while hasMore is true. UNKNOWN means that the information is missing; \
+            it is neither a pass nor a failure.
+
+            Writing: most tools only read, but some write, such as those that create a portfolio, a saved view or a \
+            policy pack; their readOnlyHint is false. Call one only when the user asked for that change. \
+            apply_change_lifecycle_transition also needs the user's explicit confirmation and the revision you expect; \
+            evaluate_change_transition tells whether a transition is allowed without applying it.""";
+
     private MorpheusMcpServer() {
     }
 
@@ -142,6 +169,7 @@ public final class MorpheusMcpServer {
 
         return McpServer.sync(transport)
                 .serverInfo(SERVER_NAME, SERVER_VERSION)
+                .instructions(INSTRUCTIONS)
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
                 .validateToolInputs(true)
                 .tools(tools)
