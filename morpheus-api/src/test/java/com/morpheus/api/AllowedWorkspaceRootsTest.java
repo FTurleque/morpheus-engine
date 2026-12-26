@@ -94,8 +94,9 @@ class AllowedWorkspaceRootsTest {
         Path allowed = Files.createDirectory(temp.resolve("allowed"));
         Path target = Files.createDirectory(temp.resolve("junction-target"));
         Path junction = allowed.resolve("junction");
+        Path shell = Path.of(System.getenv("SystemRoot"), "System32", "cmd.exe");
         Process process = new ProcessBuilder(
-                "cmd.exe", "/d", "/c", "mklink", "/J", junction.toString(), target.toString())
+                shell.toString(), "/d", "/c", "mklink", "/J", junction.toString(), target.toString())
                 .redirectErrorStream(true)
                 .start();
         int exitCode = process.waitFor();
