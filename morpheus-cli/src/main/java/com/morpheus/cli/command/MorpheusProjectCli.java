@@ -1,24 +1,20 @@
 package com.morpheus.cli.command;
 
-import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.BoundedDiagnostics;
-import com.morpheus.application.ingestion.ObservedProjectSnapshotPublisher;
-import com.morpheus.application.ingestion.ProjectContentIngestion;
-import com.morpheus.application.ingestion.ProjectSnapshotImportResult;
-import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.provider.ProjectRegistration;
 import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
-import com.morpheus.application.sync.IncrementalSyncService;
-import com.morpheus.application.sync.LocalSourceInventoryScanner;
+import com.morpheus.application.sync.IncompleteSourceScanException;
+import com.morpheus.application.sync.ProjectSynchronization;
+import com.morpheus.application.sync.ProjectSynchronizationReceipt;
 import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderId;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -28,8 +24,8 @@ import java.util.Properties;
 import java.util.Set;
 
 /**
- * The project family of the CLI: {@code projects list|add} and {@code sync}, which reads a workspace through the
- * provider port and publishes it.
+ * The project family of the CLI: {@code projects list|add} and {@code sync}, which asks the application to synchronize
+ * a workspace and prints its receipt.
  */
 public final class MorpheusProjectCli {
     private static final String OPT_PROJECT = "project";
@@ -123,72 +119,23 @@ public final class MorpheusProjectCli {
             ProjectSpecificationId projectId = project.in(runtime);
             PublishableProvider provider = ProjectWorkspace.providerOf(runtime, providers, projectId);
             Path workspace = ProjectWorkspace.of(runtime, projectId);
-            Instant attemptedAt = Instant.now();
-            var scan = new LocalSourceInventoryScanner(recorder).scan(
-                    workspace,
-                    projectId,
-                    revision,
-                    attemptedAt,
-                    provider.sourceDirectories());
-            IncrementalSyncService syncService = new IncrementalSyncService(runtime.syncState(), recorder);
-            SyncPlan.Trigger trigger = SyncPlan.Trigger.manual().withoutIncrementalExecutor();
-            if (force || runtime.snapshots().activeSnapshot(projectId).isEmpty()) {
-                trigger = trigger.forced();
-            }
-            SyncPlan plan = syncService.prepare(scan, trigger, attemptedAt);
-            if (!scan.complete()) {
-                throw CliFailure.state("source scan is incomplete: " + scan.failures());
-            }
-
-            if (!force && plan.mode() == SyncPlan.SyncMode.INCREMENTAL && !plan.hasSourceChanges()
-                    && runtime.snapshots().activeSnapshot(projectId).isPresent()) {
-                Instant completedAt = Instant.now();
-                syncService.complete(plan, completedAt);
-                var active = runtime.snapshots().activeSnapshot(projectId).orElseThrow();
-                SyncView view = new SyncView(
-                        projectId.toString(),
-                        active.id().toString(),
-                        plan.mode().name(),
-                        plan.fullRebuildReason().map(Enum::name),
-                        scan.inventory().orElseThrow().entries().size(),
-                        0,
-                        0,
-                        0,
-                        false,
-                        BoundedDiagnostics.local(List.of()));
-                printSync(run, view);
-                return CliExitCode.SUCCESS.code();
-            }
-
-            try {
-                var normalized = new ProjectContentIngestion(provider.reader()).read(
-                        workspace, projectId, new PersistentEntityIdentityResolver(runtime.identities()));
-                ProjectSnapshotImportResult imported = new ObservedProjectSnapshotPublisher(
-                        new ProjectSnapshotImportService(
-                                runtime.snapshots(),
-                                runtime.requirements(),
-                                runtime.content(),
-                                runtime.traceability()),
-                        recorder)
-                        .publishFull(normalized, revision, Instant.now());
-                syncService.complete(plan, Instant.now());
-                SyncView view = new SyncView(
-                        projectId.toString(),
-                        imported.snapshot().id().toString(),
-                        plan.mode().name(),
-                        plan.fullRebuildReason().map(Enum::name),
-                        scan.inventory().orElseThrow().entries().size(),
-                        imported.requirementCount(),
-                        imported.traceabilityLinkCount(),
-                        imported.diagnostics().size(),
-                        true,
-                        BoundedDiagnostics.local(imported.diagnostics()));
-                printSync(run, view);
-                return CliExitCode.SUCCESS.code();
-            } catch (RuntimeException failure) {
-                syncService.fail(plan, Instant.now());
-                throw failure;
-            }
+            SyncPlan.Trigger trigger = force || runtime.snapshots().activeSnapshot(projectId).isEmpty()
+                    ? SyncPlan.Trigger.manual().forced()
+                    : SyncPlan.Trigger.manual();
+            ProjectSynchronizationReceipt receipt = new ProjectSynchronization(
+                    runtime.snapshots(),
+                    runtime.requirements(),
+                    runtime.content(),
+                    runtime.traceability(),
+                    runtime.identities(),
+                    runtime.syncState(),
+                    recorder,
+                    Clock.systemUTC())
+                    .synchronize(projectId, provider, workspace, revision, trigger);
+            printSync(run, SyncView.of(receipt));
+            return CliExitCode.SUCCESS.code();
+        } catch (IncompleteSourceScanException incomplete) {
+            throw CliFailure.state("source scan is incomplete: " + incomplete.failures());
         }
     }
 
@@ -220,5 +167,19 @@ public final class MorpheusProjectCli {
             int traceabilityLinkCount,
             int diagnosticCount,
             boolean published,
-            BoundedDiagnostics diagnostics) {}
+            BoundedDiagnostics diagnostics) {
+        private static SyncView of(ProjectSynchronizationReceipt receipt) {
+            return new SyncView(
+                    receipt.projectId().toString(),
+                    receipt.snapshotId().toString(),
+                    receipt.mode().name(),
+                    receipt.fullRebuildReason().map(Enum::name),
+                    receipt.sourceCount(),
+                    receipt.requirementCount(),
+                    receipt.traceabilityLinkCount(),
+                    receipt.diagnostics().size(),
+                    receipt.published(),
+                    BoundedDiagnostics.local(receipt.diagnostics()));
+        }
+    }
 }

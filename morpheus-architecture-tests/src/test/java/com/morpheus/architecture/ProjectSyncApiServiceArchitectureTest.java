@@ -2,6 +2,7 @@ package com.morpheus.architecture;
 
 import com.morpheus.application.sync.LocalSourceInventoryScanner;
 import com.morpheus.application.sync.IncrementalSyncService;
+import com.morpheus.application.sync.ProjectSynchronization;
 import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -38,16 +39,13 @@ class ProjectSyncApiServiceArchitectureTest {
         assertFalse(facade.contains("policy.requireAllowedDirectory(workspace)"));
 
         assertTrue(sync.contains("final class MorpheusProjectSyncApiService"));
-        assertTrue(sync.contains("new LocalSourceInventoryScanner(recorder).scan("));
-        assertTrue(sync.contains("new IncrementalSyncService(runtime.syncState(), recorder)"));
-        assertTrue(sync.contains("new ProjectContentIngestion(provider.reader()).read("));
-        assertTrue(sync.contains("provider.sourceDirectories()"));
+        assertTrue(sync.contains("new ProjectSynchronization("));
+        assertTrue(sync.contains("SyncPlan.Trigger.manual().forced()"));
         assertFalse(sync.contains("OpenSpec"),
                 "the sync service reads through the provider the project was registered with and names no provider");
         assertFalse(sync.contains("ProjectContentReader"),
                 "the sync service names no project content reader: reading the sources is the provider's, behind "
                         + "the sync use case");
-        assertTrue(sync.contains("new ProjectSnapshotImportService("));
         assertTrue(sync.contains("new SyncFreshnessService(runtime.syncState())"));
         assertTrue(sync.contains("AllowedWorkspaceRoots"));
         assertTrue(sync.contains("policy.requireAllowedDirectory(workspace)"));
@@ -56,6 +54,22 @@ class ProjectSyncApiServiceArchitectureTest {
         assertTrue(routes.contains("projectSyncService()"));
         assertTrue(routes.contains("service.sync(projectId"));
         assertTrue(routes.contains("service.syncStatus(projectId"));
+    }
+
+    /** The wiring of the synchronization every surface runs: which services it builds, and from what. */
+    @Test
+    void theSynchronizationUseCaseWiresTheScanThePlanTheReadAndThePublication() throws IOException {
+        String useCase = Files.readString(
+                ProductionSources.mainSource("morpheus-application", "ProjectSynchronization"));
+
+        assertTrue(useCase.contains("new LocalSourceInventoryScanner(recorder)"));
+        assertTrue(useCase.contains("new IncrementalSyncService(syncState, recorder)"));
+        assertTrue(useCase.contains("new ProjectContentIngestion(provider.reader())"));
+        assertTrue(useCase.contains("provider.sourceDirectories()"));
+        assertTrue(useCase.contains(
+                "new ProjectSnapshotImportService(snapshots, requirements, content, traceability), recorder)"));
+        assertFalse(useCase.contains("OpenSpec"),
+                "the synchronization reads through the provider the project was registered with and names no provider");
     }
 
     /**
@@ -79,9 +93,10 @@ class ProjectSyncApiServiceArchitectureTest {
     }
 
     /**
-     * The facade holds none of the application services that serve the project sync: {@code
+     * The facade holds none of the application services that serve the project sync: {@code ProjectSynchronization},
+     * which is {@code MorpheusProjectSyncApiService}'s, nor the services that use case composes, {@code
      * LocalSourceInventoryScanner}, {@code IncrementalSyncService}, {@code ProjectContentIngestion}, {@code
-     * ProjectSnapshotImportService}. They are {@code MorpheusProjectSyncApiService}'s, and the facade delegates to it.
+     * ProjectSnapshotImportService}. The facade delegates to that service.
      *
      * <p>None of these types declares a compile-time constant, so the rule alone covers them, and it sees a dependency
      * of any kind where the text saw a construction only. Broken before acceptance, 30/10/2026: a {@code
@@ -92,6 +107,7 @@ class ProjectSyncApiServiceArchitectureTest {
         noClasses()
                 .that().haveSimpleName("MorpheusApiService")
                 .should().dependOnClassesThat(belongToAnyOf(
+                        ProjectSynchronization.class,
                         LocalSourceInventoryScanner.class,
                         IncrementalSyncService.class,
                         ProjectContentIngestion.class,

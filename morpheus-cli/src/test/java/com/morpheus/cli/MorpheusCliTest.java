@@ -1,8 +1,11 @@
 package com.morpheus.cli;
 
 import com.morpheus.application.operability.OperationalLogMode;
+import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.query.RequirementSearchQuery;
+import com.morpheus.application.sync.ProjectSyncState;
+import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.cli.command.CliExitCode;
 import com.morpheus.cli.command.CliLayout;
 import com.morpheus.cli.launch.ApiLaunchOptions;
@@ -10,6 +13,7 @@ import com.morpheus.cli.launch.McpLaunchOptions;
 import com.morpheus.cli.launch.RemoteApiLaunchOptions;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
+import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.traceability.TraceabilityEntityKind;
 import com.morpheus.domain.traceability.TraceabilityEntityRef;
@@ -19,6 +23,7 @@ import com.morpheus.domain.traceability.TraceabilityLinkOrigin;
 import com.morpheus.domain.traceability.TraceabilityRelationType;
 import com.morpheus.domain.traceability.TraceabilityResolutionState;
 import com.morpheus.store.sqlite.adapter.SqliteTraceabilityStore;
+import com.morpheus.store.sqlite.runtime.SqliteOperationRuntime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -586,7 +591,7 @@ class MorpheusCliTest {
         assertTrue(unchanged.stdout().contains("mode=INCREMENTAL"), unchanged.stdout());
         assertTrue(unchanged.stdout().contains("fullRebuildReason=none"), unchanged.stdout());
         assertTrue(unchanged.stdout().contains("published=false"), unchanged.stdout());
-        assertTrue(unchanged.stdout().contains("requirements=0"), unchanged.stdout());
+        assertEquals(value(first.stdout(), "requirements"), value(unchanged.stdout(), "requirements"), unchanged.stdout());
         assertEquals(bootstrapSnapshot, value(unchanged.stdout(), "snapshotId"));
 
         Invocation forced = invokeWithData(data, "sync", "--project", projectId, "--force");
@@ -636,6 +641,63 @@ class MorpheusCliTest {
         Invocation statusAfter = invokeWithData(data, "--json", "sync-status", "--project", projectId);
         assertEquals(0, statusAfter.exitCode(), statusAfter.stderr());
         assertTrue(statusAfter.stdout().contains("\"lastSuccessfulMode\":\"FULL_REBUILD\""), statusAfter.stdout());
+    }
+
+    @Test
+    void aSyncWithoutChangeReportsTheCountsOfTheActiveSnapshotInTextAndInJson() {
+        Path data = tempDir.resolve("unchanged-counts-data");
+        String projectId = value(invokeWithData(data, "projects", "add", "--workspace",
+                RepositoryRoot.fixture("openspec-basic").toString()).stdout(), "projectId");
+        Invocation first = invokeWithData(data, "sync", "--project", projectId);
+        assertEquals(0, first.exitCode(), first.stderr());
+        assertNotEquals("0", value(first.stdout(), "requirements"), first.stdout());
+        assertNotEquals("0", value(first.stdout(), "traceLinks"), first.stdout());
+
+        Invocation text = invokeWithData(data, "sync", "--project", projectId);
+        Invocation json = invokeWithData(data, "--json", "sync", "--project", projectId);
+
+        assertEquals(0, text.exitCode(), text.stderr());
+        assertEquals("false", value(text.stdout(), "published"), text.stdout());
+        for (String described : List.of("snapshotId", "sources", "requirements", "traceLinks")) {
+            assertEquals(value(first.stdout(), described), value(text.stdout(), described), text.stdout());
+        }
+        assertEquals(0, json.exitCode(), json.stderr());
+        assertTrue(json.stdout().contains("\"requirementCount\":" + value(first.stdout(), "requirements")
+                + ",\"traceabilityLinkCount\":" + value(first.stdout(), "traceLinks") + ",\"diagnosticCount\":0,\"published\":false"),
+                json.stdout());
+    }
+
+    /** The plan of the refused sync is closed: its attempt is recorded once when it is planned, once when it fails. */
+    @Test
+    void aSyncWhoseScanIsIncompleteClosesItsPlanInFailureAndLeavesTheActiveSnapshot() throws Exception {
+        Path data = tempDir.resolve("incomplete-scan-data");
+        Path workspace = copyOfFixture("openspec-basic");
+        ProjectSpecificationId projectId = ProjectSpecificationId.parse(value(invokeWithData(
+                data, "projects", "add", "--workspace", workspace.toString()).stdout(), "projectId"));
+        Invocation published = invokeWithData(data, "sync", "--project", projectId.toString());
+        assertEquals(0, published.exitCode(), published.stderr());
+        ProjectSyncState before = syncState(data, projectId);
+
+        Files.move(workspace.resolve("openspec"), workspace.resolve("moved-away"));
+        Invocation refused = invokeWithData(data, "sync", "--project", projectId.toString());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("source scan is incomplete: "), refused.stderr());
+        assertTrue(refused.stderr().contains("SOURCE_ROOT_MISSING"), refused.stderr());
+        assertEquals("", refused.stdout());
+        ProjectSyncState after = syncState(data, projectId);
+        assertEquals(Optional.of(SyncPlan.FullRebuildReason.SCAN_INCOMPLETE), after.pendingFullRebuildReason());
+        assertEquals(before.lastSuccessfulSyncAt(), after.lastSuccessfulSyncAt());
+        assertEquals(before.revision() + 2, after.revision(), "the plan of a refused sync is closed in failure");
+        Invocation changes = invokeWithData(data, "changes", "list", "--project", projectId.toString());
+        assertTrue(changes.stdout().contains("snapshotId=" + value(published.stdout(), "snapshotId")), changes.stdout());
+    }
+
+    private static ProjectSyncState syncState(Path data, ProjectSpecificationId projectId) {
+        try (SqliteOperationRuntime runtime =
+                     SqliteOperationRuntime.open(data.resolve("morpheus.db"), OperationalRecorder.noop())) {
+            return runtime.syncState().findSyncState(projectId).orElseThrow();
+        }
     }
 
     private Path copyOfFixture(String name) throws IOException {

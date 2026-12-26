@@ -74,6 +74,32 @@ class SyncReceiptSaysWhatRanOnEverySurfaceTest {
         assertTrue(cliStatus.contains("\"lastSuccessfulMode\":\"FULL_REBUILD\""), cliStatus);
     }
 
+    /** Two publications of one workspace: the snapshot is new each time, everything else the receipts say is equal. */
+    @Test
+    void theTwoSurfacesAnswerTheSameReceiptForOneStateOfTheWorkspace() throws Exception {
+        Path dataDirectory = temp.resolve("same-receipt-data");
+        String projectId = value(cli(dataDirectory, "projects", "add", "--workspace",
+                copyOfFixture("openspec-basic").toString()), "projectId");
+        cli(dataDirectory, "sync", "--project", projectId);
+
+        String unchanged = cli(dataDirectory, "sync", "--project", projectId);
+        String forced = cli(dataDirectory, "sync", "--project", projectId, "--force");
+
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(
+                dataDirectory.resolve("morpheus.db"), "127.0.0.1", 0, PackagedProviders.catalog())) {
+            String http = post(server, "/api/v1/projects/" + projectId + "/sync");
+            Map<String, String> sharedFields = Map.of("projectId", "projectId", "mode", "mode",
+                    "fullRebuildReason", "fullRebuildReason", "sources", "sourceCount",
+                    "requirements", "requirementCount", "traceLinks", "traceabilityLinkCount",
+                    "diagnostics", "diagnosticCount", "published", "published");
+            sharedFields.forEach((cliKey, httpKey) -> assertTrue(
+                    http.replace("\"", "").replace('}', ',').contains(httpKey + ":" + value(forced, cliKey) + ","),
+                    httpKey + " differs from " + cliKey + " of " + forced + ": " + http));
+        }
+        assertEquals(value(forced, "requirements"), value(unchanged, "requirements"), unchanged);
+        assertEquals(value(forced, "traceLinks"), value(unchanged, "traceLinks"), unchanged);
+    }
+
     private String cli(Path dataDirectory, String... command) {
         String[] arguments = new String[command.length + 2];
         arguments[0] = "--data-dir";
