@@ -6,9 +6,9 @@ réel, suivre les renvois.
 
 ## Principe fondamental
 
-**Chaque texte existe une fois.** Ce que tout agent doit savoir est dans `AGENTS.md`, à la racine ; ce qui n'a de sens
-que pour Claude Code est dans `.claude/CLAUDE.md`, qui importe `AGENTS.md` ; les règles détaillées (exemples réels,
-invariants complets) sont dans `.claude/rules/*.md` et nulle part ailleurs. Une règle se modifie à un seul endroit.
+**Chaque texte existe une fois.** Deux pages sont à la racine : `AGENTS.md` porte ce que tout agent doit savoir, et
+`CLAUDE.md`, qui l'importe, ce qui n'a de sens que pour Claude Code. Les règles détaillées (exemples réels, invariants
+complets) sont dans `.claude/rules/*.md` et nulle part ailleurs. Une règle se modifie à un seul endroit.
 
 **Aucun chiffre périssable n'est recopié tel quel** dans un artefact IA — seuils de
 coverage, nombre de tests, nombre d'ADR, version produit. Chaque artefact renvoie vers sa
@@ -22,7 +22,7 @@ lit `AGENTS.md` de lui-même que dans un dépôt sans `CLAUDE.md`. Les deux fich
 
 - `AGENTS.md` porte le texte commun : identité, principe directeur, architecture, interdits permanents, commandes, et la
   table qui dit quelle page de `.claude/rules/` lire avant de toucher à un domaine ;
-- `.claude/CLAUDE.md` l'importe (`@../AGENTS.md`) et n'ajoute que Claude Code : règles à la demande, skills, hooks.
+- `CLAUDE.md` l'importe (`@AGENTS.md`) et n'ajoute que Claude Code : règles à la demande, skills, hooks.
 
 Un import, pas un lien symbolique : Windows n'en crée pas sans privilège, et Git l'y extrait en fichier texte.
 
@@ -70,8 +70,8 @@ ce paramétrage : elle reste entière.
 
 | Type | Emplacement | Chargé par | Versionné | Rôle |
 |---|---|---|---|---|
-| Consignes communes | `AGENTS.md` | Codex et les agents qui suivent cette convention, directement ; Claude Code, par l'import de `.claude/CLAUDE.md` | ✅ | Source unique de ce que tout agent sait avant d'agir |
-| Entrée de Claude Code | `.claude/CLAUDE.md` | Claude Code, à chaque session | ✅ | Importe `AGENTS.md`, ajoute ce qui est propre à Claude Code |
+| Consignes communes | `AGENTS.md` | Codex et les agents qui suivent cette convention, directement ; Claude Code, par l'import de `CLAUDE.md` | ✅ | Source unique de ce que tout agent sait avant d'agir |
+| Entrée de Claude Code | `CLAUDE.md` | Claude Code, à chaque session | ✅ | Importe `AGENTS.md`, ajoute ce qui est propre à Claude Code |
 | Règles | `.claude/rules/*.md` | Claude Code, quand un fichier de leur en-tête `paths` est lu ou édité ; un autre agent, par la table d'`AGENTS.md` | ✅ | Source détaillée unique, une page par domaine |
 | Skills | `.claude/skills/<nom>/SKILL.md` | Claude Code, à la demande quand la description correspond à la tâche | ✅ | Procédures (« comment faire »), là où une règle dit « ce qui est interdit » |
 | Agents | `.claude/agents/*.md` | Invocables comme sub-agents (`architect`, `bug-investigator`, `contract-guardian`, `security-reviewer`) | ✅ | Revue spécialisée avec procédure et format de réponse stricts |
@@ -89,7 +89,7 @@ ce paramétrage : elle reste entière.
 nomme `.claude/settings.json`, la lecture de l'entrée là où Claude Code la place (`tool_input`), l'ASCII des scripts, et sous
 Windows leur verdict réel sur des commandes à bloquer et des commandes à laisser passer.
 
-`GovernanceSurfaceCoherenceTest` scanne `AGENTS.md`, `.claude/CLAUDE.md`, ce document,
+`GovernanceSurfaceCoherenceTest` scanne `AGENTS.md`, `CLAUDE.md`, ce document,
 `.claude/commands/`, `.claude/agents/`, `.claude/rules/` et `.claude/skills/` à la recherche
 de chiffres périssables (version de schéma SQLite, totaux d'ADR ou de modules). La liste de ces
 surfaces **refuse** une surface absente au lieu de scanner moins : une surface se retire en
@@ -124,7 +124,7 @@ d'origine.
 
 ## Procédure de changement
 
-Toute modification d'un artefact de gouvernance IA (`AGENTS.md`, `.claude/CLAUDE.md`, `.claude/rules/`, `.claude/skills/`,
+Toute modification d'un artefact de gouvernance IA (`AGENTS.md`, `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`,
 `.claude/agents/`, `.claude/commands/`, `.claude/hooks/`, `.claude/settings.json`,
 ce document) doit :
 

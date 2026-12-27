@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * only when a file of their domain is read.
  *
  * <p>{@code AGENTS.md} is the page every agent reads. Claude Code ignores it as soon as a {@code CLAUDE.md} exists, so
- * {@code .claude/CLAUDE.md} imports it; a second copy of the text would drift without a check. A rule page declares its
+ * {@code CLAUDE.md} imports it; a second copy of the text would drift without a check. A rule page declares its
  * domain in a {@code paths} header, which three mistakes cancel in silence: no header, an {@code @} import from an
  * always-loaded page, and a pattern that matches nothing. Each is refused here, on the repository and on a planted
  * corpus.</p>
@@ -31,9 +31,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @CoherenceCheck
 class AiConfigurationLoadingTest {
     private static final String COMMON_PAGE = "AGENTS.md";
-    private static final String CLAUDE_PAGE = ".claude/CLAUDE.md";
+    private static final String CLAUDE_PAGE = "CLAUDE.md";
     private static final String RULES = ".claude/rules/";
-    private static final String COMMON_IMPORT = "@../" + COMMON_PAGE;
+    private static final String COMMON_IMPORT = "@" + COMMON_PAGE;
     /** The length Claude Code's documentation asks an always-loaded page to stay under. */
     private static final int ALWAYS_LOADED_LINES = 200;
     /** Shorter lines are table rules, fences and headings two pages may share without copying a text. */
@@ -59,8 +59,8 @@ class AiConfigurationLoadingTest {
     @Test
     void aSecondEntryPageOrAMissingOneIsRefused(@TempDir Path root) throws IOException {
         List<String> tracked = new ArrayList<>(corpus(root));
-        tracked.addAll(List.of("CLAUDE.md", ".github/copilot-instructions.md", "morpheus-api/AGENTS.md"));
-        assertEquals(List.of("a second instruction page would be a second copy: .github/copilot-instructions.md, CLAUDE.md, "
+        tracked.addAll(List.of(".claude/CLAUDE.md", ".github/copilot-instructions.md", "morpheus-api/AGENTS.md"));
+        assertEquals(List.of("a second instruction page would be a second copy: .claude/CLAUDE.md, .github/copilot-instructions.md, "
                 + "morpheus-api/AGENTS.md"), problems(root, tracked));
 
         Files.delete(root.resolve(COMMON_PAGE));

@@ -4,7 +4,7 @@
 Java 21 · Maven 3.10.3 · multi-module Maven (compter les `<module>` de `pom.xml` — ne jamais citer un total de mémoire) · local-first · **sans framework** · **sans Docker**
 
 Ce fichier est la **source unique** de ce que tout agent (Claude Code, Codex, autre) doit savoir avant d'agir.
-`.claude/CLAUDE.md` l'importe et n'ajoute que ce qui est propre à Claude Code. Le détail par domaine est dans
+`CLAUDE.md` l'importe et n'ajoute que ce qui est propre à Claude Code. Le détail par domaine est dans
 `.claude/rules/*.md`, le *pourquoi* dans `docs/architecture/adr/`. Aucun texte n'existe en deux copies.
 
 ## Principe directeur
