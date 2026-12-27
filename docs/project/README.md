@@ -12,6 +12,7 @@ Cet espace sert à **piloter et auditer** le projet. Il ne sert ni à utiliser M
 | [`history/adr/`](history/adr/README.md) | décisions retirées du registre des ADR, avec leur sort | archivé |
 | [`history/REQUALIFICATIONS_COUVERTURE.md`](history/REQUALIFICATIONS_COUVERTURE.md) | mesures et raisons de chaque hausse de ratchet de couverture | daté |
 | [`history/DETTES_ET_RISQUES_CLOS.md`](history/DETTES_ET_RISQUES_CLOS.md) | analyses des dettes et des risques clos, sorties du registre | daté |
+| [`history/ROADMAP_2026-12-27.md`](history/ROADMAP_2026-12-27.md) | feuille de route par jalon, dans son état du 27 décembre 2026 | daté |
 | [`product/`](product/README.md) | cahier des charges, cas d'usage, MVP — cadrage C0 | daté |
 | [`research/`](research/) | études et expériences M0 qui ont fondé les premières ADR | daté |
 | [`ECOSYSTEME.md`](ECOSYSTEME.md) | place de MORPHEUS parmi MINOS, NEXUS et JARVIS | actif |

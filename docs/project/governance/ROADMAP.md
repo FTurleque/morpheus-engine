@@ -1,92 +1,102 @@
 # Feuille de route — MORPHEUS
 
-Statut : **MORPHEUS 1.2.5 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.5 / HARDENING CONTINU**
+Mise à jour : 27 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026)
 
-Dernière mise à jour : 26 décembre 2026
+## En bref
 
-MORPHEUS est piloté par des preuves : contrats stables, tests reproductibles, SHA exacts et réponse explicite à chaque question de sortie.
+- **But** : suivre les exigences d'un projet, leurs changements et leurs preuves, sur le poste, et y répondre par ligne de commande, API ou assistant IA.
+- **Où on en est** : huit étapes sur neuf sont livrées. La 1.2.5 rend l'application utilisable dès la première heure.
+- **Prochaine étape** : tenir à jour les contrôles de sécurité et les essais avec MINOS et NEXUS.
+- **Ce qui bloque** : rien n'empêche de travailler. La suite du produit attend un choix du propriétaire.
 
-## Politique de branches
+## Vue d'ensemble
 
-```text
-feature / fix branch        -> main via PR
-main                        -> seule branche longue, protégée
-tag vX.Y.Z sur main         -> release
+| Étape | Ce qu'elle apporte | État | Avancement |
+|---|---|---|---|
+| 1. Lire et suivre les exigences (C0 à M6) | Exigences importées, versionnées et comparées | Livré | |
+| 2. Relier et analyser (M7 à M14) | Liens, impact, qualité et cycle de vie des changements | Livré | |
+| 3. Première version (M15 à M20) | Installation, sauvegarde, performance, version 1.0.0 | Livré | |
+| 4. Extensions et portefeuilles (M21 à M25) | Fournisseurs externes, plusieurs projets, requêtes, règles | Livré | |
+| 5. Équipe et assistants IA (M26 à M28) | Serveur partagé, raisonnement assisté, connexion aux clients MCP | Livré | |
+| 6. Durcissement (1.2.1 et 1.2.4) | Dépôt, sécurité et documentation consolidés | Livré | |
+| 7. Premier contact (1.2.5) | Trouver, comprendre et être aidé sans connaître l'outil | Livré | 14 / 14 |
+| 8. Entretien des contrôles | Détection de failles à jour, essais avec de vraies réponses | À faire | 0 / 2 |
+| 9. Prochain jalon | La suite du produit | À décider | |
+
+L'avancement compte les changements OpenSpec archivés (étape 7) et les issues fermées (étape 8).
+
+```mermaid
+flowchart LR
+    acquis["Étapes 1 à 7<br/>Livrées"] --> entretien["Étape 8 : entretien des contrôles<br/>À faire"]
+    acquis --> suite["Étape 9 : prochain jalon<br/>À décider"]
+    choix(["Décision n° 1"]) --> suite
+    outil(["Nouvelle version<br/>de Dependency-Check"]) --> entretien
 ```
 
-Les protections repository imposent des checks exact-head et interdisent de considérer une simple documentation comme preuve d’exécution.
+## Prochaines actions
 
-## Baseline stable et historique
+| Ordre | Action | Qui | Étape |
+|---|---|---|---|
+| 1 | Choisir le sujet du prochain jalon | Propriétaire | 9 |
+| 2 | Adopter la nouvelle version de l'outil de détection de failles (issue #435) | Assistant | 8 |
+| 3 | Enregistrer de vraies réponses de MINOS et de NEXUS (issue #419) | Assistant, avec le propriétaire | 8 |
+| 4 | Trancher la signature de l'installateur Windows | Propriétaire | 9 |
 
-```text
-C0 → M20      ✅ validés et intégrés
-D0 + D1       ✅ validés et intégrés
-R1            ✅ MORPHEUS 1.0.0 publié
-M21 → M27     ✅ validés et intégrés
-R2            ✅ MORPHEUS 1.1.0 publié
-M28           ✅ validé, intégré et livré dans 1.2.0
-R3            ✅ MORPHEUS 1.2.0 publié
-D2            ✅ Post-R3 Repository Hardening qualifié et intégré
-```
+## Étapes en détail
 
-La dernière version publiée est **1.2.5** (tag `v1.2.5`, commit `109464f8ccdede3015cc767f18638d20aecc3a33`), qualifiée
-par [`VALIDATION_RELEASE_1.2.5.md`](../validation/VALIDATION_RELEASE_1.2.5.md). Les notes de version sont dans
-[`docs/user/release-notes/`](../../user/release-notes/).
+Les étapes livrées sont repliées : un clic sur leur titre les ouvre.
 
-Relevé de R3 et de D2, à leur date :
+<details>
+<summary><strong>1. Lire et suivre les exigences (C0 à M6) — Livré</strong></summary>
 
-```text
-R3 version                  1.2.0
-R3 tag                      v1.2.0
-R3 release commit           3ad9ebf030b58df97482e21e272c24feae6b9d86
-qualified executable SHA    d08542026817f0d743766656a0197790c6809eca
-R3 PR                       #118 MERGED
-R3 issue                    #117 CLOSED / completed
-published assets            8/8
-published parity            8/8 PASS
-D2 issue                    #120 CLOSED / completed
-D2 PR                       #121 MERGED
-D2 qualified exact head     fa54b3d6a316357b2ef79afd2243619a64a05f3b
-D2 develop merge commit     c12882d6e43daab600f6580f22f8eff2fbc6f4de
-```
+**Pourquoi** : une exigence écrite dans un fichier se perd si personne ne suit ses versions.
 
-## D2 — terminé
+- Import des exigences écrites avec OpenSpec ou en Markdown.
+- Conservation locale dans une base SQLite.
+- Historique des versions et comparaison entre deux états.
 
-D2 répondait à la question de sortie suivante :
+**Détail** : [démarrage rapide](../../user/QUICKSTART.md), [plans par jalon](../roadmap/README.md).
 
-> Le HEAD post-R3 est-il sécurisé, documenté et localement qualifié sur Windows + Linux/WSL, sans dépendre d’aucune CI et sans modifier GitHub Actions ?
+</details>
 
-Résultat final : **oui**, sur le SHA exact `fa54b3d6a316357b2ef79afd2243619a64a05f3b`.
+<details>
+<summary><strong>2. Relier et analyser (M7 à M14) — Livré</strong></summary>
 
-```text
-Jackson 3.1.5 LTS             integrated
-sqlite-jdbc 3.53.2.0          integrated
-local Maven SCA               PASS
-coverage floors 40% / 35%     enforced
-blocking dependency hygiene   enforced
-Windows exact-head local gate PASS
-Linux/WSL exact-head local    PASS
-same exact SHA                PASS
-.github/workflows delta       NONE
-CI used as D2 gate            false
-```
+**Pourquoi** : savoir quel code et quelles preuves répondent à une exigence.
 
-Plan historique : [`../roadmap/D2_EXECUTION.md`](../roadmap/D2_EXECUTION.md).
-Preuve historique : [`../validation/VALIDATION_D2.md`](../validation/VALIDATION_D2.md), complétée par les preuves exact-head publiées sur la PR #121.
+- Liens entre exigences, code et tests, avec leur preuve.
+- Analyse d'impact, rapport de qualité et cycle de vie d'un changement.
+- Connexion facultative à MINOS et à NEXUS.
 
-La contrainte « aucune CI » était spécifique au protocole D2. Elle ne redéfinit pas la politique actuelle de `main`.
+**Détail** : [commandes](../../user/CLI.md), [intégrations](../../user/INTEGRATIONS.md).
 
-## NOW — baseline corrective 1.2.5
+</details>
 
-La priorité courante est de faire progresser la qualité sans inventer une nouvelle release tant qu’un vrai tag n’a pas été produit.
+<details>
+<summary><strong>3. Première version (M15 à M20) — Livré</strong></summary>
+
+**Pourquoi** : passer d'un moteur de développement à un produit installable.
+
+- Interface de commande complète, API locale et serveur MCP.
+- Installation Windows et Linux, sauvegarde et restauration.
+- Budgets de performance et procédure de publication.
+
+**Détail** : [installation](../../user/INSTALLATION.md).
+
+</details>
+
+<details>
+<summary><strong>4. Extensions et portefeuilles (M21 à M25) — Livré</strong></summary>
+
+**Pourquoi** : brancher d'autres sources et suivre plusieurs projets ensemble.
+
+- Fournisseurs externes, isolés et vérifiés par empreinte.
+- Portefeuilles de projets, vues enregistrées, rapports et langage de requête.
+- Règles de politique appliquées aux changements.
+
+**Repères contrôlés par la CI** (valeurs tenues par la configuration des seuils) :
 
 ```text
-version développement           1.2.5
-MORPHEUS CI                      Windows + Ubuntu exact-head
-MORPHEUS Security                OWASP Dependency-Check
-MORPHEUS CodeQL                  security-extended
-diff coverage PR lines           >= 80%
-diff coverage PR branches        >= 70%
 aggregate line ratchet           >= 92.9%
 aggregate branch ratchet         >= 81.4%
 per-module line ratchet          >= 91.4%
@@ -94,152 +104,140 @@ per-module branch ratchet        >= 78.3%
 Surefire written ratchet         >= 3801
 Surefire generated ratchet       >= 1872
 architecture ratchet             >= 1141
-SBOM / provenance                required
 ```
 
-Suivis clôturés : #154 (SonarCloud + réglages GitHub Security administrateur), #184
-(réduction progressive de la dette de couverture historique), #185 (workflow de release
-attestée, qualifié sur la release v1.2.1 :
-[`VALIDATION_RELEASE_1.2.1.md`](../validation/VALIDATION_RELEASE_1.2.1.md)).
+**Détail** : [fournisseurs](../../user/PROVIDER_PLUGINS.md), [portefeuilles](../../user/PORTFOLIOS.md), [requêtes et rapports](../../user/QUERY_VIEWS_REPORTING.md), [règles](../../user/POLICY_PACKS.md).
 
-Les suivis encore ouverts sont tenus dans
-[`DOCUMENTATION_STATUS.md`](DOCUMENTATION_STATUS.md#suivis-encore-ouverts). Aucune
-qualification de release n’est simulée pour obtenir artificiellement un état vert.
+</details>
 
-## R3 — MORPHEUS 1.2.0
+<details>
+<summary><strong>5. Équipe et assistants IA (M26 à M28) — Livré</strong></summary>
 
-R3 est la preuve de publication de 1.2.0 :
+**Pourquoi** : partager les exigences et les rendre lisibles par un assistant.
 
-```text
-qualified executable      d08542026817f0d743766656a0197790c6809eca
-main release commit       3ad9ebf030b58df97482e21e272c24feae6b9d86
-tag                       v1.2.0
-Windows exact-head        PASS
-Linux/WSL exact-head      PASS
-exact-tag builds          PASS
-GitHub Release            stable, dernière à cette date
-published assets          8/8
-published parity          8/8 PASS
-```
+- Serveur d'équipe chiffré, avec des droits par rôle.
+- Raisonnement assisté, facultatif, dont chaque proposition reste à valider.
+- Configuration des clients MCP depuis l'application.
 
-Référence : [`../validation/VALIDATION_R3.md`](../validation/VALIDATION_R3.md).
+**Limite connue** : pas de connexion par annuaire d'entreprise.
 
-## M28 — MCP Client Integration & Installer Wiring
+**Détail** : [serveur d'équipe](../../user/TEAM_REMOTE_SERVER.md), [raisonnement assisté](../../user/ASSISTED_REASONING.md), [clients MCP](../../user/MCP_CLIENTS.md).
 
-M28 est livré dans 1.2.0 :
+</details>
 
-```text
-native MCP command       morpheus mcp --stdio
-Copilot JetBrains        supported
-Copilot CLI              supported
-Claude Code              supported
-Claude Desktop           supported
-OpenAI Codex             supported
-configuration            explicit opt-in
-foreign overwrite        prohibited
-uninstall                state-driven
-Docker required          false
-```
+<details>
+<summary><strong>6. Durcissement (1.2.1 et 1.2.4) — Livré</strong></summary>
 
-## Invariants
+**Pourquoi** : fermer les constats d'audit et rendre les publications vérifiables.
 
-```text
-DomainIdentity != source path
-SpecificationVersion != KnowledgeSnapshot
-PROPOSED never leaks into CURRENT
-READ != WRITE
-ALLOWED != applied
-facts != inference
-reasoning != mutation
-MCP local remains native-first
-Docker is not required
-third-party client modification is opt-in
-foreign `morpheus` entry is never overwritten
-manual client changes are preserved
-uninstall is state-driven
-stable tag is immutable
-release tag target == exact main release commit
-published assets == exact-tag assets
-historical validation evidence is never rewritten
-current documentation must match repository facts
-```
+- Constats de l'audit d'octobre traités.
+- Publications attestées et chaîne de fabrication contrôlée.
+- Documentation et décisions rangées dans une structure unique.
 
-## NEXT — lot « premier contact » (réalisé, non numéroté)
+**Détail** : [audits](../audits/README.md), [mise à jour vers 1.2.4](../../user/UPGRADE_1_2_4.md).
 
-Lot validé par le mainteneur le 25 décembre 2026. Ni numéro de milestone ni release cible ne sont déclarés :
-les deux restent à décider, et un milestone appellerait son quadruplet (suite d'architecture, validateurs, plan, preuve).
+</details>
 
-Question de sortie :
+<details>
+<summary><strong>7. Premier contact (1.2.5) — Livré</strong></summary>
 
-> Un utilisateur qui vient d'installer MORPHEUS, et l'assistant qu'il y branche, peuvent-ils trouver leur projet, le
-> rafraîchir, y chercher une exigence et en lire l'histoire sans recopier un identifiant ni lire la documentation ?
+**Pourquoi** : un nouvel utilisateur devait connaître des identifiants et des noms internes.
 
-Constat de départ, relevé sur le dépôt MORPHEUS lui-même avec le jar 1.2.4 (étude du 25 décembre 2026, consignée hors
-dépôt) : aucun outil MCP ne liste les projets ni ne synchronise ; la réponse d'initialisation MCP ne porte aucune
-instruction et la plupart des paramètres d'outils n'ont pas de description ; la recherche d'exigences ne lit pas les
-scénarios et ne replie pas les accents ; `--help` après une commande est une erreur d'usage et chaque commande exige
-`--project` ; les changements archivés ne sont pas lus ; deux tags n'ont produit aucune release.
+- Un assistant peut lister les projets, les synchroniser et lire la qualité ou l'impact d'un changement.
+- La recherche lit aussi les scénarios, ignore les accents et classe par pertinence.
+- Les exigences sans scénario sont signalées, et les changements archivés deviennent un historique.
+- Chaque commande a son aide, et le projet est reconnu depuis le dossier courant.
+- L'installateur est essayé avant de poser le tag d'une version.
 
-Quatorze changements OpenSpec portent ce lot. Tous sont archivés sous `openspec/changes/archive/`.
+**Détail** : [mise à jour vers 1.2.5](../../user/UPGRADE_1_2_5.md), [les quatorze changements](../history/ROADMAP_2026-12-27.md).
 
-### Un assistant autonome
+</details>
 
-| Ordre | Changement | Ce qu'il livre | Dépend de |
+### 8. Entretien des contrôles — À faire
+
+**Pourquoi** : un contrôle qui s'appuie sur des données anciennes rassure à tort.
+
+**Reste**
+
+- [ ] Adopter la version de Dependency-Check qui sait rafraîchir ses données (issue #435)
+- [ ] Enregistrer de vraies réponses de MINOS et de NEXUS, pour les rejouer dans les tests (issue #419)
+
+**Terminée quand** : les deux issues sont fermées, chacune avec sa preuve.
+
+**Dépend de** : la nouvelle version de l'outil, puis un projet neutre et une base jetable pour les enregistrements.
+
+**Détail** : [risques](../../architecture/risks/register.md).
+
+### 9. Prochain jalon — À décider
+
+**Pourquoi** : aucun jalon n'est ouvert, et plusieurs sujets relevés attendent leur tour.
+
+**Reste**
+
+- [ ] Choisir le premier sujet parmi les améliorations et les idées ci-dessous
+- [ ] Le spécifier dans OpenSpec avant de coder
+
+**Terminée quand** : un changement est ouvert et daté.
+
+**Dépend de** : décision n° 1.
+
+**Détail** : [sujets relevés](../history/ROADMAP_2026-12-27.md).
+
+## Décisions attendues
+
+| N° | Décision du propriétaire | Ce qu'elle débloque | Sans réponse |
 |---|---|---|---|
-| 1 | `synchronize-a-project-through-one-application-use-case` | une seule séquence de synchronisation, dans l'application ; reçu sans changement exact | — |
-| 2 | `let-an-mcp-client-list-projects-and-synchronize-one` | outils MCP `list_projects` et `sync_project` | 1, et ADR-0193 |
-| 3 | `describe-the-mcp-catalogue-to-its-client` | instructions MCP, description de chaque paramètre, annotation de lecture seule | — |
-| 4 | `serve-the-quality-report-and-change-analysis-to-mcp-clients` | outils MCP `get_quality_report` et `analyze_change` ; un assembleur par lecture | 2 |
-| 5 | `serve-a-declared-mcp-tool-profile` | option `--tools` à deux profils, `core` et `all` | 3 ; `all` est le profil par défaut |
+| 1 | Choisir le sujet du prochain jalon | L'étape 9 | L'application reste en entretien |
+| 2 | Signer ou non l'installateur Windows, selon la licence ou le coût | Une installation sans avertissement | Windows continue d'afficher « éditeur inconnu » |
 
-### Trouver et comprendre
+## Risques
 
-| Ordre | Changement | Ce qu'il livre | Dépend de |
+| Risque | Effet possible | Ce qui est prévu |
+|---|---|---|
+| Données de failles non rafraîchies (RT-13) | Une faille récente passe inaperçue | Issue #435 ; clé à renouveler avant le 11 novembre 2027 |
+| Installateur Windows non signé (RT-14) | Avertissement au lancement | Étude faite, décision n° 2 |
+| Retour arrière après une migration (RT-02) | Une ancienne version ne relit pas la base | Sauvegarde avant toute mise à jour |
+| Plusieurs écritures simultanées (RT-01) | Attente ou refus sur la base locale | Une écriture à la fois, refus explicite |
+| Certificat du serveur d'équipe expiré (RT-15) | Le serveur devient inaccessible | Contrôle à faire par l'exploitant |
+
+## Hors périmètre
+
+- Remplacer OpenSpec ou l'outil où s'écrivent les exigences.
+- Décider à la place d'une personne : une proposition assistée reste à valider.
+- Dépendre de Docker, d'un framework ou d'un service en ligne.
+- Qualifier macOS, tant qu'aucune machine ne permet de l'essayer.
+
+## Livré
+
+| Date | Résultat |
+|---|---|
+| 26 décembre 2026 | Version 1.2.5 : premier contact |
+| 25 décembre 2026 | Version 1.2.4 |
+| 16 octobre 2026 | Version 1.2.1 |
+| 30 juillet 2026 | Versions 1.1.0 et 1.2.0 |
+| 27 juillet 2026 | Version 1.0.0 |
+
+## Améliorations envisagées
+
+Ce qui marche déjà et pourrait marcher mieux. Rien n'est engagé ni daté.
+
+| Amélioration | Ce qu'elle change | Condition de départ | Origine |
 |---|---|---|---|
-| 6 | `find-requirements-through-scenarios-and-without-accents` | scénarios dans le corpus de recherche, repli des accents | — |
-| 7 | `order-requirement-search-results-by-relevance` | résultats d'une recherche par rang lisible | 6 pour le troisième rang |
-| 8 | `report-requirements-without-a-scenario` | constat et mesure de couverture par les scénarios dans le rapport qualité | — |
-| 9 | `read-archived-openspec-changes-as-history` | changements archivés publiés comme historiques, lus sur demande | migration SQLite V029, portée par 1.2.5 |
+| Essayer l'installateur publié | Preuve sur une machine propre, pas seulement en répétition | Machine ou runner dédié | [Projet](../history/ROADMAP_2026-12-27.md) |
+| Signer l'installateur Windows | Plus d'avertissement au lancement | Décision n° 2 | [Projet](../research/signature-authenticode-gratuite-2026-10-30.md) |
+| Reprise automatique du contrôle nocturne | Une panne passagère ne donne plus une fausse alerte | Aucune | [Projet](../history/ROADMAP_2026-12-27.md) |
+| Retirer ou finir l'outil de recherche de mise à jour | Aujourd'hui, il répond seulement par une erreur à l'assistant | Choix du propriétaire | [Projet](../history/ROADMAP_2026-12-27.md) |
 
-### Premiers gestes en ligne de commande
+## Idées de fonctionnalités
 
-| Ordre | Changement | Ce qu'il livre | Dépend de |
+Ce que l'application ne fait pas encore. Une idée retenue devient une étape.
+
+| Idée | Intérêt | Condition de départ | Origine |
 |---|---|---|---|
-| 10 | `answer-help-for-one-command-and-resolve-the-project-from-the-directory` | aide par commande, projet résolu depuis le répertoire courant | — |
-| 11 | `group-the-embedded-help-by-use` | aide rangée par usage, sans identifiant de jalon | après 10, pour ne réécrire la transcription de l'aide qu'une fois de plus |
-| 12 | `keep-the-installer-names-of-user-guides-current` | guide de démarrage à la version courante, et un gate qui l'y tient | — |
+| Relier une exigence au changement qui l'a créée | Savoir d'où vient une règle | Aucune : l'historique est livré | [Projet](../history/ROADMAP_2026-12-27.md) |
+| Donner un nom court à un projet | Ne plus manipuler d'identifiant | Utilité à confirmer | [Projet](../history/ROADMAP_2026-12-27.md) |
+| Analyser un changement par l'API HTTP | Même analyse que par MCP pour un serveur d'équipe | Choix du propriétaire | [Projet](../history/ROADMAP_2026-12-27.md) |
+| Connexion par annuaire d'entreprise | Réutiliser les comptes existants (RT-07) | Besoin réel d'une équipe | [Projet](../../architecture/risks/register.md) |
+| Bilan périodique des exigences | Voir ce qui a été ajouté, modifié ou laissé sans preuve | Accord du propriétaire | Proposition |
 
-### Livrer sans perdre de tag ni de temps
-
-| Ordre | Changement | Ce qu'il livre | Dépend de |
-|---|---|---|---|
-| 13 | `rehearse-the-tag-time-installer-gate-before-tagging` | le gate d'installeur du tag exécuté par la répétition, et un contrat qui les tient alignés | — |
-| 14 | `run-a-short-lane-for-documentation-only-pull-requests` | voie CI courte pour une pull request de documentation seule, classement qui échoue fermé | — |
-
-Le changement 9 est le plus lourd : il touche le domaine, les deux stores et trois surfaces, et porte une migration.
-
-## LATER — relevé, sans changement OpenSpec
-
-Ces sujets viennent de la même étude. Ils ne sont pas spécifiés, pour la raison écrite à côté de chacun.
-
-```text
-signature Windows          décision de licence ou de coût, pas de comportement à spécifier tant qu'elle n'est pas prise
-                           (étude du 30 octobre 2026 sous docs/project/research/)
-installeur publié          installation de l'asset publié sur une machine propre, installeur lancé depuis PowerShell 7 :
-                           demande une machine ou un runner dédiés
-lien exigence-changement   dire de quel changement archivé vient une exigence : après le changement 9
-nom de projet              un alias demanderait une colonne ; la résolution par le répertoire courant couvre le besoin
-analyse en HTTP            change.analysis n'a pas de route HTTP : à décider après le changement 4
-outil MCP sans usage       check_product_update est servi comme bouchon d'erreur
-lane nocturne              reprise automatique d'un échec d'infrastructure
-```
-
-## Prochaine sortie
-
-Aucun numéro de release supplémentaire n’est déclaré publié avant une vraie exécution du pipeline de release.
-
-```text
-NEXT
-  maintenir les ratchets exact-head sans régression
-  qualifier la prochaine vraie release attestée par le même workflow
-```
+**Origine** : « Projet » vient d'un document du dépôt ; « Proposition » est une suggestion de l'assistant, que le propriétaire n'a pas encore examinée.
