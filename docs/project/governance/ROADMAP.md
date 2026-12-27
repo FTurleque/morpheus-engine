@@ -29,10 +29,16 @@ R3            ✅ MORPHEUS 1.2.0 publié
 D2            ✅ Post-R3 Repository Hardening qualifié et intégré
 ```
 
+La dernière version publiée est **1.2.5** (tag `v1.2.5`, commit `109464f8ccdede3015cc767f18638d20aecc3a33`), qualifiée
+par [`VALIDATION_RELEASE_1.2.5.md`](../validation/VALIDATION_RELEASE_1.2.5.md). Les notes de version sont dans
+[`docs/user/release-notes/`](../../user/release-notes/).
+
+Relevé de R3 et de D2, à leur date :
+
 ```text
-stable version              1.2.0
-stable tag                  v1.2.0
-stable release commit       3ad9ebf030b58df97482e21e272c24feae6b9d86
+R3 version                  1.2.0
+R3 tag                      v1.2.0
+R3 release commit           3ad9ebf030b58df97482e21e272c24feae6b9d86
 qualified executable SHA    d08542026817f0d743766656a0197790c6809eca
 R3 PR                       #118 MERGED
 R3 issue                    #117 CLOSED / completed
@@ -102,7 +108,7 @@ qualification de release n’est simulée pour obtenir artificiellement un état
 
 ## R3 — MORPHEUS 1.2.0
 
-R3 reste la preuve de publication stable :
+R3 est la preuve de publication de 1.2.0 :
 
 ```text
 qualified executable      d08542026817f0d743766656a0197790c6809eca
@@ -111,7 +117,7 @@ tag                       v1.2.0
 Windows exact-head        PASS
 Linux/WSL exact-head      PASS
 exact-tag builds          PASS
-GitHub Release            stable / latest
+GitHub Release            stable, dernière à cette date
 published assets          8/8
 published parity          8/8 PASS
 ```
@@ -225,8 +231,6 @@ lien exigence-changement   dire de quel changement archivé vient une exigence :
 nom de projet              un alias demanderait une colonne ; la résolution par le répertoire courant couvre le besoin
 analyse en HTTP            change.analysis n'a pas de route HTTP : à décider après le changement 4
 outil MCP sans usage       check_product_update est servi comme bouchon d'erreur
-pages d'état               DOCUMENTATION_STATUS.md et le bloc « Baseline stable et historique » ci-dessus nomment encore
-                           1.2.0 : à trier entre archive datée et état courant
 lane nocturne              reprise automatique d'un échec d'infrastructure
 ```
 

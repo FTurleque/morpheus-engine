@@ -6,6 +6,8 @@ Ce guide conduit un utilisateur depuis l’installation jusqu’à une première
 
 La distribution embarque son runtime Java : aucun JDK, Maven ou Git n’est requis chez l’utilisateur final.
 
+Télécharger le fichier de sa plateforme sur la page de la dernière version : <https://github.com/FTurleque/morpheus-engine/releases/latest>.
+
 ### Windows — recommandé
 
 Installer :
@@ -82,14 +84,77 @@ Toutes les commandes d’un même scénario doivent utiliser la même base si `-
 
 ## 3. Préparer un workspace compatible
 
-Deux providers réels sont supportés dans la composition M18+ :
+Le workspace est le dossier du projet. MORPHEUS y cherche des spécifications dans l’un des deux formats qu’il sait lire :
+
+| Format | Ce que MORPHEUS cherche |
+|---|---|
+| OpenSpec | le dossier `openspec/` et son fichier `config.yaml` |
+| Structured Markdown | le fichier `morpheus/specification.md` |
+
+Si le dossier ne contient ni l’un ni l’autre, `morpheus projects add` le refuse et n’enregistre rien :
 
 ```text
-OpenSpec
-Structured Markdown
+MORPHEUS error [4]: NO_PROVIDER_FOUND: no packaged provider supports this workspace; packaged providers: openspec, structured-markdown
 ```
 
-Le workspace doit contenir une structure reconnue par au moins un provider installé. L’enregistrement du projet ne publie encore aucun contenu.
+MORPHEUS ne déduit pas les exigences du code : un projet sans spécification écrite n’a rien à lui faire lire. Les termes de ce guide sont définis dans le [glossaire](GLOSSAIRE.md).
+
+### Un projet d’exemple à copier
+
+Pour essayer sans projet existant, créer un dossier vide et y placer ces quatre fichiers, enregistrés en UTF-8.
+
+`openspec/config.yaml` :
+
+```yaml
+schema: spec-driven
+```
+
+`openspec/specs/session/spec.md`, une exigence en vigueur et son scénario :
+
+```markdown
+# session
+
+## Purpose
+
+Décrire l'ouverture et la fin d'une session.
+
+## Requirements
+
+### Requirement: Expiration d'une session inactive
+
+Le système SHALL fermer une session restée inactive pendant 30 minutes.
+
+#### Scenario: Session inactive
+
+- **WHEN** aucune requête n'arrive pendant 30 minutes
+- **THEN** la session est fermée
+```
+
+`openspec/changes/limiter-essais/proposal.md`, un changement proposé :
+
+```markdown
+# Proposal: Limiter les essais de connexion
+
+## Why
+
+Un nombre illimité d'essais laisse deviner un mot de passe.
+
+## What Changes
+
+- Bloquer un compte après cinq essais refusés.
+```
+
+`openspec/changes/limiter-essais/tasks.md`, la tâche de ce changement :
+
+```markdown
+## 1. Connexion
+
+- [ ] 1.1 Compter les essais refusés
+```
+
+Après les étapes 4 et 5, `morpheus requirements find --query "session"` rend l’exigence et `morpheus changes list` rend le changement.
+
+### Structured Markdown : le bloc `task`
 
 Structured Markdown lit les blocs de code clôturés `morpheus <type>` de `morpheus/specification.md`. Un bloc `task` déclare **toujours** son achèvement :
 
@@ -103,6 +168,8 @@ completed=false
 ````
 
 `completed` est obligatoire et vaut `true` ou `false`. Un bloc `task` qui l’omet est refusé à la lecture (`missing 'completed' in task block at line N`) et le fichier ne contribue aucun contenu : MORPHEUS ne suppose pas qu’une tâche muette est inachevée. Jusqu’à 1.2.0 l’absence valait `false` ; voir [les notes de 1.2.1](release-notes/RELEASE_NOTES_1.2.1.md).
+
+### OpenSpec : le schéma du projet
 
 OpenSpec lit le schéma que déclare `openspec/config.yaml` (`schema: …`). MORPHEUS lit le schéma officiel `spec-driven`, et un schéma de projet qui déclare en dériver dans sa définition, `openspec/schemas/<nom>/schema.yaml` :
 
@@ -131,7 +198,7 @@ morpheus projects list
 ```
 
 La sortie donne le `projectId` et nomme le provider retenu pour ce répertoire (`provider=`) : le projet se
-publie par lui. Un répertoire qu'aucun provider embarqué ne supporte est refusé (`NO_PROVIDER_FOUND`).
+publie par lui. L’enregistrement ne publie encore aucun contenu : c’est le rôle de la synchronisation.
 
 ## 5. Synchroniser et publier
 
@@ -259,14 +326,28 @@ Pour automatiser : lire le code de sortie, parser le JSON de `stdout`, utiliser 
 morpheus api --host 127.0.0.1 --port 8765
 ```
 
-Tests :
+Deux routes répondent sans autre condition et disent si le serveur est vivant et prêt :
 
 ```bash
 curl http://127.0.0.1:8765/api/v1/health
 curl http://127.0.0.1:8765/api/v1/readiness
-curl http://127.0.0.1:8765/api/v1/metrics
-curl http://127.0.0.1:8765/api/v1/version
 ```
+
+Toutes les autres exigent la capacité que le serveur écrit à son démarrage dans le fichier `local-api-capability` du répertoire de données (`data=` dans la sortie de `morpheus paths`). Sans elle, la réponse est `401 LOCAL_CAPABILITY_REQUIRED`. Sous Windows, avec le répertoire par défaut :
+
+```powershell
+$capability = (Get-Content -Raw "$env:LOCALAPPDATA\MORPHEUS\data\local-api-capability").Trim()
+Invoke-RestMethod -Headers @{ 'X-Morpheus-Local-Capability' = $capability } http://127.0.0.1:8765/api/v1/version
+```
+
+Sous Linux :
+
+```bash
+CAPABILITY="$(cat "${XDG_DATA_HOME:-$HOME/.local/share}/morpheus/local-api-capability")"
+curl -H "X-Morpheus-Local-Capability: $CAPABILITY" http://127.0.0.1:8765/api/v1/version
+```
+
+Détail : [« Qui peut appeler l'API locale »](CLI.md#qui-peut-appeler-lapi-locale).
 
 ## 12. Vérifier les intégrations optionnelles
 

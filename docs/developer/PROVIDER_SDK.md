@@ -46,9 +46,11 @@ Un provider externe compile contre :
 <dependency>
   <groupId>io.github.fturleque</groupId>
   <artifactId>morpheus-provider-sdk</artifactId>
-  <version>1.0.0</version>
+  <version>${morpheus.version}</version>
 </dependency>
 ```
+
+`morpheus.version` est une propriété de votre POM : la version de MORPHEUS que le plugin vise, 1.2.1 au minimum s'il emploie les fabriques décrites en section 6.
 
 Le template maintenu dans le dépôt est `morpheus-provider-reference`.
 
@@ -87,7 +89,7 @@ plugin.id=my-provider-plugin
 provider.id=my-provider
 plugin.version=1.0.0
 sdk.apiVersion=1
-morpheus.minVersion=1.0.0
+morpheus.minVersion=1.2.1
 # morpheus.maxVersion=1.9.0   # optionnel
 ```
 
@@ -359,12 +361,15 @@ Le provider Synthetic de vérification borne en outre son JSON à 1 MiB UTF-8, 6
 65 536 caractères par chaîne. Les dépassements deviennent un diagnostic `INVALID_SOURCE` ; ils ne doivent
 jamais remonter sous forme de `StackOverflowError` ou provoquer une allocation d'un second buffer d'entrée.
 
-HTTP local :
+HTTP :
 
 ```text
-GET /api/v1/provider-plugins/discover?directory=...
-GET /api/v1/provider-plugins/probe?directory=...&pluginId=...&workspace=...
+GET  /api/v1/provider-plugins/discover?directory=...                    serveur local
+GET  /api/v1/provider-plugins/discover                                  serveur distant, rôle READ
+POST /api/v1/provider-plugins/probe?pluginId=...&workspace=...&sha256=... serveur distant, rôle ADMIN
 ```
+
+Le serveur local répond `404` au probe. Sur le serveur distant, le répertoire de plugins vient de la configuration de lancement, jamais de la requête.
 
 Aucune de ces opérations n’est appelée au démarrage.
 
@@ -385,7 +390,5 @@ Linux :
 ```
 
 Le reactor/architecture gate charge le JAR externe, exécute son probe puis son `SpecificationContentReader`. Le packaging gate exige que le SDK soit dans le runtime packagé, que `ReferenceProviderPlugin` n’y soit pas, puis copie le JAR de référence comme véritable plugin externe et exécute discovery + activation + probe.
-
-Avant août, la qualification M22 est locale exact-head uniquement ; le workflow GitHub Actions n’est pas utilisé comme preuve.
 
 ADR : [ADR-0173](../architecture/adr/SEC-0173-plugin-provider-code-de-confiance-launcher-porte-le-sdk.md).

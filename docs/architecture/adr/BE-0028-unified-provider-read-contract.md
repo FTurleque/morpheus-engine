@@ -83,30 +83,45 @@ chaîné. Seule la racine du projet est la racine reçue ; preuves et provenance
   message refusé cède au code, une `source` refusée est retirée. L'OpenAPI type la réponse (`SyncResult`,
   `BoundedDiagnostics`, `Diagnostic`, `DiagnosticCode`, `DiagnosticSeverity`).
 
+### Où chaque règle est écrite
+
+- `com.morpheus.application.read` porte `ProviderReadRequest`, `ProviderReadResult`, `ReadCategory`, `ReadCategoryStatus`
+  et `ReadCategoryReport`.
+- `BoundedDiagnostics` borne une liste à `MAX_ITEMS` et le dit par `DIAGNOSTIC_LIMIT_REACHED:<borne>`.
+- Ce qu'un lecteur OpenSpec doit attribuer et contenir est spécifié dans
+  `openspec/specs/openspec-provider-reading/spec.md` ; ce que dit un refus de budget, dans
+  `openspec/specs/provider-ingestion-budget/spec.md`.
+
 ## Decision
 
 **Statut : acceptée (2026-07-22).** Responsable : mainteneur du dépôt.
 
 La lecture rend un statut par catégorie demandée : ce qui manque se voit toujours.
 
-1. `SpecificationProvider.probe()` dit les capacités, `SpecificationContentReader.read()` ce qui est produit.
-   `com.morpheus.application.read` (`ProviderReadRequest`, `ProviderReadResult`, `ReadCategory`, `ReadCategoryStatus`,
-   `ReadCategoryReport`) ne porte aucun type de provider.
-2. Statuts : `READ`, `ABSENT` (pas une erreur), `UNSUPPORTED` (`OPTIONAL_CAPABILITY_UNAVAILABLE`), `FAILED`
-   (`INVALID_SOURCE` ou diagnostic de sonde), `PARTIAL` (`PARTIAL_INGESTION`). Une collection vide n'est jamais un
+### Lire
+
+1. `SpecificationProvider.probe()` dit les capacités, `SpecificationContentReader.read()` ce qui est produit. Le contrat
+   de lecture (`com.morpheus.application.read`) ne porte aucun type de provider.
+2. Une catégorie est `READ`, `ABSENT` (pas une erreur), `UNSUPPORTED` (`OPTIONAL_CAPABILITY_UNAVAILABLE`), `FAILED`
+   (`INVALID_SOURCE` ou diagnostic de sonde) ou `PARTIAL` (`PARTIAL_INGESTION`). Une collection vide n'est jamais un
    succès ambigu.
-3. Groupes lus indépendamment. Source mal formée : `FAILED`, sans exception sortante. Sonde incompatible : rien. Aucun
-   `Scenario` ne devient `AcceptanceCriterion`.
-4. Racine publiée : `ProviderProjectRoot.locator(Path)` sur la racine reçue, telle quelle ; un constructeur de
+3. Les groupes se lisent indépendamment. Une source mal formée donne `FAILED`, sans exception sortante ; une sonde
+   incompatible, rien. Aucun `Scenario` ne devient `AcceptanceCriterion`.
+4. La racine publiée est `ProviderProjectRoot.locator(Path)` sur la racine reçue, telle quelle. Un constructeur de
    `ProjectSpecification` a un test de `rootLocator()` dans son module ou passe par
    `ProviderPluginContractAssertions.verifyRead`.
-5. Un échec causé par un fichier est un `INVALID_SOURCE` qui le nomme relatif au workspace, type gardé ; une cause
-   nommant le serveur (`ServerLocationDisclosure`) cède à son type. Défaut, collaborateur ou budget : non attribué.
+
+### Refuser
+
+5. Un échec causé par un fichier est un `INVALID_SOURCE` qui le nomme relatif au workspace, type gardé ; une cause qui
+   nomme le serveur (`ServerLocationDisclosure`) cède à son type. Défaut, collaborateur ou budget : non attribué.
 6. `SourceLocator` garde sa normalisation ; un refus s'écrit par `WorkspaceRelativePathText`,
    `ProviderIngestionBudget.Session` compris ; `addEvidenceLines` exige un document lu.
+
+### Rendre compte
+
 7. Le refus de `ProjectSnapshotImportService` écrit les diagnostics bloquants relayables et compte les autres.
-8. `sync` : `BoundedDiagnostics` (`MAX_ITEMS`, `DIAGNOSTIC_LIMIT_REACHED:<borne>`), `local` en CLI, `remote` en HTTP ;
-   `com.morpheus.api..` n'appelle jamais `local`.
+8. `sync` rend un `BoundedDiagnostics`, `local` en CLI, `remote` en HTTP ; `com.morpheus.api..` n'appelle jamais `local`.
 9. Les conventions OpenSpec (`docs/developer/OPENSPEC_PROVIDER.md`) appliquent cette décision.
 
 Périmètre : tout lecteur, plugins compris, et `sync`. Hors périmètre : le choix du provider (ADR-0178).

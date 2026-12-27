@@ -2,6 +2,8 @@
 
 MORPHEUS 1.2.5 est distribué avec son propre runtime Java. **L’utilisateur final n’a besoin ni de Git, ni de Maven, ni d’un JDK.**
 
+Tous les fichiers cités ici se téléchargent sur la page de la dernière version : <https://github.com/FTurleque/morpheus-engine/releases/latest>.
+
 ## Windows — installation recommandée
 
 Artefacts :

@@ -2,7 +2,7 @@
 
 > **Sources actives** : `distribution/`, `docs/user/INSTALLATION.md`,
 > `docs/developer/BUILD_AND_TEST.md`, `.github/workflows/ci.yml`, ADR-0185,
-> ADR-0094 et preuves R3.
+> ADR-0094 et `docs/project/validation/`.
 
 ---
 
@@ -16,8 +16,8 @@
 | Distribution Linux | Archive portable | Runtime Java embarqué |
 | Serveur d'équipe opt-in | Exécution du mode remote | HTTPS, Bearer auth, RBAC, concurrence bornée |
 
-Docker n'est pas requis pour l'exécution locale, le serveur MCP natif ou la
-distribution MORPHEUS 1.2.0.
+Docker n'est requis ni pour l'exécution locale, ni pour le serveur MCP, ni pour la
+distribution.
 
 ---
 
@@ -26,7 +26,7 @@ distribution MORPHEUS 1.2.0.
 ```mermaid
 flowchart TB
   subgraph HOST[Poste utilisateur Windows / Linux]
-    subgraph APP[MORPHEUS 1.2.0 + runtime Java embarqué]
+    subgraph APP[MORPHEUS + runtime Java embarqué]
       CLI[CLI]
       MCP[MCP STDIO]
       API[HTTP local /api/v1]
@@ -68,6 +68,7 @@ Sur Windows, la distribution per-user utilise notamment :
 %LOCALAPPDATA%\MORPHEUS\data       # données
 %LOCALAPPDATA%\MORPHEUS\config     # configuration
 %LOCALAPPDATA%\MORPHEUS\backups    # sauvegardes
+%LOCALAPPDATA%\MORPHEUS\logs       # journaux
 ```
 
 Sous Linux, l'état suit les conventions XDG définies par la distribution.
@@ -79,28 +80,38 @@ Sous Linux, l'état suit les conventions XDG définies par la distribution.
 ```mermaid
 flowchart LR
   USER[Client autorisé]
-  HTTPS[HTTPS]
-  REMOTE[MORPHEUS remote server]
-  APP[Application services]
+  subgraph PROC[Processus MORPHEUS en mode remote]
+    FACADE[Façade HTTPS<br/>TLS, Bearer, RBAC, bornes]
+    LOCAL[Serveur HTTP interne<br/>loopback]
+    APP[Services de l'application]
+  end
+  IDS[(Fichier d'identités)]
+  JOURNAL[(Journal d'accès)]
   DB[(SQLite)]
 
-  USER --> HTTPS --> REMOTE --> APP
+  USER -->|HTTPS| FACADE
+  FACADE -->|HTTP loopback| LOCAL
+  LOCAL --> APP
   APP --> DB
+  FACADE --> IDS
+  FACADE --> JOURNAL
 ```
 
-Le mode remote est explicitement activé. Il ajoute une frontière réseau et
-applique TLS, authentification Bearer, RBAC et bornes de concurrence. Il ne
-transforme pas les intégrations MINOS/NEXUS en dépendances obligatoires.
+Le mode remote est explicitement activé. La façade authentifie le client, vérifie son rôle et borne la concurrence, puis
+relaie la requête au serveur HTTP local, qui n'écoute que sur la boucle locale du même processus. Elle consigne les accès
+autorisés et les refus de rôle dans un journal borné
+([`remote-access-journal`](../../developer/specifications/remote-access-journal.md)). MINOS et NEXUS y restent
+optionnels.
 
 ---
 
 ## 7.5 Clients MCP
 
-Le serveur MCP est lancé nativement en STDIO. Les intégrations clients livrées
-avec M28 restent **opt-in** : MORPHEUS peut préparer ou modifier une entrée qu'il
+Le serveur MCP est lancé nativement en STDIO. Les intégrations clients
+restent **opt-in** : MORPHEUS peut préparer ou modifier une entrée qu'il
 possède, mais ne doit pas écraser une configuration `morpheus` étrangère.
 
-Clients ciblés par la baseline M28 :
+Clients pris en charge :
 
 - GitHub Copilot dans JetBrains ;
 - GitHub Copilot CLI ;
@@ -112,21 +123,25 @@ Clients ciblés par la baseline M28 :
 
 ## 7.6 Distribution et release
 
-La release stable documentée est **1.2.0** (`v1.2.0`). Les artefacts publiés
-sont qualifiés à partir de la release exacte et accompagnés de leurs preuves
-d'intégrité. Les noms précis d'artefacts et checksums restent documentés dans
-`docs/project/validation/VALIDATION_R3.md` et `docs/user/release-notes/RELEASE_NOTES_1.2.0.md`.
+Une release est un tag `v*` posé sur `main`. Les versions publiées et leurs changements sont dans les
+[notes de version](../../user/release-notes/) ; la preuve de chaque release (artefacts, sommes de contrôle, attestations) est dans les
+[validations](../../project/validation/README.md). Les binaires Windows ne sont pas signés : c'est le risque RT-14
+([§11](11-risques-dette.md)).
+
+### Mise à jour sous Windows
+
+Un client IA garde ouvert le serveur MCP qu'il a lancé, et Windows refuse de remplacer un programme ouvert. L'installeur
+nomme donc les programmes lancés depuis l'installation et propose trois choix : réessayer, les fermer, ou annuler. Il ne
+ferme rien sans ce choix, et jamais en mode silencieux. La mise à jour aboutit entière ou laisse la version précédente
+([`installer-held-program-recovery`](../../developer/specifications/installer-held-program-recovery.md)).
 
 ---
 
 ## 7.7 Contraintes de déploiement
 
-```text
-runtime Java embarqué
-program != persistent state
-upgrade != reset knowledge store
-local MCP != network service
-remote mode == explicit opt-in
-foreign MCP config != overwrite
-release tag == immutable release reference
-```
+- La distribution embarque son runtime Java.
+- Le programme et les données sont séparés : une mise à jour ne vide pas la base de connaissances.
+- Le serveur MCP local n'ouvre aucun port réseau.
+- Le mode remote ne démarre que sur demande explicite.
+- Une configuration MCP qui n'appartient pas à MORPHEUS n'est jamais écrasée.
+- Un tag de release ne change plus une fois publié.

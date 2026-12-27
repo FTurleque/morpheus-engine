@@ -45,9 +45,13 @@ retrouve le validateur. Le reste de ces relevés est inchangé. Depuis le 15/10/
 soumises à la même obligation. `GateReachabilityArchitectureTest` refuse un relevé qui cite un wrapper sans cette note, et ne
 compte que la note qui commence par `> Note du JJ/MM/AAAA` et précède la première section `##` du relevé.
 
-## Baseline stable publiée
+## Dernière release publiée
 
-MORPHEUS **1.2.0** a été consolidé via R3.
+MORPHEUS **1.2.5** : [`VALIDATION_RELEASE_1.2.5.md`](VALIDATION_RELEASE_1.2.5.md). La marche à suivre pour qualifier une release est [`RELEASE_QUALIFICATION.md`](RELEASE_QUALIFICATION.md).
+
+## R3 — release 1.2.0
+
+Relevé de juillet 2026. MORPHEUS **1.2.0** a été consolidé via R3.
 
 ```text
 qualified executable    d08542026817f0d743766656a0197790c6809eca
@@ -100,16 +104,14 @@ Les validations courantes sont documentées dans [`../../developer/BUILD_AND_TES
 MORPHEUS CI                exact-head Windows + Ubuntu
 MORPHEUS Security          OWASP Dependency-Check
 MORPHEUS CodeQL            security-extended
-Surefire total             >= 1000
-architecture               >= 300
-JaCoCo global lines        >= 52.0%
-JaCoCo global branches     >= 45.0%
+tests, architecture        config/m21-quality-ratchets.properties
+couverture                 config/m21-quality-ratchets.properties
 PR changed lines           >= 80%
 PR changed branches        >= 70%
 SBOM / provenance          required
 ```
 
-Ces ratchets appartiennent à la baseline de développement courante. Ils ne sont pas injectés rétroactivement dans les preuves historiques.
+Les seuils de tests et de couverture en vigueur se lisent dans `config/m21-quality-ratchets.properties`, et sont expliqués dans la page ci-dessus. Ils appartiennent à la baseline de développement courante. Ils ne sont pas injectés rétroactivement dans les preuves historiques.
 
 ## Évolutions 1.x historiquement qualifiées
 

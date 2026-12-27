@@ -15,7 +15,7 @@ branche d'intégration    main (seule branche longue)
 ## Prérequis
 
 ```text
-Java   >= 21
+Java   21 uniquement ([21,22) imposé par Maven Enforcer)
 Maven  via Maven Wrapper 3.10.3 + SHA-256 vérifié
 Git
 Windows PowerShell pour le gate Windows
@@ -230,8 +230,8 @@ Démarrer :
 
 Architecture et décisions (dans `docs/architecture/`) :
 
-- [Architecture générale](ARCHITECTURE.md)
-- [Dossier d'architecture arc42](../architecture/README.md) — [vue d'ensemble](../architecture/overview.md), [scénarios qualité](../architecture/quality/scenarios.md), [registre des risques](../architecture/risks/register.md)
+- [Architecture du code](ARCHITECTURE.md) — couches, modules, points d'entrée, chemin d'une commande jusqu'à SQLite
+- [Dossier d'architecture arc42](../architecture/README.md) — [vue des blocs](../architecture/arc42/05-vue-blocs.md), [scénarios qualité](../architecture/quality/scenarios.md), [registre des risques](../architecture/risks/register.md)
 - [Registre des ADR](../architecture/adr/README.md) — [gabarit](../architecture/adr/gabarit/template.md)
 - [Archgate](ARCHGATE.md) — lecture du registre d'ADR et règles TypeScript rattachées, hors CI
 

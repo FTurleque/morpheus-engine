@@ -57,6 +57,12 @@ La page lit le rapport INI de `-Action Detect`. Un client disponible est décoch
 sauf si elle est à réparer. Rien n'est sélectionnable pour un client absent, une entrée `morpheus` étrangère ou une
 détection en échec.
 
+### Ce que fait l'intégration, ce que sert le serveur
+
+L'intégration écrit la définition du serveur chez le client et s'arrête là : elle n'appelle aucun outil. Le serveur
+ainsi configuré sert, lui, son catalogue, outils `WRITE` compris (`contracts/public-surfaces.tsv`) ; ce que ces outils
+exigent relève d'ADR-0187 et d'ADR-0193.
+
 ## Decision
 
 **Statut : acceptée (2026-07-30).** Responsable : mainteneur du dépôt.
@@ -78,7 +84,8 @@ ce que MORPHEUS a écrit de ce qui appartient à l'utilisateur. `integration/con
 6. **Setup Windows** : page « Clients IA » issue de `Detect`. `/MORPHEUSMCPCLIENTS` sélectionne sans interface, dans les
    mêmes limites ; le wrapper retrouve chaque sélection au registre ; le désinstalleur appelle d'abord le gestionnaire.
 7. **Linux** : aucun profil modifié automatiquement ; l'archive TAR.GZ porte guide et scripts.
-8. **Sécurité** : ni listener réseau, ni secret, ni token, ni `WRITE`, ni mutation métier, ni contrôle modifié.
+8. **Sécurité** : l'intégration n'appelle aucun outil `WRITE` ; ni listener réseau, ni secret, ni token, ni mutation
+   métier, ni contrôle modifié.
 
 Périmètre : `integration/`, setup Windows. Hors périmètre : serveur MCP (ADR-0179).
 

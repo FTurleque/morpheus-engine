@@ -99,7 +99,7 @@ vérification de la qualification refuse ces binaires, refuse un installeur non 
 éditeur et un binaire modifié après signature, et accepte un témoin positif (le compilateur Inno Setup épinglé contre
 son propre éditeur).
 
-Une répétition verte ne ferme ni #185 ni `DT-11`, et sa sortie ne se consigne jamais comme preuve de qualification.
+Une répétition verte ne qualifie pas une release, et sa sortie ne se consigne jamais comme preuve de qualification.
 
 **Mots-clés de fermeture.** Un message de commit qui place « close », « fix » ou « resolve » devant un numéro d'issue
 la ferme quand il arrive sur `main`, quelle que soit la phrase autour. C'est ainsi que #185 a été fermée par accident
@@ -205,8 +205,7 @@ de ce test un cas par niveau déclaré, pour chacune de ses fabriques.
 Après une exécution verte sur une vraie release :
 
 1. copier la sortie complète des deux scripts dans `docs/project/validation/VALIDATION_RELEASE_<version>.md` ;
-2. y consigner le tag, le SHA exact et la date, et la répétition qui a précédé le tag, dans le bloc qui ouvre le relevé ;
-3. seulement ensuite, fermer #185 en citant ce fichier.
+2. y consigner le tag, le SHA exact et la date, et la répétition qui a précédé le tag, dans le bloc qui ouvre le relevé.
 
 ```text
 tag                 vX.Y.Z

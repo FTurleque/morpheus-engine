@@ -67,23 +67,25 @@ ${XDG_STATE_HOME:-$HOME/.local/state}/morpheus/backups
 
 Le backup doit être créé avant le premier démarrage 1.1.0.
 
-Avec les commandes de maintenance disponibles dans votre installation :
+MORPHEUS 1.0.0 n'a pas de commande de sauvegarde : la sauvegarde est une copie de fichiers. Toutes les instances étant arrêtées, copier dans un emplacement distinct le fichier `morpheus.db` et, s'ils existent, ses fichiers associés `morpheus.db-wal` et `morpheus.db-shm`. Ne copiez jamais une base pendant qu'un programme écrit dedans.
 
-```bash
-morpheus server backup --output <backup-file>
+Windows :
+
+```powershell
+Copy-Item "$env:LOCALAPPDATA\MORPHEUS\data\morpheus.db*" <dossier-de-sauvegarde>
 ```
 
-Puis vérifier le backup :
+Linux :
 
 ```bash
-morpheus server backup-verify --input <backup-file>
+cp "${XDG_DATA_HOME:-$HOME/.local/share}"/morpheus/morpheus.db* <dossier-de-sauvegarde>/
 ```
 
-Lorsque ces commandes ne sont pas disponibles dans votre mode d'exécution, arrêtez MORPHEUS et copiez le fichier SQLite avec ses éventuels fichiers associés dans un emplacement distinct. Ne copiez jamais une base pendant qu'un serveur écrit dedans.
+À partir de 1.1.0, `morpheus server backup create --output-dir <dossier>` crée une sauvegarde et `morpheus server backup verify --file <fichier>` la vérifie. Ne pas les employer pour cette étape : lancées avec 1.1.0, elles portent la sauvegarde au schéma de 1.1.0, que 1.0.0 ne connaît pas.
 
 Conservez ensemble :
 
-- le backup SQLite vérifié ;
+- la copie de la base ;
 - la configuration 1.0.0 ;
 - les tokens ou procédures de régénération nécessaires ;
 - les binaires 1.0.0 ;
@@ -212,7 +214,7 @@ Vous pouvez remettre les binaires 1.0.0, mais **une base déjà migrée en V015 
 
 1. arrêter MORPHEUS 1.1.0 ;
 2. conserver une copie de diagnostic de la base V015 ;
-3. restaurer offline le backup V012 réalisé avant upgrade ;
+3. remettre en place, MORPHEUS arrêté, la copie de la base V012 faite avant l'upgrade, et supprimer les fichiers `morpheus.db-wal` et `morpheus.db-shm` qui n'en font pas partie ;
 4. remettre les binaires et la configuration 1.0.0 ;
 5. redémarrer localement ;
 6. vérifier projets, snapshots actifs et historique.
@@ -241,8 +243,4 @@ Un bind non-loopback exige le mode remote explicite, TLS et authentification. Ce
 
 Avant utilisation en production, vérifier que la release GitHub 1.1.0 est stable, non draft et qu'elle contient exactement les huit assets attendus. Comparer chaque payload à son fichier `.sha256`.
 
-La preuve autoritative sera :
-
-[`../project/validation/VALIDATION_R2.md`](../project/validation/VALIDATION_R2.md)
-
-Tant que cette preuve reste `NOT RUN` ou `IN PROGRESS`, 1.1.0 ne doit pas être considérée comme publiée.
+La preuve de publication de 1.1.0 est [`../project/validation/VALIDATION_R2.md`](../project/validation/VALIDATION_R2.md).

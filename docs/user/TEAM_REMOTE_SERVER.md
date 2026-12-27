@@ -110,7 +110,7 @@ Une rotation sans `--expires-at` conserve la politique d’expiration actuelle. 
 
 `create`, `rotate`, `role` et `revoke` sont sérialisés par un verrou fichier inter-processus afin que deux commandes MORPHEUS concurrentes ne puissent pas écraser silencieusement leurs modifications.
 
-Le serveur remote **relit le fichier d’identités à chaque authentification**. Il n’est donc plus nécessaire de le redémarrer après une mutation :
+À chaque requête, le serveur remote vérifie si le fichier d’identités a changé, et le relit si c’est le cas ; il le relit aussi au moins une fois par seconde tant qu’il reçoit des requêtes. Il n’est donc pas nécessaire de le redémarrer après une mutation :
 
 ```text
 create   -> le nouveau credential est utilisable dès la requête suivante
@@ -201,6 +201,10 @@ Si le fichier des écritures ne peut pas être écrit — disque plein, fichier 
 écritures et l'administration avec `503 ACCESS_JOURNAL_UNAVAILABLE` plutôt que de laisser passer une mutation sans
 trace. Les lectures restent servies ; celles que le fichier des lectures ne peut pas enregistrer sont comptées dans
 `remote.access.journal.lost`. Un serveur dont l'un des deux fichiers ne peut pas être créé ne démarre pas.
+
+**Limite connue de 1.2.4 et 1.2.5.** Quand le disque qui porte le journal est lent, le serveur distant peut cesser de
+répondre à toutes les requêtes jusqu'à ce que l'écriture aboutisse. Placer le fichier
+d'identités, et donc le journal, sur un disque local rapide réduit le risque. La version qui suit 1.2.5 corrige ce défaut.
 
 Pour retrouver ce qu'un client a fait, lui demander l'`X-Request-Id` de sa réponse et le chercher dans le journal.
 La ligne `completed` est écrite juste après l'envoi de la réponse : elle peut apparaître un instant après que le
@@ -522,7 +526,6 @@ Une base future n’est jamais downgradée. Une base historique compatible peut 
 
 Une sauvegarde créée par MORPHEUS sous Windows se restaure sous Linux, et inversement. En revanche, une sauvegarde dont l’historique de migrations n’est pas celui que cette version connaît est refusée **avant** que la base en place ne soit touchée, avec le message `backup migration history is not accepted by this runtime for version N` : la base actuelle reste intacte et utilisable.
 
-
 ## 7. Cohérence des synchronisations
 
 La publication d'un snapshot et la persistance de la baseline d'inventaire restent deux mutations distinctes, mais l'orchestration ne transforme plus un résultat déjà commité en faux échec :
@@ -556,10 +559,6 @@ avant la correction, et la correction l'aurait acceptée.
 
 Un déploiement qui provisionne ces fichiers avec un groupe inscriptible (par exemple un répertoire à bit `setgid` et
 un `umask` de groupe) ne démarre plus tant qu'il n'a pas retiré ce droit.
-
-Une base future n’est jamais downgradée. Une base historique compatible peut être restaurée ; le mécanisme normal de migration MORPHEUS s’appliquera lors de l’ouverture suivante.
-
-Une sauvegarde créée par MORPHEUS sous Windows se restaure sous Linux, et inversement. En revanche, une sauvegarde dont l’historique de migrations n’est pas celui que cette version connaît est refusée **avant** que la base en place ne soit touchée, avec le message `backup migration history is not accepted by this runtime for version N` : la base actuelle reste intacte et utilisable.
 
 ## 9. Headers et CORS
 

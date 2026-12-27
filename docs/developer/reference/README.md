@@ -1,112 +1,33 @@
-# Références MORPHEUS
+# Contrats et références
 
-Cette section indexe les contrats machine et les références stables de la baseline **M20 / MORPHEUS 1.0.0 publiée**, complétées par les contrats du candidat **M21 en qualification**.
+Index du dossier. Les fichiers `.yaml` et `contracts/public-surfaces.tsv` sont les sources lues par les tests ; les pages Markdown les expliquent.
 
-Les fichiers d’index expliquent et orientent ; ils ne remplacent pas les sources machine normatives.
+## Surfaces publiques
 
-## Contrat de convergence public M21
+- [`contracts/public-surfaces.tsv`](../../../contracts/public-surfaces.tsv) — pour chaque capacité : la commande CLI, l'outil MCP et la route HTTP, ou l'absence déclarée
+- [Surfaces publiques](PUBLIC_SURFACES.md) — comment lire ce manifeste, et la raison des absences
 
-- [Public surfaces — explication](PUBLIC_SURFACES.md)
-- [Manifeste machine `contracts/public-surfaces.tsv`](../../../contracts/public-surfaces.tsv)
-- [Production Integrity](../PRODUCTION_INTEGRITY.md)
+## OpenAPI
 
-Le manifeste TSV est la source machine M21 pour les capabilities critiques, leur intention `READ`/`WRITE`, leurs formes CLI/MCP/HTTP et les asymétries explicitement déclarées.
+| Contrat | Ce qu'il décrit | Page associée |
+|---|---|---|
+| [`morpheus-v1.yaml`](openapi/morpheus-v1.yaml) | l'API locale `/api/v1` : projets, exigences, changements, composition, intégrations | [API](../API.md) |
+| [`morpheus-v1-portfolio-m23.yaml`](openapi/morpheus-v1-portfolio-m23.yaml) | les portfolios | [Portfolio Intelligence](../PORTFOLIO_INTELLIGENCE.md) |
+| [`morpheus-v1-query-m24.yaml`](openapi/morpheus-v1-query-m24.yaml) | les requêtes, les vues enregistrées et les exports | [Query Platform](../QUERY_PLATFORM.md) |
+| [`morpheus-v1-policy-m25.yaml`](openapi/morpheus-v1-policy-m25.yaml) | les Policy Packs | [Policy Platform](../POLICY_PLATFORM.md) |
+| [`morpheus-v1-remote-m26.yaml`](openapi/morpheus-v1-remote-m26.yaml) | ce que le serveur distant ajoute ou durcit | [Remote Server Platform](../REMOTE_SERVER_PLATFORM.md) |
+| [`morpheus-v1-reasoning-m27.yaml`](openapi/morpheus-v1-reasoning-m27.yaml) | l'analyse assistée | [Assisted Reasoning](../ASSISTED_REASONING.md) |
 
-## API HTTP
+Chaque contrat porte sa version dans `info.version`.
 
-- [Guide développeur API](../API.md)
-- [OpenAPI 3.1 — `morpheus-v1.yaml`](openapi/morpheus-v1.yaml)
+## Contrats de ports
 
-Base stable : `/api/v1`.
+- [Provider de spécifications](contracts/SPECIFICATION_PROVIDER.md)
+- [Knowledge store](contracts/SPECIFICATION_KNOWLEDGE_STORE.md)
 
-Surfaces de production acquises jusqu’à M20 incluent notamment :
+## Modèle de domaine
 
-```text
-GET /api/v1/version
-GET /api/v1/health
-GET /api/v1/readiness
-GET /api/v1/metrics
-GET /api/v1/projects/{projectId}/composition
-GET /api/v1/projects/{projectId}/composition/conflicts
-```
+- [Modèle](domain/MODEL.md)
+- [Cycle de vie d'un changement](domain/CHANGE_LIFECYCLE.md)
 
-M21 n’expose volontairement pas un endpoint HTTP générique de découverte d’update à URI arbitraire. Cette asymétrie est enregistrée `EXPLICITLY_NOT_EXPOSED` dans le manifeste public.
-
-## MCP
-
-- [Guide développeur MCP](../MCP.md)
-- M21 ajoute `get_product_info` ;
-- le nom historique `check_product_update` reste un stub sans fichier ni réseau et retourne une erreur ;
-- la découverte de plugins à chemin fourni par l’agent est `EXPLICITLY_NOT_EXPOSED` ;
-- `apply_change_lifecycle_transition` reste une capability write séparée ;
-- `evaluate_change_transition` reste read-only : `ALLOWED != applied`.
-
-## CLI
-
-- [Référence CLI utilisateur](../../user/CLI.md)
-
-Surfaces produit M21 :
-
-```text
-morpheus version
-morpheus product-info
-morpheus update-check --manifest URI_OR_PATH
-```
-
-`update-check` ne télécharge, n’installe et ne remplace jamais MORPHEUS.
-
-## Providers et composition
-
-Providers réels de la baseline 1.0 :
-
-```text
-OpenSpec
-Structured Markdown
-```
-
-La composition conserve identité provider-scoped, provenance, priorité et conflits explicites. Elle n’utilise pas de last-write-wins silencieux.
-
-## Persistance
-
-Baseline SQLite 1.0 : **V012**, couvrant notamment l’état de composition M18 en plus des contrats persistants antérieurs.
-
-M21 n’ajoute pas de migration métier : les métadonnées de build/release et la découverte d’update restent distinctes de l’état métier persistant.
-
-## Architecture et décisions
-
-- [Architecture développeur](../ARCHITECTURE.md)
-- [Index ADR](../../architecture/adr/README.md)
-- [ADR-0185 — release/installation/data separation](../../architecture/adr/GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md)
-- [ADR-0089 — production integrity & surface convergence](../../architecture/adr/GEN-0089-production-integrity-surface-convergence.md) — **Proposée tant que M21-S8 n’est pas verte**
-
-## Intégrations
-
-- [Guide utilisateur](../../user/INTEGRATIONS.md)
-- [Contrats développeur](../INTEGRATIONS.md)
-
-MINOS, NEXUS et JARVIS restent optionnels et conservent leurs frontières de responsabilité.
-
-## Baseline publiée M20 / 1.0.0
-
-```text
-M20 code qualifié   9199ed43c4bd8596a97db055eeff17ae31399eb8
-M20 merge           75d0b82ab0c960692db2fee1ced146fa6547fd4a
-release 1.0.0 SHA   51f6a120f3461c8d8c24323f3db8211d28d6cb42
-tests               454/454 PASS Windows + Linux
-architecture         182/182 PASS Windows + Linux
-reactor              14/14 SUCCESS
-portable Windows     PASS
-portable Linux       PASS
-checksums            PASS
-```
-
-## Preuves
-
-- [Index des validations](../../project/validation/README.md)
-- [Validation M20](../../project/validation/VALIDATION_M20.md)
-- [Validation M21](../../project/validation/VALIDATION_M21.md) — **actuellement bloquée, pas PASS**
-- [Plan M21](../../project/roadmap/M21_EXECUTION.md)
-- [Roadmap 1.x active](../../project/roadmap/POST_M20_EVOLUTION.md)
-- [Gouvernance](../../project/governance/ROADMAP.md)
-
-Les preuves historiques restent immuables. Une configuration présente dans le dépôt n’est jamais comptée comme PASS sans exécution réelle du gate correspondant.
+Voir aussi : [référence CLI](../../user/CLI.md), [serveur MCP](../MCP.md), [architecture du code](../ARCHITECTURE.md), [registre des ADR](../../architecture/adr/README.md).

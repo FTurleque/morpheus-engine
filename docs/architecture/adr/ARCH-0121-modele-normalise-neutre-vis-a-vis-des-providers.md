@@ -80,8 +80,8 @@ La normalisation rend un contenu structurel, sans temporalité ni effet : les co
    `Evidence` : plage, SHA-256).
 7. **Lecteurs** : séparés, pas de parser monolithique.
 
-Périmètre : domaine, port de lecture et providers. Hors périmètre : application des deltas (ADR-0176), traçabilité
-(ADR-0118).
+Périmètre : domaine, port de lecture et providers. Hors : traçabilité (ADR-0118), application des deltas, non livrée
+(ADR-0176).
 
 ## Do's and Don'ts
 
@@ -149,5 +149,6 @@ déjà publiées et coupe leur historique, sauf migration des correspondances.
   [ADR-0136](ARCH-0136-etat-temporel-et-occurrences-versionnees.md) (temporalité),
   [ADR-0141](DATA-0141-contenu-metier-par-snapshot.md) (persistance),
   [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) (identité),
-  [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) (deltas).
+  [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) (historique publié ; aucune
+  application de delta).
 - Remplace : [ADR-0022](../../project/history/adr/0022-m2-normalized-content-before-temporal-projection.md), [ADR-0024](../../project/history/adr/0024-m2-change-metadata-normalization.md), [ADR-0025](../../project/history/adr/0025-m2-requirement-delta-normalization.md) · Remplacé par : —

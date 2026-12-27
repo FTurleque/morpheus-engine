@@ -25,7 +25,7 @@ Une intégration externe :
 | NEXUS | MCP STDIO inter-processus | non | contexte technique absent seulement |
 | JARVIS | HTTP local côté JARVIS | non | MORPHEUS reste autonome |
 
-M18 ajoute des **providers MORPHEUS réels** OpenSpec + Structured Markdown. Ces providers ne sont pas des moteurs externes MINOS/NEXUS/JARVIS.
+MORPHEUS embarque deux **providers**, OpenSpec et Structured Markdown. Ces providers ne sont pas des moteurs externes MINOS/NEXUS/JARVIS.
 
 # 2. MINOS
 
@@ -201,7 +201,7 @@ MORPHEUS_TIMEOUT_SECONDS=3
 
 Le client JARVIS historique est fail-open pour le contexte : MORPHEUS indisponible ne transforme pas JARVIS en dépendance runtime obligatoire de MORPHEUS.
 
-# 5. M18 et composition provider
+# 5. Composition de plusieurs providers
 
 La composition multi-provider MORPHEUS est distincte des intégrations externes :
 
@@ -251,7 +251,7 @@ Un fait requis est indisponible. MORPHEUS ne le convertit pas en `false`.
 
 Aucun provider du projet n’expose explicitement `WRITE_CHANGE`. Une capacité de lecture ne suffit pas.
 
-### Conflit M18
+### Conflit entre providers
 
 Utiliser :
 

@@ -7,11 +7,14 @@
 
 ## 5.1 Vue conteneurs
 
+Trois couches suffisent pour lire ce diagramme : les adaptateurs dépendent de l'application, l'application dépend du
+domaine, jamais l'inverse (§5.3). Le reste est le détail des modules.
+
 ```mermaid
 flowchart TB
   USER[Utilisateur / client MCP / client HTTP]
 
-  subgraph M[MORPHEUS ENGINE 1.2.5]
+  subgraph M[MORPHEUS ENGINE]
     CLI[morpheus-cli\nCLI / launcher]
     MCP[morpheus-mcp\nMCP STDIO]
     API[morpheus-api\nHTTP /api/v1]
@@ -148,17 +151,16 @@ flowchart LR
   ADAPTERS --> APP --> DOMAIN
 ```
 
-Invariants :
+Règles :
 
-```text
-domain -X-> application infrastructure
-application -X-> adapters
-application -X-> SQL / JSON library / process execution
-application -> file, network, environment, clock, reflection : named classes only (ADR-0150)
-provider-specific types -X-> public domain contracts
-store implementation details -X-> domain
-optional integration failure != local fact loss
-```
+- Le domaine ne dépend ni de l'application ni d'une technologie.
+- L'application ne dépend d'aucun adaptateur. Elle n'utilise ni SQL, ni bibliothèque JSON, ni exécution de processus, ni
+  réseau, ni fil d'exécution.
+- L'application n'atteint le disque local, l'environnement, les flux standard, l'horloge et la réflexion que par des
+  classes nommées ([ADR-0150](../adr/ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md)).
+- Aucun type propre à un provider n'apparaît dans un contrat public du domaine, et aucun détail d'un store dans le
+  domaine.
+- La panne d'une intégration optionnelle ne fait perdre aucun fait local.
 
 Le module `morpheus-architecture-tests` vérifie ces frontières de manière
 exécutable.
@@ -241,7 +243,7 @@ flowchart LR
 
 `morpheus-store-memory` et `morpheus-store-sqlite` implémentent les mêmes
 frontières applicatives lorsque leur capacité le requiert. SQLite est le
-backend persistant de la baseline 1.2.0 ; il reste encapsulé derrière des ports.
+seul backend persistant ; il reste encapsulé derrière des ports.
 
 ---
 
@@ -267,3 +269,34 @@ MINOS et NEXUS sont des dépendances **optionnelles** accessibles derrière des
 adaptateurs. MORPHEUS conserve sa responsabilité : faits de spécification,
 intentions, lifecycle, gouvernance et provenance. Une intégration externe ne
 peut pas devenir implicitement la source de vérité des faits publiés.
+
+---
+
+## 5.8 Où commencer à lire le code
+
+| Module | Première classe à ouvrir | Ce qu'on y trouve |
+|---|---|---|
+| `morpheus-cli` | `MorpheusMain`, puis `MorpheusCli` | le démarrage du processus, puis la distribution des commandes |
+| `morpheus-mcp` | `MorpheusMcpServer`, puis `MorpheusMcpToolCatalog` | le serveur MCP, puis la déclaration des outils de lecture |
+| `morpheus-api` | `MorpheusHttpServer`, puis `MorpheusRemoteHttpServer` | le serveur local, puis la façade distante |
+| `morpheus-application` | `ProjectSynchronization`, `SpecificationKnowledgeStore` | le cas d'usage de synchronisation et le port de persistance |
+| `morpheus-domain` | `Requirement`, `ChangeProposal`, `SpecificationVersion` | les types du modèle (§8.1) |
+| `morpheus-store-sqlite` | `SqliteOperationRuntime` | les stores SQLite ouverts pour une opération |
+| `morpheus-store-memory` | `MemorySpecificationKnowledgeStore` | le même port, en mémoire |
+| `morpheus-provider-openspec` | `OpenSpecSpecificationProvider` | la lecture d'un workspace OpenSpec |
+| `morpheus-provider-markdown` | `StructuredMarkdownSpecificationProvider` | la lecture de Structured Markdown |
+| `morpheus-provider-synthetic` | `SyntheticSpecificationProvider` | un provider réservé aux tests |
+| `morpheus-provider-sdk` | `MorpheusProviderPlugin`, puis `ProviderPluginService` | le contrat d'un plugin, puis son hôte |
+| `morpheus-provider-testkit` | `ProviderPluginContractAssertions` | les vérifications qu'un plugin doit passer |
+| `morpheus-provider-reference` | `ReferenceProviderPlugin` | un plugin complet à imiter |
+| `morpheus-mcp-transport` | `BoundedStdioClientTransport`, `BoundedStdioServerTransportProvider` | le transport MCP borné, côté client et côté serveur |
+| `morpheus-integration-minos` | `MinosIntegrationRuntime` | le lancement de MINOS |
+| `morpheus-integration-nexus` | `NexusIntegrationRuntime` | le lancement de NEXUS |
+| `morpheus-architecture-tests` | `LayerDependencyTest` | les règles de couches |
+| `morpheus-coverage-report` | `AggregateCoverageGateTest` | le seuil de couverture agrégée |
+
+Une demande suit toujours le même chemin. La surface la reçoit et la confie à la classe de capacité ou au routeur de sa
+famille ([ADR-0149](../adr/ARCH-0149-une-commande-et-un-outil-sont-servis-par-une-classe-de-capacite.md) pour la CLI et
+MCP). Une racine de composition nommée ouvre les stores SQLite
+([ADR-0162](../adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md)).
+Un cas d'usage de l'application fait le travail par ses ports, et la surface met le résultat en forme.

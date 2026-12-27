@@ -111,7 +111,7 @@ JVM mutation lock
 
 Deux processus administratifs coopérants ne peuvent donc plus effectuer simultanément un read-modify-write qui perdrait une mutation. L'audit est secret-free et borné à une fenêtre roulante de 512 événements ; sa croissance ne peut pas remplir indéfiniment le fichier de 256 KiB et empêcher une rotation/révocation urgente.
 
-Le serveur ne conserve pas un snapshot d'identités comme autorité d'authentification. Il recharge le fichier courant à chaque requête avant la comparaison du Bearer. Une rotation/révocation/changement de rôle est effective dès l'authentification suivante, sans redémarrage serveur ; l'expiration est elle aussi évaluée à chaque authentification. Une erreur de lecture/validation du store d'authentification produit un refus fail-closed plutôt qu'un fallback sur une ancienne copie en mémoire.
+Le fichier d'identités reste l'autorité d'authentification. À chaque requête, `MorpheusRemoteIdentitySnapshotCache` compare les métadonnées du fichier à celles de sa dernière lecture ; il le recharge dès qu'elles diffèrent, et au plus tard après `DEFAULT_REVALIDATION_INTERVAL` (1 s). Une rotation/révocation/changement de rôle est effective dès l'authentification suivante, sans redémarrage serveur ; l'expiration est elle aussi évaluée à chaque authentification. Une erreur de lecture/validation du store d'authentification produit un refus fail-closed plutôt qu'un fallback sur une ancienne copie en mémoire.
 
 Les répertoires locaux sensibles nouvellement créés sont durcis. Sur POSIX, un répertoire préexistant modifiable par groupe/autres est refusé ; sur les filesystems ACL-only, les ACL natives du profil/administrateur restent l'autorité de plateforme et les fichiers créés par MORPHEUS sont durcis quand la vue ACL est disponible.
 
@@ -467,4 +467,4 @@ Windows  scripts\validate.cmd m26 -Version <version>
 Linux    bash ./scripts/validate-m26.sh <version>
 ```
 
-La CI canonique déclenche M21 sur les pull requests et sur `main`. Le workflow `MORPHEUS Security` ajoute OWASP Dependency-Check à la frontière `main` et sur cadence quotidienne (04:17 UTC). Les actions GitHub sont épinglées par SHA immuable et le Maven Wrapper vérifie le SHA-256 de Maven 3.10.0.
+La CI canonique déclenche M21 sur les pull requests et sur `main`. Le workflow `MORPHEUS Security` ajoute OWASP Dependency-Check à la frontière `main` et sur cadence quotidienne (04:17 UTC). Les actions GitHub sont épinglées par SHA immuable et le Maven Wrapper vérifie le SHA-256 de la distribution Maven que nomme `.mvn/wrapper/maven-wrapper.properties`.

@@ -60,7 +60,8 @@ système de fichiers, et aucun n'est un lien symbolique ni ne se résout hors de
 3. Après lecture, la revalidation reste une marche complète, répondue par le système de fichiers.
 4. Un refus du scan à la frontière, avant ou après lecture, porte le code `WORKSPACE_BOUNDARY_ESCAPED`, levé par
    `WorkspaceBoundaryEscapeException`, et arrête le scan. Il n'est jamais rapporté `SOURCE_UNREADABLE`.
-5. Ce qu'un scan mémorise ne lui survit pas ; le watcher interroge le système de fichiers à chaque appel.
+5. Ce qu'un scan mémorise ne lui survit pas ; une surveillance des sources,
+   si elle est livrée un jour (ADR-0175), interroge le système de fichiers à chaque appel.
 
 Périmètre : `SafeWorkspaceFileResolver` et `ScanWorkspaceBoundary`. Hors périmètre : les autres accès fichier de
 l'application (ADR-0150).
@@ -86,7 +87,7 @@ l'application (ADR-0150).
 
 ### Positive
 
-- L'espace de travail a une seule garantie, que l'entrée soit un provider, un scan ou le watcher.
+- L'espace de travail a une seule garantie, que l'entrée soit un provider ou un scan.
 - Une évasion se lit sous son nom dans le résultat du scan et dans sa vue publique.
 
 ### Negative

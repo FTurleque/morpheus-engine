@@ -33,7 +33,7 @@ C4Context
   Person(devEquipe, "Membre d'équipe", "Accède au serveur distant optionnel\n«Person»")
   Person(agentIA, "Client / agent IA", "Claude, Copilot, Codex ou autre client MCP\n«Person»")
 
-  System(morpheus, "MORPHEUS ENGINE", "Moteur local-first d'intelligence des spécifications\n1.2.0 — Java 21\n«Software System»")
+  System(morpheus, "MORPHEUS ENGINE", "Moteur local-first d'intelligence des spécifications\nJava 21\n«Software System»")
 
   System_Ext(workspace, "Workspace projet", "Dépôts Git, OpenSpec, Structured Markdown et autres sources supportées\n«Software System»")
   System_Ext(minos, "MINOS ENGINE", "Code intelligence\n«Software System»")
@@ -92,7 +92,7 @@ locaux MORPHEUS indisponibles.
 
 - Exécution d'un LLM dans le processus MORPHEUS.
 - Dépendance obligatoire à une base cloud ou à un service SaaS.
-- Gestion IAM d'entreprise complète (SSO/LDAP) dans la baseline 1.2.0.
+- Gestion IAM d'entreprise complète (SSO/LDAP).
 - Modification implicite du code ou des spécifications sources.
 - Orchestration du pipeline CI/CD des projets cibles.
 - Écrasement automatique d'une configuration MCP étrangère existante.

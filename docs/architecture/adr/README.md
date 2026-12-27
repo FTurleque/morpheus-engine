@@ -125,64 +125,6 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 
 Les preuves de qualification de chaque jalon sont dans [`../../project/validation/`](../../project/validation/README.md).
 
-# Contraintes actives principales
-
-```text
-domain/application -X-> provider/store/cli/mcp/api/integration
-API -X-> CLI/MCP/integration
-provider-specific types -X-> domain/application contracts
-plugin discovery != plugin activation
-DomainIdentity != EntityVersionId != SourceLocator != ExternalReference
-SpecificationVersion != KnowledgeSnapshot
-PROPOSED never leaks into CURRENT
-APPLY != PROMOTE != ACTIVATE
-READ_CHANGES != WRITE_CHANGE
-ALLOWED != applied
-UNKNOWN != BLOCKED
-precedence != provenance erasure
-conflict != silent last-write-wins
-cross-project identity != source path
-portfolio membership != source ownership
-traversal is bounded and explainable
-DSL != SQL passthrough
-saved view != materialized truth
-export != mutation
-constraint text != executable policy
-policy recommendation != applied mutation
-dry-run != mutation
-local mode remains first-class
-remote mode is opt-in
-remote mode requires TLS + authentication
-authentication != authorization
-READ != WRITE != ADMIN
-backup != live restore
-facts != inference
-inference != suggestion
-heuristic != published fact
-confidence is explicit and bounded
-assisted output cites evidence
-adapter discovery != adapter execution
-adapter absence != MORPHEUS failure
-adapter failure != fact loss
-reasoning execution != lifecycle mutation
-reasoning execution != policy override
-surface parity != same transport shape
-native MCP first
-third-party client config mutation is opt-in
-ownership is recorded, never guessed
-uninstall is state-driven
-manual client changes are preserved
-```
-
-# Principe de validation
-
-```text
-1. documenter l'invariant / ADR
-2. implémenter le plus petit vertical slice
-3. prouver le comportement par tests reproductibles
-4. accepter l'ADR seulement après la preuve
-5. exécuter le gate complet
-6. mettre à jour roadmap + issue après validation
-7. fusionner uniquement après respect des gates
-8. réconcilier roadmaps/index après merge
-```
+Une contrainte en vigueur se lit dans l'ADR qui la décide ; [arc42, section 2](../arc42/02-contraintes.md) et
+[arc42, section 9](../arc42/09-decisions.md) y mènent par thème. Les gates qu'un travail doit passer sont dans
+[`BUILD_AND_TEST.md`](../../developer/BUILD_AND_TEST.md).

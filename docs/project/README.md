@@ -11,6 +11,7 @@ Cet espace sert à **piloter et auditer** le projet. Il ne sert ni à utiliser M
 | [`sprints/`](sprints/campaigns/) | manifestes de campagne et tableaux de suivi des sprints, écrits par FURY (`SUIVI.md`) | daté |
 | [`history/adr/`](history/adr/README.md) | décisions retirées du registre des ADR, avec leur sort | archivé |
 | [`history/REQUALIFICATIONS_COUVERTURE.md`](history/REQUALIFICATIONS_COUVERTURE.md) | mesures et raisons de chaque hausse de ratchet de couverture | daté |
+| [`history/DETTES_ET_RISQUES_CLOS.md`](history/DETTES_ET_RISQUES_CLOS.md) | analyses des dettes et des risques clos, sorties du registre | daté |
 | [`product/`](product/README.md) | cahier des charges, cas d'usage, MVP — cadrage C0 | daté |
 | [`research/`](research/) | études et expériences M0 qui ont fondé les premières ADR | daté |
 | [`ECOSYSTEME.md`](ECOSYSTEME.md) | place de MORPHEUS parmi MINOS, NEXUS et JARVIS | actif |

@@ -14,7 +14,7 @@ JARVIS   = sequencing / orchestration / action choice
 
 Le domaine et l’application MORPHEUS ne dépendent jamais des classes MINOS, NEXUS ou JARVIS. Une observation externe live ne devient pas silencieusement une donnée persistée. L’absence d’un moteur optionnel reste distincte d’un échec MORPHEUS.
 
-Les providers M18 OpenSpec et Structured Markdown sont des adapters MORPHEUS ; ils ne sont pas des moteurs cross-engine.
+Les providers OpenSpec et Structured Markdown sont des adapters MORPHEUS ; ils ne sont pas des moteurs cross-engine.
 
 ## 2. MINOS
 
@@ -155,7 +155,7 @@ MORPHEUS rules != JARVIS action sequencing
 
 JARVIS choisit qu’une action soit tentée ; MORPHEUS vérifie ses invariants puis applique éventuellement son propre état opérationnel.
 
-## 5. Composition provider M18
+## 5. Composition de providers
 
 La composition MORPHEUS est distincte du ranking/fusion NEXUS et de l’orchestration JARVIS.
 
@@ -168,7 +168,7 @@ MultiProviderCompositionService
         ↓
 CompositionSnapshotState
         ↓
-Memory / SQLite V012
+Memory / SQLite
 ```
 
 Invariants :
@@ -213,22 +213,9 @@ Exemples :
 
 Les tests d’architecture interdisent les dépendances inverses vers les adapters et moteurs externes, ainsi que la fuite des types provider dans le domaine/application.
 
-Gate M18 : **Architecture 170/170 PASS**.
+Ces règles s’exécutent dans `./mvnw test -pl morpheus-architecture-tests`, et les tests de chaque intégration dans son module. La preuve d’origine du jalon M18 est [`VALIDATION_M18.md`](../project/validation/VALIDATION_M18.md).
 
-## 9. Validation actuelle
-
-```text
-MINOS Integration      8/8 PASS
-NEXUS Integration      7/7 PASS
-M18 TOTAL            418/418 PASS
-Architecture         170/170 PASS
-Packaging/smokes      PASS
-```
-
-Code M18 testé : `7e8caacff567f51354fcb88bd7505a6d135071c0`.  
-Merge M18 : `30f11ac3ffc522bcc0c71e31216a3fb70f0631d7`.
-
-## 10. Voir aussi
+## 9. Voir aussi
 
 - [Architecture](ARCHITECTURE.md)
 - [API HTTP](API.md)

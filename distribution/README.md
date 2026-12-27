@@ -1,4 +1,4 @@
-# MORPHEUS — Distribution et release 1.2
+# MORPHEUS — Distribution et release
 
 Deux états doivent rester distincts :
 
@@ -46,7 +46,7 @@ API HTTP locale
 façade remote HTTPS opt-in
 services application/domain
 Provider SDK + providers
-store SQLite + migrations V001→V015
+store SQLite + toutes ses migrations
 Jackson
 runtime Java minimal, avec son bin/java (probe isolé de plugin, ADR-0173)
 integration/configure-mcp-clients.ps1
@@ -180,7 +180,7 @@ Par conséquent, un bump de version ne crée pas une release et ne peut pas écr
 
 ## Reproduction historique 1.2.0
 
-Pour reproduire exactement la release publiée, checkout le tag immuable `v1.2.0` puis utilisez les commandes/version présentes sur ce tag. Ne tentez pas de reconstruire le HEAD `1.2.5` avec `-Version 1.2.0`.
+Pour reproduire exactement la release 1.2.0, checkout le tag immuable `v1.2.0` puis utilisez les commandes/version présentes sur ce tag. Ne tentez pas de reconstruire le HEAD `1.2.5` avec `-Version 1.2.0`.
 
 Preuve autoritative :
 

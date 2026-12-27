@@ -21,6 +21,9 @@ avoir son propre câblage des mêmes services.
 Deux autres dérives brouillent les frontières internes : des paquets qui dépendent l'un de l'autre, et des décisions sur
 une seule valeur du domaine écrites, voire recopiées, dans l'application.
 
+L'ADR tient donc trois sujets par une même discipline, écrire l'écart et l'empêcher de grandir : qui construit les
+stores d'une opération, quels paquets peuvent former un cycle, et où s'écrit une décision sur une valeur du domaine.
+
 ### Critères de décision
 
 1. Tout écart au modèle hexagonal est écrit, borné, et ne peut que diminuer. Ce critère prime.
@@ -89,6 +92,8 @@ constructeur, et qu'une famille scellée dit par sa forme.
 
 Chaque écart au modèle hexagonal est nommé et ne peut que diminuer, plutôt que résorbé sans défaut observé.
 
+### Transports et stores
+
 1. **Racines de composition.** Les classes de `com.morpheus.api` et `com.morpheus.mcp` qui dépendent d'un store ou d'un
    provider concret sont exactement `AdapterCompositionRootArchitectureTest.COMPOSITION_ROOTS`. En ajouter une exige un
    ADR consolidé qui remplace celui-ci.
@@ -96,19 +101,26 @@ Chaque écart au modèle hexagonal est nommé et ne peut que diminuer, plutôt q
    avant tout store. Chaque transport l'enveloppe dans un runtime qui ne rend que des ports. Hors portée, seules les
    classes de `SqliteConnectionScopeUseArchitectureTest.ONE_STORE_PER_OPERATION`.
 3. **`com.morpheus.transport.mcp` ne dépend d'aucun autre paquet MORPHEUS.**
+
+### Cycles de paquets
+
 4. **Domaine** : aucun cycle entre tranches, sauf les deux nommés par leur paire de types.
-5. **Application** : aucun cycle entre tranches de premier niveau, sans exception. Un type employé par deux paquets vit
-   dans le plus bas, un port dans le paquet de la capacité dont il parle le vocabulaire. Sous `application.query`, les
-   paquets de deuxième niveau et la racine sont sans cycle, hors des arêtes de
-   `ApplicationPackageCyclesArchitectureTest.QUERY_DSL_AND_SAVED_EDGES` : liste exacte des arêtes de la paire dans les
-   deux sens, compteur de dette.
+5. **Application** :
+   - Au premier niveau, aucun cycle entre tranches, sans exception. Un type employé par deux paquets vit dans le plus bas,
+     un port dans le paquet de la capacité dont il parle le vocabulaire.
+   - Sous `application.query`, les paquets de deuxième niveau et la racine sont sans cycle, hors des arêtes de
+     `ApplicationPackageCyclesArchitectureTest.QUERY_DSL_AND_SAVED_EDGES` : liste exacte des arêtes de la paire dans les
+     deux sens, compteur de dette.
+
+### Décisions du domaine
+
 6. **Une décision sur une seule valeur du domaine est écrite sur son type**, et l'application la demande sans la
    refaire : blocage d'une contrainte (ADR-0082), transition d'un cycle de vie
    (`ChangeLifecycleTransitionRequest.decide()`), état de résolution d'une référence externe (`ExternalReference`).
    Une règle sans exception le tient.
 
-Périmètre : domaine, application, `api`, `mcp`, `store-sqlite`. Hors périmètre : les paquets de `morpheus-api`
-(ADR-0155), l'intérieur du store (ADR-0177).
+Périmètre : domaine, application, `api`, `mcp`, `store-sqlite`. Hors : paquets de `morpheus-api` (ADR-0155), intérieur du
+store (ADR-0177).
 
 ## Do's and Don'ts
 

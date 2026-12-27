@@ -67,7 +67,31 @@ Il applique les garanties suivantes :
 - désinstallation limitée aux entrées toujours conformes à celles créées par MORPHEUS ;
 - conservation d’une entrée modifiée manuellement après installation.
 
-## 2. Configuration commune Windows
+## 2. Premier échange avec un assistant
+
+Une fois le client connecté (section 1 sous Windows, sections 3 à 10 pour une configuration manuelle) et relancé, enregistrer le projet une fois, depuis un terminal ; c'est le seul geste que l'assistant ne peut pas faire :
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\MORPHEUS\morpheus.exe" projects add --workspace C:\chemin\du\projet
+```
+
+Demander ensuite à l'assistant, par exemple : « Avec MORPHEUS, quelles exigences parlent de la connexion ? » Il enchaîne
+seul :
+
+```text
+list_projects      trouve l'identifiant du projet et son répertoire
+sync_project       lit les spécifications et publie un premier snapshot
+find_requirements  cherche dans ce snapshot
+```
+
+Après une modification des spécifications, lui demander de resynchroniser : `sync_project` relit le répertoire enregistré.
+Sans changement, il ne publie rien et répond `published: false`. Il n'écrit que dans la base de MORPHEUS, jamais dans le
+projet. Votre client peut demander votre accord, car l'outil s'annonce comme une écriture.
+
+Si le projet n'apparaît pas dans `list_projects`, il n'est pas enregistré, ou le client utilise un autre
+`MORPHEUS_DATA_DIR` que le terminal.
+
+## 3. Configuration commune Windows
 
 Installation per-user par défaut :
 
@@ -121,7 +145,7 @@ Pour un client configuré en ligne de commande, l'option se place à la fin : `�
   ajoutée. À la désinstallation, l'entrée ainsi modifiée d'un fichier JSON est conservée : retirez-la vous-même.
 - Relancez le client après la modification.
 
-## 3. GitHub Copilot dans IntelliJ / JetBrains
+## 4. GitHub Copilot dans IntelliJ / JetBrains
 
 Le gestionnaire fusionne `servers.morpheus` dans :
 
@@ -148,7 +172,7 @@ Forme créée :
 
 Dans Copilot Chat, utiliser le mode **Agent**, ouvrir les outils MCP et vérifier que le serveur `morpheus` est disponible.
 
-## 4. GitHub Copilot CLI
+## 5. GitHub Copilot CLI
 
 Enregistrement manuel équivalent :
 
@@ -176,7 +200,7 @@ Suppression manuelle :
 copilot mcp remove morpheus
 ```
 
-## 5. Claude Code
+## 6. Claude Code
 
 Le nom du serveur suit immédiatement `mcp add`. L'option `--env` accepte plusieurs valeurs : un nom écrit après elle
 serait lu comme une variable d'environnement de plus, et Claude Code refuserait la commande
@@ -213,7 +237,7 @@ Suppression :
 claude mcp remove morpheus
 ```
 
-## 6. Claude Desktop
+## 7. Claude Desktop
 
 Le fichier Windows est :
 
@@ -245,7 +269,7 @@ Le gestionnaire fusionne uniquement `mcpServers.morpheus` :
 
 Quitter complètement Claude Desktop puis le relancer après modification.
 
-## 7. OpenAI Codex
+## 8. OpenAI Codex
 
 ```powershell
 $MorpheusExe = "$env:LOCALAPPDATA\Programs\MORPHEUS\morpheus.exe"
@@ -273,7 +297,7 @@ codex mcp remove morpheus
 
 Codex CLI et l’intégration IDE utilisent la configuration MCP du même environnement Codex.
 
-## 8. Distribution ZIP / configuration manuelle
+## 9. Distribution ZIP / configuration manuelle
 
 Depuis la racine extraite :
 
@@ -297,7 +321,7 @@ Pour retirer les intégrations gérées :
   -Action Uninstall
 ```
 
-## 9. Linux
+## 10. Linux
 
 La configuration est manuelle. Exemple générique :
 
@@ -326,7 +350,7 @@ MORPHEUS_DATA_DIR=~/.local/share/morpheus
 MORPHEUS_CONFIG_DIR=~/.config/morpheus
 ```
 
-## 10. Diagnostic
+## 11. Diagnostic
 
 Si le client annonce que le serveur MORPHEUS ne démarre pas, vérifier la variable `MORPHEUS_OPERATIONAL_LOGS` de son
 environnement : une valeur qui n'est pas un mode connu fait refuser le démarrage, avec le motif sur la sortie d'erreur
@@ -355,30 +379,6 @@ Une entrée sélectionnée mais non créée peut indiquer :
 - JSON invalide ;
 - client modifié depuis une installation précédente ;
 - commande cliente ayant dépassé le timeout borné.
-
-## 11. Premier échange avec un assistant
-
-Enregistrer le projet une fois, depuis un terminal ; c'est le seul geste que l'assistant ne peut pas faire :
-
-```powershell
-& "$env:LOCALAPPDATA\Programs\MORPHEUS\morpheus.exe" projects add --workspace C:\chemin\du\projet
-```
-
-Demander ensuite à l'assistant, par exemple : « Avec MORPHEUS, quelles exigences parlent de la connexion ? » Il enchaîne
-seul :
-
-```text
-list_projects      trouve l'identifiant du projet et son répertoire
-sync_project       lit les spécifications et publie un premier snapshot
-find_requirements  cherche dans ce snapshot
-```
-
-Après une modification des spécifications, lui demander de resynchroniser : `sync_project` relit le répertoire enregistré.
-Sans changement, il ne publie rien et répond `published: false`. Il n'écrit que dans la base de MORPHEUS, jamais dans le
-projet. Votre client peut demander votre accord, car l'outil s'annonce comme une écriture.
-
-Si le projet n'apparaît pas dans `list_projects`, il n'est pas enregistré, ou le client utilise un autre
-`MORPHEUS_DATA_DIR` que le terminal.
 
 ## 12. Sécurité et writes
 
