@@ -15,7 +15,7 @@ porte un nom d'installeur ou d'archive cité par un guide utilisateur.
 
 - **Acteurs** : agent qui lit `AGENTS.md` à chaque session et `.claude/rules/` selon les fichiers touchés ; contributeur qui reprend un changement OpenSpec
   actif ; mainteneur qui relève un cliquet ou monte la version ; utilisateur qui cherche le fichier à télécharger.
-- **Inclus** : les pages de `.claude/rules/` (lignes de table) ; les pages de gouvernance IA (`AGENTS.md`, `.claude/CLAUDE.md`,
+- **Inclus** : les pages de `.claude/rules/` (lignes de table) ; les pages de gouvernance IA (`AGENTS.md`, `CLAUDE.md`,
   `.github/AI_GOVERNANCE.md`, règles, commandes, agents, skills) pour la version produit courante ; les fichiers Markdown de `openspec/changes/` hors
   `archive/` ; les pages actives de `docs/user/` pour les noms d'installeur et d'archive.
 - **Exclus** : les guides `UPGRADE_*.md`, les notes `release-notes/RELEASE_NOTES_*.md` et toute version écrite en prose

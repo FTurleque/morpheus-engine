@@ -5,6 +5,7 @@ paths:
   - "contracts/**"
   - ".claude/**"
   - "AGENTS.md"
+  - "CLAUDE.md"
   - ".github/AI_GOVERNANCE.md"
   - "docs/**"
   - "scripts/**"

@@ -1,4 +1,4 @@
-@../AGENTS.md
+@AGENTS.md
 
 # Propre à Claude Code
 

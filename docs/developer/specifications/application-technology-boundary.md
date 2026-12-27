@@ -183,7 +183,7 @@ clé. Une divergence d'un seul côté fait échouer le build et nomme la classe 
   environment, clock, reflection : named classes only (ADR-0150)` range le réseau parmi les familles atteintes par des
   classes nommées, alors que la ligne précédente et ARCH-0150 (décision 1) le refusent partout. Aucun test ne lit ce
   fichier. Preuve manquante pour R4 sur ce document.
-- **Descriptions (R4) sans contrôle automatique.** Aucun test ne lit `.claude/CLAUDE.md`, la page de règles ni la vue
+- **Descriptions (R4) sans contrôle automatique.** Aucun test ne lit `CLAUDE.md`, la page de règles ni la vue
   des blocs pour y chercher une formule « sans technologie » ; la tenue de R4 repose sur la revue. Preuve manquante.
 - **Pas d'ADR par famille exigé par test (R1).** `ProductionClassListsArchitectureTest` vérifie que l'ADR nomme la liste
   `TestClass.CHAMP` ; aucun test ne vérifie que l'ADR répond pour chacune des neuf familles de la spec. Preuve manquante.
@@ -201,7 +201,7 @@ clé. Une divergence d'un seul côté fait échouer le build et nomme la classe 
 | R3 | A path is not an access | — | idem | `ApplicationTechnologyBoundaryArchitectureTest#aPathUsedAsAValueIsNotAnAccess` |
 | R5 | Une classe déplacée dans un autre paquet / retirée des sources / le contrôle a lu des noms | — | `hold-every-class-list-of-a-decision-record-to-its-gate` | `ApplicationTechnologyBoundaryArchitectureTest#everyClassTheDecisionRecordNamesByAQualifiedNameExistsAtThatName` (texte, dépôt réel) et `#aQualifiedNameThatResolvesToNoSourceIsRefusedAndASilentRecordToo` (corpus temporaire) |
 | R6 | La mesure du 25/10/2026 quitte le registre / une famille refusée n'est attribuée à aucune classe / chaque ligne de la décision nomme ses classes | — | idem | revue seule : relecture d'ARCH-0150 ; R5 et la comparaison du bloc couvrent la part vérifiable ; preuve automatique manquante |
-| R4 | The record allows local file access | — | idem | revue seule : `.claude/CLAUDE.md`, `.claude/rules/architecture-application.md`, [`arc42/05-vue-blocs.md`](../../architecture/arc42/05-vue-blocs.md) ; preuve automatique manquante |
+| R4 | The record allows local file access | — | idem | revue seule : `CLAUDE.md`, `.claude/rules/architecture-application.md`, [`arc42/05-vue-blocs.md`](../../architecture/arc42/05-vue-blocs.md) ; preuve automatique manquante |
 
 ## Sources
 

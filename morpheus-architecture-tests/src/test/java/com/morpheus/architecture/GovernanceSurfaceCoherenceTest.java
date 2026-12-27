@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Guards the AI governance surfaces -- {@code AGENTS.md}, {@code .claude/CLAUDE.md}, {@code .github/AI_GOVERNANCE.md}, the rules,
+ * Guards the AI governance surfaces -- {@code AGENTS.md}, {@code CLAUDE.md}, {@code .github/AI_GOVERNANCE.md}, the rules,
  * commands, agents and skills -- against stating a perishable fact: a SQLite schema version, an ADR or module
  * total. A fact that has a source a test can read is compared to it instead: a version written as a root POM
  * property, a ratchet copied under its key, the current product version stated in prose. The surfaces are declared, and a declared surface that is missing fails
@@ -50,9 +50,9 @@ class GovernanceSurfaceCoherenceTest {
                     + "|SUPPORTED_SCHEMA_VERSION[^\\n]{0,40}?\\bV?\\d+");
     /**
      * The AI governance surfaces the checks below scan. {@code AGENTS.md} is the page every agent loads and
-     * {@code .claude/CLAUDE.md} the one that imports it, so a stale fact on them propagates furthest; {@code .github/AI_GOVERNANCE.md} maps what is loaded and by what.
+     * {@code CLAUDE.md} the one that imports it, so a stale fact on them propagates furthest; {@code .github/AI_GOVERNANCE.md} maps what is loaded and by what.
      */
-    private static final List<String> GOVERNANCE_PAGES = List.of("AGENTS.md", ".claude/CLAUDE.md", ".github/AI_GOVERNANCE.md");
+    private static final List<String> GOVERNANCE_PAGES = List.of("AGENTS.md", "CLAUDE.md", ".github/AI_GOVERNANCE.md");
     private static final List<String> GOVERNANCE_DIRECTORIES =
             List.of(".claude/commands", ".claude/agents", ".claude/rules");
     /**
@@ -458,7 +458,7 @@ class GovernanceSurfaceCoherenceTest {
 
     @Test
     void aCurrentVersionStatementIsComparedWhileADatedReleaseAndADependencyVersionAreNot() {
-        List<StatedValue> stated = statedProductVersions(".claude/CLAUDE.md", """
+        List<StatedValue> stated = statedProductVersions("CLAUDE.md", """
                 `io.github.fturleque:morpheus-engine` **1.2.3** — Specification & Intent Intelligence Engine
                 Java 21 · Maven 3.10.0
                 Dernier milestone livré : **M28** (livré dans 1.2.0). La baseline **1.2.3**, qui porte un schéma
@@ -471,7 +471,7 @@ class GovernanceSurfaceCoherenceTest {
         AssertionError refusal = assertThrows(AssertionError.class,
                 () -> requireAgreement(stated, Map.of(PRODUCT_VERSION_KEY, "1.2.2"), "pom.xml", "nothing read"));
         assertTrue(refusal.getMessage().contains(
-                ".claude/CLAUDE.md project.version states 1.2.3, pom.xml says 1.2.2"), refusal::getMessage);
+                "CLAUDE.md project.version states 1.2.3, pom.xml says 1.2.2"), refusal::getMessage);
         assertFalse(refusal.getMessage().contains("1.2.0"), "a dated release is a record, not a statement");
         assertFalse(refusal.getMessage().contains("1.2.1"), "a published release is a record, not a statement");
         assertFalse(refusal.getMessage().contains("2.1.0"), "a dependency version is not the product version");
