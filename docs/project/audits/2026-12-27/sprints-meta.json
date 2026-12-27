@@ -1,0 +1,114 @@
+[
+ {
+  "numero": 1,
+  "titre": "Ne rien perdre, ne rien laisser passer",
+  "pourquoi": "Les deux Élevées, et le reste de l'installeur dans les mêmes fichiers. En tête malgré la règle « le dispositif avant ce qu'il mesure » : aucun gate du sprint 2 ne porte sur l'installeur ni sur cette garde, et l'une des deux efface des données. AUD-QUA-42 est ici pour sa gravité et parce qu'il conditionne AUD-ARC-37.",
+  "sortie": "Aucune mise à jour ni désinstallation n'efface un fichier d'état, où que soit le répertoire de données ; une mise à jour conserve les racines choisies ; une garde de contraintes dont le changement est absent ou archivé rend UNKNOWN. Chaque point est tenu par un scénario ou un test qui échouait avant.",
+  "constats": [
+   "AUD-DEP-44",
+   "AUD-QUA-42",
+   "AUD-DEP-45",
+   "AUD-DEP-46",
+   "AUD-DEP-48"
+  ],
+  "charge": [
+   1.25,
+   5
+  ]
+ },
+ {
+  "numero": 2,
+  "titre": "Les gates disent vrai",
+  "pourquoi": "Les planchers de présence, deux règles d'architecture et deux tests ne voient plus ce qu'ils annoncent. À remettre d'aplomb avant les sprints 3 à 5, qui touchent beaucoup de code. Les planchers se relèvent en dernier, une fois les tests de ce sprint ajoutés.",
+  "sortie": "Le retrait de onze tests déclarés fait échouer le gate de présence ; les règles d'archive refusent aussi une référence de méthode ; aucun test ne passe sans assertion sur une plateforme sans le dire ; un enregistrement perdu échoue en secondes ; une répétition de release en attente ne peut plus être annulée.",
+  "constats": [
+   "AUD-TST-39",
+   "AUD-TST-38",
+   "AUD-TST-40",
+   "AUD-DEP-47",
+   "AUD-TST-37"
+  ],
+  "charge": [
+   1.25,
+   5
+  ]
+ },
+ {
+  "numero": 3,
+  "titre": "Fichiers privés et frontières de confiance",
+  "pourquoi": "Cinq corrections courtes de la même famille : protéger avant d'écrire, ne pas sortir du workspace, ne pas approuver plus que voulu. Avant le sprint 5, qui retouche le store et le provider.",
+  "sortie": "Tout fichier d'état ou de journal naît avec les droits du seul compte, vérifiés dès la création ; l'énumération d'un workspace refuse un lien qui en sort ; aucune permission partagée n'a de joker avant le nom du script.",
+  "constats": [
+   "AUD-SEC-27",
+   "AUD-SEC-28",
+   "AUD-SEC-29",
+   "AUD-SEC-30",
+   "AUD-SEC-31"
+  ],
+  "charge": [
+   1.25,
+   5
+  ]
+ },
+ {
+  "numero": 4,
+  "titre": "Une seule réponse par cas sur les trois surfaces",
+  "pourquoi": "CLI, MCP et HTTP répondent encore différemment au même cas. Un lot unique, parce que ces constats touchent les mêmes classes de transport et les mêmes notes de version.",
+  "sortie": "Un projet, un changement ou un répertoire absent reçoit la même nature de réponse sur chaque commande, outil et route, tenue par un test de table ; aucune des trois projections n'est écrite deux fois.",
+  "constats": [
+   "AUD-ARC-35",
+   "AUD-ARC-40",
+   "AUD-ARC-38",
+   "AUD-ARC-37",
+   "AUD-ARC-39"
+  ],
+  "charge": [
+   2.0,
+   7
+  ]
+ },
+ {
+  "numero": 5,
+  "titre": "Synchronisation et archive : la borne et le coût",
+  "pourquoi": "AUD-PRF-33 passe en tête : il a une échéance, la synchronisation de ce dépôt sera refusée entre sept semaines et quatre mois. S'il faut couper le lot, AUD-ARC-36 et AUD-QUA-44 d'un côté, les quatre constats de performance de l'autre : aucune dépendance entre les deux.",
+  "sortie": "Une archive qui grandit ne peut plus empêcher la publication des exigences courantes ; une première synchronisation tient dans un nombre borné de transactions, tenu par un test de coût ; aucun transport ne publie un snapshot hors d'un cas d'usage de l'application.",
+  "constats": [
+   "AUD-PRF-33",
+   "AUD-ARC-36",
+   "AUD-QUA-44",
+   "AUD-PRF-32",
+   "AUD-PRF-34",
+   "AUD-PRF-35"
+  ],
+  "charge": [
+   3.75,
+   12
+  ]
+ },
+ {
+  "numero": 6,
+  "titre": "La documentation décrit le code livré",
+  "pourquoi": "En dernier, pour ne pas réécrire deux fois. Une page rendue fausse par un correctif des sprints 1 à 5 se corrige dans la PR de ce correctif, pas ici. Le lot dépasse neuf constats parce que presque tous sont des corrections de texte.",
+  "sortie": "La documentation utilisateur, développeur, projet et architecture décrit le code au HEAD de fin de sprint et ne se contredit pas ; chaque exemple de requête et chaque méthode de test citée est vérifié par un test.",
+  "constats": [
+   "AUD-DOC-01",
+   "AUD-DOC-13",
+   "AUD-DOC-02",
+   "AUD-DOC-06",
+   "AUD-DOC-03",
+   "AUD-DOC-04",
+   "AUD-DOC-05",
+   "AUD-DOC-07",
+   "AUD-DOC-08",
+   "AUD-DOC-09",
+   "AUD-DOC-10",
+   "AUD-DOC-11",
+   "AUD-DOC-12",
+   "AUD-DOC-14"
+  ],
+  "charge": [
+   4.25,
+   16
+  ]
+ }
+]
