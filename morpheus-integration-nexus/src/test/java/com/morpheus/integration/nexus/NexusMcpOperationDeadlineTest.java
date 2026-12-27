@@ -19,12 +19,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * that bound (ADR-0106).
  */
 class NexusMcpOperationDeadlineTest {
+    /**
+     * The timeout of each request to a peer that has to get through its initialization: it bounds {@code initialize}
+     * too, hence the cold start of the peer's JVM on a loaded Windows machine.
+     */
+    private static final Duration REQUEST_TIMEOUT_COVERING_A_COLD_START = Duration.ofSeconds(10);
+    /** An answer just under that timeout; the second left is for the call itself, not for the peer's start. */
+    private static final Duration DELAY_JUST_UNDER_THE_TIMEOUT = REQUEST_TIMEOUT_COVERING_A_COLD_START.minusSeconds(1);
 
     @Test
     void aPeerAnsweringEachCallJustUnderItsTimeoutCompletesTheOperation() {
-        Duration timeout = Duration.ofSeconds(3);
         try (NexusMcpContextGateway gateway = new NexusMcpContextGateway(
-                javaExecutable(), serverArguments("-Dfixture.toolDelayMillis=2500"), Map.of(), timeout, OperationalRecorder.noop())) {
+                javaExecutable(),
+                serverArguments("-Dfixture.toolDelayMillis=" + DELAY_JUST_UNDER_THE_TIMEOUT.toMillis()),
+                Map.of(), REQUEST_TIMEOUT_COVERING_A_COLD_START, OperationalRecorder.noop())) {
             assertEquals("morpheus-engine", gateway.listProjects().getFirst().name());
         }
     }
@@ -76,7 +84,8 @@ class NexusMcpOperationDeadlineTest {
     @Test
     void aPeerThatDiesDuringACallIsACallFailureNotADeadline() {
         try (NexusMcpContextGateway gateway = new NexusMcpContextGateway(
-                javaExecutable(), serverArguments("-Dfixture.exitOnCall=true"), Map.of(), Duration.ofSeconds(5), OperationalRecorder.noop())) {
+                javaExecutable(), serverArguments("-Dfixture.exitOnCall=true"), Map.of(),
+                REQUEST_TIMEOUT_COVERING_A_COLD_START, OperationalRecorder.noop())) {
             NexusIntegrationException failure = assertThrows(NexusIntegrationException.class, gateway::listProjects);
 
             assertTrue(failure.getMessage().startsWith("NEXUS MCP call failed: "), failure.getMessage());

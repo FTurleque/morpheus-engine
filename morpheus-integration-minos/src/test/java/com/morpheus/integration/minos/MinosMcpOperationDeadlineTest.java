@@ -19,12 +19,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * that bound (ADR-0106).
  */
 class MinosMcpOperationDeadlineTest {
+    /**
+     * The timeout of each request to a peer that has to get through its initialization: it bounds {@code initialize}
+     * too, hence the cold start of the peer's JVM on a loaded Windows machine.
+     */
+    private static final Duration REQUEST_TIMEOUT_COVERING_A_COLD_START = Duration.ofSeconds(10);
+    /** An answer just under that timeout; the second left is for the call itself, not for the peer's start. */
+    private static final Duration DELAY_JUST_UNDER_THE_TIMEOUT = REQUEST_TIMEOUT_COVERING_A_COLD_START.minusSeconds(1);
 
     @Test
     void aPeerAnsweringEachCallJustUnderItsTimeoutCompletesTheOperation() {
-        Duration timeout = Duration.ofSeconds(3);
         try (MinosMcpCodeGateway gateway = new MinosMcpCodeGateway(
-                javaExecutable(), serverArguments("-Dfixture.toolDelayMillis=2500"), Map.of(), timeout, OperationalRecorder.noop())) {
+                javaExecutable(),
+                serverArguments("-Dfixture.toolDelayMillis=" + DELAY_JUST_UNDER_THE_TIMEOUT.toMillis()),
+                Map.of(), REQUEST_TIMEOUT_COVERING_A_COLD_START, OperationalRecorder.noop())) {
             assertEquals("project-123", gateway.indexStatus("morpheus-engine").projectId());
             assertEquals(1, gateway.findSymbols("morpheus-engine", "symbol:RequirementService", 20).symbols().size());
         }
@@ -77,7 +85,8 @@ class MinosMcpOperationDeadlineTest {
     @Test
     void aPeerThatDiesDuringACallIsACallFailureNotADeadline() {
         try (MinosMcpCodeGateway gateway = new MinosMcpCodeGateway(
-                javaExecutable(), serverArguments("-Dfixture.exitOnCall=true"), Map.of(), Duration.ofSeconds(5), OperationalRecorder.noop())) {
+                javaExecutable(), serverArguments("-Dfixture.exitOnCall=true"), Map.of(),
+                REQUEST_TIMEOUT_COVERING_A_COLD_START, OperationalRecorder.noop())) {
             MinosIntegrationException failure = assertThrows(
                     MinosIntegrationException.class, () -> gateway.indexStatus("morpheus-engine"));
 
