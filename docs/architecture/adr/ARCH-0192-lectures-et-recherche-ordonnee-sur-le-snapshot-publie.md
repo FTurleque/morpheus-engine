@@ -37,8 +37,7 @@ Les quatre premières et la dernière ont été étudiées à l'époque (ADR-013
 - **Recherche sémantique, classement pondéré, stemming ou fuzzy matching** — un score ne s'explique pas à celui qui le
   lit ; le classement pondéré est le rôle de NEXUS.
 - **Garder l'ordre d'identité pour une recherche avec termes** — l'ordre d'un UUID ne dit rien au lecteur : la page
-  tient
-  à la pagination, pas à la question posée.
+  tient à la pagination, pas à la question posée.
 - **Chercher les scénarios par une lecture séparée** — l'appelant devrait savoir d'avance où le terme est écrit.
 - **Index plein texte (FTS SQLite, Lucene)** — il couvrirait tous les snapshots, alors que seul le snapshot adressé est
   sélectif, et le total d'une page oblige de toute façon à évaluer chaque correspondance.
@@ -65,18 +64,23 @@ gouverne le sous-graphe, pas ces faits.
 
 `RequirementSearchQuery` normalise la requête et chaque champ de la même façon : `strip` Unicode, minuscules
 `Locale.ROOT`, signes diacritiques repliés, découpage sur les blancs Unicode, termes vides ignorés. Le repli ne sert
-qu'à
-comparer : le texte rendu garde ses accents. Une requête vide rend toutes les exigences `CURRENT` du snapshot, dans
+qu'à comparer : le texte rendu garde ses accents. Une requête vide rend toutes les exigences `CURRENT` du snapshot, dans
 l'ordre d'identité. La provenance est rendue mais n'est pas un texte de recherche.
 
 Le rang dit où les termes sont écrits, pas combien de fois : tous dans le titre ou la clé ; tous dans le titre, la clé
-ou
-l'énoncé ; les autres correspondances. Il n'est pas un score : deux exigences de même rang se suivent par identité. Un
+ou l'énoncé ; les autres correspondances. Il n'est pas un score : deux exigences de même rang se suivent par identité. Un
 scénario sans exigence n'entre dans aucun corpus.
 
 SQLite évalue le prédicat par une fonction SQL qui appelle cette normalisation. Il filtre les lignes `CURRENT` du
 snapshot : le coût est borné par leur nombre et celui de leurs scénarios. `RequirementSearchPage` et `SnapshotPage`
 portent éléments, requête de page, `totalMatches` et `hasMore` ; le vocabulaire des transports suit ADR-0151.
+
+### Changements archivés
+
+Un snapshot publié porte aussi les changements que la source garde comme archivés. Une lecture qui énumère des
+changements, des contraintes, des décisions, des tâches ou des critères les écarte par défaut ; la liste des changements
+les rend sur demande, par le filtre `archived`. Le comportement est spécifié dans
+`openspec/specs/historical-change-reading/spec.md`.
 
 ## Decision
 

@@ -52,6 +52,13 @@ le recorder.
   service de plugins, sans runtime à lui remettre ; `OperationalSlf4jServiceProvider`, instancié par le
   `ServiceLoader` (ADR-0146). Le test qui tient la liste motive chacun.
 
+### Le runtime et les tests
+
+La décision porte sur le runtime : une valeur remise, pas un état du processus. Le parallélisme JUnit (point 8) en est la
+conséquence pour les tests : il n'est sûr que là où plus aucun test ne lit un état partagé de la JVM. Sa configuration,
+module par module, est décrite dans [BUILD_AND_TEST](../../developer/BUILD_AND_TEST.md#parallélisme-junit) ; il se coupe
+sans toucher au runtime.
+
 ## Decision
 
 **Statut : acceptée (2026-10-13).** Responsable : mainteneur du dépôt.

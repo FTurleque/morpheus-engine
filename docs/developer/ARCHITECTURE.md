@@ -1,80 +1,94 @@
-# Architecture MORPHEUS
+# Architecture du code
 
-Cette page décrit l’architecture logique et technique active après **M20 / MORPHEUS 1.0.0**.
+Cette page oriente dans le code : les couches, le rôle de chaque module, les points d'entrée et le chemin d'une commande jusqu'à SQLite. Le dossier d'architecture complet est dans [`docs/architecture/`](../architecture/README.md) ; le pourquoi de chaque règle est dans le [registre des ADR](../architecture/adr/README.md).
 
-## 1. Vue système
-
-MORPHEUS reçoit des sources de spécification, les normalise dans un modèle indépendant des providers, compose plusieurs contributions, publie des snapshots versionnés et expose requêtes, traçabilité, qualité, analyse et lifecycle contrôlé.
-
-```mermaid
-flowchart LR
-    SRC[Sources / workspaces] --> PROVIDERS[Providers]
-    PROVIDERS --> NORM[Normalisation MORPHEUS]
-    NORM --> COMP[Composition provider-neutral]
-    COMP --> APP[Services applicatifs]
-    APP --> DOMAIN[Domain model]
-    APP --> SNAP[KnowledgeSnapshot / SpecificationVersion]
-    SNAP --> STORE[(Memory / SQLite)]
-
-    CLI[CLI] --> APP
-    MCP[MCP STDIO] --> APP
-    API[HTTP /api/v1] --> APP
-
-    APP -->|port| MINOS[MINOS adapter]
-    APP -->|port| NEXUS[NEXUS adapter]
-    MINOS -->|MCP STDIO| MINOSRT[MINOS process]
-    NEXUS -->|MCP STDIO| NEXUSRT[NEXUS process]
-    JARVIS[JARVIS] -->|facts / decisions| API
-```
-
-Providers réels qualifiés : **OpenSpec + Structured Markdown**. Synthetic reste un provider de test.
-
-## 2. Architecture en couches
+## 1. Couches
 
 ```text
-adapters -> application -> domain
+adaptateurs  ->  morpheus-application  ->  morpheus-domain
 ```
 
-Règles exécutables :
+- `morpheus-domain` porte le modèle métier et ses règles. Il ne connaît ni base, ni protocole, ni format de fichier.
+- `morpheus-application` porte les cas d'usage et déclare les ports, c'est-à-dire les interfaces dont ils ont besoin (`com.morpheus.application.store`, `com.morpheus.application.provider`…). Il ne connaît aucun adaptateur.
+- Les adaptateurs implémentent ces ports ou appellent ces cas d'usage. Ils ne s'appellent pas entre eux ; `morpheus-cli` les assemble au démarrage du processus.
 
-```text
-domain -X-> adapters
-application -X-> adapters
-provider-specific types -X-> domain/application contracts
-API -X-> CLI/MCP/integration
-MORPHEUS -X-> com.jarvis.*
-MINOS integration -X-> com.minos.*
-NEXUS integration -X-> com.nexus.*
-```
+`morpheus-api` et `morpheus-mcp` ouvrent eux-mêmes un store SQLite pour chaque requête, par les seules classes que nomme l'[ADR-0162](../architecture/adr/ARCH-0162-racines-de-composition-nommees-paquets-sans-cycle-hors-une-paire-bornee-et-decisions-dans-le-domaine.md).
 
-Ces frontières sont couvertes par `morpheus-architecture-tests` : **182/182 PASS** au gate M20 sur Windows et Linux.
+Ces règles sont exécutables : `LayerDependencyTest` tient les couches, `AdapterCompositionRootArchitectureTest` tient cette exception. Aucun type de MINOS, de NEXUS ni de JARVIS n'entre dans le code de MORPHEUS.
 
-## 3. Modules Maven
-
-```text
-morpheus-domain
-morpheus-application
-morpheus-provider-sdk
-morpheus-provider-testkit
-morpheus-provider-reference
-morpheus-provider-openspec
-morpheus-provider-markdown
-morpheus-provider-synthetic
-morpheus-store-memory
-morpheus-store-sqlite
-morpheus-mcp-transport
-morpheus-integration-minos
-morpheus-integration-nexus
-morpheus-mcp
-morpheus-api
-morpheus-cli
-morpheus-architecture-tests
-morpheus-coverage-report
-```
+## 2. Modules
 
 La liste suit le bloc `<modules>` du `pom.xml` racine, qui fait foi.
 
-### Coordonnées Maven et namespace Java
+| Module | Rôle |
+|---|---|
+| `morpheus-domain` | modèle métier, identités, états et transitions |
+| `morpheus-application` | cas d'usage et ports |
+| `morpheus-provider-sdk` | contrat et hôte des plugins de provider externes |
+| `morpheus-provider-testkit` | assertions réutilisables pour l'auteur d'un plugin |
+| `morpheus-provider-reference` | plugin externe d'exemple |
+| `morpheus-provider-openspec` | lecture des spécifications OpenSpec |
+| `morpheus-provider-markdown` | lecture de Structured Markdown |
+| `morpheus-provider-synthetic` | provider réservé aux vérifications |
+| `morpheus-store-memory` | ports de persistance en mémoire |
+| `morpheus-store-sqlite` | ports de persistance sur SQLite, migrations, sauvegarde |
+| `morpheus-mcp-transport` | transport MCP STDIO borné, partagé par le serveur et les deux intégrations |
+| `morpheus-integration-minos` | client optionnel de MINOS (références de code) |
+| `morpheus-integration-nexus` | client optionnel de NEXUS (contexte technique) |
+| `morpheus-mcp` | serveur MCP et ses outils |
+| `morpheus-api` | serveur HTTP local et serveur HTTPS distant |
+| `morpheus-cli` | exécutable `morpheus` : commandes et câblage du processus |
+| `morpheus-architecture-tests` | règles d'architecture, contrats et gates |
+| `morpheus-coverage-report` | rapport de couverture agrégé |
+
+Le graphe des dépendances entre modules est dans la [vue des blocs](../architecture/arc42/05-vue-blocs.md).
+
+## 3. Points d'entrée
+
+| Pour lire… | Commencer par |
+|---|---|
+| le démarrage du processus et le choix du mode | `com.morpheus.cli.MorpheusMain` |
+| une commande de la CLI | `com.morpheus.cli.command`, une classe par famille de commandes |
+| le serveur MCP | `com.morpheus.mcp.server.MorpheusMcpServer` |
+| un outil MCP | `com.morpheus.mcp`, une classe `Morpheus…McpTools` par famille |
+| le serveur HTTP local | `com.morpheus.api.local.MorpheusHttpServer` |
+| le serveur distant | `com.morpheus.api.remote.MorpheusRemoteHttpServer` |
+| une route HTTP | `com.morpheus.api.routes` et `com.morpheus.api.transport.MorpheusHttpRouteTable` |
+| la version du produit | `com.morpheus.application.product.ProductMetadata` |
+| la correspondance entre commande, outil et route | [`contracts/public-surfaces.tsv`](../../contracts/public-surfaces.tsv) |
+
+## 4. D'une commande jusqu'à SQLite
+
+La recherche d'exigences prend le même chemin par les trois surfaces ; seule la première ligne change.
+
+```mermaid
+flowchart TB
+    CLI["CLI : requirements find<br/>MorpheusRequirementCli"] --> RCLI[CliRuntime]
+    MCP["MCP : find_requirements<br/>MorpheusRequirementMcpTools"] --> RMCP[MorpheusMcpRuntime]
+    API["HTTP : GET …/requirements<br/>MorpheusRequirementsHttpRoutes,<br/>MorpheusRequirementQueryApiService"] --> RAPI[ApiRuntime]
+    RCLI --> OP[SqliteOperationRuntime]
+    RMCP --> OP
+    RAPI --> OP
+    OP --> SCOPE["SqliteConnectionScope<br/>une connexion par opération"]
+    SCOPE --> DB[(morpheus.db)]
+    CLI --> UC["RequirementQueryService<br/>morpheus-application"]
+    MCP --> UC
+    API --> UC
+    UC -->|ports de lecture| OP
+```
+
+1. La classe de la commande, de l'outil ou de la route lit et vérifie les arguments.
+2. Elle ouvre le runtime de sa surface. Tous les stores de l'opération partagent une seule connexion SQLite et une seule vérification de schéma, et le runtime les rend sous leur type de port.
+3. Elle appelle le cas d'usage de `morpheus-application` avec ces ports. La logique est là, jamais dans la surface.
+4. Elle met le résultat au format de sa surface et ferme le runtime, donc la connexion.
+
+Une synchronisation ajoute la lecture des sources : le provider avec lequel le projet a été enregistré lit le workspace, puis l'application publie un nouveau snapshot. Ce parcours est décrit dans la [vue d'exécution](../architecture/arc42/06-vue-execution.md).
+
+## 5. Socle des arguments de la CLI
+
+Chaque sous-commande partage le même socle, dans `com.morpheus.cli.command` : `GlobalArgs` lit les options globales et le jeton de commande, `CommandOptions` analyse les options à partir de ce que la sous-commande déclare (options à une valeur, options répétées, drapeaux) et refuse de la même façon toute saisie mal formée, et `CliErrorLine` écrit la ligne d'erreur `MORPHEUS error [<code>]: <message>` et le texte d'un échec. Une sous-commande n'en garde pas de copie privée : `CliArgumentBaseArchitectureTest` et `CliOptionParsingRefusesUnknownOptionsTest` la refusent, et `CliOptionRefusalTableTest` exécute chaque saisie mal formée sur chaque sous-commande.
+
+## 6. Coordonnées Maven et namespace Java
 
 | Identité | Valeur |
 |---|---|
@@ -102,245 +116,14 @@ Règles pour un nouveau module ou une nouvelle classe :
 `LayerDependencyTest` tient les frontières de packages et `ModulePackageCorrespondenceTest` le paquet racine de chaque
 module ; la revue vérifie le reste.
 
-## 4. Identité
+## 7. Où trouver le reste
 
-```text
-DomainIdentity != EntityVersionId != SourceLocator != ExternalReference
-provider identifier != DomainIdentity
-source path != identity
-```
-
-- `DomainIdentity` : identité logique stable MORPHEUS ;
-- `EntityVersionId` : occurrence/version ;
-- `SourceLocator` : emplacement source ;
-- `ExternalReference` : lien vers une ressource externe ;
-- provider identifier : identité dans l’espace du provider, jamais identité métier MORPHEUS.
-
-## 5. Temporalité et snapshots
-
-```text
-TemporalState = CURRENT | PROPOSED | HISTORICAL
-SpecificationVersion != KnowledgeSnapshot
-```
-
-Lifecycle snapshot :
-
-```mermaid
-stateDiagram-v2
-    [*] --> BUILDING
-    BUILDING --> VALIDATING
-    VALIDATING --> READY: valide
-    VALIDATING --> FAILED: invalide
-    READY --> ACTIVE: activation atomique
-    ACTIVE --> RETIRED: nouveau ACTIVE
-```
-
-Invariants :
-
-```text
-PROPOSED never leaks into CURRENT
-failed candidate != partial ACTIVE exposure
-published history = RETIRED* -> ACTIVE
-APPLY != PROMOTE != ACTIVATE
-```
-
-## 6. Lifecycle métier et controlled write
-
-États métier :
-
-```text
-DRAFT
-PROPOSED
-SPECIFIED
-DESIGNED
-PLANNED
-IMPLEMENTING
-VERIFYING
-COMPLETED
-ARCHIVED
-ABANDONED
-```
-
-Évaluation :
-
-```text
-ALLOWED | BLOCKED | UNKNOWN | REQUIRES_INPUT
-```
-
-Mutation contrôlée :
-
-```text
-WRITE_CHANGE
-confirmation
-expectedRevision / CAS
-idempotencyKey
-transition evaluation
-audit append-only
-```
-
-Invariants :
-
-```text
-transition evaluation != lifecycle mutation
-READ_CHANGES != WRITE_CHANGE
-ALLOWED != applied
-published snapshot != operational lifecycle state
-stale revision != overwrite
-idempotent retry != duplicate mutation/audit
-```
-
-## 7. Acceptance et contraintes
-
-```text
-Scenario != AcceptanceCriterion
-AcceptanceCriterion != Test
-Test existence != VERIFIED
-Evidence != assertion
-UNKNOWN != FAILED
-UNKNOWN != BLOCKED
-applicable != blocking
-warning != blocker
-severity != blocking policy
-constraint text != executable policy
-```
-
-## 8. Composition multi-provider
-
-```mermaid
-flowchart TB
-    O[OpenSpec] --> PC1[ProviderContribution]
-    M[Structured Markdown] --> PC2[ProviderContribution]
-    PC1 --> C[MultiProviderCompositionService]
-    PC2 --> C
-    C --> P[Precedence policy]
-    P --> R[Composed result]
-    C --> F[Explicit conflicts]
-    R --> S[CompositionSnapshotState]
-    F --> S
-    S --> MEM[Memory]
-    S --> SQL[SQLite]
-```
-
-Propriétés obligatoires :
-
-```text
-provider ownership explicit
-same logical entity may have multiple provider observations
-precedence explicit
-provenance preserved
-non-selected candidates preserved
-conflicts queryable
-optional provider absence non-fatal
-required provider absence explicit failure
-```
-
-```text
-precedence != provenance erasure
-conflict != silent last-write-wins
-ambiguous continuity must be surfaced
-```
-
-## 9. Intégrations cross-engine
-
-```text
-MORPHEUS = specification facts + intent + lifecycle rules
-           + controlled state invariants + provider composition facts
-MINOS    = code intelligence
-NEXUS    = context selection / ranking / fusion / compression
-JARVIS   = sequencing / orchestration / action choice
-```
-
-MINOS et NEXUS sont optionnels et consommés via adapters. JARVIS n’est jamais embarqué et reste propriétaire du choix/séquencement d’actions.
-
-## 10. Surfaces
-
-MORPHEUS expose trois surfaces principales :
-
-```text
-CLI
-MCP STDIO
-HTTP /api/v1
-```
-
-La roadmap M21 introduit explicitement un objectif de **surface convergence** : les mêmes capacités métier doivent rester cohérentes entre transports sans imposer la même forme technique à chaque transport.
-
-```text
-surface parity != same transport shape
-read surface != write capability
-```
-
-Dans la CLI, chaque sous-commande partage le même socle d'arguments, dans `com.morpheus.cli.command` : `GlobalArgs`
-lit les options globales et le jeton de commande, `CommandOptions` analyse les options d'une sous-commande à partir de
-ce qu'elle déclare (options à une valeur, options répétées, drapeaux) et refuse de la même façon toute saisie mal
-formée, et `CliErrorLine` écrit la ligne d'erreur `MORPHEUS error [<code>]: <message>` et le texte d'un échec. Une
-sous-commande n'en garde pas de copie privée : `CliArgumentBaseArchitectureTest` et
-`CliOptionParsingRefusesUnknownOptionsTest` la refusent, et `CliOptionRefusalTableTest` exécute chaque saisie mal formée
-sur chaque sous-commande.
-
-## 11. Persistance
-
-Backends :
-
-```text
-Memory
-SQLite
-```
-
-La persistance reste derrière les ports applicatifs. Les observations live externes ne mutent jamais implicitement les snapshots publiés.
-
-## 12. Distribution MORPHEUS 1.0
-
-M20 ajoute une séparation produit/état persistante.
-
-Windows programme :
-
-```text
-%LOCALAPPDATA%\Programs\MORPHEUS
-```
-
-Windows état :
-
-```text
-%LOCALAPPDATA%\MORPHEUS\data
-%LOCALAPPDATA%\MORPHEUS\config
-%LOCALAPPDATA%\MORPHEUS\logs
-%LOCALAPPDATA%\MORPHEUS\backups
-```
-
-Linux utilise XDG data/config/state.
-
-Artefacts :
-
-```text
-MORPHEUS-1.0.0-windows-x64-setup.exe
-morpheus-1.0.0-windows-x64.zip
-morpheus-1.0.0-linux-x64.tar.gz
-+ SHA-256 companions + release manifests
-```
-
-Le runtime Java est embarqué. Aucun JDK utilisateur n’est requis.
-
-```text
-program != persistent state
-upgrade != reset knowledge store
-uninstall != delete knowledge store
-```
-
-## 13. Baseline de preuve
-
-```text
-Code qualifié   9199ed43c4bd8596a97db055eeff17ae31399eb8
-Merge M20       75d0b82ab0c960692db2fee1ced146fa6547fd4a
-Tests           454/454 PASS Windows + Linux
-Architecture    182/182 PASS Windows + Linux
-Reactor         14/14 SUCCESS
-Packaging       PASS Windows + Linux
-```
-
-Preuve autoritative : [`../project/validation/VALIDATION_M20.md`](../project/validation/VALIDATION_M20.md).
-
-## 14. Direction post-M20
-
-La trajectoire active est [`../project/roadmap/POST_M20_EVOLUTION.md`](../project/roadmap/POST_M20_EVOLUTION.md).
-
-Le prochain jalon est **M21 — Production Integrity & Surface Convergence**. Les évolutions ultérieures doivent préserver toutes les frontières ci-dessus.
+| Sujet | Page |
+|---|---|
+| contexte, vue des blocs, vue d'exécution, déploiement | [dossier arc42](../architecture/README.md) |
+| identité, snapshots, erreurs, concurrence | [concepts transverses](../architecture/arc42/08-concepts-transverses.md) |
+| entités du modèle et leurs états | [modèle de domaine](reference/domain/MODEL.md) · [cycle de vie d'un changement](reference/domain/CHANGE_LIFECYCLE.md) |
+| surfaces | [API](API.md) · [MCP](MCP.md) · [référence CLI](../user/CLI.md) |
+| MINOS, NEXUS, JARVIS et la composition de providers | [intégrations](INTEGRATIONS.md) |
+| écrire un provider | [Provider SDK](PROVIDER_SDK.md) |
+| construire et tester | [build et tests](BUILD_AND_TEST.md) |

@@ -168,8 +168,13 @@ morpheus views update \
   --id <savedViewId> \
   --expected-revision <revision> \
   --name "Requirements courants — triés" \
-  --sort title:asc
+  --entity requirement \
+  --filter 'status eq CURRENT' \
+  --sort title:asc \
+  --fields id,title,status
 ```
+
+`--entity` est obligatoire. La mise à jour remplace toute la définition de la vue, sauf son scope (projet ou portfolio) : un filtre, un tri, des champs ou une page qui ne sont pas répétés reviennent à leur valeur par défaut.
 
 Une `expectedRevision` obsolète échoue ; MORPHEUS ne remplace jamais silencieusement une version plus récente.
 

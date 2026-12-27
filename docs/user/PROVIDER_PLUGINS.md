@@ -35,9 +35,9 @@ la découverte et le probe passent par la CLI et, côté serveur remote, par l'A
 
 ## HTTP
 
-L'API HTTP locale ordinaire n'expose pas l'exécution d'un provider plugin. La découverte de métadonnées reste disponible en `GET /api/v1/provider-plugins/discover`.
+L'API HTTP locale n'exécute jamais un provider plugin : elle répond `404` à une demande de probe. La découverte de métadonnées reste disponible en `GET /api/v1/provider-plugins/discover`.
 
-Le probe HTTP est **remote-only** : `POST /api/v1/provider-plugins/probe`, authentification Bearer, rôle `ADMIN`, répertoire de plugins configuré côté serveur, workspace limité par `AllowedWorkspaceRoots` et SHA-256 obligatoire. Le proxy distant conserve la méthode `POST` jusqu'à l'API loopback interne.
+Le probe HTTP n'existe que sur le serveur distant : `POST /api/v1/provider-plugins/probe`, authentification Bearer, rôle `ADMIN`, répertoire de plugins configuré côté serveur, workspace limité par `AllowedWorkspaceRoots` et SHA-256 obligatoire. Le proxy distant conserve la méthode `POST` jusqu'à l'API loopback interne.
 
 ## Règle opérationnelle
 

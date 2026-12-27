@@ -39,17 +39,16 @@ sequenceDiagram
 
 La séquence est écrite une fois, dans l'application : une surface choisit le déclencheur et met en forme le reçu. Un scan
 incomplet ou une lecture refusée clôt la tentative en échec sur toute surface ; sans source changée et sans demande
-forcée, rien n'est publié et le reçu décrit le snapshot actif
+forcée, rien n'est publié et le reçu décrit le snapshot actif. La CLI force par `--force`, MCP ne peut pas forcer, et HTTP
+force toujours, donc publie toujours
 ([`project-synchronization`](../../developer/specifications/project-synchronization.md)).
 
-Invariants :
+Garanties :
 
-```text
-provider input != published fact until validation
-candidate failure != partial ACTIVE exposure
-PROPOSED never leaks into CURRENT
-activation == atomic
-```
+- Une source lue ne devient un fait publié qu'après validation.
+- Un candidat qui échoue n'est jamais visible, même en partie : le snapshot actif reste en place.
+- Une donnée PROPOSED n'apparaît jamais dans une lecture CURRENT.
+- L'activation d'un snapshot est atomique.
 
 ---
 
@@ -77,17 +76,17 @@ sequenceDiagram
   S-->>C: réponse structurée
 ```
 
-```text
-adapter failure != fact loss
-external enrichment != published local fact
-optional integration != startup dependency
-```
+Garanties :
+
+- La panne d'une intégration ne fait perdre aucun fait local.
+- Un enrichissement externe n'est jamais enregistré comme un fait publié.
+- MORPHEUS démarre sans MINOS ni NEXUS.
 
 ---
 
 ## 6.3 Démarrage MCP natif
 
-Le mode MCP public de la baseline M28 est lancé en STDIO, par exemple via :
+Le serveur MCP est lancé en STDIO :
 
 ```text
 morpheus mcp --stdio
@@ -148,6 +147,12 @@ prend pas de chemin ([`mcp-project-bootstrap`](../../developer/specifications/mc
 changement relit le workspace sans rien écrire
 ([`mcp-quality-and-analysis`](../../developer/specifications/mcp-quality-and-analysis.md)).
 
+Au lancement, `--tools` choisit le profil d'outils servi. `all`, la valeur par défaut, sert tous les outils. `core` sert
+ceux qui lisent et synchronisent un projet, sans l'administration des portfolios, des vues enregistrées et des policy
+packs. Un outil hors du profil servi n'est pas appelable. Un profil réduit ce qui est proposé au modèle ; ce n'est pas un
+contrôle d'accès, et un outil qui écrit vérifie sa propre autorisation dans tous les profils
+([`mcp-tool-profile`](../../developer/specifications/mcp-tool-profile.md)).
+
 La version **2.2.1** mentionnée dans le build est la version du **SDK Java MCP**,
 pas un numéro de version du protocole à afficher comme contrat produit.
 
@@ -175,13 +180,11 @@ sequenceDiagram
   S-->>U: résultat
 ```
 
-Invariants :
+Garanties :
 
-```text
-dry-run != mutation
-policy recommendation != domain fact
-warning != blocker unless policy says so
-```
+- Une évaluation ou un dry-run ne modifie rien.
+- Une recommandation de policy n'est pas un fait du domaine.
+- Un avertissement ne bloque que si la policy le dit.
 
 ---
 
@@ -208,12 +211,11 @@ sequenceDiagram
   S-->>U: résultat
 ```
 
-```text
-ALLOWED != applied
-stale revision != overwrite
-idempotent retry != duplicate mutation
-transition evaluation != lifecycle mutation
-```
+Garanties :
+
+- Évaluer une transition ne l'applique pas, même quand la réponse est `ALLOWED`.
+- Une révision périmée est refusée ; elle n'écrase jamais l'état courant.
+- Rejouer la même demande n'applique pas la mutation deux fois.
 
 ---
 

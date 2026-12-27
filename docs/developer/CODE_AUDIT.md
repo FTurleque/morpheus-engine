@@ -51,7 +51,7 @@ Pourquoi ces choix :
 - **SpotBugs.** Le POM du plugin déclare son propre moteur ; `spotbugs.version` épingle quand même le moteur en
   dépendance du plugin, pour qu'une montée du plugin ne change pas les détecteurs sans décision. Les deux propriétés
   peuvent donc diverger, et les détecteurs exécutés sont alors ceux de `spotbugs.version`, pas ceux que le plugin
-  annonce. Le plugin exige Maven 3.8.9 ou plus (champ `prerequisites` de son POM ; le wrapper est en 3.10.0) et
+  annonce. Le plugin exige Maven 3.8.9 ou plus (champ `prerequisites` de son POM ; celui du wrapper est plus récent) et
   s'exécute sur le JDK 21 imposé par Enforcer. Depuis 4.10.4.1, `outputEncoding` et `outputDirectory` ne se
   configurent plus dans le plugin : aucun des deux n'est utilisé ici.
 - **PIT.** Les notes de version officielles de la série 1.30 précisent que le saut depuis la série 1.25.x vient d'une

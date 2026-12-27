@@ -9,7 +9,7 @@
 
 ## 1.1 Résumé du système
 
-**MORPHEUS ENGINE 1.2.0** est un moteur local-first d'intelligence des
+**MORPHEUS ENGINE** est un moteur local-first d'intelligence des
 spécifications logicielles. Il ingère des workspaces au moyen de providers
 explicites — notamment **OpenSpec** et **Structured Markdown** — puis produit
 une représentation normalisée, versionnée, traçable et interrogeable de

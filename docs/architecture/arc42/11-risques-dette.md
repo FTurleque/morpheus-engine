@@ -16,11 +16,14 @@
 | RT-03 | `jdk.httpserver` peut devenir limitant sous charge serveur importante | 2 | 2 | **4** | Mode remote optionnel et borné ; harnais de charge reproductible (`MorpheusRemoteLoadProfileTest`) et critères objectifs de remplacement documentés — mesurer avant toute substitution et formaliser un ADR si nécessaire |
 | RT-04 | Évolution du MCP SDK 2.2.1 ou de ses contrats clients | 2 | 2 | **4** | Version épinglée, tests de contrat, MCP STDIO borné, diagnostics redacted et configuration conservatrice |
 | RT-05 | Plugin provider externe malformé, trop volumineux ou non fiable | 2 | 2 | **4** | Discovery metadata-only sans symlink avec revalidation d'identité avant/après lecture, activation explicite, SHA-256 obligatoire en remote, staging vérifié, budgets d'ingestion et environnement enfant minimisé |
-| RT-06 | Diagnostic runtime limité par les choix de logging silencieux compatibles MCP | 2 | 2 | **4** | Health/metrics, erreurs structurées, redaction des diagnostics peer et preuves de validation ; toute évolution doit préserver stdout MCP |
+| RT-06 | Diagnostic runtime limité : par défaut, aucun fichier de journal n'est écrit | 2 | 2 | **4** | Health/metrics, erreurs structurées, diagnostics des pairs expurgés ; journal opérationnel borné, écrit dans un fichier quand `MORPHEUS_OPERATIONAL_LOGS=file` ([ADR-0146](../adr/BE-0146-journal-operationnel-slf4j-et-fichier-borne.md)) ; toute évolution doit préserver stdout MCP |
 | RT-07 | Baseline remote limitée à Bearer auth / RBAC, sans IAM entreprise | 1 | 2 | **2** | Périmètre explicitement documenté ; mutations inter-processus sérialisées, live reload, audit secret-free roulant borné ; mot de passe TLS résolu tardivement en `char[]` et jamais retenu dans les options de lancement ; SSO/LDAP seulement après besoin et ADR dédiés |
 | RT-08 | macOS non qualifié dans la baseline de distribution | 2 | 1 | **2** | Windows + Linux sont les plateformes qualifiées ; lane advisory `macos-smoke` de `nightly.yml` sur cadence quotidienne bornée (observation, pas qualification) ; ajouter macOS uniquement si support produit décidé |
 | RT-09 | Drift entre documents historiques et HEAD actuel | 2 | 2 | **4** | Sources de vérité hiérarchisées ; réconciliation documentaire et contrats d'architecture sur les invariants CI |
 | RT-12 | Peer MCP externe MINOS/NEXUS compromis | 2 | 2 | **4** | JAR optionnel/pinnable, environnement hérité réduit à une allowlist, descendants observés et terminés, frames/queues bornées, stderr et exceptions peer redacted ; la frontière n'est pas une sandbox OS |
+| RT-13 | Le gate CVE dépend du NVD : ses deux sources de rafraîchissement sont publiées par le même service | 1 | 2 | **2** | Deux chemins indépendants (API avec clé, flux JSON sans clé) ; refus d'une base trop ancienne ; alertes avant la limite |
+| RT-14 | Distribution Windows non signée : l'éditeur est inconnu pour Windows, et rien de natif ne distingue l'installeur officiel d'un substitut | 3 | 2 | **6** | Risque **accepté** : somme SHA-256 et attestation de provenance publiées avec chaque binaire ; la chaîne de signature est exercée chaque nuit avec une identité d'essai |
+| RT-15 | Expiration ou révocation du certificat de signature entre deux releases, une fois la signature en service | 2 | 2 | **4** | Échec nommé avant toute publication ; signatures horodatées ; échéance suivie par le mainteneur |
 
 Le risque de gouvernance d'une branche non protégée est clos : le ruleset **Protect main** protège `main`, seule branche longue, impose les PR, les checks exact-head requis, la résolution des conversations et interdit suppression/non-fast-forward sans bypass.
 
@@ -30,40 +33,24 @@ Le risque de gouvernance d'une branche non protégée est clos : le ruleset **Pr
 
 | ID | Dette | Domaine | Priorité | Traitement |
 |----|-------|---------|----------|------------|
-| DT-10 | Couverture historique globale encore modeste malgré un changed-code gate strict | Qualité | **Moyenne** | Ratchets M21 actifs à `3801 / 1872 / 1141`, couverture `92,9% / 81,4%` agrégée et `91,4% / 78,3%` par module ; chaque échelle a son propre plafond qualifié et ne se relève qu'après nouvelle preuve exact-head reproductible sur les deux plateformes |
-| DT-11 | Nouveau workflow de release attestée pas encore qualifié par une vraie release publiée | Release | **Moyenne** | Valider l'enchaînement tag -> Linux/Windows -> attestations -> assets -> GitHub Release lors de la prochaine vraie release `v1.2.1+` ; suivi #185. Atténuation depuis le 11/10/2026 : la moitié « build » est répétée sur les deux plateformes par la lane `Release rehearsal` de `nightly.yml`, chaque nuit dès que `main` porte cette lane et à la demande avant cela ; attestation, publication et relecture publique restent non exercées |
+| DT-10 | Couverture historique globale encore modeste malgré un changed-code gate strict | Qualité | **Moyenne** | Relever les ratchets M21 (valeurs en §11.3) dans le plafond qualifié de chaque échelle, après preuve sur les deux plateformes |
+| DT-19 | Interdits textuels de type sans intention écrite dans les tests d'architecture | Gouvernance des tests | Basse | Plafond qui ne fait que baisser, à zéro : un nouvel interdit sans message fait échouer le build |
 
-`DT-04` (SQLite unique backend), `DT-05` (macOS) et `DT-12` (identités historiques à trois champs) sont
-**requalifiées le 16/09/2026** : ce sont des positions tenues, pas des dettes. Elles partent respectivement vers
-[ADR-0182, point 5](../adr/DATA-0182-isoler-la-persistance-derriere-des-ports-avec-sqlite-pour-backend.md), [§10.4 ci-contre](10-exigences-qualite.md) et
-[ADR-0094](../adr/SEC-0094-optional-team-remote-server-mode.md), chacune avec l'événement qui la rouvrira.
-`DT-07` et `DT-08` **sortent du registre technique** le même jour : ce sont des réglages de comptes externes,
-suivis dans #154, qu'aucun commit ne ferme et qu'aucun test ne surveille — suivis ailleurs, pas réglés. Détail
-et conditions de réouverture : [`../risks/register.md`](../risks/register.md).
-
-| DT-17 | Les quatre routeurs d'extension écrivent chacun leur propre enveloppe de réponse | API HTTP | **Faible à moyenne** | Nommée le 16/09/2026 après vérification sur le code : trois des quatre méthodes d'envoi sont identiques octet pour octet à `MorpheusHttpResponseWriter.send`, et les quatre redéclarent en `private` des records d'enveloppe identiques aux records `public` de `MorpheusHttpServer`. Parité de réponse à épingler avant migration, comme DT-16 l'a fait pour la requête. Détail : [`../risks/register.md`](../risks/register.md) |
-
-`DT-18` est **soldée le 28/10/2026 et retirée du tableau actif** : le cœur applicatif ne porte aucun transport réseau. La découverte de mise à jour lit son manifeste par le port `product.UpdateManifestSource`, que `UpdateManifestFetcher` (`morpheus-cli`, paquet `command`) implémente pour `file:` et `https:` ; `MorpheusProductCli` le câble explicitement. Le refus de `http:` et des autres schémas avant toute I/O, la borne de taille, le délai et l'analyse du manifeste restent dans `UpdateDiscoveryService`. `ApplicationTechnologyBoundaryArchitectureTest` refuse le réseau sortant et les fils d'exécution dans tout `com.morpheus.application..` ([ADR-0150](../adr/ARCH-0150-ce-que-le-coeur-applicatif-peut-toucher.md)). **Condition de réouverture** : une classe de l'application qui atteint de nouveau le réseau, ce que ce test refuse.
-
-`DT-03` est **éliminée le 16/09/2026** : [`10-exigences-qualite.md`](10-exigences-qualite.md) §10.3 nomme désormais les cinq gates de performance M19, leur contrat de fixture et docs/developer/QUALITY_BUDGETS.md, sans reproduire aucun seuil — les budgets restent portés par les constantes des gates.
-
-`DT-01` est **éliminée le 16/09/2026** : les quatre documents vivants dont le statut avait résolu sans être mis à jour sont corrigés (`RELEASE_NOTES_1.1.0.md` et `UPGRADE_1_1.md`, qui présentaient encore comme non publiée une release taguée et vérifiée ; `PROVIDER_PLUGINS.md` et `PROVIDER_SDK.md`, encore en « M22 candidate »), et les huit documents de cadrage C0 du 22/07/2026 reçoivent une notice historique **sans que leur ligne `Statut` soit réécrite**. Les preuves datées de `docs/project/validation/`, `docs/project/research/` et `docs/project/roadmap/*_EXECUTION.md` sont intactes. Détail et condition de réouverture : [`../risks/register.md`](../risks/register.md).
-
-L'ancien `DT-02` relatif à l'absence d'ADR-0096 dans l'index ADR est résolu : `docs/architecture/adr/README.md` référence désormais ADR-0096 et sa qualification M28.
+Les dettes closes (`DT-01`, `DT-03`, `DT-11`, `DT-14` à `DT-18`), les positions assumées (`DT-04`, `DT-05`, `DT-12`,
+`DT-13`) et ce qui les rouvrirait sont dans le [registre détaillé](../risks/register.md).
 
 ---
 
 ## 11.3 Points explicitement **non** considérés comme des incohérences
 
-### Gate CI M21
+### Un gate différent par plateforme
 
-Le workflow public exact-head exécute actuellement le **gate M21 avec la
-version produit 1.2.5** sur Ubuntu et Windows. Ce choix est intentionnel : M21
-sert de gate d'intégrité/surface-convergence durable. Les gates M22 à M28
-restent des preuves de milestones spécialisés et ne doivent pas remplacer
-mécaniquement M21 dans `ci.yml`.
+Le job `exact-head` de `ci.yml` exécute le gate **M21** sur Ubuntu et le gate **M28** sur Windows. M21 est le gate durable
+d'intégrité et de convergence des surfaces ; M28 y ajoute la construction et l'installation réelles des installeurs
+Windows. Une pull request qui ne change que de la documentation n'exécute sur Windows que `mvnw clean verify`. Ces noms
+sont ceux des gates, pas ceux du dernier jalon livré.
 
-La baseline active du gate est :
+Les seuils actifs sont :
 
 ```text
 Surefire written        >= 3801
@@ -78,14 +65,6 @@ changed-branch          >= 70%
 ```
 
 Le workflow de sécurité rafraîchit sa base OWASP de confiance **quotidiennement** et refuse sur PR un cache âgé de plus de 72 h. Le workflow de release produit une attestation GitHub de provenance sur les tags `vX.Y.Z` atteignables depuis `main` et refuse d'écraser une release existante.
-
-Par conséquent :
-
-```text
-ci.yml -> validate-m21 1.2.5   == état attendu
-M28 livré                         != obligation d'appeler validate-m28 en CI
-D2 qualification locale           != nouveau numéro de gate produit
-```
 
 ### `docs/architecture/overview.md`
 

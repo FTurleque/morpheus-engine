@@ -48,10 +48,10 @@ provider.plugins.discover
 provider.plugins.probe
   CLI   provider-plugins probe
   MCP   EXPLICITLY_NOT_EXPOSED
-  HTTP local  POST /api/v1/provider-plugins/probe
+  HTTP distant  POST /api/v1/provider-plugins/probe   (le serveur local répond 404)
 ```
 
-La découverte MCP est volontairement absente : un client agentique ne doit pas pouvoir fournir un chemin arbitraire du filesystem local. Le code MCP conserve uniquement une implémentation désactivée par défaut, utilisable si une future configuration serveur fournit explicitement une racine de plugins ; cette forme utilise obligatoirement la projection `remoteDiscovery` sans chemin absolu.
+La découverte MCP est volontairement absente : un client agentique ne doit pas pouvoir fournir un chemin arbitraire du filesystem local. Le module `morpheus-mcp` ne déclare aucun outil de plugin, ni pour la découverte ni pour le probe.
 
 Elles n’ont pas la même portée d’exécution :
 
@@ -106,7 +106,7 @@ server.identity.role
 server.identity.revoke
 ```
 
-Aucune de ces mutations n’est exposée par MCP ou HTTP. Le serveur recharge le fichier d’identités à chaque authentification : rotation, changement de rôle et révocation sont effectifs dès la requête suivante.
+Aucune de ces mutations n’est exposée par MCP ou HTTP. Le serveur vérifie à chaque requête si le fichier d’identités a changé et le recharge dans ce cas : rotation, changement de rôle et révocation sont effectifs dès la requête suivante.
 
 Les opérations serveur suivantes gardent leurs asymétries explicites :
 

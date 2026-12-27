@@ -16,7 +16,7 @@ Le passage de 1.2.4 à 1.2.5 utilise l'installeur 1.2.5 : c'est déjà lui qui n
 
 ## Limite connue
 
-Le **serveur distant** (`morpheus server`) peut cesser de répondre quelques secondes quand le disque qui porte son journal
+Le **serveur distant** (`morpheus api --remote`) peut cesser de répondre quelques secondes quand le disque qui porte son journal
 d'accès est lent. Le défaut existe aussi en 1.2.4. La CLI, le serveur local et le serveur MCP ne sont pas concernés. La
 version suivante le corrige.
 

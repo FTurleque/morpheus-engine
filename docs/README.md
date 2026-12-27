@@ -21,6 +21,7 @@ La documentation est rangée en trois espaces, un par lecteur, plus le dossier d
 | installer / mettre à jour / désinstaller | [Installation](user/INSTALLATION.md) |
 | comprendre les concepts et garanties | [Guide utilisateur](user/README.md) |
 | exécuter un premier scénario | [Démarrage rapide](user/QUICKSTART.md) |
+| comprendre un terme | [Glossaire](user/GLOSSAIRE.md) |
 | trouver une commande | [Référence CLI](user/CLI.md) |
 | connecter Copilot / Claude / Codex | [Clients MCP](user/MCP_CLIENTS.md) |
 | utiliser les plugins provider | [Plugins provider](user/PROVIDER_PLUGINS.md) |
@@ -31,7 +32,7 @@ La documentation est rangée en trois espaces, un par lecteur, plus le dossier d
 | produire du reasoning assisté | [Assisted Reasoning](user/ASSISTED_REASONING.md) |
 | configurer MINOS/NEXUS | [Intégrations](user/INTEGRATIONS.md) |
 | vérifier la version et les mises à jour | [Intégrité produit](user/PRODUCT_INTEGRITY.md) |
-| migrer depuis une version antérieure | [Upgrade 1.1](user/UPGRADE_1_1.md) · [Upgrade 1.2](user/UPGRADE_1_2.md) |
+| migrer depuis une version antérieure | [Upgrade 1.2.5](user/UPGRADE_1_2_5.md) · [1.2.4](user/UPGRADE_1_2_4.md) · [1.2.1](user/UPGRADE_1_2_1.md) · [1.2](user/UPGRADE_1_2.md) · [1.1](user/UPGRADE_1_1.md) |
 | lire ce qui change dans une version | [Notes de version](user/release-notes/) |
 
 Les distributions Windows/Linux embarquent leur runtime Java.
@@ -43,7 +44,7 @@ Les distributions Windows/Linux embarquent leur runtime Java.
 | **reprendre le dépôt après une longue interruption** | [**Reprise à froid**](developer/COLD_START_RECOVERY.md) |
 | comprendre les modules et les gates | [Guide développeur](developer/README.md) |
 | compiler / tester / qualifier | [Build, tests et validation](developer/BUILD_AND_TEST.md) |
-| comprendre les couches | [Architecture](developer/ARCHITECTURE.md) |
+| se repérer dans le code : couches, modules, points d'entrée | [Architecture du code](developer/ARCHITECTURE.md) |
 | lire un contrat machine | [Références](developer/reference/README.md) · [OpenAPI](developer/reference/openapi/) |
 | analyse statique et tests de mutation | [Audit de code](developer/CODE_AUDIT.md) · [SpotBugs](developer/SPOTBUGS.md) |
 | écrire un provider | [Provider SDK](developer/PROVIDER_SDK.md) |
@@ -59,7 +60,7 @@ Les seuils de qualité actifs (tests, couverture, gates) sont énoncés dans le 
 | Besoin | Document |
 |---|---|
 | retrouver ou écrire une décision | [Registre des ADR](architecture/adr/README.md) · [gabarit](architecture/adr/gabarit/template.md) |
-| vue d'ensemble du système | [Vue d'ensemble](architecture/overview.md) |
+| vue d'ensemble du système | [Vue des blocs](architecture/arc42/05-vue-blocs.md) |
 | dossier arc42 complet | [Index arc42](architecture/README.md) |
 | scénarios qualité, risques et dette | [Scénarios qualité](architecture/quality/scenarios.md) · [Registre des risques](architecture/risks/register.md) |
 

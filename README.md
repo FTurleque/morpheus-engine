@@ -64,14 +64,15 @@ Tout tourne **sur votre machine**. Aucun service en ligne, aucun LLM, aucun Dock
 
 ## Installation
 
-Les distributions embarquent leur runtime Java : aucun JDK n’est à installer.
+Télécharger la dernière version : [github.com/FTurleque/morpheus-engine/releases/latest](https://github.com/FTurleque/morpheus-engine/releases/latest). Les distributions embarquent leur runtime Java : aucun JDK n’est à installer.
 
-Windows :
+Windows : lancer `MORPHEUS-1.2.5-windows-x64-setup.exe`, puis vérifier l’installation :
 
 ```powershell
-MORPHEUS-1.2.5-windows-x64-setup.exe
-morpheus --version
+& "$env:LOCALAPPDATA\Programs\MORPHEUS\morpheus.exe" --version
 ```
+
+L’option « Ajouter MORPHEUS au PATH utilisateur » du setup est décochée par défaut. Une fois cochée, la commande courte `morpheus` est reconnue dans les terminaux ouverts après l’installation.
 
 Linux :
 
@@ -143,7 +144,7 @@ La liste complète de ces garanties est dans le [guide utilisateur](docs/user/RE
 
 Point d’entrée : [`docs/README.md`](docs/README.md).
 
-- **utiliser MORPHEUS** — [`docs/user/`](docs/user/README.md) : [installation](docs/user/INSTALLATION.md), [démarrage rapide](docs/user/QUICKSTART.md), [référence CLI](docs/user/CLI.md), [notes de version](docs/user/release-notes/) ;
+- **utiliser MORPHEUS** — [`docs/user/`](docs/user/README.md) : [installation](docs/user/INSTALLATION.md), [démarrage rapide](docs/user/QUICKSTART.md), [glossaire](docs/user/GLOSSAIRE.md), [référence CLI](docs/user/CLI.md), [notes de version](docs/user/release-notes/) ;
 - **le développer ou l’étendre** — [`docs/developer/`](docs/developer/README.md) : [build et tests](docs/developer/BUILD_AND_TEST.md), [Provider SDK](docs/developer/PROVIDER_SDK.md), [contrats machine](docs/developer/reference/README.md) ;
 - **comprendre son architecture** — [`docs/architecture/`](docs/architecture/README.md) et le [registre des décisions](docs/architecture/adr/README.md) ;
 - **suivre le projet** — [`docs/project/`](docs/project/README.md).

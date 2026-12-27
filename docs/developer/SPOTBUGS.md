@@ -52,7 +52,7 @@ Relu le 10/11/2026 à la version que `spotbugs.maven.plugin.version` épingle :
 | le POM du plugin déclare le moteur `4.10.5` ; `spotbugs.version` épingle `4.10.4` : l'analyse tourne avec le moteur épinglé | POM du plugin, `pom.xml` |
 | depuis 4.10.4.1, `outputEncoding` et `outputDirectory` ne se configurent plus dans le plugin (propriétés `project.reporting.*`), `fork` est supprimé | notes de version GitHub (relevé du 09/10/2026) |
 
-Compatibilité avec le dépôt : le wrapper est en Maven 3.10.0 (≥ 3.8.9) ; le code cible Java 21
+Compatibilité avec le dépôt : le wrapper fournit un Maven 3.10 (≥ 3.8.9), version exacte dans `.mvn/wrapper/maven-wrapper.properties` ; le code cible Java 21
 (`maven.compiler.release`) et Enforcer impose le JDK `[21,22)`. Le profil n'utilise **aucun** des trois paramètres
 supprimés. Le moteur est épinglé en dépendance du plugin pour qu'une montée du plugin ne change pas les détecteurs sans
 décision explicite.

@@ -79,28 +79,50 @@ un pair dont chaque requête tient dans son délai se termine par l'erreur de l'
 Un test calcule l'opération de chacune (`MAX_TIMEOUT_SECONDS`, `REQUESTS_PER_OPERATION`) et exige qu'elle tienne dans
 l'enveloppe ; un pair ou une requête de plus repose donc la question.
 
+### Où chaque règle est écrite
+
+- **Côté serveur**, `BoundedStdioServerTransportProvider` remplace la réponse. Le code `MCP_RESPONSE_TOO_LARGE` est sa
+  constante `RESPONSE_TOO_LARGE` ; le texte d'orientation, `OVERSIZED_RESPONSE_GUIDANCE`, est fourni par la fabrique
+  unique de `MorpheusMcpServer`.
+- **Côté client**, `BoundedStdioClientTransport` refuse la trame et garde la session ouverte.
+- **Codes de sortie** : `terminatedInFailure()` dit si le transport s'est arrêté en échec. `EXIT_END_OF_INPUT` vaut
+  `CliExitCode.SUCCESS`, `EXIT_TRANSPORT_FAILURE` vaut `IO_ERROR`.
+- **Borne d'un handler** : `DEFAULT_HANDLER_DEADLINE` = `LONGEST_OPERATION + CLOSE_ALLOWANCE + HANDLER_LOCAL_WORK_MARGIN`.
+- **Échéance d'une opération de pair** : délai d'une requête × nombre de requêtes + `START_UP_ALLOWANCE`.
+
 ## Decision
 
 **Statut : acceptée (2026-09-23).** Responsable : mainteneur du dépôt.
 
 Un dépassement ferme la session quand le pair est en faute, et reste contenu quand c'est MORPHEUS.
 
-1. **Entrante** hors borne : `MessageTooLargeException`, échec fermé des deux côtés.
-2. **Sortante** : borne non relevée. Serveur (`BoundedStdioServerTransportProvider`) : une réponse à `id` devient une
-   erreur au même `id`, `MCP_RESPONSE_TOO_LARGE` (`RESPONSE_TOO_LARGE`), taille et borne, sans fragment ; la session
-   survit, sauf substitut trop grand. Autre trame, ou client (`BoundedStdioClientTransport`) : `WARNING` (nature,
-   taille, borne) et `OutboundMessageRefusedException` à l'émetteur, session ouverte.
-3. L'orientation vient du catalogue, vide par défaut, bornée à `MAX_GUIDANCE_CHARS` (`OVERSIZED_RESPONSE_GUIDANCE`,
-   fabrique unique de `MorpheusMcpServer`). Le transport ne nomme aucun outil.
-4. `get_current_specification` : `offset`/`limit` (ADR-0151 §2), tri par identifiant, `description` gardée.
-5. Sortie (`terminatedInFailure()`) : `EXIT_END_OF_INPUT` (`CliExitCode.SUCCESS`) à l'EOF ; `EXIT_TRANSPORT_FAILURE`
-   (`IO_ERROR`) sur échec fermé, interruption ou borne de handler. Une substitution n'y change rien.
-6. Poignées : descendant mort libéré ; vivant et racine retenus.
-7. Handler : `DEFAULT_HANDLER_DEADLINE` = `LONGEST_OPERATION + CLOSE_ALLOWANCE + HANDLER_LOCAL_WORK_MARGIN`, réglable au
-   constructeur seul. Dépassée : annulation, échec fermé `HandlerDeadlineExceededException`.
-8. Pairs : au plus `MAX_SEQUENTIAL_REQUESTS` requêtes de `MAX_REQUEST_TIMEOUT` ; échéance = délai × requêtes +
-   `START_UP_ALLOWANCE`. Chaque passerelle déclare `REQUESTS_PER_OPERATION` (`tools/list` compris) et ferme à l'échéance
-   le client du SDK.
+### Taille d'une trame
+
+1. **Trame entrante hors borne** : `MessageTooLargeException` et échec fermé, des deux côtés.
+2. **Trame sortante hors borne** : la borne n'est pas relevée.
+   - Serveur : une réponse à `id` devient une erreur au même `id`, `MCP_RESPONSE_TOO_LARGE`, avec taille et borne, sans
+     fragment. La session survit, sauf substitut trop grand.
+   - Autre trame, ou client : `WARNING` (nature, taille, borne) et `OutboundMessageRefusedException` à l'émetteur,
+     session ouverte.
+3. **Orientation** : ce texte vient du catalogue, est vide par défaut et borné à `MAX_GUIDANCE_CHARS`. Le transport ne
+   nomme aucun outil.
+4. **`get_current_specification`** prend `offset` et `limit` (ADR-0151 §2), trie par identifiant et garde `description`.
+
+### Fin du serveur, processus d'un pair
+
+5. **Code de sortie** : `EXIT_END_OF_INPUT` à l'EOF ; `EXIT_TRANSPORT_FAILURE` sur échec fermé, interruption ou borne de
+   handler. Une substitution n'y change rien.
+6. **Poignées** : celle d'un descendant mort est libérée ; celles des vivants et de la racine sont retenues.
+
+### Durées
+
+7. **Handler** : `DEFAULT_HANDLER_DEADLINE` dépasse la plus longue opération de pair et se règle au constructeur seul.
+   Dépassée, elle annule le handler et échoue fermé (`HandlerDeadlineExceededException`).
+8. **Opération de pair** : au plus `MAX_SEQUENTIAL_REQUESTS` requêtes de `MAX_REQUEST_TIMEOUT`. Chaque passerelle déclare
+   `REQUESTS_PER_OPERATION` (`tools/list` compris) et ferme à l'échéance le client du SDK.
+
+### Manifeste
+
 9. Un outil servi a sa ligne de `contracts/public-surfaces.tsv` (ADR-0089, point 3), qui dit s'il lance un pair.
 
 Périmètre : `morpheus-mcp-transport`, `morpheus-mcp`, passerelles. Hors périmètre : l'échec d'un outil (ADR-0102).

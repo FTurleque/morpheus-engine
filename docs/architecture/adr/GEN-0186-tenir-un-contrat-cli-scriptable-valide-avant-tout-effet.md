@@ -10,9 +10,9 @@ files: ["docs/user/CLI.md", "morpheus-cli/src/main/java/com/morpheus/cli/command
 
 ## Context
 
-La CLI sert une personne et des scripts. Un pipeline ne lit souvent que le code de
-sortie, et `docs/user/CLI.md` prescrit de lever sur tout code non nul. Une option mal orthographiée, vide ou répétée qui
-passe donne un résultat calculé sur la mauvaise population avec le code `0`, ou un fichier de base créé avant le refus.
+La CLI sert une personne et des scripts. Un pipeline ne lit souvent que le code de sortie, et `docs/user/CLI.md`
+prescrit de lever sur tout code non nul. Une option mal orthographiée, vide ou répétée qui passe donne un résultat
+calculé sur la mauvaise population avec le code `0`, ou un fichier de base créé avant le refus.
 Ce qui n'est pas observé doit être dit (ADR-0124), par le processus aussi.
 
 ### Critères de décision
@@ -38,6 +38,8 @@ Ce qui n'est pas observé doit être dit (ADR-0124), par le processus aussi.
 
 ### Lecture des options
 
+- Une option est refusée quand elle n'est pas déclarée, n'a pas de valeur ou porte une valeur blanche, et quand une option
+  unique est répétée ; un mot hors option l'est aussi.
 - Un chemin est la suite de mots avant la première option (`portfolio list`). Une action ajoutée au seul `switch` d'une
   sous-commande est inatteignable.
 - Le pré-parseur global (`--json`, `--data-dir`, `--config-dir`, `--db`) lit le vecteur brut et transmet au parseur de
@@ -83,24 +85,36 @@ résultat, et un `truncationReason=…` par raison, reconnue au détail `ChangeA
 La CLI, adaptateur mince, refuse une invocation fautive avant tout effet et donne un code à chaque observation : un
 script se fie au code seul.
 
+### Invocation
+
 1. **Frontière** : `com.morpheus.cli.MorpheusMain` câble les services de `morpheus-application`, sans règle métier ni
    framework CLI.
 2. **Chemins** : `CliCommandPaths` les déclare seul ; `MorpheusMain.run` refuse tout autre d'emblée. Manifeste (colonne
-   `cli`) et aide lui sont comparés, et chaque ligne d'aide passe son parseur.
-3. **Options** : lues par `CommandOptions`. Code `2`, jeton nommé : mot hors option ; option non déclarée, sans valeur
-   ou à valeur blanche ; option unique répétée. `OptionValue.nonBlank` ou `OptionValue.path` teste seul le blanc.
+   `cli`) et aide lui sont comparés ; chaque ligne d'aide passe son parseur.
+3. **Options** : lues par `CommandOptions`. Code `2`, jeton nommé, pour un mot hors option ou une option inconnue, sans
+   valeur, blanche, ou unique et répétée. `OptionValue.nonBlank` ou `OptionValue.path` teste seul le blanc.
 4. **Avant tout effet** : ni store, ni port, ni STDIO ouvert avant d'accepter action, options et disposition ; seul un
    refus qui lit la valeur peut suivre.
-5. **Codes** (`CliExitCode`, valeurs stables) : `0 SUCCESS` ; `2 USAGE`, appel mal formé seul ; `3 NOT_FOUND`
-   (`EntityNotFoundException`) ; `4 STATE_ERROR`, état refusé (`EntityStateException`) ou résultat métier non
-   applicable ; `5 IO_ERROR` ; `10 INTERNAL_ERROR`. Ces deux exceptions s'interceptent avant `IllegalArgumentException`.
+
+### Codes de sortie
+
+5. **Codes** (`CliExitCode`, valeurs stables) :
+   - `0 SUCCESS` ; `2 USAGE` : appel mal formé seul ;
+   - `3 NOT_FOUND` : `EntityNotFoundException` ;
+   - `4 STATE_ERROR` : état refusé (`EntityStateException`) ou résultat métier non applicable ;
+   - `5 IO_ERROR` ; `10 INTERNAL_ERROR`.
+
+   Ces deux exceptions s'interceptent avant `IllegalArgumentException`.
 6. **Décisions** : politique `PASS` / `WARN` : `0` ; `BLOCK` / `UNKNOWN` : `4`. Analyse tronquée : `0`, troncature
    imprimée.
+
+### Sorties
+
 7. **Sorties** : texte stable, compact par défaut ; résultat sur `stdout`, erreurs sur `stderr`, jamais dans un JSON de
    succès. `--json` passe par `CanonicalJsonSerializer` ou une vue compacte. Le code déclare l'ordre de toute sortie,
    texte ou JSON.
-8. **Disposition** : `CliLayout` seul résout option > variable `MORPHEUS_*` > défaut (ADR-0185). `--data-dir` regroupe
-   par défaut base, configuration, logs et sauvegardes. Une invocation ouvre une base et ferme chaque ressource.
+8. **Disposition** : `CliLayout` seul résout option > variable `MORPHEUS_*` > défaut (ADR-0185). Une invocation ouvre une
+   base et ferme chaque ressource.
 
 Périmètre : `morpheus-cli`. Hors périmètre : classes de capacité (ADR-0149), stores (ADR-0162).
 
@@ -112,6 +126,7 @@ Périmètre : `morpheus-cli`. Hors périmètre : classes de capacité (ADR-0149)
 - Passer toute option à valeur d'un parseur à variables par `OptionOccurrence.once`.
 - Ajouter l'action et ses options à la table de l'adaptateur avant le `case` qui l'exécute.
 - Lever `EntityNotFoundException` ou `EntityStateException` pour un refus qui porte sur l'état.
+- Faire regrouper par `--data-dir`, par défaut, la base, la configuration, les logs et les sauvegardes.
 - Fixer l'ordre d'une sortie par une liste de champs, un tri ou un `EnumSet`.
 
 ### Don't

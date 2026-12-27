@@ -60,6 +60,13 @@ n'est pas fixée ici.
 - `ChangeLifecycleMutationAuditRecord` : `mutationId`, `idempotencyKey`, projet, changement, `fromState`,
   `targetState`, `fromRevision`, `toRevision`, `actor`, `providerId`, `reason`, `appliedAt`.
 
+### Écritures d'un autre ordre
+
+Un outil ou une route `WRITE` ne mute pas forcément une source ou un cycle de vie. `sync_project` publie un snapshot
+dans la base de MORPHEUS, sans confirmation ni révision attendue (ADR-0193). Les portefeuilles, les vues enregistrées
+et les packs de règles sont une configuration de MORPHEUS : ce qu'une de leurs écritures exige en propre est noté sur sa
+ligne de `contracts/public-surfaces.tsv`.
+
 ## Decision
 
 **Statut : acceptée (2026-12-22).** Responsable : mainteneur du dépôt.
@@ -68,9 +75,10 @@ n'est pas fixée ici.
 
 1. **Lecture** : elle ne modifie jamais la source et n'implique aucune capacité ni autorisation d'écrire. Aucun
    service de lecture ne dépend d'une écriture ; un provider read-only est valide.
-2. **Toute écriture** exige une intention explicite, des permissions et une capacité provider déclarée. Garde-fous :
-   précondition de version, détection de conflit, validation préalable, atomicité si possible, preview observable,
-   rollback si disponible, journal sans secret, resynchronisation, succès confirmé par l'état observé.
+2. **Écrire dans ce périmètre** exige une intention explicite, des permissions et une capacité provider déclarée.
+   Garde-fous : précondition de version, détection de conflit, validation préalable, atomicité si possible, preview
+   observable, rollback si disponible, journal sans secret, resynchronisation, succès confirmé
+   par l'état observé.
 3. **Activation** : toute écriture activée a son ADR ; dans une source de provider, seul le cycle de vie se mute.
 4. **Évaluer n'est pas appliquer** : `ALLOWED != applied` ; une `ChangeLifecycleMutationCommand`, dont MORPHEUS
    n'invente aucune valeur, est nécessaire.
@@ -86,7 +94,7 @@ n'est pas fixée ici.
 10. **Surfaces** : une évaluation reste read-only ; une écriture est déclarée `WRITE` dans
     `contracts/public-surfaces.tsv`.
 
-Périmètre : providers, mutations du cycle de vie. Hors périmètre : règles de transition (ADR-0119).
+Périmètre : providers, mutations du cycle de vie. Hors : transitions (ADR-0119), publier (ADR-0193).
 
 ## Do's and Don'ts
 

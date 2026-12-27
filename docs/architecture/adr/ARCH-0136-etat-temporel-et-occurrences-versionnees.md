@@ -82,11 +82,11 @@ courant.
    une par tentative, à séquence locale unique gardée même `FAILED`, de prédécesseur la version `ACTIVE`.
 5. **Vue courante** : `VersionedRequirementStore.listCurrentRequirementVersions` et `currentRequirement` filtrent sur
    `CURRENT` seul ; deux `CURRENT` d'une identité sont rejetés. `get_current_specification` n'incorpore aucun delta
-   actif ; `preview_specification_after(changeId)` se déclare simulation.
+   actif ; une vue qui applique un changement se déclare simulation.
 6. **Concurrence** : des changements actifs ne sont ni supposés compatibles ni fusionnés ; chacun garde identité, base,
    spécifications affectées, dépendances, conflits. Archives et éléments supersédés restent interrogeables.
 
-Périmètre : domaine, stores, publication. Hors périmètre : application des deltas (ADR-0176).
+Périmètre : domaine, stores, publication. Hors périmètre : application des deltas, non livrée (ADR-0176).
 
 ## Do's and Don'ts
 
@@ -119,8 +119,8 @@ Périmètre : domaine, stores, publication. Hors périmètre : application des d
 
 ### Risks
 
-- Changement archivé alors que l'état courant n'est pas synchronisé : la validation de cohérence à l'ingestion et les
-  diagnostics le signalent.
+- Un changement peut être archivé alors que l'état courant n'a pas reçu ses deltas : la lecture des archives rapporte
+  ce qui est lu ou rejeté, mais ne compare pas un changement archivé aux exigences courantes.
 - Prendre la politique de la publication complète pour une propriété du modèle ferait confondre snapshot et version
   métier.
 
@@ -145,8 +145,8 @@ perd les propositions concurrentes et l'historique.
 
 ### Écarts constatés
 
-- 2026-12-22 : aucune surface ni aucune classe de production ne porte `preview_specification_after` ; la règle vaut pour
-  la première vue de ce type.
+- 2026-12-22 : aucune surface ni aucune classe de production ne sert de vue qui applique un changement à l'état courant,
+  telle que `preview_specification_after(changeId)` ; la règle vaut pour la première vue de ce type.
 
 ## References
 
@@ -159,5 +159,6 @@ perd les propositions concurrentes et l'historique.
   [ADR-0143](DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) (snapshots),
   [ADR-0193](DATA-0193-publication-complete-par-un-seul-cas-d-usage.md) (publication),
   [ADR-0168](DATA-0168-identite-de-domaine-generee-dans-l-ordre.md) (identité),
-  [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) (deltas).
+  [ADR-0176](DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md) (historique publié ; aucune
+  application de delta).
 - Remplace : [ADR-0006](../../project/history/adr/0006-current-vs-proposed-state.md), [ADR-0031](../../project/history/adr/0031-explicit-temporal-projection-and-entity-version.md) · Remplacé par : —

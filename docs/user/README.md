@@ -41,7 +41,7 @@ morpheus sync --project <projectId>
 morpheus sync-status --project <projectId>
 ```
 
-Voir [QUICKSTART.md](QUICKSTART.md) et [CLI.md](CLI.md).
+Le dossier doit contenir des spécifications OpenSpec ou Structured Markdown ; [QUICKSTART.md](QUICKSTART.md) donne un projet d’exemple à copier. Référence des commandes : [CLI.md](CLI.md). Vocabulaire : [GLOSSAIRE.md](GLOSSAIRE.md).
 
 ## MCP et clients IA
 
@@ -90,25 +90,27 @@ config  $XDG_CONFIG_HOME/morpheus ou ~/.config/morpheus
 
 ## Garanties structurantes
 
-```text
-DomainIdentity != EntityVersionId != SourceLocator
-SpecificationVersion != KnowledgeSnapshot
-PROPOSED never leaks into CURRENT
-APPLY != PROMOTE != ACTIVATE
-UNKNOWN != FAILED
-READ_CHANGES != WRITE_CHANGE
-ALLOWED != applied
-saved view != materialized truth
-export != mutation
-local mode remains first-class
-remote mode is opt-in
-authentication != authorization
-facts != inference
-reasoning != mutation
-MCP client integration is opt-in
-foreign MCP entry is preserved
-Docker is not required for native MCP
-```
+**Ce que MORPHEUS affirme**
+
+- Un changement proposé n’apparaît jamais comme en vigueur tant qu’il n’a pas été appliqué.
+- Les exigences en vigueur ne changent que par une synchronisation : MORPHEUS n’applique jamais lui-même un changement proposé aux spécifications.
+- « Inconnu » n’est pas « échec » : une information absente est signalée comme absente.
+- L’identité d’une entité, sa version et son emplacement dans un fichier sont trois informations distinctes : modifier l’énoncé d’une exigence en crée une nouvelle version, pas une nouvelle exigence.
+- La version d’une spécification et le snapshot qui la publie sont deux objets distincts.
+
+**Ce que MORPHEUS écrit**
+
+- Le droit de lire les changements ne donne pas celui de les modifier.
+- Une transition jugée possible n’est pas appliquée pour autant : l’application est une commande séparée, avec confirmation.
+- Exporter, enregistrer une vue ou demander une analyse assistée ne modifie aucune spécification publiée.
+- Une vue enregistrée est une requête rejouée à chaque appel, pas une copie des données.
+- L’analyse assistée présente séparément les faits et ce qui en est déduit.
+
+**Où MORPHEUS s’exécute**
+
+- Le mode local se suffit à lui-même ; le serveur distant ne démarre que si on le demande.
+- Sur le serveur distant, s’authentifier ne donne pas tous les droits : chaque route exige un rôle.
+- La connexion à un client IA se fait sur demande, conserve une entrée `morpheus` que MORPHEUS n’a pas créée et ne demande pas Docker.
 
 MORPHEUS préfère `UNAVAILABLE` ou `UNKNOWN` à un fait inventé.
 
@@ -116,6 +118,7 @@ MORPHEUS préfère `UNAVAILABLE` ou `UNKNOWN` à un fait inventé.
 
 - [Installation](INSTALLATION.md)
 - [Démarrage rapide](QUICKSTART.md)
+- [Glossaire](GLOSSAIRE.md) — les termes de ces guides, une phrase chacun
 - [Référence CLI](CLI.md)
 - [Clients MCP](MCP_CLIENTS.md)
 - [Intégrations optionnelles](INTEGRATIONS.md)

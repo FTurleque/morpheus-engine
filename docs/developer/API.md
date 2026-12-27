@@ -9,7 +9,7 @@ base /api/v1
 server par défaut http://127.0.0.1:8765/api/v1
 ```
 
-La version d’URL reste `/api/v1` : les évolutions M12→M19 sont additives et versionnées dans le document OpenAPI.
+La version d’URL reste `/api/v1` : les évolutions sont additives et versionnées dans le document OpenAPI.
 
 ## 1. Démarrage
 
@@ -26,8 +26,12 @@ Vérification minimale :
 ```bash
 curl http://127.0.0.1:8765/api/v1/health
 curl http://127.0.0.1:8765/api/v1/readiness
-curl http://127.0.0.1:8765/api/v1/metrics
-curl http://127.0.0.1:8765/api/v1/version
+```
+
+Toute autre route exige l'en-tête `X-Morpheus-Local-Capability`, dont la valeur est écrite au démarrage dans le fichier `local-api-capability` du répertoire de données ; sans lui, la réponse est `401 LOCAL_CAPABILITY_REQUIRED` :
+
+```bash
+curl -H "X-Morpheus-Local-Capability: $(cat "$MORPHEUS_DATA_DIR/local-api-capability")" http://127.0.0.1:8765/api/v1/version
 ```
 
 ## 2. Position dans l’architecture
@@ -248,7 +252,7 @@ REJECTED
 
 L’état lifecycle mutable est séparé de `KnowledgeSnapshot`.
 
-## 10. M18 — composition multi-provider
+## 10. Composition multi-provider
 
 Endpoints read-only :
 
@@ -278,7 +282,7 @@ optional provider absence != project failure when optional
 
 Providers réels validés ensemble : **OpenSpec + Structured Markdown**.
 
-Persistance : **Memory + SQLite V012**.
+Persistance : Memory et SQLite.
 
 ## 11. Versions, historique et diagnostics
 

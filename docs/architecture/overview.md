@@ -8,7 +8,8 @@ Date : 22 juillet 2026
 > le cadrage C0 au moment où il a été établi, et n'énonce pas un état courant. **C0 à M14 sont validés et
 > intégrés** — le vocabulaire prospectif de ce document (`proposition`, `à valider`, `candidat`) ne doit donc
 > pas être lu comme une question encore ouverte. Les ADR acceptées, contrats machine, validations et roadmaps
-> ultérieures raffinent ce cadrage sans réécrire cette preuve historique. Pour l'état courant, voir
+> ultérieures raffinent ce cadrage sans réécrire cette preuve historique. **Pour l'architecture en vigueur, lire le
+> [dossier arc42](README.md).** Pour l'état courant, voir
 > [`../project/governance/ROADMAP.md`](../project/governance/ROADMAP.md) ; pour la politique d'interprétation des documents historiques,
 > [`../project/governance/DOCUMENTATION_STATUS.md`](../project/governance/DOCUMENTATION_STATUS.md).
 

@@ -1,6 +1,29 @@
 # Référence CLI MORPHEUS
 
-Cette page décrit la CLI officielle de MORPHEUS sur la baseline **M18 validée et intégrée**. Elle complète le [démarrage rapide](QUICKSTART.md) par une référence opérationnelle des commandes, options, identités et codes de sortie.
+Cette page décrit les commandes, les options, les identités et les codes de sortie de la CLI de MORPHEUS. Elle complète le [démarrage rapide](QUICKSTART.md) ; les termes sont définis dans le [glossaire](GLOSSAIRE.md).
+
+## Quel guide pour quelle commande
+
+`morpheus help` liste toutes les commandes, et `morpheus help <commande>` donne les options exactes de l’une d’elles.
+
+| Famille de commandes | Usage | Guide |
+|---|---|---|
+| `projects`, `sync`, `sync-status` | enregistrer un projet, publier ses spécifications | §5 et §6 |
+| `composition` | réunir plusieurs providers, voir leurs conflits | §7 |
+| `requirements`, `changes`, `constraints`, `decisions`, `tasks`, `acceptance-criteria` | lire les spécifications publiées | §8 à §11 |
+| `trace-requirement`, `change-context`, `analyze-change`, `quality` | suivre les liens, mesurer un impact, contrôler la qualité | §12 et §13 |
+| `query`, `views`, `export` | requêtes, vues enregistrées, exports | [QUERY_VIEWS_REPORTING.md](QUERY_VIEWS_REPORTING.md) |
+| `portfolio` | travailler sur plusieurs projets | [PORTFOLIOS.md](PORTFOLIOS.md) |
+| `policy` | règles de gouvernance versionnées | [POLICY_PACKS.md](POLICY_PACKS.md) |
+| `reason` | analyse assistée à partir de preuves | [ASSISTED_REASONING.md](ASSISTED_REASONING.md) |
+| `provider-plugins` | découvrir et sonder un provider externe | [PROVIDER_PLUGINS.md](PROVIDER_PLUGINS.md) |
+| `change-orchestration`, `lifecycle` | évaluer, puis appliquer une transition | §16 et §17 |
+| `minos-status`, `external-references`, `nexus-status`, `augmented-context` | intégrations optionnelles | §14, §15 et [INTEGRATIONS.md](INTEGRATIONS.md) |
+| `api` | API HTTP locale | §18 |
+| `api --remote`, `server` | serveur d’équipe, identités, sauvegarde et restauration | [TEAM_REMOTE_SERVER.md](TEAM_REMOTE_SERVER.md) |
+| `mcp` | connecter un assistant IA | [MCP_CLIENTS.md](MCP_CLIENTS.md) |
+| `version`, `product-info`, `update-check` | version installée et recherche d’une mise à jour | [PRODUCT_INTEGRITY.md](PRODUCT_INTEGRITY.md) |
+| `help`, `paths` | aide et emplacements des fichiers | §3 |
 
 ## 1. Invocation
 
@@ -144,9 +167,9 @@ Quand la lecture s’arrête avant de connaître la taille exacte, le message di
 `<valeur> > <maximum>`. Réduire le volume lu (par exemple archiver des changements terminés) fait passer le total sous
 la borne.
 
-## 7. M18 — composition multi-provider
+## 7. Composition multi-provider
 
-Commandes officielles exactes :
+Commandes :
 
 ```bash
 morpheus composition sync --project <projectId>
@@ -162,7 +185,7 @@ morpheus --json composition status --project <projectId>
 morpheus --json composition conflicts --project <projectId>
 ```
 
-`composition sync` construit la vue à partir des providers réels compatibles. M18 valide **OpenSpec + Structured Markdown** dans un même projet.
+`composition sync` construit la vue à partir des providers réels compatibles. **OpenSpec** et **Structured Markdown** peuvent être composés dans un même projet.
 
 La composition conserve toutes les observations nécessaires et rend explicites :
 
@@ -186,7 +209,7 @@ conflict != silent last-write-wins
 optional provider absence != project failure when optional
 ```
 
-L’état de composition est persisté en Memory / SQLite V012 et reste snapshot-scoped.
+L’état de composition est enregistré dans la base et reste attaché au snapshot qu’il décrit.
 
 ## 8. Requirements
 
@@ -238,7 +261,7 @@ morpheus changes list --project <projectId> --archived
 
 Le champ `completed` d’une tâche est celui que la source a déclaré. Côté Structured Markdown, un bloc `morpheus task` sans `completed=true|false` est refusé à la synchronisation au lieu d’être publié comme inachevé (format du bloc : [QUICKSTART](QUICKSTART.md#3-préparer-un-workspace-compatible)).
 
-## 10. Acceptance Criteria — M15
+## 10. Critères d’acceptation
 
 ```bash
 morpheus acceptance-criteria list --project <projectId>
@@ -248,7 +271,7 @@ morpheus acceptance-criteria list --project <projectId> --requirement <requireme
 
 MORPHEUS n’infère jamais `VERIFIED` de la simple présence d’un test.
 
-## 11. Contraintes — M16
+## 11. Contraintes
 
 ```bash
 morpheus constraints list --project <projectId> --change <changeId>
@@ -296,8 +319,8 @@ d'avoir tout vu dans la profondeur demandée, la réponse le dit : `truncationRe
 `truncationReason=…` en sortie texte. `analyze-change` émet alors l'avertissement `TRACEABILITY_TRAVERSAL_TRUNCATED`.
 En sortie texte, `analyze-change` imprime aussi une ligne `warningCodes=…` — un code par avertissement
 compté par `warnings=`, dans l'ordre du résultat — puis une ligne `truncationReason=…` par raison distincte. Toute
-analyse porte au moins `ACCEPTANCE_CRITERIA_UNAVAILABLE` : les critères d'acceptation ne sont pas dans le modèle
-normalisé. Une traversée tronquée n'est pas un refus : le code de sortie reste `0`.
+analyse porte au moins `ACCEPTANCE_CRITERIA_UNAVAILABLE` : cette analyse ne lit pas les critères d'acceptation, que
+rend `morpheus acceptance-criteria list`. Une traversée tronquée n'est pas un refus : le code de sortie reste `0`.
 
 ## 13. Qualité
 
@@ -393,7 +416,7 @@ REQUIRES_INPUT
 
 Cette commande ne mute rien.
 
-## 17. M17 — appliquer une transition lifecycle contrôlée
+## 17. Appliquer une transition lifecycle contrôlée
 
 ```bash
 morpheus --json lifecycle apply \
@@ -415,7 +438,7 @@ WRITE_CHANGE explicite
 confirmation explicite
 expectedRevision / CAS
 idempotencyKey
-transition M14-M16 réellement ALLOWED
+transition réellement ALLOWED
 audit persistant
 ```
 
@@ -468,7 +491,7 @@ redémarrage, ne le copiez pas, ne la passez pas sur une ligne de commande. Un p
 administrateur, peut lire le fichier comme vous : la frontière est le compte, comme pour la base de données. Voir
 `SECURITY.md`, section « Local API ».
 
-Surfaces M18 :
+Composition et observation sur chaque surface :
 
 ```text
 CLI  composition sync/status/conflicts

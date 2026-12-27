@@ -13,7 +13,7 @@ mindmap
   root((Qualité MORPHEUS))
     Exactitude
       faits vérifiables
-      facts != inference
+      faits et inférences distingués
       états temporels séparés
       activation atomique
     Sécurité
@@ -37,7 +37,7 @@ mindmap
       stores derrière ports
       intégrations optionnelles
     Résilience
-      adapter failure != fact loss
+      une panne d'adaptateur ne perd aucun fait
       concurrence bornée
       backups / restore explicites
       résultats dégradés explicites
@@ -47,122 +47,33 @@ mindmap
 
 ## 10.2 Scénarios prioritaires
 
-### Q-AC-01 — Exactitude des faits publiés
+Chaque scénario est décrit une seule fois, avec son stimulus, sa mesure, son seuil et sa preuve, dans
+[`../quality/scenarios.md`](../quality/scenarios.md). Les identifiants sont ceux de cette page.
 
-| Champ | Valeur |
-|-------|--------|
-| Stimulus | Une requête lit un snapshot publié |
-| Environnement | Même projet, même snapshot, mêmes paramètres |
-| Réponse attendue | Résultat déterministe construit uniquement à partir des faits et preuves applicables |
-| Mesure | Écart avec la fixture / projection attendue |
-| Seuil | 0 divergence sémantique |
-| Vérification | Tests domaine/application/store et contrats de surfaces |
-
-### Q-AC-02 — Isolation CURRENT / PROPOSED
-
-| Champ | Valeur |
-|-------|--------|
-| Stimulus | Un candidat PROPOSED est construit pendant qu'un snapshot CURRENT est servi |
-| Réponse attendue | Aucun fait PROPOSED ne fuit dans la lecture CURRENT |
-| Mesure | Nombre de fuites observées |
-| Seuil | 0 |
-| Vérification | Tests temporal/snapshot et stores |
-
-### Q-SE-01 — Confinement filesystem
-
-| Champ | Valeur |
-|-------|--------|
-| Stimulus | Une entrée tente de résoudre un fichier hors des racines autorisées |
-| Réponse attendue | Refus avant lecture du contenu |
-| Mesure | Accès hors racine |
-| Seuil | 0 |
-| Vérification | `AllowedWorkspaceRootsTest`, `SafeWorkspaceFileResolverTest`, `ScanWorkspaceBoundaryTest` et régressions providers |
-
-### Q-SE-02 — Entrées externes bornées
-
-| Champ | Valeur |
-|-------|--------|
-| Stimulus | Un provider ou payload externe dépasse un budget défini |
-| Réponse attendue | Rejet explicite et borné, sans épuisement non contrôlé des ressources |
-| Mesure | Acceptation au-delà de la limite |
-| Seuil | 0 |
-| Vérification | `ProviderIngestionBudgetTest`, tests JSON et providers |
-
-### Q-SE-03 — Écriture de réponse remote bornée en temps
-
-| Champ | Valeur |
-|-------|--------|
-| Stimulus | Un client TLS authentifié cesse de lire une réponse remote (lecture lente, arrêt après en-têtes, disparition brutale) |
-| Réponse attendue | Deadline stall (15 s réarmée par bloc écrit) ou totale (120 s), écriture interrompue, connexion libérée |
-| Mesure | Thread/slot de réponse retenu au-delà des budgets |
-| Seuil | 0 |
-| Vérification | `TimedBoundedResponseWriterTest`, `MorpheusRemoteAdversarialClientTest` |
-
-### Q-SE-04 — Budgets de query HTTP bornés avant décodage
-
-| Champ | Valeur |
-|-------|--------|
-| Stimulus | Une query string ou l'un de ses paramètres dépasse `HttpQueryBudget` |
-| Réponse attendue | Rejet déterministe `400 BAD_REQUEST`, jamais `500` |
-| Mesure | Dépassement accepté ou provoquant une erreur non contrôlée |
-| Seuil | 0 |
-| Vérification | `MorpheusHttpQueryTest`, `LocalHttpQueryArchitectureTest` |
-
-### Q-MA-01 — Isolation des couches
-
-| Champ | Valeur |
-|-------|--------|
-| Stimulus | Une modification introduit une dépendance interdite |
-| Environnement | Build / tests d'architecture |
-| Réponse attendue | La qualification échoue |
-| Mesure | Violations d'architecture |
-| Seuil | 0 |
-| Vérification | `morpheus-architecture-tests` / ArchUnit |
-
-### Q-MA-02 — Qualification exact-head
-
-| Champ | Valeur |
-|-------|--------|
-| Stimulus | Une pull request déclenche `MORPHEUS CI` |
-| Environnement | Ubuntu + Windows |
-| Réponse attendue | Le même head de PR est qualifié par le gate public d'intégrité |
-| Mesure | Jobs en échec / head différent |
-| Seuil | 0 |
-| Vérification | `.github/workflows/ci.yml` et metadata du run |
-
-Le workflow actuel appelle le gate **M21** avec la version **1.2.5**. Ce nom est
-intentionnel et ne doit pas être remplacé automatiquement par le dernier numéro
-de milestone fonctionnel.
-
-### Q-PO-01 — Distribution sans JDK utilisateur
-
-| Champ | Valeur |
-|-------|--------|
-| Stimulus | Lancement d'une distribution publiée sur une machine sans JDK utilisateur |
-| Réponse attendue | MORPHEUS démarre avec son runtime embarqué |
-| Mesure | Smoke test de l'artefact |
-| Seuil | PASS pour les plateformes publiées |
-| Vérification | Preuves R3 / scripts de distribution |
-
-### Q-EX-01 — Provider externe sans contamination du cœur
-
-| Champ | Valeur |
-|-------|--------|
-| Stimulus | Un provider compatible est développé avec le Provider SDK |
-| Réponse attendue | Il s'intègre derrière les contrats SDK sans introduire de types spécifiques dans domain/application |
-| Mesure | Violations de frontière |
-| Seuil | 0 |
-| Vérification | Provider testkit + tests d'architecture |
-
-### Q-RE-01 — Intégration optionnelle indisponible
-
-| Champ | Valeur |
-|-------|--------|
-| Stimulus | MINOS ou NEXUS est indisponible |
-| Réponse attendue | Les faits locaux restent accessibles ; l'absence d'enrichissement est explicite |
-| Mesure | Perte de disponibilité des faits locaux |
-| Seuil | 0 |
-| Vérification | Tests des intégrations et services consommateurs |
+| Identifiant | Ce que MORPHEUS garantit |
+|---|---|
+| Q-AC-01 | aucune donnée PROPOSED dans une lecture CURRENT |
+| Q-AC-02 | un fait et une inférence restent distingués |
+| Q-AC-03 | un écart entre CLI, MCP et HTTP est toujours déclaré |
+| Q-AC-04 | la même lecture du même snapshot rend le même résultat |
+| Q-SE-01 | aucun fichier lu hors des racines autorisées |
+| Q-SE-02 | une ingestion hors budget est refusée |
+| Q-SE-03 | un JSON hostile ou trop profond est refusé |
+| Q-SE-04 | un JAR de plugin non conforme à son empreinte est refusé |
+| Q-SE-05 | un client distant qui cesse de lire ne retient pas le serveur |
+| Q-SE-06 | un audit d'identités illisible ne bloque pas une révocation |
+| Q-SE-07 | une query HTTP hors budget est refusée avant décodage |
+| Q-SE-08 | le transport MCP ne démarre jamais deux pairs |
+| Q-MA-01 | une dépendance interdite entre couches fait échouer le build |
+| Q-MA-02 | une dépendance Maven incohérente fait échouer le build |
+| Q-MA-03 | une pull request est qualifiée sur son commit exact |
+| Q-PO-01 | la distribution démarre sans JDK installé |
+| Q-PO-02 | les artefacts publiés sont ceux qui ont été qualifiés |
+| Q-PO-03 | macOS est observé, pas supporté |
+| Q-EX-01 | un provider externe reste derrière le SDK |
+| Q-EX-02 | une configuration MCP étrangère n'est jamais écrasée |
+| Q-RE-01 | l'absence de MINOS ou de NEXUS laisse les faits locaux accessibles |
+| Q-RE-02 | un échec ou un accès concurrent ne laisse aucune publication partielle |
 
 ---
 
@@ -172,12 +83,7 @@ Les budgets de performance introduits au milestone M19 sont des preuves
 exécutables et doivent rester reliés à leurs fixtures/tests. Cette documentation
 n'invente pas de seuil de latence ou de démarrage non présent dans une preuve.
 
-Règle :
-
-```text
-measured budget > undocumented expectation
-fixture + threshold + test > prose estimate
-```
+Un budget mesuré, porté par un test et sa fixture, prime sur toute estimation écrite.
 
 Si un nouveau SLO produit est requis, il doit être mesurable, versionné et
 qualifié avant d'être présenté comme garanti.

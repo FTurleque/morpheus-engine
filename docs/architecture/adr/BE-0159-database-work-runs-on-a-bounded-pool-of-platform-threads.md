@@ -65,6 +65,12 @@ seule route qu'elle sert avec SQLite en main ; elle a son propre pool de `Databa
 délai d'une écriture relayée ; au-delà, l'issue est inconnue et le travailleur garde sa place jusqu'au retour de
 l'appel.
 
+### L'horloge des réponses distantes
+
+`TimedBoundedResponseWriter` (ADR-0170) tient un thread plateforme unique, qui surveille l'échéance d'une réponse de la
+façade. Il n'exécute aucun travail SQLite. `DatabaseWorkArchitectureTest` ne le voit pas : il refuse les appels à
+`ofPlatform` et à `newFixedThreadPool` hors de `DatabaseCallWorkers`.
+
 ## Decision
 
 **Statut : acceptée (2026-11-03).** Responsable : mainteneur du dépôt.
@@ -73,8 +79,9 @@ Un thread plateforme attend la base à la place du porteur, seule option qui lai
 
 1. Tout travail SQLite des serveurs HTTP s'exécute sur un pool borné de threads plateforme, `DatabaseCallWorkers`,
    jamais sur le thread virtuel de la requête, qui se gare et rend son porteur.
-2. `DATABASE_WORKERS` vaut huit sur toute machine et n'est déclaré que dans `DatabaseCallWorkers`, seul constructeur
-   d'un pool de threads plateforme de l'adaptateur.
+2. `DATABASE_WORKERS` vaut huit sur toute machine et n'est déclaré que dans `DatabaseCallWorkers`, seul de
+   l'adaptateur à exécuter du travail SQLite et à construire un pool de threads plateforme. L'horloge de
+   `TimedBoundedResponseWriter`, un thread unique sans travail SQLite, n'est pas un tel pool.
 3. Serveur local : `DatabaseWorkOffloadingHttpServer` remet chaque gestionnaire entier à un travailleur ; les routes qui
    répondent sans la base (`health`, `metrics`, `version`) sont enregistrées hors de lui.
 4. Une place par travailleur, admise par un sémaphore équitable ; au-delà de `ADMISSION_WAIT`, refus nommé :

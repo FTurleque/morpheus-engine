@@ -1,7 +1,7 @@
 # Scénarios de qualité — MORPHEUS ENGINE
 
 > Complément de [§10](../arc42/10-exigences-qualite.md).
-> Baseline active : MORPHEUS 1.2.5 corrective — `main` post-audit. Dernière release publiée : `v1.2.5`.
+> Ces scénarios décrivent `main`. Les versions publiées sont dans les [notes de version](../../user/release-notes/).
 >
 > Un scénario est marqué **qualifié** uniquement lorsqu'une preuve exécutable ou
 > une validation identifiée existe. Les objectifs sans seuil mesuré restent des
@@ -44,6 +44,17 @@
 
 La convergence est **sémantique** ; elle n'exige pas des payloads ou transports
 bit-à-bit identiques.
+
+### Q-AC-04 — Lecture déterministe d'un snapshot publié
+
+| Champ | Valeur |
+|-------|--------|
+| Stimulus | Une requête lit un snapshot publié |
+| Environnement | Même projet, même snapshot, mêmes paramètres |
+| Réponse | Résultat déterministe construit uniquement à partir des faits et preuves applicables |
+| Mesure | Écart avec la fixture ou la projection attendue |
+| Seuil | 0 divergence sémantique |
+| Preuve | Tests domaine/application/store et contrats de surfaces |
 
 ---
 
@@ -165,9 +176,8 @@ bit-à-bit identiques.
 | Seuil | 0 |
 | Preuve | `.github/workflows/ci.yml` et metadata GitHub Actions |
 
-Le workflow actuel appelle `validate-m21` avec la version 1.2.5. Le numéro M21
-est celui du gate durable d'intégrité ; il ne représente pas le dernier
-milestone fonctionnel livré.
+Le job appelle `validate-m21` sur Ubuntu et `validate-m28` sur Windows, ou `mvnw clean verify` sur Windows quand la pull
+request ne change que de la documentation. Ces numéros nomment des gates, pas le dernier jalon livré.
 
 ---
 

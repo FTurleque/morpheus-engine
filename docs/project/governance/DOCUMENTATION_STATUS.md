@@ -31,9 +31,9 @@ PR #121 exact-head Windows + Linux/WSL evidence
 Pour la release stable déjà publiée :
 
 ```text
-docs/project/validation/VALIDATION_R3.md
+docs/project/validation/VALIDATION_RELEASE_1.2.5.md
         ↓
-v1.2.0 + exact-tag assets publiés
+v1.2.5 + exact-tag assets publiés
 ```
 
 Les plans et preuves des jalons terminés restent des archives factuelles. Ils ne sont jamais réécrits pour leur attribuer un résultat, une commande ou un SHA postérieur.
@@ -60,8 +60,11 @@ README.md
 docs/README.md
 docs/user/README.md
 docs/user/INSTALLATION.md
+docs/user/QUICKSTART.md
+docs/user/CLI.md
+docs/user/GLOSSAIRE.md
 docs/user/MCP_CLIENTS.md
-docs/user/UPGRADE_1_2.md
+docs/user/UPGRADE_1_2_5.md
 docs/developer/README.md
 docs/developer/BUILD_AND_TEST.md
 docs/developer/MCP.md
@@ -69,8 +72,7 @@ distribution/README.md
 docs/project/governance/ROADMAP.md
 docs/project/governance/DOCUMENTATION_STATUS.md
 docs/project/validation/README.md
-docs/project/validation/VALIDATION_R3.md
-docs/user/release-notes/RELEASE_NOTES_1.2.0.md
+docs/project/validation/VALIDATION_RELEASE_1.2.5.md
 docs/user/release-notes/RELEASE_NOTES_1.2.1.md
 docs/user/release-notes/RELEASE_NOTES_1.2.4.md
 docs/user/release-notes/RELEASE_NOTES_1.2.5.md
@@ -81,6 +83,11 @@ scripts/README.md
 `docs/project/roadmap/D2_EXECUTION.md` et `docs/project/validation/VALIDATION_D2.md` restent référencés comme **archives historiques D2**, pas comme état actif du produit.
 
 ## Release stable publiée
+
+La dernière version publiée est **1.2.5** (tag `v1.2.5`), qualifiée par
+[`VALIDATION_RELEASE_1.2.5.md`](../validation/VALIDATION_RELEASE_1.2.5.md).
+
+### Relevé de R3 — 1.2.0, juillet 2026
 
 ```text
 Version                    1.2.0

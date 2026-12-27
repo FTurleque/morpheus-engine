@@ -38,7 +38,7 @@
 | **Surface publique** | CLI, MCP ou HTTP exposant une capacité MORPHEUS | La couche application interne |
 | **Convergence des surfaces** | Cohérence des capacités métier entre surfaces selon le contrat public | Payloads ou transports obligatoirement identiques |
 | **Gate** | Ensemble reproductible de contrôles/tests servant de preuve à une intégration ou un milestone | Un test unitaire isolé |
-| **WAL** | Write-Ahead Logging SQLite | Une stratégie de backup |
+| **WAL** | Write-Ahead Logging, mode de journal SQLite que MORPHEUS n'utilise pas : son journal est en mode `PERSIST` | Une stratégie de backup |
 | **CAS** | Compare-And-Set / révision attendue lors d'une mutation contrôlée | Un verrou global implicite |
 
 ---
@@ -57,7 +57,7 @@
 | **SDK** | Software Development Kit | Ici : Provider SDK |
 | **RBAC** | Role-Based Access Control | Autorisation en mode remote |
 | **TLS** | Transport Layer Security | Chiffrement HTTPS remote |
-| **WAL** | Write-Ahead Logging | Mode journal SQLite |
+| **WAL** | Write-Ahead Logging | Mode de journal SQLite, non utilisé |
 | **UUIDv7** | Universally Unique Identifier version 7 | Format utilisé par certaines identités MORPHEUS |
 | **JVM** | Java Virtual Machine | Runtime Java, embarqué dans les distributions |
 | **LLM** | Large Language Model | Non requis par le cœur fonctionnel MORPHEUS |
@@ -78,8 +78,12 @@
 
 | Repère | Signification |
 |--------|---------------|
-| **M21** | Gate durable d'intégrité production / convergence actuellement utilisé par la CI publique avec la version 1.2.0 |
-| **M22–M28** | Milestones fonctionnels spécialisés qualifiés et conservés dans les validations historiques |
+| **M19** | Budgets de performance, vérifiés chaque nuit |
+| **M21** | Gate durable d'intégrité et de convergence des surfaces, exécuté par la CI sur Ubuntu |
+| **M22–M28** | Milestones fonctionnels spécialisés qualifiés, dont les preuves sont dans `docs/project/validation/` ; le gate M28 est exécuté par la CI sur Windows |
 | **R3** | Release MORPHEUS 1.2.0 publiée |
 | **D2** | Hardening post-R3 de la baseline 1.2.0 |
 | **MRA** | Série de remédiations/audits post-D2 ; une PR draft n'appartient pas à la baseline tant qu'elle n'est pas intégrée |
+| **A-01 à A-16** | Constats de la passe post-audit du 04/09/2026, détaillés dans le [registre des risques](../risks/register.md) |
+| **RT-xx, DT-xx** | Entrées du [registre des risques](../risks/register.md) : risque technique, dette |
+| **Q-xx-nn** | Scénario de [qualité](../quality/scenarios.md) |

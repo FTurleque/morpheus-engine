@@ -106,6 +106,7 @@ Périmètre : application et stores. Hors périmètre : publication et reçu (AD
 
 ### Negative
 
+- Aucun appelant de production ne fournit de `SourceWatchSignal` : seuls des tests exercent la règle des signaux.
 - Chaque scan lit toutes les sources en entier.
 - Déplacer plusieurs fichiers de contenu identique coûte une reconstruction complète.
 
