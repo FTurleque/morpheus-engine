@@ -41,6 +41,8 @@ class ReleaseGateRehearsalContractTest {
     private static final String REHEARSAL_JOB = "release-rehearsal";
     private static final String GATE = "validate-m28.ps1";
     private static final String GATE_COMMAND = "& ./scripts/validate-m28.ps1 -Version $version -BaseRef origin/main";
+    private static final String REHEARSAL_GROUP =
+            "morpheus-nightly-${{ github.event_name == 'schedule' && 'schedule' || github.run_id }}";
 
     private static final String RECORDS = "docs/project/validation";
     private static final Pattern RECORD = Pattern.compile("VALIDATION_RELEASE_(\\d+)\\.(\\d+)\\.(\\d+)\\.md");
@@ -114,6 +116,37 @@ class ReleaseGateRehearsalContractTest {
                 "validation-output/m28/validation-summary.txt",
                 workflow.replace("            validation-output/m28/validation-summary.txt\n", "")));
         planted.forEach((named, text) -> assertRefused(named, workflow, text, laneViolations(text)));
+    }
+
+    /**
+     * Intent: a rehearsal requested for the commit to tag keeps its verdict whatever runs beside it. GitHub Actions keeps
+     * one waiting run per concurrency group and cancels it when another run of the group arrives.
+     */
+    @Test
+    void aRequestedRehearsalOwnsItsConcurrencyGroupAndScheduledRunsShareOne() throws IOException {
+        assertEquals(List.of(), concurrencyViolations(read(REHEARSAL)));
+    }
+
+    @Test
+    void aConcurrencyThatCanCancelARequestedRehearsalIsRefused() throws IOException {
+        String workflow = read(REHEARSAL);
+        for (String group : List.of("morpheus-nightly-${{ github.workflow }}", "morpheus-nightly-${{ github.sha }}",
+                "morpheus-nightly-${{ github.run_id }}")) {
+            String planted = workflow.replace("  group: " + REHEARSAL_GROUP + "\n", "  group: " + group + "\n");
+            for (String named : List.of(REHEARSAL, "'" + group + "'", "schedule", "workflow_dispatch")) {
+                assertRefused(named, workflow, planted, concurrencyViolations(planted));
+            }
+        }
+
+        Map<String, String> planted = new TreeMap<>(Map.of(
+                "cancel-in-progress 'true'", workflow.replace("  cancel-in-progress: false\n", "  cancel-in-progress: true\n"),
+                "no top-level concurrency block", workflow.replace(WorkflowText.concurrencyBlock(workflow), ""),
+                "the job " + REHEARSAL_JOB + " declares", workflow.replace("\n  " + REHEARSAL_JOB + ":\n",
+                        "\n  " + REHEARSAL_JOB + ":\n    concurrency: rehearsal\n")));
+        planted.forEach((named, text) -> assertRefused(named, workflow, text, concurrencyViolations(text)));
+        String quotedKey = workflow.replace("\n  " + REHEARSAL_JOB + ":\n",
+                "\n  " + REHEARSAL_JOB + ":\n    \"concurrency\": rehearsal\n");
+        assertRefused(REHEARSAL_JOB, workflow, quotedKey, concurrencyViolations(quotedKey));
     }
 
     @Test
@@ -270,6 +303,40 @@ class ReleaseGateRehearsalContractTest {
                     + "on failure too");
         }
         return violations;
+    }
+
+    /** What could let one run of the workflow cancel, or replace in the queue, a rehearsal requested by hand. */
+    private static List<String> concurrencyViolations(String workflow) {
+        String text = executableText(workflow);
+        List<String> violations = new ArrayList<>();
+        WorkflowText.jobs(text).forEach((name, job) -> {
+            if (Pattern.compile("(?m)^ {4}[\"']?concurrency[\"']?\\s*:").matcher(job).find()) {
+                violations.add("the job " + name + " declares a concurrency group of its own in " + REHEARSAL
+                        + ": it escapes the group of its run");
+            }
+        });
+        String block = WorkflowText.concurrencyBlock(text);
+        if (block.isEmpty()) {
+            violations.add(REHEARSAL + " has no top-level concurrency block: two schedule runs would overlap");
+            return violations;
+        }
+        String group = concurrencyValue(block, "group");
+        if (!REHEARSAL_GROUP.equals(group)) {
+            violations.add(REHEARSAL + " declares the concurrency group '" + group + "' instead of '" + REHEARSAL_GROUP
+                    + "': schedule runs must share one group, and each workflow_dispatch run must own its group, or "
+                    + "another run cancels the rehearsal that waits");
+        }
+        String cancel = concurrencyValue(block, "cancel-in-progress");
+        if (!"false".equals(cancel)) {
+            violations.add(REHEARSAL + " declares cancel-in-progress '" + cancel + "' instead of 'false': a run in "
+                    + "progress must reach its verdict");
+        }
+        return violations;
+    }
+
+    private static String concurrencyValue(String block, String key) {
+        Matcher value = Pattern.compile("(?m)^ {2}" + key + ":(.*)$").matcher(block);
+        return value.find() ? value.group(1).strip() : "";
     }
 
     private static boolean mustNameItsRehearsal(Matcher record) {

@@ -49,8 +49,12 @@ répétition verte sur le commit exact à taguer.
 
    ```bash
    gh workflow run nightly.yml --ref main
-   gh run list --workflow nightly.yml --event workflow_dispatch --limit 1 --json databaseId,headSha,status
+   gh run list --workflow nightly.yml --event workflow_dispatch --limit 10 --json databaseId,headSha,status
    ```
+
+   Une répétition demandée n'attend pas l'exécution planifiée, et aucune autre exécution ne l'annule ni ne la remplace :
+   elle a son propre groupe de concurrence. Un second lancement s'exécute donc à côté du premier ; choisir l'exécution par
+   son `headSha`, pas par son rang dans la liste. Ses jobs peuvent attendre un runner libre.
 
 2. Vérifier que `headSha` est le commit à taguer. Si `main` a avancé entre-temps, relancer sur la nouvelle tête ou garder
    le commit répété : l'exécution d'un autre commit ne compte pas, même antérieur d'une seule page de documentation.

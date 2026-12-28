@@ -9,7 +9,7 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 | remove-the-source-watch-failure-family | 1 | 9/9 | Intégré localement | architect |
 | name-the-embedded-providers-in-a-refusal | 1 | 7/7 | Intégré localement | contract-guardian |
 | settle-the-vulnerability-feed-sources | 2 | 0/13 | Prêt | — |
-| keep-a-waiting-release-rehearsal-in-the-queue | 2 | 0/7 | Prêt | — |
+| keep-a-waiting-release-rehearsal-in-the-queue | 2 | 8/8 | Intégré localement | security-reviewer |
 | retry-a-nightly-lane-that-failed-on-infrastructure | 3 | 0/14 | En attente | — |
 | replay-recorded-minos-and-nexus-responses | 4 | 0/17 | En attente | — |
 | create-every-state-and-journal-file-private | 2 | 0/22 | Prêt | — |

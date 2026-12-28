@@ -14,7 +14,7 @@ permissions:
   security-events: write
 
 # Only a pull request is superseded by its next push; a push to main, the schedule and a manual run each keep a group of
-# their own, keyed by commit, so no run on main is cancelled or dropped while it waits.
+# their own, keyed by commit, so a run on main is only replaced by another run of the same commit.
 concurrency:
   group: morpheus-codeql-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

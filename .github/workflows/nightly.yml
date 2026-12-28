@@ -23,8 +23,12 @@ on:
 permissions:
   contents: read
 
+# GitHub Actions keeps one waiting run per group and cancels it when another run of the group arrives:
+# cancel-in-progress false protects the run in progress, not the one that waits. A run requested by hand rehearses the
+# commit to tag, so it owns its group; run_id is unique and a re-run keeps it. Scheduled runs share one group: two
+# nights never overlap, and the latest one replaces the one that waits.
 concurrency:
-  group: morpheus-nightly-${{ github.workflow }}
+  group: morpheus-nightly-${{ github.event_name == 'schedule' && 'schedule' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
