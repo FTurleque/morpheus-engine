@@ -75,7 +75,7 @@ nouveau, jamais un mélange.
    que son écriture soit activée.
 
 Périmètre : application et stores. Hors périmètre : comparaison et rétention (ADR-0176), ordre d'une publication
-(ADR-0193).
+(ADR-0194).
 
 ## Do's and Don'ts
 

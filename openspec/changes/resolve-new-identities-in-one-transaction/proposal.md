@@ -58,7 +58,7 @@ Tout appelant de `sync` (CLI, MCP, HTTP local et distant) et de `composition syn
 - Modules : `morpheus-application`, `morpheus-store-memory`, `morpheus-store-sqlite`, `morpheus-architecture-tests`.
 - Contrats : aucun. Le SDK ne change pas : `EntityIdentityResolver`, que reçoit un plugin, garde sa forme et son sens.
 - Persistance : aucun schéma ne change, aucune migration.
-- ADR : aucun. DATA-0193 (identités par `PersistentEntityIdentityResolver` sur SQLite) et ADR-0168 restent vrais.
+- ADR : aucun. DATA-0194 (identités par `PersistentEntityIdentityResolver` sur SQLite) et ADR-0168 restent vrais.
 - Budget : une ligne M19 pour la première publication, déclarée avant la correction.
 - Ordre : indépendant. S'il suit `publish-a-composed-snapshot-through-an-application-use-case`, il branche le cas d'usage composé ;
   sinon ce dernier emploie la forme livrée ici.

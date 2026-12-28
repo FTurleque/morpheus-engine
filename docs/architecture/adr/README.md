@@ -121,7 +121,7 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0190](GEN-0190-tenir-le-registre-d-adr-avec-trois-gabarits.md) | Tenir le registre d'ADR au format Archgate, avec trois gabarits et l'archive dans l'historique du projet | **Acceptée** |
 | [ADR-0191](BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md) | Déclarer les capacités d'un provider à la sonde, sans en faire un critère de choix | **Acceptée** |
 | [ADR-0192](ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md) | Lectures métier et recherche ordonnée sur le snapshot publié | **Acceptée** |
-| [ADR-0193](DATA-0193-publication-complete-par-un-seul-cas-d-usage.md) | Publication complète d'un snapshot, par un seul cas d'usage en CLI, HTTP et MCP | **Acceptée** |
+| [ADR-0194](DATA-0194-publication-complete-simple-ou-composee-par-les-cas-d-usage-de-l-application.md) | Publication complète d'un snapshot, simple ou composée, par les cas d'usage de l'application | **Acceptée** |
 
 Les preuves de qualification de chaque jalon sont dans [`../../project/validation/`](../../project/validation/README.md).
 

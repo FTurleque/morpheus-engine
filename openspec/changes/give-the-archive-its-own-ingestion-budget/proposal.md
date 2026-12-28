@@ -79,7 +79,7 @@ Utilisateur de la CLI (`sync`, `changes list --archived`, `changes get`) ; clien
   `contracts/public-surfaces.tsv`.
 - Taille : ajouter un composant à `NormalizedProjectContent` et à `SnapshotBusinessContent` toucherait plus de quarante
   fichiers de test ; un constructeur secondaire évite cette diffusion (`design.md`, D3).
-- ADR : aucun. Le choix est réversible sans perte et vit dans la spec ; DATA-0193, DATA-0176 et BE-0028 restent vrais.
+- ADR : aucun. Le choix est réversible sans perte et vit dans la spec ; DATA-0194, DATA-0176 et BE-0028 restent vrais.
 - Coûteux à inverser : la colonne persistée et le champ public, une fois publiés.
 - Ordre : à archiver **en premier** du lot. `attach-a-source-revision-only-to-a-published-snapshot` et
   `publish-a-composed-snapshot-through-an-application-use-case` étendent le même reçu ; `link-a-requirement-to-the-changes-that-wrote-it`,

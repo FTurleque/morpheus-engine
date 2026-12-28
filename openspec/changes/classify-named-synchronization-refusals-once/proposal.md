@@ -6,7 +6,7 @@ Un refus que l'application nomme est énuméré par chaque transport, et les lis
 dans `CliCommandRun#isNamedApplicationRefusal`, MCP quatre dans `MorpheusProjectMcpTools#synchronize`, HTTP un seul dans
 `MorpheusProjectSyncApiService#sync`. Une collision d'identité, une continuité d'identité non établie ou une validation de
 snapshot refusée pendant `POST /projects/{projectId}/sync` répond donc 500 `INTERNAL_ERROR`, là où la CLI sort en 4 et où
-`sync_project` rend un refus lisible. ADR-0193 annonce pourtant les mêmes préconditions sur les trois surfaces, et chaque refus
+`sync_project` rend un refus lisible. ADR-0194 annonce pourtant les mêmes préconditions sur les trois surfaces, et chaque refus
 ajouté demande de penser à trois listes.
 
 ## What Changes
@@ -55,7 +55,7 @@ Client HTTP local, client distant de rôle WRITE, agent MCP.
 |---|---|---|
 | HTTP n'intercepte que deux refus de synchronisation | existant vérifié | `MorpheusProjectSyncApiService#sync` |
 | Les trois autres tombent dans la branche 500 | existant vérifié (lecture) | `MorpheusHttpFailureResponses#answer` ; exceptions filles directes de `RuntimeException` |
-| Mêmes préconditions en CLI, HTTP et MCP | exigence | ADR-0193, « Reçus de la CLI et de MCP » |
+| Mêmes préconditions en CLI, HTTP et MCP | exigence | ADR-0194, « Reçus de la CLI et de MCP » |
 | `IdentityContinuityException` n'a pas d'appelant de production aujourd'hui | existant vérifié | `PersistentEntityIdentityResolver#continueIdentity`, relevé d'AUD-ARC-38 |
 | Rattacher les refus à `IllegalStateException` plutôt que créer un super-type | proposition | `design.md`, D1 |
 
@@ -64,7 +64,7 @@ Client HTTP local, client distant de rôle WRITE, agent MCP.
 - `morpheus-application` (six exceptions), `morpheus-cli`, `morpheus-api`, `morpheus-mcp`, `morpheus-architecture-tests`.
 - Contrats : aucun ; 409 est déjà déclaré pour `POST /projects/{projectId}/sync`.
 - Documentation : pages durables `project-synchronization` et `http-failure-status-mapping`, `docs/developer/API.md`, notes de version.
-- ADR : ADR-0186 et ADR-0193 appliqués, aucun à proposer.
+- ADR : ADR-0186 et ADR-0194 appliqués, aucun à proposer.
 - Archivage : `answer-an-absent-project-or-change-the-same-way-everywhere` modifie une autre exigence de
   `http-failure-status-mapping`, et le lot synchronisation d'autres exigences de `project-synchronization` ; ce change n'ajoute que
   des exigences, l'ordre d'archivage est libre.

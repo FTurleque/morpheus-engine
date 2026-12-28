@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * ADR-0193: a sync receipt names what was executed, on the CLI, the HTTP API and the MCP server alike, over one
+ * ADR-0194: a sync receipt names what was executed, on the CLI, the HTTP API and the MCP server alike, over one
  * database. A receipt that says {@code published=true} says {@code FULL_REBUILD}; a sync that publishes nothing says
  * {@code INCREMENTAL}. The surfaces differ on one point only, a sync without change: the CLI and the MCP server publish
  * nothing, the HTTP sync always publishes.

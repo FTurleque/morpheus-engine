@@ -164,7 +164,7 @@ class PublicSurfaceManifestCoversEveryServedToolTest {
     }
 
     /**
-     * Which directory MORPHEUS reads is the choice of a person (ADR-0193): the row exists, its MCP cell names no tool
+     * Which directory MORPHEUS reads is the choice of a person (ADR-0194): the row exists, its MCP cell names no tool
      * and its note says why. Violation planted on 26 December 2026 and withdrawn: a served {@code register_project}
      * named by the row passed the comparison above and failed here, by name.
      */

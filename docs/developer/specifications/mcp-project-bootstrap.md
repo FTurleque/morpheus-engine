@@ -85,7 +85,7 @@ planificateur et de la reprise, chacun testé de son côté.
 
 ### Aucun enregistrement (R3)
 
-`[DÉCISION]` Quel répertoire du poste MORPHEUS lit est le choix d'une personne, pas du modèle (ADR-0193). Un projet absent
+`[DÉCISION]` Quel répertoire du poste MORPHEUS lit est le choix d'une personne, pas du modèle (ADR-0194). Un projet absent
 de `list_projects` s'enregistre par `morpheus projects add --workspace <répertoire>`, et les instructions du serveur le
 disent.
 
@@ -210,7 +210,7 @@ Aucune de ces branches ne ferme la session.
 
 ## Sources
 
-- Décisions : [DATA-0193](../../architecture/adr/DATA-0193-publication-complete-par-un-seul-cas-d-usage.md) (points 6 et 8),
+- Décisions : [DATA-0194](../../architecture/adr/DATA-0194-publication-complete-simple-ou-composee-par-les-cas-d-usage-de-l-application.md) (points 8 et 10),
   [ARCH-0149](../../architecture/adr/ARCH-0149-une-commande-et-un-outil-sont-servis-par-une-classe-de-capacite.md),
   [ARCH-0179](../../architecture/adr/ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md), BE-0151 (page commune),
   BE-0106 (échéance).

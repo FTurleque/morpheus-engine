@@ -63,7 +63,7 @@ n'est pas fixée ici.
 ### Écritures d'un autre ordre
 
 Un outil ou une route `WRITE` ne mute pas forcément une source ou un cycle de vie. `sync_project` publie un snapshot
-dans la base de MORPHEUS, sans confirmation ni révision attendue (ADR-0193). Les portefeuilles, les vues enregistrées
+dans la base de MORPHEUS, sans confirmation ni révision attendue (ADR-0194). Les portefeuilles, les vues enregistrées
 et les packs de règles sont une configuration de MORPHEUS : ce qu'une de leurs écritures exige en propre est noté sur sa
 ligne de `contracts/public-surfaces.tsv`.
 
@@ -94,7 +94,7 @@ ligne de `contracts/public-surfaces.tsv`.
 10. **Surfaces** : une évaluation reste read-only ; une écriture est déclarée `WRITE` dans
     `contracts/public-surfaces.tsv`.
 
-Périmètre : providers, mutations du cycle de vie. Hors : transitions (ADR-0119), publier (ADR-0193).
+Périmètre : providers, mutations du cycle de vie. Hors : transitions (ADR-0119), publier (ADR-0194).
 
 ## Do's and Don'ts
 

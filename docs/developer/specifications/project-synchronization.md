@@ -42,7 +42,7 @@ l'horloge ; il ne connaît aucun transport et ne garde rien entre deux appels.
 | MCP `sync_project` | forcé sans snapshot `ACTIVE` seulement, sinon non forcé | ne publie rien quand aucune source n'a changé |
 
 `[EXISTANT VÉRIFIÉ]` Aucun exécuteur incrémental n'existe : le cas d'usage le déclare lui-même au planificateur, donc une
-publication se dit toujours `FULL_REBUILD`, avec sa raison (ADR-0193). Un déclencheur non forcé sur un projet sans snapshot
+publication se dit toujours `FULL_REBUILD`, avec sa raison (ADR-0194). Un déclencheur non forcé sur un projet sans snapshot
 `ACTIVE` est refusé (`IllegalArgumentException`) avant toute écriture : il n'aurait rien à décrire sans publier.
 
 ### Le reçu (R3)
@@ -182,7 +182,7 @@ Chaque issue du cas d'usage a son test unitaire dans
 
 ## Sources
 
-- ADR : [DATA-0193](../../architecture/adr/DATA-0193-publication-complete-par-un-seul-cas-d-usage.md) (un cas d'usage, sens du reçu), DATA-0143 (publication
+- ADR : [DATA-0194](../../architecture/adr/DATA-0194-publication-complete-simple-ou-composee-par-les-cas-d-usage-de-l-application.md) (un cas d'usage, sens du reçu), DATA-0143 (publication
   conservatrice), ARCH-0149 (une classe de capacité par famille), SEC-0157 (contenu du workspace non fiable).
 - Pages liées : [`project-ingestion-port.md`](project-ingestion-port.md),
   [`project-provider-binding.md`](project-provider-binding.md), [`http-failure-disclosure.md`](http-failure-disclosure.md).
