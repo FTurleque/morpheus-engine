@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * The providers a launcher packages, which a project is registered with and read through.
@@ -48,10 +49,21 @@ public final class PublishableProviderCatalog {
         return providers.stream().filter(candidate -> candidate.id().equals(providerId)).findFirst();
     }
 
-    /** The provider {@code project} was registered with, or a refusal that names it when this launcher packages none. */
+    /** The identifiers of the packaged providers as a refusal words them, in their order, or {@code none}. */
+    String packagedNames() {
+        return providers.isEmpty()
+                ? "none"
+                : providers.stream().map(provider -> provider.id().value()).collect(Collectors.joining(", "));
+    }
+
+    /**
+     * The provider {@code project} was registered with, or a refusal that names it and the packaged ones when this
+     * launcher does not package it.
+     */
     public PublishableProvider providerOf(ProjectStoreEntry project) {
         Objects.requireNonNull(project, "project");
-        return find(project.providerId()).orElseThrow(() -> new ProviderNotPackagedException(project.providerId()));
+        return find(project.providerId())
+                .orElseThrow(() -> new ProviderNotPackagedException(project.providerId(), packagedNames()));
     }
 
     /** What every packaged provider answers about {@code workspace}, in the order of their identifiers. */

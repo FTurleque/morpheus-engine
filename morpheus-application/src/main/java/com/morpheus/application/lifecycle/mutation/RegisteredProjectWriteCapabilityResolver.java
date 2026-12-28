@@ -1,5 +1,6 @@
 package com.morpheus.application.lifecycle.mutation;
 
+import com.morpheus.application.provider.ProviderNotPackagedException;
 import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
@@ -34,11 +35,12 @@ public final class RegisteredProjectWriteCapabilityResolver implements ChangeWri
             return ChangeWriteCapabilityObservation.denied(
                     "WRITE_CHANGE capability cannot be probed for non-file project root: " + root.scheme());
         }
-        PublishableProvider registered = catalog.find(project.providerId()).orElse(null);
-        if (registered == null) {
+        PublishableProvider registered;
+        try {
+            registered = catalog.providerOf(project);
+        } catch (ProviderNotPackagedException notPackaged) {
             return ChangeWriteCapabilityObservation.denied(
-                    "WRITE_CHANGE is unavailable: the provider of this project is not packaged by this launcher: "
-                            + project.providerId());
+                    "WRITE_CHANGE is unavailable: " + notPackaged.getMessage());
         }
 
         ProviderProbeResult probe = registered.provider().probe(Path.of(root.value()));

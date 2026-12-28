@@ -3,6 +3,9 @@ package com.morpheus.api;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.provider.PublishableProviderCatalog;
+import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
+import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -83,6 +86,10 @@ class MorpheusProjectProviderBindingApiServiceContractTest {
         MorpheusProjectRegistryApiService registry = registry(ApiTestProviders.catalog());
         String projectId = ((Map<?, ?>) registry.registerProject(
                 RepositoryRoot.fixture("openspec-basic").toString()).project()).get("projectId").toString();
+        new MorpheusProjectSyncApiService(tempDirectory.resolve("registry.db"), OperationalRecorder.noop(),
+                Optional.empty(), ApiTestProviders.catalog()).sync(projectId, Optional.empty());
+        Optional<KnowledgeSnapshotMetadata> active = activeSnapshot(projectId);
+        assertTrue(active.isPresent(), "the project has an ACTIVE snapshot before the refusal");
 
         MorpheusProjectSyncApiService withoutProviders = new MorpheusProjectSyncApiService(
                 tempDirectory.resolve("registry.db"), OperationalRecorder.noop(), Optional.empty(),
@@ -90,8 +97,16 @@ class MorpheusProjectProviderBindingApiServiceContractTest {
         ApiFailure refused = assertThrows(ApiFailure.class, () -> withoutProviders.sync(projectId, Optional.empty()));
 
         assertEquals(409, refused.status());
-        assertTrue(refused.getMessage().contains("openspec"), refused.getMessage());
-        assertFalse(refused.getMessage().contains(tempDirectory.toString()), refused.getMessage());
+        assertEquals("the provider of this project is not packaged by this launcher: openspec"
+                + "; packaged providers: none", refused.getMessage());
+        assertEquals(active, activeSnapshot(projectId));
+    }
+
+    private Optional<KnowledgeSnapshotMetadata> activeSnapshot(String projectId) {
+        try (SqliteSpecificationKnowledgeStore snapshots =
+                     new SqliteSpecificationKnowledgeStore(tempDirectory.resolve("registry.db"))) {
+            return snapshots.activeSnapshot(ProjectSpecificationId.parse(projectId));
+        }
     }
 
     private MorpheusProjectRegistryApiService registry(PublishableProviderCatalog providers) {

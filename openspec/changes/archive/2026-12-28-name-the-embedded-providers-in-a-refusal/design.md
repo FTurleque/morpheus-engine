@@ -22,7 +22,9 @@
   `ProjectRegistration`, qui l'appelle désormais. `ProviderNotPackagedException` reçoit cette liste.
 - **Gouvernance et portefeuille** : `RegisteredProjectWriteCapabilityResolver` compose sa raison à partir du message de l'exception
   du catalogue, sans recopier le texte.
-- Aucun transport ne change : chacun relaie déjà le message, filtré par `ServerLocationDisclosure`.
+- Aucun transport ne change : chacun relaie déjà le message. Un refus levé en exception est filtré par
+  `ServerLocationDisclosure` sur HTTP et MCP ; la CLI, locale, l'écrit tel quel. La raison de `WRITE_CHANGE` sort dans un
+  résultat, sans ce filtre : pour cette cause, elle ne contient que des identifiants de providers.
 
 ## Modèle de domaine et invariants
 

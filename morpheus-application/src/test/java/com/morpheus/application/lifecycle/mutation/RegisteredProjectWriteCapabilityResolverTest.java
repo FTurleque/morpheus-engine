@@ -51,12 +51,13 @@ class RegisteredProjectWriteCapabilityResolverTest {
         projects.entry = Optional.of(new ProjectStoreEntry(
                 projectId, SourceLocator.file("workspace"), new ProviderId("gone")));
 
-        ChangeWriteCapabilityObservation observation = resolver(FixedPublishableProvider.writer("openspec"))
+        ChangeWriteCapabilityObservation observation = resolver(
+                FixedPublishableProvider.writer("structured-markdown"), FixedPublishableProvider.writer("openspec"))
                 .resolve(projectId);
 
         assertFalse(observation.writeAllowed());
-        assertEquals("WRITE_CHANGE is unavailable: the provider of this project is not packaged by this launcher: gone",
-                observation.reason());
+        assertEquals("WRITE_CHANGE is unavailable: the provider of this project is not packaged by this launcher: gone"
+                + "; packaged providers: openspec, structured-markdown", observation.reason());
     }
 
     @Test

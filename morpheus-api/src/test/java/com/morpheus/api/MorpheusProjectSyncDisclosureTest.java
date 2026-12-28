@@ -1,6 +1,11 @@
 package com.morpheus.api;
 
 import com.morpheus.api.local.MorpheusHttpServer;
+import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.source.SourceLocator;
+import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -24,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * text handed the caller the server's layout. The route now answers with the stable code and drops any value
  * that names a location.</p>
  *
- * <p>The failure is provoked with a real unreadable file rather than a stub, so what is asserted is the
+ * <p>The incomplete scan is provoked with a real unreadable file rather than a stub, so what is asserted is the
  * response of the running server. Removing read permission is reproducible only where POSIX permissions
  * exist; {@link MorpheusProjectSyncApiServiceContractTest} carries the platform-independent half.</p>
  */
@@ -71,6 +76,27 @@ class MorpheusProjectSyncDisclosureTest {
             Files.setPosixFilePermissions(
                     tempDirectory.resolve("classified").resolve("workspace").resolve("openspec").resolve("spec.md"),
                     PosixFilePermissions.fromString("rw-------"));
+        }
+    }
+
+    @Test
+    void aProviderTheServerDoesNotPackageIsAnsweredWithThePackagedOnesAndWithoutTheWorkspace() throws Exception {
+        Path workspace = ApiTestProviders.openSpecWorkspace(tempDirectory.resolve("classified").resolve("workspace"));
+        Path database = tempDirectory.resolve("morpheus.db");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        try (SqliteSpecificationKnowledgeStore projects = new SqliteSpecificationKnowledgeStore(database)) {
+            projects.putProject(new ProjectStoreEntry(
+                    projectId, SourceLocator.file(workspace.toString()), new ProviderId("retired")));
+        }
+
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, ApiTestProviders.catalog())) {
+            ApiTestSupport.Response sync = http.post(server, "/projects/" + projectId + "/sync");
+
+            assertEquals(409, sync.status(), sync.body());
+            assertTrue(sync.body().contains("the provider of this project is not packaged by this launcher: retired"
+                    + "; packaged providers: openspec, structured-markdown"), sync.body());
+            assertFalse(sync.body().contains("classified"),
+                    () -> "the answer disclosed a server directory name: " + sync.body());
         }
     }
 }

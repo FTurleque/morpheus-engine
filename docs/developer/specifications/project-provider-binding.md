@@ -2,7 +2,8 @@
 
 Spec de référence : [`openspec/specs/project-provider-binding/spec.md`](../../../openspec/specs/project-provider-binding/spec.md)
 · Relevé du 2026-12-18.
-· Vues relevées le 2026-12-24 sur `9edf499a`.
+· Vues relevées le 2026-12-24 sur `9edf499a` ; les deux vues de composants, la séquence de la capacité d'écriture et
+celle de la synchronisation refusée, le 2026-12-28.
 
 ## Objet et périmètre
 
@@ -29,6 +30,7 @@ répertoire avec chaque provider embarqué, et la publication, l'analyse d'un ch
 | R3 | Registration SHALL report the provider it retains among several supporting ones | la plus haute priorité du catalogue l'emporte, la réponse nomme le provider retenu et les autres ; à priorité égale, refus `MULTIPLE_PROVIDER_MATCHES` | `[EXIGENCE]` |
 | R4 | A project registered before its provider was recorded SHALL read back with the OpenSpec provider | la migration V028 écrit `openspec` pour tout projet existant | `[EXIGENCE]` |
 | R5 | The write capability of a project SHALL be resolved from its registered provider | seul le provider inscrit est sondé ; le refus le nomme | `[EXIGENCE]` |
+| R6 | A refusal of a provider the launcher does not package SHALL name the packaged providers | le refus nomme le provider enregistré, puis les providers embarqués dans l'ordre de leurs identifiants, ou `none` ; jamais le répertoire | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -59,18 +61,25 @@ provider. `ProjectSnapshotImportService` ne réécrit plus l'entrée d'un projet
 tests, avec le plus petit identifiant de provider que nomme la provenance des spécifications du contenu ; un contenu sans
 spécification est refusé.
 
-### La capacité d'écriture (R5)
+### La capacité d'écriture (R5, R6)
 
 `[EXISTANT VÉRIFIÉ]` `RegisteredProjectWriteCapabilityResolver` lit le provider de l'entrée dans le catalogue, ne sonde
 que lui, et refuse en nommant le provider : projet non enregistré, racine qui n'est pas un fichier, provider non embarqué
-par ce launcher, provider qui ne supporte plus le répertoire, provider qui ne déclare pas `WRITE_CHANGE`. Le refus
-« plusieurs providers exposent `WRITE_CHANGE` » n'existe plus.
+par ce launcher, provider qui ne supporte plus le répertoire, provider qui ne déclare pas `WRITE_CHANGE`. Pour un
+provider non embarqué, la raison est `WRITE_CHANGE is unavailable:` suivi du message ci-dessous.
 
-### Un provider non embarqué (R1)
+### Un provider non embarqué (R1, R6)
 
-`[EXISTANT VÉRIFIÉ]` Un projet dont le provider n'est pas dans le catalogue du launcher en cours est refusé par son nom
-avant toute lecture, à la synchronisation et à l'analyse d'un changement : HTTP `409`, CLI `STATE_ERROR`. Aucun autre
-provider ne le lit à sa place.
+`[EXISTANT VÉRIFIÉ]` Un projet dont le provider n'est pas dans le catalogue du launcher en cours est refusé avant toute
+lecture, à la synchronisation et à l'analyse d'un changement : HTTP `409`, CLI `STATE_ERROR`, résultat d'outil MCP
+`isError: true`. Aucun autre provider ne le lit à sa place. Le message est le même partout :
+
+```text
+the provider of this project is not packaged by this launcher: <enregistré>; packaged providers: <liste ou none>
+```
+
+`PublishableProviderCatalog.packagedNames()` est seul à mettre cette liste en texte ; le refus d'un enregistrement
+(`NO_PROVIDER_FOUND`) l'emploie aussi. Le message ne nomme ni la racine du projet ni aucun autre emplacement.
 
 ## Diagrammes
 
@@ -79,8 +88,10 @@ provider ne le lit à sa place.
 | Composants | flowchart (composants, adaptation UML) | Qui construit un provider, et qui le reçoit ? | CLI et câblage ; API HTTP locale et distante ; Serveur MCP ; Ingestion et publication ; Gouvernance et portefeuille ; Providers et plugins ; Persistance | R1, R2, R3, R5 | [ci-dessous](#qui-construit-un-provider-et-qui-le-reçoit-) |
 | Activité | flowchart (activité, adaptation UML) | Que devient un répertoire à l'enregistrement ? | Ingestion et publication | R1, R2, R3 | [ci-dessous](#que-devient-un-répertoire-à-lenregistrement-) |
 | Séquence | sequenceDiagram | Dans quel ordre l'enregistrement lit-il, sonde-t-il et écrit-il ? | CLI et câblage ; API HTTP locale et distante ; Ingestion et publication ; Persistance | R1, R2, R3 | [ci-dessous](#dans-quel-ordre-lenregistrement-lit-il-sonde-t-il-et-écrit-il-) |
-| Séquence | sequenceDiagram | Comment la capacité d'écriture d'un projet est-elle décidée ? | Gouvernance et portefeuille ; Ingestion et publication ; Providers et plugins ; Persistance | R5 | [ci-dessous](#comment-la-capacité-décriture-dun-projet-est-elle-décidée-) |
+| Séquence | sequenceDiagram | Comment la capacité d'écriture d'un projet est-elle décidée ? | Gouvernance et portefeuille ; Ingestion et publication ; Providers et plugins ; Persistance | R5, R6 | [ci-dessous](#comment-la-capacité-décriture-dun-projet-est-elle-décidée-) |
 | Classes | classDiagram | Quels types relient un projet à son provider ? | Ingestion et publication ; Socle applicatif ; Gouvernance et portefeuille | R1, R3, R5 | [ci-dessous](#quels-types-relient-un-projet-à-son-provider-) |
+| Composants | flowchart (composants, adaptation UML) | Qui met la liste en texte, et qui la relaie ? | CLI et câblage ; API HTTP locale et distante ; Serveur MCP ; Ingestion et publication ; Gouvernance et portefeuille | R6 | [ci-dessous](#qui-met-la-liste-en-texte-et-qui-la-relaie-) |
+| Séquence | sequenceDiagram | Que reçoit l'appelant d'une synchronisation refusée ? | CLI et câblage ; API HTTP locale et distante ; Serveur MCP ; Ingestion et publication | R1, R6 | [ci-dessous](#que-reçoit-lappelant-dune-synchronisation-refusée-) |
 | Persistance | erDiagram | Où le provider d'un projet est-il écrit ? | Persistance | R1, R4 | [ci-dessous](#où-le-provider-dun-projet-est-il-écrit-) |
 
 Non applicables : états (le provider est fixé à l'enregistrement et ne change plus) ; paquets (aucune frontière propre ; la règle
@@ -113,14 +124,14 @@ flowchart LR
     MM -->|catalogue| CLI
     MM -->|catalogue| LCL
     MM -->|catalogue et résolveur| HTTP
-    MM -->|résolveur seul| MCP
+    MM -->|catalogue et résolveur| MCP
     MM --> CWR
     CLI --> REG
     HTTP --> REG
     LCL --> WCR
     CWR --> WCR
     REG -->|probeAll| CAT
-    WCR -->|find| CAT
+    WCR -->|providerOf| CAT
     CAT --> PPR
     REG -->|putProject| PST
     WCR -->|findProject| PST
@@ -129,11 +140,13 @@ flowchart LR
 ```
 
 - `PackagedProviders` est le seul à construire un provider ; les commandes et les serveurs reçoivent le catalogue.
-- Le serveur MCP n'enregistre ni ne publie : il ne reçoit que le résolveur de `WRITE_CHANGE`.
+- Le serveur MCP n'enregistre aucun projet. Il reçoit le catalogue, par lequel `sync_project` publie et
+  `analyze_change` lit, et le résolveur de `WRITE_CHANGE`.
 - Les deux chemins de l'écriture, la commande locale et les serveurs, finissent dans le même
   `RegisteredProjectWriteCapabilityResolver`.
-- `sync` et `analyze-change` lisent aussi le provider d'un projet dans le catalogue, par `providerOf` ; cette lecture est
-  décrite par [`project-ingestion-port`](project-ingestion-port.md).
+- Les commandes `sync` et `analyze-change`, la route HTTP de synchronisation et les outils MCP `sync_project` et
+  `analyze_change` lisent aussi le provider d'un projet dans le catalogue, par `providerOf` ; cette lecture est décrite
+  par [`project-ingestion-port`](project-ingestion-port.md).
 
 ### Que devient un répertoire à l'enregistrement ?
 
@@ -189,7 +202,7 @@ sequenceDiagram
 
 ### Comment la capacité d'écriture d'un projet est-elle décidée ?
 
-Type : sequenceDiagram · Existant vérifié · Exigence R5.
+Type : sequenceDiagram · Existant vérifié · Exigences R5, R6.
 
 ```mermaid
 sequenceDiagram
@@ -203,9 +216,9 @@ sequenceDiagram
     alt projet absent, ou racine qui n'est pas un fichier
         W-->>M: denied(raison)
     else projet lu
-        W->>C: find(project.providerId)
+        W->>C: providerOf(projet)
         alt provider non embarqué
-            W-->>M: denied, le provider est nommé
+            W-->>M: denied, provider enregistré puis providers embarqués ou none
         else provider embarqué
             W->>P: probe(racine)
             alt répertoire non supporté, ou WRITE_CHANGE non déclaré
@@ -287,6 +300,54 @@ classDiagram
 - `PublishableProvider` refuse un lecteur dont l'identifiant diffère de celui du provider, et une priorité négative.
 - `PublishableProviderCatalog.none()` ne contient aucun provider : tout enregistrement y est refusé.
 
+### Qui met la liste en texte, et qui la relaie ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigence R6.
+
+```mermaid
+flowchart LR
+    subgraph transports["CLI, Serveur MCP, API HTTP"]
+        relais["relais du message"]
+    end
+    subgraph ingestion["Ingestion et publication"]
+        inscription["ProjectRegistration"]
+        catalogue["PublishableProviderCatalog"]
+        refus["ProviderNotPackagedException"]
+    end
+    subgraph gouvernance["Gouvernance et portefeuille"]
+        ecriture["RegisteredProjectWriteCapabilityResolver"]
+    end
+    relais -->|providerOf| catalogue
+    ecriture -->|providerOf| catalogue
+    inscription -->|packagedNames| catalogue
+    catalogue -.->|"lève, avec la liste"| refus
+```
+
+- Le catalogue est le seul propriétaire de la liste et de sa forme.
+- La capacité d'écriture reprend le message du refus ; elle ne le recompose pas.
+
+### Que reçoit l'appelant d'une synchronisation refusée ?
+
+Type : sequenceDiagram · Existant vérifié · Exigences R1, R6.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as CLI, MCP ou HTTP
+    participant K as PublishableProviderCatalog
+    participant P as PublishableProvider
+    A->>K: providerOf(projet)
+    alt provider embarqué
+        K-->>A: le provider enregistré
+        A->>P: lecture du workspace
+    else provider non embarqué
+        K-->>A: ProviderNotPackagedException, provider enregistré puis providers embarqués ou none
+        Note over A,P: aucun autre provider ne lit le workspace
+    end
+```
+
+- Le refus précède toute lecture : aucun provider de repli n'est choisi, et le snapshot `ACTIVE` reste en place.
+
 ### Où le provider d'un projet est-il écrit ?
 
 Type : erDiagram · Existant vérifié · Exigences R1, R4.
@@ -337,9 +398,14 @@ erDiagram
 | R4 | A database written by the last released schema is upgraded | D3 ; vue de persistance | [`ReleasedSchemaUpgradeTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/runtime/ReleasedSchemaUpgradeTest.java) (provider relu `openspec` après la migration) |
 | R5 | The registered provider does not declare the capability | D7 ; séquence de la capacité d'écriture | [`RegisteredProjectWriteCapabilityResolverTest`](../../../morpheus-application/src/test/java/com/morpheus/application/lifecycle/mutation/RegisteredProjectWriteCapabilityResolverTest.java)`#aRegisteredProviderThatDeclaresNoWriteCapabilityMeansNoWriteCapability` |
 | R5 | Another provider supports the same root | D7 ; séquence de la capacité d'écriture | `RegisteredProjectWriteCapabilityResolverTest#anotherWriterPackagedBesideTheRegisteredProviderIsNeitherProbedNorAnAmbiguity` |
+| R6 | A synchronization names what the launcher packages | séquence de la synchronisation refusée | [`PublishableProviderCatalogTest`](../../../morpheus-application/src/test/java/com/morpheus/application/provider/PublishableProviderCatalogTest.java)`#aProjectWhoseProviderTheCatalogDoesNotHoldIsRefusedByNameAndNeverReadByAnotherProvider` ; `MorpheusCliTest#aProjectWhoseProviderTheLauncherDoesNotPackageIsRefusedWithTheProvidersItPackages` ; [`MorpheusProjectMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusProjectMcpToolsTest.java)`#aProviderTheLauncherDoesNotPackageIsNamedWithThePackagedOnesAndNothingIsRead` ; `MorpheusProjectProviderBindingApiServiceContractTest#aProjectWhoseProviderTheServerDoesNotPackageIsRefusedByNameBeforeAnyRead` (snapshot `ACTIVE` inchangé) |
+| R6 | A launcher that packages no provider | séquence de la synchronisation refusée | `PublishableProviderCatalogTest#aCatalogThatPackagesNoProviderSaysNoneBesideTheProviderOfTheProject` |
+| R6 | The write capability is denied for the same cause | vue de composants de R6 ; séquence de la capacité d'écriture | `RegisteredProjectWriteCapabilityResolverTest#aProjectWhoseProviderTheLauncherDoesNotPackageIsDeniedByName` |
+| R6 | The refusal is relayed without a location | vue de composants de R6 | [`MorpheusProjectSyncDisclosureTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusProjectSyncDisclosureTest.java)`#aProviderTheServerDoesNotPackageIsAnsweredWithThePackagedOnesAndWithoutTheWorkspace` ; [`MorpheusRemoteHttpServerTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/MorpheusRemoteHttpServerTest.java)`#remoteFacadeRequiresBearerEnforcesRolesAndBoundsConcurrency` ; `MorpheusProjectMcpToolsTest#aProviderTheLauncherDoesNotPackageIsNamedWithThePackagedOnesAndNothingIsRead` |
 
 ## Sources
 
 - Changement : `openspec/changes/archive/2026-12-24-publish-a-project-through-the-provider-it-was-registered-with/` (conception D1 à D8).
+- Changement de R6 : `name-the-embedded-providers-in-a-refusal` (conception D1).
 - Décision : ADR-0178 ; ADR-0169 reste le choix du provider de référence.
 - Pages liées : [`project-ingestion-port.md`](project-ingestion-port.md), [`../OPENSPEC_PROVIDER.md`](../OPENSPEC_PROVIDER.md).

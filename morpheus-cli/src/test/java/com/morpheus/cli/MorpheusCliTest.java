@@ -4,6 +4,7 @@ import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.query.RequirementSearchQuery;
+import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.sync.ProjectSyncState;
 import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.cli.command.CliExitCode;
@@ -14,7 +15,9 @@ import com.morpheus.cli.launch.RemoteApiLaunchOptions;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
+import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.traceability.TraceabilityEntityKind;
 import com.morpheus.domain.traceability.TraceabilityEntityRef;
 import com.morpheus.domain.traceability.TraceabilityLink;
@@ -1080,6 +1083,27 @@ class MorpheusCliTest {
         assertEquals(0, changed.exitCode(), changed.stderr());
         assertEquals("true", value(changed.stdout(), "published"),
                 "the source of a Structured Markdown project is scanned under the directory its provider states");
+    }
+
+    @Test
+    void aProjectWhoseProviderTheLauncherDoesNotPackageIsRefusedWithTheProvidersItPackages() throws Exception {
+        Path data = Files.createDirectory(tempDir.resolve("retired-data"));
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        try (SqliteOperationRuntime runtime =
+                     SqliteOperationRuntime.open(data.resolve("morpheus.db"), OperationalRecorder.noop())) {
+            runtime.snapshots().putProject(new ProjectStoreEntry(projectId,
+                    SourceLocator.file(tempDir.resolve("retired-workspace").toString()), new ProviderId("retired")));
+        }
+
+        for (Invocation refused : List.of(
+                invokeWithData(data, "sync", "--project", projectId.toString()),
+                invokeWithData(data, "analyze-change", "--project", projectId.toString(),
+                        "--change", DomainIdentity.generate().toString()))) {
+            assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), refused.stderr());
+            assertTrue(refused.stderr().contains("the provider of this project is not packaged by this launcher: retired"
+                    + "; packaged providers: openspec, structured-markdown"), refused.stderr());
+            assertFalse(refused.stderr().contains("retired-workspace"), refused.stderr());
+        }
     }
 
     private Invocation invokeWithData(Path data, String... command) {

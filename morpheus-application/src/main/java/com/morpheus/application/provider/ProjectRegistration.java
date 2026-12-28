@@ -50,7 +50,7 @@ public final class ProjectRegistration {
         }
         if (supporting.isEmpty()) {
             throw new ProviderRegistrationRefusedException(DiagnosticCode.NO_PROVIDER_FOUND,
-                    "no packaged provider supports this workspace; packaged providers: " + packagedProviders()
+                    "no packaged provider supports this workspace; packaged providers: " + catalog.packagedNames()
                             + probeRefusals(probes));
         }
         int highest = supporting.stream().mapToInt(PublishableProvider::priority).max().orElseThrow();
@@ -92,12 +92,6 @@ public final class ProjectRegistration {
                 .map(candidate -> candidate.id().value())
                 .sorted()
                 .collect(Collectors.joining(", "));
-    }
-
-    private String packagedProviders() {
-        return catalog.providers().isEmpty()
-                ? "none"
-                : catalog.providers().stream().map(provider -> provider.id().value()).collect(Collectors.joining(", "));
     }
 
     /**

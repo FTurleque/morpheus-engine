@@ -199,7 +199,7 @@ class QualityAndChangeAnalysisMcpToolsTest {
     }
 
     @Test
-    void aProviderTheLauncherDoesNotPackageIsNamed() {
+    void aProviderTheLauncherDoesNotPackageIsNamedWithThePackagedOnes() {
         ProjectSpecificationId foreign = ProjectSpecificationId.generate();
         try (SqliteSpecificationKnowledgeStore snapshots = new SqliteSpecificationKnowledgeStore(database)) {
             snapshots.putProject(new ProjectStoreEntry(foreign,
@@ -209,7 +209,8 @@ class QualityAndChangeAnalysisMcpToolsTest {
         String refusal = refused("analyze_change",
                 Map.of("projectId", foreign.toString(), "changeId", McpToolCall.ABSENT_PROJECT_ID));
 
-        assertTrue(refusal.contains("absent-provider"), refusal);
+        assertEquals("the provider of this project is not packaged by this launcher: absent-provider"
+                + "; packaged providers: scripted", refusal);
     }
 
     // ---------------------------------------------------------------------------------------------

@@ -50,10 +50,15 @@ class MorpheusRemoteHttpServerTest {
         ApiTestProviders.openSpecWorkspace(allowedWorkspace);
         Path outsideWorkspace = Files.createDirectory(temp.resolve("outside-workspace"));
         ProjectSpecificationId persistedOutsideProject = ProjectSpecificationId.generate();
+        Path unpackagedWorkspace = Files.createDirectory(allowedWorkspaceRoot.resolve("unpackaged"));
+        ProjectSpecificationId persistedUnpackagedProject = ProjectSpecificationId.generate();
         try (SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
             store.putProject(new ProjectStoreEntry(
                     persistedOutsideProject,
                     SourceLocator.file(outsideWorkspace.toString()), new ProviderId("openspec")));
+            store.putProject(new ProjectStoreEntry(
+                    persistedUnpackagedProject,
+                    SourceLocator.file(unpackagedWorkspace.toString()), new ProviderId("retired")));
         }
         // Make backup requests long enough for a deterministic maxConcurrent=1 saturation proof.
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
@@ -160,6 +165,14 @@ class MorpheusRemoteHttpServerTest {
                     write.token(),
                     null);
             assertPersistedOutsideProjectSyncRejected(persistedOutsideSync, outsideWorkspace);
+
+            HttpResponse<String> unpackagedProviderSync = send(
+                    client,
+                    base.resolve("/api/v1/projects/" + persistedUnpackagedProject + "/sync"),
+                    "POST",
+                    write.token(),
+                    null);
+            assertUnpackagedProviderSyncNamesTheProvidersOnly(unpackagedProviderSync);
 
             Path linkedWorkspace = allowedWorkspaceRoot.resolve("linked-outside");
             if (createSymlink(linkedWorkspace, outsideWorkspace)) {
@@ -366,6 +379,14 @@ class MorpheusRemoteHttpServerTest {
     private void assertPersistedOutsideProjectSyncRejected(HttpResponse<String> persistedOutsideSync, Path outsideWorkspace) {
         assertEquals(400, persistedOutsideSync.statusCode(), persistedOutsideSync.body());
         assertFalse(persistedOutsideSync.body().contains(outsideWorkspace.toString()));
+    }
+
+    private void assertUnpackagedProviderSyncNamesTheProvidersOnly(HttpResponse<String> unpackagedProviderSync) {
+        String body = unpackagedProviderSync.body();
+        assertEquals(409, unpackagedProviderSync.statusCode(), body);
+        assertTrue(body.contains("the provider of this project is not packaged by this launcher: retired"
+                + "; packaged providers: openspec, structured-markdown"), body);
+        assertFalse(body.contains("allowed-workspaces"), body);
     }
 
     private void assertLinkedOutsideWorkspaceRejected(HttpResponse<String> linkedRegistration) {

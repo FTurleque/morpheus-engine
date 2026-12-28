@@ -76,12 +76,15 @@ class ProjectRegistrationTest {
     @Test
     void aWorkspaceNoProviderSupportsIsRefusedUnderItsCodeAndNothingIsPersisted() {
         ProjectRegistration registration = registration(
+                FixedPublishableProvider.unsupported("structured-markdown").publishedAt(50),
                 FixedPublishableProvider.unsupported("openspec").publishedAt(100));
 
         ProviderRegistrationRefusedException refused = assertThrows(
                 ProviderRegistrationRefusedException.class, () -> registration.register(WORKSPACE));
 
-        assertTrue(refused.getMessage().startsWith(DiagnosticCode.NO_PROVIDER_FOUND.name()), refused.getMessage());
+        assertEquals("NO_PROVIDER_FOUND: no packaged provider supports this workspace"
+                + "; packaged providers: openspec, structured-markdown",
+                refused.getMessage());
         assertEquals(List.of(), projects.stored);
     }
 
@@ -92,7 +95,8 @@ class ProjectRegistrationTest {
         ProviderRegistrationRefusedException refused = assertThrows(
                 ProviderRegistrationRefusedException.class, () -> registration.register(WORKSPACE));
 
-        assertTrue(refused.getMessage().startsWith(DiagnosticCode.NO_PROVIDER_FOUND.name()), refused.getMessage());
+        assertEquals("NO_PROVIDER_FOUND: no packaged provider supports this workspace; packaged providers: none",
+                refused.getMessage());
         assertEquals(List.of(), projects.stored);
     }
 
