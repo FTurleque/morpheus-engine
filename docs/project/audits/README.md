@@ -7,6 +7,9 @@ consulter [`../governance/ROADMAP.md`](../governance/ROADMAP.md) et
 
 ## Index
 
+- [`2026-12-27/`](2026-12-27/README.md) — audit sept axes de `b808fef3`, 27 décembre 2026, documentation comprise :
+  41 constats dont 40 à traiter (`findings.md`, `findings.json`), architecture observée, plan d'action, découpage en six
+  sprints et tableau de bord autonome (`tableau-de-bord.html`) ;
 - [`2026-11-17/`](2026-11-17/README.md) — nouvel audit six axes de `a04f32bd`, 17 novembre 2026 : 62 constats
   (`findings.md`, `findings.json`), architecture observée, plan d'action et découpage en dix sprints ; revérifié le
   19 décembre 2026 sur `be16d585` ([`reverification-2026-12-19.md`](2026-11-17/reverification-2026-12-19.md)) et le
