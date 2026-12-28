@@ -10,7 +10,7 @@ Toujours `./mvnw`, avec un JDK 21 dans `JAVA_HOME`. Exiger `BUILD SUCCESS` et un
 | Zone | Contrôle ciblé |
 |---|---|
 | un module Java | `./mvnw test -pl <module> -am -Dtest=<Test> -Dsurefire.failIfNoSpecifiedTests=false` |
-| tous les modules et les règles d'architecture | `./mvnw test -pl morpheus-architecture-tests -am "-Dtest=!CoverageQualityGateTest,!ProviderPluginPlatformContractTest" -Dsurefire.failIfNoSpecifiedTests=false`, plus de 10 min |
+| tous les modules et les règles d'architecture | `./mvnw test -pl morpheus-architecture-tests -am "-Dtest=!CoverageQualityGateTest,!ProviderPluginPlatformContractTest,!M19PerformanceGate" -Dsurefire.failIfNoSpecifiedTests=false`, 20 à 40 min |
 | textes et cohérence seulement | la même commande avec `-Dgroups=coherence`, environ 3 min |
 | `scripts/*.py` | `python -B -m unittest discover -s scripts/tests` |
 | OpenSpec | `openspec validate --all --strict` : un avertissement est un échec |
@@ -18,7 +18,8 @@ Toujours `./mvnw`, avec un JDK 21 dans `JAVA_HOME`. Exiger `BUILD SUCCESS` et un
 | lignes modifiées, après `clean verify` | `scripts/check-diff-coverage.py`, 80 % des lignes et 70 % des branches |
 
 - `CoverageQualityGateTest` et `ProviderPluginPlatformContractTest` lisent les rapports JaCoCo et un JAR que seul `verify`
-  produit : ils échouent sous `test` dans un worktree neuf. La suite complète les prouve.
+  produit : ils échouent sous `test` dans un worktree neuf. `M19PerformanceGate` exige un tas borné
+  et se lance par son validateur. La suite complète prouve les deux premiers.
 - Suite complète : `./mvnw clean verify`. Rien ne s'édite pendant qu'elle tourne.
 - Le pilote lance la suite complète et les validateurs de jalon ; un agent s'en tient aux contrôles ciblés.
 - Seule la CI contrôle : le Setup Windows réel (`validate-m28.ps1` complet), CodeQL, `dependency-check`, et SonarQube sur
@@ -56,5 +57,7 @@ surface publique, `coverage-ratchet` pour un ratchet.
 - Dans Git Bash, `unset NoDefaultCurrentDirectoryInExePath` avant un validateur PowerShell.
 - `Decision` et `Do's and Don'ts` d'un ADR tiennent chacune en 2 000 caractères.
 - Un test de plus fait bouger les planchers de présence : les relire dans `config/`, jamais les baisser.
+- Sous WSL, exporter `JAVA_HOME` vers un JDK 21 ; depuis Git Bash, préfixer `wsl.exe` par `MSYS_NO_PATHCONV=1`.
+- Une montée de version cherche aussi la forme échappée `1\.2\.5`.
 - Un worktree porte un nom court : les chemins Windows sont limités.
 - `SUIVI.md` est écrit par le moteur de FURY ; ne pas l'éditer.
