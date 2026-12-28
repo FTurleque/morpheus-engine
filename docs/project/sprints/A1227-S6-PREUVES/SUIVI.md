@@ -1,0 +1,17 @@
+<!-- FURY AUDIT-1227 -->
+# A1227-S6-PREUVES · AUDIT-1227
+
+Suivi local déclaré par le pilote. CI et fusion non vérifiées.
+
+| Change | Vague | Tâches | État |
+|---|---:|---:|---|
+| keep-command-help-equal-to-its-options | 16 | 0/10 | En attente |
+| separate-framing-drafts-from-the-model-reference | 16 | 0/9 | En attente |
+| describe-the-delivered-code-in-active-pages | 13 | 0/12 | En attente |
+| keep-query-guide-examples-executable | 6 | 0/8 | En attente |
+| narrow-the-shared-agent-permissions | 7 | 0/7 | En attente |
+| point-agent-instructions-at-what-they-verify | 8 | 0/12 | En attente |
+| see-method-references-in-snapshot-reader-rules | 17 | 0/15 | En attente |
+| make-two-silent-tests-fail-or-skip-visibly | 9 | 0/14 | En attente |
+| check-the-tests-specification-pages-cite | 18 | 0/11 | En attente |
+| refuse-a-forgotten-presence-floor | 19 | 0/12 | En attente |

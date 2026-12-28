@@ -67,7 +67,7 @@ rafraîchir un projet composé : ils sont renvoyés à la CLI.
 - Modules : `morpheus-application`, `morpheus-cli`, `morpheus-mcp`, `morpheus-api`, `morpheus-architecture-tests`.
 - Contrats : lignes `project.sync` et `composition.sync` du manifeste, description de l'OpenAPI ; aucune route ni aucun outil nouveau.
 - Persistance : aucun schéma ne change ; `composition_snapshot_state` accepte déjà un snapshot non actif.
-- ADR : ADR-0194, consolidé, remplace DATA-0193 : ses points 5 et 7 (un cas d'usage ; HTTP publie toujours) gagnent
+- ADR : ADR-0194, consolidé, remplace DATA-0193 (archivé) : ses points 5 et 7 (un cas d'usage ; HTTP publie toujours) gagnent
   la publication composée et le refus. ADR-0084 reste vrai.
 - Coûteux à inverser : l'option publique et le refus, une fois publiés.
 - Ordre : après `give-the-archive-its-own-ingestion-budget` (décompte de l'archive additionné dans une composition). Fichiers

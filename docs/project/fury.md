@@ -10,13 +10,15 @@ Toujours `./mvnw`, avec un JDK 21 dans `JAVA_HOME`. Exiger `BUILD SUCCESS` et un
 | Zone | Contrôle ciblé |
 |---|---|
 | un module Java | `./mvnw test -pl <module> -am -Dtest=<Test> -Dsurefire.failIfNoSpecifiedTests=false` |
-| frontières, contrats, textes, workflows | `./mvnw test -pl morpheus-architecture-tests -am` |
+| tous les modules et les règles d'architecture | `./mvnw test -pl morpheus-architecture-tests -am "-Dtest=!CoverageQualityGateTest,!ProviderPluginPlatformContractTest" -Dsurefire.failIfNoSpecifiedTests=false`, plus de 10 min |
 | textes et cohérence seulement | la même commande avec `-Dgroups=coherence`, environ 3 min |
 | `scripts/*.py` | `python -B -m unittest discover -s scripts/tests` |
 | OpenSpec | `openspec validate --all --strict` : un avertissement est un échec |
 | dépendances | `./mvnw dependency:analyze` : aucun avertissement |
 | lignes modifiées, après `clean verify` | `scripts/check-diff-coverage.py`, 80 % des lignes et 70 % des branches |
 
+- `CoverageQualityGateTest` et `ProviderPluginPlatformContractTest` lisent les rapports JaCoCo et un JAR que seul `verify`
+  produit : ils échouent sous `test` dans un worktree neuf. La suite complète les prouve.
 - Suite complète : `./mvnw clean verify`. Rien ne s'édite pendant qu'elle tourne.
 - Le pilote lance la suite complète et les validateurs de jalon ; un agent s'en tient aux contrôles ciblés.
 - Seule la CI contrôle : le Setup Windows réel (`validate-m28.ps1` complet), CodeQL, `dependency-check`, et SonarQube sur

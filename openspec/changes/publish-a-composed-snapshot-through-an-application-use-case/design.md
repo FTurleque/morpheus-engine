@@ -242,7 +242,7 @@ flowchart LR
 - **Alternatives écartées :** étendre `ProjectSynchronization` à une liste de providers (deux reçus et deux politiques dans une
   classe) ; laisser l'enchaînement en CLI et y ajouter le scan (seconde copie).
 - **Compromis :** deux classes à garder parallèles ; la garde et l'étape d'avant validation sont communes.
-- **ADR :** ADR-0194, consolidé, remplace DATA-0193.
+- **ADR :** ADR-0194, consolidé, remplace DATA-0193 (archivé).
 
 ### D2 — Refuser, et une option de remplacement distincte de `--force`
 
