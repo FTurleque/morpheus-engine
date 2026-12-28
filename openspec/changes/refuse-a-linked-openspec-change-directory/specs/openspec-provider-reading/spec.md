@@ -40,6 +40,12 @@ diagnostic `INVALID_SOURCE` dont la source est le lien, relatif à l'espace de t
 - **THEN** CURRENT_SPECIFICATIONS est FAILED, le diagnostic a pour source `openspec/specs`, et aucune exception ne sort de la lecture
 - **AND** aucun chemin absolu n'apparaît dans le diagnostic
 
+#### Scenario: Un dossier archivé lié, hors de la fenêtre lue
+- **GIVEN** une archive plus longue que son budget et un dossier archivé ancien, hors de la fenêtre lue, qui est un lien
+- **WHEN** le provider lit l'espace
+- **THEN** aucun diagnostic ne nomme ce dossier, et le changement est compté parmi ceux laissés de côté
+- **AND** le même lien dans la fenêtre lue est refusé comme un dossier de changement lié
+
 #### Scenario: Une jonction Windows
 - **GIVEN** un espace Windows dont `openspec/changes/archive` est une jonction vers un répertoire extérieur
 - **WHEN** le provider lit l'espace

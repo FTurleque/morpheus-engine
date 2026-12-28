@@ -1,5 +1,11 @@
 # Tâches : contrôler les tests que citent les pages de spécification
 
+## Précisions de réalisation
+
+- Une citation `Classe#méthode` désigne cette méthode et aucune autre.
+- À l'archivage d'un change, sa page durable passe au nom daté dans le même commit ; rejouer `SpecificationPageCitationTest` après.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Lecteur partagé
 
 - [ ] 1.1 Extraire d'`AdrSourceCitationTest` (`morpheus-architecture-tests`) la lecture des spans et la recherche d'une déclaration dans une classe de support du module — exigence : `stated-fact-currency` › Un test cité par une page de spécification DOIT exister avec la méthode nommée ; constat AUD-DOC-11 ; vérification : les cas d'`AdrSourceCitationTest` passent sans être modifiés
@@ -24,10 +30,7 @@
 
 - [ ] 5.1 Lancer `openspec validate check-the-tests-specification-pages-cite --strict` — vérification : valide, aucun avertissement
 - [ ] 5.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a sa ligne et sa preuve, chaque vue dessinée a atteint la page
-- [ ] 5.3 Lancer `./mvnw clean verify` — vérification : succès, avec la date, l'état de l'arbre et les décomptes de tests, sautés compris
-- [ ] 5.4 Lancer `archgate check` — vérification : verdict consigné, aucune violation
-- [ ] 5.5 Lancer le validateur du dernier jalon livré sous Windows (`scripts/validate-m28.ps1`), version courante en argument — vérification : `validation-output/m28/validation-summary.txt` en succès
-- [ ] 5.6 Lancer le même validateur sous Linux (`scripts/validate-m28.sh`) — vérification : même relevé, en succès
+- [ ] 5.7 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

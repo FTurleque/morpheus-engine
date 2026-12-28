@@ -1,5 +1,10 @@
 # Tâches : tenir exécutables les exemples du guide des requêtes
 
+## Précisions de réalisation
+
+- La portée d'un exemple se lit dans ses options `--project` et `--portfolio` ; n'essayer que des commandes complètes.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Reproduction et gate
 
 - [ ] 1.1 Écrire `UserGuideQueryExamplesTest` (à écrire) dans `morpheus-architecture-tests` : lecture des blocs de code des pages actives, jonction des lignes continuées, appel de `QueryDslParser#parse` — exigence : `stated-fact-currency` › Un exemple de requête d'un guide utilisateur actif DOIT être accepté par l'analyseur du DSL ; constat AUD-DOC-01 ; vérification : rouge sur le dépôt avant 2.1, en nommant les cinq commandes en `status` ; le module porte déjà un test de même nature, `UserGuideInstallerNamesTest`
@@ -18,10 +23,7 @@
 
 - [ ] 4.1 Lancer `openspec validate keep-query-guide-examples-executable --strict` — vérification : valide, aucun avertissement
 - [ ] 4.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a sa ligne et sa preuve, chaque vue dessinée a atteint la page
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : succès, avec la date, l'état de l'arbre et les décomptes de tests, sautés compris
-- [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné, aucune violation
-- [ ] 4.5 Lancer le validateur du dernier jalon livré sous Windows (`scripts/validate-m28.ps1`), version courante en argument — vérification : `validation-output/m28/validation-summary.txt` en succès
-- [ ] 4.6 Lancer le même validateur sous Linux (`scripts/validate-m28.sh`) — vérification : même relevé, en succès
+- [ ] 4.7 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

@@ -5,6 +5,11 @@ archivé dit qu'il est archivé. Constat servi : AUD-ARC-37. Préalable : `Named
 `SnapshotBusinessContentStore#standingOf` du change `answer-unknown-when-a-guarded-change-is-absent-or-archived` sont livrés, ainsi que
 `answer-an-absent-project-or-change-the-same-way-everywhere` et `project-sync-and-change-status-once`.
 
+## Précisions de réalisation
+
+- L'état d'orchestration et la transition gardent la réponse « introuvable ».
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Reproduire
 
 - [ ] 1.1 Écrire `ArchivedChangeRefusalCliTest` (`morpheus-cli`), à écrire : `constraints evaluate` sur un changement archivé, absent, et en cours sans contrainte, en texte et avec `--json` — exigence : R-ARCHIVE ; vérification : rouge sur l'archivé (0 au lieu de 4), vert sur les deux autres
@@ -28,8 +33,7 @@ archivé dit qu'il est archivé. Constat servi : AUD-ARC-37. Préalable : `Named
 
 - [ ] 4.1 Lancer `openspec validate say-that-a-named-change-is-archived --strict` — vérification : aucun avertissement
 - [ ] 4.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a une preuve existante ou est marqué « preuve manquante »
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris
-- [ ] 4.4 Lancer `archgate check` — vérification : verdict et nombre de règles
+- [ ] 4.5 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

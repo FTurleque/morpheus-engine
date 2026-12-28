@@ -76,7 +76,7 @@ avait quitté le workspace. Ce qui reste :
 - les références externes et de portefeuille vers lui : elles se comportent comme pour un changement retiré du workspace.
 
 Une lecture partielle d'un changement ensuite jeté peut laisser des liaisons d'identité sans contenu. Elles sont inoffensives
-(reprises telles quelles si le changement est lu plus tard) et disparaissent avec `resolve-new-identities-in-one-transaction`.
+(reprises telles quelles si le changement est lu plus tard); elles restent après `resolve-new-identities-in-one-transaction`.
 
 ## Contrats d'interface
 

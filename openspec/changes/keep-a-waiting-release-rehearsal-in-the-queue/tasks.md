@@ -1,5 +1,10 @@
 # Tâches : garder une répétition de release demandée à l'abri des autres exécutions
 
+## Précisions de réalisation
+
+- Les deux lancements manuels rapprochés sont une vérification d'après fusion.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. La clé et son contrat (AUD-DEP-47)
 
 - [ ] 1.1 Ajouter à `ReleaseGateRehearsalContractTest` la lecture du bloc `concurrency` de `nightly.yml` et ses violations plantées (groupe commun, clé par commit, `cancel-in-progress: true`, bloc absent) — exigence : `release-gate-rehearsal` › Une répétition demandée n'est ni annulée ni remplacée par une autre exécution ; vérification : la méthode échoue sur le workflow actuel et nomme les deux événements
@@ -14,9 +19,7 @@
 
 - [ ] 3.1 `openspec validate keep-a-waiting-release-rehearsal-in-the-queue --strict` — vérification : aucun avertissement
 - [ ] 3.2 Relire la matrice de traçabilité de la page durable — vérification : chaque scénario a sa preuve ou sa limite
-- [ ] 3.3 `./mvnw clean verify` — vérification : décomptes relevés
-- [ ] 3.4 `archgate check` — vérification : aucun avertissement
-- [ ] 3.5 Mainteneur, après la fusion : deux lancements manuels rapprochés — vérification : `gh run list --workflow nightly.yml --event workflow_dispatch` montre les deux en cours, aucun annulé
+- [ ] 3.6 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

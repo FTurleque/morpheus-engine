@@ -1,5 +1,12 @@
 # Tâches : servir l'analyse d'un changement en HTTP
 
+## Précisions de réalisation
+
+- Déclarer aussi `503 ACCESS_JOURNAL_UNAVAILABLE` sur la façade distante.
+- 3.2 emploie une échéance courte injectée. 3.4 mesure sur ce dépôt et sur le corpus M19 généré, nommés dans le relevé.
+- `API.md` dit qu'un changement archivé rend `404`.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Tests qui échouent d'abord
 
 - [ ] 1.1 Vérifier que `resolve-the-registered-workspace-once-in-the-application` est appliqué — exigence : La route d'analyse ne publie rien et ne divulgue aucun emplacement ; vérification : le service de
@@ -35,11 +42,8 @@
 ## 5. Vérification finale
 
 - [ ] 5.1 `openspec validate serve-change-analysis-over-http --strict`
-- [ ] 5.2 `./mvnw clean verify` sous Windows
-- [ ] 5.3 `./mvnw clean verify` sous Linux
-- [ ] 5.4 `archgate check`
-- [ ] 5.5 Validateur M26 avec la version courante
+- [ ] 5.6 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 
-- [ ] Appliquer après `resolve-the-registered-workspace-once-in-the-application` et `answer-an-absent-project-or-change-the-same-way-everywhere`
+- Appliquer après `resolve-the-registered-workspace-once-in-the-application` et `answer-an-absent-project-or-change-the-same-way-everywhere`

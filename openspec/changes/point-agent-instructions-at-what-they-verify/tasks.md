@@ -1,5 +1,10 @@
 # Tâches : faire pointer les consignes d'agent sur ce qu'elles vérifient
 
+## Précisions de réalisation
+
+- La table accepte un chemin de dépôt comme cible. Garder les chaînes que d'autres tests lisent, dont `SUPPORTED_SCHEMA_VERSION`.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Numéros d'ADR
 
 - [ ] 1.1 Ajouter à `GovernanceSurfaceCoherenceTest` (`morpheus-architecture-tests`) la lecture des numéros d'ADR et leur comparaison au registre, avec le cas archivé distingué du cas inconnu — exigence : `stated-fact-currency` › Un numéro d'ADR cité par une page de gouvernance IA DOIT désigner un ADR du registre en vigueur ; constat AUD-DOC-08 ; vérification : rouge sur le dépôt avant 1.3, en nommant les lignes de `.claude/rules/build.md` et l'exemple de `.claude/rules/documentation.md`
@@ -22,10 +27,7 @@
 
 - [ ] 4.1 Lancer `openspec validate point-agent-instructions-at-what-they-verify --strict` — vérification : valide, aucun avertissement
 - [ ] 4.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a sa ligne et sa preuve, chaque vue dessinée a atteint la page
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : succès, avec la date, l'état de l'arbre et les décomptes de tests, sautés compris
-- [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné, aucune violation
-- [ ] 4.5 Lancer le validateur du dernier jalon livré sous Windows (`scripts/validate-m28.ps1`), version courante en argument — vérification : `validation-output/m28/validation-summary.txt` en succès
-- [ ] 4.6 Lancer le même validateur sous Linux (`scripts/validate-m28.sh`) — vérification : même relevé, en succès
+- [ ] 4.7 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

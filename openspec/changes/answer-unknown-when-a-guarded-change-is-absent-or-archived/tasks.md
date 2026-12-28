@@ -4,6 +4,11 @@ Exigences de `historical-change-reading` citées par alias : **R-UNKNOWN** = « 
 ou archivé rend UNKNOWN » ; **R-AUTRES** = « Une garde dont le changement manque n'arrête pas l'évaluation des autres règles ».
 Constat servi par toutes les tâches : AUD-QUA-42.
 
+## Précisions de réalisation
+
+- Mettre aussi à jour `docs/user/CLI.md` §9.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Le rangement d'un changement nommé
 
 - [ ] 1.1 Écrire dans `BusinessContentQueryBackendParityTest` (`morpheus-architecture-tests`) le test à écrire qui lit `standingOf` pour un changement en cours, un archivé et un inconnu, sur les deux stores — exigence : R-UNKNOWN ; vérification : même réponse des deux stores, les trois valeurs observées
@@ -36,10 +41,7 @@ Constat servi par toutes les tâches : AUD-QUA-42.
 - [ ] 5.1 Lancer `openspec validate answer-unknown-when-a-guarded-change-is-absent-or-archived --strict` — vérification : aucun avertissement
 - [ ] 5.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a une preuve existante ou est marqué « preuve manquante »
 - [ ] 5.3 Vérifier que chaque ligne dessinée de « Vues du changement » a atteint sa destination et se rend — vérification : pages relues, syntaxe Mermaid contrôlée
-- [ ] 5.4 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris
-- [ ] 5.5 Lancer `archgate check` — vérification : verdict et nombre de règles
-- [ ] 5.6 Lancer `scripts/validate-m25.ps1` sous Windows — vérification : `validation-summary.txt`
-- [ ] 5.7 Lancer `scripts/validate-m25.sh` sous Linux — vérification : `validation-summary.txt`
+- [ ] 5.8 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

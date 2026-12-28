@@ -2,6 +2,11 @@
 
 Constat traité : AUD-QUA-44.
 
+## Précisions de réalisation
+
+- 2.1 couvre aussi `IncrementalSyncService#fail`. 2.2 nomme le test dans le relevé.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Reproduire
 
 - [ ] 1.1 Écrire dans `morpheus-application` le test « révision B sans source modifiée » — exigence : `project-synchronization` › Une révision de source n'est attachée qu'à un snapshot publié ; vérification : `ProjectSynchronizationTest` rouge, l'état porte B
@@ -26,9 +31,7 @@ Constat traité : AUD-QUA-44.
 
 - [ ] 5.1 Lancer `openspec validate attach-a-source-revision-only-to-a-published-snapshot --strict` — vérification : aucun avertissement
 - [ ] 5.2 Compléter la matrice de traçabilité et vérifier la destination de chaque vue — vérification : relecture de la page durable
-- [ ] 5.3 Lancer `./mvnw clean verify` sous Windows — vérification : arbre, date, décomptes de tests, sautés compris
-- [ ] 5.4 Lancer `./mvnw clean verify` sous Linux — vérification : idem
-- [ ] 5.5 Lancer `archgate check` dans un clone LF — vérification : nombre de règles et résultat
+- [ ] 5.6 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

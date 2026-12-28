@@ -1,5 +1,11 @@
 # Tâches : décrire le code livré dans les pages actives
 
+## Précisions de réalisation
+
+- 3.3 adapte `RemoteServerArchitectureTest#leavingTheNonExpiringIdentityFormatStaysExplicitAndNeverRotatesTokens`, qui exige « reste supporté en 1.2.1 » : l'assertion suit la nouvelle phrase, sans perdre ce qu'elle protège.
+- Garder les phrases que les tests de cohérence épinglent.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Provider OpenSpec et CI
 
 - [ ] 1.1 Dans `docs/developer/OPENSPEC_PROVIDER.md`, retirer la ligne « Phantom » du tableau, le paragraphe du faux positif, les trois premiers écarts connus et la mention de la section « Tests » ; garder les écarts de D2 — exigence : aucune modifiée ; constat AUD-DOC-02 ; vérification : chaque phrase restante relue contre `OpenSpecRequirementDeltaReader`, `OpenSpecRequirementDeltaReaderTest` exécuté et vert
@@ -22,8 +28,7 @@
 
 - [ ] 4.1 Lancer `openspec validate describe-the-delivered-code-in-active-pages --strict` — vérification : valide, aucun avertissement
 - [ ] 4.2 Lancer `./mvnw test -pl morpheus-architecture-tests -Dgroups=coherence` — vérification : 0 échec, avec le décompte
-- [ ] 4.3 Lancer `./mvnw clean verify` — vérification : succès, avec la date et l'état de l'arbre
-- [ ] 4.4 Lancer `archgate check` — vérification : verdict consigné, aucune violation
+- [ ] 4.5 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

@@ -1,5 +1,11 @@
 # Tâches : dire exactement ce que le profil d'outils core ne sert pas
 
+## Précisions de réalisation
+
+- La liste suit le catalogue livré : `get_requirement_history` est au profil `core`.
+- ADR-0179 : seule la phrase de Context qui énumère les absences renvoie à la liste.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Tests qui échouent d'abord
 
 - [ ] 1.1 Écrire `CoreProfileAbsencesAreDocumentedTest` dans `morpheus-architecture-tests` — exigence : Le guide des clients liste exactement ce que le profil core ne sert pas ; vérification : échoue sur le
@@ -26,9 +32,8 @@
 ## 4. Vérification finale
 
 - [ ] 4.1 `openspec validate say-what-the-core-tool-profile-leaves-out --strict`
-- [ ] 4.2 `./mvnw clean verify`
-- [ ] 4.3 `archgate check`
+- [ ] 4.4 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 
-- [ ] Appliquer et archiver après `remove-the-update-stub-from-the-mcp-catalogue`
+- Appliquer et archiver après `remove-the-update-stub-from-the-mcp-catalogue`

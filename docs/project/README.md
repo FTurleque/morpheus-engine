@@ -9,6 +9,7 @@ Cet espace sert à **piloter et auditer** le projet. Il ne sert ni à utiliser M
 | [`validation/`](validation/README.md) | preuves de sortie (`VALIDATION_*.md`) et [procédure de qualification de release](validation/RELEASE_QUALIFICATION.md) | daté, sauf la procédure |
 | [`audits/`](audits/README.md) | audits du dépôt, un relevé par date | daté |
 | [`sprints/`](sprints/campaigns/) | manifestes de campagne et tableaux de suivi des sprints, écrits par FURY (`SUIVI.md`) | daté |
+| [`fury.md`](fury.md) | fiche des agents d'une campagne FURY : contrôles, relecteurs et pièges de ce dépôt | actif |
 | [`history/adr/`](history/adr/README.md) | décisions retirées du registre des ADR, avec leur sort | archivé |
 | [`history/REQUALIFICATIONS_COUVERTURE.md`](history/REQUALIFICATIONS_COUVERTURE.md) | mesures et raisons de chaque hausse de ratchet de couverture | daté |
 | [`history/DETTES_ET_RISQUES_CLOS.md`](history/DETTES_ET_RISQUES_CLOS.md) | analyses des dettes et des risques clos, sorties du registre | daté |

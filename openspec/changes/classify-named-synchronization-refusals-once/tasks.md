@@ -4,6 +4,13 @@ Exigences citées par alias : **R-SYNC** = `project-synchronization` › Un refu
 surface ; **R-FAMILLE** = `http-failure-status-mapping` › Un refus nommé par l'application appartient à une famille que les transports
 classent déjà. Constat servi : AUD-ARC-38.
 
+## Précisions de réalisation
+
+- La collision d'identité s'obtient par un provider de test qui demande la continuité d'une identité vers une clé déjà liée.
+- `MorpheusProjectProviderBindingApiServiceContractTest` (ligne 90) assère l'ancien type : l'adapter en 2.3.
+- Ne pas éditer `HttpFailureStatusMappingArchitectureTest` au-delà de sa liste de types.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Reproduire
 
 - [ ] 1.1 Écrire dans `MorpheusApiProjectSyncIntegrationTest` (`morpheus-api`) le test à écrire « collision d'identité » — exigence : R-SYNC ; vérification : rouge (500), puis 409, compteur d'erreurs internes inchangé, `ACTIVE` inchangé
@@ -29,8 +36,7 @@ classent déjà. Constat servi : AUD-ARC-38.
 
 - [ ] 5.1 Lancer `openspec validate classify-named-synchronization-refusals-once --strict` — vérification : aucun avertissement
 - [ ] 5.2 Compléter la matrice de traçabilité des deux pages durables — vérification : chaque scénario a une preuve existante ou est marqué « preuve manquante »
-- [ ] 5.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris
-- [ ] 5.4 Lancer `archgate check` — vérification : verdict et nombre de règles
+- [ ] 5.5 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

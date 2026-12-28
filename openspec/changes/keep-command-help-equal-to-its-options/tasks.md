@@ -1,5 +1,12 @@
 # Tâches : tenir l'aide d'une commande égale à ses options
 
+## Précisions de réalisation
+
+- Une option acceptée seulement avec une autre s'essaie avec elle : `state --abandonment-reason` avec `--lifecycle ABANDONED`, `transition-check --from-abandonment-reason` avec `--from ABANDONED`. Table nommée dans le test.
+- `[layout]` désigne les options globales et n'est pas jugé.
+- La clarification de l'ADR-0186 porte sur Context et Risks seulement.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Garde et aide
 
 - [ ] 1.1 Étendre `MorpheusHelpInvocationsParseTest` (`morpheus-cli`) : essayer sur chaque commande documentée chaque option du vocabulaire absente de sa ligne, attendre le code `2`, refuser un vocabulaire vide — exigence : `cli-command-help` › Une option acceptée par une commande figure sur sa ligne d'usage ; constat AUD-DOC-07 ; vérification : rouge sur `policy audit` seulement avant 1.3
@@ -17,10 +24,7 @@
 
 - [ ] 3.1 Lancer `openspec validate keep-command-help-equal-to-its-options --strict` — vérification : valide, aucun avertissement
 - [ ] 3.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a sa ligne et sa preuve, chaque vue dessinée a atteint la page
-- [ ] 3.3 Lancer `./mvnw clean verify` — vérification : succès, avec la date, l'état de l'arbre et les décomptes de tests, sautés compris
-- [ ] 3.4 Lancer `archgate check` — vérification : verdict consigné, aucune violation
-- [ ] 3.5 Lancer le validateur du dernier jalon livré sous Windows (`scripts/validate-m28.ps1`), version courante en argument — vérification : `validation-output/m28/validation-summary.txt` en succès
-- [ ] 3.6 Lancer le même validateur sous Linux (`scripts/validate-m28.sh`) — vérification : même relevé, en succès
+- [ ] 3.7 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

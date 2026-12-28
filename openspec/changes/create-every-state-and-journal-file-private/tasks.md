@@ -5,12 +5,21 @@ Alias : **R-FICHIER** = `local-state-file-privacy` › Une base et ses copies so
 SHALL be bounded, private and separate from the identity file ; **R-LOGS** = `logs-directory-truth` › An announced logs directory SHALL
 have a writer.
 
+## Précisions de réalisation
+
+- `createPrivateFile` supprime le fichier qu'il vient de créer quand le contrôle des droits échoue, jamais sur `FileAlreadyExistsException` ; écrire le test.
+- Relire les droits après `hardenFile`, ou écrire la limite dans `SECURITY.md`.
+- 2.3 et 2.5 : extraire une méthode de visibilité paquet qui reçoit la connexion.
+- La règle de 4.1 compte aussi `Files.copy`, `Files.newOutputStream` et `Files.write`.
+- Intercepter `LocalWritePermissionException` là où le refus doit rester sans chemin.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Le durcisseur et les journaux (AUD-SEC-28)
 
 - [ ] 1.1 Écrire dans `RotatingOperationalLogFileTest` les tests à écrire : fichier préexistant et génération préexistante en `rw-r--r--` dans un répertoire en `rwxr-xr-x` (Linux), contenu conservé ; ACL héritée ouverte (Windows) — exigences : R-JOURNAL, R-LOGS ; vérification : rouges avant 1.3
 - [ ] 1.2 Ajouter `LocalWritePermissionHardener#createPrivateFileIfAbsent` (`morpheus-application`) avec ses tests à écrire dans `LocalWritePermissionHardenerTest` : absent, présent, course gagnée par un autre créateur — vérification : les trois cas passent, `createPrivateFile` refuse toujours un fichier présent
 - [ ] 1.3 Créer et restreindre par le durcisseur dans `RotatingOperationalLogFile` — exigences : R-JOURNAL, R-LOGS ; vérification : 1.1 passe ; `theDirectoryAndTheFilesArePrivateToTheAccount` vert sans édition
-- [ ] 1.4 Écrire dans `RemoteAccessJournalTest` (`morpheus-api`) les tests à écrire : fichiers restreints à l'ouverture ; journal impossible à restreindre, message commençant par `ACCESS_JOURNAL_UNAVAILABLE` sans chemin — exigence : R-JOURNAL ; vérification : assertion sur le message
+- [ ] 1.4 Écrire dans `RemoteAccessJournalTest` (`morpheus-api`) les tests à écrire : fichiers restreints à l'ouverture ; un répertoire ou un lien au nom du journal, refus `ACCESS_JOURNAL_UNAVAILABLE` sans chemin — exigence : R-JOURNAL ; vérification : assertion sur le message
 - [ ] 1.5 Mettre à jour `docs/developer/specifications/logs-directory-truth.md` (vue d'activité) et `docs/developer/specifications/remote-access-journal.md` — vérification : `RepositoryDocumentationCoherenceTest` vert, diagramme rendu
 
 ## 2. La base et ses copies (AUD-SEC-27)
@@ -40,10 +49,7 @@ have a writer.
 - [ ] 5.2 Compléter la matrice de traçabilité des trois pages durables — vérification : chaque scénario a une preuve ou est marqué « preuve manquante »
 - [ ] 5.3 Lancer les tests des modules touchés sous Linux, où s'exécutent les cas POSIX — vérification : décomptes, sautés compris
 - [ ] 5.4 Lancer les mêmes tests sous Windows, où s'exécutent les cas à ACL — vérification : décomptes, sautés compris
-- [ ] 5.5 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris
-- [ ] 5.6 Lancer `archgate check` — vérification : verdict et nombre de règles
-- [ ] 5.7 Lancer `scripts/validate-m26.ps1` sous Windows — vérification : `validation-summary.txt`
-- [ ] 5.8 Lancer `scripts/validate-m26.sh` sous Linux — vérification : `validation-summary.txt`
+- [ ] 5.9 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

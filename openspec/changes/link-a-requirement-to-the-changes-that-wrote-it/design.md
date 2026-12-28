@@ -379,7 +379,7 @@ La seconde étape existe : un changement archivé se lit déjà par son identit�
   `AFFECTS` (un changement clos fausserait la trace et le contexte des changements en cours) ; relire l'archive à la demande (une lecture
   dépendrait du workspace et non du snapshot, contre ARCH-0192).
 - Compromis : deux chemins de lecture des fichiers de delta, sur des motifs partagés.
-- ADR : **à proposer**, domaine architecture. Filtre : décision réelle entre trois modèles ; portée durable sur le domaine, le schéma et les
+- ADR : ADR-0195. Filtre : décision réelle entre trois modèles ; portée durable sur le domaine, le schéma et les
   surfaces ; retour coûteux après publication d'un schéma. Il complète ARCH-0121 et ARCH-0136 sans les remplacer, et dit
   qu'une écriture archivée n'est pas une exigence affectée au sens d'ARCH-0192.
 

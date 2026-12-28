@@ -10,7 +10,7 @@ refus filtré selon la surface. Aucune NE DOIT (MUST NOT) le rendre ni le compte
 DOIT rester en place.
 
 #### Scenario: Collision d'identité par HTTP
-- **GIVEN** un projet synchronisé dont une source fait revendiquer une même clé externe par deux identités
+- **GIVEN** un projet synchronisé dont le provider demande la continuité d'une identité vers une clé externe déjà liée à une autre
 - **WHEN** `POST /api/v1/projects/{projectId}/sync` est appelé
 - **THEN** la réponse est un 409 `STATE_CONFLICT` qui dit la collision, sans chemin du serveur
 - **AND** le compteur d'erreurs internes HTTP n'augmente pas et le snapshot `ACTIVE` est inchangé

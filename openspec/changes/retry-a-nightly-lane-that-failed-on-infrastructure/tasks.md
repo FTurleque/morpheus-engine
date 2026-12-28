@@ -1,11 +1,17 @@
 # Tâches : relancer une fois une lane nocturne tombée sur une panne d'infrastructure
 
+## Précisions de réalisation
+
+- `nightly-retry.yml` emploie `checkout` épinglé, sans `setup-java` : adapter la liste de `D2RepositoryHardeningArchitectureTest` à ce cas sans l'affaiblir pour les autres.
+- `macos-smoke` lit le cache sans l'écrire.
+- Lire tôt les journaux des exécutions citées en 2.1 : GitHub les efface.
+- Suppression du cache Linux incomplet et relances réelles : vérifications d'après fusion.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. L'archive Maven partagée
 
 - [ ] 1.1 Étendre `MavenArtifactIntegrityContractTest` : table des écrivains par système, tout autre job avec `cache: maven` en lecture seule, violations plantées (lecteur devenu écrivain, deux écrivains) — exigence : `maven-artifact-integrity` › Seul un job qui résout tout le réacteur écrit l'archive Maven partagée ; vérification : rouge sur les workflows actuels, chaque job nommé
 - [ ] 1.2 Ajouter `cache-read-only: true` aux jobs lecteurs de `ci.yml`, `codeql.yml`, `security.yml` et `nightly.yml` — vérification : 1.1 vert
-- [ ] 1.3 Mainteneur, après la fusion : supprimer l'archive Linux incomplète de la clé courante (`gh cache list`, puis `gh cache delete`) — vérification : `verify` écrit la nouvelle, visible dans son journal
-- [ ] 1.4 Lire la nocturne qui suit — vérification : les jobs Linux restaurent l'archive et ne téléchargent plus `maven-enforcer-plugin`
 
 ## 2. Le classement
 
@@ -17,8 +23,6 @@
 - [ ] 3.1 Écrire `NightlyRetryWorkflowContractTest` : déclencheur, condition sur la conclusion et la tentative, permissions exactes, aucun secret, aucun code du commit jugé, aucune expression de journal dans un `run:`, une seule demande de relance ; chaque violation plantée — exigences : `nightly-infrastructure-retry` › Une nocturne tombée sur la seule infrastructure est relancée une fois, La décision de reprise est publiée et ne peut rien publier d'autre ; vérification : rouge avant 3.2
 - [ ] 3.2 Créer `.github/workflows/nightly-retry.yml` : actions épinglées par SHA, `timeout-minutes`, groupe par `workflow_run.id`, résumé — vérification : 3.1 vert ; `AuditHardeningWorkflowContractTest` vert
 - [ ] 3.3 Ajouter le workflow à la liste de `D2RepositoryHardeningArchitectureTest#activeWorkflowsUsePinnedNode24GenerationActions` et aux pages qui énumèrent les workflows — vérification : la suite d'architecture est verte
-- [ ] 3.4 Mainteneur, après la fusion : prouver la relance sur la première nocturne tombée sur la seule infrastructure — vérification : tentative 2 créée par le workflow, résumé lu ; en cas de refus de droit, le job échoue et le motif est relevé
-- [ ] 3.5 Mainteneur : lire la décision sur une nocturne tombée sur un verdict — vérification : aucune tentative 2, raison écrite
 
 ## 4. Documentation durable
 
@@ -31,8 +35,7 @@
 - [ ] 5.1 `openspec validate retry-a-nightly-lane-that-failed-on-infrastructure --strict` — vérification : aucun avertissement
 - [ ] 5.2 Relire la matrice de traçabilité des deux pages durables — vérification : chaque scénario a sa preuve ou sa limite
 - [ ] 5.3 `python -m unittest discover -s scripts/tests` — vérification : vert
-- [ ] 5.4 `./mvnw clean verify` — vérification : décomptes relevés
-- [ ] 5.5 `archgate check` — vérification : aucun avertissement
+- [ ] 5.6 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

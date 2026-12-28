@@ -1,11 +1,11 @@
 # Tâches : relier une exigence aux changements qui l'ont écrite
 
-## 1. Préalables
+## Précisions de réalisation
 
-- [ ] 1.1 Rédiger l'ADR de D1 et obtenir son acceptation par le mainteneur — exigence : Une publication enregistre ce que chaque changement archivé déclare avoir écrit ; vérification : statut « acceptée »,
-  `archgate check`
-- [ ] 1.2 Vérifier que `give-the-archive-its-own-ingestion-budget` est livré et que le niveau de schéma de la dernière version publiée est déclaré —
-  exigence : Une publication enregistre ce que chaque changement archivé déclare avoir écrit ; vérification : `ReleasedSchemaLevelsDeclarationTest`
+- ADR-0195 est accepté avant le démarrage et décide ce changement ; compléter seulement sa section de conformité avec les tests écrits. La version produit est ouverte. La migration est V031.
+- Compléter `CORE` dans `EveryServedToolBelongsToAProfileTest`.
+- `RecordSingleConstructorArchitectureTest` refuse un second constructeur de record.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
 
 ## 2. Domaine et publication
 
@@ -56,7 +56,7 @@
 ## 7. Mesure
 
 - [ ] 7.1 Mesurer durée de `sync --force`, taille de la base et lecture d'un historique, avant et après, à chaud — exigence : Une publication enregistre ce que chaque changement archivé déclare avoir écrit, L'historique d'une exigence se lit de la même façon sur chaque surface ;
-  vérification : relevé daté dans la page durable ; validateur M19
+  vérification : relevé daté dans la page durable
 
 ## 8. Documentation
 
@@ -68,12 +68,9 @@
 ## 9. Vérification finale
 
 - [ ] 9.1 `openspec validate link-a-requirement-to-the-changes-that-wrote-it --strict`
-- [ ] 9.2 `./mvnw clean verify` sous Windows
-- [ ] 9.3 `./mvnw clean verify` sous Linux
 - [ ] 9.4 `./mvnw dependency:analyze`
-- [ ] 9.5 `archgate check`
-- [ ] 9.6 Validateur M19, puis M28 avec la version courante
+- [ ] 9.7 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 
-- [ ] Appliquer après `give-the-archive-its-own-ingestion-budget` et `answer-an-absent-project-or-change-the-same-way-everywhere`
+- Appliquer après `give-the-archive-its-own-ingestion-budget` et `answer-an-absent-project-or-change-the-same-way-everywhere`

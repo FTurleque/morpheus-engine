@@ -1,5 +1,12 @@
 # Tâches : faire échouer ou sauter visiblement deux tests muets
 
+## Précisions de réalisation
+
+- Le test ouvre le journal sur un fichier régulier, puis le remplace par le tube : la création privée des journaux refuse un tube préexistant.
+- Compiler avant de chronométrer 1.1, et prendre un `jstack` du blocage.
+- Des `@Timeout` existent déjà dans le dépôt : ne pas écrire le contraire. Borner aussi le total des attentes.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Le test du journal (AUD-TST-39, `morpheus-application`, Linux seulement)
 
 - [ ] 1.1 Reproduire : faire perdre un événement par `RotatingOperationalLogFile` (violation temporaire) et constater le blocage sous Linux — vérification : `timeout 90 ./mvnw test -pl morpheus-application -am -Dtest=RotatingOperationalLogFileTest -Dsurefire.failIfNoSpecifiedTests=false` rend 124
@@ -24,9 +31,7 @@
 
 - [ ] 4.1 `openspec validate make-two-silent-tests-fail-or-skip-visibly --strict` — vérification : aucun avertissement
 - [ ] 4.2 Relire la matrice de traçabilité de la page durable — vérification : chaque scénario a sa preuve
-- [ ] 4.3 `./mvnw clean verify` sous Windows — vérification : décomptes et sauts relevés
-- [ ] 4.4 `./mvnw clean verify` sous Linux — vérification : décomptes relevés, deux sauts de plus qu'avant
-- [ ] 4.5 `archgate check` — vérification : aucun avertissement
+- [ ] 4.6 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

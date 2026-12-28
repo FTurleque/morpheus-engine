@@ -28,7 +28,8 @@ de snapshot `ACTIVE` → **4 / 409 / erreur d'outil qui le dit**.
   projet : 200 vide devient 404 ou 409.
 - **BREAKING (MCP)** : `get_sync_status` refuse un projet absent ; `execute_query`, `execute_saved_view` et les exports à portée
   projet aussi. Les lectures qui disaient « no ACTIVE snapshot » pour un projet absent disent « project not found ».
-- Une politique `QUERY_ASSERTION` rend `UNKNOWN`, et non un décompte de zéro, sur un projet sans snapshot `ACTIVE`.
+- Une politique `QUERY_ASSERTION` rend `UNKNOWN`, et non un décompte de zéro, sur un projet sans snapshot `ACTIVE` ;
+  `policy evaluate` n'est donc pas refusée dans ce cas.
 - La résolution est écrite une fois dans `morpheus-application` ; les contrôles recopiés disparaissent.
 
 `sync-status`, `get_sync_status` et la route `sync-status` gardent `UNKNOWN` en succès pour un projet **enregistré** jamais

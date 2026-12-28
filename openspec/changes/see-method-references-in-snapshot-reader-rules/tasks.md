@@ -1,5 +1,10 @@
 # Tâches : faire voir les références de méthode aux règles qui interdisent un appel
 
+## Précisions de réalisation
+
+- S'applique après les changes qui ajoutent des lecteurs du contenu d'un snapshot.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Les trois règles de lecture (AUD-TST-38)
 
 - [ ] 1.1 Planter dans une classe de `morpheus-application` non nommée une référence `findSnapshotContent`, puis `listCurrentRequirementVersions`, puis `listRequirementVersions`, et constater que les trois règles passent — exigences : `historical-change-reading` › Un lecteur du contenu archivé est nommé avec sa raison, `requirement-page-reads` › A reader of every CURRENT requirement SHALL be named with its reason ; vérification : `./mvnw test -pl morpheus-architecture-tests -am -Dtest='ArchivedChangesReaderArchitectureTest,CurrentRequirementReaderArchitectureTest' -Dsurefire.failIfNoSpecifiedTests=false` vert avec la violation, relevé dans la PR
@@ -25,8 +30,7 @@
 
 - [ ] 4.1 `openspec validate see-method-references-in-snapshot-reader-rules --strict` — vérification : aucun avertissement
 - [ ] 4.2 Relire la matrice de traçabilité des trois pages durables — vérification : aucune exigence sans preuve
-- [ ] 4.3 `./mvnw clean verify` — vérification : état de l'arbre, date et décomptes de tests relevés
-- [ ] 4.4 `archgate check` — vérification : aucun avertissement
+- [ ] 4.5 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

@@ -1,5 +1,9 @@
 # Tâches : séparer les ébauches de cadrage de la référence du modèle
 
+## Précisions de réalisation
+
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Référence de l'existant
 
 - [ ] 1.1 Écrire `docs/developer/reference/domain/CURRENT_MODEL.md` : types principaux par paquet de `morpheus-domain`, états temporels, du cycle de vie et de résolution, renvois à arc42 §8.1 et à l'ADR-0119 — exigence : aucune modifiée ; constat AUD-DOC-09 ; vérification : chaque nom est un lien vers son fichier source, et chaque paquet du domaine a sa ligne
@@ -16,8 +20,7 @@
 
 - [ ] 3.1 Lancer `openspec validate separate-framing-drafts-from-the-model-reference --strict` — vérification : valide, aucun avertissement
 - [ ] 3.2 Lancer `./mvnw test -pl morpheus-architecture-tests -Dgroups=coherence` — vérification : 0 échec, avec le décompte
-- [ ] 3.3 Lancer `./mvnw clean verify` — vérification : succès, avec la date et l'état de l'arbre
-- [ ] 3.4 Lancer `archgate check` — vérification : verdict consigné, aucune violation
+- [ ] 3.5 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

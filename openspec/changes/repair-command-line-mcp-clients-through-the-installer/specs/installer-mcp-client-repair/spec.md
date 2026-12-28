@@ -9,7 +9,8 @@ Garantir qu'une réparation annoncée par l'installeur Windows pour un client MC
 
 Quand un client en ligne de commande choisi porte une entrée `morpheus` gérée, conforme au registre et différente des
 valeurs demandées, le gestionnaire DOIT (MUST) la remplacer par les commandes officielles du client, relire l'entrée, puis
-mettre à jour le registre. Il DOIT journaliser la réparation.
+mettre à jour le registre. Il DOIT journaliser la réparation. Un client dont le comportement réel n'a pas été relevé NE DOIT PAS
+(MUST NOT) être réparé : son entrée est conservée et signalée, avec la commande qui la mettrait à jour.
 
 #### Scenario: Programme déplacé
 - **GIVEN** Claude Code géré, dont l'entrée nomme un ancien répertoire du programme
@@ -18,9 +19,14 @@ mettre à jour le registre. Il DOIT journaliser la réparation.
 - **AND** le registre porte la nouvelle commande et `mcp-clients.log` porte la réparation
 
 #### Scenario: Racines changées
-- **GIVEN** Codex géré sur `D:\donnees`
-- **WHEN** l'utilisateur choisit `D:\donnees-2` et Codex
+- **GIVEN** Claude Code géré sur `D:\donnees`
+- **WHEN** l'utilisateur choisit `D:\donnees-2` et Claude Code
 - **THEN** l'entrée et le registre portent `D:\donnees-2`
+
+#### Scenario: Client non relevé
+- **GIVEN** Codex géré, dont l'entrée nomme un ancien répertoire du programme
+- **WHEN** l'utilisateur choisit Codex et installe
+- **THEN** l'entrée est inchangée, ni retrait ni ajout n'est lancé, et le client est signalé avec la commande à lancer
 
 #### Scenario: Entrée à jour
 - **GIVEN** une entrée gérée qui porte les valeurs demandées

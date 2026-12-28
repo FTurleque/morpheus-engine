@@ -28,7 +28,7 @@
 - `ProjectCompositionSynchronization` (à créer), dans le paquet `sync` de l'application, à côté de `ProjectSynchronization`. Le
   placer dans `composition` créerait un cycle : `sync` lit l'état de composition pour refuser.
 - `ComposedSnapshotGuard` (à créer, visibilité de paquet) : seul endroit qui dit si un `ACTIVE` est protégé.
-- `ProjectSnapshotImportService#publishFull` reçoit une étape facultative, exécutée sur le candidat validé, juste avant
+- `ProjectSnapshotImportService#publishFull` reçoit une étape facultative, exécutée sur le candidat encore `BUILDING`, après ses liens et avant sa validation ; une garde facultative est relue juste avant
   l'activation. Le paquet `ingestion` ne connaît pas ce qu'elle fait.
 - `MultiProviderReadService` et `MultiProviderCompositionService` restent les seuls à lire et à fusionner.
 - Frontière tenue par ArchUnit, seul mécanisme qui voit une dépendance compilée : aucun transport ne dépend de
@@ -46,9 +46,9 @@
 
 **Publication composée** : providers qui supportent le workspace (aucun : refus existant) ; scan de l'union de leurs
 `sourceDirectories` ; plan forcé, comme aujourd'hui où chaque appel publie ; lecture et contrôle de chaque provider ; fusion ;
-publication avec enregistrement de l'état avant activation ; clôture du plan.
+publication avec enregistrement de l'état avant la validation du candidat ; clôture du plan.
 
-**Synchronisation simple** : garde au début, avant tout scan ; puis, à l'étape d'avant activation, même garde sur l'`ACTIVE` du
+**Synchronisation simple** : garde au début, avant tout scan ; puis, juste avant l'activation, même garde sur l'`ACTIVE` du
 moment. L'activation exige déjà que l'`ACTIVE` soit le prédécesseur lu par la publication ; la seconde garde couvre donc une
 composition apparue entre le début et la publication.
 
@@ -58,7 +58,7 @@ l'effet de forcer.
 ## États et transitions
 
 Les états du snapshot et du plan ne changent pas. Seul change le moment où l'état de composition existe : dès le candidat
-validé. Un candidat `FAILED` peut en porter un ; aucune lecture ne le voit, `CompositionQueryService#findActive` partant de l'`ACTIVE`.
+en `BUILDING`. Un candidat `FAILED` peut en porter un ; aucune lecture ne le voit, `CompositionQueryService#findActive` partant de l'`ACTIVE`.
 
 ## Contrats d'interface
 
@@ -174,7 +174,7 @@ sequenceDiagram
         S->>Y: échec enregistré
         S-->>C: refus nommé, ACTIVE inchangé
     else lectures complètes
-        S->>P: contenu fusionné et étape d'avant activation
+        S->>P: contenu fusionné et étape d'avant validation
         P->>K: état du candidat
         alt écriture de l'état refusée
             P-->>S: candidat FAILED
@@ -241,8 +241,8 @@ flowchart LR
 - **Choix :** `ProjectCompositionSynchronization`, qui partage planificateur, scan et publication.
 - **Alternatives écartées :** étendre `ProjectSynchronization` à une liste de providers (deux reçus et deux politiques dans une
   classe) ; laisser l'enchaînement en CLI et y ajouter le scan (seconde copie).
-- **Compromis :** deux classes à garder parallèles ; la garde et l'étape d'avant activation sont communes.
-- **ADR :** à proposer, consolidé, remplace DATA-0193.
+- **Compromis :** deux classes à garder parallèles ; la garde et l'étape d'avant validation sont communes.
+- **ADR :** ADR-0194, consolidé, remplace DATA-0193.
 
 ### D2 — Refuser, et une option de remplacement distincte de `--force`
 

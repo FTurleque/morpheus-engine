@@ -1,0 +1,492 @@
+{
+  "campaign": "AUDIT-1227",
+  "approved": true,
+  "delivery": "merge",
+  "parallel": 3,
+  "follow_ups": true,
+  "authorized_files": [
+    "docs/architecture/adr/DATA-0194-publication-complete-simple-ou-composee-par-les-cas-d-usage-de-l-application.md",
+    "docs/architecture/adr/ARCH-0195-lire-dans-l-archive-les-ecritures-declarees-d-une-exigence.md",
+    "docs/architecture/adr/DATA-0193-publication-complete-par-un-seul-cas-d-usage.md",
+    "docs/project/history/adr/DATA-0193-publication-complete-par-un-seul-cas-d-usage.md",
+    "docs/architecture/adr/README.md",
+    "docs/project/history/adr/README.md",
+    "docs/project/history/adr/DATA-0144-publication-complete-cli-et-http.md",
+    "docs/architecture/adr/ARCH-0136-etat-temporel-et-occurrences-versionnees.md",
+    "docs/architecture/adr/DATA-0143-snapshots-versionnes-et-concurrence-bornee.md",
+    "docs/architecture/adr/DATA-0175-detection-de-changement-des-sources-sans-watcher.md",
+    "docs/architecture/adr/DATA-0176-historique-publie-lecture-comparaison-et-publication-complete-seule.md",
+    "docs/architecture/adr/GEN-0096-conservative-native-mcp-client-integration.md",
+    "docs/architecture/adr/GEN-0185-livrer-une-distribution-native-autonome-a-launcher-unique.md",
+    "docs/architecture/adr/SEC-0187-separer-la-lecture-de-l-ecriture-controlee.md",
+    "docs/architecture/adr/GEN-0186-tenir-un-contrat-cli-scriptable-valide-avant-tout-effet.md",
+    "docs/architecture/adr/ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md",
+    "docs/architecture/adr/DATA-0168-identite-de-domaine-generee-dans-l-ordre.md"
+  ],
+  "decisions": {
+    "accord": "Donné par le mainteneur le 2026-12-28, en réponse interactive « Approuver ». Il couvre, sans autre demande : modifier les ADR d'authorized_files comme décidé ici ; développer les changes sur la branche locale fury/AUDIT-1227, chacun relu par un second agent, un commit par change ; tenir à jour docs/project/fury.md ; corriger les défauts constatés et la documentation devenue fausse ; archiver les changes ; puis, une fois tout terminé et vérifié, pousser cette branche, ouvrir une seule pull request, y activer Auto-fix et l'auto-merge (méthode merge) dans main une fois la CI verte, corriger la CI, mettre à jour main en local, supprimer les branches, worktrees et ressources Docker d'essai créés par la campagne, archiver les sessions liées terminées, retirer du dossier principal les copies identiques à la version fusionnée. Ni tag, ni release, ni suppression d'une ressource Docker que la campagne n'a pas créée.",
+    "adr-0194": "Accepté le 2026-12-28. Effet : ADR-0194 passe Acceptée, ADR-0193 passe Remplacée et part dans docs/project/history/adr/, les ADR qui le citent (0136, 0143, 0144, 0175, 0176, 0096, 0185, 0187) renvoient à 0194.",
+    "adr-0195": "Accepté le 2026-12-28, avec la clarification des risques d'ARCH-0136. Aucun ADR remplacé.",
+    "adr-clarifies": "Accepté le 2026-12-28 : texte de DATA-0168, ARCH-0179 et GEN-0186 clarifié par les changes qui le rendent inexact, décision inchangée.",
+    "version": "1.2.6, décidé le 2026-12-28.",
+    "permissions": "Contenu de .claude/settings.json approuvé le 2026-12-28, à la lettre : garder Bash(./mvnw *) et Bash(mvnw.cmd *) ; retirer les trois règles à joker ; ajouter Bash(powershell -NoProfile -ExecutionPolicy Bypass -File scripts/<nom>.ps1 *) et Bash(bash scripts/<nom>.sh *) pour validate-d2, validate-m19 et validate-m21 à validate-m27, et les deux scripts numbers de live-numbers sans argument.",
+    "releves": "Autorisé le 2026-12-28 : enregistrer les réponses des JAR MINOS et NEXUS installés dans des répertoires jetables ; relever Claude Code et Copilot avec une configuration d'essai séparée. Codex n'est pas relevé, donc jamais réparé.",
+    "borne-m19": "60 secondes au 95e centile pour les mesures ajoutées, décidé le 2026-12-28.",
+    "horizon-archive": "Accepté le 2026-12-28 ; une solution durable est un change séparé.",
+    "origine": "/fury:prepare « tous » du 2026-12-28 : les 37 changes actifs issus de l'audit du 2026-12-27, et open-the-next-product-version.",
+    "exclusions": "pin-the-agent-marketplaces-to-a-read-commit (AUD-SEC-31) : relecture humaine du code tiers. Sujets LATER de ROADMAP.md. Ni tag, ni release.",
+    "fusion": "Méthode merge : un commit par change dans l'historique. main n'accepte qu'une branche à jour et les contrôles exigés verts.",
+    "adr-applicables": "ARCH-0121, ARCH-0136, ARCH-0192, ARCH-0183, DATA-0141, DATA-0143, DATA-0175, DATA-0176, DATA-0184 (données) ; ARCH-0149, ARCH-0150, ARCH-0155, ARCH-0162, ARCH-0178, ARCH-0179 (frontières) ; GEN-0186, BE-0151, BE-0102 (surfaces) ; GEN-0096, GEN-0185 (installeur) ; SEC-0187, SEC-0188, SEC-0189 (sécurité).",
+    "installation-du-poste": "MORPHEUS 1.2.5 est installé et ses serveurs MCP tournent. Aucun agent ne lance validate-m20, verify-windows-setup-lifecycle.ps1 ni validate-m28.ps1 sans -SkipInstaller. Seul le Setup de fumée est essayé. Le Setup réel est prouvé par la CI Windows de la pull request, m20 par la répétition de release après fusion.",
+    "verification-de-campagne": "Après chaque sprint : clean verify Windows. À la fin : clean verify Windows et Linux, m21, m22, m24, m25, m26 (.ps1 et .sh), m19, m28 -SkipInstaller et m28.sh, archgate check sur un clone LF (total non nul), couverture des lignes modifiées (80 % lignes, 70 % branches).",
+    "linux": "Contrôles Linux dans un clone LF neuf sous WSL Ubuntu, un build à la fois, supprimé en fin de campagne. ~/morpheus-linux n'est pas touché.",
+    "budgets": "Un budget ou un gate dépassé se corrige dans le code. Ni budget, ni ratchet, ni borne relevés pour passer.",
+    "archive-mesuree": "185 changes, 48 145 lignes lues le 2026-12-27 ; environ 61 320 après la campagne, 76 600 avec les deltas d'historique, sous la borne de 100 000. Au-delà, l'archive est lue en partie et le dit ; aucune borne n'est relevée.",
+    "reglages-agent": "narrow-the-shared-agent-permissions est intégré tard : si la modification de .claude/settings.json est refusée, le change est écarté, sans autre voie.",
+    "peers": "replay-recorded-minos-and-nexus-responses commence par l'essai d'enregistrement ; s'il échoue deux fois, le change est écarté.",
+    "apres-fusion": "À constater et rapporter par le pilote : deux lancements manuels de nightly côte à côte ; essai de l'installeur publié v1.2.5 sous les deux PowerShell, puis limite de durée et ligne de ROADMAP dans une suite ; relance d'une nocturne tombée sur une panne et refus sur un verdict ; cache Linux incomplet ; répétition de release avec les trois planchers ; analyse Sonar de main. Par le mainteneur : fermeture des issues 435 et 419, essai des permissions dans une session sans réglage local."
+  },
+  "sprints": [
+    {
+      "id": "A1227-S1-SOCLE",
+      "changes": [
+        {
+          "id": "open-the-next-product-version",
+          "after": [],
+          "locks": [
+            "version"
+          ]
+        },
+        {
+          "id": "remove-the-source-watch-failure-family",
+          "after": [],
+          "locks": [
+            "spec-sync"
+          ]
+        },
+        {
+          "id": "name-the-embedded-providers-in-a-refusal",
+          "after": [],
+          "locks": [
+            "providers"
+          ]
+        },
+        {
+          "id": "settle-the-vulnerability-feed-sources",
+          "after": [],
+          "locks": [
+            "registre-risques",
+            "feuille-de-route"
+          ]
+        },
+        {
+          "id": "keep-a-waiting-release-rehearsal-in-the-queue",
+          "after": [],
+          "locks": [
+            "nightly",
+            "qualification"
+          ]
+        },
+        {
+          "id": "retry-a-nightly-lane-that-failed-on-infrastructure",
+          "after": [
+            "keep-a-waiting-release-rehearsal-in-the-queue"
+          ],
+          "locks": [
+            "nightly",
+            "qualification",
+            "feuille-de-route"
+          ]
+        },
+        {
+          "id": "replay-recorded-minos-and-nexus-responses",
+          "after": [],
+          "locks": [
+            "feuille-de-route",
+            "integrations"
+          ]
+        },
+        {
+          "id": "create-every-state-and-journal-file-private",
+          "after": [
+            "open-the-next-product-version"
+          ],
+          "locks": [
+            "store-sqlite",
+            "journaux",
+            "regles-agent"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A1227-S2-ARCHIVE",
+      "changes": [
+        {
+          "id": "give-the-archive-its-own-ingestion-budget",
+          "after": [
+            "open-the-next-product-version",
+            "remove-the-source-watch-failure-family"
+          ],
+          "locks": [
+            "contenu-snapshot",
+            "spec-sync",
+            "surfaces",
+            "provider-openspec",
+            "store-sqlite"
+          ]
+        },
+        {
+          "id": "refuse-a-linked-openspec-change-directory",
+          "after": [
+            "give-the-archive-its-own-ingestion-budget"
+          ],
+          "locks": [
+            "provider-openspec"
+          ]
+        },
+        {
+          "id": "read-current-work-without-loading-the-archive",
+          "after": [
+            "give-the-archive-its-own-ingestion-budget",
+            "refuse-a-linked-openspec-change-directory"
+          ],
+          "locks": [
+            "contenu-snapshot",
+            "store-sqlite",
+            "provider-openspec"
+          ]
+        },
+        {
+          "id": "attach-a-source-revision-only-to-a-published-snapshot",
+          "after": [
+            "give-the-archive-its-own-ingestion-budget"
+          ],
+          "locks": [
+            "spec-sync",
+            "surfaces"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A1227-S3-REPONSES",
+      "changes": [
+        {
+          "id": "answer-unknown-when-a-guarded-change-is-absent-or-archived",
+          "after": [
+            "open-the-next-product-version"
+          ],
+          "locks": [
+            "contenu-snapshot",
+            "store-sqlite"
+          ]
+        },
+        {
+          "id": "answer-an-absent-project-or-change-the-same-way-everywhere",
+          "after": [
+            "answer-unknown-when-a-guarded-change-is-absent-or-archived",
+            "give-the-archive-its-own-ingestion-budget"
+          ],
+          "locks": [
+            "surfaces",
+            "contenu-snapshot",
+            "http"
+          ]
+        },
+        {
+          "id": "classify-named-synchronization-refusals-once",
+          "after": [
+            "answer-an-absent-project-or-change-the-same-way-everywhere"
+          ],
+          "locks": [
+            "spec-sync",
+            "surfaces",
+            "http"
+          ]
+        },
+        {
+          "id": "resolve-the-registered-workspace-once-in-the-application",
+          "after": [
+            "classify-named-synchronization-refusals-once"
+          ],
+          "locks": [
+            "spec-sync",
+            "surfaces",
+            "http"
+          ]
+        },
+        {
+          "id": "project-sync-and-change-status-once",
+          "after": [
+            "resolve-the-registered-workspace-once-in-the-application",
+            "attach-a-source-revision-only-to-a-published-snapshot"
+          ],
+          "locks": [
+            "spec-sync",
+            "surfaces",
+            "http"
+          ]
+        },
+        {
+          "id": "say-that-a-named-change-is-archived",
+          "after": [
+            "project-sync-and-change-status-once",
+            "answer-unknown-when-a-guarded-change-is-absent-or-archived"
+          ],
+          "locks": [
+            "surfaces",
+            "http",
+            "contenu-snapshot"
+          ]
+        },
+        {
+          "id": "serve-change-analysis-over-http",
+          "after": [
+            "resolve-the-registered-workspace-once-in-the-application",
+            "create-every-state-and-journal-file-private"
+          ],
+          "locks": [
+            "surfaces",
+            "http"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A1227-S4-INSTALLEUR",
+      "changes": [
+        {
+          "id": "keep-persistent-data-out-of-the-program-directory",
+          "after": [
+            "open-the-next-product-version"
+          ],
+          "locks": [
+            "poste-installeur"
+          ]
+        },
+        {
+          "id": "remember-the-chosen-roots-across-installer-updates",
+          "after": [
+            "keep-persistent-data-out-of-the-program-directory"
+          ],
+          "locks": [
+            "poste-installeur",
+            "guide-mcp"
+          ]
+        },
+        {
+          "id": "repair-command-line-mcp-clients-through-the-installer",
+          "after": [
+            "remember-the-chosen-roots-across-installer-updates"
+          ],
+          "locks": [
+            "poste-installeur",
+            "guide-mcp"
+          ]
+        },
+        {
+          "id": "try-the-published-installer-on-a-clean-machine",
+          "after": [
+            "repair-command-line-mcp-clients-through-the-installer",
+            "retry-a-nightly-lane-that-failed-on-infrastructure"
+          ],
+          "locks": [
+            "poste-installeur",
+            "qualification",
+            "feuille-de-route"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A1227-S5-HISTORIQUE",
+      "changes": [
+        {
+          "id": "publish-a-composed-snapshot-through-an-application-use-case",
+          "after": [
+            "resolve-the-registered-workspace-once-in-the-application",
+            "attach-a-source-revision-only-to-a-published-snapshot",
+            "read-current-work-without-loading-the-archive",
+            "project-sync-and-change-status-once"
+          ],
+          "locks": [
+            "spec-sync",
+            "surfaces",
+            "aide-cli",
+            "guide-mcp"
+          ]
+        },
+        {
+          "id": "resolve-new-identities-in-one-transaction",
+          "after": [
+            "publish-a-composed-snapshot-through-an-application-use-case"
+          ],
+          "locks": [
+            "spec-sync",
+            "store-sqlite",
+            "mesure"
+          ]
+        },
+        {
+          "id": "link-a-requirement-to-the-changes-that-wrote-it",
+          "after": [
+            "publish-a-composed-snapshot-through-an-application-use-case",
+            "answer-an-absent-project-or-change-the-same-way-everywhere",
+            "read-current-work-without-loading-the-archive",
+            "serve-change-analysis-over-http"
+          ],
+          "locks": [
+            "surfaces",
+            "http",
+            "contenu-snapshot",
+            "store-sqlite",
+            "provider-openspec",
+            "aide-cli",
+            "mesure"
+          ]
+        },
+        {
+          "id": "remove-the-update-stub-from-the-mcp-catalogue",
+          "after": [
+            "open-the-next-product-version"
+          ],
+          "locks": [
+            "surfaces",
+            "catalogue-mcp"
+          ]
+        },
+        {
+          "id": "say-what-the-core-tool-profile-leaves-out",
+          "after": [
+            "remove-the-update-stub-from-the-mcp-catalogue",
+            "link-a-requirement-to-the-changes-that-wrote-it",
+            "repair-command-line-mcp-clients-through-the-installer"
+          ],
+          "locks": [
+            "catalogue-mcp",
+            "guide-mcp"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "A1227-S6-PREUVES",
+      "changes": [
+        {
+          "id": "keep-command-help-equal-to-its-options",
+          "after": [
+            "publish-a-composed-snapshot-through-an-application-use-case",
+            "link-a-requirement-to-the-changes-that-wrote-it"
+          ],
+          "locks": [
+            "aide-cli"
+          ]
+        },
+        {
+          "id": "separate-framing-drafts-from-the-model-reference",
+          "after": [
+            "link-a-requirement-to-the-changes-that-wrote-it",
+            "resolve-new-identities-in-one-transaction"
+          ],
+          "locks": [
+            "pages"
+          ]
+        },
+        {
+          "id": "describe-the-delivered-code-in-active-pages",
+          "after": [
+            "settle-the-vulnerability-feed-sources",
+            "serve-change-analysis-over-http"
+          ],
+          "locks": [
+            "pages",
+            "registre-risques"
+          ]
+        },
+        {
+          "id": "keep-query-guide-examples-executable",
+          "after": [],
+          "locks": [
+            "faits-ecrits"
+          ]
+        },
+        {
+          "id": "narrow-the-shared-agent-permissions",
+          "after": [
+            "create-every-state-and-journal-file-private"
+          ],
+          "locks": [
+            "regles-agent"
+          ]
+        },
+        {
+          "id": "point-agent-instructions-at-what-they-verify",
+          "after": [
+            "create-every-state-and-journal-file-private",
+            "narrow-the-shared-agent-permissions",
+            "keep-query-guide-examples-executable"
+          ],
+          "locks": [
+            "faits-ecrits",
+            "regles-agent"
+          ]
+        },
+        {
+          "id": "see-method-references-in-snapshot-reader-rules",
+          "after": [
+            "read-current-work-without-loading-the-archive",
+            "link-a-requirement-to-the-changes-that-wrote-it",
+            "say-that-a-named-change-is-archived",
+            "create-every-state-and-journal-file-private"
+          ],
+          "locks": [
+            "regles-lecteurs"
+          ]
+        },
+        {
+          "id": "make-two-silent-tests-fail-or-skip-visibly",
+          "after": [
+            "create-every-state-and-journal-file-private"
+          ],
+          "locks": [
+            "journaux",
+            "regles-agent"
+          ]
+        },
+        {
+          "id": "check-the-tests-specification-pages-cite",
+          "after": [
+            "point-agent-instructions-at-what-they-verify",
+            "keep-command-help-equal-to-its-options",
+            "separate-framing-drafts-from-the-model-reference",
+            "describe-the-delivered-code-in-active-pages",
+            "say-what-the-core-tool-profile-leaves-out",
+            "try-the-published-installer-on-a-clean-machine",
+            "say-that-a-named-change-is-archived",
+            "see-method-references-in-snapshot-reader-rules",
+            "make-two-silent-tests-fail-or-skip-visibly",
+            "name-the-embedded-providers-in-a-refusal",
+            "replay-recorded-minos-and-nexus-responses"
+          ],
+          "locks": [
+            "faits-ecrits",
+            "pages"
+          ]
+        },
+        {
+          "id": "refuse-a-forgotten-presence-floor",
+          "after": [
+            "check-the-tests-specification-pages-cite"
+          ],
+          "locks": [
+            "nightly",
+            "qualification",
+            "feuille-de-route",
+            "regles-agent"
+          ]
+        }
+      ]
+    }
+  ]
+}

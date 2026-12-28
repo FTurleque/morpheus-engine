@@ -6,7 +6,7 @@
 
 - [EXISTANT VÉRIFIÉ] `RotatingOperationalLogFile` perd et compte (`operational.log.write.failed`) un événement qu'il ne peut pas
   écrire : le test doit donc voir une perte, pas l'attendre.
-- [EXISTANT VÉRIFIÉ] Aucun `@Timeout`, délai JUnit global ni `forkedProcessTimeout` n'existe dans le dépôt.
+- [EXISTANT VÉRIFIÉ] Aucun délai JUnit global ni `forkedProcessTimeout` n'existe dans le dépôt ; des tests isolés portent un `@Timeout`.
 - [EXISTANT VÉRIFIÉ] `SkippedTestReasonGateTest` n'accepte qu'un saut dont la raison est une condition de système ;
   `OperatingSystemConditionLeavesACiPlatformTest` vérifie qu'un test reste actif sur Linux ou Windows. Ni l'un ni l'autre ne voit
   un retour anticipé, qui est un succès dans le rapport.

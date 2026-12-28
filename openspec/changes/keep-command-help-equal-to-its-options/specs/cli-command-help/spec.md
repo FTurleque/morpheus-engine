@@ -33,7 +33,8 @@ Les options globales et la commande `help` ne sont pas jugées. Un contrôle qui
 ### Requirement: Une option facultative d'une ligne d'usage est acceptée par sa commande
 
 Le build DOIT (MUST) échouer quand une option écrite entre crochets sur une ligne d'usage est refusée par une erreur d'usage,
-code `2`, une fois ajoutée seule à la commande documentée, en nommant la ligne, l'option et le refus. Un renvoi à un groupe
+code `2`, une fois ajoutée à la commande documentée, en nommant la ligne, l'option et le refus. L'option est ajoutée seule, ou avec
+l'option ou la valeur de la même ligne dont elle dépend. Un renvoi à un groupe
 d'options décrit ailleurs dans l'aide DOIT être remplacé par les options de ce groupe avant d'être jugé.
 
 #### Scenario: Les options facultatives de la révision courante sont acceptées
@@ -47,6 +48,12 @@ d'options décrit ailleurs dans l'aide DOIT être remplacé par les options de c
 - **GIVEN** une ligne d'usage qui porte `[--page N]` pour une commande qui ne connaît pas cette option
 - **WHEN** le contrôle est exécuté
 - **THEN** il échoue en nommant la ligne, l'option `--page` et le refus de la commande
+
+#### Scenario: Une option dépend d'une autre
+
+- **GIVEN** une option acceptée seulement avec une valeur donnée d'une autre option de sa ligne
+- **WHEN** le contrôle est exécuté
+- **THEN** les deux sont essayées ensemble, et la dépendance est nommée dans le contrôle
 
 #### Scenario: Un groupe d'options est écrit par renvoi
 

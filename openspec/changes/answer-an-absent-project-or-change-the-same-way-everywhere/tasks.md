@@ -5,6 +5,15 @@ surface » ; **R-ACTIVE** = « Un projet enregistré sans snapshot ACTIVE est un
 exigence ou une référence absents ne se lisent jamais comme une page vide » ; **R-UNIQUE** = « L'existence d'un projet est vérifiée
 par un seul point de l'application ». Constat servi : AUD-ARC-35. Les groupes 1 à 3, 4 et 5 peuvent être trois pull requests.
 
+## Précisions de réalisation
+
+- `policy evaluate` n'est pas refusée : ses règles rendent `UNKNOWN`.
+- Tests existants à adapter en plus de ceux que nomment 1.3, 1.5, 2.5 et 4.2 : `ArchivedChangesStayOutOfCurrentWorkTest`, `ChangeLifecycleQualityContractTest`, `LiveExternalReferenceResolutionServiceTest`, `MorpheusQueryCliTest`, `MorpheusQueryApiContractTest`, `QueryCurrentRequirementBudgetTest`, `QueryExportMaterializationTest`, `QuerySourceBudgetTest` et les `Morpheus*ApiServiceContractTest`. Leur donner un projet publié ; ne relâcher aucune assertion.
+- Le refus d'un changement introuvable garde le complément sur l'historique laissé de côté qu'ajoute `give-the-archive-its-own-ingestion-budget`.
+- `KnowledgeStoreException` garde son traitement actuel.
+- Les groupes se livrent en un seul commit.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. L'application dit ce qui manque
 
 - [ ] 1.1 Écrire dans `morpheus-application` le test à écrire `RegisteredProjectsTest` : projet absent, projet sans snapshot `ACTIVE`, projet publié — exigence : R-UNIQUE ; vérification : rouge faute de classe, puis type et message de chaque refus assertés
@@ -47,10 +56,7 @@ par un seul point de l'application ». Constat servi : AUD-ARC-35. Les groupes 1
 - [ ] 7.1 Lancer `openspec validate answer-an-absent-project-or-change-the-same-way-everywhere --strict` — vérification : aucun avertissement
 - [ ] 7.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a une preuve existante ou est marqué « preuve manquante »
 - [ ] 7.3 Vérifier que chaque vue dessinée a atteint sa destination — vérification : pages relues, syntaxe Mermaid contrôlée
-- [ ] 7.4 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris
-- [ ] 7.5 Lancer `archgate check` — vérification : verdict et nombre de règles
-- [ ] 7.6 Lancer `scripts/validate-m24.ps1` et `scripts/validate-m25.ps1` sous Windows — vérification : `validation-summary.txt` de chacun
-- [ ] 7.7 Lancer `scripts/validate-m24.sh` et `scripts/validate-m25.sh` sous Linux — vérification : `validation-summary.txt` de chacun
+- [ ] 7.8 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

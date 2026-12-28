@@ -1,0 +1,58 @@
+# Fiche FURY de MORPHEUS
+
+Ce que les agents d'une campagne FURY doivent savoir de ce dépôt, en plus d'`AGENTS.md` et de la page de
+`.claude/rules/` de leur domaine. Cette fiche renvoie aux règles ; elle ne les recopie pas.
+
+## Contrôles par zone
+
+Toujours `./mvnw`, avec un JDK 21 dans `JAVA_HOME`. Exiger `BUILD SUCCESS` et un nombre de tests non nul.
+
+| Zone | Contrôle ciblé |
+|---|---|
+| un module Java | `./mvnw test -pl <module> -am -Dtest=<Test> -Dsurefire.failIfNoSpecifiedTests=false` |
+| frontières, contrats, textes, workflows | `./mvnw test -pl morpheus-architecture-tests -am` |
+| textes et cohérence seulement | la même commande avec `-Dgroups=coherence`, environ 3 min |
+| `scripts/*.py` | `python -B -m unittest discover -s scripts/tests` |
+| OpenSpec | `openspec validate --all --strict` : un avertissement est un échec |
+| dépendances | `./mvnw dependency:analyze` : aucun avertissement |
+| lignes modifiées, après `clean verify` | `scripts/check-diff-coverage.py`, 80 % des lignes et 70 % des branches |
+
+- Suite complète : `./mvnw clean verify`. Rien ne s'édite pendant qu'elle tourne.
+- Le pilote lance la suite complète et les validateurs de jalon ; un agent s'en tient aux contrôles ciblés.
+- Seule la CI contrôle : le Setup Windows réel (`validate-m28.ps1` complet), CodeQL, `dependency-check`, et SonarQube sur
+  `main` seulement. Une exécution de pull request dure environ 40 min.
+
+## Relecteurs par zone
+
+| Zone | Relecteur | Seconde relecture |
+|---|---|---|
+| `morpheus-domain`, `morpheus-application`, règles d'architecture | `architect` | — |
+| CLI, MCP, HTTP, `contracts/`, OpenAPI | `contract-guardian` | `security-reviewer` si la surface distante change |
+| `morpheus-store-sqlite`, migrations | `security-reviewer` | `architect` |
+| installeur, scripts, workflows, réglages d'agent | `security-reviewer` | — |
+| le reste | `fury:reviewer` | — |
+
+`bug-investigator` modifie des fichiers : ce n'est pas un relecteur.
+
+## Skills du projet
+
+`live-numbers` avant d'écrire un chiffre, `enforcement-choice` avant une règle d'architecture, `public-capability` pour une
+surface publique, `coverage-ratchet` pour un ratchet.
+
+## Commandes à éviter ou à remplacer
+
+- Aucun `validate-m20`, `verify-windows-setup-lifecycle.ps1` ni `validate-m28.ps1` sans `-SkipInstaller` sur un poste où
+  MORPHEUS est installé : ils agissent sur l'installation et sur la configuration des clients.
+- Aucun `./mvnw install` : il change le dépôt Maven local partagé.
+- Lire les tags par `git for-each-ref refs/tags`. Committer en nommant les chemins.
+
+## Pièges connus
+
+- Un seul `clean verify` ou validateur de performance à la fois sur le poste ; un `TMP` propre à chaque agent.
+- `archgate check` ne prouve rien sur un arbre en CRLF : exiger un total non nul sur un clone en LF.
+- Un `.ps1` reste en ASCII, et s'essaie sous Windows PowerShell 5.1 et sous `pwsh`.
+- Dans Git Bash, `unset NoDefaultCurrentDirectoryInExePath` avant un validateur PowerShell.
+- `Decision` et `Do's and Don'ts` d'un ADR tiennent chacune en 2 000 caractères.
+- Un test de plus fait bouger les planchers de présence : les relire dans `config/`, jamais les baisser.
+- Un worktree porte un nom court : les chemins Windows sont limités.
+- `SUIVI.md` est écrit par le moteur de FURY ; ne pas l'éditer.

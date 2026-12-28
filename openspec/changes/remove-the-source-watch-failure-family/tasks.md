@@ -2,6 +2,10 @@
 
 Alias : **R-FAMILLE** = `suppressed-failure-trace` › Toute famille déclarée a un émetteur et une ligne d'exploitation.
 
+## Précisions de réalisation
+
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. La règle, puis la suppression
 
 - [ ] 1.1 Écrire `SuppressedFailureFamilyEmitterArchitectureTest` (`morpheus-architecture-tests`) : émetteur de chaque famille dans le bytecode, table d'`OPERABILITY.md` comparée dans les deux sens, ensembles non vides — exigence : R-FAMILLE ; vérification : rouge, `SOURCE_WATCH` nommée et elle seule
@@ -15,8 +19,7 @@ Alias : **R-FAMILLE** = `suppressed-failure-trace` › Toute famille déclarée 
 
 - [ ] 2.1 Lancer `openspec validate remove-the-source-watch-failure-family --strict` — vérification : aucun avertissement
 - [ ] 2.2 Chercher `source-watch` et `SOURCE_WATCH` dans le dépôt — vérification : seuls restent les relevés datés, les archives et ce changement
-- [ ] 2.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris
-- [ ] 2.4 Lancer `archgate check` — vérification : verdict et nombre de règles
+- [ ] 2.5 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

@@ -2,6 +2,10 @@
 
 Constats traités : AUD-PRF-34, AUD-PRF-35.
 
+## Précisions de réalisation
+
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Reproduire
 
 - [ ] 1.1 Compléter `SqliteSnapshotBusinessContentReadCostTest` par le compte des lignes d'une lecture courante, une archive puis cent — exigence : `snapshot-content-read-cost` › A read of the current content SHALL NOT read the archived changes ; vérification : rouge, les deux comptes diffèrent
@@ -34,13 +38,7 @@ Constats traités : AUD-PRF-34, AUD-PRF-35.
 
 - [ ] 6.1 Lancer `openspec validate read-current-work-without-loading-the-archive --strict` — vérification : aucun avertissement
 - [ ] 6.2 Compléter la matrice de traçabilité des deux pages durables et vérifier la destination de chaque vue — vérification : relecture
-- [ ] 6.3 Lancer `./mvnw clean verify` sous Windows — vérification : arbre, date, décomptes de tests, sautés compris
-- [ ] 6.4 Lancer `./mvnw clean verify` sous Linux — vérification : idem
-- [ ] 6.5 Lancer `scripts/validate-m19.ps1` — vérification : budgets existants tenus
-- [ ] 6.6 Lancer `scripts/validate-m19.sh` — vérification : idem
-- [ ] 6.7 Lancer `scripts/validate-m22.ps1` (contrat des plugins) — vérification : `validation-summary.txt`
-- [ ] 6.8 Lancer `scripts/validate-m22.sh` — vérification : `validation-summary.txt`
-- [ ] 6.9 Lancer `archgate check` dans un clone LF — vérification : nombre de règles et résultat
+- [ ] 6.10 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

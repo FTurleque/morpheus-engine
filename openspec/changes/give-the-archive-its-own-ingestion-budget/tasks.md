@@ -2,6 +2,16 @@
 
 Constats traités : AUD-PRF-33, AUD-DOC-13.
 
+## Précisions de réalisation
+
+- La version produit est déjà ouverte par `open-the-next-product-version`. La migration est V030.
+- `RecordSingleConstructorArchitectureTest` refuse un second constructeur de record.
+- `INGESTION_BUDGET_HALF_USED` n'est pas ajouté à une archive déjà annoncée comme tronquée.
+- `RepositorySpecificationCorpusFitsTheDefaultBudgetTest` vérifie aussi `archivedChangesLeftOut == 0` sur ce dépôt.
+- Les lectures supplémentaires de store restent après `resolve-new-identities-in-one-transaction` : ne pas écrire qu'elles disparaissent.
+- Horizon mesuré le 2026-12-27 : 185 archives, 48 145 lignes lues ; environ 61 320 après la campagne, 76 600 avec les deltas d'historique, sous la borne de 100 000. L'avertissement de mi-borne devient permanent sur ce dépôt.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Reproduire
 
 - [ ] 1.1 Écrire dans `morpheus-provider-openspec` le test « archive plus grande que son budget » sur un workspace généré — exigence : `provider-ingestion-budget` › The archive is read under a budget of its own ; vérification : `OpenSpecArchiveBudgetTest` (à écrire) rouge, toutes les catégories `FAILED`
@@ -22,9 +32,8 @@ Constats traités : AUD-PRF-33, AUD-DOC-13.
 
 ## 4. Le décompte, du contenu au store
 
-- [ ] 4.1 Ajouter `archivedChangesLeftOut` à `NormalizedProjectContent` et `SnapshotBusinessContent`, avec un constructeur secondaire à zéro ; vérifier les constructeurs dans `morpheus-application`, `morpheus-provider-*`, `morpheus-store-sqlite`, `morpheus-store-memory`, `morpheus-mcp` et `morpheus-architecture-tests` — exigence : `historical-change-reading` › Un historique laissé de côté est annoncé partout où il se lit ; vérification : un test par copie interne (`ProjectContentIngestion`, `MultiProviderCompositionService`, `withoutArchivedChanges`)
+- [ ] 4.1 Ajouter `archivedChangesLeftOut` à `NormalizedProjectContent` et `SnapshotBusinessContent`, sans second constructeur, chaque appelant passant sa valeur ; vérifier les constructeurs dans `morpheus-application`, `morpheus-provider-*`, `morpheus-store-sqlite`, `morpheus-store-memory`, `morpheus-mcp` et `morpheus-architecture-tests` — exigence : `historical-change-reading` › Un historique laissé de côté est annoncé partout où il se lit ; vérification : un test par copie interne (`ProjectContentIngestion`, `MultiProviderCompositionService`, `withoutArchivedChanges`)
 - [ ] 4.2 Écrire la migration suivante, la lecture et l'écriture dans les deux stores — exigence : `historical-change-reading` › Un historique laissé de côté est annoncé partout où il se lit ; vérification : `SnapshotBusinessContentPersistenceTest` complété, mémoire et SQLite, base rouverte
-- [ ] 4.3 Déclarer le niveau de schéma de la dernière version publiée et ouvrir la version suivante selon `.claude/rules/governance.md` — vérification : `ReleasedSchemaLevelsDeclarationTest`, `ReleasedSchemaUpgradeTest` avec un décompte lu à zéro, `UpgradeGuideCoherenceTest`
 
 ## 5. Les surfaces
 
@@ -43,12 +52,8 @@ Constats traités : AUD-PRF-33, AUD-DOC-13.
 - [ ] 7.1 Lancer `openspec validate give-the-archive-its-own-ingestion-budget --strict` — vérification : aucun avertissement
 - [ ] 7.2 Compléter la matrice de traçabilité des deux pages durables — vérification : chaque scénario a une preuve ou « preuve manquante »
 - [ ] 7.3 Vérifier que chaque vue a sa destination durable — vérification : relecture de la table des vues
-- [ ] 7.4 Synchroniser ce dépôt avec le binaire construit — vérification : `published=true`, décompte et avertissements relevés
-- [ ] 7.5 Lancer `./mvnw clean verify` sous Windows — vérification : arbre, date, décomptes de tests, sautés compris
-- [ ] 7.6 Lancer `./mvnw clean verify` sous Linux — vérification : idem
-- [ ] 7.7 Lancer `archgate check` dans un clone LF — vérification : nombre de règles et résultat
-- [ ] 7.8 Lancer `scripts/validate-m19.ps1` — vérification : `validation-summary.txt`
-- [ ] 7.9 Lancer `scripts/validate-m19.sh` — vérification : `validation-summary.txt`
+- [ ] 7.4 Synchroniser ce dépôt avec le binaire construit, dans une base temporaire — vérification : `published=true`, décompte et avertissements relevés
+- [ ] 7.10 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

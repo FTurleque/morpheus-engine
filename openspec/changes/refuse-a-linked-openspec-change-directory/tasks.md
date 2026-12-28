@@ -2,6 +2,11 @@
 
 Alias : **R-LIEN** = `openspec-provider-reading` › Un répertoire OpenSpec atteint par un lien est refusé par son nom sans être énuméré.
 
+## Précisions de réalisation
+
+- S'applique après `give-the-archive-its-own-ingestion-budget` : `archive` est contrôlé avant l'énumération, et chaque dossier archivé seulement s'il est dans la fenêtre lue.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Reproduire
 
 - [ ] 1.1 Écrire `OpenSpecLinkedDirectoryRefusalTest` (`morpheus-provider-openspec`) : lien à l'archive et à `openspec/changes`, cible contenant `dossier-client-alpha` — exigence : R-LIEN ; vérification : rouge, le diagnostic porte ce nom avant 2.1
@@ -27,8 +32,7 @@ Alias : **R-LIEN** = `openspec-provider-reading` › Un répertoire OpenSpec att
 - [ ] 4.2 Lancer les tests du module sous Linux, où un lien symbolique ne demande aucun privilège — vérification : décomptes, sautés compris
 - [ ] 4.3 Lancer les tests du module sous Windows, jonction comprise — vérification : décomptes, sautés compris
 - [ ] 4.4 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a une preuve ou « preuve manquante »
-- [ ] 4.5 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris
-- [ ] 4.6 Lancer `archgate check` — vérification : verdict et nombre de règles
+- [ ] 4.7 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

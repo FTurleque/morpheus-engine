@@ -77,11 +77,11 @@ surfaces.
   `morpheus-cli`, `morpheus-mcp`, `morpheus-api`, `morpheus-architecture-tests`.
 - Contrats : une ligne de `contracts/public-surfaces.tsv`, une route de `morpheus-v1.yaml`, la table des rôles distants.
 - Persistance : une migration additive ; première ouverture à sens unique, comme toute migration (DATA-0184).
-- **ADR à proposer** : ce que MORPHEUS déduit d'un changement archivé (voir D1). À accepter avant de coder.
+- ADR-0195 : ce que MORPHEUS déduit d'un changement archivé (voir D1).
 - **Dépendance** : `give-the-archive-its-own-ingestion-budget` d'abord. Les deltas ajoutent 12 599 lignes aux 48 147 déjà lues dans l'archive de ce
   dépôt ; sans budget propre, ce change avancerait le refus de synchronisation que l'autre supprime.
 - **Ordre** : `answer-an-absent-project-or-change-the-same-way-everywhere` avant celui-ci, dont il reprend les refus.
 
 ## Questions ouvertes
 
-Aucune ne bloque. La numérotation de la migration se prend au moment d'écrire le code.
+Aucune ne bloque. La migration est V031.

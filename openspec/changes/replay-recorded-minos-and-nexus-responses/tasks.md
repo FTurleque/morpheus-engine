@@ -1,6 +1,13 @@
 # Tâches : rejouer des réponses réelles de MINOS et de NEXUS
 
-## 1. Prérequis d'environnement, à la charge du mainteneur
+## Précisions de réalisation
+
+- L'agent enregistre lui-même, dans des répertoires jetables sous WSL, `MINOS_HOME` et `NEXUS_HOME` pointant dessus ; il ne lit ni ne modifie les répertoires habituels des deux moteurs.
+- Commencer par l'essai d'enregistrement. S'il échoue avec le projet Java, essayer un projet neutre TypeScript ; s'il échoue encore, s'arrêter et le dire : le change est écarté.
+- Appliquer `ServerLocationDisclosure` aux valeurs JSON décodées, et relever l'empreinte de l'arbre du projet neutre à la place d'un commit.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
+## 1. Prérequis d'environnement
 
 - [ ] 1.1 Préparer un MINOS jetable : version choisie, répertoire de données et base dédiés, ou conteneur jetable — exigence : Un enregistrement ne provient que d'un projet neutre et ne divulgue rien ;
   vérification : `minos index` réussit sur le projet neutre et le projet est le seul connu
@@ -16,9 +23,9 @@
   en trop, emplacement étranger — exigence : Un enregistrement ne provient que d'un projet neutre et ne divulgue rien ; vérification : chaque cas échoue d'abord, et aucun fichier n'est créé
 - [ ] 2.3 Écrire `PeerResponseRecorder` dans les deux modules — exigence : Un enregistrement ne provient que d'un projet neutre et ne divulgue rien ; vérification : 2.2 passe, racine remplacée et déclarée
 
-## 3. Enregistrement réel, par le mainteneur
+## 3. Enregistrement réel
 
-- [ ] 3.1 Enregistrer MINOS, relire les fichiers, puis les versionner — exigence : Chaque passerelle de pair relit des réponses enregistrées d'une version épinglée, Un enregistrement ne provient que d'un projet neutre et ne divulgue rien ; vérification : relecture humaine, au moins
+- [ ] 3.1 Enregistrer MINOS, relire les fichiers, puis les versionner — exigence : Chaque passerelle de pair relit des réponses enregistrées d'une version épinglée, Un enregistrement ne provient que d'un projet neutre et ne divulgue rien ; vérification : relecture par l'agent, puis par le mainteneur dans la pull request ; au moins
   un symbole rendu
 - [ ] 3.2 Enregistrer NEXUS, de même — exigence : Chaque passerelle de pair relit des réponses enregistrées d'une version épinglée, Un enregistrement ne provient que d'un projet neutre et ne divulgue rien ; vérification : au moins un élément par contexte
 
@@ -41,11 +48,9 @@
 ## 6. Vérification finale
 
 - [ ] 6.1 `openspec validate replay-recorded-minos-and-nexus-responses --strict`
-- [ ] 6.2 `./mvnw clean verify` sous Windows
-- [ ] 6.3 `./mvnw clean verify` sous Linux
 - [ ] 6.4 `./mvnw dependency:analyze`
-- [ ] 6.5 `archgate check`
+- [ ] 6.6 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 
-- [ ] Clore l'issue #419 après fusion ; les groupes 1 et 3 demandent les accès du mainteneur et bloquent la livraison
+- Le mainteneur clôt l'issue #419 après la fusion

@@ -4,6 +4,11 @@ Exigences de `registered-workspace-resolution` citées par alias : **R-REFUS** =
 d'état » ; **R-CHEMIN** = « Seule la CLI dit le chemin enregistré » ; **R-UNIQUE** = « Le répertoire d'un projet enregistré est résolu
 par un seul point de l'application ». Constat servi : AUD-ARC-40.
 
+## Précisions de réalisation
+
+- `MorpheusProjectSyncApiServiceContractTest` (ligne 89) assère l'ancien refus : l'adapter en 2.3.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Reproduire
 
 - [ ] 1.1 Écrire dans `MorpheusCliTest` (`morpheus-cli`) les tests à écrire « répertoire disparu » pour `sync` et `analyze-change`, et « chemin fourni inexistant » pour `projects add` — exigence : R-REFUS ; vérification : les deux premiers rouges (2 au lieu de 4), le troisième vert avant et après
@@ -30,10 +35,7 @@ par un seul point de l'application ». Constat servi : AUD-ARC-40.
 
 - [ ] 5.1 Lancer `openspec validate resolve-the-registered-workspace-once-in-the-application --strict` — vérification : aucun avertissement
 - [ ] 5.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a une preuve existante ou est marqué « preuve manquante »
-- [ ] 5.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris
-- [ ] 5.4 Lancer `archgate check` — vérification : verdict et nombre de règles
-- [ ] 5.5 Lancer `scripts/validate-m26.ps1` sous Windows — vérification : `validation-summary.txt`
-- [ ] 5.6 Lancer `scripts/validate-m26.sh` sous Linux — vérification : `validation-summary.txt`
+- [ ] 5.7 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

@@ -2,6 +2,13 @@
 
 Constat traité : AUD-PRF-32.
 
+## Précisions de réalisation
+
+- Borne de 1.1, fixée avant la mesure : p95 au plus 60 s pour la première publication avec identités persistantes. La ligne entre dans un commit antérieur à la correction, puis les commits du change sont réunis à l'intégration.
+- Accorder le point 5 de l'ADR-0168 : le lot s'enregistre en une transaction, la contrainte persistante arbitre toujours.
+- Mesurer seulement le gate de cette ligne ; les validateurs M19 complets sont une vérification de campagne.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Mesurer et reproduire
 
 - [ ] 1.1 Ajouter à `docs/project/roadmap/M19_PERFORMANCE_BUDGETS.md` la ligne « première publication avec identités persistantes » et son gate, dans un commit antérieur à 2.1 — vérification : lignes `M19_METRIC` du code non corrigé consignées, aucune ligne existante modifiée
@@ -27,11 +34,7 @@ Constat traité : AUD-PRF-32.
 
 - [ ] 5.1 Lancer `openspec validate resolve-new-identities-in-one-transaction --strict` — vérification : aucun avertissement
 - [ ] 5.2 Compléter la matrice de traçabilité et vérifier la destination de chaque vue — vérification : relecture de la page durable
-- [ ] 5.3 Lancer `./mvnw clean verify` sous Windows — vérification : arbre, date, décomptes de tests, sautés compris
-- [ ] 5.4 Lancer `./mvnw clean verify` sous Linux — vérification : idem
-- [ ] 5.5 Lancer `scripts/validate-m19.ps1` — vérification : métrique d'avant et d'après la correction consignée
-- [ ] 5.6 Lancer `scripts/validate-m19.sh` — vérification : idem
-- [ ] 5.7 Lancer `archgate check` dans un clone LF — vérification : nombre de règles et résultat
+- [ ] 5.8 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

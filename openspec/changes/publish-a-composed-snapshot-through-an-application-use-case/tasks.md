@@ -2,18 +2,21 @@
 
 Constat traité : AUD-ARC-36.
 
+## Précisions de réalisation
+
+- ADR-0194 est accepté avant le démarrage et décide ce changement ; compléter seulement sa section de conformité avec les tests écrits.
+- L'état de composition s'enregistre après `putLinks` et avant `lifecycle.validate`, le candidat étant `BUILDING` : un candidat `READY` ne peut plus devenir `FAILED`.
+- La garde relue avant `activate` peut refuser : écrire le cas et son test. Écrire aussi celui d'une étape qui lève.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Reproduire
 
 - [ ] 1.1 Écrire le test « refus sur les trois surfaces » après une composition de deux providers — exigence : `project-synchronization` › Une synchronisation simple ne remplace pas une composition sans demande explicite ; vérification : `ComposedSnapshotRefusalOnEverySurfaceTest` (à écrire) rouge, composition absente après `sync`
 - [ ] 1.2 Écrire le test « `sync-status` après composition » — exigence : `composed-snapshot-publication` › Une publication composée est exécutée par un seul cas d'usage applicatif ; vérification : rouge, `UNKNOWN` au lieu de `FRESH`
 
-## 2. Décision
-
-- [ ] 2.1 Rédiger l'ADR consolidé qui remplace DATA-0193 et le faire accepter par le mainteneur avant le lot 4 — vérification : `AdrIndexCoherenceTest`, `AdrBriefingBudgetTest`
-
 ## 3. Le cas d'usage (`morpheus-application`)
 
-- [ ] 3.1 Ajouter à `ProjectSnapshotImportService#publishFull` l'étape facultative d'avant activation — exigence : `composed-snapshot-publication` › Un snapshot composé n'est jamais ACTIVE sans son état de composition ; vérification : `ProjectSnapshotImportServiceFailureOrderingTest` complété, étape en échec, candidat `FAILED`, `ACTIVE` précédent
+- [ ] 3.1 Ajouter à `ProjectSnapshotImportService#publishFull` l'étape facultative d'avant validation — exigence : `composed-snapshot-publication` › Un snapshot composé n'est jamais ACTIVE sans son état de composition ; vérification : `ProjectSnapshotImportServiceFailureOrderingTest` complété, étape en échec, candidat `FAILED`, `ACTIVE` précédent
 - [ ] 3.2 Extraire de `ProjectContentIngestion` le jugement d'une lecture publiable, sans changer son résultat — exigence : `composed-snapshot-publication` › Une composition ne publie que des lectures complètes ; vérification : tests existants de l'ingestion verts sans édition
 - [ ] 3.3 Écrire `ProjectCompositionSynchronization` dans le paquet `sync` : sonde, scan de l'union, plan, lectures jugées, publication, clôture — exigence : `composed-snapshot-publication` › Une publication composée est exécutée par un seul cas d'usage applicatif ; vérification : `ProjectCompositionSynchronizationTest` (à écrire) : nominal, scan incomplet, source rejetée, écriture d'état refusée, clôture manquée, conflit d'état
 - [ ] 3.4 Vérifier l'absence de cycle de paquets — vérification : test d'`application-package-cycles`
@@ -39,9 +42,7 @@ Constat traité : AUD-ARC-36.
 
 - [ ] 7.1 Lancer `openspec validate publish-a-composed-snapshot-through-an-application-use-case --strict` — vérification : aucun avertissement
 - [ ] 7.2 Compléter la matrice de traçabilité des deux pages durables et vérifier la destination de chaque vue — vérification : relecture
-- [ ] 7.3 Lancer `./mvnw clean verify` sous Windows — vérification : arbre, date, décomptes de tests, sautés compris
-- [ ] 7.4 Lancer `./mvnw clean verify` sous Linux — vérification : idem
-- [ ] 7.5 Lancer `archgate check` dans un clone LF — vérification : nombre de règles et résultat
+- [ ] 7.6 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

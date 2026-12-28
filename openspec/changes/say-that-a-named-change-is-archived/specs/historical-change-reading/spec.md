@@ -28,6 +28,10 @@ changement que le snapshot ne porte pas DOIT rester introuvable.
 - **WHEN** les mêmes lectures désignent un identifiant que le snapshot ne porte pas
 - **THEN** la réponse est « introuvable » : 3 par la CLI, 404 par HTTP, erreur nommée par MCP
 
+#### Scenario: Orchestration et transition d'un changement archivé
+- **WHEN** l'état d'orchestration ou une transition de ce changement archivé est demandé
+- **THEN** la réponse reste « introuvable » : 3 par la CLI, 404 par HTTP, erreur nommée par MCP
+
 #### Scenario: Changement en cours sans contrainte
 - **GIVEN** un changement non archivé qui ne porte aucune contrainte
 - **WHEN** `constraints evaluate` le désigne

@@ -64,7 +64,7 @@ Contributeur, agent IA, administrateur d'un serveur distant. Aucune surface (CLI
 
 ## Impact
 
-Neuf à onze pages Markdown. Aucun code, aucun contrat, aucune migration, aucun ADR.
+Neuf à onze pages Markdown, et l'assertion de `RemoteServerArchitectureTest` qui épingle l'une de leurs phrases. Aucun code de production, aucun contrat, aucune migration, aucun ADR.
 
 ## Questions ouvertes
 

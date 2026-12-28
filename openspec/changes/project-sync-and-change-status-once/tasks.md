@@ -4,6 +4,11 @@ Exigences de `public-payload-convergence` citées par alias : **R-FORME** = « U
 une seule projection » ; **R-SNAPSHOT** = « L'état d'un changement et son snapshot viennent d'une seule lecture ». Constat servi :
 AUD-ARC-39.
 
+## Précisions de réalisation
+
+- Accorder la Javadoc de `MorpheusSyncStatusCli`.
+- La suite complète (Windows et Linux), les validateurs de jalon et `archgate check` sur un arbre LF sont lancés par la campagne, pas par ce changement.
+
 ## 1. Fixer les réponses actuelles
 
 - [ ] 1.1 Étendre `PublicPayloadConvergenceTest` (`morpheus-architecture-tests`) à la fraîcheur, à l'état et aux conditions bloquantes d'un changement, l'âge étant la seule valeur exclue et nommée — exigence : R-FORME ; vérification : vert avant tout déplacement ; rouge quand une clé est retirée à la main d'un adaptateur, puis rétablie
@@ -27,8 +32,7 @@ AUD-ARC-39.
 
 - [ ] 5.1 Lancer `openspec validate project-sync-and-change-status-once --strict` — vérification : aucun avertissement
 - [ ] 5.2 Compléter la matrice de traçabilité de la page durable — vérification : chaque scénario a une preuve existante ou est marqué « preuve manquante »
-- [ ] 5.3 Lancer `./mvnw clean verify` — vérification : état de l'arbre, date, décomptes de tests, sautés compris
-- [ ] 5.4 Lancer `archgate check` — vérification : verdict et nombre de règles
+- [ ] 5.5 Lancer les tests des modules touchés, puis `./mvnw test -pl morpheus-architecture-tests -am` — vérification : `BUILD SUCCESS`, avec l'état de l'arbre, la date et les décomptes de tests, sautés compris
 
 ## Workflow follow-up
 

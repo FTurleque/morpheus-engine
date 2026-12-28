@@ -39,7 +39,7 @@ répondre par un succès, vide ou `UNKNOWN`.
 Une opération qui lit le snapshot `ACTIVE` d'un projet enregistré qui n'en a pas DOIT (MUST) être refusée comme état : code 4
 `STATE_ERROR` par la CLI, 409 `STATE_CONFLICT` par HTTP, résultat d'outil en erreur par MCP, avec un message qui dit
 l'absence de snapshot `ACTIVE`. Une lecture de l'état de synchronisation DOIT garder son succès et l'état `UNKNOWN`, et une
-règle de politique qui aurait lu ce snapshot DOIT rendre `UNKNOWN`.
+évaluation de politiques NE DOIT PAS être refusée : chaque règle qui aurait lu ce snapshot DOIT rendre `UNKNOWN`.
 
 #### Scenario: Lectures de la CLI sur un projet jamais synchronisé
 - **GIVEN** un projet enregistré jamais synchronisé
@@ -60,6 +60,7 @@ règle de politique qui aurait lu ce snapshot DOIT rendre `UNKNOWN`.
 - **GIVEN** une règle `QUERY_ASSERTION` active qui attend zéro ligne, sur un projet sans snapshot `ACTIVE`
 - **WHEN** la portée est évaluée
 - **THEN** la règle rend `UNKNOWN`, jamais `PASS`, et les autres règles gardent leur résultat
+- **AND** `policy evaluate` rend un rapport d'évaluation, et non le refus d'état d'une lecture
 
 ### Requirement: Un changement, une exigence ou une référence absents ne se lisent jamais comme une page vide
 
