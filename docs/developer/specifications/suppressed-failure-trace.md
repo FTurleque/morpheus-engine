@@ -2,7 +2,7 @@
 
 Spec de référence : [`openspec/specs/suppressed-failure-trace/spec.md`](../../../openspec/specs/suppressed-failure-trace/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
-· Vues relevées le 2026-12-24 sur `9edf499a`.
+· Vues relevées le 2026-12-24 sur `9edf499a` ; R6 et sa vue, le 2026-12-28.
 
 ## Objet et périmètre
 
@@ -26,6 +26,7 @@ un puits écoute, jamais le message de l'échec.
 | R3 | The counters SHALL be served with the metrics the product already exposes | compteurs servis par les métriques locales et distantes, sans nouvelle route | `[EXIGENCE]` |
 | R4 | L'échec de nettoyage après commit d'une transaction SQLite est compté | la remise en auto-commit qui échoue après un commit est comptée une fois par transaction (`sqlite-post-commit-cleanup`), reprise, remplacement ou quarantaine | `[EXIGENCE]` |
 | R5 | Un échec imprévu d'une commande CLI est compté sous une famille nommée | une commande qui répond le code `10` compte l'échec sous `cli-internal-error` ; un refus d'un autre code n'est pas compté | `[EXIGENCE]` |
+| R6 | Toute famille déclarée a un émetteur et une ligne d'exploitation | une famille est enregistrée par une classe de production et décrite par une seule ligne d'`OPERABILITY.md`, avec son compteur ; une ligne sans famille est refusée | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -48,6 +49,9 @@ un puits écoute, jamais le message de l'échec.
 - Garde de build : `SilentCatchArchitectureTest` lit les sources principales et compare les `catch` « silencieux »
   (corps sans instruction, ou variable nommée `ignored`, `ignore`, `unused`) à la table `EXPLAINED` (fichier, types,
   nombre, raison).
+- Garde de la liste des familles : `SuppressedFailureFamilyEmitterArchitectureTest` cherche dans le bytecode de
+  production, pour chaque constante, une méthode qui la lit et appelle `suppressed` ou `suppressing` ; il compare les
+  clés à la table d'`OPERABILITY.md` dans les deux sens, et le compteur de chaque ligne à celui de sa famille.
 
 ## Diagrammes
 
@@ -57,6 +61,7 @@ un puits écoute, jamais le message de l'échec.
 | Activité | activité (flowchart) | Que devient un échec écarté ? | Socle applicatif, API HTTP locale et distante, Gates et preuves | R1, R2, R3 | [ci-dessous](#que-devient-un-échec-écarté-) |
 | Séquence | séquence (sequenceDiagram) | Comment une commande CLI répond-elle à un échec imprévu ? | CLI et câblage, Socle applicatif | R5, R2 | [ci-dessous](#comment-une-commande-cli-répond-elle-à-un-échec-imprévu-) |
 | États | états (stateDiagram-v2) | Que devient une connexion SQLite dont le nettoyage échoue après le commit ? | Persistance | R4 | [ci-dessous](#que-devient-une-connexion-sqlite-dont-le-nettoyage-échoue-après-le-commit-) |
+| Activité | activité (flowchart) | Quand une famille déclarée ou décrite est-elle refusée ? | Socle applicatif, Gates et preuves | R6 | [ci-dessous](#quand-une-famille-déclarée-ou-décrite-est-elle-refusée-) |
 
 Non applicables : classes (une énumération fermée et une méthode, décrites en texte) ; persistance (les compteurs vivent en
 mémoire du processus, aucune table) ; paquets (aucune frontière de module propre) ; cas d'utilisation (aucune action
@@ -183,11 +188,28 @@ Dans tous les cas la mutation est validée et la transaction rend son résultat.
 la reprise, quelle que soit l'issue. Seule une connexion directe finit en quarantaine ; celle d'une
 `SqliteConnectionScope` est remplacée.
 
+### Quand une famille déclarée ou décrite est-elle refusée ?
+
+Type : activité · Existant vérifié (`SuppressedFailureFamilyEmitterArchitectureTest`) · Exigence R6.
+
+```mermaid
+flowchart TD
+    famille["Famille de SuppressedFailureFamily"] --> emise{"Enregistrée par une classe de production ?"}
+    emise -->|"non"| refus(["Build rouge, famille nommée"])
+    emise -->|"oui"| decrite{"Une seule ligne, avec son compteur, dans OPERABILITY.md ?"}
+    decrite -->|"non"| refus
+    decrite -->|"oui"| admise(["Admise"])
+    ligne["Ligne de la table d'OPERABILITY.md"] --> declaree{"Famille déclarée ?"}
+    declaree -->|"non"| refus
+    declaree -->|"oui"| admise
+```
+
+L'émetteur se lit dans le bytecode, la ligne dans le texte de la page. Une famille seulement comparée ou nommée dans un
+`switch` est refusée. Deux limites : une méthode qui enregistre une famille et en cite une autre compte pour les deux, et
+rien ne prouve que l'appel est atteint à l'exécution. La revue les lit.
+
 ## Écarts et questions ouvertes
 
-- `[EXISTANT VÉRIFIÉ]` **Famille sans émetteur.** `SuppressedFailureFamily.SOURCE_WATCH` (`source-watch`) est déclarée, et
-  [`../OPERABILITY.md`](../OPERABILITY.md) la décrit, mais aucune source principale ne l'enregistre : son compteur ne peut
-  pas avancer. `[QUESTION]` Retirer la famille, ou compter l'échec qu'elle décrit.
 - `[EXISTANT VÉRIFIÉ]` **Écart de portée (R1).** La spec vise « every `catch` of the product that does not rethrow ».
   `SilentCatchArchitectureTest` ne voit que les `catch` dont le corps ne contient aucune instruction ou dont la
   variable est nommée `ignored`/`ignore`/`unused` ; sa javadoc reconnaît qu'un `catch` qui rend une valeur par défaut
@@ -225,6 +247,12 @@ la reprise, quelle que soit l'issue. Seule une connexion directe finit en quaran
 | R5 | Un défaut interne avec le journal JSON sur la sortie d'erreur | séquence ; `CliCommandRun.refuse` compte avant d'écrire la ligne `10` | archive `2026-12-15-answer-an-unforeseen-cli-failure-as-an-internal-error` | `CliInternalErrorCountTest` (`morpheus-cli`) |
 | R5 | Le compteur bouge journal éteint | idem | idem | `CliInternalErrorCountTest` |
 | R5 | Un refus d'état n'est pas compté | idem | idem | `CliInternalErrorCountTest` |
+| R6 | Une famille sans émetteur | activité (familles) | changement `remove-the-source-watch-failure-family` | [`SuppressedFailureFamilyEmitterArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SuppressedFailureFamilyEmitterArchitectureTest.java)`#everyDeclaredFamilyIsRecordedByAProductionClassOtherThanItsDeclaration` |
+| R6 | Une famille seulement citée | idem | idem | `SuppressedFailureFamilyEmitterArchitectureTest#everyDeclaredFamilyIsRecordedByAProductionClassOtherThanItsDeclaration` |
+| R6 | Une ligne de la page sans famille | idem | idem | `SuppressedFailureFamilyEmitterArchitectureTest#everyRowOfTheOperabilityPageNamesADeclaredFamily` |
+| R6 | Une famille absente de la page | idem | idem | `SuppressedFailureFamilyEmitterArchitectureTest#everyDeclaredFamilyHasExactlyOneRowInTheOperabilityPage` |
+| R6 | Un compteur faux dans la page | idem | idem | `SuppressedFailureFamilyEmitterArchitectureTest#everyRowOfTheOperabilityPageGivesTheCounterOfItsFamily` |
+| R6 | Les familles livrées | idem | idem | `SuppressedFailureFamilyEmitterArchitectureTest`, les quatre méthodes, qui refusent une énumération ou une table vide |
 
 Preuves par famille hors de ce tableau : `MinosSuppressedFailureTraceTest` et `NexusSuppressedFailureTraceTest`
 (`morpheus-integration-minos` et `morpheus-integration-nexus`, famille des pairs MCP et du nettoyage de copie).

@@ -27,7 +27,8 @@ Sans objet : aucun type du domaine.
 ## Traitements et interactions
 
 Le test lit les constantes de l'énumération. Pour chacune, il cherche dans le bytecode de production un accès au champ depuis une classe
-autre que l'énumération. Il lit ensuite la table d'`OPERABILITY.md` et compare les clés dans les deux sens.
+autre que l'énumération, dans une méthode qui appelle aussi `OperationalRecorder#suppressed` ou `#suppressing`. Il lit ensuite la table
+d'`OPERABILITY.md`, compare les clés dans les deux sens et vérifie le compteur de chaque ligne.
 
 ## États et transitions
 
@@ -89,9 +90,9 @@ Type : flowchart (activité, adaptation UML) · Portée : cible · Exigences : `
 
 ```mermaid
 flowchart TD
-    famille["Famille de SuppressedFailureFamily"] --> emise{"Employée par une classe de production ?"}
+    famille["Famille de SuppressedFailureFamily"] --> emise{"Enregistrée par une classe de production ?"}
     emise -->|"non"| refus(["Build rouge, famille nommée"])
-    emise -->|"oui"| decrite{"Une ligne dans OPERABILITY.md ?"}
+    emise -->|"oui"| decrite{"Une seule ligne, avec son compteur, dans OPERABILITY.md ?"}
     decrite -->|"non"| refus
     decrite -->|"oui"| admise(["Admise"])
     ligne["Ligne de la table d'OPERABILITY.md"] --> declaree{"Famille déclarée ?"}
@@ -116,10 +117,12 @@ flowchart TD
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : l'exigence couverte
 - **Choix** : bytecode pour l'émetteur, texte pour la page. Intention : une famille annoncée est une famille que le produit émet. Une constante
-  d'énumération n'est pas inlinée : son usage reste visible dans le bytecode.
+  d'énumération n'est pas inlinée : son usage reste visible dans le bytecode. Une famille comparée ou nommée dans un `switch` n'est pas émise : l'appel à
+  l'enregistreur est exigé dans la même méthode.
 - **Alternatives écartées** : la seule suppression (l'écart est resté une question ouverte dans une page que personne ne tranchait) ; étendre
   `dead-code-refusal` à toutes les énumérations (beaucoup de constantes sont lues par `valueOf` ou par une table).
-- **Compromis** : un accès au champ n'est pas la preuve qu'il est atteint à l'exécution.
+- **Compromis** : une méthode qui enregistre une famille et en cite une autre compte pour les deux ; rien ne prouve que l'appel est atteint à
+  l'exécution.
 - **ADR** : non concerné.
 
 ## Écarts constatés
@@ -133,8 +136,8 @@ flowchart TD
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Toute famille déclarée a un émetteur et une ligne d'exploitation | Une famille sans émetteur ; Une ligne de la page sans famille ; Une famille absente de la page | `SuppressedFailureFamilyEmitterArchitectureTest`, rouge avant la suppression, puis violations plantées | à écrire |
-| idem | Les familles livrées | même classe, ensemble non vide | à écrire |
+| Toute famille déclarée a un émetteur et une ligne d'exploitation | Une famille sans émetteur ; Une famille seulement citée ; Une ligne de la page sans famille ; Une famille absente de la page ; Un compteur faux dans la page | `SuppressedFailureFamilyEmitterArchitectureTest`, rouge avant la suppression, puis violations plantées | fait |
+| idem | Les familles livrées | même classe, ensemble non vide | fait |
 
 ## Documentation durable et diagrammes à mettre à jour
 
