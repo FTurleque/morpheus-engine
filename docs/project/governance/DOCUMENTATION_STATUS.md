@@ -1,8 +1,8 @@
 # Statut et autorité de la documentation MORPHEUS
 
-Statut : **ACTIF — MORPHEUS 1.2.5 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.5**
+Statut : **ACTIF — MORPHEUS 1.2.5 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.6**
 
-Dernière mise à jour : 26 décembre 2026
+Dernière mise à jour : 28 décembre 2026
 
 ## Hiérarchie d’autorité
 
@@ -64,6 +64,7 @@ docs/user/QUICKSTART.md
 docs/user/CLI.md
 docs/user/GLOSSAIRE.md
 docs/user/MCP_CLIENTS.md
+docs/user/UPGRADE_1_2_6.md
 docs/user/UPGRADE_1_2_5.md
 docs/developer/README.md
 docs/developer/BUILD_AND_TEST.md
@@ -131,10 +132,10 @@ dependency hygiene         blocking
 
 La règle « CI NOT USED » appartient exclusivement au protocole historique D2. Elle ne s’applique pas aux protections continues actuelles.
 
-## Baseline développement 1.2.5
+## Baseline développement 1.2.6
 
 ```text
-Version                    1.2.5
+Version                    1.2.6
 Java                       21
 Maven Wrapper              3.10.3
 Maven modules              18
@@ -180,7 +181,7 @@ Le dispatcher actif est :
 Pour la baseline courante :
 
 ```powershell
-.\scripts\validate.cmd m21 -Version 1.2.5
+.\scripts\validate.cmd m21 -Version 1.2.6
 ```
 
 Les anciens wrappers `validate-*.cmd` à la racine ne font plus partie de la documentation active.
@@ -219,4 +220,5 @@ D2             ✅ qualifié / intégré
 1.2.1          ✅ publié
 1.2.4          ✅ publié
 1.2.5          ✅ publié
+1.2.6          🔧 baseline de développement active, non publiée
 ```

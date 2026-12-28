@@ -151,7 +151,7 @@ Point d’entrée : [`docs/README.md`](docs/README.md).
 
 ## État du projet
 
-Version stable publiée : **1.2.5** (26 décembre 2026). Elle fait avancer le schéma SQLite : avant une mise à niveau depuis 1.2.4, lire [`docs/user/UPGRADE_1_2_5.md`](docs/user/UPGRADE_1_2_5.md).
+Version stable publiée : **1.2.5** (26 décembre 2026). Elle fait avancer le schéma SQLite : avant une mise à niveau depuis 1.2.4, lire [`docs/user/UPGRADE_1_2_5.md`](docs/user/UPGRADE_1_2_5.md). Le code de `main` porte **1.2.6**, en préparation et non publiée ([guide de mise à niveau](docs/user/UPGRADE_1_2_6.md)).
 
 L’état détaillé — release, baseline technique, modules, gates de qualité et chaîne d’approvisionnement — est dans [`CONTRIBUTING.md`](CONTRIBUTING.md) ; la politique de sécurité dans [`SECURITY.md`](SECURITY.md).
 

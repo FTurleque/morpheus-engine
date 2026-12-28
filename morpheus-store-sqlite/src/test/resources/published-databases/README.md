@@ -12,6 +12,7 @@ la version publiée est retrouvée à l'identique, puis relit identités et hist
 | `level-15/` | 15 | 1.1.0 | `v1.1.0` | `31506029ded1101f0571edeb0d79c59bbf3f68c6` |
 | `level-20/` | 20 | 1.2.1 | `v1.2.1` | `2a8b1ede9cdeb107244b04969726305afc672189` |
 | `level-28/` | 28 | 1.2.4 | `v1.2.4` | `97e5a39abc74b4dda1bb9946c71c62d9beddd5a1` |
+| `level-29/` | 29 | 1.2.5 | `v1.2.5` | `109464f8ccdede3015cc767f18638d20aecc3a33` |
 
 1.2.0 a livré le niveau 15, comme 1.1.0 : la base de 1.1.0 le couvre.
 
@@ -21,7 +22,7 @@ déclaré sans base.
 
 ## Comment chaque base a été produite
 
-Les niveaux 12, 15 et 20 le 28/10/2026, le niveau 28 le 26/12/2026, sous Linux (WSL, OpenJDK 21.0), avec la CLI construite depuis le tag lui-même et la fixture
+Les niveaux 12, 15 et 20 le 28/10/2026, le niveau 28 le 26/12/2026, le niveau 29 le 28/12/2026, sous Linux (WSL, OpenJDK 21.0), avec la CLI construite depuis le tag lui-même et la fixture
 `experiments/m0/fixtures/openspec-basic` **du même tag** :
 
 ```bash
@@ -44,6 +45,7 @@ m --json portfolio add-project --portfolio "$F" --project "$P" --name openspec-b
 m --json views create --name 'Requirements' --project "$P" --entity REQUIREMENT
 m --json policy pack create --name 'Published pack' \
   --rules 'new|No findings|QUALITY_THRESHOLD|BLOCKER|FINDINGS|LTE|0' --actor fixture --reason create   # -> id K
+m --json policy pack versions --id "$K"                          # -> ruleId de la version 1
 m --json policy pack update --id "$K" --expected-revision 1 --name 'Published pack v2' \
   --rules '<ruleId de la version 1>|No findings|QUALITY_THRESHOLD|WARNING|FINDINGS|LTE|0' --actor fixture --reason update
 
@@ -54,6 +56,7 @@ Ce que la base contient donc : un projet, trois snapshots (deux retirés, un act
 chaînées, un état de synchronisation et son inventaire, un état de composition OpenSpec + Structured Markdown avec ses
 conflits (aux niveaux 12 et 15, sous la valeur `SELECTED_BY_PRECEDENCE` que V020 renomme), et à partir du niveau 15 un
 portfolio, une vue sauvegardée et un pack de politiques à deux versions avec deux enregistrements d'audit.
+Le changement archivé de la fixture n'est lu qu'à partir du niveau 29 : chaque snapshot l'y range parmi les archives, sans date.
 
 Seul `morpheus.db` est gardé : le journal est en mode `PERSIST`, son en-tête est remis à zéro à chaque validation, et le
 runtime recrée le fichier compagnon à l'ouverture. Les identifiants (UUIDv7) et les horodatages sont ceux de

@@ -204,7 +204,7 @@ trace. Les lectures restent servies ; celles que le fichier des lectures ne peut
 
 **Limite connue de 1.2.4 et 1.2.5.** Quand le disque qui porte le journal est lent, le serveur distant peut cesser de
 répondre à toutes les requêtes jusqu'à ce que l'écriture aboutisse. Placer le fichier
-d'identités, et donc le journal, sur un disque local rapide réduit le risque. La version qui suit 1.2.5 corrige ce défaut.
+d'identités, et donc le journal, sur un disque local rapide réduit le risque. 1.2.6 corrige ce défaut.
 
 Pour retrouver ce qu'un client a fait, lui demander l'`X-Request-Id` de sa réponse et le chercher dans le journal.
 La ligne `completed` est écrite juste après l'envoi de la réponse : elle peut apparaître un instant après que le

@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ProductReleaseContractTest {
 
     @Test
-    void currentProductVersionIsOneDotTwoDotTwoAcrossTheReactor() throws IOException {
+    void currentProductVersionIsTheSameAcrossTheReactor() throws IOException {
         Path root = RepositoryRoot.locate();
         List<Path> poms = RepositoryTree.files(root).stream()
                 .filter(path -> path.getFileName().toString().equals("pom.xml"))
@@ -29,8 +29,10 @@ class ProductReleaseContractTest {
         assertEquals(19, poms.size(), "Unexpected Maven reactor POM count");
         for (Path pomPath : poms) {
             String pom = Files.readString(pomPath);
-            assertTrue(pom.contains("<version>1.2.5</version>"),
-                    () -> "MORPHEUS 1.2.5 version missing from " + root.relativize(pomPath));
+            assertTrue(pom.contains("<version>1.2.6</version>"),
+                    () -> "MORPHEUS 1.2.6 version missing from " + root.relativize(pomPath));
+            assertFalse(pom.contains("<version>1.2.5</version>"),
+                    () -> "Published MORPHEUS 1.2.5 version remains active in " + root.relativize(pomPath));
             assertFalse(pom.contains("<version>1.2.4</version>"),
                     () -> "Published MORPHEUS 1.2.4 version remains active in " + root.relativize(pomPath));
             assertFalse(pom.contains("<version>1.2.1</version>"),

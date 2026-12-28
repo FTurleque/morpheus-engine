@@ -1,6 +1,9 @@
-# Installer MORPHEUS 1.2.5
+# Installer MORPHEUS 1.2.6
 
-MORPHEUS 1.2.5 est distribué avec son propre runtime Java. **L’utilisateur final n’a besoin ni de Git, ni de Maven, ni d’un JDK.**
+MORPHEUS 1.2.6 est distribué avec son propre runtime Java. **L’utilisateur final n’a besoin ni de Git, ni de Maven, ni d’un JDK.**
+
+> 1.2.6 est en préparation. La version stable publiée est 1.2.5 : tant que 1.2.6 n'est pas publiée, les fichiers à
+> télécharger portent `1.2.5` à la place de `1.2.6`.
 
 Tous les fichiers cités ici se téléchargent sur la page de la dernière version : <https://github.com/FTurleque/morpheus-engine/releases/latest>.
 
@@ -9,8 +12,8 @@ Tous les fichiers cités ici se téléchargent sur la page de la dernière versi
 Artefacts :
 
 ```text
-MORPHEUS-1.2.5-windows-x64-setup.exe
-MORPHEUS-1.2.5-windows-x64-setup.exe.sha256
+MORPHEUS-1.2.6-windows-x64-setup.exe
+MORPHEUS-1.2.6-windows-x64-setup.exe.sha256
 ```
 
 Le setup est **per-user** et ne demande pas d’élévation administrative.
@@ -41,7 +44,7 @@ Après installation :
 & "$env:LOCALAPPDATA\Programs\MORPHEUS\morpheus.exe" paths
 ```
 
-Version attendue : `1.2.5`.
+Version attendue : `1.2.6`.
 
 Windows remet son environnement à un processus quand il démarre. Avec l'option « Ajouter MORPHEUS au PATH
 utilisateur », la commande `morpheus` est donc reconnue dans les terminaux ouverts après l'installation ; un terminal
@@ -77,6 +80,8 @@ Base SQLite par défaut :
 Mettre à jour ou désinstaller MORPHEUS ne supprime pas le knowledge store par défaut.
 
 ## Mise à jour Windows
+
+**Avant de mettre à jour depuis 1.2.5, lire [UPGRADE_1_2_6.md](UPGRADE_1_2_6.md)** : une sauvegarde prise avec 1.2.5, avant l'installation, reste obligatoire.
 
 **Avant de mettre à jour depuis 1.2.4, lire [UPGRADE_1_2_5.md](UPGRADE_1_2_5.md)** : 1.2.5 fait avancer le schéma SQLite à sa première ouverture de la base, et le seul retour possible passe par une sauvegarde prise avant.
 
@@ -119,9 +124,9 @@ L’état persistant sous `%LOCALAPPDATA%\MORPHEUS` est conservé par défaut.
 Artefacts :
 
 ```text
-morpheus-1.2.5-windows-x64.zip
-morpheus-1.2.5-windows-x64.zip.sha256
-morpheus-1.2.5-windows-x64-release-manifest.json
+morpheus-1.2.6-windows-x64.zip
+morpheus-1.2.6-windows-x64.zip.sha256
+morpheus-1.2.6-windows-x64-release-manifest.json
 ```
 
 Extraire puis lancer :
@@ -137,16 +142,16 @@ Le gestionnaire MCP est inclus sous `integration\configure-mcp-clients.ps1`.
 Artefacts :
 
 ```text
-morpheus-1.2.5-linux-x64.tar.gz
-morpheus-1.2.5-linux-x64.tar.gz.sha256
-morpheus-1.2.5-linux-x64-release-manifest.json
+morpheus-1.2.6-linux-x64.tar.gz
+morpheus-1.2.6-linux-x64.tar.gz.sha256
+morpheus-1.2.6-linux-x64-release-manifest.json
 ```
 
 Vérifier puis extraire :
 
 ```bash
-sha256sum -c morpheus-1.2.5-linux-x64.tar.gz.sha256
-tar -xzf morpheus-1.2.5-linux-x64.tar.gz
+sha256sum -c morpheus-1.2.6-linux-x64.tar.gz.sha256
+tar -xzf morpheus-1.2.6-linux-x64.tar.gz
 ./morpheus/bin/morpheus --version
 ```
 
@@ -235,19 +240,19 @@ Voir [INTEGRATIONS.md](INTEGRATIONS.md).
 Windows :
 
 ```powershell
-Get-FileHash .\MORPHEUS-1.2.5-windows-x64-setup.exe -Algorithm SHA256
-Get-Content .\MORPHEUS-1.2.5-windows-x64-setup.exe.sha256
+Get-FileHash .\MORPHEUS-1.2.6-windows-x64-setup.exe -Algorithm SHA256
+Get-Content .\MORPHEUS-1.2.6-windows-x64-setup.exe.sha256
 ```
 
 Linux :
 
 ```bash
-sha256sum -c morpheus-1.2.5-linux-x64.tar.gz.sha256
+sha256sum -c morpheus-1.2.6-linux-x64.tar.gz.sha256
 ```
 
 ## Signature de l'éditeur (Windows)
 
-L'installeur et le lanceur de MORPHEUS 1.2.5 **ne sont pas signés** par un certificat d'éditeur. Au lancement de
+L'installeur et le lanceur de MORPHEUS 1.2.6 **ne sont pas signés** par un certificat d'éditeur. Au lancement de
 l'installeur, Windows le présente comme provenant d'un **éditeur inconnu**, et SmartScreen peut demander une
 confirmation supplémentaire (« Informations complémentaires », puis « Exécuter quand même »). Ce n'est pas le signe d'un
 fichier altéré : c'est ce que Windows affiche pour tout exécutable non signé.

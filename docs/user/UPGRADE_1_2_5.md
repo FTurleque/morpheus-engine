@@ -2,6 +2,9 @@
 
 Statut : **ACTIVE — MORPHEUS 1.2.5 PUBLIÉ**
 
+> Ce guide décrit la mise à niveau vers **1.2.5**, une release publiée. Ce qu'il dit du schéma SQLite (V029) vaut pour
+> cette release. Pour la version en cours, voir [`UPGRADE_1_2_6.md`](UPGRADE_1_2_6.md).
+
 Ce guide couvre la mise à niveau depuis MORPHEUS 1.2.4 vers MORPHEUS 1.2.5, publiée le
 26 décembre 2026.
 

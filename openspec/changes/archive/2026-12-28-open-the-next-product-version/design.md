@@ -29,14 +29,15 @@ Aucune exigence ne change (`skip_specs: true`).
 
 ## Écarts constatés
 
-Aucun.
+- `ReleasedSchemaUpgradeTest` et `PublishedDatabaseUpgrade` connaissent la forme des lignes du niveau 29 : V029 ajoute
+  `archived_in_source` et `archived_on`, et la CLI 1.2.5 lit l'archive de la fixture.
 
 ## Stratégie de vérification
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
 | aucune modifiée | version cohérente partout | `GovernanceSurfaceCoherenceTest`, `UpgradeGuideCoherenceTest`, `ProductReleaseContractTest`, `D2RepositoryHardeningArchitectureTest` | existants |
-| aucune modifiée | base de la 1.2.5 mise à niveau | `ReleasedSchemaLevelsDeclarationTest`, `ReleasedSchemaUpgradeTest` | existants |
+| aucune modifiée | base de la 1.2.5 mise à niveau | `ReleasedSchemaLevelsDeclarationTest`, existant ; `ReleasedSchemaUpgradeTest`, adapté au niveau 29 | existants |
 
 ## Diagrammes
 

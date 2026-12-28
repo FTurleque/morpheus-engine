@@ -15,7 +15,7 @@ qu'elle contenait, et comment la liste des niveaux de schéma publiés reste com
   publié a écrite, la relecture par les stores, les écritures qui suivent, la déclaration des niveaux, le décompte du
   validateur de livraison.
 - **Exclus** : l'historique et la copie avant migration ([`sqlite-schema-history.md`](sqlite-schema-history.md)), le guide
-  de mise à niveau pour l'utilisateur (`docs/user/UPGRADE_1_2_5.md`).
+  de mise à niveau pour l'utilisateur (`docs/user/UPGRADE_1_2_6.md`).
 
 ## Exigences
 
@@ -32,8 +32,7 @@ qu'elle contenait, et comment la liste des niveaux de schéma publiés reste com
 ## Comportement détaillé
 
 `[EXISTANT VÉRIFIÉ]` **Déclaration.** `morpheus-store-sqlite/src/test/resources/released-schema-levels.properties`
-associe une version publiée à son niveau (clés `1.0.0`, `1.1.0`, `1.2.0`, `1.2.1` au relevé ; lire le fichier pour les
-valeurs). `ReleasedSchemaLevels.distinctLevels()` en tire l'ensemble des niveaux distincts.
+associe une version publiée à son niveau. `ReleasedSchemaLevels.distinctLevels()` en tire l'ensemble des niveaux distincts.
 
 `[EXISTANT VÉRIFIÉ]` **Première fabrique** (`aDatabaseOfEveryReleasedSchemaLevelIsUpgradedWithoutLosingWhatItHeld`) : pour
 chaque niveau, `applyBaseline` rejoue les scripts de migration du niveau et inscrit au registre les checksums épinglés
@@ -230,5 +229,5 @@ appliquent la même règle, l'un en Python, l'autre en PowerShell.
 - Preuve de livraison : [`VALIDATION_R2.md`](../../project/validation/VALIDATION_R2.md).
 - Base conservée par niveau : `morpheus-store-sqlite/src/test/resources/published-databases/` (`README.md` et un
   `provenance.properties` par niveau).
-- Guide utilisateur : `docs/user/UPGRADE_1_2_5.md` ; cohérence : `UpgradeGuideCoherenceTest`.
+- Guide utilisateur : `docs/user/UPGRADE_1_2_6.md` ; cohérence : `UpgradeGuideCoherenceTest`.
 - Page liée : [`sqlite-schema-history.md`](sqlite-schema-history.md).

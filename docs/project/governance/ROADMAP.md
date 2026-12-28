@@ -1,6 +1,6 @@
 # Feuille de route — MORPHEUS
 
-Mise à jour : 27 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026)
+Mise à jour : 28 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026) · Version en préparation : 1.2.6
 
 ## En bref
 
