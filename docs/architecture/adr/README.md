@@ -122,6 +122,7 @@ nouvel ADR qui remplace les précédents. Le cycle de vie complet est dans `.cla
 | [ADR-0191](BE-0191-declarer-les-capacites-d-un-provider-a-la-sonde.md) | Déclarer les capacités d'un provider à la sonde, sans en faire un critère de choix | **Acceptée** |
 | [ADR-0192](ARCH-0192-lectures-et-recherche-ordonnee-sur-le-snapshot-publie.md) | Lectures métier et recherche ordonnée sur le snapshot publié | **Acceptée** |
 | [ADR-0194](DATA-0194-publication-complete-simple-ou-composee-par-les-cas-d-usage-de-l-application.md) | Publication complète d'un snapshot, simple ou composée, par les cas d'usage de l'application | **Acceptée** |
+| [ADR-0195](ARCH-0195-lire-dans-l-archive-les-ecritures-declarees-d-une-exigence.md) | Lire dans l'archive les écritures déclarées d'une exigence, sans en déduire d'effet | **Acceptée** |
 
 Les preuves de qualification de chaque jalon sont dans [`../../project/validation/`](../../project/validation/README.md).
 
