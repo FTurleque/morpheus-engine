@@ -198,7 +198,7 @@ Les anciens wrappers `validate-*.cmd` à la racine ne font plus partie de la doc
 Les éléments suivants ne doivent pas être déclarés terminés sans preuve externe ou événement réel :
 
 ```text
-RT-13 deux sources de rafraîchissement (NVD_API_KEY, flux JSON 2.0 du NVD) toutes deux publiées par le NVD ; adopter Dependency-Check 13.0.1+ (correctif amont #8716) à sa publication
+RT-13 rotation de NVD_API_KEY au plus tard le 11/11/2027 ; risque résiduel accepté le 27/12/2026 (deux sources, toutes deux publiées par le NVD, sans troisième)
 ```
 
 ## Suivis clos

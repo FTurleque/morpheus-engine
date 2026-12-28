@@ -147,6 +147,20 @@ class TrustedUpdateStepTest(unittest.TestCase):
         self.assertEqual("NVD API key refresh", self.sentinel_source(), "a failed refresh must not re-date the cache")
         self.assertIn("MORPHEUS_DEPENDENCY_CHECK_REFRESH=REFRESH_FAILED", result.stdout)
 
+    def test_a_refused_key_and_failed_feeds_try_no_third_source_and_leave_the_sentinel_alone(self) -> None:
+        self.cached_sentinel(age_hours=10)
+        sentinel = self.data / "dependency-check-refresh.sentinel"
+        before = sentinel.read_bytes()
+        result = self.run_step(key="key", key_exit=1, key_output="NvdApiException: Invalid API Key", datafeed_exit=1)
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        calls = self.calls_made()
+        self.assertEqual(2, len(calls), calls)
+        self.assertIn("-DnvdApiKeyEnvironmentVariable=NVD_API_KEY", calls[0])
+        self.assertIn("-DnvdDatafeedUrl=", calls[1])
+        self.assertIn("Dependency-Check trusted cache fallback PASS", result.stdout)
+        self.assertEqual("false", self.outputs().get("updated"))
+        self.assertEqual(before, sentinel.read_bytes(), "a failed refresh must not rewrite the sentinel")
+
     def test_both_sources_failing_over_a_stale_cache_refuse_the_scan(self) -> None:
         self.cached_sentinel(age_hours=80)
         result = self.run_step(key="key", key_exit=1, key_output="HTTP 503", datafeed_exit=1)

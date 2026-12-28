@@ -5,8 +5,8 @@ Mise à jour : 28 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026)
 ## En bref
 
 - **But** : suivre les exigences d'un projet, leurs changements et leurs preuves, sur le poste, et y répondre par ligne de commande, API ou assistant IA.
-- **Où on en est** : huit étapes sur neuf sont livrées. La 1.2.5 rend l'application utilisable dès la première heure.
-- **Prochaine étape** : tenir à jour les contrôles de sécurité et les essais avec MINOS et NEXUS.
+- **Où on en est** : sept étapes sur neuf sont livrées. La 1.2.5 rend l'application utilisable dès la première heure.
+- **Prochaine étape** : essayer les connexions à MINOS et à NEXUS avec de vraies réponses.
 - **Ce qui bloque** : rien n'empêche de travailler. La suite du produit attend un choix du propriétaire.
 
 ## Vue d'ensemble
@@ -20,7 +20,7 @@ Mise à jour : 28 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026)
 | 5. Équipe et assistants IA (M26 à M28) | Serveur partagé, raisonnement assisté, connexion aux clients MCP | Livré | |
 | 6. Durcissement (1.2.1 et 1.2.4) | Dépôt, sécurité et documentation consolidés | Livré | |
 | 7. Premier contact (1.2.5) | Trouver, comprendre et être aidé sans connaître l'outil | Livré | 14 / 14 |
-| 8. Entretien des contrôles | Détection de failles à jour, essais avec de vraies réponses | À faire | 0 / 2 |
+| 8. Entretien des contrôles | Essais avec de vraies réponses | À faire | 0 / 1 |
 | 9. Prochain jalon | La suite du produit | À décider | |
 
 L'avancement compte les changements OpenSpec archivés (étape 7) et les issues fermées (étape 8).
@@ -30,7 +30,7 @@ flowchart LR
     acquis["Étapes 1 à 7<br/>Livrées"] --> entretien["Étape 8 : entretien des contrôles<br/>À faire"]
     acquis --> suite["Étape 9 : prochain jalon<br/>À décider"]
     choix(["Décision n° 1"]) --> suite
-    outil(["Nouvelle version<br/>de Dependency-Check"]) --> entretien
+    essais(["Projet neutre<br/>et base jetable"]) --> entretien
 ```
 
 ## Prochaines actions
@@ -38,9 +38,8 @@ flowchart LR
 | Ordre | Action | Qui | Étape |
 |---|---|---|---|
 | 1 | Choisir le sujet du prochain jalon | Propriétaire | 9 |
-| 2 | Adopter la nouvelle version de l'outil de détection de failles (issue #435) | Assistant | 8 |
-| 3 | Enregistrer de vraies réponses de MINOS et de NEXUS (issue #419) | Assistant, avec le propriétaire | 8 |
-| 4 | Trancher la signature de l'installateur Windows | Propriétaire | 9 |
+| 2 | Enregistrer de vraies réponses de MINOS et de NEXUS (issue #419) | Assistant, avec le propriétaire | 8 |
+| 3 | Trancher la signature de l'installateur Windows | Propriétaire | 9 |
 
 ## Étapes en détail
 
@@ -155,16 +154,15 @@ architecture ratchet             >= 1141
 
 ### 8. Entretien des contrôles — À faire
 
-**Pourquoi** : un contrôle qui s'appuie sur des données anciennes rassure à tort.
+**Pourquoi** : un essai qui s'appuie sur des réponses inventées rassure à tort.
 
 **Reste**
 
-- [ ] Adopter la version de Dependency-Check qui sait rafraîchir ses données (issue #435)
 - [ ] Enregistrer de vraies réponses de MINOS et de NEXUS, pour les rejouer dans les tests (issue #419)
 
-**Terminée quand** : les deux issues sont fermées, chacune avec sa preuve.
+**Terminée quand** : l'issue est fermée, avec sa preuve.
 
-**Dépend de** : la nouvelle version de l'outil, puis un projet neutre et une base jetable pour les enregistrements.
+**Dépend de** : un projet neutre et une base jetable pour les enregistrements.
 
 **Détail** : [risques](../../architecture/risks/register.md).
 
@@ -194,11 +192,11 @@ architecture ratchet             >= 1141
 
 | Risque | Effet possible | Ce qui est prévu |
 |---|---|---|
-| Données de failles non rafraîchies (RT-13) | Une faille récente passe inaperçue | Issue #435 ; clé à renouveler avant le 11 novembre 2027 |
+| Données de failles non rafraîchies (RT-13) | Si leur service public s'arrête plus de trois jours, le contrôle refuse toute fusion | Risque accepté le 27 décembre 2026 ; clé à renouveler avant le 11 novembre 2027 |
 | Installateur Windows non signé (RT-14) | Avertissement au lancement | Étude faite, décision n° 2 |
 | Retour arrière après une migration (RT-02) | Une ancienne version ne relit pas la base | Sauvegarde avant toute mise à jour |
 | Plusieurs écritures simultanées (RT-01) | Attente ou refus sur la base locale | Une écriture à la fois, refus explicite |
-| Certificat du serveur d'équipe expiré (RT-15) | Le serveur devient inaccessible | Contrôle à faire par l'exploitant |
+| Certificat de signature Windows expiré ou révoqué (RT-15) | La version suivante ne peut pas être publiée | Échec signalé avant toute publication ; échéance suivie par le propriétaire, une fois la signature en service |
 
 ## Hors périmètre
 

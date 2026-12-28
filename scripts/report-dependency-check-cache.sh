@@ -11,10 +11,11 @@
 # caller that had to parse this script's output to learn whether to stop would be exactly that. What is factored
 # here is only the arithmetic and the rendering, which both call sites need identically.
 #
-# The early warning exists because the failure mode it precedes is abrupt. Without NVD_API_KEY the workflow
-# cannot refresh the database at all; it can only reuse a cache a trusted event refreshed earlier. Nothing about
-# that is visible while the cache is fresh, and the first symptom is every pull request failing at once when the
-# budget runs out. Announcing the remaining margin on every run turns that cliff into a slope.
+# The early warning exists because the failure mode it precedes is abrupt. The database has two refresh sources,
+# the NVD API with NVD_API_KEY and the NVD data feeds. When both fail the workflow can only reuse a cache a trusted
+# event refreshed earlier. Nothing about that is visible while the cache is fresh, and the first symptom is every
+# pull request failing at once when the budget runs out. Announcing the remaining margin on every run turns that
+# cliff into a slope.
 
 set -euo pipefail
 
@@ -60,7 +61,7 @@ echo "Dependency-Check database obtained via ${source_label}: $(human "${age_sec
 # Two thirds of the budget is the point where the remaining margin is shorter than the gap between two daily
 # refresh attempts, so a single missed refresh from here is enough to expire the database.
 if (( age_seconds * 3 >= max_age_seconds * 2 )); then
-  echo "::warning::Dependency-Check database has consumed ${consumed_percent}% of its ${max_age_hours}h freshness budget (obtained via ${source_label}); $(human "${remaining_seconds}") remain before every scan starts failing with STALE_DATABASE. Refresh it by configuring NVD_API_KEY, or by upgrading Dependency-Check once upstream fix #8716 is released."
+  echo "::warning::Dependency-Check database has consumed ${consumed_percent}% of its ${max_age_hours}h freshness budget (obtained via ${source_label}); $(human "${remaining_seconds}") remain before every scan starts failing with STALE_DATABASE. Check that NVD_API_KEY is configured and accepted by the NVD, and read why the NVD data feed refresh failed in the update step of the last trusted run. See docs/developer/COLD_START_RECOVERY.md."
   if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     {
       echo "> **Approaching expiry.** ${consumed_percent}% of the freshness budget is consumed."
