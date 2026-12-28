@@ -25,9 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>{@code POST /projects/{id}/sync} is reachable remotely by a WRITE caller, and it answers an incomplete
  * scan with the scan's failures. Those failures are written by the platform, not by MORPHEUS:
- * {@link java.nio.file.AccessDeniedException} reports the pathname and nothing else, so relaying the failure
- * text handed the caller the server's layout. The route now answers with the stable code and drops any value
- * that names a location.</p>
+ * {@link java.nio.file.AccessDeniedException} reports the pathname and nothing else. The route answers with the
+ * stable code and drops any value that names a location.</p>
  *
  * <p>The incomplete scan is provoked with a real unreadable file rather than a stub, so what is asserted is the
  * response of the running server. Removing read permission is reproducible only where POSIX permissions
