@@ -1,14 +1,30 @@
 package com.morpheus.architecture;
 
+import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.policy.PolicyEvaluation;
+import com.morpheus.application.policy.PolicyIds;
+import com.morpheus.application.policy.PolicyRule;
+import com.morpheus.application.policy.PolicyScope;
 import com.morpheus.application.query.BusinessContentQueryService;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.SnapshotPage;
+import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.SnapshotBusinessContent;
+import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.ChangeSourceFiling;
+import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
+import com.morpheus.domain.constraint.Constraint;
+import com.morpheus.domain.constraint.ConstraintApplicability;
+import com.morpheus.domain.constraint.ConstraintBlockingMode;
+import com.morpheus.domain.constraint.ConstraintBlockingPolicy;
+import com.morpheus.domain.constraint.ConstraintId;
+import com.morpheus.domain.constraint.ConstraintSatisfaction;
+import com.morpheus.domain.constraint.ConstraintSeverity;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -25,6 +41,7 @@ import com.morpheus.store.memory.MemorySpecificationKnowledgeStore;
 import com.morpheus.store.sqlite.adapter.SqliteSnapshotBusinessContentStore;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import com.morpheus.store.sqlite.adapter.SqliteVersionedRequirementStore;
+import com.morpheus.store.sqlite.runtime.SqliteOperationRuntime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -32,9 +49,11 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class BusinessContentQueryBackendParityTest {
     private static final Instant T0 = Instant.parse("2026-07-23T16:15:00Z");
@@ -124,12 +143,73 @@ class BusinessContentQueryBackendParityTest {
             assertEquals(memoryContent.findSnapshotContent(snapshotId), content.findSnapshotContent(snapshotId));
             assertEquals(projection.changes(), content.findSnapshotContent(snapshotId).orElseThrow().changes());
             assertEquals(memoryContent.findUnarchivedContent(snapshotId), content.findUnarchivedContent(snapshotId));
+            Map<ChangeId, NamedChangeStanding> standings = Map.of(
+                    current.id(), NamedChangeStanding.UNARCHIVED,
+                    dated.id(), NamedChangeStanding.ARCHIVED,
+                    undated.id(), NamedChangeStanding.ARCHIVED,
+                    ChangeId.generate(), NamedChangeStanding.ABSENT);
+            standings.forEach((changeId, standing) -> {
+                assertEquals(standing, memoryContent.standingOf(snapshotId, changeId));
+                assertEquals(standing, content.standingOf(snapshotId, changeId));
+            });
+            KnowledgeSnapshotId unknownSnapshot = KnowledgeSnapshotId.generate();
+            for (SnapshotBusinessContentStore store : List.of(memoryContent, content)) {
+                KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
+                        () -> store.standingOf(unknownSnapshot, current.id()));
+                assertEquals("published snapshot has no business-content projection: " + unknownSnapshot,
+                        refusal.getMessage());
+            }
             for (boolean archived : List.of(false, true)) {
                 assertEquals(
                         new BusinessContentQueryService(memoryCore, memoryContent)
                                 .listActiveChanges(projectId, archived, PageRequest.first(1)),
                         new BusinessContentQueryService(snapshots, content)
                                 .listActiveChanges(projectId, archived, PageRequest.first(1)));
+            }
+        }
+    }
+
+    @Test
+    void aGuardOnAnArchivedChangeThatHoldsAConstraintIsUnknownOnSqlite() {
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
+        SpecificationVersionId versionId = SpecificationVersionId.generate();
+        Evidence evidence = new Evidence(
+                EvidenceId.generate(), SourceLocator.file("specs/changes.md"), Optional.empty(), Optional.of("sha256:changes"));
+        Provenance provenance = new Provenance(new ProviderId("test-provider"), Optional.empty(), evidence.source(),
+                Optional.empty(), Optional.empty(), evidence.id());
+        ChangeProposal archived =
+                filed(projectId, provenance, "CHG-1", ChangeSourceFiling.archived(Optional.of(LocalDate.of(2026, 3, 1))));
+        Constraint blocking = new Constraint(ConstraintId.generate(), archived.id(), "Violated and blocking",
+                ConstraintApplicability.APPLICABLE, ConstraintSeverity.CRITICAL, ConstraintSatisfaction.VIOLATED,
+                new ConstraintBlockingPolicy(
+                        ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.VERIFYING)),
+                List.of(evidence.id()), provenance);
+        SnapshotBusinessContent projection = new SnapshotBusinessContent(snapshotId, versionId, List.of(), List.of(),
+                List.of(archived), List.of(blocking), List.of(), List.of(), List.of(), List.of(evidence), 0);
+        PolicyScope scope = new PolicyScope.Project(projectId);
+
+        try (SqliteOperationRuntime runtime = SqliteOperationRuntime.open(
+                tempDir.resolve("guard-archived.db"), OperationalRecorder.noop())) {
+            seed(runtime.snapshots(), runtime.requirements(), runtime.content(), projectId, snapshotId, versionId, projection);
+            PolicyIds.PackId packId = runtime.registry().create("Guards", List.of(
+                    new PolicyRule(PolicyIds.RuleId.generate(), "constraints", PolicyRule.Kind.CONSTRAINT_GUARD,
+                            PolicyRule.Severity.BLOCKER,
+                            new PolicyRule.ConstraintGuard(archived.id(), ChangeLifecycleState.VERIFYING)),
+                    new PolicyRule(PolicyIds.RuleId.generate(), "transition", PolicyRule.Kind.LIFECYCLE_GUARD,
+                            PolicyRule.Severity.BLOCKER, new PolicyRule.LifecycleGuard(archived.id(),
+                                    ChangeLifecycleState.PROPOSED, ChangeLifecycleState.SPECIFIED))),
+                    "operator", "baseline").id();
+            PolicyIds.VersionId packVersion = runtime.registry().versions(packId).getFirst().versionId();
+
+            PolicyEvaluation.Report report = runtime.evaluation().dryRun(scope, packId, packVersion);
+
+            assertEquals(2, report.rules().size());
+            for (PolicyEvaluation.RuleResult result : report.rules()) {
+                assertEquals(PolicyEvaluation.Decision.UNKNOWN, result.originalDecision());
+                assertEquals("change " + archived.id() + " is archived in the ACTIVE snapshot: an archived change is not"
+                        + " evaluated as current work", result.reason());
+                assertEquals(List.of(), result.evidence());
             }
         }
     }

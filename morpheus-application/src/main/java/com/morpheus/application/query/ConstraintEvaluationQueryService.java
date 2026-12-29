@@ -1,6 +1,7 @@
 package com.morpheus.application.query;
 
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.change.ChangeId;
@@ -9,6 +10,7 @@ import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintEvaluation;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
 
 import java.util.List;
 import java.util.Objects;
@@ -36,24 +38,30 @@ public final class ConstraintEvaluationQueryService {
         this.evaluator = Objects.requireNonNull(evaluator, "evaluator");
     }
 
-    public Optional<SnapshotPage<ConstraintEvaluation>> activeEvaluations(
+    public Optional<ChangeConstraintEvaluations> activeEvaluations(
             ProjectSpecificationId projectId,
             ChangeId changeId,
             ChangeLifecycleState targetState,
             PageRequest pageRequest) {
         Objects.requireNonNull(projectId, "projectId");
-        Objects.requireNonNull(changeId, "changeId");
-        Objects.requireNonNull(targetState, "targetState");
-        Objects.requireNonNull(pageRequest, "pageRequest");
         return snapshotStore.activeSnapshot(projectId)
                 .map(snapshot -> evaluations(snapshot, changeId, targetState, pageRequest));
     }
 
-    private SnapshotPage<ConstraintEvaluation> evaluations(
+    /**
+     * The page and the standing of the change in the given published snapshot. A caller that walks the pages hands the same
+     * snapshot to each: an offset means nothing in another one.
+     */
+    public ChangeConstraintEvaluations evaluations(
             KnowledgeSnapshotMetadata snapshot,
             ChangeId changeId,
             ChangeLifecycleState targetState,
             PageRequest pageRequest) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(changeId, "changeId");
+        Objects.requireNonNull(targetState, "targetState");
+        Objects.requireNonNull(pageRequest, "pageRequest");
+        requirePublished(snapshot);
         var content = contentStore.findUnarchivedContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
@@ -66,6 +74,18 @@ public final class ConstraintEvaluationQueryService {
         List<ConstraintEvaluation> items = matches.subList(from, to).stream()
                 .map(item -> evaluator.apply(item, targetState))
                 .toList();
-        return new SnapshotPage<>(snapshot, items, pageRequest, matches.size(), to < matches.size());
+        return new ChangeConstraintEvaluations(
+                NamedChangeStanding.of(changeId, content, contentStore),
+                content.archivedChangesLeftOut(),
+                new SnapshotPage<>(snapshot, items, pageRequest, matches.size(), to < matches.size()));
+    }
+
+    private static void requirePublished(KnowledgeSnapshotMetadata snapshot) {
+        if (snapshot.state() != KnowledgeSnapshotState.ACTIVE
+                && snapshot.state() != KnowledgeSnapshotState.RETIRED) {
+            throw new KnowledgeStoreException(
+                    "constraint evaluation requires an ACTIVE or RETIRED snapshot: "
+                            + snapshot.id() + " is " + snapshot.state());
+        }
     }
 }

@@ -37,8 +37,8 @@ M25 accepte quatre types fermés :
 
 | Kind | Source de faits | Effet |
 |---|---|---|
-| `CONSTRAINT_GUARD` | évaluations de contraintes M16 | observe blocking/unknown, sans lire le texte comme code ; au-delà de 1 024 contraintes observées sans blocage, le fait est `UNKNOWN` (`EVALUATION_BUDGET_REACHED:1024`), jamais `PASS` (ADR-0093) |
-| `LIFECYCLE_GUARD` | transition-check read-only | observe ALLOWED/BLOCKED/UNKNOWN/REQUIRES_INPUT |
+| `CONSTRAINT_GUARD` | évaluations de contraintes M16 | observe blocking/unknown, sans lire le texte comme code ; au-delà de 1 024 contraintes observées sans blocage, le fait est `UNKNOWN` (`EVALUATION_BUDGET_REACHED:1024`), jamais `PASS` (ADR-0093) ; `UNKNOWN` si le changement nommé est absent ou archivé |
+| `LIFECYCLE_GUARD` | transition-check read-only | observe ALLOWED/BLOCKED/UNKNOWN/REQUIRES_INPUT ; `UNKNOWN` si le changement nommé est absent ou archivé |
 | `QUALITY_THRESHOLD` | métriques qualité | compare une métrique déclarée à un seuil ; un ratio de couverture sur une population vide (aucune exigence, aucune tâche) est `UNKNOWN`, un comptage reste mesuré (ADR-0124) |
 | `QUERY_ASSERTION` | Query DSL M24 | compare `totalMatches` à un seuil |
 
@@ -66,6 +66,45 @@ UNKNOWN
 Un manque d’information reste `UNKNOWN`. MORPHEUS ne le convertit pas automatiquement en `BLOCK`.
 
 Un échec de règle `BLOCKER` produit `BLOCK`. Un échec de règle `INFO` ou `WARNING` produit `WARN`.
+
+### Une garde dont le changement est absent ou archivé
+
+`CONSTRAINT_GUARD` et `LIFECYCLE_GUARD` nomment un changement par son identifiant. Quand la dernière publication ne le contient pas, ou
+le contient comme archivé, la règle rend `UNKNOWN` et sa raison le dit :
+
+```text
+change <changeId> is absent from the ACTIVE snapshot: its constraints were not observed
+change <changeId> is absent from the ACTIVE snapshot: its transition was not evaluated
+change <changeId> is archived in the ACTIVE snapshot: an archived change is not evaluated as current work
+```
+
+Quand la publication a laissé des changements archivés de côté, la raison `absent` finit par leur nombre : le changement nommé est
+peut-être l'un d'eux.
+
+```text
+; archived changes left out of this snapshot: <n>
+```
+
+Les autres règles sont évaluées normalement. Sans override, la décision du pack ne peut plus être `PASS` tant que la garde y est.
+
+Archiver un changement OpenSpec lui donne un nouvel identifiant : une garde créée avant l'archivage nomme donc un changement
+**absent**. Que faire :
+
+- **le travail est terminé** : la garde n'a plus d'objet. Publier une version du pack sans elle (`policy pack update`), puis
+  activer cette version (`policy activate`). `--rules` attend la liste **complète** des règles à garder ; reprendre leur `ruleId`
+  conserve leurs overrides. Un pack garde au moins une règle : si la garde est la seule, désactiver le pack (`policy deactivate`,
+  avec la révision que donne `policy activations`) ;
+- **la garde vise un autre changement**, ou l'identifiant est faux : prendre le bon dans `morpheus changes list --project <projectId>`,
+  mettre le pack à jour et activer la nouvelle version ;
+- **le projet a changé depuis la dernière publication** : l'identifiant d'un changement vient d'une publication, on ne peut donc pas
+  nommer un changement jamais synchronisé. S'il a été retiré puis remis dans les sources, lancer `morpheus sync --project <projectId>`,
+  relire son identifiant dans `morpheus changes list`, puis évaluer de nouveau ;
+- **la garde doit rester en place pour l'instant** : poser un override explicite (`DISABLE`, `FORCE_WARN` ou `FORCE_BLOCK`), avec son
+  acteur et sa raison. Le rapport garde `originalDecision=UNKNOWN`.
+
+Une règle `QUERY_ASSERTION` n'a pas cette protection. Une requête filtrée sur `changeId` ne lit que les changements en cours : une
+assertion « contraintes du changement X, total égal à 0 » rend `PASS` quand X est absent ou archivé. Pour bloquer sur les contraintes
+d'un changement, employer `CONSTRAINT_GUARD`.
 
 ## Overrides
 

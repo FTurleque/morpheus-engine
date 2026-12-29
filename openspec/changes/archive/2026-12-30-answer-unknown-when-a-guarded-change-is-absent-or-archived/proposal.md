@@ -49,7 +49,9 @@ trois surfaces ; le résultat `NamedChangeStanding` et sa lecture dans les deux 
   `historical-change-reading` ;
 - le refus d'un pack à sa création quand le changement nommé n'existe pas : un pack se définit avant ou sans projet
   (ADR-0093, scope posé à l'activation) ;
-- la règle `QUERY_ASSERTION`, qui ne nomme pas de changement.
+- la règle `QUERY_ASSERTION`. Elle peut nommer un changement, `changeId` étant un champ de requête : « contraintes de X, total = 0 »
+  rend encore `PASS` quand X est absent ou archivé. Son résultat est celui d'une requête quelconque, sans changement désigné comme tel ;
+  la limite est écrite dans `POLICY_PACKS.md` et dans les écarts de la page durable.
 
 ## Acteurs et surfaces concernés
 
@@ -79,7 +81,7 @@ changement ou pose un override explicite.
 - `morpheus-application` : `NamedChangeStanding` et `SnapshotBusinessContentStore` (paquet `store`),
   `ConstraintEvaluationQueryService` et son résultat (paquet `query`), `SnapshotTransitionEvaluations` (paquet
   `orchestration`), `DefaultPolicyFactResolver` (paquet `policy`).
-- `morpheus-store-sqlite` : lecture ponctuelle d'une ligne de `snapshot_changes`. Aucune migration.
+- `morpheus-store-sqlite` : lecture ponctuelle d'une ligne de `snapshot_changes`, puis de `snapshot_business_content` si elle manque. Aucune migration.
 - `morpheus-cli` : `MorpheusConstraintSemanticsCli` lit la page dans le nouveau résultat, sans changer sa sortie.
 - Contrats : aucune ligne de `contracts/public-surfaces.tsv` ni d'OpenAPI ne change ; `UNKNOWN` et `reason` y existent.
 - ADR : ADR-0093 est appliqué, pas modifié. Aucun ADR nouveau.

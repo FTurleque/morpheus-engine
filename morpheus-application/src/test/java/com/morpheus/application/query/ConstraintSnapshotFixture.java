@@ -91,23 +91,28 @@ public final class ConstraintSnapshotFixture {
     }
 
     public SnapshotBusinessContentStore content() {
+        return port(SnapshotBusinessContentStore.class, "findUnarchivedContent",
+                Optional.of(contentOf(snapshot.id(), constraints)));
+    }
+
+    /** The change of this fixture as another snapshot would publish it, with the given constraints. */
+    public SnapshotBusinessContent contentOf(KnowledgeSnapshotId snapshotId, List<Constraint> published) {
         Provenance provenance = provenance();
         ChangeProposal change = ChangeProposal.notArchived(
                 changeId, projectId, Optional.of("large-change"), "Large change", "Many constraints",
                 List.of(), List.of(), List.of(), provenance);
-        SnapshotBusinessContent content = new SnapshotBusinessContent(
-                snapshot.id(),
+        return new SnapshotBusinessContent(
+                snapshotId,
                 SpecificationVersionId.generate(),
                 List.of(),
                 List.of(),
                 List.of(change),
-                constraints,
+                published,
                 List.of(),
                 List.of(),
                 List.of(),
                 List.of(definition, support),
                 0);
-        return port(SnapshotBusinessContentStore.class, "findUnarchivedContent", Optional.of(content));
     }
 
     private Constraint nonBlocking(ConstraintId id) {

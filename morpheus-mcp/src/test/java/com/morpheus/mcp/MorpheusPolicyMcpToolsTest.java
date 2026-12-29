@@ -8,9 +8,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -75,6 +78,51 @@ class MorpheusPolicyMcpToolsTest {
                         java.io.OutputStream.nullOutputStream()),
                 "construction validates schemas, unique names and complete registration");
         server.close();
+    }
+
+    @Test
+    void aGuardOnAnAbsentChangeIsAReportThatSaysUnknownAndNotAToolError() {
+        Path database = temporaryDirectory.resolve("guards.db");
+        String projectId = McpToolCall.publish(database).projectId();
+        String absent = McpToolCall.ABSENT_CHANGE_ID;
+        String packId = firstId(call(database, MorpheusPolicyMcpTools.CREATE, Map.of(
+                "name", "Guards", "actor", "alice", "reason", "baseline",
+                "rules", List.of(
+                        Map.of("description", "constraints", "kind", "CONSTRAINT_GUARD", "severity", "BLOCKER",
+                                "changeId", absent, "targetState", "IMPLEMENTING"),
+                        Map.of("description", "transition", "kind", "LIFECYCLE_GUARD", "severity", "BLOCKER",
+                                "changeId", absent, "sourceState", "PROPOSED", "targetState", "SPECIFIED")))), "id");
+        String versionId = firstId(
+                call(database, MorpheusPolicyMcpTools.VERSIONS, Map.of("id", packId)), "versionId");
+        String dryRun = call(database, MorpheusPolicyMcpTools.DRY_RUN, Map.of(
+                "id", packId, "versionId", versionId, "scopeKind", "PROJECT", "scopeId", projectId));
+        call(database, MorpheusPolicyMcpTools.ACTIVATE, Map.of(
+                "id", packId, "versionId", versionId, "scopeKind", "PROJECT", "scopeId", projectId,
+                "expectedRevision", 0, "actor", "alice", "reason", "enable"));
+        String evaluated = call(database, MorpheusPolicyMcpTools.EVALUATE,
+                Map.of("scopeKind", "PROJECT", "scopeId", projectId));
+
+        for (String report : List.of(dryRun, evaluated)) {
+            assertTrue(report.contains("\"decision\":\"UNKNOWN\""), report);
+            assertEquals(2, report.split("\"originalDecision\":\"UNKNOWN\"", -1).length - 1, report);
+            assertTrue(report.contains("change " + absent
+                    + " is absent from the ACTIVE snapshot: its constraints were not observed"), report);
+            assertTrue(report.contains("change " + absent
+                    + " is absent from the ACTIVE snapshot: its transition was not evaluated"), report);
+        }
+    }
+
+    private static String call(Path database, String tool, Map<String, Object> arguments) {
+        var result = McpToolCall.call(
+                new MorpheusPolicyMcpTools(database, OperationalRecorder.noop()).specifications(), tool, arguments);
+        assertEquals(false, result.isError(), () -> tool + ": " + McpToolCall.text(result));
+        return McpToolCall.text(result);
+    }
+
+    private static String firstId(String json, String field) {
+        Matcher id = Pattern.compile("\"" + field + "\":\"([0-9a-f-]{36})\"").matcher(json);
+        assertTrue(id.find(), () -> field + " in " + json);
+        return id.group(1);
     }
 
     private Set<String> propertyNames(Map<String, Object> schema) {

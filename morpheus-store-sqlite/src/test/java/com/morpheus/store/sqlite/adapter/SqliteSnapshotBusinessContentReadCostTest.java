@@ -1,5 +1,7 @@
 package com.morpheus.store.sqlite.adapter;
 
+import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
@@ -38,13 +40,15 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -164,6 +168,57 @@ class SqliteSnapshotBusinessContentReadCostTest {
         }
     }
 
+    /**
+     * Where a change stands is one statement served by the primary key, whatever the snapshot holds. A change it does not hold
+     * costs one more, which tells an absent change from a snapshot without content.
+     */
+    @Test
+    void theStandingOfAChangeIsOneReadByPrimaryKey() throws Exception {
+        Path database = tempDir.resolve("standing.db");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        SnapshotBusinessContent stored = content(projectId, 40);
+        store(database, projectId, stored);
+
+        try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath())) {
+            List<String> prepared = new ArrayList<>();
+            SqliteSnapshotBusinessContentReader reader =
+                    new SqliteSnapshotBusinessContentReader(recording(real, prepared));
+
+            assertEquals(NamedChangeStanding.UNARCHIVED,
+                    reader.standingOf(stored.snapshotId(), stored.changes().get(20).id()));
+            assertEquals(1, prepared.size(), () -> "statements of one read: " + prepared);
+            assertEquals(NamedChangeStanding.ABSENT, reader.standingOf(stored.snapshotId(), ChangeId.generate()));
+            assertEquals(3, prepared.size(), () -> "statements of two reads: " + prepared);
+            String plan = plan(real, prepared.getFirst());
+            assertTrue(plan.startsWith("SEARCH snapshot_changes USING")
+                    && plan.contains("(snapshot_id=? AND change_id=?)"), plan);
+        }
+    }
+
+    /** A store that cannot be read says nothing about the change: it refuses instead of answering ABSENT. */
+    @Test
+    void anUnreadableStoreRefusesTheStandingInsteadOfAnsweringAbsent() throws Exception {
+        Path database = tempDir.resolve("unreadable.db");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        SnapshotBusinessContent stored = content(projectId, 1);
+        store(database, projectId, stored);
+        ChangeId changeId = stored.changes().getFirst().id();
+
+        try (var store = new SqliteSnapshotBusinessContentStore(database)) {
+            try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath());
+                 var statement = connection.createStatement()) {
+                statement.execute("PRAGMA foreign_keys = OFF");
+                statement.execute("DROP TABLE snapshot_changes");
+            }
+
+            KnowledgeStoreException refusal = assertThrows(
+                    KnowledgeStoreException.class, () -> store.standingOf(stored.snapshotId(), changeId));
+            assertEquals("Cannot read where change " + changeId + " stands in snapshot " + stored.snapshotId(),
+                    refusal.getMessage());
+            assertInstanceOf(SQLException.class, refusal.getCause());
+        }
+    }
+
     private static String plan(Connection connection, String sql) throws Exception {
         StringBuilder plan = new StringBuilder();
         try (var statement = connection.prepareStatement("EXPLAIN QUERY PLAN " + sql)) {
@@ -177,25 +232,29 @@ class SqliteSnapshotBusinessContentReadCostTest {
         return plan.toString();
     }
 
+    /** The given connection, which also records the text of each statement it prepares. */
+    private static Connection recording(Connection real, List<String> prepared) {
+        return (Connection) Proxy.newProxyInstance(
+                Connection.class.getClassLoader(),
+                new Class<?>[] {Connection.class},
+                (proxy, method, arguments) -> {
+                    if (method.getName().equals("prepareStatement")) {
+                        prepared.add((String) arguments[0]);
+                    }
+                    try {
+                        return method.invoke(real, arguments);
+                    } catch (InvocationTargetException failure) {
+                        throw failure.getCause();
+                    }
+                });
+    }
+
     private static Read read(Path database, KnowledgeSnapshotId snapshotId) throws Exception {
-        AtomicInteger prepared = new AtomicInteger();
+        List<String> prepared = new ArrayList<>();
         try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath())) {
-            Connection counting = (Connection) Proxy.newProxyInstance(
-                    Connection.class.getClassLoader(),
-                    new Class<?>[] {Connection.class},
-                    (proxy, method, arguments) -> {
-                        if (method.getName().equals("prepareStatement")) {
-                            prepared.incrementAndGet();
-                        }
-                        try {
-                            return method.invoke(real, arguments);
-                        } catch (InvocationTargetException failure) {
-                            throw failure.getCause();
-                        }
-                    });
             SnapshotBusinessContent content =
-                    new SqliteSnapshotBusinessContentReader(counting).find(snapshotId).orElseThrow();
-            return new Read(content, prepared.get());
+                    new SqliteSnapshotBusinessContentReader(recording(real, prepared)).find(snapshotId).orElseThrow();
+            return new Read(content, prepared.size());
         }
     }
 

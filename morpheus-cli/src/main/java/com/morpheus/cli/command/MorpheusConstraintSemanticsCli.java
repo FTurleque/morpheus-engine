@@ -60,7 +60,8 @@ public final class MorpheusConstraintSemanticsCli {
                 SnapshotPage<ConstraintEvaluation> page = new ConstraintEvaluationQueryService(
                                 runtime.snapshots(), runtime.content())
                         .activeEvaluations(projectId, changeId, target, pageRequest)
-                        .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId));
+                        .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId))
+                        .page();
                 MorpheusChangeCli.refuseAChangeATruncatedHistoryLacks(runtime, projectId, changeId, page);
                 write(page, parsed.json(), out);
                 return CliExitCode.SUCCESS.code();

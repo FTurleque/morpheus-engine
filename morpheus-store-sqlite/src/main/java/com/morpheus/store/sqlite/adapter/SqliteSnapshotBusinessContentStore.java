@@ -1,8 +1,10 @@
 package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
+import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.version.SpecificationVersionId;
@@ -84,6 +86,19 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
         } catch (SQLException exception) {
             throw new KnowledgeStoreException(
                     "Cannot read the archived changes left out of snapshot " + snapshotId, exception);
+        }
+    }
+
+    @Override
+    public NamedChangeStanding standingOf(KnowledgeSnapshotId snapshotId, ChangeId changeId) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(changeId, "changeId");
+        try {
+            return reader.standingOf(snapshotId, changeId);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException(
+                    "Cannot read where change " + changeId + " stands in snapshot " + snapshotId, exception);
         }
     }
 

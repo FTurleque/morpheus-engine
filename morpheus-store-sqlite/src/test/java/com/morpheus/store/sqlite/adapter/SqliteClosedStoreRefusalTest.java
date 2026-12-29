@@ -62,6 +62,20 @@ class SqliteClosedStoreRefusalTest {
                 () -> store.find(null)));
     }
 
+    @Test
+    void theSnapshotBusinessContentStoreRefusesEveryOperationAfterClose() {
+        SqliteSnapshotBusinessContentStore store =
+                new SqliteSnapshotBusinessContentStore(tempDir.resolve("business-content.db"));
+        store.close();
+
+        assertEveryOperationRefused("SQLite snapshot business content store is closed", List.of(
+                () -> store.putSnapshotContent(null),
+                () -> store.findSnapshotContent(null),
+                () -> store.findUnarchivedContent(null),
+                () -> store.findArchivedChangesLeftOut(null),
+                () -> store.standingOf(null, null)));
+    }
+
     /** A store added later must be listed here, or the census below refuses it. */
     @Test
     void everySqliteStoreRefusesAnOperationAfterCloseTheSameWay() throws IOException {

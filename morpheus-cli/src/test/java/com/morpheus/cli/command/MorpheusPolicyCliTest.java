@@ -9,14 +9,17 @@ import com.morpheus.application.query.dsl.QueryDefinitionCodec;
 import com.morpheus.application.query.dsl.QueryEntityType;
 import com.morpheus.application.query.dsl.QueryPage;
 import com.morpheus.cli.MorpheusMain;
+import com.morpheus.cli.RepositoryRoot;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +37,78 @@ class MorpheusPolicyCliTest {
 
     @TempDir
     Path tempDirectory;
+
+    /** The archived change has a new identity, so the guard names a change the snapshot no longer holds. */
+    @Test
+    void aGuardWhoseChangeIsArchivedAfterThePackWasActivatedTurnsUnknownAndIsNotASuccess() throws IOException {
+        Path workspace = workspaceWhoseChangeHasNoConstraint();
+        String projectId = uuids(run("projects", "add", "--workspace", workspace.toString()).out()).getFirst();
+        sync(projectId);
+        String changeId = onlyChange(projectId);
+        Result created = run("--json", "policy", "pack", "create", "--name", "Guards",
+                "--rules", "new|No blocker|CONSTRAINT_GUARD|BLOCKER|" + changeId + "|IMPLEMENTING",
+                "--actor", "alice", "--reason", "baseline");
+        assertEquals(CliExitCode.SUCCESS.code(), created.exitCode(), created.err());
+        String packId = uuids(created.out()).getFirst();
+        String versionId = uuids(run("--json", "policy", "pack", "versions", "--id", packId).out()).get(1);
+        Result activated = run("--json", "policy", "activate", "--id", packId, "--version", versionId,
+                "--project", projectId, "--expected-revision", "0", "--actor", "alice", "--reason", "enable");
+        assertEquals(CliExitCode.SUCCESS.code(), activated.exitCode(), activated.err());
+        Result whileCurrent = run("--json", "policy", "evaluate", "--project", projectId);
+        String audit = run("--json", "policy", "audit", "--id", packId).out();
+
+        Files.move(workspace.resolve("openspec/changes/add-remember-me"),
+                workspace.resolve("openspec/changes/archive/2026-12-29-add-remember-me"));
+        sync(projectId);
+        Result evaluated = run("--json", "policy", "evaluate", "--project", projectId);
+        Result dryRun = run("--json", "policy", "dry-run", "--id", packId, "--version", versionId,
+                "--project", projectId);
+
+        assertEquals(CliExitCode.SUCCESS.code(), whileCurrent.exitCode(), whileCurrent.err());
+        assertTrue(whileCurrent.out().contains("\"originalDecision\":\"PASS\""), whileCurrent.out());
+        for (Result result : List.of(evaluated, dryRun)) {
+            assertEquals(CliExitCode.STATE_ERROR.code(), result.exitCode(), result.out() + result.err());
+            assertTrue(result.out().contains("\"originalDecision\":\"UNKNOWN\""), result.out());
+            assertTrue(result.out().contains("\"decision\":\"UNKNOWN\""), result.out());
+            assertTrue(result.out().contains("change " + changeId
+                    + " is absent from the ACTIVE snapshot: its constraints were not observed"), result.out());
+            assertTrue(result.out().contains("\"evidence\":[]"), result.out());
+        }
+        assertEquals(audit, run("--json", "policy", "audit", "--id", packId).out(), "an evaluation audits nothing");
+    }
+
+    private Path workspaceWhoseChangeHasNoConstraint() throws IOException {
+        Path source = RepositoryRoot.fixture("openspec-basic");
+        Path copy = tempDirectory.resolve("workspace");
+        try (var files = Files.walk(source)) {
+            for (Path file : files.toList()) {
+                Path target = copy.resolve(source.relativize(file).toString());
+                if (Files.isDirectory(file)) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.copy(file, target);
+                }
+            }
+        }
+        Path proposal = copy.resolve("openspec/changes/add-remember-me/proposal.md");
+        String text = Files.readString(proposal);
+        Files.writeString(proposal,
+                text.substring(0, text.indexOf("## Constraints")) + text.substring(text.indexOf("## Out of scope")));
+        return copy;
+    }
+
+    private void sync(String projectId) {
+        Result synced = run("sync", "--project", projectId);
+        assertEquals(CliExitCode.SUCCESS.code(), synced.exitCode(), synced.err());
+        assertTrue(synced.out().contains("published=true"), synced.out());
+    }
+
+    private String onlyChange(String projectId) {
+        Matcher change = Pattern.compile("\"id\":\"(" + UUID_V7.pattern() + ")\"")
+                .matcher(run("--json", "changes", "list", "--project", projectId).out());
+        assertTrue(change.find(), "the workspace has one current change");
+        return change.group(1);
+    }
 
     @Test
     void policyPackVersioningAndStaleCasAreVisibleOnCli() {

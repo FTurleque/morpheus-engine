@@ -15,6 +15,7 @@ import com.morpheus.domain.acceptance.VerificationStatus;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.ChangeSourceFiling;
+import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
 import com.morpheus.domain.constraint.ConstraintBlockingMode;
@@ -97,6 +98,7 @@ public final class PublishedSnapshotWorld {
     private final SpecificationVersionId specificationVersionId;
     private final Evidence definition;
     private int sequence;
+    private int archivedLeftOut;
     private boolean contentPublished = true;
     private Optional<KnowledgeSnapshotId> contentSnapshotOverride = Optional.empty();
 
@@ -129,6 +131,11 @@ public final class PublishedSnapshotWorld {
                 new KnowledgeSnapshotId(next()), projectId, Optional.empty(), state, Optional.of("rev-1"), CREATED_AT);
         snapshots.put(snapshot.id(), snapshot);
         return snapshot;
+    }
+
+    /** The publication kept no trace of that many archived changes but their count. */
+    public void leaveOutArchivedChanges(int count) {
+        archivedLeftOut = count;
     }
 
     public void withoutContent() {
@@ -205,6 +212,16 @@ public final class PublishedSnapshotWorld {
         return created;
     }
 
+    /** A violated constraint whose explicit policy blocks the change from the given state. */
+    public Constraint blockingConstraint(ChangeId changeId, ChangeLifecycleState target) {
+        Constraint created = new Constraint(new ConstraintId(next()), changeId, "Violated constraint",
+                ConstraintApplicability.APPLICABLE, ConstraintSeverity.CRITICAL, ConstraintSatisfaction.VIOLATED,
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(target)),
+                List.of(definition.id()), provenance());
+        constraints.add(created);
+        return created;
+    }
+
     public DesignDecision decision(ChangeId changeId) {
         DesignDecision created = new DesignDecision(new DesignDecisionId(next()), changeId, "Decision", "Use a port",
                 provenance());
@@ -265,7 +282,7 @@ public final class PublishedSnapshotWorld {
 
     public SnapshotBusinessContent content() {
         return new SnapshotBusinessContent(contentSnapshotOverride.orElse(active.id()), specificationVersionId,
-                specifications, scenarios, changes, constraints, decisions, tasks, criteria, evidence, 0);
+                specifications, scenarios, changes, constraints, decisions, tasks, criteria, evidence, archivedLeftOut);
     }
 
     public SpecificationKnowledgeStore snapshots() {

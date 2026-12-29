@@ -3,6 +3,7 @@
 Spec de référence : [`openspec/specs/historical-change-reading/spec.md`](../../../openspec/specs/historical-change-reading/spec.md)
 · Changement archivé `2026-12-26-read-archived-openspec-changes-as-history`
 · R1 modifiée, R4 et R5 ajoutées par le changement `2026-12-29-give-the-archive-its-own-ingestion-budget`
+· R6 et R7 ajoutées par le changement `2026-12-30-answer-unknown-when-a-guarded-change-is-absent-or-archived`
 · Relevé du 2026-12-26, complété le 2026-12-29.
 
 ## Objet et périmètre
@@ -12,7 +13,8 @@ demande. Il ne compte dans aucune mesure ni décision qui porte sur le travail e
 
 - **Acteurs** : `ChangeSourceFiling` sur `ChangeProposal` (`morpheus-domain`) ; le provider OpenSpec, qui lit
   `openspec/changes/archive/` ; `SnapshotBusinessContentStore.findUnarchivedContent` et
-  `SnapshotBusinessContent.withoutArchivedChanges` (`morpheus-application`) ; `BusinessContentQueryService` ; la CLI
+  `SnapshotBusinessContent.withoutArchivedChanges` (`morpheus-application`) ; `NamedChangeStanding`, que lisent les gardes de
+  politique ; `BusinessContentQueryService` ; la CLI
   (`MorpheusChangeCli`), MCP (`MorpheusChangeMcpTools`) et HTTP (`MorpheusChangesHttpRoutes`).
 - **Inclus** : la lecture de l'archive, la persistance du rangement, l'exclusion par défaut, le filtre `archived`, le
   décompte des changements archivés laissés de côté et l'identité d'un changement qui sort de la fenêtre lue.
@@ -29,6 +31,8 @@ demande. Il ne compte dans aucune mesure ni décision qui porte sur le travail e
 | R3 | Un changement historique ne compte pas comme travail en cours | qualité, politiques, requêtes et transitions partent du contenu non archivé | `[EXIGENCE]` |
 | R4 | Un historique laissé de côté est annoncé partout où il se lit | décompte enregistré avec le snapshot ; reçu, état de composition, liste filtrée et refus d'un changement introuvable le disent | `[EXIGENCE]` |
 | R5 | Un changement archivé garde son identité hors de la fenêtre lue | la liaison d'identité survit ; le changement qui revient est le même | `[EXIGENCE]` |
+| R6 | Une garde de politique dont le changement est absent ou archivé rend UNKNOWN | ni `PASS` ni erreur ; la raison nomme le changement et dit lequel des deux cas | `[EXIGENCE]` |
+| R7 | Une garde dont le changement manque n'arrête pas l'évaluation des autres règles | un résultat par règle ; l'agrégat suit les priorités existantes | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -88,6 +92,40 @@ Chaque changement rendu porte `archived` et `archivedOn` : chaîne vide sans dat
 convention de chaque forme (`PublicPayloads`). Une transition de cycle de vie demandée sur un changement archivé est refusée
 comme celle d'un changement inconnu, et rien n'est persisté.
 
+### Une garde qui nomme un changement absent ou archivé (R6, R7)
+
+`NamedChangeStanding` dit où en est, dans un snapshot publié, le changement qu'un appelant nomme :
+
+| Valeur | Sens | Ce qu'un lecteur peut en conclure |
+|---|---|---|
+| `UNARCHIVED` | le snapshot porte le changement et sa source ne l'archive pas | une absence de contrainte, de tâche ou de décision est un fait observé |
+| `ARCHIVED` | le snapshot porte le changement et sa source l'archive | il existe ; rien ne s'en déduit sur le travail en cours |
+| `ABSENT` | le snapshot ne porte pas ce changement | l'identifiant est inconnu ici : faute de frappe, changement supprimé, laissé de côté, ou identité d'avant l'archivage |
+
+- `NamedChangeStanding.of` reçoit le contenu que l'appelant a déjà lu. Si ce contenu porte le changement, il répond sans autre
+  lecture ; sinon il appelle `SnapshotBusinessContentStore.standingOf` avec **le snapshot de ce contenu** : une publication
+  concurrente entre les deux lectures ne change pas la réponse.
+- `standingOf` lit le contenu complet dans le port ; SQLite le remplace par une lecture de la clé primaire de
+  `snapshot_changes`, et d'une seconde, sur `snapshot_business_content`, seulement quand le changement n'y est pas. Un snapshot
+  inconnu ou sans contenu, un store fermé ou illisible refusent par `KnowledgeStoreException` : aucun ne répond `ABSENT`.
+- Un store qui répond `UNARCHIVED` pour un changement absent du contenu qu'il vient de rendre se contredit : `NamedChangeStanding.of`
+  lève une `KnowledgeStoreException` qui nomme le snapshot et le changement, et aucune garde ne conclut.
+- `ConstraintEvaluationQueryService` rend le rangement avec chaque page (`ChangeConstraintEvaluations`). Une garde parcourt toutes les pages
+  dans un seul snapshot, celui que l'évaluation a lu `ACTIVE` : une publication pendant le parcours ne change pas la décision.
+- `SnapshotTransitionEvaluations.standingOf` garde le rangement par changement ; `evaluate` refuse toujours un changement absent ou
+  archivé.
+
+| Garde | Absent | Archivé |
+|---|---|---|
+| `CONSTRAINT_GUARD` | `change <id> is absent from the ACTIVE snapshot: its constraints were not observed` | `change <id> is archived in the ACTIVE snapshot: an archived change is not evaluated as current work` |
+| `LIFECYCLE_GUARD` | `change <id> is absent from the ACTIVE snapshot: its transition was not evaluated` | la même raison |
+
+Quand la publication a laissé des changements archivés de côté, la raison `absent` finit par `; archived changes left out of this
+snapshot: <n>` : le changement peut être l'un d'eux. Le décompte vient du contenu déjà lu.
+
+La décision d'origine est `UNKNOWN`, sans preuve ; un override explicite change la décision effective et garde cette origine. La CLI
+sort en 4, HTTP répond `200` et l'outil MCP rend le rapport.
+
 ## Diagrammes
 
 | Vue | Type réel | Question | Parties | Exigences | Emplacement |
@@ -97,9 +135,13 @@ comme celle d'un changement inconnu, et rien n'est persisté.
 | Séquence | sequenceDiagram | Que se passe-t-il quand l'archive, puis le courant, dépasse une borne ? | surfaces ; Ingestion et publication ; Providers et plugins ; Persistance | R4 | [ci-dessous](#que-se-passe-t-il-quand-larchive-puis-le-courant-dépasse-une-borne-) |
 | Classes | classDiagram | Quels types portent le décompte ? | Ingestion et publication ; Persistance | R4 | [ci-dessous](#quels-types-portent-le-décompte-) |
 | Classes | classDiagram | Quel type porte le rangement, et avec quel invariant ? | Domaine | R1 | [ci-dessous](#quel-type-porte-le-rangement-et-avec-quel-invariant-) |
+| Composants | flowchart (composants, adaptation UML) | Qui dit le rangement d'un changement nommé, et qui le lit ? | Gouvernance et portefeuille ; Requêtes et analyse ; Socle applicatif ; Persistance | R6 | [ci-dessous](#qui-dit-le-rangement-dun-changement-nommé-et-qui-le-lit-) |
+| Séquence | sequenceDiagram | Que lit une garde, du pack au rapport ? | surfaces ; Gouvernance et portefeuille ; Requêtes et analyse ; Persistance | R6, R7 | [ci-dessous](#que-lit-une-garde-du-pack-au-rapport-) |
+| Activité | flowchart (activité, adaptation UML) | Comment une garde de contraintes conclut-elle ? | Gouvernance et portefeuille | R6 | [ci-dessous](#comment-une-garde-de-contraintes-conclut-elle-) |
+| Classes | classDiagram | Quel type porte le rangement d'un changement nommé, et avec quel invariant ? | Socle applicatif ; Requêtes et analyse ; Persistance | R6 | [ci-dessous](#quel-type-porte-le-rangement-dun-changement-nommé-et-avec-quel-invariant-) |
 | Persistance | erDiagram | Où le rangement et le décompte sont-ils enregistrés ? | Persistance | R1, R4 | [ci-dessous](#où-le-rangement-et-le-décompte-sont-ils-enregistrés-) |
 
-La vue d'activité, qui classe un répertoire à la lecture, est dans la page du provider. Non applicables : états (chaque
+L'activité qui classe un répertoire à la lecture est dans la page du provider. Non applicables : états (chaque
 publication relit le rangement, aucune transition n'est persistée) ; paquets (aucune arête) ; cas d'utilisation (un filtre
 sur des lectures existantes) ; déploiement et contexte (aucun nœud ni système externe).
 
@@ -274,6 +316,163 @@ classDiagram
 
 - `archivedOn` n'est présent que si `archived` est vrai.
 
+### Qui dit le rangement d'un changement nommé, et qui le lit ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigence R6.
+
+```mermaid
+flowchart TB
+    subgraph gouvernance["Gouvernance et portefeuille"]
+        evaluation["PolicyEvaluationService"]
+        resolver["DefaultPolicyFactResolver"]
+        transitions["SnapshotTransitionEvaluations"]
+    end
+    subgraph requetes["Requêtes et analyse"]
+        contraintes["ConstraintEvaluationQueryService"]
+        resultat["ChangeConstraintEvaluations"]
+    end
+    subgraph socle["Socle applicatif"]
+        rangement["NamedChangeStanding"]
+        port{{"port SnapshotBusinessContentStore"}}
+    end
+    subgraph persistance["Persistance"]
+        sqlite["SqliteSnapshotBusinessContentStore"]
+        memoire["MemorySnapshotBusinessContentStore"]
+    end
+    evaluation --> resolver
+    resolver -->|"CONSTRAINT_GUARD"| contraintes
+    resolver -->|"LIFECYCLE_GUARD"| transitions
+    contraintes -->|"findUnarchivedContent"| port
+    transitions -->|"findUnarchivedContent"| port
+    contraintes -->|"of(changement, contenu lu)"| rangement
+    transitions -->|"of(changement, contenu lu)"| rangement
+    rangement -.->|"standingOf, si non trouvé"| port
+    contraintes -->|"rend"| resultat
+    resultat --> rangement
+    sqlite -->|"implémente"| port
+    memoire -->|"implémente"| port
+```
+
+- Le contenu complet n'a pas de nouveau lecteur hors du port.
+
+### Que lit une garde, du pack au rapport ?
+
+Type : sequenceDiagram · Existant vérifié · Exigences R6, R7.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as CLI, MCP ou HTTP
+    participant E as PolicyEvaluationService
+    participant R as DefaultPolicyFactResolver
+    participant C as ConstraintEvaluationQueryService
+    participant T as SnapshotTransitionEvaluations
+    participant S as SnapshotBusinessContentStore
+    A->>E: evaluate(portée)
+    loop chaque règle de chaque pack
+        E->>R: resolve(portée, règle)
+        alt CONSTRAINT_GUARD
+            R->>C: evaluations(snapshot de l'évaluation, changement, cible, page)
+            C->>S: findUnarchivedContent(snapshot)
+            opt changement non trouvé
+                C->>S: standingOf(même snapshot, changement)
+                S-->>C: ARCHIVED ou ABSENT
+            end
+            C-->>R: rangement et page
+        else LIFECYCLE_GUARD
+            R->>T: standingOf(changement)
+            opt première garde sur ce changement
+                T->>S: findUnarchivedContent, si pas encore lu
+                T->>S: standingOf, si non trouvé
+            end
+            T-->>R: rangement gardé
+        end
+        alt ARCHIVED ou ABSENT
+            R-->>E: Fact.unknown(raison), aucune preuve
+        else UNARCHIVED
+            R-->>E: fait évalué
+        end
+    end
+    E-->>A: rapport complet, décision agrégée
+```
+
+- La branche `ARCHIVED` ou `ABSENT` rend un fait, pas une exception : la boucle continue. Une panne du store termine l'évaluation.
+
+### Comment une garde de contraintes conclut-elle ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigence R6.
+
+```mermaid
+flowchart TD
+    debut(["Garde de contraintes sur un projet"]) --> actif{"Snapshot ACTIVE ?"}
+    actif -->|"non"| u1["UNKNOWN : aucun snapshot"]
+    actif -->|"oui, gardé pour l'évaluation"| page["Lire une page de ce snapshot"]
+    page --> rang{"NamedChangeStanding"}
+    rang -->|"ABSENT"| u2["UNKNOWN : changement absent"]
+    rang -->|"ARCHIVED"| u3["UNKNOWN : changement archivé"]
+    rang -->|"UNARCHIVED"| bloquante{"Contrainte BLOCKING<br/>dans le budget ?"}
+    bloquante -->|"oui"| echec["FAIL"]
+    bloquante -->|"non"| budget{"Budget dépassé ?"}
+    budget -->|"oui"| u4["UNKNOWN : EVALUATION_BUDGET_REACHED"]
+    budget -->|"non"| suite{"Autre page ?"}
+    suite -->|"oui"| page
+    suite -->|"non"| inconnue{"Évaluation UNKNOWN vue ?"}
+    inconnue -->|"oui"| u5["UNKNOWN : sémantique inconnue"]
+    inconnue -->|"non"| pass["PASS, preuves des contraintes lues"]
+```
+
+- `PASS` n'est atteint qu'après avoir vu le changement en cours et toutes ses contraintes dans un même snapshot.
+
+### Quel type porte le rangement d'un changement nommé, et avec quel invariant ?
+
+Type : classDiagram · Existant vérifié · Exigence R6.
+
+```mermaid
+classDiagram
+    class NamedChangeStanding {
+        <<enumeration>>
+        UNARCHIVED
+        ARCHIVED
+        ABSENT
+        +of(ChangeId, SnapshotBusinessContent, SnapshotBusinessContentStore)$ NamedChangeStanding
+    }
+    class SnapshotBusinessContentStore {
+        <<interface>>
+        +findSnapshotContent(KnowledgeSnapshotId) Optional~SnapshotBusinessContent~
+        +findUnarchivedContent(KnowledgeSnapshotId) Optional~SnapshotBusinessContent~
+        +standingOf(KnowledgeSnapshotId, ChangeId) NamedChangeStanding
+    }
+    class SqliteSnapshotBusinessContentStore {
+        +standingOf(KnowledgeSnapshotId, ChangeId) NamedChangeStanding
+    }
+    class MemorySnapshotBusinessContentStore
+    class ChangeConstraintEvaluations {
+        <<record>>
+        +NamedChangeStanding change
+        +int archivedChangesLeftOut
+        +SnapshotPage~ConstraintEvaluation~ page
+    }
+    class ConstraintEvaluationQueryService {
+        +activeEvaluations(projectId, changeId, targetState, pageRequest) Optional~ChangeConstraintEvaluations~
+        +evaluations(snapshot, changeId, targetState, pageRequest) ChangeConstraintEvaluations
+    }
+    class SnapshotTransitionEvaluations {
+        +standingOf(ChangeId) NamedChangeStanding
+        +archivedChangesLeftOut() int
+    }
+    NamedChangeStanding ..> SnapshotBusinessContentStore : demande si non trouvé
+    SnapshotBusinessContentStore <|.. SqliteSnapshotBusinessContentStore
+    SnapshotBusinessContentStore <|.. MemorySnapshotBusinessContentStore
+    ChangeConstraintEvaluations --> "1" NamedChangeStanding
+    ConstraintEvaluationQueryService ..> ChangeConstraintEvaluations : rend
+    ConstraintEvaluationQueryService --> SnapshotBusinessContentStore
+    SnapshotTransitionEvaluations --> SnapshotBusinessContentStore
+    SnapshotTransitionEvaluations --> "0..*" NamedChangeStanding : gardé par changement
+```
+
+- Une page qui compte au moins une contrainte implique `UNARCHIVED` : le constructeur de `ChangeConstraintEvaluations` refuse
+  le contraire.
+
 ### Où le rangement et le décompte sont-ils enregistrés ?
 
 Type : erDiagram · Existant vérifié · Exigences R1, R4.
@@ -310,6 +509,8 @@ erDiagram
 - Deux refus d'un changement introuvable ne disent pas que l'historique est tronqué : `UnknownChangeException`, levée par
   `analyze-change`, parle du workspace et non d'un snapshot (« change not found in the workspace ») ;
   `ChangeLifecycleQualityService` refuse sans le décompte, derrière un contrôle qui l'a déjà donné.
+- Une règle `QUERY_ASSERTION` peut filtrer sur `changeId`, qui est un champ de requête. Elle ne lit que les changements en cours et ne
+  dit pas où en est celui qu'elle nomme : « contraintes de X, total = 0 » rend `PASS` quand X est absent ou archivé.
 - La lecture partielle d'un changement ensuite laissé de côté peut avoir créé des liaisons d'identité sans contenu. Elles
   sont reprises telles quelles si le changement est lu plus tard.
 - Un changement qui passe à l'archive reçoit une identité nouvelle : son nom de répertoire change avec la date.
@@ -349,7 +550,20 @@ celles d'un poste partagé avec d'autres travaux : elles donnent un ordre de gra
 | R4 | Snapshot publié par une version antérieure | `ReleasedSchemaUpgradeTest` |
 | R4 | (copies internes) | `ProjectContentIngestionTest#namingAnUnsupportedCategoryKeepsTheCountOfTheArchivedChangesLeftOut`, `MultiProviderCompositionDuplicationTest#theArchivedChangesEachSourceLeftOutAreAddedUp`, `ArchivedChangesStayOutOfCurrentWorkTest#theContentWithoutArchivedChangesKeepsTheCountOfThoseTheSnapshotLacks` |
 | R5 | Sortie puis retour dans la fenêtre | `ArchivedChangeKeepsItsIdentityOutsideTheWindowTest` |
+| R6 | Garde de contraintes sur un changement absent | `DefaultPolicyFactResolverEvaluationTest#aConstraintGuardOnAnAbsentChangeIsUnknownWithoutEvidence` ; code 4 et audit inchangé : `MorpheusPolicyCliTest#aGuardWhoseChangeIsArchivedAfterThePackWasActivatedTurnsUnknownAndIsNotASuccess` ; `MorpheusPolicyApiContractTest#aGuardOnAnAbsentOrArchivedChangeIsAReportThatSaysUnknown` ; `MorpheusPolicyMcpToolsTest#aGuardOnAnAbsentChangeIsAReportThatSaysUnknownAndNotAToolError` |
+| R6 | Garde de contraintes sur un changement archivé | `DefaultPolicyFactResolverEvaluationTest#aConstraintGuardOnAnArchivedChangeIsUnknownWhateverItsConstraints` ; deux stores : `BusinessContentQueryBackendParityTest#memoryAndSqliteKeepWhetherAndWhenTheSourceArchivedAChange` et `#aGuardOnAnArchivedChangeThatHoldsAConstraintIsUnknownOnSqlite` ; HTTP : `MorpheusPolicyApiContractTest#aGuardOnAnAbsentOrArchivedChangeIsAReportThatSaysUnknown` |
+| R6 | Changement archivé après la création du pack | `MorpheusPolicyCliTest#aGuardWhoseChangeIsArchivedAfterThePackWasActivatedTurnsUnknownAndIsNotASuccess` |
+| R6 | Garde de cycle de vie sur un changement absent ou archivé | `DefaultPolicyFactResolverEvaluationTest#aLifecycleGuardOnAnAbsentChangeIsUnknownWithoutEvidence` et `#aLifecycleGuardOnAnArchivedChangeIsUnknownWithoutEvidence` ; SQLite : `BusinessContentQueryBackendParityTest#aGuardOnAnArchivedChangeThatHoldsAConstraintIsUnknownOnSqlite` ; HTTP : `MorpheusPolicyApiContractTest#aGuardOnAnAbsentOrArchivedChangeIsAReportThatSaysUnknown` |
+| R6 | Changement en cours sans contrainte | `DefaultPolicyFactResolverEvaluationTest#aConstraintGuardOnACurrentChangeWithoutConstraintStillPasses` |
+| R6 | Override explicite sur une garde inconnue | `DefaultPolicyFactResolverEvaluationTest#anOverrideOnAGuardWhoseChangeIsArchivedKeepsUnknownAsTheOriginalDecision`, `PolicyEvaluationServiceTest#anOverrideOnAnUnknownGuardKeepsUnknownAsTheOriginalDecision` |
+| R6 | Publication pendant le parcours des contraintes | `ConstraintEvaluationPageTest#theStandingComesFromTheSnapshotThatGaveTheConstraints`, `ConstraintGuardBudgetTest#aPublicationThatShortensThePagesDuringTheWalkHidesNoBlockingConstraint` et `#aChangeThatLeavesTheActiveSnapshotDuringTheWalkIsDecidedOnTheSnapshotTheWalkStartedOn` |
+| R6 | Changement absent d'un historique tronqué | `DefaultPolicyFactResolverEvaluationTest#aConstraintGuardOnAnAbsentChangeSaysHowManyArchivedChangesTheSnapshotLacks` et `#aLifecycleGuardOnAnAbsentChangeSaysHowManyArchivedChangesTheSnapshotLacks` ; sans décompte : `#aConstraintGuardOnAnAbsentChangeIsUnknownWithoutEvidence` |
+| R6 | (store qui se contredit, snapshot sans contenu) | `DefaultPolicyFactResolverEvaluationTest#aStoreThatHoldsAsCurrentAChangeItsContentLacksIsAnErrorForBothGuards`, `BusinessContentQueryBackendParityTest#memoryAndSqliteKeepWhetherAndWhenTheSourceArchivedAChange` |
+| R6 | (store fermé ou illisible) | `SqliteClosedStoreRefusalTest#theSnapshotBusinessContentStoreRefusesEveryOperationAfterClose`, `SqliteSnapshotBusinessContentReadCostTest#anUnreadableStoreRefusesTheStandingInsteadOfAnsweringAbsent`, `DefaultPolicyFactResolverEvaluationTest#aStandingThatCannotBeReadIsAnErrorForBothGuards` |
+| R6 | (coût de la lecture) | `SqliteSnapshotBusinessContentReadCostTest#theStandingOfAChangeIsOneReadByPrimaryKey`, `PolicyEvaluationCostTest#lifecycleGuardsOnOneAbsentChangeReadItsStandingOnce` |
+| R7 | Pack mixte | `DefaultPolicyFactResolverEvaluationTest#aGuardWhoseChangeIsAbsentLeavesEveryOtherRuleOfEveryPackItsDecision` |
+| R7 | Garde inconnue et règles tenues | `DefaultPolicyFactResolverEvaluationTest#anUnknownGuardAmongRulesThatHoldMakesTheWholeUnknown` |
 
 Références : [`openspec-provider-reading`](openspec-provider-reading.md),
-[`project-ingestion-port`](project-ingestion-port.md), [`released-schema-upgrade`](released-schema-upgrade.md) ; ADR-0121,
-ADR-0136, ADR-0141, ADR-0184.
+[`policy-evaluation-cost`](policy-evaluation-cost.md), [`project-ingestion-port`](project-ingestion-port.md), [`released-schema-upgrade`](released-schema-upgrade.md) ; ADR-0121,
+ADR-0093, ADR-0136, ADR-0141, ADR-0184.

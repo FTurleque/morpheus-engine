@@ -1,5 +1,7 @@
 package com.morpheus.store.sqlite.adapter;
 
+import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.acceptance.AcceptanceCriterionId;
@@ -91,6 +93,35 @@ final class SqliteSnapshotBusinessContentReader {
             statement.setString(1, snapshotId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 return result.next() ? result.getInt("archived_changes_left_out") : 0;
+            }
+        }
+    }
+
+    NamedChangeStanding standingOf(KnowledgeSnapshotId snapshotId, ChangeId changeId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT archived_in_source FROM snapshot_changes WHERE snapshot_id = ? AND change_id = ?")) {
+            statement.setString(1, snapshotId.toString());
+            statement.setString(2, changeId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    return result.getInt("archived_in_source") == 1
+                            ? NamedChangeStanding.ARCHIVED
+                            : NamedChangeStanding.UNARCHIVED;
+                }
+            }
+        }
+        if (!holdsContent(snapshotId)) {
+            throw new KnowledgeStoreException("published snapshot has no business-content projection: " + snapshotId);
+        }
+        return NamedChangeStanding.ABSENT;
+    }
+
+    private boolean holdsContent(KnowledgeSnapshotId snapshotId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT 1 FROM snapshot_business_content WHERE snapshot_id = ?")) {
+            statement.setString(1, snapshotId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
             }
         }
     }

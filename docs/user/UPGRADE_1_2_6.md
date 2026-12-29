@@ -80,6 +80,23 @@ perdue. Un client qui l'appelle encore reçoit l'erreur d'un outil inconnu, et s
 client nomme cet outil, retirer le nom : l'effet d'un nom inconnu dans cette liste dépend du client. La recherche d'une mise à jour
 se lance par `morpheus update-check --manifest` ([PRODUCT_INTEGRITY.md](PRODUCT_INTEGRITY.md)).
 
+**Politiques : une garde sur un changement absent ou archivé ne réussit plus.** Une règle `CONSTRAINT_GUARD` qui nommait un
+changement absent de la dernière publication, ou archivé, rendait `PASS` en 1.2.5 ; une règle `LIFECYCLE_GUARD` dans le même cas
+faisait échouer toute l'évaluation. Les deux rendent maintenant `UNKNOWN` avec la raison, et les autres règles du pack sont
+évaluées. Ce qui change pour un appelant :
+
+- **`policy evaluate` et `policy dry-run` passent du code de sortie 0 au code 4** quand une telle garde de contraintes était la seule à ne
+  pas pouvoir être vérifiée. Un pipeline qui bloque sur un code non nul s'arrête donc. Avec une garde de cycle de vie, le code était
+  déjà 4, mais avec une erreur ; c'est maintenant un rapport ;
+- **HTTP répond `200` avec la décision `UNKNOWN`** là où une garde de cycle de vie donnait `409`. Un client qui se fiait au statut
+  doit lire la décision du rapport. L'outil MCP rend de même un rapport au lieu d'une erreur.
+
+À faire : évaluer chaque projet qui a des politiques actives, et chercher `is absent from the ACTIVE snapshot` ou
+`is archived in the ACTIVE snapshot` dans les raisons. Retirer du pack la garde d'un travail terminé (ou désactiver le pack avec
+`policy deactivate` si elle est sa seule règle), corriger l'identifiant, ou poser un
+override explicite : [POLICY_PACKS.md](POLICY_PACKS.md#une-garde-dont-le-changement-est-absent-ou-archivé). Archiver un changement
+OpenSpec change son identifiant : retirer ses gardes au moment de l'archiver évite cet arrêt.
+
 **Plugins provider : à reconstruire.** L'API du SDK passe à la version 2. Un plugin qui déclare `sdk.apiVersion=1` est refusé avant
 d'être chargé, avec `SDK_API_VERSION_MISMATCH` ; il reste visible dans la liste des plugins. Le reconstruire contre 1.2.6 et
 déclarer `sdk.apiVersion=2` ([PROVIDER_SDK.md](../developer/PROVIDER_SDK.md)). Le nouveau JAR a une autre empreinte SHA-256 : mettre

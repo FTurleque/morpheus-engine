@@ -24,6 +24,7 @@ import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.query.ConstraintEvaluationQueryService;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.dsl.QueryExecutionService;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.RequirementPage;
 import com.morpheus.application.store.RequirementPageCriteria;
@@ -102,7 +103,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@link #aPackOfQualityRulesComputesOneReport} and {@link #manyPacksOfQualityRulesComputeOneReport} red, each naming
  * the two read counts it compared; opening the transition evaluations of the snapshot again for each lifecycle guard
  * turns {@link #lifecycleGuardsOnOneChangeShareTheirInputs} and
- * {@link #lifecycleGuardsOnTwoChangesReadTheContentAndTheRequirementsOnce} red.</p>
+ * {@link #lifecycleGuardsOnTwoChangesReadTheContentAndTheRequirementsOnce} red; reading the standing of a change again for
+ * each lifecycle guard turns {@link #lifecycleGuardsOnOneAbsentChangeReadItsStandingOnce} red.</p>
  */
 class PolicyEvaluationCostTest {
     private static final Instant T0 = Instant.parse("2026-12-17T08:00:00Z");
@@ -244,6 +246,21 @@ class PolicyEvaluationCostTest {
         assertEquals(1, shared.requirementReads(), "the current requirements are listed once for two changes: " + shared);
         assertEquals(a.traceabilityReads() + b.traceabilityReads(), shared.traceabilityReads(),
                 "the traceability is read once per change: " + a + " and " + b + " alone, " + shared + " together");
+    }
+
+    @Test
+    void lifecycleGuardsOnOneAbsentChangeReadItsStandingOnce() {
+        ChangeId absent = ChangeId.generate();
+        PolicyPack.Version every = world.activePack(TARGETS.stream().map(target -> guard(absent, target)).toList());
+        world.content.standingReads.set(0);
+
+        StoreReads reads = world.measureStores(() -> world.evaluation().evaluatePack(world.scope(), every.packId()));
+
+        assertEquals(1, world.content.standingReads.get(),
+                "the standing of a change is read once for " + TARGETS.size() + " guards");
+        assertEquals(1, reads.contentReads(), "the business content is read once: " + reads);
+        assertEquals(0, reads.requirementReads() + reads.traceabilityReads(),
+                "a change that is not evaluated reads neither requirements nor traceability: " + reads);
     }
 
     @Test
@@ -724,6 +741,7 @@ class PolicyEvaluationCostTest {
     private static final class CountingContentStore implements SnapshotBusinessContentStore {
         private final SnapshotBusinessContentStore delegate;
         private final AtomicInteger reads = new AtomicInteger();
+        private final AtomicInteger standingReads = new AtomicInteger();
 
         private CountingContentStore(SnapshotBusinessContentStore delegate) {
             this.delegate = delegate;
@@ -738,6 +756,12 @@ class PolicyEvaluationCostTest {
         public Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId snapshotId) {
             reads.incrementAndGet();
             return delegate.findSnapshotContent(snapshotId);
+        }
+
+        @Override
+        public NamedChangeStanding standingOf(KnowledgeSnapshotId snapshotId, ChangeId changeId) {
+            standingReads.incrementAndGet();
+            return delegate.standingOf(snapshotId, changeId);
         }
     }
 

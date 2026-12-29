@@ -1,0 +1,47 @@
+package com.morpheus.application.store;
+
+import com.morpheus.domain.change.ChangeId;
+
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Where the change a caller names stands in one published snapshot. It says how the source files the change, never its
+ * lifecycle or temporal state.
+ */
+public enum NamedChangeStanding {
+    /** The snapshot holds the change and its source does not archive it: what it lacks is an observed fact. */
+    UNARCHIVED,
+    /** The snapshot holds the change and its source archives it: nothing follows about current work. */
+    ARCHIVED,
+    /** The snapshot does not hold the change: nothing was observed of it. */
+    ABSENT;
+
+    /**
+     * The standing of the change in the snapshot whose unarchived content the caller has read. That content answers for
+     * the changes it holds; the store is asked, of the same snapshot, only for one it lacks. A store that then calls the
+     * change unarchived contradicts the content it gave, and is refused.
+     */
+    public static NamedChangeStanding of(
+            ChangeId changeId, SnapshotBusinessContent unarchived, SnapshotBusinessContentStore contentStore) {
+        Objects.requireNonNull(contentStore, "contentStore");
+        Optional<NamedChangeStanding> held = heldBy(unarchived, changeId);
+        if (held.isPresent()) {
+            return held.orElseThrow();
+        }
+        NamedChangeStanding standing = contentStore.standingOf(unarchived.snapshotId(), changeId);
+        if (standing == UNARCHIVED) {
+            throw new KnowledgeStoreException("snapshot " + unarchived.snapshotId() + " holds change " + changeId
+                    + " as current work, but the content read from it lacks that change");
+        }
+        return standing;
+    }
+
+    static Optional<NamedChangeStanding> heldBy(SnapshotBusinessContent content, ChangeId changeId) {
+        Objects.requireNonNull(changeId, "changeId");
+        return content.changes().stream()
+                .filter(change -> change.id().equals(changeId))
+                .findFirst()
+                .map(change -> change.filing().archived() ? ARCHIVED : UNARCHIVED);
+    }
+}

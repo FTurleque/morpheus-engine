@@ -10,17 +10,25 @@ import com.morpheus.application.quality.RequirementQualityService;
 import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.query.ConstraintEvaluationQueryService;
 import com.morpheus.application.query.ConstraintSnapshotFixture;
+import com.morpheus.application.query.PageRequest;
+import com.morpheus.application.query.PublishedSnapshotWorld;
 import com.morpheus.application.query.dsl.QueryExecutionService;
 import com.morpheus.application.composition.CompositionStateStore;
 import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.PortfolioStore;
+import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.store.VersionedRequirementStore;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -66,11 +74,72 @@ class ConstraintGuardBudgetTest {
         assertEquals(BUDGET, fact.evidence().size());
     }
 
+    /**
+     * The next snapshot lacks sixty constraints of the page already read: an offset counted in the first snapshot would
+     * step over the blocking constraint of the second.
+     */
+    @Test
+    void aPublicationThatShortensThePagesDuringTheWalkHidesNoBlockingConstraint() {
+        ConstraintSnapshotFixture fixture = ConstraintSnapshotFixture.blockingAt(150, 120);
+        KnowledgeSnapshotMetadata next = new PublishedSnapshotWorld().active();
+        SnapshotBusinessContent shortened =
+                fixture.contentOf(next.id(), fixture.constraints().subList(60, fixture.constraints().size()));
+
+        PolicyEvaluation.Fact fact = resolveWhilePublishing(fixture, next, shortened);
+
+        assertEquals(PolicyEvaluation.FactState.FAIL, fact.state(), fact.reason());
+        assertEquals("constraint:" + fixture.constraints().get(120).id(), fact.evidence().getLast());
+        assertEquals(121, fact.evidence().size(), "the evidence is that of the snapshot the walk started on");
+    }
+
+    /** The change is gone from the next snapshot; the walk concludes on the one it started on. */
+    @Test
+    void aChangeThatLeavesTheActiveSnapshotDuringTheWalkIsDecidedOnTheSnapshotTheWalkStartedOn() {
+        ConstraintSnapshotFixture fixture = ConstraintSnapshotFixture.nonBlocking(PageRequest.MAX_LIMIT + 1);
+        PublishedSnapshotWorld next = new PublishedSnapshotWorld();
+
+        PolicyEvaluation.Fact fact = resolveWhilePublishing(fixture, next.active(), next.content());
+
+        assertEquals(PolicyEvaluation.FactState.PASS, fact.state(), fact.reason());
+        assertEquals(PageRequest.MAX_LIMIT + 1, fact.evidence().size());
+    }
+
+    /** The guard while {@code next} becomes ACTIVE right after the first read of the ACTIVE snapshot. */
+    private static PolicyEvaluation.Fact resolveWhilePublishing(
+            ConstraintSnapshotFixture fixture, KnowledgeSnapshotMetadata next, SnapshotBusinessContent published) {
+        KnowledgeSnapshotMetadata first = fixture.snapshots().activeSnapshot(fixture.projectId()).orElseThrow();
+        AtomicBoolean read = new AtomicBoolean();
+        SpecificationKnowledgeStore snapshots = (SpecificationKnowledgeStore) Proxy.newProxyInstance(
+                ConstraintGuardBudgetTest.class.getClassLoader(), new Class<?>[]{SpecificationKnowledgeStore.class},
+                (proxy, method, args) -> {
+                    assertEquals("activeSnapshot", method.getName());
+                    return Optional.of(read.getAndSet(true) ? next : first);
+                });
+        Map<KnowledgeSnapshotId, SnapshotBusinessContent> contents = Map.of(
+                first.id(), fixture.contentOf(first.id(), fixture.constraints()), next.id(), published);
+        return resolve(fixture, snapshots, new SnapshotBusinessContentStore() {
+            @Override
+            public void putSnapshotContent(SnapshotBusinessContent content) {
+                throw new UnsupportedOperationException("a fact only reads");
+            }
+
+            @Override
+            public Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId snapshotId) {
+                return Optional.ofNullable(contents.get(snapshotId));
+            }
+        });
+    }
+
     private static PolicyEvaluation.Fact resolve(ConstraintSnapshotFixture fixture) {
+        return resolve(fixture, fixture.snapshots(), fixture.content());
+    }
+
+    private static PolicyEvaluation.Fact resolve(ConstraintSnapshotFixture fixture,
+            SpecificationKnowledgeStore snapshots, SnapshotBusinessContentStore content) {
         DefaultPolicyFactResolver resolver = new DefaultPolicyFactResolver(
-                new ConstraintEvaluationQueryService(fixture.snapshots(), fixture.content()),
+                new ConstraintEvaluationQueryService(snapshots, content),
                 new ChangeTransitionEvaluationService(
-                        unusedPort(SpecificationKnowledgeStore.class),
+                        snapshots,
                         unusedPort(SnapshotBusinessContentStore.class),
                         unusedPort(VersionedRequirementStore.class),
                         unusedPort(TraceabilityStore.class)),

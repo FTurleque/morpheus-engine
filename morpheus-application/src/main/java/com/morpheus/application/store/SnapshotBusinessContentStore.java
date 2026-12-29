@@ -1,5 +1,6 @@
 package com.morpheus.application.store;
 
+import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 
 import java.util.Optional;
@@ -25,5 +26,16 @@ public interface SnapshotBusinessContentStore {
      */
     default int findArchivedChangesLeftOut(KnowledgeSnapshotId snapshotId) {
         return findSnapshotContent(snapshotId).map(SnapshotBusinessContent::archivedChangesLeftOut).orElse(0);
+    }
+
+    /**
+     * Where the change stands in the snapshot. A store may answer without reading the content. A snapshot without business
+     * content, unknown ones included, is refused, as is a store that cannot be read: neither says that a change is absent.
+     */
+    default NamedChangeStanding standingOf(KnowledgeSnapshotId snapshotId, ChangeId changeId) {
+        SnapshotBusinessContent content = findSnapshotContent(snapshotId)
+                .orElseThrow(() -> new KnowledgeStoreException(
+                        "published snapshot has no business-content projection: " + snapshotId));
+        return NamedChangeStanding.heldBy(content, changeId).orElse(NamedChangeStanding.ABSENT);
     }
 }

@@ -100,6 +100,24 @@ class PolicyEvaluationServiceTest {
         assertEquals(PolicyEvaluation.Decision.BLOCK, report.decision());
     }
 
+    /** Only the explicit override blocks: the origin still says that nothing was observed. */
+    @Test
+    void anOverrideOnAnUnknownGuardKeepsUnknownAsTheOriginalDecision() {
+        PolicyRule guard = rule("guard", PolicyRule.Severity.BLOCKER);
+        facts.put(guard.id(), PolicyEvaluation.Fact.unknown("change is archived", List.of()));
+        PolicyPack.Version version = active(guard);
+        override(version, guard, PolicyConfiguration.OverrideMode.FORCE_BLOCK);
+
+        PolicyEvaluation.GovernanceReport report = service.evaluate(scope);
+
+        PolicyEvaluation.RuleResult forced = result(packReport(report, version), guard);
+        assertEquals(PolicyEvaluation.Decision.UNKNOWN, forced.originalDecision());
+        assertEquals(PolicyEvaluation.Decision.BLOCK, forced.effectiveDecision());
+        assertEquals(PolicyEvaluation.Applicability.UNKNOWN, forced.applicability());
+        assertEquals("change is archived; override=FORCE_BLOCK by operator because accepted risk", forced.reason());
+        assertEquals(PolicyEvaluation.Decision.BLOCK, report.decision());
+    }
+
     @Test
     void aRuleOfTheSameIdentityInTwoPacksReceivesTheOverrideOfItsOwnPack() {
         PolicyRule shared = rule("shared", PolicyRule.Severity.BLOCKER);

@@ -48,26 +48,29 @@
 | `ABSENT` | le snapshot ne porte pas ce changement | l'identifiant est inconnu ici : faute de frappe, changement supprimé, ou identité d'avant l'archivage |
 
 `UNARCHIVED` ne dit rien du cycle de vie : le rangement dans la source ne détermine ni l'état temporel ni l'état de cycle de
-vie (ADR-0121, ADR-0136, ADR-0141). Un snapshot sans contenu métier répond `ABSENT` ; les lecteurs de contenu gardent leur propre
-refus dans ce cas.
+vie (ADR-0121, ADR-0136, ADR-0141). Un snapshot inconnu ou sans contenu métier est refusé par `KnowledgeStoreException` (ADR-0192,
+décision 3), sur les deux stores.
 
 **Règle d'emploi.** Un lecteur part de `findUnarchivedContent`. S'il y trouve le changement, le rangement est `UNARCHIVED` et
-aucune lecture n'est ajoutée. Sinon, et seulement alors, il appelle `standingOf` pour nommer la raison. Un transport peut
-l'appeler directement par son runtime (`runtime.content()`).
+aucune lecture n'est ajoutée. Sinon, et seulement alors, `standingOf` est lu, dans le même snapshot, pour nommer la raison. La fabrique
+`NamedChangeStanding.of(changement, contenu lu, store)` écrit cette règle une fois pour les deux gardes, et refuse un store qui répond
+`UNARCHIVED` pour un changement absent du contenu lu. Un transport peut
+appeler `standingOf` directement par son runtime (`runtime.content()`).
 
-`ChangeConstraintEvaluations(NamedChangeStanding change, SnapshotPage<ConstraintEvaluation> page)` : le constructeur compact
+`ChangeConstraintEvaluations(NamedChangeStanding change, int archivedChangesLeftOut, SnapshotPage<ConstraintEvaluation> page)` : le constructeur compact
 refuse une page non vide quand `change` n'est pas `UNARCHIVED`.
 
 ## Traitements et interactions
 
-Voir l'activité et la séquence. Le rangement est relu à chaque page du parcours : si un autre processus publie un snapshot sans
-le changement au milieu du parcours, le fait devient `UNKNOWN` au lieu de conclure sur une page vide.
+Voir l'activité et la séquence de la page durable. Toutes les pages d'une garde sont lues dans le snapshot que l'évaluation a trouvé `ACTIVE` :
+une publication pendant le parcours ne déplace pas les pages et ne peut donc pas cacher une contrainte bloquante.
 
 Raisons rendues, en anglais comme les raisons voisines :
 
 - `change <id> is absent from the ACTIVE snapshot: its constraints were not observed` ;
 - `change <id> is archived in the ACTIVE snapshot: an archived change is not evaluated as current work` ;
-- pour une garde de cycle de vie, « its transition was not evaluated » remplace « its constraints were not observed ».
+- pour une garde de cycle de vie, « its transition was not evaluated » remplace « its constraints were not observed » ;
+- la raison `absent` finit par `; archived changes left out of this snapshot: <n>` quand ce décompte n'est pas nul.
 
 ## États et transitions
 
@@ -107,7 +110,8 @@ Sans objet : le rapport porte la raison ; aucun compteur n'est ajouté.
 
 ## Performance et stratégie de mesure
 
-Le chemin nominal ne lit rien de plus. Un changement absent coûte une lecture ponctuelle sur SQLite. Pour les gardes de cycle de vie,
+Le chemin nominal ne lit rien de plus. Sur SQLite, un changement archivé coûte une lecture ponctuelle et
+un changement absent deux, la seconde pour distinguer un snapshot sans contenu. Pour les gardes de cycle de vie,
 `SnapshotTransitionEvaluations` garde le rangement par changement : les lectures ne croissent pas avec le nombre de gardes sur un
 même changement, comme l'exige `policy-evaluation-cost`. `PolicyEvaluationCostTest` compte ces lectures.
 
@@ -189,7 +193,7 @@ sequenceDiagram
     loop chaque règle de chaque pack
         E->>R: resolve(portée, règle)
         alt CONSTRAINT_GUARD
-            R->>C: activeEvaluations(projet, changement, cible, page)
+            R->>C: evaluations(snapshot de l'évaluation, changement, cible, page)
             C->>S: findUnarchivedContent(snapshot)
             opt changement non trouvé
                 C->>S: standingOf(snapshot, changement)
@@ -220,19 +224,22 @@ Type : flowchart (activité, adaptation UML) · Portée : cible · Exigences : `
 flowchart TD
     debut(["Garde de contraintes sur un projet"]) --> actif{"Snapshot ACTIVE ?"}
     actif -->|"non"| u1["UNKNOWN : aucun snapshot"]
-    actif -->|"oui"| rang{"NamedChangeStanding"}
+    actif -->|"oui, gardé pour l'évaluation"| page["Lire une page de ce snapshot"]
+    page --> rang{"NamedChangeStanding"}
     rang -.->|"ABSENT (cible)"| u2["UNKNOWN : changement absent"]
     rang -.->|"ARCHIVED (cible)"| u3["UNKNOWN : changement archivé"]
     rang -->|"UNARCHIVED"| bloquante{"Contrainte BLOCKING vue ?"}
     bloquante -->|"oui"| echec["FAIL"]
     bloquante -->|"non"| budget{"Budget atteint ?"}
     budget -->|"oui"| u4["UNKNOWN : EVALUATION_BUDGET_REACHED"]
-    budget -->|"non"| inconnue{"Évaluation UNKNOWN vue ?"}
+    budget -->|"non"| suite{"Autre page ?"}
+    suite -->|"oui"| page
+    suite -->|"non"| inconnue{"Évaluation UNKNOWN vue ?"}
     inconnue -->|"oui"| u5["UNKNOWN : sémantique inconnue"]
     inconnue -->|"non"| pass["PASS, preuves des contraintes lues"]
 ```
 
-Seules les deux branches en pointillé sont nouvelles. `PASS` n'est atteint qu'après avoir vu le changement en cours.
+Les deux branches en pointillé sont nouvelles, comme la lecture de toutes les pages dans un seul snapshot. `PASS` n'est atteint qu'après avoir vu le changement en cours.
 
 ### Quel type porte le rangement d'un changement nommé, et avec quel invariant ?
 
@@ -259,10 +266,12 @@ classDiagram
     class ChangeConstraintEvaluations {
         <<record>>
         +NamedChangeStanding change
+        +int archivedChangesLeftOut
         +SnapshotPage page
     }
     class ConstraintEvaluationQueryService {
         +activeEvaluations(projectId, changeId, targetState, page) Optional~ChangeConstraintEvaluations~
+        +evaluations(snapshot, changeId, targetState, page) ChangeConstraintEvaluations
     }
     SnapshotBusinessContentStore ..> NamedChangeStanding
     SnapshotBusinessContentStore <|.. SqliteSnapshotBusinessContentStore
@@ -333,7 +342,7 @@ Invariant de `ChangeConstraintEvaluations` : une page qui compte au moins une co
 
 ## Documentation durable et diagrammes à mettre à jour
 
-- `docs/developer/specifications/historical-change-reading.md` : exigences R4 et R5, les quatre vues, la traçabilité.
+- `docs/developer/specifications/historical-change-reading.md` : exigences R6 et R7 (R4 et R5 sont prises par un changement intégré depuis), les quatre vues, la traçabilité.
 - `docs/developer/specifications/policy-evaluation-cost.md` : la séquence existante, dont la branche « inchangé » des gardes de
   contraintes, et la lecture du rangement.
 - `docs/developer/POLICY_PLATFORM.md` (« Unknown semantics ») et `docs/user/POLICY_PACKS.md` (table des types, code de sortie).

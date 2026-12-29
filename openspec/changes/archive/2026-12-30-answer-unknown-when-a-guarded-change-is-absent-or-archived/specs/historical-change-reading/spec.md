@@ -4,10 +4,10 @@
 
 ### Requirement: Une garde de politique dont le changement est absent ou archivé rend UNKNOWN
 
-Une règle `CONSTRAINT_GUARD` ou `LIFECYCLE_GUARD` qui nomme un changement absent du snapshot `ACTIVE`, ou archivé par sa
-source, DOIT (MUST) rendre la décision d'origine `UNKNOWN`, sans preuve, avec une raison qui nomme le changement et dit s'il
-est absent ou archivé. Elle NE DOIT PAS (MUST NOT) rendre `PASS` ni `BLOCK`. Un changement non archivé que le snapshot porte
-sans contrainte DOIT garder `PASS` pour une règle `CONSTRAINT_GUARD`.
+Une règle `CONSTRAINT_GUARD` ou `LIFECYCLE_GUARD` qui nomme un changement absent du snapshot `ACTIVE`, ou archivé, DOIT (MUST)
+rendre `UNKNOWN` à l'origine, sans preuve, et NE DOIT PAS (MUST NOT) rendre `PASS` ni `BLOCK`. Sa raison DOIT (MUST) nommer le
+changement, dire s'il est absent ou archivé et, absent, combien de changements archivés manquent au snapshot. Une garde DOIT (MUST)
+lire ses contraintes dans un seul snapshot. Un changement en cours sans contrainte garde `PASS`.
 
 #### Scenario: Garde de contraintes sur un changement absent
 - **GIVEN** un snapshot `ACTIVE` et une règle `CONSTRAINT_GUARD` de sévérité `BLOCKER` qui nomme un changement qu'il ne porte pas
@@ -40,6 +40,17 @@ sans contrainte DOIT garder `PASS` pour une règle `CONSTRAINT_GUARD`.
 - **GIVEN** une garde qui rend `UNKNOWN` parce que son changement est archivé, et un override `FORCE_BLOCK` sur sa règle
 - **WHEN** la portée est évaluée
 - **THEN** la décision effective est `BLOCK`, et la décision d'origine rapportée reste `UNKNOWN`
+
+#### Scenario: Publication pendant le parcours des contraintes
+- **GIVEN** un changement en cours de 150 contraintes, dont une bloquante après la première page
+- **WHEN** un snapshot qui retire 60 contraintes de la première page est publié pendant l'évaluation de sa garde
+- **THEN** la garde décide sur le snapshot lu au départ et rend `BLOCK` pour une sévérité `BLOCKER`, jamais `PASS`
+
+#### Scenario: Changement absent d'un historique tronqué
+- **GIVEN** un snapshot `ACTIVE` dont la publication a laissé trois changements archivés de côté
+- **WHEN** une garde de contraintes et une garde de cycle de vie nomment un changement qu'il ne porte pas
+- **THEN** chacune rend `UNKNOWN` et sa raison finit par `; archived changes left out of this snapshot: 3`
+- **AND** la raison ne porte aucun décompte quand rien n'a été laissé de côté
 
 ### Requirement: Une garde dont le changement manque n'arrête pas l'évaluation des autres règles
 

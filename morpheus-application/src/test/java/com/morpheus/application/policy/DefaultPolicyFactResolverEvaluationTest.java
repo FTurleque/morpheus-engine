@@ -14,8 +14,14 @@ import com.morpheus.application.query.ConstraintEvaluationQueryService;
 import com.morpheus.application.query.PublishedSnapshotWorld;
 import com.morpheus.application.query.dsl.QueryExecutionService;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.PortfolioStore;
+import com.morpheus.application.store.SnapshotBusinessContent;
+import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.domain.change.ChangeId;
+import com.morpheus.domain.change.ChangeSourceFiling;
+import com.morpheus.domain.change.lifecycle.ChangeLifecycle;
+import com.morpheus.domain.change.lifecycle.ChangeLifecyclePolicy;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -24,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -34,6 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * reports its quality and lifecycle rules share are kept for the evaluation and change no fact.
  */
 class DefaultPolicyFactResolverEvaluationTest {
+    private static final ChangeLifecycleState TARGET = ChangeLifecycleState.VERIFYING;
+
     private final PublishedSnapshotWorld world = new PublishedSnapshotWorld();
     private final DefaultPolicyFactResolver resolver = resolver(world);
     private final PolicyScope scope = new PolicyScope.Project(world.projectId());
@@ -68,15 +77,173 @@ class DefaultPolicyFactResolverEvaluationTest {
     }
 
     @Test
-    void aLifecycleGuardOnAChangeAbsentFromTheSnapshotIsRefusedByName() {
-        PolicyFactResolver evaluation = resolver.forOneEvaluation();
+    void aConstraintGuardOnAnAbsentChangeIsUnknownWithoutEvidence() {
         ChangeId absent = ChangeId.generate();
 
-        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
-                () -> evaluation.resolve(scope, guard(absent, ChangeLifecycleState.SPECIFIED)));
+        assertUnknown("change " + absent + " is absent from the ACTIVE snapshot: its constraints were not observed",
+                resolver.resolve(scope, constraintGuard(absent)));
+    }
+
+    @Test
+    void aConstraintGuardOnAnArchivedChangeIsUnknownWhateverItsConstraints() {
+        ChangeId withConstraint = archived("blocked");
+        world.blockingConstraint(withConstraint, TARGET);
+        ChangeId withoutConstraint = archived("free");
+
+        for (ChangeId changeId : List.of(withConstraint, withoutConstraint)) {
+            assertUnknown("change " + changeId
+                            + " is archived in the ACTIVE snapshot: an archived change is not evaluated as current work",
+                    resolver.resolve(scope, constraintGuard(changeId)));
+        }
+    }
+
+    @Test
+    void aConstraintGuardOnACurrentChangeWithoutConstraintStillPasses() {
+        archived("old");
+        ChangeId current = world.change("current").id();
+
+        PolicyEvaluation.Fact fact = resolver.resolve(scope, constraintGuard(current));
+
+        assertEquals(PolicyEvaluation.Fact.pass("no explicit blocking constraint observed", List.of()), fact);
+    }
+
+    @Test
+    void aLifecycleGuardOnAnAbsentChangeIsUnknownWithoutEvidence() {
+        ChangeId absent = ChangeId.generate();
+
+        assertUnknown("change " + absent + " is absent from the ACTIVE snapshot: its transition was not evaluated",
+                resolver.resolve(scope, guard(absent, ChangeLifecycleState.SPECIFIED)));
+    }
+
+    @Test
+    void aLifecycleGuardOnAnArchivedChangeIsUnknownWithoutEvidence() {
+        ChangeId archived = archived("old");
+        world.constraint(archived);
+
+        assertUnknown("change " + archived
+                        + " is archived in the ACTIVE snapshot: an archived change is not evaluated as current work",
+                resolver.resolve(scope, guard(archived, ChangeLifecycleState.SPECIFIED)));
+    }
+
+    /** The change may be one of those the publication left out, so the reason says how many are missing. */
+    @Test
+    void aConstraintGuardOnAnAbsentChangeSaysHowManyArchivedChangesTheSnapshotLacks() {
+        world.leaveOutArchivedChanges(3);
+        ChangeId absent = ChangeId.generate();
+
+        assertUnknown("change " + absent + " is absent from the ACTIVE snapshot: its constraints were not observed"
+                        + "; archived changes left out of this snapshot: 3",
+                resolver.resolve(scope, constraintGuard(absent)));
+    }
+
+    @Test
+    void aLifecycleGuardOnAnAbsentChangeSaysHowManyArchivedChangesTheSnapshotLacks() {
+        world.leaveOutArchivedChanges(3);
+        ChangeId absent = ChangeId.generate();
+
+        assertUnknown("change " + absent + " is absent from the ACTIVE snapshot: its transition was not evaluated"
+                        + "; archived changes left out of this snapshot: 3",
+                resolver.resolve(scope, guard(absent, ChangeLifecycleState.SPECIFIED)));
+    }
+
+    /** A store that contradicts the content it gave is a defect: no guard may conclude from it. */
+    @Test
+    void aStoreThatHoldsAsCurrentAChangeItsContentLacksIsAnErrorForBothGuards() {
+        ChangeId missing = ChangeId.generate();
+        DefaultPolicyFactResolver contradicted = resolver(world, answering(() -> NamedChangeStanding.UNARCHIVED));
+
+        for (PolicyRule rule : List.of(constraintGuard(missing), guard(missing, ChangeLifecycleState.SPECIFIED))) {
+            KnowledgeStoreException failure = assertThrows(
+                    KnowledgeStoreException.class, () -> contradicted.resolve(scope, rule));
+            assertEquals("snapshot " + world.active().id() + " holds change " + missing
+                    + " as current work, but the content read from it lacks that change", failure.getMessage());
+        }
+    }
+
+    /** A read that fails says nothing about the change: the evaluation ends with the error, never with a fact. */
+    @Test
+    void aStandingThatCannotBeReadIsAnErrorForBothGuards() {
+        ChangeId archived = archived("old");
+        DefaultPolicyFactResolver unreadable = resolver(world, answering(() -> {
+            throw new KnowledgeStoreException("the store is closed");
+        }));
+
+        for (PolicyRule rule : List.of(constraintGuard(archived), guard(archived, ChangeLifecycleState.SPECIFIED))) {
+            KnowledgeStoreException failure = assertThrows(
+                    KnowledgeStoreException.class, () -> unreadable.resolve(scope, rule));
+            assertEquals("the store is closed", failure.getMessage());
+        }
+    }
+
+    /** Only the explicit override blocks: the origin still says that nothing was observed. */
+    @Test
+    void anOverrideOnAGuardWhoseChangeIsArchivedKeepsUnknownAsTheOriginalDecision() {
+        PolicyRule guard = constraintGuard(archived("old"));
+        HandWrittenPolicyPackStore store = new HandWrittenPolicyPackStore();
+        PolicyPack.Version version = activate(store, guard);
+        store.putOverride(new PolicyConfiguration.Override(scope, version.packId(), guard.id(),
+                PolicyConfiguration.OverrideMode.FORCE_BLOCK, "accepted risk", "operator", 1,
+                PublishedSnapshotWorld.CREATED_AT));
+
+        PolicyEvaluation.GovernanceReport report = new PolicyEvaluationService(store, resolver).evaluate(scope);
+
+        PolicyEvaluation.RuleResult forced = report.packs().getFirst().rules().getFirst();
+        assertEquals(PolicyEvaluation.Decision.UNKNOWN, forced.originalDecision());
+        assertEquals(PolicyEvaluation.Decision.BLOCK, forced.effectiveDecision());
+        assertEquals(PolicyEvaluation.Decision.BLOCK, report.decision());
+    }
+
+    /** A guard names what is missing; a caller that asks for the transition itself is still refused. */
+    @Test
+    void theTransitionOfAnAbsentChangeIsStillRefusedByName() {
+        ChangeId absent = ChangeId.generate();
+        var evaluations = new ChangeTransitionEvaluationService(
+                world.snapshots(), world.contentStore(), world.requirementStore(), world.traceabilityStore())
+                .onSnapshot(world.active());
+
+        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class, () -> evaluations.evaluate(
+                ChangeLifecycle.of(absent, ChangeLifecycleState.PROPOSED), ChangeLifecycleState.SPECIFIED,
+                ChangeLifecyclePolicy.forwardOnly(), Optional.empty()));
 
         assertEquals("change lifecycle references a change absent from snapshot " + world.active().id() + ": " + absent,
                 refusal.getMessage());
+    }
+
+    @Test
+    void aGuardWhoseChangeIsAbsentLeavesEveryOtherRuleOfEveryPackItsDecision() {
+        ChangeId current = world.change("current").id();
+        world.blockingConstraint(current, TARGET);
+        PolicyRule missing = guard(ChangeId.generate(), ChangeLifecycleState.SPECIFIED);
+        PolicyRule held = quality(PolicyRule.QualityMetric.CHANGES, PolicyRule.Comparison.EQ, 1);
+        PolicyRule violated = constraintGuard(current);
+        PolicyRule heldInTheOtherPack = quality(PolicyRule.QualityMetric.CHANGES, PolicyRule.Comparison.GTE, 1);
+        HandWrittenPolicyPackStore store = new HandWrittenPolicyPackStore();
+        activate(store, missing, held, violated);
+        activate(store, heldInTheOtherPack);
+
+        PolicyEvaluation.GovernanceReport report = new PolicyEvaluationService(store, resolver).evaluate(scope);
+
+        assertEquals(List.of(1, 3), report.packs().stream().map(pack -> pack.rules().size()).sorted().toList());
+        assertEquals(PolicyEvaluation.Decision.UNKNOWN, decision(report, missing));
+        assertEquals(PolicyEvaluation.Decision.PASS, decision(report, held));
+        assertEquals(PolicyEvaluation.Decision.BLOCK, decision(report, violated));
+        assertEquals(PolicyEvaluation.Decision.PASS, decision(report, heldInTheOtherPack));
+        assertEquals(PolicyEvaluation.Decision.BLOCK, report.decision());
+    }
+
+    @Test
+    void anUnknownGuardAmongRulesThatHoldMakesTheWholeUnknown() {
+        ChangeId archived = archived("old");
+        PolicyRule unknown = constraintGuard(archived);
+        PolicyRule held = constraintGuard(world.change("current").id());
+        PolicyRule measured = quality(PolicyRule.QualityMetric.CHANGES, PolicyRule.Comparison.EQ, 1);
+
+        PolicyEvaluation.GovernanceReport report = governance(unknown, held, measured);
+
+        assertEquals(PolicyEvaluation.Decision.UNKNOWN, decision(report, unknown));
+        assertEquals(PolicyEvaluation.Decision.PASS, decision(report, held));
+        assertEquals(PolicyEvaluation.Decision.PASS, decision(report, measured));
+        assertEquals(PolicyEvaluation.Decision.UNKNOWN, report.decision());
     }
 
     @Test
@@ -97,9 +264,69 @@ class DefaultPolicyFactResolverEvaluationTest {
                 new PolicyRule.LifecycleGuard(changeId, ChangeLifecycleState.PROPOSED, target));
     }
 
+    private static PolicyRule constraintGuard(ChangeId changeId) {
+        return new PolicyRule(PolicyIds.RuleId.generate(), "no blocker of " + changeId, PolicyRule.Kind.CONSTRAINT_GUARD,
+                PolicyRule.Severity.BLOCKER, new PolicyRule.ConstraintGuard(changeId, TARGET));
+    }
+
+    private ChangeId archived(String key) {
+        return world.change(key, ChangeSourceFiling.archived(Optional.empty()), world.definition()).id();
+    }
+
+    private static void assertUnknown(String reason, PolicyEvaluation.Fact fact) {
+        assertEquals(PolicyEvaluation.Fact.unknown(reason, List.of()), fact);
+    }
+
+    /** What the scope reports when the given rules are its only active pack. */
+    private PolicyEvaluation.GovernanceReport governance(PolicyRule... rules) {
+        HandWrittenPolicyPackStore store = new HandWrittenPolicyPackStore();
+        activate(store, rules);
+        return new PolicyEvaluationService(store, resolver).evaluate(scope);
+    }
+
+    private PolicyPack.Version activate(HandWrittenPolicyPackStore store, PolicyRule... rules) {
+        PolicyPack.Version version = new PolicyPack.Version(PolicyIds.PackId.generate(), PolicyIds.VersionId.generate(),
+                1, "pack", List.of(rules), PublishedSnapshotWorld.CREATED_AT);
+        store.putVersion(version);
+        store.putActivation(new PolicyConfiguration.Activation(
+                scope, version.packId(), version.versionId(), 1, "operator", PublishedSnapshotWorld.CREATED_AT));
+        return version;
+    }
+
+    private static PolicyEvaluation.Decision decision(PolicyEvaluation.GovernanceReport report, PolicyRule rule) {
+        return report.packs().stream().flatMap(pack -> pack.rules().stream())
+                .filter(result -> result.ruleId().equals(rule.id()))
+                .findFirst().orElseThrow().effectiveDecision();
+    }
+
+    /** The content of the world, in a store that answers the standing of a change its own way. */
+    private SnapshotBusinessContentStore answering(Supplier<NamedChangeStanding> standing) {
+        SnapshotBusinessContentStore readable = world.contentStore();
+        return new SnapshotBusinessContentStore() {
+            @Override
+            public void putSnapshotContent(SnapshotBusinessContent content) {
+                throw new UnsupportedOperationException("a fact only reads");
+            }
+
+            @Override
+            public Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId snapshotId) {
+                return readable.findSnapshotContent(snapshotId);
+            }
+
+            @Override
+            public NamedChangeStanding standingOf(KnowledgeSnapshotId snapshotId, ChangeId changeId) {
+                return standing.get();
+            }
+        };
+    }
+
     private static DefaultPolicyFactResolver resolver(PublishedSnapshotWorld world) {
+        return resolver(world, world.contentStore());
+    }
+
+    private static DefaultPolicyFactResolver resolver(
+            PublishedSnapshotWorld world, SnapshotBusinessContentStore content) {
         var snapshots = world.snapshots();
-        var content = world.contentStore();
         var requirements = world.requirementStore();
         var links = world.traceabilityStore();
         QualityReportService quality = new QualityReportService(
