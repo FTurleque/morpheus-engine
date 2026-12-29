@@ -55,6 +55,9 @@ désinstallation le laisse.
 - **Place reprise par un programme** : quand une entrée mise de côté ne peut pas revenir parce qu'un programme a écrit de
   nouveau à sa place, aucune des deux n'est supprimée. Chaque essai nomme les deux chemins et dit de déplacer la nouvelle ;
   l'essai suivant rétablit alors la version précédente.
+- **Retour arrière** : quand l'activation échoue, les emplacements que la charge utile occupe sont fouillés avant la première
+  suppression, dans l'exécution qui échoue comme dans la reprise. Un état écrit là par un programme arrête le retour : il
+  reste en place, la version précédente reste dans `.install-rollback`, et le refus dit de le déplacer puis de relancer.
 - **Valeur mal formée** : une racine, une variable `MORPHEUS_*` ou une entrée du registre qui n'est pas un chemin refuse, et
   le refus la nomme avec sa provenance.
 - **Transaction interrompue** : ce que la reprise supprime, `.install-staging` compris, est fouillé avant la première
@@ -233,7 +236,7 @@ Scénarios du moteur : `scripts/verify-windows-transactional-upgrade.ps1`, par n
 | R1 | Répertoire voisin au nom proche | déploiement | 2.3 | scénario 37 ; fumée, en CI (`validate-m28.ps1`) |
 | R2 | Base de données sous le programme | séquence | 2.1 | scénario 33 ; racines du registre : scénario 38 ; variables `MORPHEUS_*` et `provider-plugins` : scénario 42 ; base tenue sans partage : scénario 39 |
 | R2 | Base déplacée seule, journal resté | séquence | 2.1 | scénario 41 |
-| R2 | État écrit pendant la mise de côté | séquence | 2.2 | scénario 43 ; place reprise entre-temps par un programme : scénario 45 |
+| R2 | État écrit pendant la mise de côté | séquence | 2.2 | scénario 43 ; place reprise entre-temps par un programme : scénario 45 ; place de la charge utile, avant un retour arrière : scénario 46 |
 | R2 | État dans la mise de côté d'une transaction interrompue | activité | 2.2 | scénario 34 (les six reprises, deux essais chacune) ; `.install-staging` : scénario 44 |
 | R2 | Fichier obsolète du programme | activité | 2.1 | scénario 36 |
 | R2 | Répertoire illisible | séquence | 2.1 | scénario 35, avec un lien non suivi |

@@ -1270,6 +1270,42 @@ try {
     Assert-True ($Refusal45.Log.Contains((Join-Path $Again45 'late.db'))) "The refusal does not name the state that came back: $($Refusal45.Log)"
     Assert-StateKept -Path (Join-Path $Again45 'late.db') -Message 'The state did not come back.'
     Assert-Content -Path (Join-Path $InstallRoot45 'morpheus.exe') -Expected 'v1-exe' -Message 'The installed version did not come back.'
+
+    # Scenario 46: a program writes a state where the new version is about to put a directory. Going back deletes what the new
+    # version put in place, so that is searched first, in the failed run as in the next ones; nothing is deleted.
+    $InstallRoot46 = Join-Path $Root 'install46'
+    & $Engine -InstallRoot $InstallRoot46 -PayloadZip $PayloadZip1 -Version '1.0.0'
+    Add-File -Path (Join-Path $InstallRoot46 'sub\old.txt') -Text 'old'
+    Add-File -Path (Join-Path $InstallRoot46 'zzz\held.txt') -Text 'held'
+    $Log46 = Join-Path $Root 'logs46\install.log'
+    $Aside46 = Join-Path $InstallRoot46 '.install-rollback\sub'
+    $State46 = Join-Path $InstallRoot46 'sub\again.db'
+    $Handle = [System.IO.File]::Open((Join-Path $InstallRoot46 'zzz\held.txt'), 'Open', 'Read', 'Read')
+    try {
+        $Late46 = Start-Process -FilePath $PowerShellExe -PassThru -WindowStyle Hidden -ArgumentList ("-NoProfile -ExecutionPolicy Bypass " +
+            "-File `"$Engine`" -InstallRoot `"$InstallRoot46`" -PayloadZip `"$PayloadZip2`" -Version 2.0.0 -ReleaseWaitSeconds 15 -FailureLogPath `"$Log46`"")
+        [void]$Late46.Handle
+        $Deadline46 = [DateTime]::UtcNow.AddSeconds(60)
+        while (-not (Test-Path -LiteralPath $Aside46)) {
+            Assert-True (-not $Late46.HasExited -and [DateTime]::UtcNow -lt $Deadline46) 'The engine did not reach the held file.'
+            Start-Sleep -Milliseconds 50
+        }
+        Set-State -Path $State46
+    }
+    finally { $Handle.Close() }
+    Assert-True ($Late46.WaitForExit(120000)) 'The engine did not end once the file was released.'
+    Assert-StateKept -Path $State46 -Message 'Going back deleted a state written where the new version goes.'
+    Assert-True ($Late46.ExitCode -ne 0) 'The engine reported success although it met a state.'
+    $Texts46 = @((Get-Content -Raw -LiteralPath $Log46))
+    $Texts46 += (Get-Refusal -Name 'payload-place' -Arguments @{ InstallRoot = $InstallRoot46; PayloadZip = $PayloadZip2; Version = '2.0.0'; ReleaseWaitSeconds = 0 }).Log
+    foreach ($Text in $Texts46) {
+        Assert-True ($Text.Contains("upgrade replaces: $State46;") -and $Text.Contains('do not uninstall')) "The refusal does not name the state: $Text"
+    }
+    Assert-StateKept -Path $State46 -Message 'The next run deleted the state.'
+    Assert-Content -Path (Join-Path $InstallRoot46 '.install-rollback\morpheus.exe') -Expected 'v1-exe' -Message 'The installed version set aside was touched.'
+    Move-Item -LiteralPath (Join-Path $InstallRoot46 'sub') -Destination (Join-Path $Root 'moved46')
+    & $Engine -InstallRoot $InstallRoot46 -PayloadZip $PayloadZip2 -Version '2.0.0'
+    Assert-Content -Path (Join-Path $InstallRoot46 'morpheus.exe') -Expected 'v2-exe' -Message 'The upgrade was not possible once the state was moved.'
     Write-Host 'MORPHEUS transactional upgrade verification: PASS' -ForegroundColor Green
     Write-Host ('fresh-install=PASS idempotent=PASS upgrade-obsolete-cleanup=PASS foreign-refusal=PASS reparse-refusal=PASS verify-before-activate=PASS checksum-mismatch=PASS crash-recovery=PASS held-briefly=PASS held-refusal-keeps-installed=PASS retry-after-failure=PASS crash-while-setting-aside=PASS ' +
         'failed-activation=PASS failed-restoration=PASS crash-after-activation=PASS unknown-journal=PASS ' +
@@ -1277,7 +1313,7 @@ try {
         "accepted-close=PASS relaunching-client=PASS short-path=$ShortPath24 foreign-holder=PASS killed-after-each-operation=PASS($KillPoints points, $RecoveryPoints points of the next runs, $KilledStates distinct states) " +
         'refusal-without-held-file=PASS first-installation-refusal=PASS foreign-programs=PASS early-error=PASS unreadable-program=PASS late-program=PASS missing-list=PASS ' +
         "state-refusal=PASS state-in-interrupted-transaction=PASS unreadable-directory=PASS link-refusal=PASS obsolete-without-state=PASS " +
-        "roots-under-program=PASS short-roots=$ShortRoots37 registered-roots=PASS held-state=PASS payload-check=PASS database-companions=PASS named-roots=PASS late-state=PASS staging=PASS entry-written-again=PASS")
+        "roots-under-program=PASS short-roots=$ShortRoots37 registered-roots=PASS held-state=PASS payload-check=PASS database-companions=PASS named-roots=PASS late-state=PASS staging=PASS entry-written-again=PASS state-at-payload-place=PASS")
 }
 finally {
     # The stand-in programs end by themselves when this file appears; no process is searched for or stopped here.

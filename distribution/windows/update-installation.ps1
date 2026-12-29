@@ -567,9 +567,11 @@ function Restore-FromRollback {
     Remove-Journal
 }
 
-# A failure here keeps the journal and the rollback: the next run takes the restoration up where it stopped.
+# A failure here keeps the journal and the rollback: the next run takes the restoration up where it stopped. A program can
+# have written a state where the payload goes: every payload name is searched before the first one is deleted.
 function Restore-InstalledVersion([string] $Phase) {
     if ($Phase -eq 'activating-payload') {
+        foreach ($Name in $script:PayloadNames) { Assert-NoPersistentState -Path (Join-Path $InstallRoot $Name) }
         $Deadline = Get-ReleaseDeadline
         $LauncherFirst = @($script:PayloadNames -eq 'morpheus.exe') + @($script:PayloadNames -ne 'morpheus.exe')
         foreach ($Name in $LauncherFirst) {
@@ -660,7 +662,6 @@ function Resume-InterruptedTransaction {
             Complete-CommittedTransaction -CommittedVersion $JournalVersion
         }
         { @('setting-aside', 'activating-payload', 'restoring') -contains $_ } {
-            foreach ($Name in $script:PayloadNames) { Assert-NoPersistentState -Path (Join-Path $InstallRoot $Name) }
             Restore-InstalledVersion -Phase $Phase
         }
         # Written by 1.2.1 before it touches anything.
