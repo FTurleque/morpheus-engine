@@ -10,7 +10,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * The links one test creates. {@link #close()} removes each link itself, every one of them even when one resists, before the temporary directories are cleaned:
@@ -33,9 +32,10 @@ final class TestLinks implements AutoCloseable {
         links.add(link);
     }
 
-    /** A Windows junction, which needs no privilege and which {@link Files#isSymbolicLink} does not report. */
+    /** A Windows junction, which needs no privilege and which {@link Files#isSymbolicLink} does not report. A test that
+     * asks for one declares {@code @EnabledOnOs(OS.WINDOWS)}. */
     void junction(Path link, Path target) throws Exception {
-        assumeTrue(OS.WINDOWS.isCurrentOs(), "junctions exist on Windows only");
+        assertTrue(OS.WINDOWS.isCurrentOs(), "junctions exist on Windows only");
         // Asked by name, the variable is found whatever its case: a build started from Git Bash carries SYSTEMROOT.
         String systemRoot = System.getenv("SystemRoot");
         assertNotNull(systemRoot, "the SystemRoot variable is missing: no junction can be created");

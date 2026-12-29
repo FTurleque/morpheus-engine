@@ -19,6 +19,8 @@ import com.morpheus.domain.provider.ProviderId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -239,6 +241,7 @@ class OpenSpecLinkedDirectoryRefusalTest {
     }
 
     @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "junctions exist on Windows only")
     void aWindowsJunctionIsRefusedAsASymbolicLinkIs() throws Exception {
         change(CHANGES + "/add-audit");
         links.junction(at(ARCHIVE), outside);
@@ -252,6 +255,7 @@ class OpenSpecLinkedDirectoryRefusalTest {
     }
 
     @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "junctions exist on Windows only")
     void aBrokenWindowsJunctionIsRefusedWhereverItStands() throws Exception {
         change(CHANGES + "/add-audit");
         Files.createDirectories(at(SPECS + "/demo"));
@@ -270,6 +274,7 @@ class OpenSpecLinkedDirectoryRefusalTest {
     }
 
     @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "junctions exist on Windows only")
     void aWindowsJunctionToAChangeOrToSpecificationsIsRefusedByItsName() throws Exception {
         change(CHANGES + "/add-audit");
         write(outside, SECRET + "/spec.md", "# Outside\n");

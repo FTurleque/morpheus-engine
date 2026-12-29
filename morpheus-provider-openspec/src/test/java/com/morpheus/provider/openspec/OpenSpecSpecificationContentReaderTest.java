@@ -16,13 +16,14 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.provider.ProviderProbeStatus;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -36,8 +37,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class OpenSpecSpecificationContentReaderTest {
 
@@ -831,16 +830,15 @@ class OpenSpecSpecificationContentReaderTest {
     }
 
     @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
     void anUnreadableDirectoryOfSpecificationsFailsItsGroupAndLeavesTheChangesRead(@TempDir Path workspace)
             throws Exception {
         writeValidSpecification(workspace, "auth");
         writeChange(workspace, VALID_PROPOSAL, null, null);
         Path unreadable = workspace.resolve("openspec/specs/auth");
-        assumeTrue(Files.getFileStore(unreadable).supportsFileAttributeView(PosixFileAttributeView.class),
-                "a directory is made unreadable by its POSIX permissions");
         Files.setPosixFilePermissions(unreadable, Set.of());
         try {
-            assumeFalse(Files.isReadable(unreadable), "this account reads a directory without any permission");
+            assertFalse(Files.isReadable(unreadable), "this account reads a directory without any permission");
 
             ProviderReadResult result = readEverything(workspace);
 
