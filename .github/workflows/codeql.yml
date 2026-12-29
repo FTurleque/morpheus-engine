@@ -43,6 +43,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-read-only: true
           check-latest: false
 
       - name: Initialize CodeQL

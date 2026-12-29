@@ -2,8 +2,10 @@ name: MORPHEUS Nightly
 
 # Bounded-cadence lanes for signals that are worth having but are not worth reproducing on every pull request.
 #
-# A scheduled run checks out the head of the default branch, `main`, the only long-lived branch; a manual dispatch
-# checks out the ref it was dispatched on. The macOS lane produced the same RT-08 observation on every pull request,
+# Every job checks out the commit of the run: for a scheduled run the head of the default branch, `main`, the only
+# long-lived branch, and for a manual dispatch the head of the ref it was dispatched on, both read when the run starts.
+# A second attempt keeps that commit, which a branch name would not: it would take the head the branch has by then
+# (NightlyRetryWorkflowContractTest). The macOS lane produced the same RT-08 observation on every pull request,
 # several hundred times a month, for a platform MORPHEUS does not support and whose finding does not change between
 # one pull request and the next: an observation that does not change does not need to be reproduced per pull
 # request. No lane gates a merge, and none is reachable from a `pull_request` event -- this workflow deliberately
@@ -50,7 +52,7 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - name: Checkout the dispatched ref, or main on a schedule
+      - name: Checkout the commit of the run
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -61,6 +63,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-read-only: true
           check-latest: false
 
       # This step exists to report a finding, not to work around it. The macOS temporary directory lives under
@@ -145,8 +148,8 @@ jobs:
     # platform runs its own validator because "Windows PASS != Linux PASS". The validator refuses a machine below the
     # reference environment instead of reporting a verdict, and that refusal fails the job, it is not a pass.
     #
-    # The checkout follows the dispatched ref, and a scheduled run is dispatched against the default branch, main:
-    # pinning a branch here would make every proof run before a merge test the wrong tree.
+    # The checkout takes the commit of the run, that of the dispatched ref or of main on a schedule: naming a branch here
+    # would make every proof run before a merge test the wrong tree.
     name: M19 performance budgets (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -156,10 +159,10 @@ jobs:
         os: [ubuntu-latest, windows-latest]
 
     steps:
-      - name: Checkout the dispatched ref, or main on a schedule
+      - name: Checkout the commit of the run
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up Java 21
@@ -168,6 +171,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-read-only: true
           check-latest: false
 
       - name: Run the M19 validator on Linux
@@ -219,10 +223,10 @@ jobs:
         os: [ubuntu-latest, windows-latest]
 
     steps:
-      - name: Checkout the dispatched ref, or main on a schedule
+      - name: Checkout the commit of the run
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up Java 21
@@ -231,6 +235,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-read-only: true
           check-latest: false
 
       # Held equal to the gate of release.yml by ReleaseGateRehearsalContractTest: the command, its arguments and its
@@ -304,10 +309,10 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - name: Checkout the dispatched ref, or main on a schedule
+      - name: Checkout the commit of the run
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
 
       - name: Download the listings of rehearsed release files
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -349,10 +354,10 @@ jobs:
           - validate-r3.sh
 
     steps:
-      - name: Checkout the dispatched ref, or main on a schedule
+      - name: Checkout the commit of the run
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up Java 21
@@ -361,6 +366,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-read-only: true
           check-latest: false
 
       - name: Run the validator with the version the POM declares
@@ -403,10 +409,10 @@ jobs:
         target: [d2, m21, m22, m23, m24, m25, m26, r3]
 
     steps:
-      - name: Checkout the dispatched ref, or main on a schedule
+      - name: Checkout the commit of the run
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up Java 21
@@ -415,6 +421,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-read-only: true
           check-latest: false
 
       - name: Run the validator through the dispatcher with the version the POM declares
@@ -450,10 +457,10 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - name: Checkout the dispatched ref, or main on a schedule
+      - name: Checkout the commit of the run
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up Java 21
@@ -462,6 +469,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-read-only: true
           check-latest: false
 
       - name: Analyse the whole reactor without failing on alerts
@@ -493,10 +501,10 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - name: Checkout the dispatched ref, or main on a schedule
+      - name: Checkout the commit of the run
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up Java 21
@@ -505,6 +513,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-read-only: true
           check-latest: false
 
       - name: Mutate the profile's declared scope

@@ -136,6 +136,11 @@ Tout plugin qu'un workflow ou un validateur appelle par coordonnées (`groupe:ar
 - `nightly.yml` — lanes planifiées et à la demande. Son job `release-rehearsal` lance le gate M28 avec la commande et le
   `shell` de `release.yml` : modifier l'un modifie l'autre (`ReleaseGateRehearsalContractTest`). Un tag de release ne se
   crée que sur un commit dont la répétition est verte (`docs/project/validation/RELEASE_QUALIFICATION.md`)
+- `nightly-retry.yml` — relance une fois les jobs en échec d'une nocturne dont tous les échecs sont des pannes d'infrastructure
+  connues. Jamais un verdict ni une cause inconnue ; une signature ajoutée à `scripts/classify-nightly-failure.py` nomme
+  l'exécution qui la prouve ; `actions: write` reste sur son seul job (`NightlyRetryWorkflowContractTest`)
+- Cache Maven : `verify` de `ci.yml` est le seul job qui écrit l'archive partagée ; tout autre job avec `cache: maven` porte
+  `cache-read-only: true` (`MavenArtifactIntegrityContractTest`)
 - `security.yml` — OWASP **quotidien** (04:17 UTC), sur `main`, `timeout-minutes: 90`
   — la cadence est journalière parce que le refresh de confiance doit tourner plus souvent que
   `DEPENDENCY_CHECK_MAX_CACHE_AGE_HOURS` (72 h) ; un cron hebdomadaire violerait ce budget et est

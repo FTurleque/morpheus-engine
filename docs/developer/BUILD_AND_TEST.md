@@ -97,6 +97,14 @@ La lane `Release rehearsal` de `nightly.yml` exécute chaque nuit, et à la dema
 
 Modifier l'invocation du gate dans `release.yml` ou dans `nightly.yml` se fait dans les deux fichiers : `ReleaseGateRehearsalContractTest` refuse un écart d'argument ou d'interpréteur ([page](specifications/release-gate-rehearsal.md)).
 
+## Reprise d'une nocturne tombée sur l'infrastructure
+
+Quand la première tentative de `nightly.yml` échoue, `nightly-retry.yml` donne une cause à chaque job en échec. Si toutes sont une panne d'infrastructure connue (runner perdu, refus 429 de Maven Central avant tout test), les jobs en échec sont relancés une fois. Un test en échec, un budget M19 manqué, un gate refusé ou une cause inconnue laissent l'exécution rouge ; une panne que la liste ne connaît pas se relance à la main. La raison est dans le résumé de l'exécution « MORPHEUS Nightly retry » ([page](specifications/nightly-infrastructure-retry.md)).
+
+GitHub signale l'échec de la première tentative avant la reprise : une alerte suivie d'un vert à la tentative 2 est une panne reprise si le résumé de « MORPHEUS Nightly retry » dit que la relance a été demandée ; sinon, une personne l'a relancée.
+
+Un job qui restaure le cache Maven porte `cache-read-only: true`, sauf `verify` de `ci.yml`, seul à écrire l'archive partagée : `MavenArtifactIntegrityContractTest` refuse un autre écrivain ([page](specifications/maven-artifact-integrity.md)).
+
 ## Couverture différentielle des pull requests
 
 Sur les PR, Linux exécute `scripts/check-diff-coverage.py` sur les lignes Java de production ajoutées ou modifiées. Le gate exige simultanément :

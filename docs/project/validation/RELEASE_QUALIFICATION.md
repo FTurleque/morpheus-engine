@@ -59,8 +59,12 @@ répétition verte sur le commit exact à taguer.
 2. Vérifier que `headSha` est le commit à taguer. Si `main` a avancé entre-temps, relancer sur la nouvelle tête ou garder
    le commit répété : l'exécution d'un autre commit ne compte pas, même antérieur d'une seule page de documentation.
 3. Lire les trois jobs `Release rehearsal` : tous verts. Un refus du gate se corrige sur `main`, puis se répète ; aucun tag
-   n'existe encore. Un échec d'infrastructure (runner perdu, dépôt Maven indisponible) se relance sans changement de code
-   et se consigne.
+   n'existe encore. Une panne d'infrastructure reconnue (runner perdu, refus 429 de Maven Central) relance d'elle-même les jobs
+   en échec, une fois, sur le même commit ; une panne non reconnue se relance à la main, sans changement de code
+   ([règle](../../developer/specifications/nightly-infrastructure-retry.md)). Une relance garde le commit de l'exécution.
+   Une tentative suivante ne vaut que si chaque échec précédent d'un job `Release rehearsal` était une panne
+   d'infrastructure : le relevé nomme la tentative, chaque job en échec et sa cause, lue dans le résumé de reprise ou
+   dans le journal quand la relance est manuelle. Après un verdict, même suivi d'un vert, il faut une nouvelle répétition.
 4. Créer le tag sur ce commit, puis noter la répétition dans le relevé de qualification
    ([format](#enregistrement-de-la-preuve)).
 
@@ -214,13 +218,14 @@ Après une exécution verte sur une vraie release :
 ```text
 tag                 vX.Y.Z
 commit              <SHA complet du commit tagué>
-répétition          run <identifiant de l'exécution de nightly.yml>
+répétition          run <identifiant de l'exécution de nightly.yml>, tentative <n>
+reprise             <job et cause de chaque échec précédent, avec le lien du résumé de reprise ; « aucune » à la tentative 1>
 commit répété       <SHA complet du commit sur lequel elle a tourné>
 ```
 
 Les deux SHA sont égaux ; un écart se voit à la lecture et laisse la release non qualifiée. À partir de la version qui suit
-1.2.4, `ReleaseGateRehearsalContractTest` refuse un relevé où l'une des trois dernières lignes manque ; il ne compare pas les
-deux SHA et n'interroge pas GitHub, la revue le fait.
+1.2.4, `ReleaseGateRehearsalContractTest` refuse un relevé où la ligne `commit`, `répétition` ou `commit répété` manque ; il ne lit pas la
+ligne `reprise`, ne compare pas les deux SHA et n'interroge pas GitHub, la revue le fait.
 
 Une sortie `RELEASE QUALIFICATION PASS` produite sur une release fabriquée pour la circonstance ne
 qualifie rien et ne doit jamais être consignée.

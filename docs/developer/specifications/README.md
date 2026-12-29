@@ -123,6 +123,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `single-integration-branch` | [une seule branche longue, `main`](single-integration-branch.md) | [spec](../../../openspec/specs/single-integration-branch/spec.md) |
 | `documentation-only-change-lane` | [voie courte d'une pull request de documentation seule](documentation-only-change-lane.md) | [spec](../../../openspec/specs/documentation-only-change-lane/spec.md) |
 | `release-gate-rehearsal` | [répétition du gate d'installeur avant le tag](release-gate-rehearsal.md) | [spec](../../../openspec/specs/release-gate-rehearsal/spec.md) |
+| `nightly-infrastructure-retry` | [reprise d'une nocturne tombée sur l'infrastructure](nightly-infrastructure-retry.md) | créée à l'archivage de `retry-a-nightly-lane-that-failed-on-infrastructure` |
 | `workflow-job-time-limit` | [limite de durée de chaque job de workflow](workflow-job-time-limit.md) | [spec](../../../openspec/specs/workflow-job-time-limit/spec.md) |
 | `skipped-test-justification` | [test sauté : justification et publication](skipped-test-justification.md) | [spec](../../../openspec/specs/skipped-test-justification/spec.md) |
 | `test-jvm-state-isolation` | [isolation de l'état de la JVM entre tests](test-jvm-state-isolation.md) | [spec](../../../openspec/specs/test-jvm-state-isolation/spec.md) |
@@ -148,7 +149,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `dependency-check-suppression-contract` | [contrat du fichier de suppressions du gate CVE](dependency-check-suppression-contract.md) | [spec](../../../openspec/specs/dependency-check-suppression-contract/spec.md) |
 | `release-attestation-isolation` | [attestation de release dans un job sans code du dépôt](release-attestation-isolation.md) | [spec](../../../openspec/specs/release-attestation-isolation/spec.md) |
 | `sonar-quality-gate-classification` | [rapport lu et hôte du jeton du classificateur Sonar](sonar-quality-gate-classification.md) | [spec](../../../openspec/specs/sonar-quality-gate-classification/spec.md) |
-| `maven-artifact-integrity` | [sommes de contrôle des artefacts Maven résolus](maven-artifact-integrity.md) | [spec](../../../openspec/specs/maven-artifact-integrity/spec.md) |
+| `maven-artifact-integrity` | [sommes de contrôle des artefacts Maven résolus, archive Maven partagée](maven-artifact-integrity.md) | [spec](../../../openspec/specs/maven-artifact-integrity/spec.md) |
 
 ### Exploitation, providers et coûts
 

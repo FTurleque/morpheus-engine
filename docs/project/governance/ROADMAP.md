@@ -156,6 +156,8 @@ architecture ratchet             >= 1141
 
 **Pourquoi** : un essai qui s'appuie sur des réponses inventées rassure à tort.
 
+**Déjà en place** : un contrôle nocturne tombé sur une panne passagère connue est relancé une fois. L'alerte du premier essai part quand même ; un essai suivant réussi la clôt ([règle](../../developer/specifications/nightly-infrastructure-retry.md)).
+
 **Reste**
 
 - [ ] Enregistrer de vraies réponses de MINOS et de NEXUS, pour les rejouer dans les tests (issue #419)
@@ -223,7 +225,6 @@ Ce qui marche déjà et pourrait marcher mieux. Rien n'est engagé ni daté.
 |---|---|---|---|
 | Essayer l'installateur publié | Preuve sur une machine propre, pas seulement en répétition | Machine ou runner dédié | [Projet](../history/ROADMAP_2026-12-27.md) |
 | Signer l'installateur Windows | Plus d'avertissement au lancement | Décision n° 2 | [Projet](../research/signature-authenticode-gratuite-2026-10-30.md) |
-| Reprise automatique du contrôle nocturne | Une panne passagère ne donne plus une fausse alerte | Aucune | [Projet](../history/ROADMAP_2026-12-27.md) |
 | Retirer ou finir l'outil de recherche de mise à jour | Aujourd'hui, il répond seulement par une erreur à l'assistant | Choix du propriétaire | [Projet](../history/ROADMAP_2026-12-27.md) |
 
 ## Idées de fonctionnalités

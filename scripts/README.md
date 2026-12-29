@@ -154,6 +154,14 @@ seule dont une étape en dépend ; écrit en Python, il n'a qu'une version pour 
 succès et écrit `lane=documentation-only` ou `lane=full` dans `GITHUB_OUTPUT` : tout doute est `full`, avec sa raison dans
 le journal ([page](../docs/developer/specifications/documentation-only-change-lane.md)).
 
+## Reprise d'une nocturne
+
+`classify-nightly-failure.py` donne une cause à chaque job en échec de `nightly.yml` et décide si l'exécution est relancée.
+`nightly-retry.yml` le lance, après avoir écrit dans un dossier ce que GitHub lui a rendu ; le script ne parle pas au réseau.
+`failed` imprime les identifiants des jobs en échec ; `decide` écrit `decision=retry` ou `decision=leave` dans
+`GITHUB_OUTPUT`, et la raison dans le résumé. Il sort en 0 quand il a pu juger, en 2 quand les fichiers ne le permettent pas
+([page](../docs/developer/specifications/nightly-infrastructure-retry.md)).
+
 ## Tests des scripts
 
 Les scripts de ce répertoire sont ce par quoi le dépôt tient ses gates ; ils sont eux-mêmes testés, sans construire

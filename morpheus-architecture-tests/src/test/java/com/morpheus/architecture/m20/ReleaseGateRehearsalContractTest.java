@@ -18,7 +18,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -221,7 +220,7 @@ class ReleaseGateRehearsalContractTest {
     }
 
     private static Invocation invocation(String file, String workflow, String job, List<String> violations) {
-        List<String> steps = gateSteps(WorkflowText.jobs(executableText(workflow)).getOrDefault(job, ""));
+        List<String> steps = gateSteps(WorkflowText.jobs(WorkflowText.executableText(workflow)).getOrDefault(job, ""));
         if (steps.size() != 1) {
             violations.add(steps.size() + " steps of the job " + job + " of " + file + " run " + GATE + " instead of one");
             return null;
@@ -254,7 +253,7 @@ class ReleaseGateRehearsalContractTest {
 
     /** What could keep the gate from running in the rehearsal, or its refusal from failing it. */
     private static List<String> laneViolations(String workflow) {
-        String text = executableText(workflow);
+        String text = WorkflowText.executableText(workflow);
         String triggers = text.substring(0, Math.max(0, text.indexOf("\njobs:")));
         String job = WorkflowText.jobs(text).getOrDefault(REHEARSAL_JOB, "");
         List<String> violations = new ArrayList<>();
@@ -307,7 +306,7 @@ class ReleaseGateRehearsalContractTest {
 
     /** What could let one run of the workflow cancel, or replace in the queue, a rehearsal requested by hand. */
     private static List<String> concurrencyViolations(String workflow) {
-        String text = executableText(workflow);
+        String text = WorkflowText.executableText(workflow);
         List<String> violations = new ArrayList<>();
         WorkflowText.jobs(text).forEach((name, job) -> {
             if (Pattern.compile("(?m)^ {4}[\"']?concurrency[\"']?\\s*:").matcher(job).find()) {
@@ -391,11 +390,6 @@ class ReleaseGateRehearsalContractTest {
         assertFalse(planted.equals(text), () -> "the violation was not planted: " + named);
         assertTrue(violations.stream().anyMatch(violation -> violation.contains(named)),
                 () -> "the workflow must be refused for '" + named + "', and gave " + violations);
-    }
-
-    private static String executableText(String workflow) {
-        return workflow.lines().filter(line -> !line.stripLeading().startsWith("#"))
-                .map(line -> line.replaceFirst("\\s+#.*$", "")).collect(Collectors.joining("\n", "", "\n"));
     }
 
     private static String read(String relative) throws IOException {

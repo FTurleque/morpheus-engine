@@ -30,7 +30,8 @@ release exécute donc ce gate avant que le tag existe, tel que le workflow de re
 
 - **R1** `[EXISTANT VÉRIFIÉ]` : l'étape du gate tourne chaque nuit et sur `workflow_dispatch`, sous Windows PowerShell. Elle
   précède le build répété, comme sur un tag : une machine où rien n'a été installé, et aucune étape antérieure dont l'échec
-  la ferait sauter. Le checkout prend tout l'historique (`fetch-depth: 0`), ce qui fournit `origin/main` à `-BaseRef`. Le
+  la ferait sauter. Le checkout prend le commit de l'exécution, y compris à une relance
+  ([page](nightly-infrastructure-retry.md)), et tout l'historique (`fetch-depth: 0`), ce qui fournit `origin/main` à `-BaseRef`. Le
   relevé `validation-output/m28/validation-summary.txt` nomme le gate, le commit, la base et la version, et dit si
   l'installeur a été construit (`installer=True`) ; il est téléversé même quand une étape suivante échoue. Un gate refusé
   n'écrit pas de relevé : son motif est dans le journal de l'étape.

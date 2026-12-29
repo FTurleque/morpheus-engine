@@ -149,7 +149,8 @@ class VerdictContract(PlayedScenarios):
 
     @staticmethod
     def given_a_complete_checkout(checkout, validate):
-        pass
+        # A lane checks out the commit of its run, on no branch; the scenarios below run on one.
+        checkout.git("checkout", "--quiet", "--detach")
 
     def test_a_complete_checkout_passes_and_the_summary_names_the_commit_it_validated(self) -> None:
         checkout, run = self.played("a_complete_checkout")

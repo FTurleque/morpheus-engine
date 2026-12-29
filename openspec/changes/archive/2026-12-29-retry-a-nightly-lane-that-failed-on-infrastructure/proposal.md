@@ -13,10 +13,11 @@ de Maven Central, tous sous Linux, parce que l'archive Maven partagée y est inc
 
 ## What Changes
 
-- Seuls les jobs qui résolvent tout le réacteur écrivent l'archive Maven partagée ; les autres la lisent.
+- Seul le job `verify` de `ci.yml`, qui résout tout le réacteur, écrit l'archive Maven partagée ; les autres la lisent.
 - Un workflow distinct examine une nocturne en échec et relance ses jobs en échec, une seule fois, si chacun porte la signature d'une
   panne d'infrastructure observée.
 - Un seul échec non reconnu, ou un seul verdict, et rien n'est relancé : l'exécution reste rouge.
+- Chaque job de la nocturne extrait le commit de l'exécution, pour qu'une tentative suivante juge le même.
 - La décision et sa raison, job par job, sont écrites dans le résumé.
 
 ## Type et parties touchées
@@ -36,7 +37,7 @@ Type : outillage (CI). Parties : Distribution et CI ; Gates et preuves.
 
 ## Périmètre et exclusions
 
-**Inclus :** `ci.yml`, `codeql.yml`, `security.yml`, `nightly.yml` (réglage du cache), un workflow de reprise, un script de
+**Inclus :** `ci.yml`, `codeql.yml`, `security.yml`, `nightly.yml` (réglage du cache ; commit extrait par la nocturne), un workflow de reprise, un script de
 classement et ses tests.
 
 **Exclus :**
@@ -62,7 +63,7 @@ La personne qui reçoit l'alerte de la nocturne ou qui attend une répétition d
 | Une relance des seuls jobs en échec aboutit, artefacts compris | existant vérifié | exécution `51612254495`, tentative 2 |
 | L'archive Linux est écrite par le job `dependency-check`, sans les plugins du réacteur | existant vérifié | exécutions `51963933350` et `51686804677`, « Cache saved with the key » ; archive Linux d'environ 50 Mo contre 65 Mo sur les autres systèmes |
 | Une reprise au plus, jamais sur un verdict | proposition à valider | rédacteur principal du lot |
-| Le jeton du workflow avec `actions: write` peut relancer les jobs | hypothèse | documentation de GitHub ; à prouver par la tâche 3.4 |
+| Le jeton du workflow avec `actions: write` peut relancer les jobs | hypothèse | documentation de GitHub ; à constater sur une exécution réelle, après la fusion |
 
 ## Impact
 

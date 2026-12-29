@@ -17,6 +17,12 @@ une exécution qui a déjà été relancée, par elle ou par une personne.
 - **WHEN** elle se termine
 - **THEN** ces deux jobs sont relancés sur le même commit, et les jobs déjà verts gardent leur résultat
 
+#### Scenario: La tête de la branche a avancé
+- **GIVEN** une branche dont la tête a avancé depuis la première tentative
+- **WHEN** les jobs en échec sont relancés
+- **THEN** ils extraient le commit de l'exécution, pas la nouvelle tête, et la suite d'architecture refuse un checkout de la lane qui
+  suivrait une branche
+
 #### Scenario: La reprise échoue aussi
 - **GIVEN** une exécution dont la deuxième tentative échoue, quelle que soit la cause
 - **WHEN** elle se termine
@@ -57,6 +63,11 @@ porte un résultat de test NE DOIT PAS être classé en panne de dépôt.
 - **WHEN** il est classé
 - **THEN** sa cause est inconnue, rien n'est relancé, et le résumé le dit
 
+#### Scenario: Runner perdu après un test en échec
+- **GIVEN** un job dont le runner a perdu la communication et dont le journal montre un test en échec
+- **WHEN** il est classé
+- **THEN** il est un verdict et rien n'est relancé
+
 ### Requirement: Une panne d'infrastructure est reconnue à une signature observée
 
 Le classement DOIT (MUST) reconnaître une panne par une liste fermée de signatures, chacune nommant une exécution réelle où elle a
@@ -96,6 +107,11 @@ DOIT PAS (MUST NOT) exécuter du code venu de l'exécution jugée.
 - **GIVEN** une exécution à relancer
 - **WHEN** GitHub refuse la demande
 - **THEN** le job de reprise échoue, donne le motif, et l'exécution jugée reste en échec
+
+#### Scenario: Description inexploitable
+- **GIVEN** une description de l'exécution ou de ses jobs incomplète ou illisible
+- **WHEN** le script la reçoit
+- **THEN** le job échoue, et le résumé dit qu'aucune décision n'est prise, avec le motif
 
 #### Scenario: Droit de trop
 - **WHEN** le workflow de reprise reçoit une permission d'écriture autre que celle de relancer, ou un secret du dépôt

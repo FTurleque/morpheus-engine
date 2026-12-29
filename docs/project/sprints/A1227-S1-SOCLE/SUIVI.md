@@ -10,6 +10,6 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 | name-the-embedded-providers-in-a-refusal | 1 | 7/7 | Intégré localement | contract-guardian |
 | settle-the-vulnerability-feed-sources | 2 | 13/13 | Intégré localement | security-reviewer |
 | keep-a-waiting-release-rehearsal-in-the-queue | 2 | 8/8 | Intégré localement | security-reviewer |
-| retry-a-nightly-lane-that-failed-on-infrastructure | 3 | 0/14 | Prêt | — |
-| replay-recorded-minos-and-nexus-responses | 4 | 0/17 | En attente | — |
+| retry-a-nightly-lane-that-failed-on-infrastructure | 3 | 17/17 | Intégré localement | security-reviewer |
+| replay-recorded-minos-and-nexus-responses | 4 | 0/17 | Prêt | — |
 | create-every-state-and-journal-file-private | 2 | 0/22 | Prêt | — |

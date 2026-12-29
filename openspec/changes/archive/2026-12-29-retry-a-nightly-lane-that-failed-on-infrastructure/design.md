@@ -20,7 +20,11 @@
   Chaque nocturne télécharge alors les mêmes fichiers depuis une dizaine de jobs simultanés.
 - [EXISTANT VÉRIFIÉ] La version épinglée d'`actions/setup-java` (v6.3.0) accepte `cache-read-only: true`.
 - [EXISTANT VÉRIFIÉ] `release.yml` ne restaure aucun cache (`MavenArtifactIntegrityContractTest`).
-- [HYPOTHÈSE] Les droits `actions: write` du jeton suffisent à relancer des jobs en échec : tâche 3.4.
+- [HYPOTHÈSE] Les droits `actions: write` du jeton suffisent à relancer des jobs en échec : à constater sur une exécution réelle,
+  après la fusion.
+- [EXISTANT VÉRIFIÉ] `ref: ${{ github.ref }}` fait extraire la tête de la branche au moment du job : la tentative 2 de l'exécution
+  `51686824740` a extrait `refs/remotes/origin/main` ; c'était le commit de l'exécution, parce que `main`
+  n'avait pas avancé.
 
 ## Exigences couvertes
 
@@ -34,8 +38,11 @@
 
 ## Composants et frontières
 
-- **Écrivains de l'archive** : job `verify` de `ci.yml` (Linux et Windows) et `macos-smoke` de `nightly.yml` (seul job macOS). Tous les
-  autres jobs avec `cache: maven` reçoivent `cache-read-only: true`.
+- **Écrivain de l'archive** : job `verify` de `ci.yml` (Linux et Windows). Tous les autres jobs avec `cache: maven` reçoivent
+  `cache-read-only: true`, `macos-smoke` compris : son build porte `continue-on-error` et peut finir vert sur un réacteur
+  incomplet.
+- **Commit jugé** : les checkouts de `nightly.yml` prennent `github.sha`, qu'une relance conserve ; un contrat textuel refuse un
+  autre `ref`.
 - **`.github/workflows/nightly-retry.yml`** (à créer) : déclenché par la fin de « MORPHEUS Nightly » (`workflow_run`, `completed`).
 - **`scripts/classify-nightly-failure.py`** (à créer) : reçoit la description des jobs, leurs annotations et leurs journaux, rend une
   cause par job et une décision. Il ne parle pas au réseau ; le workflow lui fournit les fichiers.
@@ -53,7 +60,8 @@ Le job macOS est consultatif (`continue-on-error`) : il n'est ni un motif de rep
 1. Le workflow ne démarre son job que si la conclusion est `failure` et `run_attempt` vaut 1.
 2. Il lit les jobs de la tentative 1, et pour chaque échec ses annotations et son journal. Un journal absent est une information, pas
    une erreur : c'est la forme du runner perdu.
-3. Le script classe : annotation de runner perdu sans étape en échec ; sinon présence d'un résultat de test, qui exclut la panne de dépôt ;
+3. Le script classe : annotation de runner perdu sans étape en échec, sauf si le journal montre un test en échec, qui est un
+   verdict ; sinon présence d'un résultat de test, qui exclut la panne de dépôt ;
    sinon artefact non résolu à cause d'un 429 ; sinon inconnu.
 4. Selon la décision, le workflow demande la relance des jobs en échec, puis écrit le résumé.
 
@@ -63,7 +71,8 @@ Sans objet : une exécution n'a que deux tentatives possibles ici, montrées dan
 
 ## Contrats d'interface
 
-Le script rend zéro quand il a pu juger, la décision étant sur sa sortie, et une valeur non nulle quand son entrée est inexploitable.
+Le script rend zéro quand il a pu juger, la décision étant sur sa sortie, et une valeur non nulle quand son entrée est inexploitable ;
+le résumé dit alors qu'aucune décision n'est prise, et pourquoi.
 Aucune surface publique du produit ne change.
 
 ## Persistance et intégrité
@@ -128,13 +137,10 @@ Type : flowchart (vue de composants, adaptation UML) · Portée : existant (trai
 
 ```mermaid
 flowchart LR
-    subgraph writers["Écrivains de l'archive"]
-        verify["ci.yml : verify"]
-        macos["nightly.yml : macos-smoke"]
-    end
+    verify["ci.yml : verify, seul écrivain"]
     subgraph readers["Lecteurs seuls (cible)"]
         security["security.yml, codeql.yml, ci.yml : sonar"]
-        lanes["nightly.yml : autres jobs"]
+        lanes["nightly.yml : tous les jobs qui lancent Maven"]
     end
     cache[("Archive Maven par système")]
     central["Maven Central"]
@@ -143,7 +149,6 @@ flowchart LR
         classifier["classify-nightly-failure.py"]
     end
     verify --> cache
-    macos --> cache
     cache --> security
     cache --> lanes
     lanes -->|"ce qui manque"| central
@@ -164,9 +169,11 @@ flowchart TD
     B -- "non" --> N["Rien n'est relancé"]
     B -- "oui" --> C["Prendre chaque job en échec"]
     C --> D{"Annotation de runner perdu ?"}
-    D -- "oui" --> I["Panne"]
+    D -- "oui" --> K{"Le journal, s'il existe, montre un test en échec ?"}
+    K -- "oui" --> V["Verdict"]
+    K -- "non" --> I["Panne"]
     D -- "non" --> E{"Résultat de test dans le journal ?"}
-    E -- "oui" --> V["Verdict"]
+    E -- "oui" --> V
     E -- "non" --> F{"Artefact non résolu, statut 429 ?"}
     F -- "oui" --> I
     F -- "non" --> U["Verdict ou cause inconnue"]
