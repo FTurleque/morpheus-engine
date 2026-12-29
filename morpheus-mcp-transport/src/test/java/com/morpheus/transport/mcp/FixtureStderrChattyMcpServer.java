@@ -37,8 +37,8 @@ public final class FixtureStderrChattyMcpServer {
                 .serverInfo("fixture-stderr-chatty-transport", "1.0")
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
                 .validateToolInputs(true)
+                .tools(tool(TOOL_ECHO, arguments -> String.valueOf(arguments.getOrDefault("value", ""))))
                 .build();
-        server.addTool(tool(TOOL_ECHO, arguments -> String.valueOf(arguments.getOrDefault("value", ""))));
         try {
             Thread.currentThread().join();
         } catch (InterruptedException interrupted) {

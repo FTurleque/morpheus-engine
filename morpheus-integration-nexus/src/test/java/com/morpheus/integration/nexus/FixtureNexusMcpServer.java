@@ -30,10 +30,10 @@ public final class FixtureNexusMcpServer {
                 .serverInfo("fixture-nexus", "1.0")
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
                 .validateToolInputs(true)
+                .tools(tool(NexusMcpContextGateway.TOOL_LIST_PROJECTS, FixtureNexusMcpServer::projects),
+                        tool(NexusMcpContextGateway.TOOL_BUILD_CONTEXT, argsMap -> context(argsMap, false)),
+                        tool(NexusMcpContextGateway.TOOL_EXPLAIN_CONTEXT, argsMap -> context(argsMap, true)))
                 .build();
-        server.addTool(tool(NexusMcpContextGateway.TOOL_LIST_PROJECTS, FixtureNexusMcpServer::projects));
-        server.addTool(tool(NexusMcpContextGateway.TOOL_BUILD_CONTEXT, argsMap -> context(argsMap, false)));
-        server.addTool(tool(NexusMcpContextGateway.TOOL_EXPLAIN_CONTEXT, argsMap -> context(argsMap, true)));
         try {
             Thread.currentThread().join();
         } catch (InterruptedException interrupted) {

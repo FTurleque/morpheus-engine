@@ -30,9 +30,9 @@ public final class FixtureMinosMcpServer {
                 .serverInfo("fixture-minos", "1.0")
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
                 .validateToolInputs(true)
+                .tools(tool(MinosMcpCodeGateway.TOOL_INDEX_STATUS, FixtureMinosMcpServer::indexStatus),
+                        tool(MinosMcpCodeGateway.TOOL_FIND_SYMBOLS, FixtureMinosMcpServer::findSymbols))
                 .build();
-        server.addTool(tool(MinosMcpCodeGateway.TOOL_INDEX_STATUS, FixtureMinosMcpServer::indexStatus));
-        server.addTool(tool(MinosMcpCodeGateway.TOOL_FIND_SYMBOLS, FixtureMinosMcpServer::findSymbols));
         try {
             Thread.currentThread().join();
         } catch (InterruptedException interrupted) {

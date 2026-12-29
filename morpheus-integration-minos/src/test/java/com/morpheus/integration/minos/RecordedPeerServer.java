@@ -15,7 +15,8 @@ import java.util.Map;
 
 /**
  * An MCP STDIO peer that serves the recording found in the directory it is given: the recorded tools, and the recorded
- * text of a tool called with the recorded arguments. Any other call is an error that says what differs.
+ * text of a tool called with the recorded arguments. Any other call is an error that says what differs. The tools are
+ * declared before the transport opens: a client that lists them at once would otherwise read an incomplete list.
  */
 public final class RecordedPeerServer {
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -31,13 +32,11 @@ public final class RecordedPeerServer {
                 .serverInfo("recorded-peer", "1.0")
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
                 .validateToolInputs(true)
+                .tools(listed.tools().stream().map(tool -> McpServerFeatures.SyncToolSpecification.builder()
+                        .tool(tool)
+                        .callHandler((exchange, request) -> answer(recording, tool.name(), request.arguments()))
+                        .build()).toList())
                 .build();
-        for (McpSchema.Tool tool : listed.tools()) {
-            server.addTool(McpServerFeatures.SyncToolSpecification.builder()
-                    .tool(tool)
-                    .callHandler((exchange, request) -> answer(recording, tool.name(), request.arguments()))
-                    .build());
-        }
         try {
             Thread.currentThread().join();
         } finally {
