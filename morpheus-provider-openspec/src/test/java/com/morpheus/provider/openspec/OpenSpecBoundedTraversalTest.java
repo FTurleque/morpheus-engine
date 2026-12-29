@@ -6,9 +6,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -59,6 +62,46 @@ class OpenSpecBoundedTraversalTest {
             }
         });
         assertTrue(failure.getMessage().contains("visited-entry budget"));
+    }
+
+    @Test
+    void aDirectoryReplacedByALinkWhileItIsListedIsRefusedWhateverItsListingEndsIn() throws Exception {
+        Path outside = Files.createDirectories(temp.resolve("outside"));
+        for (Exception end : new Exception[] {null, new NoSuchFileException("target"), new IllegalStateException("bound")}) {
+            Path directory = Files.createDirectories(temp.resolve("specs/auth"));
+            try (TestLinks links = new TestLinks()) {
+                OpenSpecBoundedTraversal.LinkMetException refusal = assertThrows(
+                        OpenSpecBoundedTraversal.LinkMetException.class,
+                        () -> OpenSpecBoundedTraversal.thenRechecked(directory, listed -> {
+                            replaceByALink(links, listed, outside);
+                            if (end instanceof IOException failure) throw failure;
+                            if (end instanceof RuntimeException failure) throw failure;
+                        }));
+                assertEquals(directory, refusal.link());
+            }
+        }
+    }
+
+    private static void replaceByALink(TestLinks links, Path directory, Path target) throws IOException {
+        Files.delete(directory);
+        try {
+            links.link(directory, target);
+        } catch (IOException | RuntimeException failure) {
+            throw failure;
+        } catch (Exception interrupted) {
+            throw new IOException(interrupted);
+        }
+    }
+
+    @Test
+    void theFailureOfAListingWithoutALinkIsLeftAsItIs() throws Exception {
+        Path directory = Files.createDirectories(temp.resolve("specs/auth"));
+        IOException failure = new IOException("unreadable");
+
+        assertSame(failure, assertThrows(IOException.class,
+                () -> OpenSpecBoundedTraversal.thenRechecked(directory, listed -> {
+                    throw failure;
+                })));
     }
 
     @Test

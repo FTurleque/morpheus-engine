@@ -17,6 +17,8 @@ exception qui porte un chemin absolu, et un lien rompu à `openspec/changes` se 
 - Le refus est un diagnostic `INVALID_SOURCE` qui nomme le lien, relatif à l'espace de travail ; ni la cible ni son contenu n'y entrent.
 - Un dossier de changement qui est lui-même un lien est refusé sous son nom, sans regarder ce que contient sa cible.
 - Un lien rompu, ou qui mène à autre chose qu'un répertoire, reçoit le même refus.
+- Un document lu (`openspec/config.yaml`, la définition d'un schéma, `proposal.md`, `design.md`, `tasks.md`) atteint par un lien,
+  `openspec` compris, est refusé de même avant tout test de son type.
 - Aucun espace sans lien ne change de résultat.
 
 ## Type et parties touchées
@@ -31,16 +33,16 @@ Parties : Providers et plugins ; Ingestion et publication, seulement comme conso
 Aucune.
 
 ### Modified Capabilities
-- `openspec-provider-reading` : une exigence ajoutée, « Un répertoire OpenSpec atteint par un lien est refusé par son nom sans être
-  énuméré ».
+- `openspec-provider-reading` : deux exigences ajoutées, « Un répertoire OpenSpec atteint par un lien est refusé par son nom sans être
+  énuméré » et « Un document OpenSpec atteint par un lien est refusé par son nom, quelle que soit sa cible ».
 
 ## Périmètre et exclusions
 
 **Inclus :** `openspec/specs`, `openspec/changes`, `openspec/changes/archive`, chaque dossier de changement et son sous-dossier `specs`,
-liens symboliques et jonctions Windows.
+liens symboliques et jonctions Windows ; `openspec` lui-même et chaque document que le provider lit.
 
 **Exclus :** le scan d'inventaire (`LocalSourceInventoryScanner`), qui ignore les liens par décision (`workspace-boundary-scan-cost`) ;
-les autres providers ; un lien à `openspec/config.yaml` ou à `openspec`, déjà refusé à la lecture de la configuration.
+les autres providers.
 
 ## Acteurs et surfaces concernés
 
@@ -56,6 +58,7 @@ L'auteur d'un contenu poussé dans un dépôt synchronisé, non fiable. L'opéra
 | Le contenu n'est pas lu à travers un lien | existant vérifié | `SafeWorkspaceFileResolver#requireRegularFile` |
 | Un lien à `openspec/specs` fait échapper une exception au texte absolu | existant vérifié par lecture | `OpenSpecBoundedTraversal#walk`, non attribuée, relancée par `OpenSpecSpecificationContentReader#requireAttributedToASource` |
 | Un lien rompu à `openspec/changes` se lit comme une absence | existant vérifié par lecture | `OpenSpecSpecificationProvider#detectCapabilities` |
+| Le type d'un document était testé à travers le lien : la réponse dépendait de la cible, et un `design.md` ou un `tasks.md` lié à une cible absente était publié sans rien dire | constat de la relecture du 2026-12-29 | `OpenSpecChangeMetadataReader`, `OpenSpecSpecificationProvider#probe` : `Files.isRegularFile` et `Files.exists` sans `NOFOLLOW_LINKS` |
 | Refuser plutôt qu'ignorer un dossier de changement lié | proposition | un changement ignoré en silence manquerait au snapshot publié |
 
 ## Impact

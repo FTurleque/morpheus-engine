@@ -219,12 +219,14 @@ Type : activité · Existant vérifié (`OpenSpecArchiveReader#read`) · Exigenc
 
 ```mermaid
 flowchart TD
-    start(["Répertoire archivé suivant, du plus récent au plus ancien"]) --> doc{"Le changement dépasse une borne à lui seul ?"}
+    start(["Répertoire archivé suivant, du plus récent au plus ancien"]) --> link{"Le répertoire est un lien ?"}
+    link -->|"oui"| refuse
+    link -->|"non"| doc{"Le changement dépasse une borne à lui seul ?"}
     doc -->|"oui"| skip["Laissé de côté et compté"] --> start
     doc -->|"non"| total{"Une borne cumulative de l'archive est dépassée ?"}
     total -->|"oui"| stop(["Lui et les plus anciens laissés de côté et comptés"])
     total -->|"non"| form{"Document mal formé ?"}
-    form -->|"oui"| refuse(["INVALID_SOURCE : publication refusée"])
+    form -->|"oui"| refuse["INVALID_SOURCE : publication refusée"] --> start
     form -->|"non"| keep["Ajouté au contenu en entier"] --> start
 ```
 

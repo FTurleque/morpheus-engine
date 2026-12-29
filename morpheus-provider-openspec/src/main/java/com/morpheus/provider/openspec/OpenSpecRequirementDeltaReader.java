@@ -72,7 +72,9 @@ public final class OpenSpecRequirementDeltaReader {
         if (!probe.capabilities().contains(ProviderCapability.READ_CHANGES)) {
             throw new IllegalArgumentException("OpenSpec workspace has no readable changes: " + root);
         }
-        return read(root, identityResolver, budget, probe, OpenSpecWorkspaceListing.activeChangeRoots(root, budget));
+        return read(
+                root, identityResolver, budget, probe,
+                OpenSpecWorkspaceListing.activeChangeRoots(root, budget).rootsOrFirstRefusal());
     }
 
     /** Reads the deltas of the given change roots; the caller has already run and charged the probe and enumeration. */
@@ -102,7 +104,7 @@ public final class OpenSpecRequirementDeltaReader {
                     "change:" + changeRoot.identityKey()));
             Path specsRoot = changeRoot.directory().resolve("specs");
             for (Path specificationFile : OpenSpecWorkspaceListing.specificationFiles(
-                    specsRoot, budget, "openspec/requirement-deltas")) {
+                    root, specsRoot, budget, "openspec/requirement-deltas")) {
                 FileOutcome outcome = OpenSpecSourceAttribution.attribute(root, specificationFile, () -> normalizeDeltaFile(
                         root,
                         changeKey,

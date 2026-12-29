@@ -55,3 +55,35 @@ diagnostic `INVALID_SOURCE` dont la source est le lien, relatif à l'espace de t
 - **GIVEN** un espace sans lien, avec ou sans `openspec/changes/archive`
 - **WHEN** le provider le lit
 - **THEN** le contenu, les statuts et les diagnostics sont ceux d'avant ce changement
+
+### Requirement: Un document OpenSpec atteint par un lien est refusé par son nom, quelle que soit sa cible
+
+Avant de tester le type d'un document qu'il lit, le provider DOIT (MUST) refuser un chemin dont un segment est un lien, `openspec`
+compris, que la cible soit un fichier, un répertoire ou absente, dans l'espace ou hors de lui. Le refus DOIT être un diagnostic
+`INVALID_SOURCE` dont la source est le lien et dont le texte ne dépend pas de la cible. Un document lié NE DOIT PAS (MUST NOT) être
+traité comme absent.
+
+#### Scenario: La cible est un fichier
+- **GIVEN** un changement dont `proposal.md`, `design.md` ou `tasks.md` est un lien vers un fichier, dans l'espace ou hors de lui
+- **WHEN** le provider lit l'espace
+- **THEN** le changement est rejeté, le diagnostic a pour source ce lien, et rien n'est publié
+
+#### Scenario: La cible est absente
+- **GIVEN** le même lien vers un chemin absent
+- **WHEN** le provider lit l'espace
+- **THEN** le diagnostic est celui d'une cible fichier, mot pour mot, et rien n'est publié
+
+#### Scenario: La cible est un répertoire
+- **GIVEN** le même lien vers un répertoire
+- **WHEN** le provider lit l'espace
+- **THEN** le diagnostic est celui d'une cible fichier, mot pour mot, et rien n'est publié
+
+#### Scenario: La configuration est un lien
+- **GIVEN** un espace dont `openspec/config.yaml` est un lien, quelle que soit sa cible
+- **WHEN** le provider sonde l'espace
+- **THEN** la sonde est INVALID et son seul diagnostic a pour source `openspec/config.yaml`
+
+#### Scenario: Le répertoire openspec est un lien
+- **GIVEN** un espace dont `openspec` est un lien, que sa cible contienne ou non un `config.yaml`, ou soit absente
+- **WHEN** le provider sonde l'espace
+- **THEN** la sonde est INVALID, et non UNSUPPORTED, et son seul diagnostic a pour source `openspec`

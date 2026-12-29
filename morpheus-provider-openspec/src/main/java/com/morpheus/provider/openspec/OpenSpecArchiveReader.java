@@ -24,7 +24,8 @@ import java.util.Optional;
  * <p>A cumulative bound stops the read: the change it stopped at and every older one are left out, for a smaller older
  * change read after it would leave a hole that depends on sizes. A change that exceeds a bound by itself, for one
  * document, its blocks or its entities, is left out alone: no order of reading would admit it. Both are counted and
- * said by a {@code PARTIAL_INGESTION} warning. A change whose files are malformed is rejected, as an active one is.</p>
+ * said by a {@code PARTIAL_INGESTION} warning. A change whose files are malformed is rejected, as an active one is, and so
+ * is one whose directory is a link; a link the read does not come to is counted with the changes left out.</p>
  */
 final class OpenSpecArchiveReader {
     static final String SESSION = "archive";
@@ -65,12 +66,18 @@ final class OpenSpecArchiveReader {
         OpenSpecWorkspaceListing.ArchiveWindow window =
                 OpenSpecWorkspaceListing.archivedChangeRoots(workspaceRoot, budget.remainingFiles(), maxDirectories);
         List<NormalizedProjectContent> changes = new ArrayList<>();
-        List<RuntimeException> rejected = new ArrayList<>();
+        List<RuntimeException> rejected = new ArrayList<>(window.refusal().stream().toList());
         List<Diagnostic> warnings = new ArrayList<>();
         ProviderIngestionLimitException reached = directoriesBeyondTheFileBound(window, budget);
         int decided = 0;
         int leftOutAlone = 0;
         for (OpenSpecChangeRoot root : window.mostRecentFirst()) {
+            Optional<RuntimeException> linked = OpenSpecDirectoryBoundary.refusal(workspaceRoot, root.directory());
+            if (linked.isPresent()) {
+                rejected.add(linked.orElseThrow());
+                decided++;
+                continue;
+            }
             try {
                 OpenSpecChangeMetadataReader.ContainedRead read = changeReader.readContained(
                         workspaceRoot, projectId, identityResolver, budget, probe, List.of(root));

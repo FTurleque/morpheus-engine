@@ -19,6 +19,7 @@
 | Capacité | Exigence (titre exact) | Rubriques de conception qui y répondent |
 |---|---|---|
 | `openspec-provider-reading` | Un répertoire OpenSpec atteint par un lien est refusé par son nom sans être énuméré | §Traitements, D1, D2, D3 |
+| `openspec-provider-reading` | Un document OpenSpec atteint par un lien est refusé par son nom, quelle que soit sa cible | §Traitements, points 7 et 8, D4 |
 
 ## Composants et frontières
 
@@ -44,6 +45,11 @@ Sans objet : aucun type du domaine. Invariant du lecteur : un nom vu derrière u
 5. Un refus compte comme un changement rejeté : les statuts `FAILED`, `PARTIAL` et la raison des archives suivent les règles
    existantes.
 6. Le refus de `OpenSpecBoundedTraversal` sur `openspec/specs` et sur le `specs` d'un changement est attribué de même au lien rencontré.
+   Le parcours contrôle chaque entrée avant de l'ouvrir : `Files.walk` ouvre une jonction avant de la rendre.
+7. La sonde cherche un lien sur le chemin de `openspec/config.yaml`, puis de la définition d'un schéma, avant tout test de présence ou
+   de type. Elle rend `INVALID` et `INVALID_SOURCE` sous le nom du premier lien.
+8. `proposal.md`, `design.md` et `tasks.md` d'un changement, actif ou archivé, passent le même test : le changement est rejeté. Un
+   `spec.md` lié est refusé par le parcours du point 6.
 
 ## États et transitions
 
@@ -60,8 +66,12 @@ Sans objet : la lecture précède toute écriture.
 ## Transactions, concurrence et idempotence
 
 Un lien placé entre le contrôle et la liste reste possible, faute d'ouverture relative à un répertoire en Java. Le contrôle est donc
-refait après la liste, avant de rendre un nom : un répertoire devenu un lien est refusé et sa liste jetée. La fenêtre qui reste est celle
-qu'ADR-0157 décrit ; le contenu garde son propre contrôle.
+refait après la liste, avant de rendre un nom : un répertoire devenu un lien est refusé et sa liste jetée. Il l'est pour le répertoire
+énuméré, ses parents, et chaque sous-répertoire de `specs`. La fenêtre qui reste est celle qu'ADR-0157 décrit : un lien posé puis
+retiré entre deux contrôles.
+
+Un document n'a pas de second contrôle (`holdsDocument`, sonde) : un lien posé entre la recherche du lien et le test de type laisse
+la cible décider de la présence du document. La lecture du contenu garde son propre contrôle et refuse le lien.
 
 ## Sécurité et isolation
 
@@ -190,6 +200,16 @@ Un lien n'est jamais dans la branche « ignoré » : il donne un refus, pour que
 - **Compromis** : aucun.
 - **ADR** : non concerné.
 
+### D4 : refuser un document lié avant de tester son type
+- **Nature** : [PROPOSITION], constat de la relecture
+- **Exigences servies** : « Un document OpenSpec atteint par un lien est refusé par son nom, quelle que soit sa cible »
+- **Choix** : `OpenSpecDirectoryBoundary` cherche le premier lien du chemin sans le suivre, puis le type est testé.
+- **Alternatives écartées** : tester le type en `NOFOLLOW_LINKS` seul (un document lié se lirait comme absent, donc un `design.md`
+  manquerait sans rien dire) ; laisser le refus à la lecture (elle n'a lieu que si la cible est un fichier).
+- **Compromis** : un espace dont `openspec` est un lien rompu, ou sans `config.yaml` derrière lui, est `INVALID` et non plus
+  `UNSUPPORTED`.
+- **ADR** : ADR-0157, appliqué.
+
 ## Écarts constatés
 
 | Constat | Source A | Source B | Traitement proposé |
@@ -202,9 +222,10 @@ Un lien n'est jamais dans la branche « ignoré » : il donne un refus, pour que
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Un répertoire OpenSpec atteint par un lien est refusé par son nom sans être énuméré | les cinq scénarios de lien | `OpenSpecLinkedDirectoryRefusalTest`, par `OpenSpecSpecificationContentReader#read` et par `ProjectContentIngestion` | à écrire |
-| idem | Une jonction Windows | même classe, jonction créée par `mklink /J`, Windows seulement | à écrire |
-| idem | Un espace sans lien | suites existantes du module, dont `OpenSpecSpecificationContentReaderTest` et `OpenSpecBoundedTraversalTest`, sans édition | existant |
+| Un répertoire OpenSpec atteint par un lien est refusé par son nom sans être énuméré | les cinq scénarios de lien | `OpenSpecLinkedDirectoryRefusalTest`, par `OpenSpecSpecificationContentReader#read` et par `ProjectContentIngestion` | écrit |
+| idem | Une jonction Windows | même classe, jonction créée par `mklink /J`, Windows seulement | écrit |
+| idem | Un espace sans lien | suites existantes du module, dont `OpenSpecSpecificationContentReaderTest` et `OpenSpecBoundedTraversalTest`, sans assertion modifiée | existant |
+| Un document OpenSpec atteint par un lien est refusé par son nom, quelle que soit sa cible | les cinq scénarios | `OpenSpecLinkedDirectoryRefusalTest` | écrit |
 
 ## Documentation durable et diagrammes à mettre à jour
 

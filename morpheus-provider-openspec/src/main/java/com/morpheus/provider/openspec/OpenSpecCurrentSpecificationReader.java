@@ -94,7 +94,8 @@ public final class OpenSpecCurrentSpecificationReader {
         Objects.requireNonNull(probe, "probe");
 
         Path specsRoot = root.resolve("openspec/specs");
-        List<Path> specificationFiles = OpenSpecWorkspaceListing.specificationFiles(specsRoot, budget, "openspec/current");
+        List<Path> specificationFiles = OpenSpecWorkspaceListing.specificationFiles(
+                root, specsRoot, budget, "openspec/current");
         List<Specification> specifications = new ArrayList<>();
         List<Requirement> requirements = new ArrayList<>();
         List<Scenario> scenarios = new ArrayList<>();

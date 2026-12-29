@@ -38,7 +38,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** The archive is read under a budget session of its own, the most recently archived changes first. */
 class OpenSpecArchiveBudgetTest {
@@ -253,15 +252,16 @@ class OpenSpecArchiveBudgetTest {
         specification(0);
         archivedChanges("2026-01-01-a");
         Files.writeString(outside.resolve("proposal.md"), PROPOSAL.replace("Demo", "Outside"));
-        assumeTrue(linked(workspace.resolve("openspec/changes/archive/2026-01-02-link"), outside),
-                "links cannot be created in this environment");
+        try (TestLinks links = new TestLinks()) {
+            links.link(workspace.resolve("openspec/changes/archive/2026-01-02-link"), outside);
 
-        ProviderReadResult result = read(linesUpTo(1_000));
+            ProviderReadResult result = read(linesUpTo(1_000));
 
-        assertEquals(List.of("2026-01-01-a"), keys(result.content().orElseThrow()));
-        assertTrue(result.report(ReadCategory.ARCHIVES).orElseThrow().diagnosticCodes()
-                .contains(DiagnosticCode.INVALID_SOURCE), result.toString());
-        assertEquals(0, result.content().orElseThrow().archivedChangesLeftOut());
+            assertEquals(List.of("2026-01-01-a"), keys(result.content().orElseThrow()));
+            assertTrue(result.report(ReadCategory.ARCHIVES).orElseThrow().diagnosticCodes()
+                    .contains(DiagnosticCode.INVALID_SOURCE), result.toString());
+            assertEquals(0, result.content().orElseThrow().archivedChangesLeftOut());
+        }
     }
 
     @Test
@@ -418,24 +418,6 @@ class OpenSpecArchiveBudgetTest {
         return new ProviderIngestionBudget(defaults.maxDocumentBytes(), defaults.maxFiles(),
                 defaults.maxAggregateBytes(), defaults.maxLines(), maxBlocks, maxEntities, defaults.maxEvidenceBytes())
                 .open(SafeWorkspaceFileResolver.rootedAt(workspace));
-    }
-
-    /** Links {@code link} to a directory: by a junction on a Windows account without the symbolic-link privilege. */
-    private static boolean linked(Path link, Path target) throws Exception {
-        try {
-            Files.createSymbolicLink(link, target);
-            return true;
-        } catch (UnsupportedOperationException | IOException | SecurityException unsupported) {
-            Path shell = Path.of(System.getenv().getOrDefault("SystemRoot", ""), "System32", "cmd.exe");
-            if (!Files.isRegularFile(shell)) {
-                return false;
-            }
-            Process junction = new ProcessBuilder(
-                    shell.toString(), "/d", "/c", "mklink", "/J", link.toString(), target.toString())
-                    .redirectErrorStream(true).start();
-            junction.getInputStream().readAllBytes();
-            return junction.waitFor() == 0;
-        }
     }
 
     /** What the read says beside the categories no OpenSpec workspace provides, which every full request names. */

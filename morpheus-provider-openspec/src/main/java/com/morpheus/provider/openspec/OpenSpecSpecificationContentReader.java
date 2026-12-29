@@ -193,22 +193,24 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
             } catch (ProviderIngestionLimitException exception) {
                 throw exception;
             } catch (RuntimeException exception) {
-                requireAttributedToASource(exception);
+                OpenSpecSourceAttribution.requireAttributed(exception);
                 state.currentFailed = true;
                 addDistinct(diagnostics, List.of(invalidSource("current", exception)));
             }
         }
 
-        List<OpenSpecChangeRoot> activeRoots = (needChangeMetadata || needDeltas)
+        OpenSpecChangeListing active = (needChangeMetadata || needDeltas)
                 && probe.capabilities().contains(ProviderCapability.READ_CHANGES)
                 ? OpenSpecWorkspaceListing.activeChangeRoots(request.workspaceRoot(), budget)
-                : List.of();
-        int rejectedActive = readActiveChanges(activeRoots, request, identityResolver, probe, diagnostics, budget, state);
+                : new OpenSpecChangeListing(List.of(), List.of());
+        addRejected(active.refusals(), diagnostics);
+        state.refusedActiveChanges = active.refusals().size();
+        int rejectedActive = readActiveChanges(active.roots(), request, identityResolver, probe, diagnostics, budget, state);
         if ((needChangeMetadata || requested.contains(ReadCategory.ARCHIVES))
                 && probe.capabilities().contains(ProviderCapability.READ_ARCHIVES)) {
             readArchive(request, identityResolver, probe, diagnostics, archiveBudget, state);
         }
-        state.rejectedChanges = rejectedActive + state.rejectedArchives;
+        state.rejectedChanges = state.refusedActiveChanges + rejectedActive + state.rejectedArchives;
         state.changeFailed = state.rejectedChanges > 0 && state.changes.isEmpty();
 
         if (needDeltas
@@ -216,7 +218,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
                 && probe.capabilities().contains(ProviderCapability.READ_CHANGES)) {
             try {
                 OpenSpecRequirementDeltaReader.ReadResult deltas = deltaReader.read(
-                        request.workspaceRoot(), identityResolver, budget, probe, activeRoots);
+                        request.workspaceRoot(), identityResolver, budget, probe, active.roots());
                 // A delta of a rejected change would reference a change that is not published.
                 Set<ChangeId> readChanges = new HashSet<>();
                 state.changes.forEach(change -> readChanges.add(change.id()));
@@ -239,7 +241,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
             } catch (ProviderIngestionLimitException exception) {
                 throw exception;
             } catch (RuntimeException exception) {
-                requireAttributedToASource(exception);
+                OpenSpecSourceAttribution.requireAttributed(exception);
                 state.deltaFailed = true;
                 addDistinct(diagnostics, List.of(invalidSource("requirement-deltas", exception)));
             }
@@ -297,16 +299,6 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
     private void addRejected(List<RuntimeException> rejectedChanges, List<Diagnostic> diagnostics) {
         for (RuntimeException rejected : rejectedChanges) {
             addDistinct(diagnostics, List.of(invalidSource("changes", rejected)));
-        }
-    }
-
-    /**
-     * A failure of a file fails its group; any other failure is a defect or a failure of a collaborator such as the
-     * identity store, which no category status describes, and leaves the read.
-     */
-    private static void requireAttributedToASource(RuntimeException exception) {
-        if (!(exception instanceof OpenSpecSourceAttribution.AttributedFailure)) {
-            throw exception;
         }
     }
 
@@ -438,12 +430,18 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
             return ReadCategoryReport.of(category, ReadCategoryStatus.ABSENT, 0);
         }
         int count = state.requirementDeltas.size();
-        if (state.skippedRequirementDeltas > 0 || state.unclosedCodeFences > 0 || state.droppedRequirementDeltas > 0) {
+        if (state.skippedRequirementDeltas > 0 || state.unclosedCodeFences > 0 || state.droppedRequirementDeltas > 0
+                || state.refusedActiveChanges > 0) {
             List<DiagnosticCode> codes = new ArrayList<>(List.of(DiagnosticCode.PARTIAL_INGESTION));
             List<String> details = new ArrayList<>();
-            if (state.droppedRequirementDeltas > 0) {
+            if (state.droppedRequirementDeltas > 0 || state.refusedActiveChanges > 0) {
                 codes.add(DiagnosticCode.INVALID_SOURCE);
+            }
+            if (state.droppedRequirementDeltas > 0) {
                 details.add("at least one delta belongs to a rejected change");
+            }
+            if (state.refusedActiveChanges > 0) {
+                details.add("at least one change directory is a link and was not read");
             }
             if (state.skippedRequirementDeltas > 0) {
                 details.add("at least one requirement was not normalized");
@@ -582,6 +580,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         private int currentUnclosedCodeFences;
         private boolean changeFailed;
         private boolean deltaFailed;
+        private int refusedActiveChanges;
         private int rejectedChanges;
         private int rejectedArchives;
         private int archivesLeftOut;

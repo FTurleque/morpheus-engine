@@ -118,7 +118,9 @@ final class OpenSpecEvidenceMeasurement {
         } catch (RuntimeException failure) {
             failures.add("current: " + failure.getMessage());
         }
-        List<OpenSpecChangeRoot> changeRoots = OpenSpecWorkspaceListing.activeChangeRoots(root, session);
+        OpenSpecChangeListing listing = OpenSpecWorkspaceListing.activeChangeRoots(root, session);
+        listing.refusals().forEach(refusal -> failures.add("changes: " + refusal.getMessage()));
+        List<OpenSpecChangeRoot> changeRoots = listing.roots();
         try {
             evidence.addAll(new OpenSpecChangeMetadataReader().readContained(
                     root, projectId, OpenSpecEvidenceMeasurement::identity, session, probe, changeRoots)

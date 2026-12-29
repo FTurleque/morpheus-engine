@@ -7,5 +7,5 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 |---|---:|---:|---|---|
 | keep-persistent-data-out-of-the-program-directory | 3 | 21/21 | Intégré localement | security-reviewer |
 | remember-the-chosen-roots-across-installer-updates | 5 | 26/26 | Intégré localement | security-reviewer |
-| repair-command-line-mcp-clients-through-the-installer | 6 | 0/20 | En attente | — |
+| repair-command-line-mcp-clients-through-the-installer | 6 | 0/20 | Prêt | — |
 | try-the-published-installer-on-a-clean-machine | 7 | 0/21 | En attente | — |

@@ -16,6 +16,7 @@ Lecteurs concernés, tous dans `com.morpheus.provider.openspec` :
 | `OpenSpecChangeMetadataReader` | groupe `changes` : `proposal.md`, contraintes, décisions de conception, tâches, des changements actifs et archivés |
 | `OpenSpecRequirementDeltaReader` | groupe `requirement-deltas` : `openspec/changes/<change>/specs/**/spec.md` |
 | `OpenSpecWorkspaceListing` | énumération des racines de changement, actives et archivées, et des `spec.md`, vérifiée contre le budget |
+| `OpenSpecDirectoryBoundary` | refus d'un répertoire atteint par un lien, avant et après son énumération, et d'un document lié |
 | `OpenSpecChangeRoot` | une racine de changement, son rangement et la date d'archivage que porte son nom |
 | `OpenSpecCodeFences` | masque des blocs de code, partagé par les lecteurs courant et de deltas |
 | `OpenSpecSourceAttribution` | rattachement d'un échec au fichier qui l'a causé |
@@ -35,6 +36,12 @@ Les capacités annoncées dépendent des répertoires présents :
 | `openspec/changes/archive/` | `READ_HISTORY`, `READ_ARCHIVES` |
 
 OpenSpec ne revendique jamais `READ_ACCEPTANCE_CRITERIA`.
+
+Ni `openspec`, ni un de ces répertoires, ni un dossier de changement ou son `specs`, ni un document lu ne peut être un lien
+symbolique ou une jonction Windows.
+Un lien, même rompu, compte comme présent : la lecture le refuse sous son nom (`INVALID_SOURCE`), sans énumérer sa cible, et
+rien n'est publié. Pour lire l'espace de travail, remplacer le lien par ce qu'il désigne
+([règles et statuts](specifications/openspec-provider-reading.md#répertoire-atteint-par-un-lien-r11)).
 
 ## Groupes, catégories et statuts
 
@@ -69,7 +76,7 @@ La fixture `experiments/m0/fixtures/openspec-partial` illustre une lecture parti
 ## Changements actifs et archivés
 
 `OpenSpecWorkspaceListing` rend deux listes de racines (`OpenSpecChangeRoot`) : `activeChangeRoots`, les répertoires de
-`openspec/changes/` hors `archive`, vérifiés contre le budget du contenu courant, et `archivedChangeRoots`, les plus récents de
+`openspec/changes/` hors `archive`, vérifiés contre le budget du contenu courant, avec le refus de chaque lien, et `archivedChangeRoots`, les plus récents de
 `openspec/changes/archive/`, au plus autant que la borne de fichiers du budget de l'archive. Le nom `archive` est réservé : ce n'est jamais un changement.
 
 ```mermaid

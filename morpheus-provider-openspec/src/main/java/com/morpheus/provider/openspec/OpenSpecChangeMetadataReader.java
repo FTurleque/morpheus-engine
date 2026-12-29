@@ -23,7 +23,6 @@ import com.morpheus.domain.task.ImplementationTask;
 import com.morpheus.domain.task.TaskId;
 
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -114,7 +113,7 @@ public final class OpenSpecChangeMetadataReader {
         }
         return normalize(
                 root, projectId, identityResolver, budget, probe,
-                OpenSpecWorkspaceListing.activeChangeRoots(root, budget), rejectChange);
+                OpenSpecWorkspaceListing.activeChangeRoots(root, budget).rootsOrFirstRefusal(), rejectChange);
     }
 
     /** Normalizes the given change roots of a workspace whose probe and enumeration the caller has already charged. */
@@ -200,7 +199,7 @@ public final class OpenSpecChangeMetadataReader {
         String changeKey = change.key();
         String identityKey = change.identityKey();
         Path proposalFile = changeRoot.resolve("proposal.md");
-        if (!Files.isRegularFile(proposalFile)) {
+        if (!OpenSpecDirectoryBoundary.holdsDocument(workspaceRoot, proposalFile)) {
             throw new IllegalArgumentException("OpenSpec change has no proposal.md: " + changeKey);
         }
 
@@ -275,7 +274,7 @@ public final class OpenSpecChangeMetadataReader {
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
         Path designFile = changeRoot.resolve("design.md");
-        if (!Files.isRegularFile(designFile)) {
+        if (!OpenSpecDirectoryBoundary.holdsDocument(workspaceRoot, designFile)) {
             return;
         }
         List<String> lines = OpenSpecSourceText.readAllLines(workspaceRoot, designFile, budget);
@@ -317,7 +316,7 @@ public final class OpenSpecChangeMetadataReader {
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
         Path tasksFile = change.directory().resolve("tasks.md");
-        if (!Files.isRegularFile(tasksFile)) {
+        if (!OpenSpecDirectoryBoundary.holdsDocument(workspaceRoot, tasksFile)) {
             return;
         }
         List<String> lines = OpenSpecSourceText.readAllLines(workspaceRoot, tasksFile, budget);
