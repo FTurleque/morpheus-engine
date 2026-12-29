@@ -79,6 +79,9 @@ Base SQLite par défaut :
 
 Mettre à jour ou désinstaller MORPHEUS ne supprime pas le knowledge store par défaut.
 
+Le répertoire du programme ne peut contenir ni les données ni la configuration : chaque mise à jour le remplace. À partir de
+1.2.6, le setup refuse un tel choix, dans l'assistant comme en mode silencieux, et nomme les deux répertoires.
+
 ## Mise à jour Windows
 
 **Avant de mettre à jour depuis 1.2.5, lire [UPGRADE_1_2_6.md](UPGRADE_1_2_6.md)** : une sauvegarde prise avec 1.2.5, avant l'installation, reste obligatoire.
@@ -107,6 +110,34 @@ aucun programme n'est en cause (droits d'accès, disque plein), le setup affiche
 Le setup 1.2.4 ne nomme pas ces programmes : fermer complètement les clients IA et les terminaux qui utilisent MORPHEUS
 avant de le lancer.
 
+### Des données MORPHEUS sont dans le répertoire du programme
+
+À partir de 1.2.6, le setup cherche dans le répertoire du programme une base MORPHEUS ou ses fichiers voisins (`-journal`,
+`-wal`, `-shm`), un fichier d'identités du serveur distant, un journal d'accès, un registre de clients, un répertoire
+`provider-plugins`, ou ce que nomment un client configuré ou les variables `MORPHEUS_DATA_DIR`, `MORPHEUS_CONFIG_DIR` et
+`MORPHEUS_DB`. S'il en trouve un, il refuse la mise à jour et nomme l'emplacement ; la version installée et les données
+restent en place. Si une installation précédente avait été interrompue, il rétablit d'abord la version d'avant. Il refuse
+aussi quand il ne peut pas lire un dossier, ou quand il y trouve un lien.
+
+**Ne pas désinstaller à ce moment** : le désinstalleur de 1.2.5 et des versions antérieures efface tout le répertoire du
+programme, ces données comprises. Pour les garder :
+
+1. fermer les clients IA, les terminaux et les serveurs qui utilisent MORPHEUS ;
+2. déplacer ce qui est nommé hors du répertoire du programme, par exemple dans `%LOCALAPPDATA%\MORPHEUS`. Une base se déplace
+   **avec tous les fichiers voisins qui commencent par son nom**, comme `morpheus.db-journal` : sans eux, une écriture
+   interrompue ne peut plus être annulée et la base peut être abîmée. Le plus sûr est de déplacer le répertoire entier ;
+3. relancer le setup et choisir ce nouvel emplacement dans l'installation Avancée, ou garder les emplacements par défaut si
+   les données y sont maintenant ;
+4. corriger `MORPHEUS_DATA_DIR`, `MORPHEUS_CONFIG_DIR` ou `MORPHEUS_DB` si l'une de ces variables nomme l'ancien emplacement.
+
+Un fichier personnel rangé dans le répertoire du programme n'est pas reconnu : une mise à jour le retire. C'est aussi le cas
+d'un fichier de configuration à un nom que MORPHEUS n'impose pas, si le répertoire de configuration est celui du programme
+lui-même : le déplacer avant de lancer le setup.
+
+Si le setup dit que le registre des clients (`%LOCALAPPDATA%\MORPHEUS\mcp-client-integrations.json`) ne peut pas être lu,
+le réparer ou le déplacer, puis relancer le setup. Sans ce fichier, MORPHEUS ne sait plus quels clients il a configurés : la
+désinstallation laisse en place les entrées `morpheus` de ces clients, à retirer alors à la main.
+
 ## Désinstallation Windows
 
 Utiliser **Applications installées** ou le désinstalleur du répertoire programme.
@@ -118,6 +149,9 @@ L’uninstall retire les fichiers programme et les intégrations qu’il gère e
 - la suppression est pilotée par le registre de propriété MORPHEUS.
 
 L’état persistant sous `%LOCALAPPDATA%\MORPHEUS` est conservé par défaut.
+
+À partir de 1.2.6, le désinstalleur ne retire du répertoire du programme que ce que MORPHEUS y a installé. Un autre fichier
+reste, et le répertoire avec lui. Le désinstalleur de 1.2.5 et des versions antérieures efface encore tout ce répertoire.
 
 ## Windows — archive portable
 

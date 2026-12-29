@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -106,12 +108,54 @@ class ProductReleaseContractTest {
         assertTrue(installer.contains("DefaultDirName={localappdata}\\Programs\\MORPHEUS"));
         assertTrue(installer.contains("PrivilegesRequired=lowest"));
         assertTrue(installer.contains("Name: \"addtopath\""));
+        assertTrue(installer.replaceAll("\\s+", " ").contains(
+                        "Position := Pos(Uppercase(SearchEntry), Uppercase(SearchValue)); if Position = 0 then exit; while Position > 0 do"),
+                "an uninstall must not rewrite a user PATH that does not name MORPHEUS");
         // The program payload is activated by PrepareToInstall's transactional engine, not a direct
         // DestDir: "{app}" copy in [Files] -- Inno's automatic per-file uninstall tracking has nothing to
-        // remove without an explicit recursive [UninstallDelete] on {app} (safe: {app} holds only MORPHEUS
-        // program files, data/config roots are separate persistent locations untouched by this).
+        // remove without an explicit [UninstallDelete]. It names each entry of the program: the only copy of a
+        // state can lie beside them.
         assertTrue(installer.contains("[UninstallDelete]"));
-        assertTrue(installer.contains("Type: filesandordirs; Name: \"{app}\""));
+        assertFalse(Pattern.compile("(?im)^\\s*Type:\\s*filesandordirs;\\s*Name:\\s*\"\\{app}[\\\\*]*\"").matcher(installer).find(),
+                "the uninstaller must not delete the program directory whole: it can hold the only copy of a state");
+        assertFalse(Pattern.compile("(?im)^\\s*Type:[^\\r\\n]*\\*(?<!unins000\\.\\*)\"").matcher(installer).find(),
+                "a wildcard deletes entries that the program did not place");
+        // The whole list: one more line, such as {app}\data, would delete a state.
+        assertEquals(List.of(
+                        "files; Name: \"{app}\\morpheus.exe\"",
+                        "files; Name: \"{app}\\LICENSE\"",
+                        "files; Name: \"{app}\\THIRD-PARTY-NOTICES\"",
+                        "filesandordirs; Name: \"{app}\\app\"",
+                        "filesandordirs; Name: \"{app}\\runtime\"",
+                        "filesandordirs; Name: \"{app}\\integration\"",
+                        "files; Name: \"{app}\\.morpheus-install.json\"",
+                        "files; Name: \"{app}\\.install-journal.json\"",
+                        "files; Name: \"{app}\\.install-journal.json.new\"",
+                        "filesandordirs; Name: \"{app}\\.install-staging\"",
+                        "files; Name: \"{app}\\.install-rollback\\morpheus.exe\"",
+                        "files; Name: \"{app}\\.install-rollback\\LICENSE\"",
+                        "files; Name: \"{app}\\.install-rollback\\THIRD-PARTY-NOTICES\"",
+                        "files; Name: \"{app}\\.install-rollback\\unins000.*\"",
+                        "filesandordirs; Name: \"{app}\\.install-rollback\\app\"",
+                        "filesandordirs; Name: \"{app}\\.install-rollback\\runtime\"",
+                        "filesandordirs; Name: \"{app}\\.install-rollback\\integration\"",
+                        "dirifempty; Name: \"{app}\\.install-rollback\"",
+                        "dirifempty; Name: \"{app}\""),
+                Pattern.compile("(?im)^[ \\t]*Type:[ \\t]*([^\\r\\n]*?)[ \\t]*\\r?$").matcher(installer).results()
+                        .map(line -> line.group(1)).toList(),
+                "the uninstaller removes the program and nothing else");
+        String engine = Files.readString(root.resolve("distribution/windows/update-installation.ps1"));
+        Matcher reserved = Pattern.compile("\\$ReservedNames = @\\(([^)]*)\\)").matcher(engine);
+        assertTrue(reserved.find(), "the engine declares its reserved names");
+        List<String> reservedNames = Pattern.compile("'([^']+)'").matcher(reserved.group(1)).results().map(name -> name.group(1)).toList();
+        assertFalse(reservedNames.isEmpty(), "the engine declares its reserved names");
+        for (String name : reservedNames) {
+            assertTrue(installer.contains("Name: \"{app}\\" + name + "\""), "the uninstaller leaves a name of the engine: " + name);
+        }
+        assertTrue(installerBuilder.contains("Assert-PayloadMatchesUninstaller -ImageRoot $appImage"),
+                "the build compares the payload to the list of the uninstaller");
+        assertTrue(installerBuilder.contains("-InstallRoot $ImageRoot -CheckPersistentState"),
+                "the build refuses a payload that carries a state");
         assertFalse(installer.contains("DestDir: \"{app}\"; Flags: ignoreversion recursesubdirs createallsubdirs"));
         assertTrue(installer.contains("function PrepareToInstall"));
 
@@ -126,6 +170,8 @@ class ProductReleaseContractTest {
         assertTrue(linuxRelease.contains("userJdkRequired"));
 
         assertTrue(installerBuilder.contains("ensure-inno-setup.ps1"));
+        assertFalse(installerBuilder.contains("if ($LASTEXITCODE -ne 0 -or $resolved.Count -eq 0)"),
+                "the bootstrap throws on failure and may start no native command: its exit code is undefined in a fresh session");
         assertTrue(bootstrap.contains("$innoVersion = '7.0.2'"));
         assertTrue(bootstrap.contains("$assetName = \"innosetup-$innoVersion-x64.exe\""));
         assertTrue(bootstrap.contains("releases/download/is-7_0_2/$assetName"));

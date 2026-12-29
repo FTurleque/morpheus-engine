@@ -30,6 +30,7 @@ bash -n "$SCRIPT_DIR/validate-m28.sh"
 
 morpheus_python - "$REPO" <<'PY'
 import pathlib
+import re
 import sys
 
 root = pathlib.Path(sys.argv[1])
@@ -50,7 +51,10 @@ required_installer = [
     "'Clients IA'", 'TNewCheckBox', '-Action Detect', 'GetIniString',
     'procedure RunDetect', 'procedure RefreshClientsPage', 'AlreadyManaged', 'NeedsRepair',
     'SetupTypePage', 'AdvancedRootsPage', 'procedure RefreshSummaryPage',
-    '[UninstallDelete]', 'Type: filesandordirs; Name: "{app}"',
+    '[UninstallDelete]', 'Type: files; Name: "{app}\\morpheus.exe"', 'Type: files; Name: "{app}\\LICENSE"',
+    'Type: files; Name: "{app}\\THIRD-PARTY-NOTICES"', 'Type: filesandordirs; Name: "{app}\\app"',
+    'Type: filesandordirs; Name: "{app}\\runtime"', 'Type: filesandordirs; Name: "{app}\\integration"',
+    'Type: dirifempty; Name: "{app}"', 'DescribeRootUnderProgramDirectory',
     'DetectionHasRun', 'ApplyCommandLineClientSelection', 'MORPHEUSMCPCLIENTS', 'WizardSilent()',
     'AllowNoIcons=yes',
     '#ifdef SmokeMode', 'function BuildSmokeOverrideParameters', 'function UninstallParameters',
@@ -75,6 +79,8 @@ for token in ('SmokeMode', '/DSmokeMode=1'):
     if token not in builder:
         raise SystemExit(f'M28 installer builder is missing the smoke-mode switch: {token}')
 
+if re.search(r'(?im)^\s*Type:\s*filesandordirs;\s*Name:\s*"\{app\}[\\*]*"', installer):
+    raise SystemExit('M28 uninstaller must not delete the program directory whole: it can hold the only copy of a state')
 engine = (root / 'distribution/windows/update-installation.ps1').read_text(encoding='utf-8')
 required_engine = [
     '$PayloadZip', '.install-staging', '.install-rollback', '.install-journal.json',

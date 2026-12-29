@@ -58,9 +58,10 @@ SQLite : ni verrou, ni journal créé.
 
 ## Transactions, concurrence et idempotence
 
-La recherche précède toute écriture dans le répertoire. Une base créée entre la recherche et la mise de côté n'est pas vue :
-la fenêtre se réduit à un client lancé à cet instant avec une racine sous le programme, ce que l'installeur refuse
-de configurer. Un refus relancé donne le même refus.
+La recherche précède toute écriture dans le répertoire. Un programme peut encore écrire un état entre elle et la mise de
+côté : l'installeur refuse de configurer une telle racine, mais une version antérieure l'acceptait. Une seconde recherche, sur
+la mise de côté, précède donc la phase `activating-payload` ; un état trouvé y fait rétablir la version précédente avec lui.
+Un refus relancé donne le même refus.
 
 ## Sécurité et isolation
 
@@ -85,8 +86,8 @@ tâche 2.1.
 
 Une installation qui porte ses données sous le programme ne se met plus à jour avant que l'utilisateur les déplace. Le
 désinstalleur de la version déjà installée reste l'ancien : tant que la mise à jour est refusée, une désinstallation efface
-encore ces données. Le message de refus et la page utilisateur le disent. Retour arrière : retirer les gardes, sans donnée à
-convertir.
+encore ces données. Tous les messages de refus et la page utilisateur le disent. Retour arrière : retirer les gardes, sans
+donnée à convertir.
 
 ## Diagrammes
 
@@ -145,12 +146,20 @@ sequenceDiagram
         M-->>S: refus et emplacement
         S-->>U: déplacer cet emplacement hors du programme
     else aucun état
-        M->>R: mettre de côté, activer, valider
-        M-->>S: version en place
+        M->>R: mettre de côté
+        M->>R: chercher un état écrit entre-temps
+        alt état trouvé
+            M->>R: remettre la version précédente et l'état
+            M-->>S: refus et emplacement
+        else toujours aucun état
+            M->>R: activer, valider
+            M-->>S: version en place
+        end
     end
 ```
 
-Le refus précède la première mise de côté : rien n'est à rétablir.
+Le refus précède d'ordinaire la première mise de côté : rien n'est à rétablir. Un état écrit entre-temps fait rétablir la
+version précédente avec lui.
 
 ### Quand une transaction interrompue peut-elle être soldée ?
 
@@ -158,18 +167,24 @@ Type : flowchart (activité, adaptation UML) · Portée : cible · Exigences : `
 
 ```mermaid
 flowchart TD
-    d(["Mise de côté présente"]) --> p{"Phase du journal ?"}
-    p -->|"setting-aside, activating-payload, restoring"| r["Rétablir la version précédente"]
-    p -->|"committed, ou aucun journal"| e{"État dans la mise de côté ?"}
-    e -->|"oui"| ref["Refus nommé, mise de côté gardée"]
+    d(["Installeur relancé"]) --> i{"État dans .install-staging ?"}
+    i -->|"oui"| ref
+    i -->|"non"| p{"Phase du journal ?"}
+    p -->|"setting-aside, restoring"| r["Rétablir la version précédente"]
+    p -->|"activating-payload, ou journal illisible"| a{"État dans ce que la reprise supprime ?"}
+    p -->|"committed"| e{"État dans la mise de côté ?"}
+    p -->|"aucun journal"| l{"État sous le programme, mise de côté comprise ?"}
+    a -->|"non"| r
+    a -->|"oui"| ref["Refus nommé, rien n'est supprimé"]
     e -->|"non"| s["Supprimer la mise de côté"]
-    r --> l{"État sous le programme ?"}
+    e -->|"oui"| ref
+    r --> l
     s --> l
-    l -->|"oui"| ref2["Refus nommé"]
+    l -->|"oui"| ref
     l -->|"non"| go["Remplacer"]
 ```
 
-Rétablir ne supprime aucun état ; seule la suppression d'une mise de côté l'exige contrôlée.
+Remettre des fichiers à leur place ne perd aucun état ; toute suppression faite par une reprise est précédée d'une recherche.
 
 ### Où vivent le programme et l'état sur le poste ?
 
@@ -211,12 +226,16 @@ Les deux ensembles sont disjoints : c'est l'invariant que l'installeur vérifie 
 ### D2 : l'état se reconnaît à son contenu et à ses noms
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : La mise à jour refuse de remplacer un répertoire qui porte un état MORPHEUS
-- **Choix** : est un état toute racine effective ou racine du registre des clients située sous le programme, tout fichier
-  dont l'en-tête est celui d'une base SQLite, et les fichiers `remote-auth.txt`, `morpheus-remote-access*.jsonl` et
-  `mcp-client-integrations.json`. Un scénario vérifie que la charge utile n'en contient aucun.
+- **Choix** : est un état toute racine effective, racine du registre des clients ou racine nommée par `MORPHEUS_DATA_DIR` et
+  `MORPHEUS_CONFIG_DIR` située sous le programme, le fichier que nomme `MORPHEUS_DB`, tout fichier dont l'en-tête est celui
+  d'une base SQLite, tout fichier `*-journal`, `*-wal` ou `*-shm`, un répertoire `provider-plugins`, et les fichiers
+  `remote-auth.txt`, `morpheus-remote-access*.jsonl` et `mcp-client-integrations.json`. Un scénario vérifie que la charge
+  utile n'en contient aucun.
 - **Alternatives écartées** : refuser toute entrée inconnue (le retrait des fichiers obsolètes, prouvé par le cycle de vie,
   deviendrait impossible) ; chercher le seul nom `morpheus.db` (`MORPHEUS_DB` permet un autre nom).
-- **Compromis** : un fichier personnel que MORPHEUS n'a pas écrit reste traité comme un fichier obsolète.
+- **Compromis** : un fichier personnel que MORPHEUS n'a pas écrit reste traité comme un fichier obsolète. Il en va de même
+  d'une configuration au nom inconnu quand la racine est le répertoire du programme lui-même : aucune liste des fichiers
+  d'une version antérieure ne permet de la distinguer.
 - **ADR** : GEN-0185 respecté.
 
 ### D3 : refuser, ne pas déplacer
@@ -255,17 +274,18 @@ scénarios exécutés sous Windows pour le comportement.
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| L'installeur refuse une racine … | Installation silencieuse ; Répertoire du programme qui contient les racines par défaut ; Répertoire voisin au nom proche | `scripts/verify-windows-setup-mcp-smoke.ps1`, Setup de fumée | à écrire |
-| L'installeur refuse une racine … | Racine choisie sous le programme dans l'assistant | clic manuel consigné ; présence du contrôle lue par `McpClientIntegrationArchitectureTest` | manuel et à écrire |
-| La mise à jour refuse … | les quatre | `scripts/verify-windows-transactional-upgrade.ps1`, scénarios nouveaux | à écrire |
-| La désinstallation … | les deux premiers | `scripts/verify-windows-setup-lifecycle.ps1` (existant pour le répertoire vide) | à étendre |
-| La désinstallation … | Entrée ajoutée à la charge utile sans être déclarée | contrôle de `distribution/build-installer.ps1`, violation plantée | à écrire |
+| L'installeur refuse une racine … | Installation silencieuse ; Répertoire du programme qui contient les racines par défaut ; Répertoire voisin au nom proche | `scripts/verify-windows-transactional-upgrade.ps1`, scénario 37 ; `scripts/verify-windows-setup-mcp-smoke.ps1`, Setup de fumée | écrits ; la fumée tourne en CI |
+| L'installeur refuse une racine … | Racine choisie sous le programme dans l'assistant | présence du contrôle lue par `McpClientIntegrationArchitectureTest` | écrit ; clic et affichage non prouvés |
+| La mise à jour refuse … | tous | `scripts/verify-windows-transactional-upgrade.ps1`, scénarios 33 à 39 et 41 à 45 | écrits |
+| La désinstallation … | État persistant sous le programme | `scripts/verify-windows-setup-mcp-smoke.ps1` ; liste lue par `ProductReleaseContractTest` | écrits ; la fumée tourne en CI |
+| La désinstallation … | Répertoire qui ne porte que le programme | `scripts/verify-windows-setup-mcp-smoke.ps1` et `scripts/verify-windows-setup-lifecycle.ps1`, assertions existantes, sans changement | tournent en CI |
+| La désinstallation … | Entrée ajoutée à la charge utile sans être déclarée | contrôle de `distribution/build-installer.ps1`, violation plantée | écrit |
 
 ## Documentation durable et diagrammes à mettre à jour
 
 Page durable à créer `docs/developer/specifications/installer-program-data-separation.md`, avec les quatre vues et sa ligne
-d'index ; [`INSTALLATION.md`](../../../docs/user/INSTALLATION.md) ; [`MCP.md`](../../../docs/developer/MCP.md) ;
-[`07-vue-deploiement.md`](../../../docs/architecture/arc42/07-vue-deploiement.md).
+d'index ; [`INSTALLATION.md`](../../../../docs/user/INSTALLATION.md) ; [`MCP.md`](../../../../docs/developer/MCP.md) ;
+[`07-vue-deploiement.md`](../../../../docs/architecture/arc42/07-vue-deploiement.md).
 
 ## Questions ouvertes
 

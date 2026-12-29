@@ -295,7 +295,8 @@ client CLI indisponible      aucune suppression aveugle
 
 L’installateur appelle le gestionnaire avec `-Action Uninstall` avant de supprimer les fichiers de programme.
 
-Les données MORPHEUS, la base SQLite, les backups et le registre vivent hors du répertoire d’installation.
+Les données MORPHEUS, la base SQLite, les backups et le registre vivent hors du répertoire d’installation : l'installeur
+refuse une racine placée dessous, et le désinstalleur ne retire que les entrées du programme qu'il nomme.
 
 ## 12. Installer Windows
 
@@ -322,6 +323,13 @@ extrait `update-installation.ps1` et `morpheus-payload.zip`, puis délègue à u
 obsolètes de l’ancienne version). Voir `distribution/windows/update-installation.ps1` et
 `docs/architecture` pour le détail du protocole (marqueur de propriété, refus des points de jonction,
 récupération après crash au lancement suivant).
+
+Avant de créer ou de déplacer un fichier, le moteur compare `-DataRoot` et `-ConfigRoot` au répertoire du programme, puis
+cherche un état persistant dessous, y compris les racines que nomme le registre des clients (`-ClientRegistryPath`) et ce que
+nomment `MORPHEUS_DATA_DIR`, `MORPHEUS_CONFIG_DIR` et `MORPHEUS_DB`. Un état trouvé refuse l'installation. La mise de côté est
+fouillée à son tour avant l'activation, et une reprise ne supprime rien, `.install-staging` compris, sans l'avoir fouillé.
+`-CheckPersistentState` lance la recherche seule, pour la construction. Détail :
+[données persistantes et répertoire du programme](specifications/installer-program-data-separation.md).
 
 Le moteur attend, au plus `-ReleaseWaitSeconds` par passe, qu'un fichier tenu ouvert soit libéré. Son journal, remplacé
 en une étape, dit ce que sont les fichiers en place, pour qu'un retour arrière n'efface jamais la version installée :

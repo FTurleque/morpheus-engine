@@ -68,11 +68,32 @@ Source: "{#PayloadZip}"; DestDir: "{tmp}"; Flags: dontcopy
 Name: "{group}\MORPHEUS"; Filename: "{app}\morpheus.exe"
 
 [UninstallDelete]
-; The program payload is activated by PrepareToInstall's transactional engine, not Inno's own [Files]
-; tracking, so Inno's automatic per-file uninstall has nothing to remove without this: {app} holds only
-; MORPHEUS program files (data/config roots are separate persistent locations), so a full recursive delete
-; here is safe and matches what the old direct-copy [Files] entry gave Inno for free.
-Type: filesandordirs; Name: "{app}"
+; The program payload is activated by PrepareToInstall's transactional engine, not Inno's own [Files] tracking, so
+; Inno has nothing to remove without this list: every first-level entry of the payload, then the names the engine
+; reserves. Anything else under {app} is not MORPHEUS's program and stays, a database of an older installation included;
+; {app} itself goes only when it is empty (Inno tries again once it has removed its own unins000 files).
+; build-installer.ps1 refuses a payload entry this list does not name. An entry a later version stops shipping stays here as
+; long as a version that can be upgraded from placed it.
+Type: files; Name: "{app}\morpheus.exe"
+Type: files; Name: "{app}\LICENSE"
+Type: files; Name: "{app}\THIRD-PARTY-NOTICES"
+Type: filesandordirs; Name: "{app}\app"
+Type: filesandordirs; Name: "{app}\runtime"
+Type: filesandordirs; Name: "{app}\integration"
+Type: files; Name: "{app}\.morpheus-install.json"
+Type: files; Name: "{app}\.install-journal.json"
+Type: files; Name: "{app}\.install-journal.json.new"
+Type: filesandordirs; Name: "{app}\.install-staging"
+; What an interrupted upgrade set aside is the previous version and whatever lay beside it: only the program goes.
+Type: files; Name: "{app}\.install-rollback\morpheus.exe"
+Type: files; Name: "{app}\.install-rollback\LICENSE"
+Type: files; Name: "{app}\.install-rollback\THIRD-PARTY-NOTICES"
+Type: files; Name: "{app}\.install-rollback\unins000.*"
+Type: filesandordirs; Name: "{app}\.install-rollback\app"
+Type: filesandordirs; Name: "{app}\.install-rollback\runtime"
+Type: filesandordirs; Name: "{app}\.install-rollback\integration"
+Type: dirifempty; Name: "{app}\.install-rollback"
+Type: dirifempty; Name: "{app}"
 
 [UninstallRun]
 ; {code:...} calls UninstallParameters (in [Code]) so a smoke build's uninstall also honors
@@ -83,6 +104,11 @@ Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "{code:Unin
 
 [Code]
 type
+  // SYSTEMTIME, as Windows lays it out.
+  TUtcTime = record
+    Year, Month, DayOfWeek, Day, Hour, Minute, Second, Milliseconds: Word;
+  end;
+
   TClientRow = record
     Id: String;
     DisplayName: String;
@@ -156,6 +182,8 @@ begin
   SearchEntry := ';' + NormalizedEntry + ';';
 
   Position := Pos(Uppercase(SearchEntry), Uppercase(SearchValue));
+  if Position = 0 then
+    exit;
   while Position > 0 do
   begin
     Delete(SearchValue, Position, Length(SearchEntry) - 1);
@@ -221,6 +249,42 @@ begin
     Result := ExpandConstant('{localappdata}\MORPHEUS\config');
 end;
 
+// A final backslash would escape the closing quote of the argument.
+function AsDirectoryArgument(Directory: String): String;
+begin
+  Result := AddBackslash(Directory) + '.';
+end;
+
+function IsProgramDirectoryOrUnderIt(Root: String): Boolean;
+begin
+  Result := PathStartsWith(AddBackslash(ExpandFileName(Root)), AddBackslash(ExpandFileName(WizardDirValue())), True);
+end;
+
+// An upgrade replaces the program directory: a root chosen there would be refused by every later upgrade. The engine
+// compares again, on the long paths Pascal Script cannot expand.
+function DescribeRootUnderProgramDirectory(): String;
+var
+  Kind, Root: String;
+begin
+  Result := '';
+  if IsProgramDirectoryOrUnderIt(GetDataRoot()) then
+  begin
+    Kind := 'données';
+    Root := GetDataRoot();
+  end
+  else if IsProgramDirectoryOrUnderIt(GetConfigRoot()) then
+  begin
+    Kind := 'configuration';
+    Root := GetConfigRoot();
+  end
+  else
+    exit;
+  Result := 'Le répertoire de ' + Kind + ' ' + Root + ' est le répertoire du programme ' + WizardDirValue() +
+    ' ou se trouve dedans, et chaque mise à jour remplace ce dernier. Choisissez deux répertoires séparés. ' +
+    'Si des données s''y trouvent déjà, déplacez-les d''abord ; ne désinstallez pas la version en place, ' +
+    'son désinstalleur les effacerait.';
+end;
+
 // The remaining paths (state/log/backup roots, the two JSON client config files) have no Standard/Advanced
 // UI at all -- they only ever come from the manager's own LocalAppData-based defaults in production. Smoke
 // mode is the only way to redirect them, and only when explicitly compiled in and explicitly armed via
@@ -268,8 +332,8 @@ begin
     '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '"' +
     ' -InstallRoot "' + WizardDirValue() + '"' +
     ' -Action Detect' +
-    ' -DataRoot "' + GetDataRoot() + '"' +
-    ' -ConfigRoot "' + GetConfigRoot() + '"' +
+    ' -DataRoot "' + AsDirectoryArgument(GetDataRoot()) + '"' +
+    ' -ConfigRoot "' + AsDirectoryArgument(GetConfigRoot()) + '"' +
     ' -NativeCommandTimeoutSeconds 5' +
     ' -Out "' + DetectReportPath + '"' +
     BuildSmokeOverrideParameters();
@@ -455,6 +519,23 @@ begin
   Result := ExpandConstant('{localappdata}\MORPHEUS\install.log');
 end;
 
+procedure GetSystemTime(var Time: TUtcTime);
+  external 'GetSystemTime@kernel32.dll stdcall';
+
+// The engine logs its own refusals, in UTC; this one comes before it runs.
+procedure LogRefusal(Reason: String);
+var
+  Lines: TArrayOfString;
+  Now: TUtcTime;
+begin
+  GetSystemTime(Now);
+  SetArrayLength(Lines, 1);
+  Lines[0] := Format('%.4d-%.2d-%.2dT%.2d:%.2d:%.2dZ', [Now.Year, Now.Month, Now.Day,
+    Now.Hour, Now.Minute, Now.Second]) + ' installation refused: ' + Reason;
+  if not (ForceDirectories(ExtractFileDir(GetInstallLogPath())) and SaveStringsToUTF8File(GetInstallLogPath(), Lines, True)) then
+    Log('Could not write why the installation was refused.');
+end;
+
 function InstallReportPath(): String;
 begin
   Result := ExpandConstant('{tmp}\morpheus-install-report.ini');
@@ -558,6 +639,19 @@ begin
   Result := Result + #13#10 + 'Diagnostic : ' + GetInstallLogPath();
 end;
 
+// Where configure-mcp-clients.ps1 keeps its registry when no -StatePath redirects it.
+function GetClientRegistryPath(): String;
+begin
+#ifdef SmokeMode
+  if IsSmokeOverrideActive() and (GetEnv('MORPHEUS_SMOKE_STATE_PATH') <> '') then
+  begin
+    Result := GetEnv('MORPHEUS_SMOKE_STATE_PATH');
+    exit;
+  end;
+#endif
+  Result := ExpandConstant('{localappdata}\MORPHEUS\mcp-client-integrations.json');
+end;
+
 // Runs before ssInstall: this is the sole mechanism that places MORPHEUS's program files into {app}. [Files]
 // intentionally carries no direct DestDir: "{app}" copy of the payload -- the transactional engine (stage,
 // verify, activate with a journal, roll back on failure, only then remove obsolete files from the previous
@@ -568,8 +662,13 @@ var
   Parameters: String;
   CloseAccepted: Boolean;
 begin
-  Result := '';
+  Result := DescribeRootUnderProgramDirectory();
   NeedsRestart := False;
+  if Result <> '' then
+  begin
+    LogRefusal(Result);
+    exit;
+  end;
 
   // This is the fallback that guarantees detection (and therefore the Conflict/NotDetected selectability
   // guard) still runs exactly once before files are activated, in case CurPageChanged never reached the
@@ -609,6 +708,9 @@ begin
   Parameters :=
     ' -PayloadZip "' + ExpandConstant('{tmp}\morpheus-payload.zip') + '"' +
     ' -Version "{#MyAppVersion}"' +
+    ' -DataRoot "' + AsDirectoryArgument(GetDataRoot()) + '"' +
+    ' -ConfigRoot "' + AsDirectoryArgument(GetConfigRoot()) + '"' +
+    ' -ClientRegistryPath "' + GetClientRegistryPath() + '"' +
     ' -FailureLogPath "' + GetInstallLogPath() + '"';
   if CloseAccepted then
     Parameters := Parameters + ' -CloseHeldPrograms';
@@ -622,6 +724,26 @@ begin
   Result := False;
   if PageID = AdvancedRootsPage.ID then
     Result := not IsAdvancedSetup();
+end;
+
+// Answers on the page where the choice is made. A silent install walks through the pages too, and nobody would close the
+// message: PrepareToInstall refuses there.
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Refusal: String;
+begin
+  Result := True;
+  if WizardSilent() then
+    exit;
+  if (CurPageID = AdvancedRootsPage.ID) or ((CurPageID = wpSelectDir) and not IsAdvancedSetup()) then
+  begin
+    Refusal := DescribeRootUnderProgramDirectory();
+    if Refusal <> '' then
+    begin
+      MsgBox(Refusal, mbError, MB_OK);
+      Result := False;
+    end;
+  end;
 end;
 
 function NativeMcpClientSelected(): Boolean;
@@ -651,8 +773,8 @@ begin
     '-NoProfile -ExecutionPolicy Bypass -File "' +
     ExpandConstant('{app}\integration\configure-mcp-clients-setup.ps1') +
     '" -InstallRoot "' + ExpandConstant('{app}') + '"' +
-    ' -DataRoot "' + GetDataRoot() + '"' +
-    ' -ConfigRoot "' + GetConfigRoot() + '"' +
+    ' -DataRoot "' + AsDirectoryArgument(GetDataRoot()) + '"' +
+    ' -ConfigRoot "' + AsDirectoryArgument(GetConfigRoot()) + '"' +
     BuildSmokeOverrideParameters();
 
   if ClientCheckBoxes[0].Checked then Parameters := Parameters + ' -CopilotJetBrains';

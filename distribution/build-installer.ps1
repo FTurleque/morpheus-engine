@@ -42,8 +42,9 @@ function Resolve-Iscc {
     if (-not (Test-Path -LiteralPath $bootstrap -PathType Leaf)) {
         throw "Inno Setup trust/bootstrap script was not found: $bootstrap"
     }
+    # The bootstrap throws on every failure, and may leave $LASTEXITCODE undefined: it runs no native command.
     $resolved = @(& $bootstrap)
-    if ($LASTEXITCODE -ne 0 -or $resolved.Count -eq 0) {
+    if ($resolved.Count -eq 0) {
         throw 'Inno Setup trust/bootstrap resolution failed'
     }
     $path = [string]$resolved[-1]
@@ -73,6 +74,25 @@ function Write-And-VerifySha256([string]$Path) {
     return $checksumPath
 }
 
+# The uninstaller removes the first-level entries MORPHEUS.iss names, and nothing else: an entry of the payload that the list
+# does not name would outlive every uninstall. The payload itself holds no state, or the engine would refuse the next upgrade
+# of what it installed.
+function Assert-PayloadMatchesUninstaller([string]$ImageRoot, [string]$InstallerDefinition, [string]$Engine) {
+    $declared = @{}
+    foreach ($match in [regex]::Matches((Get-Content -LiteralPath $InstallerDefinition -Raw), '(?m)^Type: (files|filesandordirs); Name: "\{app\}\\([^"\\]+)"')) {
+        $declared[$match.Groups[2].Value] = $match.Groups[1].Value
+    }
+    foreach ($entry in Get-ChildItem -LiteralPath $ImageRoot -Force | Sort-Object -Property Name) {
+        $expected = if ($entry.PSIsContainer) { 'filesandordirs' } else { 'files' }
+        if ($declared[$entry.Name] -ne $expected) {
+            throw "The payload entry '$($entry.Name)' is not removed by the uninstaller: add 'Type: $expected; Name: `"{app}\$($entry.Name)`"' to [UninstallDelete] in $InstallerDefinition"
+        }
+    }
+    try { & $Engine -InstallRoot $ImageRoot -CheckPersistentState }
+    catch { throw "The installer payload cannot ship: $($_.Exception.Message)" }
+    Write-Host 'Payload entries against the uninstaller: PASS'
+}
+
 if (-not $SkipPortable) {
     & (Join-Path $PSScriptRoot 'build-portable.ps1') -Version $Version -OutputDirectory $OutputDirectory -SigningState $SigningState
     if ($LASTEXITCODE -ne 0) { throw "Portable Windows build failed with exit code $LASTEXITCODE" }
@@ -85,6 +105,12 @@ if (-not (Test-Path -LiteralPath $iss)) {
     throw "Inno Setup definition is missing: $iss"
 }
 
+$updateInstallationScript = Join-Path $PSScriptRoot 'windows\update-installation.ps1'
+if (-not (Test-Path -LiteralPath $updateInstallationScript -PathType Leaf)) {
+    throw "Transactional installation engine is missing: $updateInstallationScript"
+}
+Assert-PayloadMatchesUninstaller -ImageRoot $appImage -InstallerDefinition $iss -Engine $updateInstallationScript
+
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
 # The setup's [Files] section carries no direct copy of the app-image: PrepareToInstall's transactional
@@ -93,10 +119,6 @@ New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $payloadZip = Join-Path $dist 'morpheus-payload.zip'
 if (Test-Path -LiteralPath $payloadZip) { Remove-Item -LiteralPath $payloadZip -Force }
 Compress-Archive -Path (Join-Path $appImage '*') -DestinationPath $payloadZip -CompressionLevel Optimal
-$updateInstallationScript = Join-Path $PSScriptRoot 'windows\update-installation.ps1'
-if (-not (Test-Path -LiteralPath $updateInstallationScript -PathType Leaf)) {
-    throw "Transactional installation engine is missing: $updateInstallationScript"
-}
 
 $iscc = Resolve-Iscc
 $isccArgs = @(

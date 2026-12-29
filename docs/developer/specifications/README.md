@@ -172,6 +172,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `policy-findings-metric` | [constats comptés par une règle de politique](policy-findings-metric.md) | [spec](../../../openspec/specs/policy-findings-metric/spec.md) |
 | `release-component-disclosure` | [divulgation des composants d'une release](release-component-disclosure.md) | [spec](../../../openspec/specs/release-component-disclosure/spec.md) |
 | `installer-held-program-recovery` | [programmes qui tiennent une installation ouverte](installer-held-program-recovery.md) | [spec](../../../openspec/specs/installer-held-program-recovery/spec.md) |
+| `installer-program-data-separation` | [données persistantes et répertoire du programme](installer-program-data-separation.md) | à l'archivage de `keep-persistent-data-out-of-the-program-directory` |
 
 ## Conventions
 

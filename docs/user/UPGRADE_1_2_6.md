@@ -51,6 +51,12 @@ répertoire déjà présent garde ses droits : s'il a été créé de la même f
 
 Le contenu d'une base, d'une sauvegarde et d'un journal déjà écrits ne change pas.
 
+**Setup Windows : données dans le répertoire du programme.** Une installation ou une mise à jour que 1.2.5 acceptait est
+refusée quand les données ou la configuration sont dans le répertoire du programme, ou quand celui-ci contient une base
+MORPHEUS. 1.2.5 les effaçait. Le refus nomme l'emplacement ; le déplacer, puis relancer le setup :
+[INSTALLATION.md](INSTALLATION.md#des-données-morpheus-sont-dans-le-répertoire-du-programme). Ne pas désinstaller 1.2.5
+avant : son désinstalleur efface tout ce répertoire. Celui de 1.2.6 n'y retire que le programme.
+
 ## Sauvegarde obligatoire
 
 Elle se prend **avec la version déjà installée**, avant d'installer la nouvelle.

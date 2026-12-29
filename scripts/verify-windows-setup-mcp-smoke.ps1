@@ -189,6 +189,37 @@ try {
     Assert-True (-not $ForeignMessage.Contains('Tenu ouvert') -and -not $ForeignMessage.Contains('est conserv')) 'The message of the installer speaks of a held file or a previous version although there is none.'
     Assert-True (@(Get-ChildItem -LiteralPath $ForeignDir -Force).Count -eq 1) 'The refused installation changed a directory MORPHEUS did not create.'
 
+    # --- A root under the program directory is refused by a silent install before anything is touched ----------------
+    $TreeOf = { param($Directory) @(Get-ChildItem -LiteralPath $Directory -Recurse -Force | Sort-Object -Property FullName |
+            ForEach-Object { "$($_.FullName)|$($_.LastWriteTimeUtc.Ticks)|$(if ($_ -is [System.IO.FileInfo]) { $_.Length })" }) -join "`n" }
+    $TreeBefore = & $TreeOf $InstallDir
+    $RootCases = @(
+        @{ Name = 'MORPHEUS_SMOKE_DATA_ROOT'; Under = (Join-Path $InstallDir 'data').ToUpperInvariant(); Usual = $DataRoot }
+        @{ Name = 'MORPHEUS_SMOKE_CONFIG_ROOT'; Under = $InstallDir; Usual = $ConfigRoot }
+    )
+    foreach ($Case in $RootCases) {
+        Remove-Item -LiteralPath $FailureLog -Force -ErrorAction SilentlyContinue
+        [Environment]::SetEnvironmentVariable($Case.Name, $Case.Under)
+        try { $ExitCode = Invoke-SmokeSetup -InstallDirValue $InstallDir -LogPath (Join-Path $Root 'root-under-program.log') -Clients 'claude-desktop' }
+        finally { [Environment]::SetEnvironmentVariable($Case.Name, $Case.Usual) }
+        Assert-True ($ExitCode -ne 0) "A silent install accepted $($Case.Name) under the program directory."
+        Assert-True (Test-Path -LiteralPath $FailureLog -PathType Leaf) "A refused root was not logged ($($Case.Name)); the code of Setup is $ExitCode."
+        $RootRefusal = Get-Content -Raw -LiteralPath $FailureLog
+        Assert-True ($RootRefusal.Contains('installation refused') -and $RootRefusal.Contains($Case.Under) -and $RootRefusal.Contains($InstallDir)) "install.log does not name the refused root and the program directory: $RootRefusal"
+        Assert-True ($RootRefusal -match '(?m)^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ installation refused: ') "install.log does not date the refused root in UTC, like the engine: $RootRefusal"
+        Assert-True ((& $TreeOf $InstallDir) -ceq $TreeBefore) "A refused root changed the installation ($($Case.Name))."
+    }
+    $FreshDir = Join-Path $Root 'fresh'
+    $env:MORPHEUS_SMOKE_DATA_ROOT = Join-Path $FreshDir 'data'
+    try { $ExitCode = Invoke-SmokeSetup -InstallDirValue $FreshDir -LogPath (Join-Path $Root 'fresh-refused.log') -Clients '' }
+    finally { $env:MORPHEUS_SMOKE_DATA_ROOT = $DataRoot }
+    Assert-True ($ExitCode -ne 0) 'Setup accepted a first installation over its own data directory.'
+    Assert-True (-not (Test-Path -LiteralPath $FreshDir)) 'A refused first installation created the program directory.'
+    $env:MORPHEUS_SMOKE_DATA_ROOT = $InstallDir + '-data'
+    try { $ExitCode = Invoke-SmokeSetup -InstallDirValue $InstallDir -LogPath (Join-Path $Root 'neighbour.log') -Clients '' }
+    finally { $env:MORPHEUS_SMOKE_DATA_ROOT = $DataRoot }
+    Assert-True ($ExitCode -eq 0) "Setup refused a data directory beside the program directory (exit code $ExitCode): $(Get-Content -Raw -LiteralPath $FailureLog)"
+
     # --- A manually modified managed entry survives the real Setup.exe's own uninstaller -----------------
     $Modified = Read-Json -Path $ClaudeDesktopConfig
     $Modified.mcpServers.morpheus.command = 'user-custom-morpheus.exe'
@@ -231,13 +262,44 @@ try {
     Assert-True (-not (Test-Path -LiteralPath $InstallDir)) 'Program directory was not removed by the clean uninstall.'
     Assert-True (-not (Test-Path -LiteralPath $SmokeRegistryKey)) 'Smoke per-user uninstall key was not removed after the clean uninstall.'
 
+    # --- A database under the program directory: the upgrade refuses it, the uninstaller leaves it ------------------
+    $ExitCode = Invoke-SmokeSetup -InstallDirValue $InstallDir -LogPath (Join-Path $Root 'install3.log') -Clients ''
+    Assert-True ($ExitCode -eq 0) "Third smoke install failed with exit code $ExitCode."
+    $StateDirectory = Join-Path $InstallDir 'data'
+    $Database = Join-Path $StateDirectory 'morpheus.db'
+    New-Item -ItemType Directory -Force -Path $StateDirectory | Out-Null
+    [System.IO.File]::WriteAllText($Database, "SQLite format 3$([char]0)the only copy", [System.Text.Encoding]::ASCII)
+    $DatabaseHash = (Get-FileHash -LiteralPath $Database -Algorithm SHA256).Hash
+    $StateLog = Join-Path $Root 'state-refused.log'
+    $ExitCode = Invoke-SmokeSetup -InstallDirValue $InstallDir -LogPath $StateLog -Clients ''
+    Assert-True ($ExitCode -ne 0) 'A silent upgrade went on although a database lies under the program directory.'
+    $StateRefusal = Get-Content -Raw -LiteralPath $FailureLog
+    Assert-True ($StateRefusal.Contains($Database)) "install.log does not name the database under the program directory: $StateRefusal"
+    Assert-True ((Get-Content -Raw -LiteralPath $StateLog) -match ('Motif : .*' + [regex]::Escape($Database))) 'The message of the installer does not name the database under the program directory.'
+    $SandboxedDirectories = @{ MORPHEUS_DATA_DIR = $DataRoot; MORPHEUS_CONFIG_DIR = $ConfigRoot; MORPHEUS_LOGS_DIR = (Join-Path $Root 'logs') }
+    $SavedDirectories = @{}
+    foreach ($Name in $SandboxedDirectories.Keys) { $SavedDirectories[$Name] = [Environment]::GetEnvironmentVariable($Name) }
+    try {
+        foreach ($Name in $SandboxedDirectories.Keys) { [Environment]::SetEnvironmentVariable($Name, $SandboxedDirectories[$Name]) }
+        & $MorpheusExe '--version' | Out-Null
+        Assert-True ($LASTEXITCODE -eq 0) 'The installed version does not answer after a refused upgrade.'
+    }
+    finally { foreach ($Name in $SandboxedDirectories.Keys) { [Environment]::SetEnvironmentVariable($Name, $SavedDirectories[$Name]) } }
+
+    $UninstallProcess = Start-Process -FilePath $Uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/LOG="' + (Join-Path $Root 'uninstall3.log') + '"')) -Wait -PassThru -NoNewWindow
+    Assert-True ($UninstallProcess.ExitCode -eq 0) "Uninstall over a database failed with exit code $($UninstallProcess.ExitCode)."
+    Assert-True ((Test-Path -LiteralPath $Database) -and (Get-FileHash -LiteralPath $Database -Algorithm SHA256).Hash -eq $DatabaseHash) 'The uninstaller deleted or changed a database under the program directory.'
+    $Remaining = @(Get-ChildItem -LiteralPath $InstallDir -Force | ForEach-Object { $_.Name })
+    Assert-True ($Remaining.Count -eq 1 -and $Remaining[0] -eq 'data') "The uninstaller left program files behind: $($Remaining -join ', ')"
+    Assert-True (-not (Test-Path -LiteralPath $SmokeRegistryKey)) 'Smoke per-user uninstall key was not removed after the uninstall over a database.'
+
     Assert-True ((Test-Path -LiteralPath $RealClaudeDesktopConfig) -eq $RealConfigExistedBefore) "The real Claude Desktop configuration file's existence changed by the end of the smoke run."
     if ($RealConfigExistedBefore) {
         Assert-True ((Get-FileHash -LiteralPath $RealClaudeDesktopConfig -Algorithm SHA256).Hash -eq $RealConfigHashBefore) 'The real Claude Desktop configuration file was modified by the end of the smoke run.'
     }
 
     Write-Host 'MORPHEUS Windows setup MCP smoke verification: PASS' -ForegroundColor Green
-    Write-Host 'wizard-select=PASS foreign-preservation=PASS state-agreement=PASS idempotent=PASS open-server-refusal=PASS upgrade-once-closed=PASS foreign-directory=PASS modified-preserved=PASS clean-removed=PASS real-machine-untouched=PASS'
+    Write-Host 'wizard-select=PASS foreign-preservation=PASS state-agreement=PASS idempotent=PASS open-server-refusal=PASS upgrade-once-closed=PASS foreign-directory=PASS root-under-program=PASS modified-preserved=PASS clean-removed=PASS state-refusal=PASS uninstall-keeps-state=PASS real-machine-untouched=PASS'
 }
 finally {
     # Best-effort cleanup even on failure: never leave a real (smoke-identified) HKCU key or sandbox files

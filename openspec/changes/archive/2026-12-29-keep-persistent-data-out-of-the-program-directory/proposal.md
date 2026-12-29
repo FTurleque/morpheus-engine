@@ -58,7 +58,8 @@ Utilisateur Windows de l'installeur ; déploiement silencieux. CLI, MCP, HTTP lo
 
 ## Impact
 
-`distribution/windows/`, `scripts/verify-windows-transactional-upgrade.ps1`, `scripts/verify-windows-setup-lifecycle.ps1`,
+`distribution/windows/`, `distribution/build-installer.ps1`, `scripts/verify-windows-transactional-upgrade.ps1`,
+`scripts/verify-windows-setup-mcp-smoke.ps1`, `scripts/validate-m28.sh`,
 `ProductReleaseContractTest`, `McpClientIntegrationArchitectureTest`, `docs/user/INSTALLATION.md`. Effet à partir de la
 version qui le portera. ADR : aucun nouveau, GEN-0185 point 5 décide déjà que les données vivent hors du programme et que
 la désinstallation ne touche qu'aux fichiers programme ; ce change le fait respecter.

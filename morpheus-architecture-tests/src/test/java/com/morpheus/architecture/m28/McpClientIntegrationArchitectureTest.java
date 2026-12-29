@@ -2,6 +2,7 @@ package com.morpheus.architecture.m28;
 
 import com.morpheus.architecture.CoherenceCheck;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.architecture.TextOrder;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -222,6 +223,52 @@ class McpClientIntegrationArchitectureTest {
         assertTrue(engine.contains("if (-not $CloseHeldPrograms) { Assert-NoProgramOpen }"),
                 "without the switch, an open program refuses the installation before any file is moved");
         assertFalse(engine.contains("CommandLine"), "a command line can carry a secret: the engine does not read it");
+    }
+
+    /**
+     * An upgrade replaces the program directory, so no persistent root may lie in it. The page answers at once, PrepareToInstall
+     * answers for a silent install before anything else runs, and the engine receives the roots to compare the long paths.
+     */
+    @Test
+    void theInstallerRefusesAPersistentRootUnderTheProgramDirectory() throws IOException {
+        Path root = RepositoryRoot.locate();
+        String installer = Files.readString(root.resolve("distribution/windows/MORPHEUS.iss")).replaceAll("\\s+", " ");
+        String engine = Files.readString(root.resolve("distribution/windows/update-installation.ps1"));
+
+        assertTrue(installer.contains("if (CurPageID = AdvancedRootsPage.ID) or ((CurPageID = wpSelectDir) and not IsAdvancedSetup()) then "
+                        + "begin Refusal := DescribeRootUnderProgramDirectory(); if Refusal <> '' then begin MsgBox(Refusal, mbError, MB_OK); "
+                        + "Result := False;"),
+                "the page where the choice is made says why it is refused and stays open");
+        assertTrue(installer.contains("Result := True; if WizardSilent() then exit; if (CurPageID = AdvancedRootsPage.ID)"),
+                "a silent install opens no message nobody would close");
+        assertTrue(installer.contains("Result := DescribeRootUnderProgramDirectory(); NeedsRestart := False; "
+                        + "if Result <> '' then begin LogRefusal(Result); exit; end;"),
+                "PrepareToInstall refuses first, whatever the mode, and says it in install.log");
+        assertTrue(installer.contains("' est le répertoire du programme ' + WizardDirValue() +"),
+                "the refusal names both directories");
+        assertTrue(installer.contains("Si des données s''y trouvent déjà, déplacez-les d''abord ; ne désinstallez pas la version en place, ' + "
+                        + "'son désinstalleur les effacerait."),
+                "the refusal says that the uninstaller in place deletes the data");
+        assertTrue(installer.contains("external 'GetSystemTime@kernel32.dll stdcall'") && !installer.contains("GetDateTimeString"),
+                "install.log is written in UTC by the engine: a refusal of the installer is too");
+        for (String roots : List.of("GetDataRoot()", "GetConfigRoot()")) {
+            assertEquals(3, occurrences(installer, "Root \"' + AsDirectoryArgument(" + roots + ") + '\"'"),
+                    "a final separator would escape the closing quote of every argument after " + roots);
+            assertFalse(installer.contains("Root \"' + " + roots), "a root is passed without AsDirectoryArgument: " + roots);
+        }
+        assertTrue(installer.contains("AddBackslash(ExpandFileName(Root)), AddBackslash(ExpandFileName(WizardDirValue())), True)"),
+                "the comparison ignores the case and does not take a neighbour for a subdirectory");
+        assertTrue(installer.contains("' -DataRoot \"' + AsDirectoryArgument(GetDataRoot()) + '\"' + "
+                        + "' -ConfigRoot \"' + AsDirectoryArgument(GetConfigRoot()) + '\"' + ' -ClientRegistryPath \"'"),
+                "the engine receives the effective roots");
+
+        String where = "update-installation.ps1";
+        TextOrder.assertBefore(where, engine, "\nAssert-RootsOutsideProgramDirectory",
+                "\nNew-Item -ItemType Directory -Force -Path $InstallRoot", "a refused root creates no program directory");
+        TextOrder.assertBefore(where, engine, "\nResume-InterruptedTransaction", "\nAssert-NoPersistentState -Path $InstallRoot",
+                "the search for a state follows the settled transaction, which puts it back in place");
+        TextOrder.assertBefore(where, engine, "\nAssert-NoPersistentState -Path $InstallRoot", "$Launcher, $Others = @(Get-LiveEntries)",
+                "the search for a state precedes the first move");
     }
 
     private static int occurrences(String text, String part) {

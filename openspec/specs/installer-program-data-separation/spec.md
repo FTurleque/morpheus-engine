@@ -1,9 +1,11 @@
+# installer-program-data-separation Specification
+
 ## Purpose
 
 Garantir qu'aucune opération de l'installeur Windows, installation, mise à jour ou désinstallation, ne détruit un état
 persistant de MORPHEUS. Page durable : `/docs/developer/specifications/installer-program-data-separation.md`.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: L'installeur refuse une racine persistante placée sous le répertoire du programme
 
@@ -37,13 +39,25 @@ courts de Windows et le séparateur final. Le refus DOIT nommer la racine et le 
 
 Avant de mettre une entrée de côté ou d'en supprimer une, le moteur de mise à jour DOIT (MUST) chercher un état persistant
 de MORPHEUS sous le répertoire du programme, mise de côté d'une transaction interrompue comprise. S'il en trouve un, il NE
-DOIT PAS (MUST NOT) le déplacer ni le supprimer : il refuse, nomme l'emplacement et dit de le déplacer hors du programme.
+DOIT PAS (MUST NOT) le supprimer : il refuse, le laisse ou le remet à sa place, la nomme et dit de le déplacer hors du
+programme.
 
 #### Scenario: Base de données sous le programme
 - **GIVEN** une installation dont le répertoire porte `data\morpheus.db`
 - **WHEN** une mise à jour est lancée
 - **THEN** elle est refusée, la fenêtre et `install.log` nomment `data`
 - **AND** la base est identique octet pour octet et la version installée répond toujours
+
+#### Scenario: Base déplacée seule, journal resté
+- **GIVEN** une installation dont le répertoire porte `data\morpheus.db-journal` sans sa base
+- **WHEN** une mise à jour est lancée
+- **THEN** elle est refusée, nomme le journal et dit de déplacer une base avec ses fichiers voisins
+- **AND** le journal est identique octet pour octet
+
+#### Scenario: État écrit pendant la mise de côté
+- **GIVEN** une mise à jour dont la recherche n'a trouvé aucun état
+- **WHEN** un programme écrit une base sous le programme avant la fin de la mise de côté
+- **THEN** la version précédente et la base reviennent à leur place, et le refus nomme la base
 
 #### Scenario: État dans la mise de côté d'une transaction interrompue
 - **GIVEN** une transaction arrêtée à la phase `committed`, dont la mise de côté porte une base
