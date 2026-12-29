@@ -184,8 +184,9 @@ MINOS 1.3.0 garde son stockage dans son répertoire de données : aucune base n'
   projet ; que le projet neutre soit le seul enregistré se vérifie par `minos project list`.
 - **`constraints`** : NEXUS refuse toute contrainte non vide. L'enregistrement n'en porte donc aucune, et cet argument de la passerelle
   n'est pas prouvé.
-- **Projet neutre gardé comme donnée** : ses fichiers portent un suffixe `.txt`, sans quoi les contrôles du dépôt compteraient son
-  `pom.xml` parmi les modules et sa classe parmi les types du produit. L'empreinte se calcule sur les noms sans ce suffixe.
+- **Projet neutre gardé comme donnée** : ses fichiers portent un suffixe `.txt`, et ses classes sont sous `main/` et `test/` au lieu de
+  `src/main/java/` et `src/test/java/`, sans quoi les contrôles du dépôt compteraient son `pom.xml` parmi les modules et sa classe
+  parmi les sources du produit. L'empreinte se calcule sur les chemins du vrai projet, que citent les réponses enregistrées.
 - **Empreinte du projet neutre** : elle est comparée au projet versionné dans le module MINOS, qui le porte. `RecordedPeerCopiesStayInStepTest`
   exige la même dans la fiche de NEXUS ; les deux pairs s'enregistrent donc ensemble quand le projet change.
 - **Durées** : `durationMs` de NEXUS change à chaque enregistrement, et les valeurs attendues avec lui.

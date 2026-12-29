@@ -213,7 +213,8 @@ record PeerRecording(SortedMap<String, String> files) {
 
     /**
      * The digest of a source tree: relative paths and texts, whatever the line endings of the checkout. The versioned
-     * tree carries a {@code .txt} suffix, so that no scan of the repository takes it for a module; it does not count.
+     * tree carries a {@code .txt} suffix and keeps its classes under {@code main} and {@code test}, so that no control of
+     * the repository takes it for a module or for production sources; the digest is the one of the real project.
      */
     static String treeDigest(Path root) throws IOException {
         List<Path> sources;
@@ -222,7 +223,8 @@ record PeerRecording(SortedMap<String, String> files) {
         }
         SortedMap<String, String> texts = new TreeMap<>();
         for (Path source : sources) {
-            texts.put(root.relativize(source).toString().replace('\\', '/').replaceFirst("\\.txt$", ""),
+            texts.put(root.relativize(source).toString().replace('\\', '/')
+                            .replaceFirst("\\.txt$", "").replaceFirst("^(main|test)/", "src/$1/java/"),
                     new String(Files.readAllBytes(source), StandardCharsets.UTF_8).replace("\r\n", "\n"));
         }
         StringBuilder tree = new StringBuilder();

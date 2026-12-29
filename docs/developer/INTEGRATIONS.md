@@ -95,9 +95,10 @@ Les tests de `morpheus-integration-minos` et de `morpheus-integration-nexus` rej
 `src/test/resources/recorded/` ([contrat](specifications/mcp-peer-response-contract.md)). Adopter une nouvelle version d'un pair, ou
 changer le projet neutre, demande un nouvel enregistrement. Un fichier enregistré ne se corrige pas à la main.
 
-1. Copier `morpheus-integration-minos/src/test/resources/recorded/neutral-project` dans un dossier jetable, et retirer le suffixe `.txt`
-   de chaque fichier : il évite que les contrôles du dépôt prennent ce projet pour un module. Créer un répertoire de données vide par
-   pair. Pointer `MINOS_HOME` et `NEXUS_HOME` dessus pour les étapes 2 et 3, et donner `-Duser.home` à MINOS :
+1. Recopier `morpheus-integration-minos/src/test/resources/recorded/neutral-project` dans un dossier jetable, sous la forme d'un
+   projet Maven : `pom.xml.txt` devient `pom.xml`, le contenu de `main/` va dans `src/main/java/`, celui de `test/` dans
+   `src/test/java/`, et chaque fichier perd son suffixe `.txt`. Le rangement versionné évite que les contrôles du dépôt prennent ce
+   projet pour un module ou pour des sources de production. Créer un répertoire de données vide par pair. Pointer `MINOS_HOME` et `NEXUS_HOME` dessus pour les étapes 2 et 3, et donner `-Duser.home` à MINOS :
    son import écrit aussi un dossier de travail dans le répertoire du compte.
 2. Enregistrer et indexer le projet sous le nom `neutral-greeting` avec chaque pair. Sous Linux, MINOS demande, pour un projet
    Java, un dépôt Maven désigné (`MINOS_SCIP_JAVA_MAVEN_REPOSITORY`) et un cgroup délégué, qu'il occupe seul
