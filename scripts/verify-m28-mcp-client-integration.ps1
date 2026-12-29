@@ -19,7 +19,7 @@ function Assert-True([bool] $Condition, [string] $Message) {
 }
 
 function Read-Json([string] $Path) {
-    return Get-Content -Raw -LiteralPath $Path | ConvertFrom-Json
+    return [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
 }
 
 function Write-Utf8Json([string] $Path, [object] $Value) {
@@ -1232,8 +1232,158 @@ public static extern int GetPrivateProfileString(string section, string key, str
     Assert-True ($S23Message -eq '') "Scenario23 - codex accepted its entry, and the setup says: $S23Message"
     Assert-True ((Read-IniValueAsSetup $S23Report 'codex' 'Configured') -eq '0' -and (Read-IniValueAsSetup $S23Report 'codex' 'Reason') -eq 'hidden') 'Scenario23 - the report does not say that the values of codex are hidden.'
 
+    # Scenario 24: an entry of a JSON file its user completed is kept, as the one of a command line client: neither the repair
+    # nor the uninstallation touches the file. The same entry, left intact, is repaired then removed.
+    $S24Root = Join-Path $Root2 'scenario-24'
+    New-Item -ItemType Directory -Force -Path $S24Root | Out-Null
+    $S24Config = Join-Path $S24Root 'mcp.json'
+    $S24Common = @{
+        ConfigRoot = $CliConfig; StatePath = (Join-Path $S24Root 'registry.json'); LogPath = (Join-Path $S24Root 'mcp-clients.log')
+        BackupRoot = (Join-Path $S24Root 'backups'); CopilotJetBrainsConfigPath = $S24Config; WarningAction = 'SilentlyContinue'
+    }
+    & $Manager @S24Common -InstallRoot $CliOldInstall -CopilotJetBrains -DataRoot $CliOldData 6> $null
+    $S24Written = [System.IO.File]::ReadAllText($S24Config, [System.Text.Encoding]::UTF8)
+    $S24Registry = [System.IO.File]::ReadAllText($S24Common.StatePath, [System.Text.Encoding]::UTF8)
+    $S24Completions = [ordered]@{
+        'a variable' = { param($Entry) $Entry.env | Add-Member -MemberType NoteProperty -Name 'MORPHEUS_OPERATIONAL_LOGS' -Value 'private-value' }
+        'an option' = { param($Entry) $Entry.args = @('mcp', '--stdio', '--tools', 'core') }
+        'an argument in another case' = { param($Entry) $Entry.args = @('mcp', '--STDIO') }
+        'a setting' = { param($Entry) $Entry | Add-Member -MemberType NoteProperty -Name 'timeout' -Value 90000 }
+    }
+    foreach ($Name in $S24Completions.Keys) {
+        $Completed = $S24Written | ConvertFrom-Json
+        & $S24Completions[$Name] $Completed.servers.morpheus
+        Write-Utf8Json -Path $S24Config -Value $Completed
+        [System.IO.File]::WriteAllText($S24Common.StatePath, $S24Registry, [System.Text.UTF8Encoding]::new($false))
+        $Before = [System.IO.File]::ReadAllText($S24Config, [System.Text.Encoding]::UTF8)
+        $Row = Invoke-Detect -DetectInstallRoot $CliNewInstall -DetectDataRoot $CliNewData -DetectConfigRoot $CliConfig -DetectStatePath $S24Common.StatePath `
+            -DetectOut (Join-Path $S24Root 'report.ini') -DetectCopilotJetBrainsConfig $S24Config `
+            -DetectClaudeDesktopConfig (Join-Path $CliRoot 'no-claude-desktop\claude_desktop_config.json') -DetectPath $env:Path
+        Assert-ClientState $Row 'copilot-jetbrains' 'Conflict' "Scenario24 - $Name"
+        foreach ($Action in @('Install', 'Uninstall')) {
+            $Selection = if ($Action -eq 'Install') { @{ CopilotJetBrains = $true } } else { @{} }
+            $Warnings = @()
+            & $Manager @S24Common @Selection -Action $Action -InstallRoot $CliNewInstall -DataRoot $CliNewData -WarningVariable Warnings 6> $null
+            Assert-True ([System.IO.File]::ReadAllText($S24Config, [System.Text.Encoding]::UTF8) -ceq $Before) "Scenario24 - $Action changed an entry its user completed with $Name."
+            Assert-True (($Warnings -join ' ') -match 'preserv') "Scenario24 - $Action does not say that the entry completed with $Name is kept: $($Warnings -join ' ')"
+            Assert-True ((Read-Json -Path $S24Common.StatePath).clients[0].dataRoot -ceq $CliOldData) "Scenario24 - $Action changed what the registry says of the entry completed with $Name."
+        }
+    }
+    # An entry MORPHEUS did not write, completed too, starts the requested program on the requested roots: it is the user's, and
+    # it is configured. So it stays, in place and said so, at the next installation and after the uninstallation.
+    $Completed = $S24Written | ConvertFrom-Json
+    & $S24Completions['a variable'] $Completed.servers.morpheus
+    & $S24Completions['a setting'] $Completed.servers.morpheus
+    Write-Utf8Json -Path $S24Config -Value $Completed
+    $Before = [System.IO.File]::ReadAllText($S24Config, [System.Text.Encoding]::UTF8)
+    Remove-Item -LiteralPath $S24Common.StatePath
+    foreach ($Pass in @('first', 'second')) {
+        $Warnings = @()
+        $Result = & $Manager @S24Common -InstallRoot $CliOldInstall -CopilotJetBrains -DataRoot $CliOldData -PassThru -WarningVariable Warnings 6> $null
+        Assert-True ($Result.Outcome -eq 'current' -and $Warnings.Count -eq 0) "Scenario24 - a completed entry that is not managed is refused at the $Pass installation: $($Result.Outcome) $($Warnings -join ' ')"
+        Assert-True ((Read-Json -Path $S24Common.StatePath).clients[0].ownership -ceq 'preexisting') "Scenario24 - MORPHEUS takes an entry it did not write at the $Pass installation."
+    }
+    & $Manager @S24Common -InstallRoot $CliOldInstall -Action Uninstall -DataRoot $CliOldData 6> $null
+    Assert-True ([System.IO.File]::ReadAllText($S24Config, [System.Text.Encoding]::UTF8) -ceq $Before) 'Scenario24 - a completed entry that is not managed was changed.'
+    [System.IO.File]::WriteAllText($S24Common.StatePath, $S24Registry, [System.Text.UTF8Encoding]::new($false))
+
+    [System.IO.File]::WriteAllText($S24Config, $S24Written, [System.Text.UTF8Encoding]::new($false))
+    & $Manager @S24Common -InstallRoot $CliNewInstall -CopilotJetBrains -DataRoot $CliNewData 6> $null
+    Assert-True ((Read-Json -Path $S24Config).servers.morpheus.env.MORPHEUS_DATA_DIR -ceq $CliNewData) 'Scenario24 - an intact entry was not repaired.'
+    & $Manager @S24Common -InstallRoot $CliNewInstall -Action Uninstall -DataRoot $CliNewData 6> $null
+    Assert-True ($null -eq (Read-Json -Path $S24Config).servers.PSObject.Properties['morpheus']) 'Scenario24 - an intact entry was not removed.'
+
+    # Scenario 25: the roots at the head of the registry are those of a client. A run that updated none leaves them as they were.
+    $S25Root = Join-Path $Root2 'scenario-25'
+    New-Item -ItemType Directory -Force -Path $S25Root | Out-Null
+    New-FakeMcpCli -Directory $S25Root -Name 'codex' | Out-Null
+    $S25State = Join-Path $S25Root 'registry.json'
+    $S25Common = @{
+        InstallRoot = $CliOldInstall; ConfigRoot = $CliConfig; StatePath = $S25State; LogPath = (Join-Path $S25Root 'mcp-clients.log')
+        BackupRoot = (Join-Path $S25Root 'backups'); CopilotJetBrainsConfigPath = (Join-Path $S25Root 'mcp.json'); WarningAction = 'SilentlyContinue'
+    }
+    $SavedPath = $env:Path
+    try {
+        $env:Path = "$S25Root;$SavedPath"
+        & $Manager @S25Common -Codex -DataRoot $CliOldData 6> $null
+        & $Manager @S25Common -Codex -DataRoot $CliNewData 6> $null
+        Assert-True ((Read-Json -Path $S25State).dataRoot -ceq $CliOldData) "Scenario25 - no client carries the requested roots, and the registry starts with them: $((Read-Json -Path $S25State).dataRoot)"
+        $S25Seen = Get-RegistryRoots $S25State 'scenario25'
+        Assert-True ($S25Seen[0] -ceq $CliOldData) "Scenario25 - the wizard would start from '$($S25Seen[0])'."
+        & $Manager @S25Common -Codex -CopilotJetBrains -DataRoot $CliNewData 6> $null
+        Assert-True ((Read-Json -Path $S25State).dataRoot -ceq $CliNewData) 'Scenario25 - a client carries the requested roots, and the registry starts with others.'
+    }
+    finally { $env:Path = $SavedPath }
+
+    # Scenario 26: a registry that cannot be read is kept, and nothing is written. The product is uninstalled all the same.
+    $S26Root = Join-Path $Root2 'scenario-26'
+    New-Item -ItemType Directory -Force -Path $S26Root | Out-Null
+    New-FakeMcpCli -Directory $S26Root -Name 'codex' | Out-Null
+    $S26Config = Join-Path $S26Root 'mcp.json'
+    $S26State = Join-Path $S26Root 'registry.json'
+    $S26Common = @{
+        InstallRoot = $CliOldInstall; ConfigRoot = $CliConfig; StatePath = $S26State; LogPath = (Join-Path $S26Root 'mcp-clients.log')
+        BackupRoot = (Join-Path $S26Root 'backups'); CopilotJetBrainsConfigPath = $S26Config; WarningAction = 'SilentlyContinue'
+    }
+    & $Manager @S26Common -CopilotJetBrains -DataRoot $CliOldData 6> $null
+    $S26Entry = [System.IO.File]::ReadAllText($S26Config, [System.Text.Encoding]::UTF8)
+    $S26Whole = [System.IO.File]::ReadAllText($S26State, [System.Text.Encoding]::UTF8)
+    foreach ($Damaged in @($S26Whole.Substring(0, [int]($S26Whole.Length / 2)), '', '{ "clients": [ { "displayName": "no id" } ] }')) {
+        [System.IO.File]::WriteAllText($S26State, $Damaged, [System.Text.UTF8Encoding]::new($false))
+        # The wizard says why it offers nothing, whether the client holds an entry (JetBrains) or none (Codex).
+        $Row = Invoke-Detect -DetectInstallRoot $CliOldInstall -DetectDataRoot $CliOldData -DetectConfigRoot $CliConfig -DetectStatePath $S26State `
+            -DetectOut (Join-Path $S26Root 'report.ini') -DetectCopilotJetBrainsConfig $S26Config `
+            -DetectClaudeDesktopConfig (Join-Path $CliRoot 'no-claude-desktop\claude_desktop_config.json') -DetectPath "$S26Root;$env:Path"
+        foreach ($Id in @('copilot-jetbrains', 'codex')) {
+            Assert-ClientState $Row $Id 'Conflict' 'Scenario26'
+            Assert-True $Row[$Id].Reason.Contains('the registry of the MCP clients cannot be read; left as-is') "Scenario26 - the detection of $Id says: $($Row[$Id].Reason)"
+        }
+        foreach ($Action in @('Install', 'Uninstall')) {
+            $Selection = if ($Action -eq 'Install') { @{ CopilotJetBrains = $true } } else { @{} }
+            $Warnings = @()
+            $Said = & $Manager @S26Common @Selection -Action $Action -DataRoot $CliNewData -WarningVariable Warnings 6>&1 | Out-String
+            Assert-True ((Test-Path -LiteralPath $S26State) -and [System.IO.File]::ReadAllText($S26State, [System.Text.Encoding]::UTF8) -ceq $Damaged) "Scenario26 - $Action changed a registry it cannot read: '$Damaged'."
+            Assert-True ([System.IO.File]::ReadAllText($S26Config, [System.Text.Encoding]::UTF8) -ceq $S26Entry) "Scenario26 - $Action changed a client without knowing which entries are its own."
+            Assert-True (($Warnings -join ' ').Contains($S26State) -and -not $Said.Contains('removed') -and -not $Said.Contains('complete')) "Scenario26 - $Action announces: $Said $($Warnings -join ' ')"
+        }
+    }
+    $S26Refused = $false
+    try { & $Manager @S26Common -Action Uninstall -DataRoot $CliOldData -Strict } catch { $S26Refused = $true }
+    Assert-True $S26Refused 'Scenario26 - -Strict accepted a registry that cannot be read.'
+    # The setup starts the uninstallation as a program: its exit code says that nothing stops the removal of the product.
+    & (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File $Manager -InstallRoot $CliOldInstall `
+        -Action Uninstall -DataRoot $CliOldData -ConfigRoot $CliConfig -StatePath $S26State -LogPath $S26Common.LogPath -BackupRoot $S26Common.BackupRoot | Out-Null
+    Assert-True ($LASTEXITCODE -eq 0) "Scenario26 - the uninstallation fails with exit code $LASTEXITCODE."
+
+    # The registry is replaced in one step: whoever has the previous one open still reads it whole.
+    [System.IO.File]::WriteAllText($S26State, $S26Whole, [System.Text.UTF8Encoding]::new($false))
+    $S26Share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
+    $S26Reader = [System.IO.StreamReader]::new([System.IO.File]::Open($S26State, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $S26Share))
+    try {
+        & $Manager @S26Common -CopilotJetBrains -DataRoot $CliNewData 6> $null
+        Assert-True ($S26Reader.ReadToEnd() -ceq $S26Whole) 'Scenario26 - the registry was rewritten in place: a run stopped meanwhile would leave a part of it.'
+    }
+    finally { $S26Reader.Dispose() }
+    Assert-True ((Read-Json -Path $S26State).clients[0].dataRoot -ceq $CliNewData -and -not (Test-Path -LiteralPath "$S26State.new")) 'Scenario26 - the registry was not replaced.'
+
+    # A registry that cannot be replaced stays whole, and the copy written beside it goes away. So does the one a stopped run left.
+    $S26Current = [System.IO.File]::ReadAllText($S26State, [System.Text.Encoding]::UTF8)
+    $S26Reader = [System.IO.File]::Open($S26State, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+    $S26Refused = $false
+    try { & $Manager @S26Common -CopilotJetBrains -DataRoot $CliOldData 6> $null }
+    catch { $S26Refused = $true }
+    finally { $S26Reader.Dispose() }
+    Assert-True $S26Refused 'Scenario26 - a registry that could not be written is not said.'
+    Assert-True ([System.IO.File]::ReadAllText($S26State, [System.Text.Encoding]::UTF8) -ceq $S26Current) 'Scenario26 - a registry in use was changed.'
+    Assert-True (-not (Test-Path -LiteralPath "$S26State.new")) 'Scenario26 - the copy of a registry that could not be replaced was left.'
+    [System.IO.File]::WriteAllText($S26State, $S26Whole, [System.Text.UTF8Encoding]::new($false))
+    [System.IO.File]::WriteAllText($S26Config, $S26Entry, [System.Text.UTF8Encoding]::new($false))
+    [System.IO.File]::WriteAllText("$S26State.new", '{', [System.Text.UTF8Encoding]::new($false))
+    & $Manager @S26Common -Action Uninstall -DataRoot $CliOldData 6> $null
+    Assert-True (-not (Test-Path -LiteralPath $S26State) -and -not (Test-Path -LiteralPath "$S26State.new")) 'Scenario26 - the uninstallation left a registry or its copy.'
+
     Write-Host 'M28 MCP client preflight verification: PASS' -ForegroundColor Green
-    Write-Host 'scenarios=23 states=NotDetected,Available,AlreadyManaged,NeedsRepair,Conflict shim-rejection=PASS stale-repair=PASS timeout-bound=PASS repair-cause=PASS registry-roots=PASS unobserved-client-kept=PASS cli-repair=PASS completed-entry-kept=PASS failed-repair-restored=PASS interrupted-repair=PASS setup-compares-values=PASS'
+    Write-Host 'scenarios=26 completed-json-kept=PASS registry-head=PASS unreadable-registry-kept=PASS states=NotDetected,Available,AlreadyManaged,NeedsRepair,Conflict shim-rejection=PASS stale-repair=PASS timeout-bound=PASS repair-cause=PASS registry-roots=PASS unobserved-client-kept=PASS cli-repair=PASS completed-entry-kept=PASS failed-repair-restored=PASS interrupted-repair=PASS setup-compares-values=PASS'
 }
 finally {
     $env:Path = $BasePath

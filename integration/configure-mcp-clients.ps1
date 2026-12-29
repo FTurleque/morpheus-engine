@@ -291,18 +291,28 @@ function New-MorpheusServerConfig {
     }
 }
 
+# The registry is the only proof of which entries MORPHEUS wrote. One that cannot be read is kept as it is, and nothing is
+# written: neither the registry, which would forget the entries it described, nor a client.
 $ManagedEntries = @()
+$RegistryDataRoot = ''
+$RegistryConfigRoot = ''
+$RegistryUnread = $false
 if (Test-Path -LiteralPath $StatePath -PathType Leaf) {
     try {
         $ExistingState = Read-JsonObject -Path $StatePath
-        $ExistingClients = Get-ObjectPropertyValue -Root $ExistingState -Name 'clients'
-        if ($null -ne $ExistingClients) {
-            $ManagedEntries = @($ExistingClients)
+        $ManagedEntries = @(Get-ObjectPropertyValue -Root $ExistingState -Name 'clients' | Where-Object { $null -ne $_ })
+        if ($ManagedEntries.Count -eq 0 -or
+                @($ManagedEntries | Where-Object { [string]::IsNullOrWhiteSpace([string](Get-ObjectPropertyValue -Root $_ -Name 'id')) }).Count -gt 0) {
+            throw "it names no client."
         }
+        $RegistryDataRoot = [string](Get-ObjectPropertyValue -Root $ExistingState -Name 'dataRoot')
+        $RegistryConfigRoot = [string](Get-ObjectPropertyValue -Root $ExistingState -Name 'configRoot')
     }
     catch {
-        Fail-Or-Warn "Unable to read existing MCP integration state: $($_.Exception.Message)"
         $ManagedEntries = @()
+        $RegistryUnread = $true
+        Fail-Or-Warn ("The registry of the MCP clients, '$StatePath', cannot be read: $($_.Exception.Message) It was kept, and no client is " +
+            'changed. Repair it, or move it away: the entries it described then no longer belong to MORPHEUS.')
     }
 }
 
@@ -317,20 +327,50 @@ function Get-EntryOwnership([object] $Entry) {
     return 'managed'
 }
 
+function Test-ClientCarriesRoots([string] $Data, [string] $Config) {
+    return @($script:ManagedEntries | Where-Object {
+            ([string](Get-ObjectPropertyValue -Root $_ -Name 'dataRoot')).Equals($Data, [StringComparison]::OrdinalIgnoreCase) -and
+            ([string](Get-ObjectPropertyValue -Root $_ -Name 'configRoot')).Equals($Config, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+}
+
+# The roots at the head of the registry are those a wizard that remembers none starts from: they are the ones of a client. The
+# requested ones come first, then those already there, then those of the last client written.
 function Save-ManagedState {
     if ($script:ManagedEntries.Count -eq 0) {
-        Remove-Item -LiteralPath $StatePath -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $StatePath, "$StatePath.new" -Force -ErrorAction SilentlyContinue
         return
+    }
+    if (Test-ClientCarriesRoots $DataRoot $ConfigRoot) {
+        $script:RegistryDataRoot = $DataRoot
+        $script:RegistryConfigRoot = $ConfigRoot
+    }
+    elseif (-not (Test-ClientCarriesRoots $script:RegistryDataRoot $script:RegistryConfigRoot)) {
+        $Last = $script:ManagedEntries[-1]
+        $script:RegistryDataRoot = [string](Get-ObjectPropertyValue -Root $Last -Name 'dataRoot')
+        $script:RegistryConfigRoot = [string](Get-ObjectPropertyValue -Root $Last -Name 'configRoot')
     }
     $State = [pscustomobject][ordered]@{
         formatVersion = 1
         updatedAt = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
         installRoot = $InstallRoot
-        dataRoot = $DataRoot
-        configRoot = $ConfigRoot
+        dataRoot = $script:RegistryDataRoot
+        configRoot = $script:RegistryConfigRoot
         clients = @($script:ManagedEntries)
     }
-    Write-JsonObject -Path $StatePath -Value $State
+    # Written beside and put in place in one step: a run stopped while it writes leaves the previous registry whole.
+    # Should the replacement fail with the previous one already gone, the new copy is the only registry left: it takes its place.
+    $Written = "$StatePath.new"
+    $Whole = $false
+    try {
+        Write-JsonObject -Path $Written -Value $State
+        $Whole = $true
+        if (Test-Path -LiteralPath $StatePath -PathType Leaf) { [System.IO.File]::Replace($Written, $StatePath, [NullString]::Value) }
+        else { [System.IO.File]::Move($Written, $StatePath) }
+    }
+    finally {
+        if ($Whole -and (Test-Path -LiteralPath $Written) -and -not (Test-Path -LiteralPath $StatePath)) { [System.IO.File]::Move($Written, $StatePath) }
+        else { Remove-Item -LiteralPath $Written -Force -ErrorAction SilentlyContinue }
+    }
 }
 
 # The registry outlives a run: what it says of a client proves nothing of what this run found there.
@@ -347,7 +387,14 @@ function Remove-ManagedEntry([string] $Id) {
     Save-ManagedState
 }
 
-function Test-ManagedJsonEntryMatches([object] $Entry, [object] $Current) {
+function Test-PropertyNames([object] $Value, [string[]] $Names) {
+    if ($null -eq $Value) { return $false }
+    $Found = @($Value.PSObject.Properties | ForEach-Object { $_.Name })
+    return $Found.Count -eq $Names.Count -and @($Found | Where-Object { $_ -cnotin $Names }).Count -eq 0
+}
+
+# The entry starts the same program on the same roots, whatever else its user added.
+function Test-JsonEntryCarries([object] $Entry, [object] $Current) {
     if ($null -eq $Current) { return $false }
     $CurrentCommand = [string](Get-ObjectPropertyValue -Root $Current -Name 'command')
     if ([string]::IsNullOrWhiteSpace($CurrentCommand) -or
@@ -369,9 +416,17 @@ function Test-ManagedJsonEntryMatches([object] $Entry, [object] $Current) {
             $CurrentConfig.Equals($ExpectedConfig, [StringComparison]::OrdinalIgnoreCase)
 }
 
+# Exactly what MORPHEUS writes: an entry with anything else in it was completed by its user, and replacing or removing it would
+# lose that. Only a repair and a removal ask for it.
+function Test-ManagedJsonEntryMatches([object] $Entry, [object] $Current) {
+    if (-not (Test-PropertyNames $Current @('command', 'args', 'env')) -or
+            -not (Test-PropertyNames $Current.env @('MORPHEUS_DATA_DIR', 'MORPHEUS_CONFIG_DIR'))) { return $false }
+    return (Test-JsonEntryCarries $Entry $Current) -and ($Current.args -join ' ') -ceq 'mcp --stdio'
+}
+
 function Test-DesiredJsonEntryMatches([object] $Current) {
     $Expected = [pscustomobject]@{ command = $MorpheusExe; dataRoot = $DataRoot; configRoot = $ConfigRoot }
-    return Test-ManagedJsonEntryMatches -Entry $Expected -Current $Current
+    return Test-JsonEntryCarries -Entry $Expected -Current $Current
 }
 
 function New-JsonStateEntry(
@@ -1097,12 +1152,18 @@ function New-ManagedState([object] $Entry, [string] $DisplayName, [bool] $Repair
     return New-ClientState $false $false $true $false "$DisplayName - configuration needs to be updated (changed: $Cause)." $Cause $RepairSupported
 }
 
+# Nobody can tell whose the entry is, nor whether there is one to add: nothing is offered.
+function New-UnreadRegistryState([string] $DisplayName) {
+    return New-ClientState $false $false $false $true "$DisplayName - the registry of the MCP clients cannot be read; left as-is. See $LogPath"
+}
+
 function Get-JsonClientState(
     [string] $Id, [string] $DisplayName, [string] $ConfigPath, [string] $ContainerName, [bool] $ClientPresent
 ) {
     if (-not $ClientPresent) {
         return New-ClientState $false $false $false $false "$DisplayName is not detected on this machine."
     }
+    if ($RegistryUnread) { return New-UnreadRegistryState $DisplayName }
 
     $Root = $null
     try { $Root = Read-JsonObject -Path $ConfigPath }
@@ -1123,6 +1184,9 @@ function Get-JsonClientState(
     if ((Get-EntryOwnership -Entry $Managed) -eq 'preexisting') {
         return New-ClientState $false $true $false $false "$DisplayName - already configured."
     }
+    if (Test-DesiredJsonEntryMatches -Current $Existing) {
+        return New-ClientState $false $true $false $false "$DisplayName - already configured."
+    }
     if (-not (Test-ManagedJsonEntryMatches -Entry $Managed -Current $Existing)) {
         return New-ClientState $false $false $false $true "$DisplayName - the 'morpheus' MCP entry was modified manually; left as-is."
     }
@@ -1136,6 +1200,7 @@ function Get-CliClientState(
     if ([string]::IsNullOrWhiteSpace($ToolPath)) {
         return New-ClientState $false $false $false $false "$DisplayName is not detected (no working '$ToolName' executable found on PATH)."
     }
+    if ($RegistryUnread) { return New-UnreadRegistryState $DisplayName }
     $Managed = Get-ManagedEntry -Id $Id
     $Read = Read-CliEntry -Id $Id -ToolPath $ToolPath -GetArguments $GetArguments
     if ($Read.ExitCode -ne 0) {
@@ -1239,6 +1304,11 @@ if ($Action -in @('Detect', 'Roots')) {
     $Out = [System.IO.Path]::GetFullPath($Out)
     if ($Action -eq 'Detect') { Write-DetectReport } else { Write-RootsReport }
     Write-IntegrationLog "END action=$Action out='$Out'"
+    return
+}
+
+if ($RegistryUnread) {
+    Write-IntegrationLog "END action=$Action registry=unread"
     return
 }
 

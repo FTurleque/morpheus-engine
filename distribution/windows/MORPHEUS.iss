@@ -1470,7 +1470,7 @@ end;
 // Referenced from [UninstallRun] via {code:UninstallParameters}. A static Parameters string in [UninstallRun]
 // cannot call BuildSmokeOverrideParameters, so a smoke build's uninstall would otherwise ignore the very
 // overrides its install honored and reach for the real LocalAppData paths instead. Inno Setup expands it while it installs:
-// the roots are the effective ones of that installation, which the registry of the clients keeps if an entry stays.
+// the roots are the effective ones of that installation, which the registry of the clients keeps if an entry that stays has them.
 function UninstallParameters(Param: String): String;
 begin
   Result :=

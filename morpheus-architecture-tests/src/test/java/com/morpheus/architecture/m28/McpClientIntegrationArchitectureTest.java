@@ -393,6 +393,13 @@ class McpClientIntegrationArchitectureTest {
         }
         assertFalse(manager.contains(".IndexOf([string]$Entry.command"), "a search for a part of the text takes a completed entry for an intact one");
 
+        TextOrder.assertBefore(where, manager, "\nif ($RegistryUnread) {\n", "\nif ($Action -eq 'Install') {\n",
+                "a registry that cannot be read stops the run before anything is written");
+        String exact = between(manager, "function Test-ManagedJsonEntryMatches(", "\n}\n");
+        assertTrue(exact.contains("Test-PropertyNames $Current @('command', 'args', 'env')")
+                        && exact.contains("Test-PropertyNames $Current.env @('MORPHEUS_DATA_DIR', 'MORPHEUS_CONFIG_DIR')"),
+                "an entry of a JSON file that holds anything else was completed by its user");
+
         TextOrder.assertBefore(where, repair, "$Remove = Invoke-NativeCapture", "$Add = Invoke-NativeCapture",
                 "a client refuses a second entry of the same name");
         TextOrder.assertBefore(where, repair, "$Add = Invoke-NativeCapture", "if (Test-CliEntryCarries $Read $Requested) {",

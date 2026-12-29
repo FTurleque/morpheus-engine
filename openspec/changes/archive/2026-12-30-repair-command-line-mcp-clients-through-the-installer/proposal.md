@@ -38,8 +38,7 @@ preuves.
 scénarios, les pages MCP.
 
 **Exclus :**
-- Les clients configurés par fichier JSON : ils sont déjà réparés. Une option ajoutée y est conservée, une variable ajoutée ne
-  l'est pas : ce défaut antérieur se corrige à part.
+- Les clients configurés par fichier JSON : ils sont déjà réparés, et une entrée complétée y est conservée.
 - Écrire directement dans les fichiers des clients en ligne de commande : leur format ne nous appartient pas.
 - Choisir quand proposer la réparation : change `remember-the-chosen-roots-across-installer-updates`.
 - Une entrée étrangère ou préexistante : elle reste intacte.

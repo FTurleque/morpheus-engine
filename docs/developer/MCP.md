@@ -273,6 +273,11 @@ horodatage
 
 Ce registre est une preuve de propriété technique, pas une source de vérité métier.
 
+Il est écrit à côté puis mis en place en une étape. Ses racines de tête, dont part un installeur qui n'en retient aucune, sont
+toujours celles d'un client : les racines demandées si un client les porte, sinon celles qui y étaient. Un registre illisible
+est gardé tel quel : ni l'installation ni la désinstallation n'écrivent alors quoi que ce soit, le message et `mcp-clients.log`
+le disent, et le produit se désinstalle quand même.
+
 ## 10. Installation conservatrice
 
 Règles d’upsert :
@@ -297,7 +302,7 @@ La désinstallation est exclusivement pilotée par le registre :
 
 ```text
 ownership=preexisting        jamais supprimé
-managed + forme identique    supprimé
+managed + forme identique    supprimé (rien d'autre dans l'entrée : ni variable, ni option, ni réglage ajouté)
 managed + forme modifiée     préservé
 managed + valeurs masquées   préservé (Codex : `codex mcp remove morpheus`)
 client qui ne répond pas     préservé

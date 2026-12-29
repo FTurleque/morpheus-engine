@@ -88,7 +88,13 @@ Il applique les garanties suivantes :
 - journal sous `%LOCALAPPDATA%\MORPHEUS\mcp-clients.log` ;
 - sauvegardes sous `%LOCALAPPDATA%\MORPHEUS\backups\mcp-clients` ;
 - désinstallation limitée aux entrées toujours conformes à celles créées par MORPHEUS ;
-- conservation d’une entrée modifiée manuellement après installation.
+- conservation d’une entrée modifiée manuellement après installation, une variable ou un réglage ajouté compris ;
+- arrêt sans rien écrire quand le registre des clients (`%LOCALAPPDATA%\MORPHEUS\mcp-client-integrations.json`) est illisible. Il
+  est gardé : le réparer, ou le déplacer, puis relancer le setup. Les entrées déjà présentes dans les clients ne sont alors plus
+  gérées par MORPHEUS ;
+- désinstallation faite avec un registre illisible : le produit est retiré, mais chaque client garde son entrée `morpheus`, qui
+  nomme un programme absent. La retirer à la main (`claude mcp remove morpheus`, `copilot mcp remove morpheus`,
+  `codex mcp remove morpheus`, ou la clé `morpheus` du fichier JSON de Claude Desktop et de JetBrains), puis supprimer le registre.
 
 ## 2. Premier échange avec un assistant
 
