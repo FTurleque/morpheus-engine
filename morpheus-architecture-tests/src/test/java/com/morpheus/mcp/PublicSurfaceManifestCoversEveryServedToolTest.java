@@ -28,11 +28,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * every tool that column names is served.
  *
  * <p>The manifest imposes an explicit sentinel instead of an empty cell, so an absence is declared rather than
- * implied. Its guard checked the rows that exist -- six columns, none blank -- and never the other way round, so
- * nineteen served tools had no row, and the arbitration recorded on {@code provider.plugins.probe} ("executable
- * third-party code is not model-facing") was never applied to the tools that launch a MINOS or NEXUS peer. This
- * asks the served side: it <em>calls</em> {@code MorpheusMcpServer.toolSpecifications}, so a name added to the server
- * is a name this test knows on the day it is added, and no list of tools is written here.</p>
+ * implied. The guard of the manifest checks the rows that exist, six columns and none blank; a served tool without a
+ * row is invisible to it, and so is the arbitration such a row would carry. This asks the served side: it
+ * <em>calls</em> {@code MorpheusMcpServer.toolSpecifications}, so a name added to the server is a
+ * name this test knows on the day it is added, and no list of tools is written here.</p>
  *
  * <p><b>What "served" means.</b> The tools of the default wiring: the constructors with no argument, no plugin
  * directory, {@code deniedWrites()} for the write capability and NEXUS disabled. A tool that only appears under
@@ -42,8 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p><b>Where it lives and why.</b> {@code toolSpecifications} is package-private, so this class sits in the
  * {@code com.morpheus.mcp} package of this module's tests, next to the manifest guards and reading the manifest
- * through {@link PublicSurfaceManifest}, the one reader of the file. A guard inside {@code morpheus-mcp} would have
- * needed a second manifest reader that nothing could hold equal to the first.</p>
+ * through {@link PublicSurfaceManifest}, the one reader of the file. A guard inside {@code morpheus-mcp} would
+ * need a second manifest reader that nothing could hold equal to the first.</p>
  *
  * <p><b>What it does not cover.</b> Only the <em>presence</em> of a row. It does not check that the {@code cli} and
  * {@code http} columns are true, that an intent is right, or that a note says what the code does. It does not tell a

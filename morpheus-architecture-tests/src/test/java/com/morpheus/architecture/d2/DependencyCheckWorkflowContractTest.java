@@ -169,28 +169,13 @@ class DependencyCheckWorkflowContractTest {
      * A summary that names where the scanned database came from is the only continuous evidence that
      * {@code NVD_API_KEY} is still being read.
      *
-     * <p>The sentinel has recorded {@code refreshedBy} from the start, and its writer states why: so a summary can
-     * name the path without re-deriving it. Nothing read it. All three call sites of the freshness report passed a
-     * literal instead, and the pull-request one -- the only summary anyone opens daily -- passed a literal that
-     * describes how the database reached the run rather than how it was produced. It said {@code trusted cache
-     * restored for this pull request} whether the refresh behind that cache had used the key or not. The key
-     * disappearing would therefore have changed nothing visible until the 72h budget expired three days later,
-     * under {@code STALE_DATABASE} -- the same reason a legitimately old cache produces.</p>
+     * <p>The pull-request summary is the only one anyone opens daily. If it said how the database reached the run and not
+     * how it was produced, a key that disappears would change nothing visible until the freshness budget expires, under
+     * {@code STALE_DATABASE}, the reason a legitimately old cache gives too.</p>
      *
-     * <p>The assertion that should have caught this was green on the wrong subject: it checked that the template
-     * {@code | Obtained via | ${source_label} |} existed in the reporting script, while its own message promised
-     * that the summary tells an API-key refresh apart from the fallback. A template accepts any string. What
-     * follows pins the chain end to end -- the writer records the provenance, the reader re-emits it on the only
-     * path the pull-request step reads, and that step extracts it and passes it on -- because a break anywhere
-     * along that chain degrades into {@code unknown} without failing anything.</p>
-     *
-     * <p>Every rule below was broken and its failure observed before this test was accepted, because the
-     * assertion it replaces was green on the very literal its message claimed to forbid. Measured on
-     * 2026-09-17: removing the extraction line, letting the literal reappear anywhere in the step, renaming the
-     * key the writer records, pointing the reader at another key, and deleting the reader OK-path re-emission
-     * each failed exactly one assertion. Putting the literal back at the call site, dropping the
-     * {@code :-unknown} default, and drifting the API-key label each failed two, the second being in
-     * {@link #databaseFreshnessAndFailureReasonsAreObservableBeforeAndWhenTheyStopTheBuild()}.</p>
+     * <p>The chain is pinned end to end: the writer records the provenance, the reader re-emits it on the only path the
+     * pull-request step reads, and that step extracts it and passes it on. A break anywhere along it degrades into
+     * {@code unknown} without failing anything, and a check of the summary template alone accepts any string.</p>
      */
     @Test
     void theProvenancePublishedOnAPullRequestIsReadFromTheSentinelNotFromALiteral() throws IOException {
@@ -247,10 +232,6 @@ class DependencyCheckWorkflowContractTest {
      * still inside its freshness budget -- and that budget already bounds how long the deviation can last. What the
      * step may not do is pass over it in silence: the deviation would then surface only as STALE_DATABASE, the same
      * reason an honestly old cache gives.</p>
-     *
-     * <p>Each rule below was broken and its failure observed on 2026-09-17: removing the guard, downgrading the
-     * annotation to a plain log line, dropping the analyzer and ref from its text, dropping the RT-13 pointer,
-     * and adding an {@code exit 1} inside the block each failed exactly one assertion, this one.</p>
      */
     @Test
     void aProvenanceThisBranchCannotHaveProducedIsWarnedAboutAndNeverRefused() throws IOException {
@@ -286,25 +267,13 @@ class DependencyCheckWorkflowContractTest {
     /**
      * A refresh that failed is not a refresh -- and it is also not, by itself, a reason to refuse the scan.
      *
-     * <p>The budget is the refusal, and it is already there: a database past
-     * {@code DEPENDENCY_CHECK_MAX_CACHE_AGE_HOURS} stops every scan, and a database with no sentinel at all
-     * stops it too. The no-key branch has always relied on exactly that -- it refreshes nothing, says so, and
-     * lets the budget decide. The key branch did not. It ran the refresh as a bare command under an exiting
-     * shell, so a key the NVD refuses killed the step outright while a trusted cache 15h old sat unused, and
-     * the failure surfaced as a raw Maven error rather than under a MORPHEUS reason. Observed on 2026-09-17:
-     * run 35269719882 on {@code develop}, {@code Error updating the NVD Data: Invalid API Key}.</p>
+     * <p>The budget is the refusal: a database past {@code DEPENDENCY_CHECK_MAX_CACHE_AGE_HOURS} stops every scan, and a
+     * database with no sentinel at all stops it too. A key the NVD refuses and an absent key both mean that nothing here
+     * refreshed the feed: they get one handling, and stay distinguishable in every message through
+     * {@code refresh_skipped_because}.</p>
      *
-     * <p>An invalid or unactivated key is epistemically the same as an absent one: nothing here refreshed the
-     * feed. The two now converge on one handling and stay distinguishable in every message through
-     * {@code refresh_skipped_because}. What must not converge is what a failed refresh is allowed to leave
-     * behind -- no sentinel, and {@code updated=false}, so nothing downstream can mistake this run for a
+     * <p>A failed refresh leaves no sentinel and {@code updated=false}, so nothing downstream can mistake the run for a
      * refresh or publish a cache in its name.</p>
-     *
-     * <p>Each rule below was broken and its failure observed on 2026-09-17: the refresh back as a bare
-     * command, the two causes collapsed into one string, the missing MORPHEUS reason, the literal back in the
-     * fallback summary, and the budget refusal removed each failed exactly one assertion. Moving
-     * {@code updated=true} out of the success branch failed two, the second in
-     * {@link #freshnessIsReadFromARefreshSentinelAndNeverFromAFileModificationTime()}.</p>
      */
     @Test
     void aRefreshThatFailedIsNotARefreshAndIsAlsoNotByItselfARefusal() throws IOException {
@@ -345,24 +314,14 @@ class DependencyCheckWorkflowContractTest {
     /**
      * A failed refresh names the key only when the log says the key was refused.
      *
-     * <p>Until 2026-09-22 every non-zero exit of the key-path refresh became "NVD_API_KEY was refused by the
-     * NVD" and a warning telling the operator to replace the key: an NVD outage, a 5xx, a quota, a network cut
-     * or an unreachable Maven repository all read as a bad key, and the recovery guide had to warn its reader not
-     * to believe the annotation before reading the log (finding CI-1). The step now captures its output the way
-     * both scan steps of the same file already do, and classifies on the marker the NVD printed when it did
-     * refuse the key: {@code Invalid API Key}, run 35269719882 on 2026-09-17. Everything else keeps the same
-     * fallback and the same budget, but under a cause that does not accuse the key.</p>
+     * <p>An NVD outage, a 5xx, a quota, a network cut and an unreachable Maven repository also end the refresh with a
+     * non-zero exit, and none of them is cured by replacing the key. The step classifies on the marker the NVD prints when
+     * it refuses the key, {@code Invalid API Key}; everything else gets the same fallback and the same budget, under a cause
+     * that does not accuse the key.</p>
      *
      * <p>Capturing through {@code tee} is only safe under {@code pipefail}: without it the condition would test
      * {@code tee}, which always succeeds, and a failed refresh would write the sentinel and publish a cache.
-     * The step sets it explicitly rather than relying on the default {@code shell: bash} flags.</p>
-     *
-     * <p>Each rule below was broken and its failure observed on 2026-09-22, each failing exactly its own
-     * assertion: the single attribution restored (no {@code grep}, one {@code else} naming the key), the other
-     * cause renamed to the refused-key string, the generic message told to replace the key, and
-     * {@code set -o pipefail} removed. The step itself was also run under {@code bash -eo pipefail} against a
-     * stub {@code mvnw} printing the 2026-09-17 marker, a 503, and a success: each took its own branch, and only
-     * the success wrote the sentinel and {@code updated=true}.</p>
+     * The step sets it explicitly, so it does not rely on the default {@code shell: bash} flags.</p>
      */
     @Test
     void aFailedRefreshNamesTheKeyOnlyWhenTheLogSaysTheKeyWasRefused() throws IOException {
@@ -403,8 +362,8 @@ class DependencyCheckWorkflowContractTest {
      *
      * <p>The goal coordinates in {@code security.yml} carry the version explicitly, so a POM bump that forgets
      * the workflow leaves CI scanning with a different analyzer than the one the build declares -- and what
-     * the workflow assumes of its refresh paths was established for the pinned version. Deriving the expectation from the POM is what keeps
-     * the two from drifting apart the way the D2 validators already did.</p>
+     * the workflow assumes of its refresh paths was established for the pinned version. The expectation is derived
+     * from the POM, so the two cannot drift apart.</p>
      */
     @Test
     void everyDependencyCheckInvocationUsesTheVersionTheRootPomPins() throws IOException {
@@ -433,19 +392,13 @@ class DependencyCheckWorkflowContractTest {
     /**
      * The cache key must answer whether this analyzer can read this database, and only the schema decides that.
      *
-     * <p>The key used to carry the plugin version, with a restore-key falling back to the previous one. That
-     * pair contradicted itself: if the version in the key meant anything the fallback discarded the meaning,
-     * and if it meant nothing the key was decoration. Measured rather than assumed, it meant nothing --
-     * Dependency-Check 12.2.2 and 13.0.0 both declare {@code data.version=5.6} and ship byte-identical
-     * {@code data/initialize.sql} and {@code data/dbStatements.properties}, because upstream changed the schema
-     * at 12.2.2 and not at 13.0.0. So the fallback was not the defect it looked like, and the plugin-versioned
-     * key was: a routine bump orphaned a readable database, and the fallback added to compensate would have
-     * matched an unreadable one just as willingly had the schema really moved.</p>
+     * <p>The plugin version does not: Dependency-Check 12.2.2 and 13.0.0 both declare {@code data.version=5.6} and ship
+     * byte-identical {@code data/initialize.sql} and {@code data/dbStatements.properties}. A key that carried it would orphan
+     * a readable database at each routine bump.</p>
      *
-     * <p>Keyed on the schema the key means exactly one thing, and nothing is left to fall back to: a schema
-     * change yields a different key, no match, and an honest cold start. That is also the only outcome a
-     * fallback could have produced anyway, since every scan runs {@code -DautoUpdate=false}, under which
-     * Dependency-Check refuses a mismatched schema rather than migrating it.</p>
+     * <p>Keyed on the schema the key means exactly one thing, and nothing is left to fall back to: a schema change yields a
+     * different key, no match, and an honest cold start. A fallback could produce no other outcome, since every scan runs
+     * {@code -DautoUpdate=false}, under which Dependency-Check refuses a mismatched schema.</p>
      */
     @Test
     void theTrustedCacheIsKeyedOnTheSchemaVersionAndNeverFallsBackAcrossSchemas() throws IOException {
@@ -485,12 +438,9 @@ class DependencyCheckWorkflowContractTest {
     /**
      * Freshness must be a fact a refresh recorded, never an mtime the filesystem happened to leave behind.
      *
-     * <p>The previous probe read {@code stat -c %Y} on whichever file {@code find ... -print -quit} reached
-     * first, which is neither the database nor the newest file, and compared it to now. Two further mechanisms
-     * made that number meaningless even had it picked the right file: {@code actions/cache} restores through
-     * tar, which preserves mtimes, so the timestamp describes the last write by Dependency-Check rather than
-     * the restore; and an incremental {@code update-only} that rewrites nothing leaves an old mtime on a
-     * current database. The 54h age the first freshness report published was that artefact, not an age.</p>
+     * <p>An mtime says nothing here: {@code actions/cache} restores through tar, which preserves mtimes, so the timestamp
+     * describes the last write by Dependency-Check and not the restore; and an incremental {@code update-only} that rewrites
+     * nothing leaves an old mtime on a current database.</p>
      *
      * <p>The sentinel is written by the refresh itself, so its presence is evidence and its absence is the
      * absence of evidence -- which is not freshness. It carries the writing plugin version, which is what makes

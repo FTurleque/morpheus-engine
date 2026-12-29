@@ -80,9 +80,9 @@ class SyncReceiptSaysWhatRanOnEverySurfaceTest {
         assertTrue(cliStatus.contains("\"lastSuccessfulMode\":\"FULL_REBUILD\""), cliStatus);
     }
 
-    /** Two publications of one workspace: the snapshot is new each time, everything else the receipts say is equal. */
+    /** Two publications of one workspace: the snapshot is new each time, the fields both receipts carry are equal. */
     @Test
-    void theTwoSurfacesAnswerTheSameReceiptForOneStateOfTheWorkspace() throws Exception {
+    void theCliAndTheHttpReceiptsAgreeOnEveryFieldTheyShare() throws Exception {
         Path dataDirectory = temp.resolve("same-receipt-data");
         String projectId = value(cli(dataDirectory, "projects", "add", "--workspace",
                 copyOfFixture("openspec-basic").toString()), "projectId");
