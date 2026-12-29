@@ -98,6 +98,22 @@ class OpenSpecSpecificationProviderTest {
     }
 
     @Test
+    void anInvalidConfigurationIsNamedRelativeToTheWorkspace(@TempDir Path workspace) throws Exception {
+        Path config = Files.createDirectories(workspace.resolve("openspec/config.yaml"));
+        var directory = provider.probe(workspace);
+        Files.delete(config);
+        Files.write(config, new byte[] {(byte) 0xC3, (byte) 0x28});
+        var undecodable = provider.probe(workspace);
+        Files.writeString(config, "context: missing schema\n");
+        var undeclared = provider.probe(workspace);
+
+        for (ProviderProbeResult result : List.of(directory, undecodable, undeclared)) {
+            assertEquals(ProviderProbeStatus.INVALID, result.status());
+            assertEquals(Optional.of("openspec/config.yaml"), result.diagnostics().getFirst().source());
+        }
+    }
+
+    @Test
     void configWithoutSchemaIsInvalid(@TempDir Path workspace) throws Exception {
         Path openspec = Files.createDirectories(workspace.resolve("openspec"));
         Files.writeString(openspec.resolve("config.yaml"), "context: missing schema\n");

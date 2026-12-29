@@ -51,7 +51,7 @@ final class OpenSpecBoundedTraversal {
                     "OpenSpec traversal root must not be a symbolic link: " + normalizedRoot, normalizedRoot);
         }
 
-        Walk walk = new Walk(normalizedRoot, maxDepth, maxVisitedEntries);
+        Walk walk = new Walk(maxDepth, maxVisitedEntries);
         walk.visit(normalizedRoot, 0);
         return List.copyOf(walk.bounded).stream();
     }
@@ -61,14 +61,12 @@ final class OpenSpecBoundedTraversal {
      * junction before handing it over; here an entry is known not to be a link before it is opened.
      */
     private static final class Walk {
-        private final Path root;
         private final int maxDepth;
         private final int maxVisitedEntries;
         private final List<Path> bounded = new ArrayList<>();
         private int visited;
 
-        private Walk(Path root, int maxDepth, int maxVisitedEntries) {
-            this.root = root;
+        private Walk(int maxDepth, int maxVisitedEntries) {
             this.maxDepth = maxDepth;
             this.maxVisitedEntries = maxVisitedEntries;
         }
@@ -77,10 +75,10 @@ final class OpenSpecBoundedTraversal {
             visited++;
             if (visited > maxVisitedEntries) {
                 throw new IllegalStateException(
-                        "OpenSpec traversal exceeds visited-entry budget " + maxVisitedEntries + ": " + root);
+                        "OpenSpec traversal exceeds visited-entry budget " + maxVisitedEntries);
             }
             if (depth > maxDepth) {
-                throw new IllegalStateException("OpenSpec traversal exceeds maximum depth " + maxDepth + ": " + path);
+                throw new IllegalStateException("OpenSpec traversal exceeds maximum depth " + maxDepth);
             }
             refuseLink(path);
             bounded.add(path);

@@ -136,9 +136,16 @@ final class OpenSpecWorkspaceListing {
 
     /**
      * Every {@code spec.md} under {@code specsRoot}, sorted; a budget refusal names {@code source}. A link met on the way
-     * is thrown as the attributed refusal of that link.
+     * is thrown as the attributed refusal of that link, and a tree too deep, too large or unreadable as the attributed
+     * refusal of {@code specsRoot}: it fails the group that asked, not the whole read.
      */
     static List<Path> specificationFiles(
+            Path workspaceRoot, Path specsRoot, ProviderIngestionBudget.Session budget, String source) {
+        return OpenSpecSourceAttribution.attribute(
+                workspaceRoot, specsRoot, () -> enumerateSpecifications(workspaceRoot, specsRoot, budget, source));
+    }
+
+    private static List<Path> enumerateSpecifications(
             Path workspaceRoot, Path specsRoot, ProviderIngestionBudget.Session budget, String source) {
         if (!OpenSpecDirectoryBoundary.holdsDirectoryOrLink(workspaceRoot, specsRoot)) {
             return List.of();

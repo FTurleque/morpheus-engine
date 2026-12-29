@@ -48,7 +48,8 @@ public final class OpenSpecSpecificationProvider implements SpecificationProvide
 
     /** A schema name is one path segment: it names the directory of its definition under {@code openspec/schemas}. */
     private static final Pattern SCHEMA_NAME = Pattern.compile("[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9_-])?");
-    private static final SourceLocator CONFIG_LOCATOR = SourceLocator.file("openspec/config.yaml");
+    private static final String CONFIG = "openspec/config.yaml";
+    private static final SourceLocator CONFIG_LOCATOR = SourceLocator.file(CONFIG);
 
     @Override
     public ProviderId id() {
@@ -91,20 +92,20 @@ public final class OpenSpecSpecificationProvider implements SpecificationProvide
         }
 
         if (!Files.isRegularFile(config) || !Files.isReadable(config)) {
-            return invalid(config.toString(), "OpenSpec config.yaml is not a readable regular file.");
+            return invalid(CONFIG, "OpenSpec config.yaml is not a readable regular file.");
         }
 
         final Optional<String> schema;
         try {
-            schema = declaredValue(SCHEMA_PATTERN, readDocument(root, Path.of("openspec/config.yaml"), budget));
+            schema = declaredValue(SCHEMA_PATTERN, readDocument(root, Path.of(CONFIG), budget));
         } catch (ProviderIngestionLimitException limit) {
             throw limit;
         } catch (IOException | IllegalArgumentException exception) {
-            return invalid(config.toString(), "OpenSpec config.yaml could not be read.");
+            return invalid(CONFIG, "OpenSpec config.yaml could not be read.");
         }
 
         if (schema.isEmpty()) {
-            return invalid(config.toString(), "OpenSpec config.yaml does not declare a schema.");
+            return invalid(CONFIG, "OpenSpec config.yaml does not declare a schema.");
         }
 
         String declaredSchema = schema.orElseThrow();
