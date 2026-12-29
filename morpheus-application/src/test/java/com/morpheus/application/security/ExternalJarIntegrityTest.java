@@ -1,9 +1,12 @@
 package com.morpheus.application.security;
 
 import com.morpheus.application.files.BroadGroup;
+import com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePermissionException;
+import com.morpheus.application.files.LocalWritePermissionHardener.UnusableAccountException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.abort;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 class ExternalJarIntegrityTest {
     @TempDir
@@ -89,9 +93,7 @@ class ExternalJarIntegrityTest {
         }
 
         assertEquals("false 0 false trusted-content", inAnotherJvm(shared, StagedCopyPermissions.class, jar.toString()));
-        try (var left = Files.list(shared)) {
-            assertEquals(List.of(), left.filter(file -> file.toString().endsWith(".jar")).toList());
-        }
+        assertNoCopyIn(shared);
     }
 
     @Test
@@ -105,7 +107,45 @@ class ExternalJarIntegrityTest {
             BroadGroup.canWriteIn(shared);
         }
 
-        assertEquals("cannot stage trusted external JAR", inAnotherJvm(shared, RefusedStagedCopy.class, jar.toString()));
+        String output = inAnotherJvm(shared, RefusedStagedCopy.class, jar.toString());
+
+        List<String> refusal = output.lines().toList();
+        assertEquals(2, refusal.size(), output);
+        assertEquals("no private copy of the trusted external JAR could be made: the temporary directory is open to"
+                + " another account or does not guarantee a private file, set java.io.tmpdir, or TMP and TEMP on"
+                + " Windows, to a directory reserved for the account that runs MORPHEUS", refusal.getFirst());
+        assertTrue(refusal.getLast().startsWith("cause=" + LocalWritePermissionException.class.getName() + ": "), output);
+        assertTrue(refusal.getLast().contains(shared.toString()), output);
+        assertNoCopyIn(shared);
+    }
+
+    @Test
+    void aCopyThatCannotBeWrittenIsRefusedAsAnInputOutputFailure() throws Exception {
+        Path jar = temp.resolve("plugin.jar");
+        Files.writeString(jar, "trusted-content");
+
+        String output = inAnotherJvm(temp.resolve("missing"), RefusedStagedCopy.class, jar.toString());
+
+        assertTrue(output.contains("no private copy of the trusted external JAR could be made: the JAR cannot be read or"
+                + " its copy cannot be written, check the temporary directory and the free space"), output);
+        assertTrue(output.contains("cause=java.nio.file.NoSuchFileException: "), output);
+    }
+
+    @Test
+    void anAccountThatCannotBeResolvedIsRefusedUnderItsOwnReason() throws Exception {
+        assumeFalse("root".equals(System.getProperty("user.name")), "what root owns is trusted under any account name");
+        Path jar = temp.resolve("plugin.jar");
+        Files.writeString(jar, "trusted-content");
+        Path temporaryDirectory = Files.createDirectory(temp.resolve("tmp"));
+
+        String output = inAnotherJvm(List.of("-Duser.name=morpheus-no-such-account"), temporaryDirectory,
+                RefusedStagedCopy.class, jar.toString());
+
+        assertTrue(output.startsWith("no private copy of the trusted external JAR could be made: the account that runs"
+                + " MORPHEUS cannot be resolved, or is not the one this process runs as, start MORPHEUS from an ordinary"
+                + " session of that account"), output);
+        assertTrue(output.contains("cause=" + UnusableAccountException.class.getName() + ": "), output);
+        assertNoCopyIn(temporaryDirectory);
     }
 
     @Test
@@ -117,16 +157,27 @@ class ExternalJarIntegrityTest {
         String output = inAnotherJvm(temporaryDirectory, RefusedStagedCopy.class, jar.toString());
 
         assertTrue(output.startsWith("external JAR integrity mismatch for morpheus-trusted-plugin-"), output);
-        try (var left = Files.list(temporaryDirectory)) {
+        assertNoCopyIn(temporaryDirectory);
+    }
+
+    private static void assertNoCopyIn(Path directory) throws IOException {
+        try (var left = Files.list(directory)) {
             assertEquals(List.of(), left.filter(file -> file.toString().endsWith(".jar")).toList());
         }
     }
 
-    /** The output goes to a file: reading the stream of a child that hangs would wait without limit. */
     private String inAnotherJvm(Path temporaryDirectory, Class<?> main, String... arguments) throws Exception {
+        return inAnotherJvm(List.of(), temporaryDirectory, main, arguments);
+    }
+
+    /** The output goes to a file: reading the stream of a child that hangs would wait without limit. */
+    private String inAnotherJvm(
+            List<String> options, Path temporaryDirectory, Class<?> main, String... arguments) throws Exception {
         String classPath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
-        List<String> command = new ArrayList<>(List.of(
-                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+        List<String> command = new ArrayList<>();
+        command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        command.addAll(options);
+        command.addAll(List.of(
                 "-Djava.io.tmpdir=" + temporaryDirectory, "-cp", classPath, main.getName()));
         command.addAll(List.of(arguments));
         Path written = temp.resolve("child-output.txt");
@@ -137,7 +188,7 @@ class ExternalJarIntegrityTest {
         try {
             assertTrue(child.waitFor(30, TimeUnit.SECONDS), "the child JVM must exit");
         } finally {
-            child.destroyForcibly();
+            child.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
         }
         String output = Files.readString(written, StandardCharsets.UTF_8).trim();
         assertEquals(0, child.exitValue(), output);

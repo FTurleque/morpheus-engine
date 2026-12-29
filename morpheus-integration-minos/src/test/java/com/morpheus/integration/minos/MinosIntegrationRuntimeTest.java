@@ -96,4 +96,28 @@ class MinosIntegrationRuntimeTest {
         assertEquals("MINOS JAR integrity verification failed immediately before launch", status.message());
         assertEquals("3", status.details().get("timeoutSeconds"));
     }
+
+    @Test
+    void anIntactJarThatCannotBeCopiedPrivatelyIsNotReportedAsAnIntegrityFailure() throws Exception {
+        Path jar = Files.writeString(tempDirectory.resolve("minos-intact.jar"), "trusted-content");
+        Path shared = Files.createDirectory(tempDirectory.resolve("shared"));
+        StatusUnderAnotherTemporaryDirectory.openToAnotherAccount(shared);
+
+        List<String> open = StatusUnderAnotherTemporaryDirectory.ask(
+                jar, shared, tempDirectory.resolve("open.txt"));
+        List<String> missing = StatusUnderAnotherTemporaryDirectory.ask(
+                jar, tempDirectory.resolve("missing"), tempDirectory.resolve("missing.txt"));
+
+        String refusal = "MINOS was not launched: no private copy of the trusted external JAR could be made: ";
+        String openMessage = refusal + "the temporary directory is open to another account or does not guarantee a"
+                + " private file, set java.io.tmpdir, or TMP and TEMP on Windows, to a directory reserved for the account"
+                + " that runs MORPHEUS";
+        String missingMessage = refusal + "the JAR cannot be read or its copy cannot be written, check the temporary"
+                + " directory and the free space";
+        assertEquals(List.of("UNAVAILABLE", openMessage, openMessage), open);
+        assertEquals(List.of("UNAVAILABLE", missingMessage, missingMessage), missing);
+        try (var left = Files.list(shared)) {
+            assertEquals(List.of(), left.toList());
+        }
+    }
 }

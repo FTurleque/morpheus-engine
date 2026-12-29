@@ -438,6 +438,7 @@ public final class LocalWritePermissionHardener {
     private void requireTrustedSensitiveOwner(Path path, UserPrincipal owner) {
         if (isTrustedOwnerIdentity(owner, runtimePrincipal, trustedAclPrincipals)) return;
         if (supportsPosix(path) && isTrustedPosixAdministrator(owner)) return;
+        requireResolvedAccount();
         throw new LocalWritePermissionException(
                 "Sensitive local storage is owned by an untrusted principal: " + path + " (" + owner.getName() + ")");
     }

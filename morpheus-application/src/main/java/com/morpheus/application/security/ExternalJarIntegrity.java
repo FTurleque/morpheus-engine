@@ -29,7 +29,11 @@ public final class ExternalJarIntegrity {
         Objects.requireNonNull(jar, "jar");
         String expected = normalizeSha256(expectedSha256);
         Path candidate = requireRegularJar(jar);
-        String actual = sha256(candidate);
+        requireDigest(candidate, expected, sha256(candidate));
+        return candidate;
+    }
+
+    private static void requireDigest(Path candidate, String expected, String actual) {
         if (!MessageDigest.isEqual(
                 HexFormat.of().parseHex(expected),
                 HexFormat.of().parseHex(actual))) {
@@ -37,7 +41,6 @@ public final class ExternalJarIntegrity {
                     "external JAR integrity mismatch for " + candidate.getFileName()
                             + ": expected=" + expected + " actual=" + actual);
         }
-        return candidate;
     }
 
     /**
@@ -48,6 +51,9 @@ public final class ExternalJarIntegrity {
      * JVM that ends before its caller's {@code close()} runs does not leave it behind; a JVM that is killed or
      * crashes still can, which {@code SECURITY.md} states. The name carries no part of the pin: the temporary-file
      * factory already makes it unique, and a temporary file has no reason to announce what it contains.</p>
+     *
+     * @throws IllegalArgumentException when the JAR is not the pinned one
+     * @throws StagedCopyUnavailableException when no private copy can be made, whatever the JAR is
      */
     public static Path stageVerifiedCopy(Path jar, String expectedSha256) {
         String expected = normalizeSha256(expectedSha256);
@@ -57,11 +63,13 @@ public final class ExternalJarIntegrity {
         try {
             staged = createPrivateCopy();
             fill(candidate, staged);
-            verifySha256(staged, expected);
+            requireDigest(requireRegularJar(staged), expected, digest(staged));
             success = true;
             return staged;
-        } catch (IOException | LocalWritePermissionHardener.LocalWritePermissionException failure) {
-            throw new IllegalArgumentException("cannot stage trusted external JAR", failure);
+        } catch (IOException failure) {
+            throw StagedCopyUnavailableException.notWritten(failure);
+        } catch (LocalWritePermissionHardener.LocalWritePermissionException refusal) {
+            throw StagedCopyUnavailableException.refused(refusal);
         } finally {
             if (!success && staged != null) {
                 deleteRejectedCopy(staged, LocalOperationalRuntime.recorder());
@@ -94,6 +102,14 @@ public final class ExternalJarIntegrity {
     public static String sha256(Path jar) {
         Objects.requireNonNull(jar, "jar");
         try {
+            return digest(jar);
+        } catch (IOException failure) {
+            throw new IllegalArgumentException("cannot hash external JAR", failure);
+        }
+    }
+
+    private static String digest(Path jar) throws IOException {
+        try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             try (InputStream input = Files.newInputStream(jar, LinkOption.NOFOLLOW_LINKS)) {
                 byte[] buffer = new byte[64 * 1024];
@@ -105,8 +121,6 @@ public final class ExternalJarIntegrity {
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException failure) {
             throw new IllegalStateException("SHA-256 must be available", failure);
-        } catch (IOException failure) {
-            throw new IllegalArgumentException("cannot hash external JAR", failure);
         }
     }
 
