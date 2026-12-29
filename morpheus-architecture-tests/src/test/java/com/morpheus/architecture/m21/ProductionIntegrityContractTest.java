@@ -87,7 +87,7 @@ class ProductionIntegrityContractTest {
 
         String manifest = Files.readString(root.resolve("contracts/public-surfaces.tsv"));
         assertTrue(manifest.contains("product.version\tREAD\tversion\tget_product_info\tGET /api/v1/version"));
-        assertTrue(manifest.contains("product.update-discovery\tREAD\tupdate-check --manifest\tcheck_product_update\tEXPLICITLY_NOT_EXPOSED"));
+        assertTrue(manifest.contains("product.update-discovery\tREAD\tupdate-check --manifest\tEXPLICITLY_NOT_EXPOSED\tEXPLICITLY_NOT_EXPOSED"));
         assertTrue(manifest.contains("lifecycle.apply\tWRITE"));
 
         String embeddedHelp = Files.readString(ProductionSources.mainSource("morpheus-cli", "MorpheusCli"));
@@ -101,7 +101,7 @@ class ProductionIntegrityContractTest {
         assertTrue(embeddedHelp.contains("Product integrity:"));
         assertTrue(productCli.contains("update-check"));
         assertTrue(mcp.contains("get_product_info"));
-        assertTrue(mcp.contains("check_product_update"));
+        assertFalse(mcp.contains("check_product_update"), "update discovery is CLI-only: the MCP product tools name no tool for it");
         assertTrue(http.contains("rootRoutes.route(method, segments, query)"));
         assertTrue(rootHttp.contains("case \"version\" -> ok(service.version())"));
         assertTrue(compositionMcp.contains("get_composition_status"));

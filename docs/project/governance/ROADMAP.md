@@ -227,7 +227,6 @@ Ce qui marche déjà et pourrait marcher mieux. Rien n'est engagé ni daté.
 |---|---|---|---|
 | Essayer l'installateur publié | Preuve sur une machine propre, pas seulement en répétition | Machine ou runner dédié | [Projet](../history/ROADMAP_2026-12-27.md) |
 | Signer l'installateur Windows | Plus d'avertissement au lancement | Décision n° 2 | [Projet](../research/signature-authenticode-gratuite-2026-10-30.md) |
-| Retirer ou finir l'outil de recherche de mise à jour | Aujourd'hui, il répond seulement par une erreur à l'assistant | Choix du propriétaire | [Projet](../history/ROADMAP_2026-12-27.md) |
 
 ## Idées de fonctionnalités
 

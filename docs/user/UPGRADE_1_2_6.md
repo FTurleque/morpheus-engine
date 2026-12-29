@@ -74,6 +74,12 @@ snapshot en service. Quatre choses à savoir :
   - jamais synchronisé, publié seulement par `composition sync` : elle publie tout de suite et remplace le snapshot composé, même
     avec `--revision C`, comme en 1.2.5.
 
+**MCP : un outil retiré.** `check_product_update` n'est plus servi. Seul le profil complet (`--tools all`, ou aucune option) le
+servait : un client lancé avec `--tools core` ne voit aucun changement. L'outil ne rendait qu'un refus : aucune réponse utile n'est
+perdue. Un client qui l'appelle encore reçoit l'erreur d'un outil inconnu, et sa session continue. Si une liste d'autorisation d'un
+client nomme cet outil, retirer le nom : l'effet d'un nom inconnu dans cette liste dépend du client. La recherche d'une mise à jour
+se lance par `morpheus update-check --manifest` ([PRODUCT_INTEGRITY.md](PRODUCT_INTEGRITY.md)).
+
 **Plugins provider : à reconstruire.** L'API du SDK passe à la version 2. Un plugin qui déclare `sdk.apiVersion=1` est refusé avant
 d'être chargé, avec `SDK_API_VERSION_MISMATCH` ; il reste visible dans la liste des plugins. Le reconstruire contre 1.2.6 et
 déclarer `sdk.apiVersion=2` ([PROVIDER_SDK.md](../developer/PROVIDER_SDK.md)). Le nouveau JAR a une autre empreinte SHA-256 : mettre

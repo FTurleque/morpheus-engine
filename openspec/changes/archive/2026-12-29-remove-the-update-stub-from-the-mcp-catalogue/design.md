@@ -71,7 +71,7 @@ Le catalogue `all` perd un schéma. Aucun budget n'est touché.
 ## Compatibilité, migration et retour arrière
 
 Rupture annoncée dans les notes de la version qui le portera : retirer le nom des listes d'autorisation d'un client. Une liste qui
-garde le nom reste sans effet. Retour arrière : réajouter l'outil et sa ligne.
+garde le nom a un effet qui dépend du client. Retour arrière : réajouter l'outil et sa ligne.
 
 ## Diagrammes
 

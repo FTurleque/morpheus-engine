@@ -6,7 +6,7 @@
 
 Aucune source de production du module `morpheus-mcp` NE DOIT (MUST NOT) déclarer un outil MCP qui sert la capacité
 `product.update-discovery` de `contracts/public-surfaces.tsv`, dont la colonne `mcp` DOIT (MUST) porter
-`EXPLICITLY_NOT_EXPOSED`. Le build DOIT échouer en nommant la source et l'outil sinon. La commande `update-check` et l'outil
+`EXPLICITLY_NOT_EXPOSED`. Le build DOIT échouer quand une de ces sources nomme `check_product_update`. La commande `update-check` et l'outil
 `get_product_info` DOIVENT rester servis.
 
 #### Scenario: Le catalogue ne propose plus la recherche de mise à jour
@@ -30,6 +30,7 @@ Aucune source de production du module `morpheus-mcp` NE DOIT (MUST NOT) déclare
 - **GIVEN** une source de production de `morpheus-mcp` qui nomme l'outil `check_product_update`, qu'un câblage la serve ou non
 - **WHEN** la suite d'architecture s'exécute
 - **THEN** elle échoue et nomme la source et l'outil
+- **AND** un outil équivalent déclaré sous un autre nom n'est pas vu par ce contrôle
 
 #### Scenario: Le contrôle prouve qu'il a lu des sources
 - **GIVEN** un parcours qui ne trouve aucune source du module

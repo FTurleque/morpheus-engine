@@ -123,11 +123,11 @@ server.restore        CLI offline uniquement + confirmation
 
 ```text
 CLI  morpheus update-check --manifest URI_OR_PATH
-MCP  check_product_update (stub historique sans I/O, retourne une erreur)
+MCP  EXPLICITLY_NOT_EXPOSED
 HTTP EXPLICITLY_NOT_EXPOSED
 ```
 
-L’absence HTTP est volontaire. Une route HTTP acceptant une URI distante fournie par le client élargirait inutilement la surface SSRF de l’API locale. Le nom MCP historique est conservé comme stub sans lecture de fichier ni accès réseau. Ces différences sont donc des **choix contractuels explicites**, et non des divergences silencieuses.
+Ces deux absences sont volontaires. Un outil MCP ou une route HTTP qui ouvrirait une URI fournie par un modèle ou par un client distant élargirait inutilement la surface SSRF et de lecture de fichiers du serveur. Ce sont des **choix contractuels explicites**, et non des divergences silencieuses. `McpDeclaresNoUpdateDiscoveryToolTest` refuse le nom `check_product_update` dans les sources principales de `morpheus-mcp`. Il ne voit pas un outil équivalent déclaré sous un autre nom : la revue du manifeste le tient.
 
 L’update discovery CLI :
 

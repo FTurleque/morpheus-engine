@@ -48,18 +48,48 @@ class MorpheusMcpToolProfileStdioIntegrationTest {
         assertFalse(Files.exists(database.getParent()), "a refused launch must create nothing");
     }
 
+    /** A client configured when the catalogue still held the tool: the call is refused by name and the session goes on. */
+    @Test
+    void aClientThatStillCallsTheRetiredUpdateToolIsToldItIsUnknownAndKeepsItsSession() throws Exception {
+        for (String profile : List.of("core", "all")) {
+            try (McpStdioSession session = McpStdioSession.start(tempDirectory.resolve("retired.db"), "--tools", profile)) {
+                List<String> served = tools(listed(session));
+                assertFalse(served.contains("check_product_update"), served::toString);
+                assertTrue(served.contains("get_product_info"), served::toString);
+
+                String refused = called(session, 3, "check_product_update");
+                assertTrue(refused.contains("\"id\":3") && refused.contains("\"error\":{"), refused);
+                assertTrue(refused.contains("Tool not found: check_product_update"), refused);
+
+                String answered = called(session, 4, "get_product_info");
+                assertTrue(answered.contains("\"id\":4") && answered.contains("\"isError\":false"), answered);
+                assertTrue(answered.contains("MORPHEUS"), answered);
+            }
+        }
+    }
+
     /** The {@code tools/list} frame of one session; its size is printed, so a dated measure can be read in the log. */
     private String catalogue(String... launchOptions) throws Exception {
         try (McpStdioSession session = McpStdioSession.start(tempDirectory.resolve("profile.db"), launchOptions)) {
-            session.send("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"profile-test\",\"version\":\"1\"}}}");
-            session.readLine(ANSWER);
-            session.send("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\",\"params\":{}}");
-            session.send("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{}}");
-            String frame = session.readLine(ANSWER);
+            String frame = listed(session);
             System.out.println("[tools/list] options=" + List.of(launchOptions) + " tools=" + tools(frame).size()
                     + " bytes=" + frame.getBytes(StandardCharsets.UTF_8).length);
             return frame;
         }
+    }
+
+    private static String listed(McpStdioSession session) throws Exception {
+        session.send("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"profile-test\",\"version\":\"1\"}}}");
+        session.readLine(ANSWER);
+        session.send("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\",\"params\":{}}");
+        session.send("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{}}");
+        return session.readLine(ANSWER);
+    }
+
+    private static String called(McpStdioSession session, int id, String tool) throws Exception {
+        session.send("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"tools/call\",\"params\":{\"name\":\"" + tool
+                + "\",\"arguments\":{}}}");
+        return session.readLine(ANSWER);
     }
 
     private static List<String> tools(String frame) {

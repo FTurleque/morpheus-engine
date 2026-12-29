@@ -9,7 +9,7 @@
 - [EXISTANT VÉRIFIÉ] `MorpheusMcpServer` compose les instructions d'une partie commune et d'une partie propre au profil, sous la borne
   `MAX_INSTRUCTIONS_CHARS`.
 - [EXISTANT VÉRIFIÉ] Hors de `core` se trouvent : portefeuilles ; requêtes, vues et exports ; packs de règles, activations, overrides,
-  audit et évaluation ; raisonnement ; application d'une transition ; et `check_product_update` jusqu'à son retrait.
+  audit et évaluation ; raisonnement ; application d'une transition.
 - [EXISTANT VÉRIFIÉ] Trois pages résument ces absences différemment (voir Écarts constatés).
 
 ## Exigences couvertes

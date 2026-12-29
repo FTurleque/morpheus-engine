@@ -1,37 +1,40 @@
 package com.morpheus.mcp;
 
+import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.product.ProductMetadata;
+import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.mcp.server.MorpheusMcpServer;
+import io.modelcontextprotocol.spec.McpSchema;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.morpheus.application.product.ProductMetadata;
-import io.modelcontextprotocol.spec.McpSchema;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertFalse;
-
 class MorpheusProductMcpToolsTest {
+    @TempDir
+    Path temporaryDirectory;
+
     @Test
     void mcpServerVersionComesFromSharedProductMetadata() {
         assertEquals(ProductMetadata.version(), MorpheusMcpServer.SERVER_VERSION);
     }
 
     @Test
-    void exposesExplicitReadOnlyProductTools() {
-        var specifications = new MorpheusProductMcpTools().specifications();
-        Set<String> names = specifications.stream()
-                .map(specification -> specification.tool().name())
-                .collect(Collectors.toSet());
+    void theProductFamilyServesItsReadOnlyMetadataToolAlone() {
+        List<McpSchema.Tool> tools = new MorpheusProductMcpTools().specifications().stream()
+                .map(specification -> specification.tool())
+                .toList();
 
-        assertEquals(2, specifications.size());
-        assertTrue(names.contains(MorpheusProductMcpTools.INFO_TOOL));
-        assertTrue(names.contains(MorpheusProductMcpTools.UPDATE_TOOL));
+        assertEquals(List.of(MorpheusProductMcpTools.INFO_TOOL), tools.stream().map(McpSchema.Tool::name).toList());
+        assertTrue(tools.getFirst().annotations().readOnlyHint());
     }
 
-    /** Both handlers were declared and never called; the second one exists only to refuse. */
     @Test
     void productInfoAnswersFromSharedMetadataWithoutTouchingTheFilesystem() {
         McpSchema.CallToolResult result = McpToolCall.call(
@@ -44,20 +47,24 @@ class MorpheusProductMcpToolsTest {
         assertTrue(body.contains(ProductMetadata.version()), () -> body);
     }
 
-    /**
-     * URI-backed update discovery is CLI-only. The MCP tool exists so the capability is not silently absent
-     * from the transport, and it must answer with an explicit refusal rather than a plausible-looking result.
-     */
+    /** Update discovery opens the URI it is given, so it stays a command of the CLI: no profile serves a tool for it. */
     @Test
-    void updateDiscoveryRefusesOnMcpInsteadOfPerformingFileOrNetworkIo() {
-        McpSchema.CallToolResult result = McpToolCall.call(
-                new MorpheusProductMcpTools().specifications(),
-                MorpheusProductMcpTools.UPDATE_TOOL,
-                Map.of());
-        String body = McpToolCall.text(result);
+    void noProfileServesAnUpdateDiscoveryTool() {
+        for (McpToolProfile profile : McpToolProfile.values()) {
+            List<String> served = MorpheusMcpServer.toolSpecifications(
+                            temporaryDirectory.resolve("product.db").toAbsolutePath().normalize(),
+                            new ExternalReferenceResolverRegistry(List.of()),
+                            McpServerTestDefaults.unconfiguredTechnicalContext(),
+                            McpServerTestDefaults.deniedWriteCapability(),
+                            OperationalRecorder.noop(),
+                            McpServerTestDefaults.noProviders(),
+                            profile)
+                    .stream()
+                    .map(specification -> specification.tool().name())
+                    .toList();
 
-        assertTrue(result.isError(), () -> body);
-        assertTrue(body.contains("CLI-only"), () -> body);
-        assertTrue(body.contains("no file or network I/O"), () -> body);
+            assertFalse(served.contains("check_product_update"), () -> profile + " serves " + served);
+            assertTrue(served.contains(MorpheusProductMcpTools.INFO_TOOL), () -> profile + " serves " + served);
+        }
     }
 }

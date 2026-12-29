@@ -35,9 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p><b>What "served" means.</b> The tools of the default wiring: the constructors with no argument, no plugin
  * directory, {@code deniedWrites()} for the write capability and NEXUS disabled. A tool that only appears under
- * another wiring is out of scope, and the guard says nothing about it; for the provider-plugin tools, whose rows say
- * {@code EXPLICITLY_NOT_EXPOSED}, {@link McpDeclaresNoProviderPluginToolTest} refuses any declaration in the module
- * wired or not.</p>
+ * another wiring is out of scope, and the guard says nothing about it; for the provider-plugin and update-discovery
+ * tools, whose rows say {@code EXPLICITLY_NOT_EXPOSED}, {@link McpDeclaresNoProviderPluginToolTest} and
+ * {@link McpDeclaresNoUpdateDiscoveryToolTest} refuse any declaration in the module wired or not.</p>
  *
  * <p><b>Where it lives and why.</b> In this module, next to the manifest guards, because it reads the manifest
  * through {@link PublicSurfaceManifest}, the shared parser of its rows. A guard inside {@code morpheus-mcp} would
@@ -45,8 +45,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p><b>What it does not cover.</b> Only the <em>presence</em> of a row. It does not check that the {@code cli} and
  * {@code http} columns are true, that an intent is right, or that a note says what the code does. It does not tell a
- * stub ({@code check_product_update} always answers an error) from a working tool. It cannot see a sentinel written
- * for a served tool: a sentinel names nothing, so the tool then appears absent and is reported. And a cell must name
+ * tool that always answers an error from a working one. It cannot see a sentinel written for a served tool: a sentinel
+ * names nothing, so the tool then appears absent and is reported. And a cell must name
  * one tool: no grouping convention exists, and a cell that tries one is refused rather than guessed at.</p>
  *
  * <p>Two more limits. It reads the <em>compiled</em> {@code morpheus-mcp} on this module's classpath: run outside the

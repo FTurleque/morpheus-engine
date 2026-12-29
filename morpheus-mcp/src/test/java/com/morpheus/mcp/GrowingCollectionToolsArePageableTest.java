@@ -203,7 +203,6 @@ class GrowingCollectionToolsArePageableTest {
         one(map, "get_sync_status", "one freshness record for one project");
         one(map, "sync_project", "a write answering with the receipt of one synchronization; its diagnostics are bounded in count");
         one(map, "get_product_info", "fixed product metadata");
-        one(map, "check_product_update", "a fixed refusal: update discovery is CLI-only and performs no I/O");
         one(map, "create_portfolio", "a write answering with the portfolio it created");
         one(map, "register_portfolio_project", "a write answering with the membership it recorded");
         one(map, "mark_portfolio_project_missing", "a write answering with the membership it changed");

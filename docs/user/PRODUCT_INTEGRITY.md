@@ -92,7 +92,7 @@ La version produit reste accessible via :
 get_product_info
 ```
 
-Le nom historique `check_product_update` est conservé uniquement comme **stub sans I/O** : il ne lit aucun fichier, n’effectue aucune requête réseau et retourne une erreur indiquant que la découverte à URI fournie est CLI-only. Cette asymétrie réduit la surface SSRF/file-read d’un client agentique.
+La découverte d’update n’a pas d’outil MCP : elle se lance par la commande `morpheus update-check --manifest`. Cette absence évite qu’un modèle fasse lire au serveur une adresse ou un fichier de son choix.
 
 ## HTTP
 

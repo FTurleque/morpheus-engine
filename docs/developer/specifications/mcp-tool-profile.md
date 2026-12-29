@@ -58,8 +58,8 @@ profil.
 | Références externes | `list_external_references`, `resolve_external_reference` |
 | Contexte augmenté | `get_augmented_requirement_context`, `get_augmented_change_context` |
 
-Hors de `core` : portefeuilles, requêtes et vues enregistrées, packs de règles, raisonnement assisté,
-`apply_change_lifecycle_transition` et `check_product_update`. `sync_project` est le seul outil de `core` qui écrit.
+Hors de `core` : portefeuilles, requêtes et vues enregistrées, packs de règles, raisonnement assisté et
+`apply_change_lifecycle_transition`. `sync_project` est le seul outil de `core` qui écrit.
 
 ### Réponse à un outil non servi
 
@@ -76,13 +76,13 @@ est servie.
 
 ### Taille de `tools/list`
 
-Relevé du 2026-12-26 sous Windows 10 : une session `mcp --stdio` par profil, processus lancé depuis les classes compilées sur
+Relevé du 2026-12-29 sous Windows 10 : une session `mcp --stdio` par profil, processus lancé depuis les classes compilées sur
 une base jetable, trame JSON-RPC entière.
 
 | Profil | Outils | Octets |
 |---|---|---|
-| `core` | 27 | 24 881 |
-| `all` | 62 | 68 982 |
+| `core` | 27 | 25 301 |
+| `all` | 61 | 69 059 |
 
 Aucun seuil n'est fixé sur cette taille ; la trame est bornée à 1 Mio.
 
@@ -142,8 +142,6 @@ Aucune branche ne distingue un outil d'un autre profil d'un outil inexistant.
 
 - `[EXISTANT VÉRIFIÉ]` L'échec ne dit pas qu'un autre profil sert l'outil : le SDK n'offre pas de point d'extension pour
   cette réponse.
-- `[EXISTANT VÉRIFIÉ]` `check_product_update` est servi sous `all` comme bouchon de compatibilité ; son retrait est une
-  décision à part.
 - `[EXISTANT VÉRIFIÉ]` `--tools` se place après `mcp` : avant, la ligne n'est pas reconnue comme un lancement MCP.
 
 ## Traçabilité

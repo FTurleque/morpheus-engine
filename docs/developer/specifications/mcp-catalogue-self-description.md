@@ -58,6 +58,10 @@ ses valeurs admises quand le schéma ne les énumère pas.
 | 2026-12-26 | classes de ce changement, 58 outils décrits et annotés | 65 912 |
 | 2026-12-26 | avec `list_projects` et `sync_project`, 60 outils | 67 076 |
 | 2026-12-26 | avec `get_quality_report` et `analyze_change`, 62 outils | 68 982 |
+| 2026-12-29 | sans l'outil de recherche de mise à jour, 61 outils | 69 059 |
+
+Du 26 au 29 décembre, la réponse gagne 420 caractères par les autres changements intégrés (69 402 pour 62 outils, relevé juste
+avant le retrait) et en perd 343 avec l'outil retiré : 77 de plus au total.
 
 La réponse tient dans une trame, bornée par `BoundedStdioServerTransportProvider.DEFAULT_MAX_FRAME_BYTES` (1 Mio).
 

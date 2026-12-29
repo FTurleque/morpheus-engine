@@ -60,8 +60,7 @@ preuve de soutien (fabrique dans
 constructeur public (le canonique), cite `RecordSingleConstructorArchitectureTest`, interdit un second constructeur
 public comme shim de compatibilité, et nomme les deux choses qui n'en sont pas : une méthode `default` qui donne à un
 port un repli correct (`VersionedRequirementStore.listCurrentRequirementVersions`) et un nom public conservé par une
-décision du manifeste de convergence (l'outil MCP `check_product_update`, ligne `product.update-discovery` de
-[`contracts/public-surfaces.tsv`](../../../contracts/public-surfaces.tsv)).
+décision du manifeste de convergence ([`contracts/public-surfaces.tsv`](../../../contracts/public-surfaces.tsv)).
 
 ## Diagrammes
 
@@ -145,12 +144,13 @@ des deux fabriques de `NormalizedProjectContent` sont omis du dessin.
   dans son motif) : un second constructeur public que seuls les tests appellent reste refusé par
   `RecordSingleConstructorArchitectureTest`, pas par elle.
 - `[EXISTANT VÉRIFIÉ]` **Preuve manquante pour « No source claims compatibility… » (R3).** Aucun test ne parcourt les
-  Javadoc de `src/main/java`. Une recherche manuelle (2026-11-04) relève : la Javadoc de classe de `MorpheusApiService`
-  (« compatibility delegation only »), qui décrit une façade et ne justifie aucun élément (la même observation figure
-  dans les tâches du changement archivé), et le texte « Compatibility stub » de la description d'outil de
-  `MorpheusProductMcpTools`, qui est le stub déclaré au manifeste. Ces deux correspondances ne sont ni « disparues » ni
-  le seul stub : la lettre du scénario (« each match is either gone or is the declared stub ») n'est donc pas tenue à
-  la lettre pour la première. `[QUESTION]` Faut-il reformuler cette Javadoc ou assouplir le scénario ?
+  Javadoc de `src/main/java`. La recherche manuelle du 2026-11-04 relevait deux correspondances : la Javadoc de classe de
+  `MorpheusApiService` (« compatibility delegation only »), qui décrit une façade et ne justifie aucun élément (la même
+  observation figure dans les tâches du changement archivé), et le texte « Compatibility stub » de la description d'outil de
+  `MorpheusProductMcpTools`, alors stub déclaré au manifeste. Seule la première existe encore : l'outil de la seconde est
+  retiré, et le manifeste ne déclare plus aucun stub. La lettre du scénario (« each match is either gone or is the declared
+  stub ») n'est donc pas tenue pour la Javadoc de `MorpheusApiService`. `[QUESTION]` Faut-il reformuler cette Javadoc, ou
+  assouplir le scénario, qui cite encore un stub déclaré ?
 - `[EXISTANT VÉRIFIÉ]` Le test ne voit pas `morpheus-provider-testkit` (hors de l'ensemble importé,
   `ImportedClasspathCompletenessTest`) : son unique record a été lu à la main lors du changement archivé. La spec
   vise « un module du produit » sans nommer cette limite.
