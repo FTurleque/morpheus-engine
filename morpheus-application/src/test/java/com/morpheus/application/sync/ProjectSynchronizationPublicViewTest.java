@@ -27,16 +27,17 @@ class ProjectSynchronizationPublicViewTest {
     void bothViewsHaveTheSameKeysAndOnlyTheLocalOneNamesAServerLocation() {
         ProjectSynchronizationReceipt receipt = new ProjectSynchronizationReceipt(
                 PROJECT, SNAPSHOT, SyncPlan.SyncMode.FULL_REBUILD, Optional.of(SyncPlan.FullRebuildReason.values()[0]),
-                3, 5, 7, List.of(LEAKING), true);
+                3, 5, 7, 2, List.of(LEAKING), true);
 
         Map<String, Object> local = ProjectSynchronizationPublicView.local(receipt);
         Map<String, Object> remote = ProjectSynchronizationPublicView.remote(receipt);
 
         assertEquals(Set.of("projectId", "snapshotId", "mode", "fullRebuildReason", "sourceCount", "requirementCount",
-                "traceabilityLinkCount", "diagnosticCount", "published", "diagnostics"), local.keySet());
+                "traceabilityLinkCount", "archivedChangesLeftOut", "diagnosticCount", "published", "diagnostics"), local.keySet());
         assertEquals(local.keySet(), remote.keySet());
-        assertEquals(List.of(3, 5, 7, 1), List.of(local.get("sourceCount"), local.get("requirementCount"),
-                local.get("traceabilityLinkCount"), local.get("diagnosticCount")));
+        assertEquals(List.of(3, 5, 7, 2, 1), List.of(local.get("sourceCount"), local.get("requirementCount"),
+                local.get("traceabilityLinkCount"), local.get("archivedChangesLeftOut"), local.get("diagnosticCount")));
+        assertEquals(2, remote.get("archivedChangesLeftOut"));
         assertEquals(SyncPlan.FullRebuildReason.values()[0].name(), local.get("fullRebuildReason"));
         assertTrue(((BoundedDiagnostics) local.get("diagnostics")).items().toString().contains(SERVER_PATH));
         assertFalse(((BoundedDiagnostics) remote.get("diagnostics")).items().toString().contains(SERVER_PATH));
@@ -45,10 +46,11 @@ class ProjectSynchronizationPublicViewTest {
     @Test
     void aReceiptThatPublishedNothingSaysThatNoReasonForcedARebuild() {
         Map<String, Object> view = ProjectSynchronizationPublicView.local(new ProjectSynchronizationReceipt(
-                PROJECT, SNAPSHOT, SyncPlan.SyncMode.INCREMENTAL, Optional.empty(), 3, 5, 7, List.of(), false));
+                PROJECT, SNAPSHOT, SyncPlan.SyncMode.INCREMENTAL, Optional.empty(), 3, 5, 7, 0, List.of(), false));
 
         assertEquals("none", view.get("fullRebuildReason"));
         assertEquals(false, view.get("published"));
+        assertEquals(0, view.get("archivedChangesLeftOut"), "a complete history is said, not left unsaid");
         assertEquals(SNAPSHOT.toString(), view.get("snapshotId"));
     }
 }

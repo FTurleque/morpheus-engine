@@ -128,6 +128,22 @@ class MultiProviderCompositionDuplicationTest {
         assertEquals(List.of(shared, blocking), result.content().diagnostics());
     }
 
+    /** Each source has its own archive, so the composed history lacks what each of them left out. */
+    @Test
+    void theArchivedChangesEachSourceLeftOutAreAddedUp() {
+        var result = compose(leavingOut(2, content(HIGH, "Statement", "Session", "Scenario", "Task")),
+                leavingOut(3, content(LOW, "Statement", "Session", "Scenario", "Task")));
+
+        assertEquals(5, result.content().archivedChangesLeftOut());
+    }
+
+    private static NormalizedProjectContent leavingOut(int archivedChanges, NormalizedProjectContent base) {
+        return new NormalizedProjectContent(
+                base.project(), base.specifications(), base.requirements(), base.scenarios(), base.changes(),
+                base.requirementDeltas(), base.constraints(), base.designDecisions(), base.tasks(),
+                base.acceptanceCriteria(), base.evidence(), base.diagnostics(), archivedChanges);
+    }
+
     @Test
     void aSpecificationARequirementAndAChangeSharingAKeyAreAnIdentityConflict() {
         var base = content(HIGH, "Statement", "Session", "Scenario", "Task");
@@ -142,7 +158,7 @@ class MultiProviderCompositionDuplicationTest {
         var content = new NormalizedProjectContent(
                 base.project(), base.specifications(), List.of(sharingTheSpecificationKey), base.scenarios(),
                 List.of(changeSharingIt), base.requirementDeltas(), base.constraints(), base.designDecisions(),
-                base.tasks(), base.acceptanceCriteria(), base.evidence(), base.diagnostics());
+                base.tasks(), base.acceptanceCriteria(), base.evidence(), base.diagnostics(), 0);
 
         var result = service.compose(List.of(contribution(HIGH, 100, content)));
 
@@ -272,7 +288,7 @@ class MultiProviderCompositionDuplicationTest {
         return new NormalizedProjectContent(
                 new ProjectSpecification(project, projectName, SourceLocator.file("/srv/workspace/" + provider.value())),
                 List.of(specification), List.of(requirement), List.of(scenario), List.of(change), List.of(),
-                List.of(constraint), List.of(decision), List.of(task), List.of(criterion), List.of(evidence), diagnostics);
+                List.of(constraint), List.of(decision), List.of(task), List.of(criterion), List.of(evidence), diagnostics, 0);
     }
 
     private static Provenance provenance(ProviderId provider, Evidence evidence, String externalId) {

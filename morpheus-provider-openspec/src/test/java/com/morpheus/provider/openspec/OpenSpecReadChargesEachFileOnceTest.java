@@ -127,11 +127,12 @@ class OpenSpecReadChargesEachFileOnceTest {
     }
 
     private static ProviderReadResult read(
-            Path workspace, Set<ReadCategory> categories, ProviderIngestionBudget.Session budget) {
+            Path workspace, Set<ReadCategory> categories, ProviderIngestionBudget.Session budget) throws IOException {
         return new OpenSpecSpecificationContentReader().read(
                 new ProviderReadRequest(workspace, ProjectSpecificationId.generate(), categories),
                 new StableTestIdentityResolver(),
-                budget);
+                budget,
+                budget(workspace, ProviderIngestionBudget.DEFAULT.maxFiles()));
     }
 
     private static ProviderIngestionBudget.Session budget(Path workspace, int maxFiles) throws IOException {

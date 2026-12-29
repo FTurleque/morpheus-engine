@@ -16,10 +16,12 @@ d'archiver pour repasser sous la borne, ce qui n'est plus vrai (AUD-DOC-13).
   chacun en entier, et les autres sont laissés de côté et comptés.
 - **Un historique tronqué se dit** : diagnostic dans le reçu, décompte enregistré avec le snapshot (migration SQLite), rendu
   par le reçu de `sync` même quand rien n'est publié, par la liste des changements archivés et par le refus d'un changement
-  introuvable, en CLI, MCP et HTTP.
+  introuvable, en CLI, MCP et HTTP, et par l'état de composition.
+- `ProviderSdk.API_VERSION` passe à 2 : `NormalizedProjectContent` gagne un composant. **BREAKING** pour un plugin provider, à
+  reconstruire.
 - Un avertissement est émis dès qu'une session de budget dépasse la moitié d'une borne.
-- Le reçu de synchronisation et la page des changements archivés gagnent un champ ; l'énumération des codes de diagnostic
-  gagne une valeur. **BREAKING** pour un client HTTP qui valide ces réponses contre l'ancien schéma fermé.
+- Le reçu de synchronisation, la page des changements archivés et l'état de composition gagnent un champ ; l'énumération
+  des codes de diagnostic gagne une valeur. **BREAKING** pour un client HTTP qui valide ces réponses contre l'ancien schéma fermé.
 - `docs/user/CLI.md` ne conseille plus d'archiver pour réduire la lecture.
 
 ## Type et parties touchées

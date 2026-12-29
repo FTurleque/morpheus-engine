@@ -640,7 +640,8 @@ class ChangeLifecycleQualityContractTest {
                     decisions,
                     tasks,
                     List.of(),
-                    List.of(evidence));
+                    List.of(evidence),
+                    0);
         }
     }
 }

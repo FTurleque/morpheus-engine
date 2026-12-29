@@ -262,7 +262,7 @@ class ChangeAnalysisContractTest {
                 successorVersionId,
                 fixture.baselineContent().specifications(),
                 fixture.baselineContent().scenarios(),
-                List.of(), List.of(), List.of(), List.of(), List.of(), fixture.baselineContent().evidence()));
+                List.of(), List.of(), List.of(), List.of(), List.of(), fixture.baselineContent().evidence(), 0));
         putCurrentRequirement(snapshots, successorId, successorVersionId, EntityVersionId.generate(),
                 fixture.modifiedRequirementId(), fixture.specificationId(), "REQ-A", "Current A", "Current statement A", fixture.provenance());
         snapshots.activateSnapshot(successorId, Optional.of(fixture.snapshotId()));
@@ -514,7 +514,7 @@ class ChangeAnalysisContractTest {
                     List.of("baseline"), "act", "current outcome", provenance);
             SnapshotBusinessContent baselineContent = new SnapshotBusinessContent(
                     snapshotId, versionId, List.of(specification), List.of(currentScenario),
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(evidence));
+                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(evidence), 0);
 
             ChangeProposal change = ChangeProposal.notArchived(
                     changeId, projectId, Optional.of("CHG-M8"), "Analyze change", "Explain documentary impact",

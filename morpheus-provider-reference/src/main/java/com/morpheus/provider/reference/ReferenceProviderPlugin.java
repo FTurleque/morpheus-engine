@@ -15,7 +15,7 @@ public final class ReferenceProviderPlugin implements MorpheusProviderPlugin {
             ReferenceSpecificationProvider.ID,
             "1.0.0",
             ProviderSdk.API_VERSION,
-            "1.0.0",
+            "1.2.6",
             Optional.empty());
 
     @Override

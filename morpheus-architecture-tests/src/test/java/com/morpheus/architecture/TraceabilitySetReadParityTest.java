@@ -177,7 +177,7 @@ class TraceabilitySetReadParityTest {
         }
         stores.content().putSnapshotContent(new SnapshotBusinessContent(
                 later, version, List.of(population.specification()), List.of(), population.changes(), List.of(),
-                population.decisions(), population.tasks(), List.of(), List.of(population.evidence())));
+                population.decisions(), population.tasks(), List.of(), List.of(population.evidence()), 0));
         stores.snapshots().activateSnapshot(later, Optional.of(population.snapshotId()));
         return later;
     }

@@ -117,7 +117,7 @@ class ScenarioQualityServiceTest {
         SnapshotBusinessContent activeContent = new SnapshotBusinessContent(
                 seen.snapshotId(), seen.specificationVersionId(), seen.specifications(),
                 List.of(world.scenario(Optional.of(covered.id()))), List.of(), List.of(), List.of(), List.of(),
-                List.of(), seen.evidence());
+                List.of(), seen.evidence(), 0);
 
         QualityReport report = report(contents(retiredContent, activeContent));
 

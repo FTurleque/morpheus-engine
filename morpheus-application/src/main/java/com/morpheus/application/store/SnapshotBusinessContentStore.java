@@ -18,4 +18,12 @@ public interface SnapshotBusinessContentStore {
     default Optional<SnapshotBusinessContent> findUnarchivedContent(KnowledgeSnapshotId snapshotId) {
         return findSnapshotContent(snapshotId).map(SnapshotBusinessContent::withoutArchivedChanges);
     }
+
+    /**
+     * How many archived changes the publication of the snapshot left out, zero for a snapshot without business content:
+     * the one fact a receipt, a page or a refusal needs, which a store may read without the content.
+     */
+    default int findArchivedChangesLeftOut(KnowledgeSnapshotId snapshotId) {
+        return findSnapshotContent(snapshotId).map(SnapshotBusinessContent::archivedChangesLeftOut).orElse(0);
+    }
 }

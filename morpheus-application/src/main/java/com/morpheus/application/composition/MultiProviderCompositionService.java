@@ -75,6 +75,7 @@ public final class MultiProviderCompositionService {
         var acceptance = new ArrayList<>(primary.acceptanceCriteria());
         var evidence = new ArrayList<>(primary.evidence());
         var diagnostics = new ArrayList<>(primary.diagnostics());
+        int archivedChangesLeftOut = primary.archivedChangesLeftOut();
 
         for (int index = 1; index < contributions.size(); index++) {
             NormalizedProjectContent item = contributions.get(index).content().orElseThrow();
@@ -89,6 +90,7 @@ public final class MultiProviderCompositionService {
             acceptance.addAll(item.acceptanceCriteria());
             evidence.addAll(item.evidence());
             item.diagnostics().stream().filter(value -> !diagnostics.contains(value)).forEach(diagnostics::add);
+            archivedChangesLeftOut = Math.addExact(archivedChangesLeftOut, item.archivedChangesLeftOut());
         }
 
         return new NormalizedProjectContent(
@@ -103,7 +105,8 @@ public final class MultiProviderCompositionService {
                 tasks,
                 acceptance,
                 evidence,
-                diagnostics);
+                diagnostics,
+                archivedChangesLeftOut);
     }
 
     private List<CompositionConflict> detectConflicts(List<ProviderContribution> contributions) {

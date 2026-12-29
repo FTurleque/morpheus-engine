@@ -245,7 +245,8 @@ class AggregateQualityReportContractTest {
                 List.of(),
                 List.of(),
                 List.of(),
-                fixture.activeContent().evidence()));
+                fixture.activeContent().evidence(),
+                0));
     }
 
     private record Fixture(
@@ -317,7 +318,8 @@ class AggregateQualityReportContractTest {
                     List.of(),
                     List.of(task),
                     List.of(),
-                    List.of(evidence));
+                    List.of(evidence),
+                    0);
             List<TraceabilityLink> links = List.of(
                     link(
                             new TraceabilityEntityRef(TraceabilityEntityKind.CHANGE, change.id().value()),

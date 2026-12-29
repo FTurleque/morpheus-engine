@@ -170,7 +170,8 @@ class TraceabilityTruncationContractTest {
         MemorySnapshotBusinessContentStore content = new MemorySnapshotBusinessContentStore(core, core);
         content.putSnapshotContent(new SnapshotBusinessContent(
                 snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of()));
+                List.of(),
+                0));
         RequirementId requirementId = RequirementId.generate();
         core.putRequirementVersion(requirement(snapshotId, versionId, requirementId));
         star(snapshotId, new TraceabilityEntityRef(TraceabilityEntityKind.REQUIREMENT, requirementId.value()),

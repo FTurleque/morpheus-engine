@@ -60,14 +60,14 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `mcp-peer-launch-command` | [commande de lancement d'un pair MCP](mcp-peer-launch-command.md) | [spec](../../../openspec/specs/mcp-peer-launch-command/spec.md) |
 | `mcp-peer-settings-resolution` | [résolution des réglages d'un pair MCP](mcp-peer-settings-resolution.md) | [spec](../../../openspec/specs/mcp-peer-settings-resolution/spec.md) |
 | `mcp-peer-gateway-lifecycle` | [cycle de vie d'un client de pair MCP](mcp-peer-gateway-lifecycle.md) | [spec](../../../openspec/specs/mcp-peer-gateway-lifecycle/spec.md) |
-| `mcp-peer-response-contract` | [réponses réelles des pairs MCP rejouées](mcp-peer-response-contract.md) | créée à l'archivage de `replay-recorded-minos-and-nexus-responses` |
+| `mcp-peer-response-contract` | [réponses réelles des pairs MCP rejouées](mcp-peer-response-contract.md) | [spec](../../../openspec/specs/mcp-peer-response-contract/spec.md) |
 | `launch-environment-disclosure` | [variables d'environnement documentées](launch-environment-disclosure.md) | [spec](../../../openspec/specs/launch-environment-disclosure/spec.md) |
 
 ### Persistance SQLite et stores
 
 | Capacité | Page | Spec de référence |
 |---|---|---|
-| `local-state-file-privacy` | [fichiers d'état privés](local-state-file-privacy.md) | créée à l'archivage de `create-every-state-and-journal-file-private` |
+| `local-state-file-privacy` | [fichiers d'état privés](local-state-file-privacy.md) | [spec](../../../openspec/specs/local-state-file-privacy/spec.md) |
 | `sqlite-connection-policy` | [politique de connexion SQLite d'une opération](sqlite-connection-policy.md) | [spec](../../../openspec/specs/sqlite-connection-policy/spec.md) |
 | `sqlite-index-coverage` | [couverture des index SQLite](sqlite-index-coverage.md) | [spec](../../../openspec/specs/sqlite-index-coverage/spec.md) |
 | `sqlite-read-shaping` | [filtre et ordre des lectures SQLite](sqlite-read-shaping.md) | [spec](../../../openspec/specs/sqlite-read-shaping/spec.md) |
@@ -125,7 +125,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `single-integration-branch` | [une seule branche longue, `main`](single-integration-branch.md) | [spec](../../../openspec/specs/single-integration-branch/spec.md) |
 | `documentation-only-change-lane` | [voie courte d'une pull request de documentation seule](documentation-only-change-lane.md) | [spec](../../../openspec/specs/documentation-only-change-lane/spec.md) |
 | `release-gate-rehearsal` | [répétition du gate d'installeur avant le tag](release-gate-rehearsal.md) | [spec](../../../openspec/specs/release-gate-rehearsal/spec.md) |
-| `nightly-infrastructure-retry` | [reprise d'une nocturne tombée sur l'infrastructure](nightly-infrastructure-retry.md) | créée à l'archivage de `retry-a-nightly-lane-that-failed-on-infrastructure` |
+| `nightly-infrastructure-retry` | [reprise d'une nocturne tombée sur l'infrastructure](nightly-infrastructure-retry.md) | [spec](../../../openspec/specs/nightly-infrastructure-retry/spec.md) |
 | `workflow-job-time-limit` | [limite de durée de chaque job de workflow](workflow-job-time-limit.md) | [spec](../../../openspec/specs/workflow-job-time-limit/spec.md) |
 | `skipped-test-justification` | [test sauté : justification et publication](skipped-test-justification.md) | [spec](../../../openspec/specs/skipped-test-justification/spec.md) |
 | `test-jvm-state-isolation` | [isolation de l'état de la JVM entre tests](test-jvm-state-isolation.md) | [spec](../../../openspec/specs/test-jvm-state-isolation/spec.md) |
@@ -173,7 +173,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `policy-findings-metric` | [constats comptés par une règle de politique](policy-findings-metric.md) | [spec](../../../openspec/specs/policy-findings-metric/spec.md) |
 | `release-component-disclosure` | [divulgation des composants d'une release](release-component-disclosure.md) | [spec](../../../openspec/specs/release-component-disclosure/spec.md) |
 | `installer-held-program-recovery` | [programmes qui tiennent une installation ouverte](installer-held-program-recovery.md) | [spec](../../../openspec/specs/installer-held-program-recovery/spec.md) |
-| `installer-program-data-separation` | [données persistantes et répertoire du programme](installer-program-data-separation.md) | à l'archivage de `keep-persistent-data-out-of-the-program-directory` |
+| `installer-program-data-separation` | [données persistantes et répertoire du programme](installer-program-data-separation.md) | [spec](../../../openspec/specs/installer-program-data-separation/spec.md) |
 
 ## Conventions
 

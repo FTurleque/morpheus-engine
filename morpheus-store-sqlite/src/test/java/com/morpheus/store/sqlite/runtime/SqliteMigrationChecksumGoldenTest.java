@@ -51,7 +51,8 @@ class SqliteMigrationChecksumGoldenTest {
             entry(26, "d08bd50f3dad34f6f96c12b0b664925fb27df0af3ce17234ad9f52f8b92effe4"),
             entry(27, "d8b13ac4c3d2d442dd71a8ca540d96d8487b1f91df3c3f80a2af54ef67418c5b"),
             entry(28, "bb072226e9b62983b02e3a4fe2db307de1218f82d556c66b5876f4ce6f8fabd4"),
-            entry(29, "5243e0ffc4b1a00d78831981cb056cfe4329941258c3744ed6a21596565da0f1"));
+            entry(29, "5243e0ffc4b1a00d78831981cb056cfe4329941258c3744ed6a21596565da0f1"),
+            entry(30, "134048a74b73ecd873cd1d1dbc85452007c4d8524ef978454a2c308c677ae9bc"));
 
     @TempDir
     Path tempDir;

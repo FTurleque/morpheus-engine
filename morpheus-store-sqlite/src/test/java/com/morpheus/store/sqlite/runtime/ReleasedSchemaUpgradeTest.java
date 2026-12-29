@@ -242,6 +242,9 @@ class ReleasedSchemaUpgradeTest {
             assertEquals(fixture.expectedFiling(), active.changes().getFirst().filing(),
                     "SqliteSnapshotBusinessContentStore.findSnapshotContent: a change published before its source filing "
                             + "was recorded reads back as not archived, and one published since keeps its filing");
+            assertEquals(0, active.archivedChangesLeftOut(),
+                    "a snapshot published before the count was recorded holds every archived change it was given");
+            assertEquals(0, content.findArchivedChangesLeftOut(fixture.activeSnapshot));
         }
     }
 

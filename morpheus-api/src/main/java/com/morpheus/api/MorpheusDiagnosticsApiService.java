@@ -10,6 +10,7 @@ import com.morpheus.application.quality.QualityReport;
 import com.morpheus.application.quality.QualityReportService;
 import com.morpheus.application.quality.compact.CompactQualityReportService;
 import com.morpheus.application.quality.compact.CompactQualityReportView;
+import com.morpheus.application.store.AbsentChange;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -93,7 +94,7 @@ public final class MorpheusDiagnosticsApiService {
             ApiRuntime runtime,
             ProjectSpecificationId projectId,
             ChangeId changeId) {
-        activeSnapshot(runtime, projectId);
+        KnowledgeSnapshotMetadata active = activeSnapshot(runtime, projectId);
         var report = new ChangeCompletenessService(
                 runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability())
                 .assessActive(projectId)
@@ -101,7 +102,8 @@ public final class MorpheusDiagnosticsApiService {
         return report.changes().stream()
                 .filter(item -> item.change().id().equals(changeId))
                 .findFirst()
-                .orElseThrow(() -> ApiFailure.notFound("change not found: " + changeId));
+                .orElseThrow(() -> ApiFailure.notFound(AbsentChange.refusal(
+                        "change not found: " + changeId, runtime.content(), active.id())));
     }
 
     private Object lifecycleFacts(ChangeCompletenessAssessment assessment) {

@@ -341,7 +341,7 @@ class ChangeAnalysisServiceTest {
                     Optional.empty(), provenance());
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(),
                     List.of(specification), scenarios, List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/r.md"), Optional.empty(), Optional.empty()))));
+                    List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/r.md"), Optional.empty(), Optional.empty())), 0));
         }
 
         @Override public void putSnapshotContent(SnapshotBusinessContent content) {

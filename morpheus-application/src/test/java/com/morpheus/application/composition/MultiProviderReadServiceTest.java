@@ -171,12 +171,13 @@ class MultiProviderReadServiceTest {
         KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
 
         CompositionSnapshotState state = CompositionSnapshotState.from(snapshotId, result);
-        CompositionStateView view = CompositionStateView.from(state);
+        CompositionStateView view = CompositionStateView.from(state, 4);
 
         assertEquals(List.of(HIGH, LOW), state.providers().stream().map(CompositionProviderState::providerId).toList());
         assertEquals(new CompositionProviderState(LOW, 10, false, true, 0), state.providers().get(1));
         assertEquals(snapshotId.toString(), view.snapshotId());
         assertEquals("high", view.primaryProviderId());
+        assertEquals(4, view.archivedChangesLeftOut());
         assertEquals(new CompositionStateView.ProviderView("high", 90, true, true, 0), view.providers().getFirst());
         assertEquals(state.conflicts().size(), view.conflicts().size());
         CompositionStateView.ConflictView displayName = view.conflicts().stream()
@@ -206,10 +207,13 @@ class MultiProviderReadServiceTest {
         IllegalArgumentException negative = assertThrows(IllegalArgumentException.class,
                 () -> new CompositionProviderState(HIGH, 1, true, true, -1));
         IllegalArgumentException blank = assertThrows(IllegalArgumentException.class,
-                () -> new CompositionStateView(" ", "high", List.of(), List.of()));
+                () -> new CompositionStateView(" ", "high", 0, List.of(), List.of()));
+        IllegalArgumentException negativeCount = assertThrows(IllegalArgumentException.class,
+                () -> new CompositionStateView("snapshot", "high", -1, List.of(), List.of()));
 
         assertEquals("diagnosticCount must be non-negative", negative.getMessage());
         assertEquals("snapshotId must not be blank", blank.getMessage());
+        assertEquals("archivedChangesLeftOut must be non-negative", negativeCount.getMessage());
     }
 
     @Test

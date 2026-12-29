@@ -110,6 +110,7 @@ public final class ProjectSynchronization {
                 sourceCount,
                 requirements.countCurrentRequirementVersions(active),
                 traceability.linksBetweenKinds(active, Set.of(), Set.of(), Set.of()).size(),
+                content.findArchivedChangesLeftOut(active),
                 List.of(),
                 false);
     }
@@ -134,6 +135,7 @@ public final class ProjectSynchronization {
                 sourceCount,
                 imported.requirementCount(),
                 imported.traceabilityLinkCount(),
+                read.archivedChangesLeftOut(),
                 imported.diagnostics(),
                 true);
     }

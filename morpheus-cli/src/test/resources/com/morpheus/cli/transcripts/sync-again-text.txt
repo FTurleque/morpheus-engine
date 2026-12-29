@@ -8,6 +8,7 @@ fullRebuildReason=none
 sources=10
 requirements=2
 traceLinks=16
+archivedChangesLeftOut=0
 diagnostics=0
 published=false
 

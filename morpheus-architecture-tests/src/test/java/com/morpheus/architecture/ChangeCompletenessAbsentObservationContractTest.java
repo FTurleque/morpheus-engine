@@ -231,7 +231,7 @@ class ChangeCompletenessAbsentObservationContractTest {
             content.putSnapshotContent(new SnapshotBusinessContent(
                     snapshotId, versionId, List.of(specification), List.of(),
                     List.of(noConstraints, knownConstraints, unknownConstraint, changeCriterionOnly, noCriteria, unlinked),
-                    constraints, List.of(), List.of(), criteria, List.of(evidence)));
+                    constraints, List.of(), List.of(), criteria, List.of(evidence), 0));
             for (ChangeProposal linked : List.of(noConstraints, knownConstraints, unknownConstraint)) {
                 traceability.putLink(snapshotId, affects(linked.id(), requirementId, evidence.id()));
             }

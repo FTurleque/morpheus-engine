@@ -123,7 +123,8 @@ public final class ProjectSnapshotImportService {
                     content.designDecisions(),
                     content.tasks(),
                     content.acceptanceCriteria(),
-                    content.evidence()));
+                    content.evidence(),
+                    content.archivedChangesLeftOut()));
 
             var links = traceabilityDerivation.derive(
                     content,

@@ -246,7 +246,8 @@ class CompactQueryViewContractTest {
                 List.of(decision),
                 List.of(task),
                 List.of(),
-                List.of(evidence));
+                List.of(evidence),
+                0);
 
         CompactChangeContextView view = new CompactQueryViewService(new FixedContentStore(content)).changeContext(result);
 
@@ -447,7 +448,8 @@ class CompactQueryViewContractTest {
                 List.of(),
                 List.of(),
                 List.of(),
-                evidence);
+                evidence,
+                0);
     }
 
     private Evidence evidence(String source, int start, int end, String hash) {

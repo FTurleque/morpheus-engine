@@ -490,7 +490,8 @@ class ChangeContextQueryContractTest {
                 source.designDecisions(),
                 source.tasks(),
                 List.of(),
-                source.evidence());
+                source.evidence(),
+                0);
     }
 
     private void assertActiveShape(ChangeContextResult result, Fixture fixture) {
@@ -675,7 +676,8 @@ class ChangeContextQueryContractTest {
                     List.of(decision),
                     List.of(task),
                     List.of(),
-                    List.of(evidence));
+                    List.of(evidence),
+                    0);
 
             return new Fixture(
                     projectId,

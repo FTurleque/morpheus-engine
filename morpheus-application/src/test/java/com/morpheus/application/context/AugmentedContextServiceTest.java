@@ -156,7 +156,7 @@ class AugmentedContextServiceTest {
                 TaskId.generate(), change.id(), Optional.empty(), "Document TTL", true, provenance());
         stores.putSnapshotContent(new SnapshotBusinessContent(
                 snapshot.id(), versionId, List.of(), List.of(), List.of(change), List.of(constraint),
-                List.of(decision), List.of(pending, done), List.of(), List.of(evidence)));
+                List.of(decision), List.of(pending, done), List.of(), List.of(evidence), 0));
         stores.putLink(snapshot.id(), new TraceabilityLink(
                 TraceabilityLinkId.generate(),
                 new TraceabilityEntityRef(TraceabilityEntityKind.CHANGE, change.id().value()),
@@ -192,7 +192,7 @@ class AugmentedContextServiceTest {
         stores.putSnapshot(snapshot);
         stores.putSnapshotContent(new SnapshotBusinessContent(
                 snapshot.id(), versionId, List.of(), List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of()));
+                List.of(), List.of(), List.of(), List.of(), 0));
         ChangeId missing = ChangeId.generate();
         TechnicalContextOptions options = TechnicalContextOptions.defaults("engine-project");
 
@@ -200,6 +200,22 @@ class AugmentedContextServiceTest {
                 () -> service.change(projectId, missing, options));
 
         assertEquals("change not found in ACTIVE snapshot: " + missing, refusal.getMessage());
+    }
+
+    @Test
+    void aChangeAbsentFromATruncatedHistoryIsRefusedWithTheCountOfTheMissingOnes() {
+        stores.putSnapshot(snapshot);
+        stores.putSnapshotContent(new SnapshotBusinessContent(
+                snapshot.id(), versionId, List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), 3));
+        ChangeId missing = ChangeId.generate();
+        TechnicalContextOptions options = TechnicalContextOptions.defaults("engine-project");
+
+        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
+                () -> service.change(projectId, missing, options));
+
+        assertEquals("change not found in ACTIVE snapshot: " + missing
+                + "; archived changes left out of this snapshot: 3", refusal.getMessage());
     }
 
     @Test

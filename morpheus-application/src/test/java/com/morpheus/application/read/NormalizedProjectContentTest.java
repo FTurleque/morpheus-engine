@@ -98,7 +98,8 @@ class NormalizedProjectContentTest {
                         List.of(),
                         List.of(),
                         List.of(fixture.evidence),
-                        List.of()),
+                        List.of(),
+                        0),
                 content);
     }
 
@@ -141,7 +142,8 @@ class NormalizedProjectContentTest {
                         List.of(task),
                         List.of(),
                         List.of(fixture.evidence),
-                        List.of()),
+                        List.of(),
+                        0),
                 content);
     }
 
@@ -367,7 +369,8 @@ class NormalizedProjectContentTest {
                 List.of(),
                 List.of(criterion),
                 List.of(fixture.evidence, verificationEvidence),
-                List.of()));
+                List.of(),
+                0));
     }
 
     @Test
@@ -684,7 +687,7 @@ class NormalizedProjectContentTest {
         private NormalizedProjectContent build() {
             return new NormalizedProjectContent(
                     fixture.project, specifications, List.of(fixture.requirement), scenarios, changes, deltas,
-                    constraints, decisions, tasks, criteria, List.of(fixture.evidence), List.of());
+                    constraints, decisions, tasks, criteria, List.of(fixture.evidence), List.of(), 0);
         }
     }
 }

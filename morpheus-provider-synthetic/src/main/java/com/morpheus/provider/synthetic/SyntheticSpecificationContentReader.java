@@ -101,6 +101,7 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
             for (ReadCategory category : request.requestedCategories().stream().sorted().toList()) {
                 reports.add(report(category, normalization, diagnostics));
             }
+            diagnostics.addAll(budget.halfUsedWarnings(providerId(), ProviderIngestionBudget.CURRENT_SESSION));
 
             NormalizedProjectContent content = new NormalizedProjectContent(
                     normalization.project(),
@@ -114,7 +115,8 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
                     List.of(),
                     normalization.acceptanceCriteria(),
                     normalization.evidence(),
-                    diagnostics);
+                    diagnostics,
+                    0);
             return new ProviderReadResult(providerId(), Optional.of(content), reports, diagnostics);
         } catch (ProviderIngestionLimitException limit) {
             return WholeReadRefusal.budgetExceeded(providerId(), "Synthetic", request, limit);

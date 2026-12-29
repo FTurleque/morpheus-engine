@@ -151,6 +151,7 @@ public final class MorpheusProjectCli {
                 "sources=" + view.sourceCount(),
                 "requirements=" + view.requirementCount(),
                 "traceLinks=" + view.traceabilityLinkCount(),
+                "archivedChangesLeftOut=" + view.archivedChangesLeftOut(),
                 "diagnostics=" + view.diagnosticCount(),
                 "published=" + view.published()));
         lines.addAll(CliDiagnosticLines.of(view.diagnostics()));
@@ -171,6 +172,7 @@ public final class MorpheusProjectCli {
             int sourceCount,
             int requirementCount,
             int traceabilityLinkCount,
+            int archivedChangesLeftOut,
             int diagnosticCount,
             boolean published,
             BoundedDiagnostics diagnostics) {
@@ -183,6 +185,7 @@ public final class MorpheusProjectCli {
                     receipt.sourceCount(),
                     receipt.requirementCount(),
                     receipt.traceabilityLinkCount(),
+                    receipt.archivedChangesLeftOut(),
                     receipt.diagnostics().size(),
                     receipt.published(),
                     BoundedDiagnostics.local(receipt.diagnostics()));

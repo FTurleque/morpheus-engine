@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MorpheusChangesHttpRoutesContractTest {
@@ -86,12 +87,14 @@ class MorpheusChangesHttpRoutesContractTest {
             assertEquals(200, changes.status(), changes.body());
             String changeId = http.field(changes.body(), "id");
             assertTrue(changes.body().contains("\"archived\":false"), changes.body());
+            assertFalse(changes.body().contains("archivedChangesLeftOut"), changes.body());
 
             ApiTestSupport.Response archived = http.get(server, "/projects/" + projectId + "/changes?archived=true");
             assertEquals(200, archived.status(), archived.body());
             assertTrue(archived.body().contains("\"key\":\"legacy-session-warning\""), archived.body());
             assertTrue(archived.body().contains("\"archived\":true"), archived.body());
             assertTrue(archived.body().contains("\"totalMatches\":1"), archived.body());
+            assertTrue(archived.body().contains("\"archivedChangesLeftOut\":0"), archived.body());
 
             ApiTestSupport.Response page = http.get(
                     server,

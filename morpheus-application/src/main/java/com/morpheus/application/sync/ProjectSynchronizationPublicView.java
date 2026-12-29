@@ -32,6 +32,7 @@ public final class ProjectSynchronizationPublicView {
                 "sourceCount", receipt.sourceCount(),
                 "requirementCount", receipt.requirementCount(),
                 "traceabilityLinkCount", receipt.traceabilityLinkCount(),
+                "archivedChangesLeftOut", receipt.archivedChangesLeftOut(),
                 "diagnosticCount", receipt.diagnostics().size(),
                 "published", receipt.published(),
                 "diagnostics", diagnostics);

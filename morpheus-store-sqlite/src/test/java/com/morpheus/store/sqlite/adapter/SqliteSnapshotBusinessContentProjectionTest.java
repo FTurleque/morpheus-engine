@@ -106,7 +106,8 @@ class SqliteSnapshotBusinessContentProjectionTest {
                 List.of(decision),
                 List.of(task),
                 List.of(verified, changeCriterion),
-                List.of(evidence, verificationEvidence));
+                List.of(evidence, verificationEvidence),
+                0);
 
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var versions = new SqliteVersionedRequirementStore(database);

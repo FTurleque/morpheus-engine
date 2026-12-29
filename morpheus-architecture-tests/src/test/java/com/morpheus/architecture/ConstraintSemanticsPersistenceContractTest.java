@@ -119,7 +119,8 @@ class ConstraintSemanticsPersistenceContractTest {
                 List.of(),
                 List.of(),
                 List.of(),
-                fixture.content().evidence()));
+                fixture.content().evidence(),
+                0));
         assertEquals("provenance references unknown evidence: " + broken.supportingEvidenceIds().getFirst(),
                 failure.getMessage());
     }
@@ -162,7 +163,8 @@ class ConstraintSemanticsPersistenceContractTest {
                 List.of(),
                 List.of(),
                 List.of(),
-                List.of(definition, support));
+                List.of(definition, support),
+                0);
         return new Fixture(projectId, snapshotId, versionId, support.id(), content);
     }
 

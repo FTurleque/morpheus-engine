@@ -265,7 +265,7 @@ public final class PublishedSnapshotWorld {
 
     public SnapshotBusinessContent content() {
         return new SnapshotBusinessContent(contentSnapshotOverride.orElse(active.id()), specificationVersionId,
-                specifications, scenarios, changes, constraints, decisions, tasks, criteria, evidence);
+                specifications, scenarios, changes, constraints, decisions, tasks, criteria, evidence, 0);
     }
 
     public SpecificationKnowledgeStore snapshots() {

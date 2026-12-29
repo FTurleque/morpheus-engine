@@ -48,12 +48,14 @@ publication se dit toujours `FULL_REBUILD`, avec sa raison (ADR-0194). Un décle
 ### Le reçu (R3)
 
 `[EXISTANT VÉRIFIÉ]` `ProjectSynchronizationReceipt` porte le projet, le snapshot, le mode, sa raison, le nombre de sources,
-d'exigences et de liens, les diagnostics de la lecture et `published`. Son constructeur refuse un reçu publié qui ne serait
+d'exigences et de liens, le nombre de changements archivés que le snapshot n'a pas (`archivedChangesLeftOut`,
+[historique tronqué](historical-change-reading.md#un-historique-tronqué-le-dit-r4-r5)), les diagnostics de la lecture et
+`published`. Son constructeur refuse un reçu publié qui ne serait
 pas une reconstruction complète avec sa raison, et un reçu non publié qui porterait un diagnostic. HTTP et MCP le rendent
 sous les mêmes clés, par `ProjectSynchronizationPublicView` ; seuls les diagnostics diffèrent, filtrés pour HTTP.
 
-Quand rien n'a changé, `snapshotId`, `requirements` et `traceLinks` sont ceux du snapshot `ACTIVE` ; les diagnostics sont
-vides, aucune source n'ayant été lue par le provider. Cette réponse coûte quatre lectures des stores de snapshot. Le
+Quand rien n'a changé, `snapshotId`, `requirements`, `traceLinks` et `archivedChangesLeftOut` sont ceux du snapshot `ACTIVE` ; les diagnostics sont
+vides, aucune source n'ayant été lue par le provider. Cette réponse coûte cinq lectures des stores de snapshot. Le
 décompte des liens n'a pas de lecture propre : il charge les liens du snapshot (voir les écarts).
 
 ### Refus et état laissé (R2)
@@ -174,7 +176,7 @@ scan incomplet.
 | R1 | Une classe de transport enchaîne les étapes | composants | idem | [`SynchronizationHasOneUseCaseArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SynchronizationHasOneUseCaseArchitectureTest.java)`#noTransportDependsOnTheSynchronizationPlanner` (violation plantée vue rouge, puis retirée) et `#theRuleExaminesTheThreeTransportsAndTheClassOfEachThatSynchronizes` |
 | R2 | Scan incomplet par la CLI | séquence | idem | [`MorpheusCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusCliTest.java)`#aSyncWhoseScanIsIncompleteClosesItsPlanInFailureAndLeavesTheActiveSnapshot` |
 | R2 | Scan incomplet par HTTP | séquence | idem | [`MorpheusApiProjectSyncIntegrationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusApiProjectSyncIntegrationTest.java)`#aSyncWhoseScanIsIncompleteClosesItsPlanInFailureAndNamesNoServerLocation` ; fichier illisible, sur un système POSIX : [`MorpheusProjectSyncDisclosureTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusProjectSyncDisclosureTest.java) |
-| R3 | Second appel sans changement | séquence | idem | `MorpheusCliTest#aSyncWithoutChangeReportsTheCountsOfTheActiveSnapshotInTextAndInJson` ; coût : `ProjectSynchronizationTest#aSynchronizationWithoutChangeReadsTheSnapshotStoresFourTimesAndWritesNothingToThem` |
+| R3 | Second appel sans changement | séquence | idem | `MorpheusCliTest#aSyncWithoutChangeReportsTheCountsOfTheActiveSnapshotInTextAndInJson` ; coût : `ProjectSynchronizationTest#aSynchronizationWithoutChangeReadsTheSnapshotStoresFiveTimesAndWritesNothingToThem` |
 | R3 | Premier appel sur un projet sans snapshot | séquence | idem | `MorpheusCliTest#firstSyncBootstrapsThenRepeatedSyncsStayIncrementalUntilForceIsRequested` |
 
 Chaque issue du cas d'usage a son test unitaire dans

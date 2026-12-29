@@ -116,7 +116,7 @@ classDiagram
     }
     class NormalizedProjectContent {
         <<record>>
-        +NormalizedProjectContent(douze composantes)
+        +NormalizedProjectContent(treize composantes)
         +currentSpecificationsOnly()$ NormalizedProjectContent
         +withoutAcceptanceCriteria()$ NormalizedProjectContent
     }
@@ -156,10 +156,10 @@ des deux fabriques de `NormalizedProjectContent` sont omis du dessin.
   vise « un module du produit » sans nommer cette limite.
 - `[EXISTANT VÉRIFIÉ]` Aucun test ne lit la page de règle (R3, première phrase) : le texte de
   `.claude/rules/code-style.md` n'est pas comparé à l'exigence.
-- `[DÉCISION]` La version d'API du SDK reste `ProviderSdk.API_VERSION` : le retrait des constructeurs de `Constraint`
-  et `NormalizedProjectContent` est une rupture de source pour les auteurs de plugins, déclarée dans les notes de
-  version, sans nouvelle version d'API (réponse du mainteneur consignée à la tâche 0.1 du changement archivé). Voir
-  [`../PROVIDER_SDK.md`](../PROVIDER_SDK.md).
+- `[DÉCISION]` Le retrait des constructeurs de `Constraint` et `NormalizedProjectContent` est une rupture pour les auteurs de
+  plugins, déclarée dans les notes de version de 1.2.1, sans nouvelle version d'API (réponse du mainteneur consignée à la
+  tâche 0.1 du changement archivé). `ProviderSdk.API_VERSION` vaut 2 depuis 1.2.6, où `NormalizedProjectContent` gagne un
+  composant : toute rupture binaire d'un type exposé la fait monter. Voir [`../PROVIDER_SDK.md`](../PROVIDER_SDK.md).
 
 ## Traçabilité
 

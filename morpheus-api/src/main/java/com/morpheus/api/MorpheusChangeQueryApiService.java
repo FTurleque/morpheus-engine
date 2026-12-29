@@ -11,6 +11,7 @@ import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.SnapshotPage;
 import com.morpheus.application.query.compact.CompactChangeContextView;
 import com.morpheus.application.query.compact.CompactQueryViewService;
+import com.morpheus.application.store.AbsentChange;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
@@ -45,7 +46,8 @@ public final class MorpheusChangeQueryApiService {
             requireProject(runtime, projectId);
             SnapshotPage<ChangeProposal> result = business(runtime).listActiveChanges(projectId, archived, pageRequest)
                     .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
-            return page(result, result.items().stream().map(PublicPayloads::change).toList());
+            List<?> items = result.items().stream().map(PublicPayloads::change).toList();
+            return archived ? archivePage(runtime, result, items) : page(result, items);
         }
     }
 
@@ -122,7 +124,8 @@ public final class MorpheusChangeQueryApiService {
                     .active(projectId, changeId, depth, Set.of())
                     .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
             if (result.change().isEmpty()) {
-                throw ApiFailure.notFound("change not found: " + changeId);
+                throw ApiFailure.notFound(AbsentChange.refusal(
+                        "change not found: " + changeId, runtime.content(), result.snapshot().id()));
             }
             return new CompactQueryViewService(runtime.content()).changeContext(result);
         }
@@ -152,13 +155,23 @@ public final class MorpheusChangeQueryApiService {
         var result = business(runtime).activeChange(projectId, changeId)
                 .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
         if (result.item().isEmpty()) {
-            throw ApiFailure.notFound("change not found: " + changeId);
+            throw ApiFailure.notFound(AbsentChange.refusal(
+                    "change not found: " + changeId, runtime.content(), result.snapshot().id()));
         }
         return result;
     }
 
     private Map<String, Object> page(SnapshotPage<?> page, List<?> items) {
         return PagedEnvelope.snapshotPage(page, items);
+    }
+
+    /** A page of archived changes, which says how many the snapshot lacks beside how many it holds. */
+    private static Map<String, Object> archivePage(ApiRuntime runtime, SnapshotPage<?> page, List<?> items) {
+        return PagedEnvelope.following(
+                PayloadMap.of(
+                        "snapshotId", page.snapshot().id().toString(),
+                        "archivedChangesLeftOut", runtime.content().findArchivedChangesLeftOut(page.snapshot().id())),
+                PagedEnvelope.page(page.pageRequest(), page.totalMatches(), page.hasMore(), items));
     }
 
     private void requireRange(String name, long value, long minimum, long maximum) {

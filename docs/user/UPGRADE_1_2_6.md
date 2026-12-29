@@ -19,11 +19,45 @@ fait vers elle.
 1.2.5 program files  -> remplacés par 1.2.6
 persistent data      -> conservées
 configuration        -> conservée
-SQLite schema        -> V029, celui de 1.2.5 : aucune migration à ce jour
+SQLite schema        -> V029 (1.2.5) vers V030
 retour à 1.2.5       -> par restauration d'une sauvegarde prise avant la mise à niveau
 ```
 
+Migration appliquée à la première ouverture de la base :
+
+```text
+V030  archived changes left out
+```
+
+V030 ajoute à chaque snapshot un nombre : combien de changements archivés sa publication a laissés de côté. Il vaut zéro pour
+les snapshots existants, dont le contenu ne change pas. Ce zéro n'est exact que pour un snapshot publié par 1.2.5 : une version plus
+ancienne ne lisait pas l'archive. Si la dernière synchronisation d'un projet date de 1.2.4 ou avant, lancer une fois
+`morpheus sync --project <projectId> --force` pour publier l'archive et un nombre exact. **Une base migrée ne se rouvre pas avec 1.2.5.**
+
 ## Changements à connaître
+
+**Une archive OpenSpec trop grande ne bloque plus la publication.** Les changements archivés ont leur propre budget de lecture,
+aux mêmes bornes que le contenu courant. Quand l'archive le dépasse, la synchronisation publie le contenu courant en entier et
+les changements archivés les plus récents qui tiennent, et dit combien elle en a laissé de côté. La limite décrite dans
+[UPGRADE_1_2_5.md](UPGRADE_1_2_5.md) est levée. Restent les limites du relevé des fichiers, archive comprise : au-delà de 50 000
+fichiers ou répertoires, de 64 Mio pour un fichier ou de 2 Gio en tout, la synchronisation est toujours refusée. Quatre choses à savoir :
+
+- le reçu de `sync`, sur la CLI, MCP et HTTP, porte un champ de plus, `archivedChangesLeftOut`, toujours présent. La liste
+  demandée avec le filtre `archived`, `composition sync` et l'état de composition le portent aussi, et le refus d'un changement
+  introuvable le dit quand il n'est pas nul ;
+- quand il n'est pas nul, les commandes `constraints list`, `decisions list`, `tasks list`, `acceptance-criteria list` et
+  `constraints evaluate` refusent un changement introuvable avec le code de sortie 3. Elles rendaient une page vide et le code 0 :
+  un script qui les appelle doit admettre ce code ;
+- **un client HTTP qui valide les réponses contre les schémas `SyncResult` ou `CompositionStatus` de 1.2.5 refuse ce champ**, car
+  ces schémas n'admettent aucun champ inconnu : le mettre à jour avec le contrat de 1.2.6. L'énumération des codes de diagnostic gagne de même
+  `INGESTION_BUDGET_HALF_USED` ;
+- ce code est un avertissement : une lecture a pris plus de la moitié d'une borne. Il revient à chaque publication d'un projet
+  qui reste au-dessus, et n'empêche rien ([CLI.md, § 6](CLI.md#6-synchronisation-publiée)).
+
+**Plugins provider : à reconstruire.** L'API du SDK passe à la version 2. Un plugin qui déclare `sdk.apiVersion=1` est refusé avant
+d'être chargé, avec `SDK_API_VERSION_MISMATCH` ; il reste visible dans la liste des plugins. Le reconstruire contre 1.2.6 et
+déclarer `sdk.apiVersion=2` ([PROVIDER_SDK.md](../developer/PROVIDER_SDK.md)). Le nouveau JAR a une autre empreinte SHA-256 : mettre
+à jour celle que l'activation reçoit. Les providers livrés avec MORPHEUS ne sont pas concernés.
 
 **Serveur distant.** Une écriture lente du journal d'accès ne bloque plus les autres requêtes. La limite connue de 1.2.4 et 1.2.5,
 décrite dans [TEAM_REMOTE_SERVER.md](TEAM_REMOTE_SERVER.md), est levée ; aucun réglage ne change.
@@ -83,7 +117,7 @@ Elle se prend **avec la version déjà installée**, avant d'installer la nouvel
 
 **Pourquoi la prendre avec la version installée.** `server backup create` ouvre la base avant de la copier, et l'ouvrir
 migre une base plus ancienne que le programme : une sauvegarde est toujours amenée au schéma du programme qui l'exécute.
-Une sauvegarde créée par un programme au schéma plus récent est refusée par `server restore` de l'ancien.
+Créée avec 1.2.6, elle est déjà en V030, et `server restore` de 1.2.5 la refuse.
 
 **Le filet.** À sa première ouverture d'une base au schéma plus ancien que le sien, 1.2.6 en écrit lui-même une copie avant
 de la migrer, à côté de la base :
@@ -93,8 +127,9 @@ morpheus.db.pre-migration-v<schéma d'origine>-<horodatage UTC>-<8 caractères>.
 ```
 
 Elle se vérifie et se restaure comme une sauvegarde (`server backup verify`, `server restore`). S'il ne peut pas l'écrire,
-1.2.6 refuse de migrer (`PRE_MIGRATION_BACKUP_FAILED`) et la base reste intacte. Une base de 1.2.5 est déjà au schéma de
-1.2.6 : elle n'est pas migrée et aucune copie n'est écrite. La sauvegarde de l'étape précédente est alors la seule.
+1.2.6 refuse de migrer (`PRE_MIGRATION_BACKUP_FAILED`) et la base reste intacte. Pour une base de 1.2.5, le schéma d'origine
+est `029`. Il y a une copie par tentative de migration, aucune n'est supprimée automatiquement, et elles sont sur le même disque
+que la base : le filet ne remplace pas l'étape ci-dessus.
 
 ## Installation
 
@@ -109,12 +144,23 @@ morpheus --version
 morpheus --json product-info
 ```
 
+La première commande qui ouvre la base la migre. Une sauvegarde créée à partir de ce moment, puis vérifiée par
+`server backup verify`, annonce le schéma 30 dans son champ `schemaVersion`.
+
 ## Retour à 1.2.5
 
+Réinstaller les fichiers 1.2.5 ne suffit pas : le programme 1.2.5 refuse d'ouvrir une base migrée, avec
+
+```text
+SQLite schema version 30 is newer than supported 29
+```
+
+Il n'existe pas de migration descendante. Le retour se fait ainsi :
+
 1. Arrêter tous les processus MORPHEUS 1.2.6.
-2. Mettre de côté une copie de la base, pour diagnostic.
+2. Mettre de côté une copie de la base V030, pour diagnostic.
 3. Remettre le programme 1.2.5.
-4. Restaurer, avec 1.2.5, la sauvegarde prise avant la mise à niveau :
+4. Restaurer, avec 1.2.5, la sauvegarde prise avant la mise à niveau, ou à défaut la copie avant migration que 1.2.6 a écrite :
 
    ```text
    morpheus server restore --file <fichier de sauvegarde> --confirm

@@ -185,7 +185,7 @@ class RequirementScenarioSearchContractTest {
         requirements.putRequirementVersion(record(snapshot, version, 100 * sequence + 1, QUOTA,
                 "QUOTA", "Budget de requêtes", "Le budget de chaque client est borné"));
         content.putSnapshotContent(new SnapshotBusinessContent(snapshot, version, List.of(), scenarios, List.of(),
-                List.of(), List.of(), List.of(), List.of(), List.of(EVIDENCE)));
+                List.of(), List.of(), List.of(), List.of(), List.of(EVIDENCE), 0));
         snapshots.activateSnapshot(snapshot, previous);
     }
 

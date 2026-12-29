@@ -451,7 +451,8 @@ class PolicyEvaluationCostTest {
                             specificationId, projectId, "prf-22", "PRF-22", Optional.empty(), provenance)),
                     List.of(), changes, constraints, List.of(), tasks, List.of(),
                     List.of(new Evidence(evidenceId, SourceLocator.file("specs/core.md"), Optional.empty(),
-                            Optional.of("sha256:prf-22")))));
+                            Optional.of("sha256:prf-22"))),
+                            0));
             core.activateSnapshot(snapshotId, Optional.empty());
 
             var content = new CountingContentStore(memoryContent);
@@ -472,7 +473,7 @@ class PolicyEvaluationCostTest {
                     new ChangeTransitionEvaluationService(core, content, requirements, traceability),
                     quality,
                     new QueryExecutionService(core, requirements, content, new MemoryPortfolioStore()),
-                    new CompositionQueryService(core, compositions));
+                    new CompositionQueryService(core, content, compositions));
             return new World(
                     projectId, changeA, changeB, new PolicyPackService(memoryPolicies),
                     new PolicyEvaluationService(policies, resolver),

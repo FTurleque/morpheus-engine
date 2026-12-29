@@ -155,7 +155,7 @@ class DuplicatedCompositionPolicyContractTest {
                 new ChangeTransitionEvaluationService(core, content, core, traceability),
                 quality,
                 new QueryExecutionService(core, core, content, new MemoryPortfolioStore()),
-                new CompositionQueryService(core, compositions));
+                new CompositionQueryService(core, content, compositions));
     }
 
     private Seeded seed() {
@@ -186,7 +186,7 @@ class DuplicatedCompositionPolicyContractTest {
         content.putSnapshotContent(new SnapshotBusinessContent(
                 snapshotId, versionId,
                 List.of(new Specification(specificationId, projectId, "spec-1", "Spec", Optional.empty(), provenance)),
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(evidence)));
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(evidence), 0));
         core.activateSnapshot(snapshotId, Optional.empty());
         return new Seeded(projectId, snapshotId);
     }

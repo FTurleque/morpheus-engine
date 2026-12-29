@@ -57,6 +57,6 @@ public record PolicyRuntimeServices(PolicyPackService registry, PolicyEvaluation
                 new PolicyEvaluationService(
                         policies, new DefaultPolicyFactResolver(
                                 constraints, lifecycle, quality, queries,
-                                new CompositionQueryService(snapshots, compositions))));
+                                new CompositionQueryService(snapshots, content, compositions))));
     }
 }

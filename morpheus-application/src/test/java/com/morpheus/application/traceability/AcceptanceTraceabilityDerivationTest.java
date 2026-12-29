@@ -98,7 +98,8 @@ class AcceptanceTraceabilityDerivationTest {
                         changeEvidence,
                         criterionEvidence,
                         verificationEvidence),
-                List.of());
+                List.of(),
+                0);
 
         List<TraceabilityLink> links = new DeterministicTraceabilityDerivationService().derive(
                 content,
@@ -161,7 +162,7 @@ class AcceptanceTraceabilityDerivationTest {
                 List.of(new AcceptanceCriterion(AcceptanceCriterionId.generate(), Optional.of(requirement.id()),
                         Optional.of(archived.id()), "C", "It held.", VerificationStatus.NOT_VERIFIED, List.of(),
                         provenance(source, "CRITERION"))),
-                List.of(source), List.of());
+                List.of(source), List.of(), 0);
 
         List<TraceabilityLink> links = new DeterministicTraceabilityDerivationService().derive(
                 content, ignored -> Optional.of(TraceabilityLinkId.generate()), OBSERVED_AT);
@@ -212,7 +213,8 @@ class AcceptanceTraceabilityDerivationTest {
                 List.of(),
                 List.of(criterion),
                 List.of(specificationEvidence, requirementEvidence, criterionEvidence),
-                List.of());
+                List.of(),
+                0);
 
         List<TraceabilityLink> links = new DeterministicTraceabilityDerivationService().derive(
                 content,

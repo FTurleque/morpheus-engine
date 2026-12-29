@@ -137,7 +137,7 @@ final class ScriptedWorkspaceProvider implements SpecificationProvider, Specific
                         Optional.of(title), title, Optional.of("The system SHALL " + title + "."), List.of(), provenance))
                 .toList();
         return new NormalizedProjectContent(project, List.of(specification), requirements, List.of(), List.of(change),
-                added, List.of(), List.of(), List.of(), List.of(), List.of(evidence), warnings);
+                added, List.of(), List.of(), List.of(), List.of(), List.of(evidence), warnings, 0);
     }
 
     private static List<String> titles(Path workspace, Path source) {

@@ -169,7 +169,8 @@ class FailedPublishRecoveryContractTest {
                 List.of(
                         evidence(1952, 1, "specification.md"),
                         evidence(1954, 1, "requirements/recovery.md")),
-                List.of());
+                List.of(),
+                0);
     }
 
     private Evidence evidence(long namespace, long ordinal, String source) {

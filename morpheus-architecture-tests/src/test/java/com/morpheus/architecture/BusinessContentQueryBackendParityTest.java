@@ -69,7 +69,8 @@ class BusinessContentQueryBackendParityTest {
                 List.of(),
                 List.of(),
                 List.of(),
-                List.of(evidence));
+                List.of(evidence),
+                0);
 
         MemorySpecificationKnowledgeStore memoryCore = new MemorySpecificationKnowledgeStore();
         MemorySnapshotBusinessContentStore memoryContent = new MemorySnapshotBusinessContentStore(memoryCore, memoryCore);
@@ -109,7 +110,7 @@ class BusinessContentQueryBackendParityTest {
                 ChangeSourceFiling.archived(Optional.of(LocalDate.of(2026, 3, 1))));
         ChangeProposal undated = filed(projectId, provenance, "CHG-3", ChangeSourceFiling.archived(Optional.empty()));
         SnapshotBusinessContent projection = new SnapshotBusinessContent(snapshotId, versionId, List.of(), List.of(),
-                List.of(undated, current, dated), List.of(), List.of(), List.of(), List.of(), List.of(evidence));
+                List.of(undated, current, dated), List.of(), List.of(), List.of(), List.of(), List.of(evidence), 0);
 
         MemorySpecificationKnowledgeStore memoryCore = new MemorySpecificationKnowledgeStore();
         MemorySnapshotBusinessContentStore memoryContent = new MemorySnapshotBusinessContentStore(memoryCore, memoryCore);

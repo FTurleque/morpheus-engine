@@ -92,6 +92,8 @@ public final class StructuredMarkdownSpecificationContentReader implements Speci
                     .sorted()
                     .map(category -> report(category, normalized))
                     .toList();
+            List<Diagnostic> diagnostics =
+                    budget.halfUsedWarnings(providerId(), ProviderIngestionBudget.CURRENT_SESSION);
             NormalizedProjectContent content = new NormalizedProjectContent(
                     normalized.project,
                     normalized.specifications,
@@ -104,8 +106,9 @@ public final class StructuredMarkdownSpecificationContentReader implements Speci
                     normalized.tasks,
                     normalized.acceptanceCriteria,
                     normalized.evidence,
-                    List.of());
-            return new ProviderReadResult(providerId(), Optional.of(content), reports, List.of());
+                    diagnostics,
+                    0);
+            return new ProviderReadResult(providerId(), Optional.of(content), reports, diagnostics);
         } catch (ProviderIngestionLimitException limit) {
             return WholeReadRefusal.budgetExceeded(providerId(), "Structured Markdown", request, limit);
         } catch (IOException | IllegalArgumentException exception) {

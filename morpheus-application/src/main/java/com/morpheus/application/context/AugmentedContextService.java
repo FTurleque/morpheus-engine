@@ -2,6 +2,7 @@ package com.morpheus.application.context;
 
 import com.morpheus.application.query.ChangeContextQueryService;
 import com.morpheus.application.operability.OperationalExecution;
+import com.morpheus.application.store.AbsentChange;
 import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
@@ -29,6 +30,7 @@ public final class AugmentedContextService {
     public static final int MAX_INTENT_QUERY_CHARS = 16_000;
 
     private final SpecificationKnowledgeStore snapshotStore;
+    private final SnapshotBusinessContentStore contentStore;
     private final VersionedRequirementStore requirementStore;
     private final ChangeContextQueryService changeContextService;
     private final TechnicalContextProvider provider;
@@ -43,10 +45,11 @@ public final class AugmentedContextService {
             TechnicalContextProvider provider,
             OperationalExecution execution) {
         this.snapshotStore = Objects.requireNonNull(snapshotStore, "snapshotStore");
+        this.contentStore = Objects.requireNonNull(contentStore, "contentStore");
         this.requirementStore = Objects.requireNonNull(requirementStore, "requirementStore");
         this.changeContextService = new ChangeContextQueryService(
                 snapshotStore,
-                Objects.requireNonNull(contentStore, "contentStore"),
+                contentStore,
                 requirementStore,
                 Objects.requireNonNull(traceabilityStore, "traceabilityStore"),
                 Objects.requireNonNull(externalReferenceStore, "externalReferenceStore"));
@@ -84,7 +87,8 @@ public final class AugmentedContextService {
         return changeContextService.active(projectId, changeId, 1, Set.of(TraceabilityRelationType.AFFECTS))
                 .map(context -> {
                     ChangeProposal change = context.change().orElseThrow(() -> new KnowledgeStoreException(
-                            "change not found in ACTIVE snapshot: " + changeId));
+                            AbsentChange.refusal("change not found in ACTIVE snapshot: " + changeId,
+                                    contentStore, context.snapshot().id())));
                     List<String> requirements = context.affectedRequirements().stream()
                             .map(record -> requirementLine(record.entityVersion().content()))
                             .toList();

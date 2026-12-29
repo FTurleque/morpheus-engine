@@ -230,7 +230,8 @@ class ChangeOrchestrationStateCostTest {
                 List.of(new Specification(specificationId, projectId, "prf-21", "PRF-21", Optional.empty(), provenance)),
                 List.of(), changes, List.of(constraint), List.of(), tasks, List.of(),
                 List.of(new Evidence(evidenceId, SourceLocator.file("specs/core.md"), Optional.empty(),
-                        Optional.of("sha256:prf-21")))));
+                        Optional.of("sha256:prf-21"))),
+                        0));
         core.activateSnapshot(snapshotId, Optional.empty());
 
         var content = new CountingContentStore(memoryContent);

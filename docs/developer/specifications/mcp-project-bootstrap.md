@@ -43,7 +43,7 @@ cas, un projet sans snapshot `ACTIVE` ; sinon un appel sans changement rend `pub
 en vigueur. Un client ne peut pas forcer : c'est un geste de la CLI (`sync --force`).
 
 Le reçu a les clés de HTTP, écrites une fois par `ProjectSynchronizationPublicView` : `projectId`, `snapshotId`, `mode`,
-`fullRebuildReason`, `sourceCount`, `requirementCount`, `traceabilityLinkCount`, `diagnosticCount`, `published`,
+`fullRebuildReason`, `sourceCount`, `requirementCount`, `traceabilityLinkCount`, `archivedChangesLeftOut`, `diagnosticCount`, `published`,
 `diagnostics`. Les diagnostics sont ceux que la lecture a produits, sans filtre : le serveur MCP n'est servi qu'en STDIO, à
 un client du même poste (ADR-0179).
 

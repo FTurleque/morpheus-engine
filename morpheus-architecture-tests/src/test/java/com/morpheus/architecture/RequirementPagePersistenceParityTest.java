@@ -256,7 +256,7 @@ class RequirementPagePersistenceParityTest {
     private static SnapshotBusinessContent scenarios(
             KnowledgeSnapshotId snapshot, SpecificationVersionId version, List<Scenario> scenarios) {
         return new SnapshotBusinessContent(snapshot, version, List.of(), scenarios, List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(EVIDENCE));
+                List.of(), List.of(), List.of(EVIDENCE), 0);
     }
 
     private static Scenario scenario(int number, Optional<RequirementId> requirement, String title, String outcome) {

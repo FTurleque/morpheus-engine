@@ -130,6 +130,9 @@ final class PublishedDatabaseUpgrade {
                 assertEquals(level >= 29, changes.stream().anyMatch(change -> change.filing().archived()),
                         "the published fixture holds an archived change, read as such exactly when its level records "
                                 + "the source filing; one published before must read back as not archived");
+                assertEquals(0, content.findArchivedChangesLeftOut(snapshot),
+                        "a snapshot written before V030 reads back a count of zero, which is exact only since 1.2.5: "
+                                + "an earlier program did not read the archive");
             }
         }
 

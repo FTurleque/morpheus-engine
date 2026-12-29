@@ -14,7 +14,7 @@ Constat traité : AUD-QUA-44.
 ## 2. La règle (`morpheus-application`)
 
 - [ ] 2.1 Clore un plan sans publication avec la révision de l'`ACTIVE`, réessai et relecture d'un succès visible compris — exigence : `project-synchronization` › Une révision de source n'est attachée qu'à un snapshot publié ; vérification : 1.1 vert ; un test par ligne de la table des cas ; `SourceSynchronizationCoreTest` et `SyncReliabilityFallbackTest` verts sans édition
-- [ ] 2.2 Vérifier que le nombre de lectures de store ne croît pas — vérification : `ProjectSynchronizationTest#aSynchronizationWithoutChangeReadsTheSnapshotStoresFourTimesAndWritesNothingToThem`, sans lecture due à ce changement
+- [ ] 2.2 Vérifier que le nombre de lectures de store ne croît pas — vérification : `ProjectSynchronizationTest#aSynchronizationWithoutChangeReadsTheSnapshotStoresFiveTimesAndWritesNothingToThem`, sans lecture due à ce changement
 - [ ] 2.3 Réaligner une base en écart, sur un store SQLite réel — exigence : `project-synchronization` › Une révision de source n'est attachée qu'à un snapshot publié ; vérification : test à écrire dans `morpheus-architecture-tests`
 
 ## 3. Le reçu et ses surfaces

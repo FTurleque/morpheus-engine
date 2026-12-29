@@ -105,7 +105,7 @@ l'activation, le probe, le worker, le service et les projections des transports 
 Le SPI ne dépend d'aucun type de l'hôte, et ni le plugin de référence ni le testkit ne dépendent de l'hôte : une règle
 sur le bytecode (le plugin de référence est dans l'ensemble importé) et son jumeau textuel, le paquet de l'hôte
 déclarant des constantes de compilation que `javac` inline. Le testkit n'est pas dans l'ensemble importé : le texte le
-tient. `ProviderSdk.API_VERSION` est inchangée, le contrat du plugin ne changeant pas. Une dépendance d'un plugin
+tient. Cette séparation laisse `ProviderSdk.API_VERSION` inchangée, le contrat du plugin restant le même. Une dépendance d'un plugin
 vers l'hôte reste possible pour un auteur tiers ; la règle tient les plugins du dépôt.
 
 ### Comportement vérifié absent de la spec

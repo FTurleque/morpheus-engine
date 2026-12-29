@@ -285,6 +285,10 @@ paths:
     get:
       operationId: listChanges
       summary: Current changes, or with archived=true the ones the source keeps as archived; each states archived and archivedOn.
+      description: >-
+        With archived=true, the page also carries archivedChangesLeftOut, the number of archived changes the
+        ACTIVE snapshot lacks because they exceeded the read budget of the archive. totalMatches does not count them.
+        Zero says nothing of a snapshot published before 1.2.5, which did not read the archive.
       responses: {'200': {$ref: '#/components/responses/Success'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
 
   /projects/{projectId}/changes/{changeId}:
@@ -293,7 +297,9 @@ paths:
       - {$ref: '#/components/parameters/ChangeId'}
     get:
       operationId: getChange
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      description: >-
+        An unknown change is refused with 404. When the ACTIVE snapshot lacks archived changes, the refusal says how many.
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}}
 
   /projects/{projectId}/changes/{changeId}/constraints:
     parameters:
@@ -578,10 +584,14 @@ components:
     CompositionStatus:
       type: object
       additionalProperties: false
-      required: [snapshotId, primaryProviderId, providers, conflicts]
+      required: [snapshotId, primaryProviderId, archivedChangesLeftOut, providers, conflicts]
       properties:
         snapshotId: {$ref: '#/components/schemas/Uuid'}
         primaryProviderId: {type: string, minLength: 1}
+        archivedChangesLeftOut:
+          type: integer
+          minimum: 0
+          description: Archived changes the ACTIVE snapshot lacks because they exceeded the read budget of the archive; 0 when its history is complete, but 0 says nothing of a snapshot published before 1.2.5.
         providers:
           type: array
           minItems: 1
@@ -885,7 +895,7 @@ components:
     SyncResult:
       type: object
       additionalProperties: false
-      required: [projectId, snapshotId, mode, fullRebuildReason, sourceCount, requirementCount, traceabilityLinkCount, diagnosticCount, published, diagnostics]
+      required: [projectId, snapshotId, mode, fullRebuildReason, sourceCount, requirementCount, traceabilityLinkCount, archivedChangesLeftOut, diagnosticCount, published, diagnostics]
       properties:
         projectId: {$ref: '#/components/schemas/Uuid'}
         snapshotId: {$ref: '#/components/schemas/Uuid'}
@@ -897,6 +907,10 @@ components:
         sourceCount: {type: integer, minimum: 0}
         requirementCount: {type: integer, minimum: 0}
         traceabilityLinkCount: {type: integer, minimum: 0}
+        archivedChangesLeftOut:
+          type: integer
+          minimum: 0
+          description: Archived changes the ACTIVE snapshot lacks because they exceeded the read budget of the archive; 0 when its history is complete, but 0 says nothing of a snapshot published before 1.2.5.
         diagnosticCount: {type: integer, minimum: 0}
         published: {type: boolean}
         diagnostics: {$ref: '#/components/schemas/BoundedDiagnostics'}
@@ -946,7 +960,7 @@ components:
 
     DiagnosticCode:
       type: string
-      enum: [NO_PROVIDER_FOUND, UNSUPPORTED_SOURCE, UNSUPPORTED_PROVIDER_SCHEMA, UNSUPPORTED_FORMAT_VERSION, MISSING_REQUIRED_CAPABILITY, OPTIONAL_CAPABILITY_UNAVAILABLE, MULTIPLE_PROVIDER_MATCHES, EXPLICIT_PROVIDER_INCOMPATIBLE, REMOTE_PROVIDER_REQUIRES_OPT_IN, INVALID_SOURCE, PARTIAL_INGESTION, IDENTITY_COLLISION, UNRECOGNIZED_SECTION, UNCLOSED_CODE_FENCE]
+      enum: [NO_PROVIDER_FOUND, UNSUPPORTED_SOURCE, UNSUPPORTED_PROVIDER_SCHEMA, UNSUPPORTED_FORMAT_VERSION, MISSING_REQUIRED_CAPABILITY, OPTIONAL_CAPABILITY_UNAVAILABLE, MULTIPLE_PROVIDER_MATCHES, EXPLICIT_PROVIDER_INCOMPATIBLE, REMOTE_PROVIDER_REQUIRES_OPT_IN, INVALID_SOURCE, PARTIAL_INGESTION, INGESTION_BUDGET_HALF_USED, IDENTITY_COLLISION, UNRECOGNIZED_SECTION, UNCLOSED_CODE_FENCE]
 
     DiagnosticSeverity:
       type: string

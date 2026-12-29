@@ -114,18 +114,6 @@ public final class ProjectContentIngestion {
         if (diagnostics.size() == content.diagnostics().size()) {
             return content;
         }
-        return new NormalizedProjectContent(
-                content.project(),
-                content.specifications(),
-                content.requirements(),
-                content.scenarios(),
-                content.changes(),
-                content.requirementDeltas(),
-                content.constraints(),
-                content.designDecisions(),
-                content.tasks(),
-                content.acceptanceCriteria(),
-                content.evidence(),
-                diagnostics);
+        return content.withDiagnostics(diagnostics);
     }
 }

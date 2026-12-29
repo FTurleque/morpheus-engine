@@ -97,6 +97,7 @@ class SyncReceiptSaysWhatRanOnEverySurfaceTest {
             Map<String, String> sharedFields = Map.of("projectId", "projectId", "mode", "mode",
                     "fullRebuildReason", "fullRebuildReason", "sources", "sourceCount",
                     "requirements", "requirementCount", "traceLinks", "traceabilityLinkCount",
+                    "archivedChangesLeftOut", "archivedChangesLeftOut",
                     "diagnostics", "diagnosticCount", "published", "published");
             sharedFields.forEach((cliKey, httpKey) -> assertTrue(
                     http.replace("\"", "").replace('}', ',').contains(httpKey + ":" + value(forced, cliKey) + ","),

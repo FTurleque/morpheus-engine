@@ -368,7 +368,8 @@ class BusinessContentQueryContractTest {
                 List.of(decisionTwo, otherDecision, decisionOne),
                 List.of(taskTwo, otherTask, taskOne),
                 List.of(),
-                List.of(evidence));
+                List.of(evidence),
+                0);
 
         return new Fixture(projectId, snapshotId, versionId, specification.id(), primary.id(), content);
     }
@@ -392,9 +393,9 @@ class BusinessContentQueryContractTest {
                 SpecificationId.generate(), projectId, "history", "History v2", Optional.empty(), activeProvenance);
 
         SnapshotBusinessContent retiredContent = new SnapshotBusinessContent(
-                retiredId, retiredVersionId, List.of(retiredSpecification), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(retiredEvidence));
+                retiredId, retiredVersionId, List.of(retiredSpecification), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(retiredEvidence), 0);
         SnapshotBusinessContent activeContent = new SnapshotBusinessContent(
-                activeId, activeVersionId, List.of(activeSpecification), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(activeEvidence));
+                activeId, activeVersionId, List.of(activeSpecification), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(activeEvidence), 0);
 
         KnowledgeSnapshotMetadata retiredSnapshot = readySnapshot(retiredId, projectId, Optional.empty(), "revision-1");
         KnowledgeSnapshotMetadata activeSnapshot = readySnapshot(activeId, projectId, Optional.of(retiredId), "revision-2");

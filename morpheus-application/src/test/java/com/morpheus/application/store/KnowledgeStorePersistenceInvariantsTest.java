@@ -163,7 +163,7 @@ class KnowledgeStorePersistenceInvariantsTest {
             List<Evidence> evidence) {
         return new SnapshotBusinessContent(
                 KnowledgeSnapshotId.generate(), bound, specifications, List.of(), changes, List.of(), List.of(),
-                List.of(), List.of(), evidence);
+                List.of(), List.of(), evidence, 0);
     }
 
     private Evidence evidence() {

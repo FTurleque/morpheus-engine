@@ -210,6 +210,22 @@ class ProjectContentIngestionTest {
                 Map.of("provider", "fake", "category", "REQUIREMENT_DELTAS"))), published.diagnostics());
     }
 
+    /** The content is copied to receive the warning; the count of the archive must survive that copy. */
+    @Test
+    void namingAnUnsupportedCategoryKeepsTheCountOfTheArchivedChangesLeftOut() {
+        Map<ReadCategory, ReadCategoryStatus> statuses = allPublished(ReadCategoryStatus.READ);
+        statuses.put(ReadCategory.REQUIREMENT_DELTAS, ReadCategoryStatus.UNSUPPORTED);
+        NormalizedProjectContent truncated = new NormalizedProjectContent(
+                new ProjectSpecification(PROJECT, "workspace", SourceLocator.file("/srv/workspace")), List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 3);
+
+        NormalizedProjectContent published = new ProjectContentIngestion(
+                reader(Optional.of(truncated), statuses, null)).read(WORKSPACE, PROJECT, RESOLVER);
+
+        assertEquals(1, published.diagnostics().size());
+        assertEquals(3, published.archivedChangesLeftOut());
+    }
+
     @Test
     void anUnsupportedCategoryTheProviderAlreadyNamedIsNotNamedTwice() {
         Map<ReadCategory, ReadCategoryStatus> statuses = allPublished(ReadCategoryStatus.READ);

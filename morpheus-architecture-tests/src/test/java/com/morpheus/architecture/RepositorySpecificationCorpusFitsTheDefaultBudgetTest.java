@@ -51,6 +51,8 @@ class RepositorySpecificationCorpusFitsTheDefaultBudgetTest {
             ReadCategoryReport report = result.report(category).orElseThrow();
             assertTrue(report.status() != ReadCategoryStatus.FAILED, () -> report + ": " + result.diagnostics());
         }
+        assertEquals(0, result.content().orElseThrow().archivedChangesLeftOut(),
+                "the archive of this repository is read whole");
     }
 
     private static boolean isBudgetRefusal(Diagnostic diagnostic) {

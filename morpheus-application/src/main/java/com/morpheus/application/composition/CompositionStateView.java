@@ -4,25 +4,33 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** JSON-safe public projection of snapshot-scoped multi-provider composition metadata. */
+/**
+ * JSON-safe public projection of snapshot-scoped multi-provider composition metadata, with the number of archived
+ * changes the snapshot lacks because they exceeded the read budget of the archive.
+ */
 public record CompositionStateView(
         String snapshotId,
         String primaryProviderId,
+        int archivedChangesLeftOut,
         List<ProviderView> providers,
         List<ConflictView> conflicts) {
 
     public CompositionStateView {
         snapshotId = requireNonBlank(snapshotId, "snapshotId");
         primaryProviderId = requireNonBlank(primaryProviderId, "primaryProviderId");
+        if (archivedChangesLeftOut < 0) {
+            throw new IllegalArgumentException("archivedChangesLeftOut must be non-negative");
+        }
         providers = List.copyOf(Objects.requireNonNull(providers, "providers"));
         conflicts = List.copyOf(Objects.requireNonNull(conflicts, "conflicts"));
     }
 
-    public static CompositionStateView from(CompositionSnapshotState state) {
+    public static CompositionStateView from(CompositionSnapshotState state, int archivedChangesLeftOut) {
         Objects.requireNonNull(state, "state");
         return new CompositionStateView(
                 state.snapshotId().toString(),
                 state.primaryProviderId().value(),
+                archivedChangesLeftOut,
                 state.providers().stream().map(ProviderView::from).toList(),
                 state.conflicts().stream().map(ConflictView::from).toList());
     }

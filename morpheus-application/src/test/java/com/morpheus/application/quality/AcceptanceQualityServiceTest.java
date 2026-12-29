@@ -99,7 +99,8 @@ class AcceptanceQualityServiceTest {
                 List.of(),
                 List.of(),
                 criteria,
-                fixture.evidence()));
+                fixture.evidence(),
+                0));
         store.activateSnapshot(fixture.snapshotId(), Optional.empty());
     }
 

@@ -27,7 +27,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/** Coherent provider-neutral content produced by one normalization pass. */
+/**
+ * Coherent provider-neutral content produced by one normalization pass. {@code archivedChangesLeftOut} counts the
+ * archived changes the source holds and this content does not, because they exceed the budget of the archive: zero for a
+ * source without archive or whose archive was read whole.
+ */
 public record NormalizedProjectContent(
         ProjectSpecification project,
         List<Specification> specifications,
@@ -40,7 +44,8 @@ public record NormalizedProjectContent(
         List<ImplementationTask> tasks,
         List<AcceptanceCriterion> acceptanceCriteria,
         List<Evidence> evidence,
-        List<Diagnostic> diagnostics) {
+        List<Diagnostic> diagnostics,
+        int archivedChangesLeftOut) {
 
     public NormalizedProjectContent {
         Objects.requireNonNull(project, "project");
@@ -55,6 +60,9 @@ public record NormalizedProjectContent(
         acceptanceCriteria = List.copyOf(Objects.requireNonNull(acceptanceCriteria, "acceptanceCriteria"));
         evidence = List.copyOf(Objects.requireNonNull(evidence, "evidence"));
         diagnostics = List.copyOf(Objects.requireNonNull(diagnostics, "diagnostics"));
+        if (archivedChangesLeftOut < 0) {
+            throw new IllegalArgumentException("archivedChangesLeftOut must be >= 0");
+        }
 
         Set<SpecificationId> specificationIds = new HashSet<>();
         for (Specification specification : specifications) {
@@ -192,10 +200,29 @@ public record NormalizedProjectContent(
                 List.of(),
                 List.of(),
                 evidence,
-                diagnostics);
+                diagnostics,
+                0);
     }
 
-    /** Content of a source that states no acceptance criterion. */
+    /** This content with other diagnostics: every entity and the count of the archived changes left out are kept. */
+    public NormalizedProjectContent withDiagnostics(List<Diagnostic> replacement) {
+        return new NormalizedProjectContent(
+                project,
+                specifications,
+                requirements,
+                scenarios,
+                changes,
+                requirementDeltas,
+                constraints,
+                designDecisions,
+                tasks,
+                acceptanceCriteria,
+                evidence,
+                replacement,
+                archivedChangesLeftOut);
+    }
+
+    /** Content of a source that states no acceptance criterion, with no archived change left out. */
     public static NormalizedProjectContent withoutAcceptanceCriteria(
             ProjectSpecification project,
             List<Specification> specifications,
@@ -220,7 +247,8 @@ public record NormalizedProjectContent(
                 tasks,
                 List.of(),
                 evidence,
-                diagnostics);
+                diagnostics,
+                0);
     }
 
     private static void requireKnownChange(ChangeId changeId, Set<ChangeId> changeIds, String type, Object id) {

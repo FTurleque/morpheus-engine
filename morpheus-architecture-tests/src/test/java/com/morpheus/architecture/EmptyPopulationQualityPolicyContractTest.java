@@ -114,7 +114,8 @@ class EmptyPopulationQualityPolicyContractTest {
         core.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
         content.putSnapshotContent(new SnapshotBusinessContent(
                 snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of()));
+                List.of(),
+                0));
         core.activateSnapshot(snapshotId, Optional.empty());
         return projectId;
     }
@@ -133,6 +134,6 @@ class EmptyPopulationQualityPolicyContractTest {
                 new ChangeTransitionEvaluationService(core, content, core, traceability),
                 quality,
                 new QueryExecutionService(core, core, content, new MemoryPortfolioStore()),
-                new CompositionQueryService(core, new MemoryCompositionStateStore(core)));
+                new CompositionQueryService(core, content, new MemoryCompositionStateStore(core)));
     }
 }

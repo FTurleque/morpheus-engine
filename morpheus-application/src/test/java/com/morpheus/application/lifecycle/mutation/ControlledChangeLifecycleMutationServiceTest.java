@@ -420,7 +420,7 @@ class ControlledChangeLifecycleMutationServiceTest {
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(), List.of(), List.of(),
                     List.of(change), List.of(), List.of(), List.of(), List.of(),
                     List.of(new Evidence(EVIDENCE, SourceLocator.file("changes/c.md"), Optional.empty(),
-                            Optional.empty()))));
+                            Optional.empty())), 0));
         }
 
         @Override public void putSnapshotContent(SnapshotBusinessContent snapshotContent) {

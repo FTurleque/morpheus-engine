@@ -76,6 +76,18 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
     }
 
     @Override
+    public int findArchivedChangesLeftOut(KnowledgeSnapshotId snapshotId) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        try {
+            return reader.archivedChangesLeftOut(snapshotId);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException(
+                    "Cannot read the archived changes left out of snapshot " + snapshotId, exception);
+        }
+    }
+
+    @Override
     public void close() {
         if (closed) {
             return;

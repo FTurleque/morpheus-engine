@@ -243,7 +243,7 @@ class M19TraceabilityPerformanceGate {
             requirementStore.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
             content.putSnapshotContent(new SnapshotBusinessContent(
                     snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(), List.of()));
+                    List.of(), List.of(), 0));
 
             List<RequirementDelta> deltas = new ArrayList<>(ANALYSIS_DELTAS);
             for (int delta = 0; delta < ANALYSIS_DELTAS; delta++) {

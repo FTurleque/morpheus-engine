@@ -109,7 +109,7 @@ public final class MorpheusCompositionCli {
                     .publishFull(result.content(), options.optional("revision"), Instant.now());
             CompositionSnapshotState state = CompositionSnapshotState.from(imported.snapshot().id(), result);
             runtime.compositions().save(state);
-            CompositionStateView view = CompositionStateView.from(state);
+            CompositionStateView view = CompositionStateView.from(state, result.content().archivedChangesLeftOut());
             write(view, parsed.json(), out, false);
             return CliExitCode.SUCCESS.code();
         }
@@ -122,7 +122,8 @@ public final class MorpheusCompositionCli {
             boolean conflictsOnly) {
         try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
             ProjectSpecificationId projectId = project.in(runtime);
-            CompositionStateView view = new CompositionQueryService(runtime.snapshots(), runtime.compositions())
+            CompositionStateView view = new CompositionQueryService(
+                    runtime.snapshots(), runtime.content(), runtime.compositions())
                     .findActive(projectId)
                     .orElseThrow(() -> new IllegalStateException(
                             "project has no ACTIVE snapshot with composition state: " + projectId));
@@ -145,6 +146,7 @@ public final class MorpheusCompositionCli {
         }
         out.println("snapshotId=" + view.snapshotId());
         out.println("primaryProvider=" + view.primaryProviderId());
+        out.println("archivedChangesLeftOut=" + view.archivedChangesLeftOut());
         out.println("providers=" + view.providers().size());
         out.println("conflicts=" + view.conflicts().size());
         view.providers().forEach(item -> out.println(

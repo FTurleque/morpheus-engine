@@ -94,7 +94,8 @@ class ProjectSynchronizationTest {
 
         KnowledgeSnapshotId active = activeSnapshot();
         assertEquals(new ProjectSynchronizationReceipt(projectId, active, SyncPlan.SyncMode.FULL_REBUILD,
-                Optional.of(SyncPlan.FullRebuildReason.FORCED), 1, 1, linkCount(active), List.of(WARNING), true), receipt);
+                Optional.of(SyncPlan.FullRebuildReason.FORCED), 1, 1, linkCount(active), 0, List.of(WARNING), true),
+                receipt);
         assertTrue(receipt.traceabilityLinkCount() > 0, "the fixture publishes at least one link");
         assertEquals(2L, state.current.revision(), "one attempt, one commit");
         assertEquals(Optional.empty(), state.current.pendingFullRebuildReason());
@@ -109,8 +110,8 @@ class ProjectSynchronizationTest {
         ProjectSynchronizationReceipt unchanged = synchronize(ON_CHANGE);
 
         assertEquals(new ProjectSynchronizationReceipt(projectId, published.snapshotId(), SyncPlan.SyncMode.INCREMENTAL,
-                Optional.empty(), 1, published.requirementCount(), published.traceabilityLinkCount(), List.of(), false),
-                unchanged);
+                Optional.empty(), 1, published.requirementCount(), published.traceabilityLinkCount(), 0, List.of(),
+                false), unchanged);
         assertEquals(1, reader.reads);
         assertEquals(1L, counter("snapshot.publish.started"));
         assertEquals(Optional.of(SyncPlan.SyncMode.INCREMENTAL), state.current.lastSuccessfulMode());
@@ -118,7 +119,7 @@ class ProjectSynchronizationTest {
 
     /** The cost of an answer that publishes nothing: a constant number of reads, whatever the snapshot holds. */
     @Test
-    void aSynchronizationWithoutChangeReadsTheSnapshotStoresFourTimesAndWritesNothingToThem() {
+    void aSynchronizationWithoutChangeReadsTheSnapshotStoresFiveTimesAndWritesNothingToThem() {
         synchronize(FORCED);
         List<String> calls = new ArrayList<>();
         ProjectSynchronization counted = new ProjectSynchronization(
@@ -128,8 +129,8 @@ class ProjectSynchronizationTest {
 
         counted.synchronize(projectId, provider(), workspace, NO_REVISION, ON_CHANGE);
 
-        assertEquals(List.of("activeSnapshot", "activeSnapshot", "countCurrentRequirementVersions", "linksBetweenKinds"),
-                calls);
+        assertEquals(List.of("activeSnapshot", "activeSnapshot", "countCurrentRequirementVersions", "linksBetweenKinds",
+                "findArchivedChangesLeftOut"), calls);
     }
 
     private <T> T recorded(Class<T> port, List<String> calls) {
@@ -137,6 +138,30 @@ class ProjectSynchronizationTest {
             calls.add(method.getName());
             return method.invoke(stores, arguments);
         }));
+    }
+
+    /** A synchronization that publishes nothing still answers for the snapshot it leaves active. */
+    @Test
+    void theReceiptSaysHowManyArchivedChangesTheSnapshotLacksWhetherOrNotItPublished() {
+        reader.archivedChangesLeftOut = 3;
+
+        ProjectSynchronizationReceipt published = synchronize(FORCED);
+        ProjectSynchronizationReceipt unchanged = synchronize(ON_CHANGE);
+
+        assertTrue(published.published());
+        assertEquals(3, published.archivedChangesLeftOut());
+        assertFalse(unchanged.published());
+        assertEquals(3, unchanged.archivedChangesLeftOut());
+        assertEquals(List.of(), unchanged.diagnostics());
+    }
+
+    @Test
+    void aReceiptCannotLackANegativeNumberOfArchivedChanges() {
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> new ProjectSynchronizationReceipt(projectId, KnowledgeSnapshotId.generate(),
+                        SyncPlan.SyncMode.INCREMENTAL, Optional.empty(), 1, 1, 1, -1, List.of(), false));
+
+        assertEquals("archivedChangesLeftOut must be >= 0", refused.getMessage());
     }
 
     @Test
@@ -262,7 +287,7 @@ class ProjectSynchronizationTest {
     private String refusal(KnowledgeSnapshotId snapshotId, SyncPlan.SyncMode mode,
             Optional<SyncPlan.FullRebuildReason> reason, List<Diagnostic> diagnostics, boolean published) {
         return assertThrows(IllegalArgumentException.class, () -> new ProjectSynchronizationReceipt(
-                projectId, snapshotId, mode, reason, 1, 1, 1, diagnostics, published)).getMessage();
+                projectId, snapshotId, mode, reason, 1, 1, 1, 0, diagnostics, published)).getMessage();
     }
 
     private ProjectSynchronizationReceipt synchronize(SyncPlan.Trigger trigger) {
@@ -295,6 +320,7 @@ class ProjectSynchronizationTest {
         private ReadCategoryStatus status = ReadCategoryStatus.READ;
         private Runnable duringRead = () -> { };
         private int reads;
+        private int archivedChangesLeftOut;
 
         @Override
         public ProviderId providerId() {
@@ -320,9 +346,10 @@ class ProjectSynchronizationTest {
                     SpecificationId.generate(), projectId, "auth", "Authentication", Optional.empty(), provenance);
             Requirement requirement = new Requirement(RequirementId.generate(), specification.id(), Optional.of("R-1"),
                     "Session expiry", "Sessions expire.", provenance);
-            return NormalizedProjectContent.currentSpecificationsOnly(
+            return new NormalizedProjectContent(
                     new ProjectSpecification(projectId, "synchronized", SourceLocator.file("workspace")),
-                    List.of(specification), List.of(requirement), List.of(), List.of(evidence), List.of(WARNING));
+                    List.of(specification), List.of(requirement), List.of(), List.of(), List.of(), List.of(), List.of(),
+                    List.of(), List.of(), List.of(evidence), List.of(WARNING), archivedChangesLeftOut);
         }
     }
 

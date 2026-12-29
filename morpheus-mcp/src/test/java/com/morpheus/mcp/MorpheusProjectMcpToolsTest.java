@@ -134,7 +134,7 @@ class MorpheusProjectMcpToolsTest {
         assertEquals(2, receipt.get("requirementCount"));
         assertEquals(0, receipt.get("diagnosticCount"));
         assertEquals(java.util.Set.of("projectId", "snapshotId", "mode", "fullRebuildReason", "sourceCount",
-                "requirementCount", "traceabilityLinkCount", "diagnosticCount", "published", "diagnostics"),
+                "requirementCount", "traceabilityLinkCount", "archivedChangesLeftOut", "diagnosticCount", "published", "diagnostics"),
                 receipt.keySet());
         assertEquals(2, answered("find_requirements", Map.of("projectId", projectId)).get("totalMatches"));
         Map<String, Object> status = answered("get_sync_status", Map.of("projectId", projectId));

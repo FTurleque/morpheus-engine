@@ -162,7 +162,7 @@ class QualityReportServiceTest {
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(),
                     List.of(specification), List.of(), List.of(change), List.of(), List.of(), List.of(), List.of(),
                     List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/r.md"), Optional.empty(),
-                            Optional.empty()))));
+                            Optional.empty())), 0));
         }
 
         @Override public void putSnapshotContent(SnapshotBusinessContent content) {

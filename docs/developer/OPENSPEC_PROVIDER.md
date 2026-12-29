@@ -59,7 +59,8 @@ Le lecteur de contenu lit trois groupes indépendamment, pour qu'un groupe en é
   | `EXTERNAL_REFERENCES` | l'ingestion des références externes depuis OpenSpec n'est pas définie |
 
 - `ARCHIVES` compte les changements archivés, décrits ci-dessous ; un espace de travail sans `openspec/changes/archive/`
-  la rend `ABSENT`.
+  la rend `ABSENT`. Elle est `PARTIAL` (`PARTIAL_INGESTION`) quand l'archive dépasse son budget, même si aucun changement
+  archivé n'y tient ; les catégories du groupe `changes` le sont alors aussi.
 
 La fixture `experiments/m0/fixtures/openspec-partial` illustre une lecture partielle : `CURRENT_SPECIFICATIONS` et
 `REQUIREMENTS` sont `READ`, `SCENARIOS` est `PARTIAL`, `CHANGES` est `ABSENT`, et un `PARTIAL_INGESTION` est émis ; les
@@ -67,9 +68,9 @@ La fixture `experiments/m0/fixtures/openspec-partial` illustre une lecture parti
 
 ## Changements actifs et archivés
 
-`OpenSpecWorkspaceListing` rend deux listes de racines (`OpenSpecChangeRoot`), vérifiées contre le budget d'ingestion :
-`activeChangeRoots`, les répertoires de `openspec/changes/` hors `archive`, et `archivedChangeRoots`, ceux de
-`openspec/changes/archive/`. Le nom `archive` est réservé : ce n'est jamais un changement.
+`OpenSpecWorkspaceListing` rend deux listes de racines (`OpenSpecChangeRoot`) : `activeChangeRoots`, les répertoires de
+`openspec/changes/` hors `archive`, vérifiés contre le budget du contenu courant, et `archivedChangeRoots`, les plus récents de
+`openspec/changes/archive/`, au plus autant que la borne de fichiers du budget de l'archive. Le nom `archive` est réservé : ce n'est jamais un changement.
 
 ```mermaid
 flowchart TD
@@ -90,6 +91,9 @@ flowchart TD
   est donc distincte de celle d'un changement actif de même nom, et le changement qu'on archive reçoit une identité
   nouvelle.
 - Une archive illisible est refusée comme un changement actif illisible : la publication s'arrête et nomme le fichier.
+- `OpenSpecArchiveReader` lit les archivés du plus récent au plus ancien, sous une session de budget à eux : au-delà d'une borne,
+  les plus anciens sont laissés de côté, comptés et annoncés, sans refuser le contenu courant
+  ([budget d'un provider](specifications/provider-ingestion-budget.md#une-session-pour-larchive-r4)).
 - L'archive est lue quand `ARCHIVES` ou une catégorie du groupe `changes` est demandée.
 
 Ce que l'historique devient dans un snapshot est décrit dans

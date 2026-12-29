@@ -56,14 +56,18 @@ final class SqliteSnapshotBusinessContentReader {
 
     Optional<SnapshotBusinessContent> find(KnowledgeSnapshotId snapshotId) throws SQLException {
         SpecificationVersionId versionId;
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT specification_version_id FROM snapshot_business_content WHERE snapshot_id = ?")) {
+        int archivedChangesLeftOut;
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT specification_version_id, archived_changes_left_out
+                FROM snapshot_business_content WHERE snapshot_id = ?
+                """)) {
             statement.setString(1, snapshotId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
                     return Optional.empty();
                 }
                 versionId = SpecificationVersionId.parse(result.getString("specification_version_id"));
+                archivedChangesLeftOut = result.getInt("archived_changes_left_out");
             }
         }
 
@@ -77,7 +81,18 @@ final class SqliteSnapshotBusinessContentReader {
                 readDesignDecisions(snapshotId),
                 readTasks(snapshotId),
                 readAcceptanceCriteria(snapshotId),
-                readEvidence(snapshotId)));
+                readEvidence(snapshotId),
+                archivedChangesLeftOut));
+    }
+
+    int archivedChangesLeftOut(KnowledgeSnapshotId snapshotId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT archived_changes_left_out FROM snapshot_business_content WHERE snapshot_id = ?")) {
+            statement.setString(1, snapshotId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getInt("archived_changes_left_out") : 0;
+            }
+        }
     }
 
     Optional<ProjectSpecificationId> snapshotProject(KnowledgeSnapshotId snapshotId) throws SQLException {

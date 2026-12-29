@@ -109,23 +109,29 @@ flowchart LR
         POL["DefaultPolicyFactResolver"]
         PR{{"port ExternalReferenceStore.findByOwner"}}
         PC{{"port CompositionStateStore.find"}}
+        PB{{"port SnapshotBusinessContentStore.findArchivedChangesLeftOut"}}
     end
     subgraph persistance["Persistance"]
-        MEM["MemoryExternalReferenceStore<br/>MemoryCompositionStateStore"]
-        SQL["SqliteExternalReferenceStore<br/>SqliteCompositionStateStore"]
+        MEM["MemoryExternalReferenceStore<br/>MemoryCompositionStateStore<br/>MemorySnapshotBusinessContentStore"]
+        SQL["SqliteExternalReferenceStore<br/>SqliteCompositionStateStore<br/>SqliteSnapshotBusinessContentStore"]
     end
     SR --> LIVE --> PR
     SO --> ORCH --> PR
     SC --> CQ --> PC
+    CQ -->|"état présent seulement"| PB
     POL --> CQ
     MEM -->|"implémente"| PR
     MEM -->|"implémente"| PC
     SQL -->|"implémente"| PR
     SQL -->|"implémente"| PC
+    MEM -->|"implémente"| PB
+    SQL -->|"implémente"| PB
 ```
 
 Le coût en énoncés ne concerne que les classes SQLite ; l'égalité des valeurs lues (R3) concerne les deux familles de
 stores. Le résolveur de faits d'une policy relit l'état de composition pour savoir si une population est comptée deux fois.
+Pour un état présent, `CompositionQueryService` prépare un énoncé de plus que les quatre de `find` : le décompte des
+changements archivés laissés de côté, lu une fois, quel que soit le nombre de conflits.
 
 ### Que répond chaque lecture quand il n'y a rien à lire ?
 

@@ -94,7 +94,7 @@ class SqliteSnapshotBusinessContentReadCostTest {
                 middle.intent(), List.of(), List.of(), List.of(), middle.provenance()));
         SnapshotBusinessContent sparse = new SnapshotBusinessContent(
                 full.snapshotId(), full.specificationVersionId(), full.specifications(), full.scenarios(), changes,
-                full.constraints(), full.designDecisions(), full.tasks(), full.acceptanceCriteria(), full.evidence());
+                full.constraints(), full.designDecisions(), full.tasks(), full.acceptanceCriteria(), full.evidence(), 0);
         store(database, projectId, sparse);
 
         assertEquals(sparse, read(database, sparse.snapshotId()).content());
@@ -265,7 +265,7 @@ class SqliteSnapshotBusinessContentReadCostTest {
                 List.of(),
                 List.of(),
                 sortedLikeTheStore(criteria, criterion -> criterion.id().toString()),
-                sortedLikeTheStore(List.of(evidence, second), item -> item.id().toString()));
+                sortedLikeTheStore(List.of(evidence, second), item -> item.id().toString()), 0);
     }
 
     /** The store returns each list in the order of its identifiers; the expected value is built in that order. */

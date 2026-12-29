@@ -145,15 +145,19 @@ Le reçu dit ce qui a été fait. `published=true` : un snapshot vient d’être
 n’est publié, `mode=INCREMENTAL`. Dans les deux cas, `snapshotId`, `requirements` et `traceLinks` décrivent le snapshot
 `ACTIVE`, donc ce que les autres commandes rendent. `--force` publie même quand rien n’a changé.
 
+`archivedChangesLeftOut` est le nombre de changements archivés que ce snapshot n’a pas, parce que l’archive dépasse son budget
+de lecture (voir plus bas). Zéro : l’historique est complet.
+
 Quand une source ne peut pas être lue ou que son dossier manque, la commande est refusée (`source scan is incomplete`, code
 de sortie 4, `STATE_ERROR`) avant toute lecture. L’échec est enregistré, l’ancien snapshot `ACTIVE` reste en service et la
 synchronisation suivante publie en entier.
 
 La lecture d’un workspace est bornée en volume : taille d’un document, nombre de fichiers, octets lus, lignes, blocs,
-entités et évidence citée, comptés sur toute la lecture. Une ligne citée plusieurs fois dans un même fichier (par la
+entités et évidence citée. Le contenu courant (spécifications, changements en cours et leurs deltas) et l’archive OpenSpec
+(`openspec/changes/archive/`) ont chacun leur budget, aux mêmes bornes : l’archive ne prend rien au contenu courant. Une ligne citée plusieurs fois dans un même fichier (par la
 spécification, son exigence et son scénario) ne compte qu’une fois. Les bornes sont fixes et ne se règlent pas.
 
-Au-delà d’une borne, la synchronisation est refusée en bloc : toutes les catégories demandées sont `FAILED`, rien
+Quand le contenu courant dépasse une borne, la synchronisation est refusée en bloc : toutes les catégories demandées sont `FAILED`, rien
 n’est publié, et un diagnostic `INVALID_SOURCE` du groupe `ingestion-budget` dit quelle grandeur a dépassé sa borne.
 Son message prend l’une de deux formes :
 
@@ -164,8 +168,22 @@ Son message prend l’une de deux formes :
   seulement celui qu’on lisait quand le total a été atteint.
 
 Quand la lecture s’arrête avant de connaître la taille exacte, le message dit `more than <maximum>` au lieu de
-`<valeur> > <maximum>`. Réduire le volume lu (par exemple archiver des changements terminés) fait passer le total sous
-la borne.
+`<valeur> > <maximum>`. Le remède est de réduire le contenu courant : archiver un changement terminé retire ses fichiers et
+ses deltas du total ; une spécification trop longue se découpe si un seul document dépasse sa borne.
+
+Quand c’est l’archive qui dépasse une borne, la synchronisation publie : le contenu courant en entier, et les changements
+archivés les plus récents qui tiennent, chacun entier. Les autres sont laissés de côté et comptés dans
+`archivedChangesLeftOut`, et un avertissement `PARTIAL_INGESTION` nomme la borne atteinte. Un changement qui
+dépasse une borne à lui seul, par exemple par un document trop grand, est laissé de côté sans arrêter la lecture des plus anciens. Archiver un changement de plus ne réduit pas ce qui
+est lu d’une archive déjà trop grande : il en fait sortir un plus ancien. Un changement laissé de côté garde son identifiant
+et revient s’il tient de nouveau.
+
+L’avertissement `INGESTION_BUDGET_HALF_USED` annonce qu’une lecture a pris plus de la moitié d’une borne. Il nomme la session
+(`current` ou `archive`), la grandeur, le total et le maximum, et ne change rien à ce qui est publié. Pour `current`, le remède
+est le même que pour un refus ; pour `archive`, il annonce que les changements archivés les plus anciens cesseront d’être publiés.
+
+`sync` relève les fichiers du workspace, archive comprise, avant de les lire. Plus de 50 000 fichiers ou répertoires, un fichier de
+plus de 64 Mio ou plus de 2 Gio en tout refusent toujours la synchronisation.
 
 ## 7. Composition multi-provider
 
@@ -209,7 +227,7 @@ conflict != silent last-write-wins
 optional provider absence != project failure when optional
 ```
 
-L’état de composition est enregistré dans la base et reste attaché au snapshot qu’il décrit.
+L’état de composition est enregistré dans la base et reste attaché au snapshot qu’il décrit. `composition sync` et `composition status` rendent aussi `archivedChangesLeftOut`, le nombre de changements archivés que ce snapshot n’a pas (§ 6).
 
 ## 8. Requirements
 
@@ -254,6 +272,8 @@ morpheus tasks list --project <projectId> --change <changeId>
 ```bash
 morpheus changes list --project <projectId> --archived
 ```
+
+Avec `--archived`, l’en-tête de la page et sa forme JSON portent aussi `archivedChangesLeftOut`, le nombre de changements archivés que le snapshot n’a pas (§ 6) ; `total` ne les compte pas. Un changement introuvable dans un tel snapshot est refusé avec le même code de sortie, 3, et le message dit combien de changements archivés manquent : le changement demandé peut être l’un d’eux. Les listes `constraints`, `decisions`, `tasks` et `acceptance-criteria` de ce changement, et `constraints evaluate`, sont alors refusés de même, au lieu de rendre une page vide.
 
 `--archived` est un drapeau : il ne prend pas de valeur. `changes get` et les listes `constraints`, `decisions`, `tasks` acceptent aussi l’identifiant d’un changement archivé. En JSON, chaque changement porte `archived` et `archivedOn` (`null` sans date). Le rapport `quality`, `policy evaluate`, `query execute` et `analyze-change` ne comptent jamais un changement archivé, et une transition de cycle de vie sur l’un d’eux est refusée comme sur un changement inconnu.
 

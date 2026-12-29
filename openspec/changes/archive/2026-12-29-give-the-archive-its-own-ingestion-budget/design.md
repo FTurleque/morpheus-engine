@@ -61,7 +61,10 @@
 4. Chaque changement est lu dans un tampon à lui. S'il tient, le tampon rejoint le contenu ; blocs et entités sont comptés par
    changement, et non plus en une fois à la fin.
 5. Borne **cumulative** atteinte : le tampon est jeté, la lecture de l'archive s'arrête, ce changement et tous les suivants
-   sont comptés. Borne **par document** : seul ce changement est laissé de côté, la lecture continue.
+   sont comptés. Borne dépassée **à lui seul** (un document trop grand ou plus long que la borne de lignes, plus de blocs ou
+   d'entités que l'archive n'en admet) : seul ce changement est laissé de côté, la lecture continue. Un changement dont
+   plusieurs documents dépassent ensemble une borne arrête la lecture : au document où elle s'arrête, rien ne le distingue
+   d'une archive pleine.
 6. Un document mal formé d'un changement lu garde son traitement : `INVALID_SOURCE`, publication refusée. Celui d'un
    changement laissé de côté n'est pas vu.
 
@@ -84,19 +87,22 @@ Une lecture partielle d'un changement ensuite jeté peut laisser des liaisons d'
 |---|---|
 | CLI `sync` | ligne `archivedChangesLeftOut=<n>` ; même clé en JSON |
 | MCP `sync_project`, HTTP `POST /api/v1/projects/{projectId}/sync` | clé `archivedChangesLeftOut`, par `ProjectSynchronizationPublicView` |
+| CLI `composition sync` ; état de composition, trois surfaces | clé `archivedChangesLeftOut` de `CompositionStateView`, lue du contenu du snapshot |
 | CLI `changes list --archived` | décompte dans la ligne d'en-tête et clé JSON de la page |
 | MCP `list_changes`, HTTP `GET /api/v1/projects/{projectId}/changes`, filtre `archived` | clé `archivedChangesLeftOut` à côté de `snapshotId`, par la forme `following` de `PagedEnvelope` ; le vocabulaire de page ne change pas |
 | Changement introuvable, trois surfaces | phrase ajoutée au message quand le décompte n'est pas nul ; code de sortie 3, statut 404 et erreur MCP inchangés |
 | `DiagnosticCode` | `INGESTION_BUDGET_HALF_USED` ; l'archive tronquée réemploie `PARTIAL_INGESTION` |
 
 Le champ de reçu est toujours présent, zéro compris. Dans une liste, il n'est présent qu'avec le filtre `archived`, seule
-lecture qu'il qualifie. `SyncResult` et l'énumération des codes sont fermés dans `morpheus-v1.yaml` : les deux y sont ajoutés.
+lecture qu'il qualifie. `SyncResult`, `CompositionStatus` et l'énumération des codes sont fermés dans `morpheus-v1.yaml` : tous
+y sont complétés. `NormalizedProjectContent` est exposé aux plugins : son composant de plus fait passer `ProviderSdk.API_VERSION` à 2.
 
 ## Persistance et intégrité
 
 La migration suivante de `SqliteSchemaManager` ajoute à `snapshot_business_content` la colonne `archived_changes_left_out`,
-entière, non nulle, zéro par défaut, avec une contrainte de positivité. Zéro est exact pour les snapshots existants : avant
-ce changement, une archive trop grande empêchait la publication. Aucune migration publiée n'est modifiée (ADR-0184). Le
+entière, non nulle, zéro par défaut, avec une contrainte de positivité. Zéro est exact pour les snapshots
+publiés par 1.2.5, où une archive trop grande empêchait la publication. Une version antérieure ne lisait pas l'archive : pour ses
+snapshots, zéro ne dit rien, et `sync --force` publie un décompte exact ; le guide de mise à niveau le dit. Aucune migration publiée n'est modifiée (ADR-0184). Le
 décompte est écrit avec le contenu, dans la même transaction ; republier un contenu qui n'en diffère que par ce nombre est
 une collision, comme pour toute autre différence.
 
@@ -117,6 +123,7 @@ nouveaux ne citent aucun chemin ; leurs détails se limitent aux clés que `Boun
 |---|---|
 | courant au-delà d'une borne | refus en bloc, `ACTIVE` en place, inchangé |
 | archive au-delà d'une borne | publication, avertissement `PARTIAL_INGESTION`, décompte |
+| archive de plus de répertoires que le scan n'en admet | refus en bloc : le décompte serait inconnu |
 | document archivé mal formé, dans la fenêtre | refus qui nomme le fichier, inchangé |
 | aucun changement archivé ne tient | publication, décompte égal au nombre d'archives, `ARCHIVES` en `PARTIAL` avec un compte nul |
 
@@ -125,8 +132,9 @@ nouveaux ne citent aucun chemin ; leurs détails se limitent aux clés que `Boun
 
 ## Observabilité
 
-L'avertissement à mi-borne est émis pour chaque borne cumulative d'une session dépassée de plus de moitié. Une archive déjà
-tronquée n'émet que l'avertissement de troncature. `diagnosticCount` et la liste bornée les portent sans traitement propre.
+L'avertissement à mi-borne est émis pour chaque borne cumulative d'une session dépassée de plus de moitié. Une archive
+dont une borne cumulative a arrêté la lecture émet à la place l'avertissement de troncature, placé avant tous les autres, car un
+reçu n'en relaie que 32. `diagnosticCount` et la liste bornée les portent sans traitement propre.
 
 ## Performance et stratégie de mesure
 
@@ -138,6 +146,7 @@ bornée. Le reçu sans changement fait une lecture de store de plus ; `ProjectSy
 
 - Le contenu publié d'un workspace sous les bornes est identique à celui d'avant.
 - Un client HTTP qui valide contre l'ancien `SyncResult` fermé refuse le champ ajouté : rupture à annoncer.
+- Un plugin d'API 1 est refusé avant chargement (`SDK_API_VERSION_MISMATCH`) et se reconstruit contre 1.2.6.
 - Retour arrière du code : la colonne reste, une version antérieure refuse une base plus récente (règle existante), donc le
   retour passe par la copie faite avant migration.
 
@@ -228,7 +237,7 @@ Type : flowchart (activité, adaptation UML) · Portée : cible · Exigences : `
 
 ```mermaid
 flowchart TD
-    start(["Répertoire archivé suivant, du plus récent au plus ancien"]) --> doc{"Un document dépasse la borne par document ?"}
+    start(["Répertoire archivé suivant, du plus récent au plus ancien"]) --> doc{"Le changement dépasse une borne à lui seul ?"}
     doc -->|oui| skip["Laissé de côté et compté"] --> start
     doc -->|non| total{"Une borne cumulative de l'archive est dépassée ?"}
     total -->|oui| stop(["Lui et les suivants laissés de côté et comptés"])
@@ -306,9 +315,9 @@ erDiagram
 
 - **Nature :** [PROPOSITION].
 - **Exigences servies :** The archive is read under a budget of its own ; Un changement archivé est publié comme historique.
-- **Choix :** ordre par date du nom ; arrêt sur borne cumulative ; saut du seul changement dont un document est trop grand.
+- **Choix :** ordre par date du nom ; arrêt sur borne cumulative ; saut du seul changement qui dépasse une borne à lui seul.
 - **Alternatives écartées :** l'ordre alphabétique croissant (garde les plus anciens) ; continuer après une borne cumulative
-  (historique troué) ; s'arrêter aussi sur un document trop grand (une archive récente masquerait toutes les autres).
+  (historique troué) ; s'arrêter aussi sur un changement trop grand à lui seul (une archive récente masquerait toutes les autres).
 - **Compromis :** un répertoire sans date passe pour le plus ancien.
 - **ADR :** aucun.
 
@@ -347,10 +356,10 @@ erDiagram
 
 | Exigence | Scénario | Preuve (test, validateur, relecture, mesure) | État |
 |---|---|---|---|
-| The archive is read under a budget of its own | les cinq | nouveau test `OpenSpecArchiveBudgetTest` | à écrire |
+| The archive is read under a budget of its own | les six | nouveau test `OpenSpecArchiveBudgetTest` | à écrire |
 | The default evidence budget is qualified on measured corpora | corpus plus grand ; corpus au-delà | `OpenSpecEvidenceBudgetQualificationTest` | existant, à compléter |
 | The default evidence budget is qualified on measured corpora | corpus de ce dépôt | `RepositorySpecificationCorpusFitsTheDefaultBudgetTest` | existant |
-| A budget session past half of a bound SHALL be announced before it is exhausted | les deux | `ProviderIngestionBudgetTest`, `OpenSpecArchiveBudgetTest` | à écrire |
+| A budget session past half of a bound SHALL be announced before it is exhausted | les trois | `ProviderIngestionBudgetTest`, `OpenSpecArchiveBudgetTest` | à écrire |
 | Un changement archivé est publié comme historique | les quatre | `OpenSpecArchivedChangesTest`, `BusinessContentQueryBackendParityTest` | existant |
 | Un historique laissé de côté est annoncé partout où il se lit | reçus | `ProjectSynchronizationTest`, `SyncReceiptSaysWhatRanOnEverySurfaceTest` | existant, à compléter |
 | Un historique laissé de côté est annoncé partout où il se lit | liste, introuvable | nouveau test `TruncatedHistoryIsSaidOnEverySurfaceTest` | à écrire |

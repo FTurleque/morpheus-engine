@@ -126,6 +126,32 @@ class StructuredMarkdownSpecificationContentReaderTest {
         assertEquals(9, content.evidence().size());
     }
 
+    @Test
+    void aReadPastHalfOfTheLineBoundIsPublishedWithOneWarning() throws Exception {
+        Path source = workspace.resolve(StructuredMarkdownSpecificationProvider.SOURCE_FILE);
+        Files.createDirectories(source.getParent());
+        String specification = """
+                ```morpheus specification
+                key=core
+                title=Core specification
+                description=Canonical product behavior
+                ```
+                """;
+        Files.writeString(source, specification + "\n".repeat(ProviderIngestionBudget.DEFAULT.maxLines() / 2));
+
+        var result = new StructuredMarkdownSpecificationContentReader().read(
+                ProviderReadRequest.all(workspace, ProjectSpecificationId.generate()),
+                (providerId, entityType, externalId) -> DomainIdentity.generate());
+
+        var content = result.content().orElseThrow();
+        assertEquals(1, content.specifications().size());
+        assertEquals(List.of(DiagnosticCode.INGESTION_BUDGET_HALF_USED),
+                content.diagnostics().stream().map(Diagnostic::code).toList());
+        assertEquals("current", content.diagnostics().getFirst().details().get("group"));
+        assertEquals(ReadCategoryStatus.READ,
+                result.report(ReadCategory.CURRENT_SPECIFICATIONS).orElseThrow().status());
+    }
+
     /**
      * The project root is the workspace the reader was handed, not the file it read inside it.
      *

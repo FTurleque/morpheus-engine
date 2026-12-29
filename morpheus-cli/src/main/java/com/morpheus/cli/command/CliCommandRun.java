@@ -187,11 +187,21 @@ public final class CliCommandRun {
     /** A page in canonical JSON, or its snapshot line and one line per item as text. */
     public <T> void printPage(String snapshotId, int totalMatches, boolean hasMore, List<T> items, Object page,
                               Function<T, String> human) {
+        printPage(pageLine(snapshotId, totalMatches, hasMore), items, page, human);
+    }
+
+    /** The line that opens a page as text: the snapshot, how many items match, and whether more follow. */
+    static String pageLine(String snapshotId, int totalMatches, boolean hasMore) {
+        return KEY_SNAPSHOT_ID + snapshotId + " total=" + totalMatches + " hasMore=" + hasMore;
+    }
+
+    /** A page in canonical JSON, or {@code firstLine} and one line per item as text. */
+    <T> void printPage(String firstLine, List<T> items, Object page, Function<T, String> human) {
         if (json) {
             out.println(JSON.toJson(page));
             return;
         }
-        out.println(KEY_SNAPSHOT_ID + snapshotId + " total=" + totalMatches + " hasMore=" + hasMore);
+        out.println(firstLine);
         items.forEach(item -> out.println(human.apply(item)));
     }
 }

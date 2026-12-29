@@ -34,8 +34,8 @@ d'un changement archivé NE DOIVENT PAS (MUST NOT) être publiés comme proposit
 ### Requirement: Un historique laissé de côté est annoncé partout où il se lit
 
 Le nombre de changements archivés laissés de côté à la publication DOIT (MUST) être enregistré avec le snapshot. Le reçu de
-synchronisation, publiée ou non, la liste des changements archivés et le refus d'un changement introuvable DOIVENT le dire
-sur la CLI, MCP et HTTP quand il n'est pas nul. Une réponse NE DOIT PAS (MUST NOT) présenter un historique tronqué comme complet.
+synchronisation, publiée ou non, l'état de composition, la liste des changements archivés et le refus d'un changement
+introuvable DOIVENT le dire sur la CLI, MCP et HTTP quand il n'est pas nul. Une réponse NE DOIT PAS (MUST NOT) présenter un historique tronqué comme complet.
 
 #### Scenario: Reçu d'une publication
 - **GIVEN** un workspace dont trois changements archivés dépassent le budget de l'archive
@@ -52,13 +52,18 @@ sur la CLI, MCP et HTTP quand il n'est pas nul. Une réponse NE DOIT PAS (MUST N
 - **WHEN** la liste est demandée avec le filtre `archived` sur chaque surface
 - **THEN** chaque page porte `archivedChangesLeftOut=3`, distinct du nombre total de résultats
 
+#### Scenario: État de composition
+- **GIVEN** le même workspace, publié par `composition sync`
+- **WHEN** la réponse de cette commande est lue, puis l'état de composition sur chaque surface
+- **THEN** chacun porte `archivedChangesLeftOut=3`
+
 #### Scenario: Changement laissé de côté demandé par son identifiant
 - **GIVEN** un changement archivé publié dans un snapshot antérieur et laissé de côté par le snapshot `ACTIVE`
 - **WHEN** il est demandé par son identifiant
 - **THEN** la réponse garde le statut d'un changement introuvable et dit que trois changements archivés ne sont pas dans le snapshot
 
 #### Scenario: Snapshot publié par une version antérieure
-- **GIVEN** une base au niveau de schéma de la dernière version publiée, avec un snapshot `ACTIVE`
+- **GIVEN** une base au niveau de schéma de 1.2.5, qui refusait de publier une archive au-delà d'une borne, avec un snapshot `ACTIVE`
 - **WHEN** elle est ouverte puis lue
 - **THEN** le décompte de ce snapshot est zéro et son contenu est inchangé
 

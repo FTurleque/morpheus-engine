@@ -21,6 +21,15 @@ final class McpContentPayloads {
         return PagedEnvelope.snapshotPage(page, items);
     }
 
+    /** A page of archived changes, which says how many the snapshot lacks beside how many it holds. */
+    static Object archivePage(SnapshotPage<?> page, List<?> items, int archivedChangesLeftOut) {
+        return PagedEnvelope.following(
+                PayloadMap.of(
+                        "snapshotId", page.snapshot().id().toString(),
+                        "archivedChangesLeftOut", archivedChangesLeftOut),
+                PagedEnvelope.page(page.pageRequest(), page.totalMatches(), page.hasMore(), items));
+    }
+
     static Object lifecycleFacts(ChangeCompletenessAssessment assessment) {
         var facts = assessment.lifecycleFacts();
         return PayloadMap.of(

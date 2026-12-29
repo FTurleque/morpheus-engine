@@ -71,6 +71,7 @@ flowchart LR
         query["CompositionQueryService"]
         states{{"port CompositionStateStore"}}
         snapshots{{"port SpecificationKnowledgeStore"}}
+        content{{"port SnapshotBusinessContentStore"}}
     end
     subgraph persistance["Persistance"]
         sqlite["SqliteCompositionStateStore"]
@@ -81,6 +82,7 @@ flowchart LR
     sync -->|"puis save"| states
     reads --> query
     query -->|"find"| states
+    query -->|"findArchivedChangesLeftOut"| content
     sqlite -->|"implémente"| states
     memory -->|"implémente"| states
     memory -->|"vérifie l'existence"| snapshots
@@ -88,6 +90,7 @@ flowchart LR
 
 Le store SQLite vérifie l'existence du snapshot dans sa propre base ; le store mémoire la demande au store de snapshots
 qu'il reçoit. L'unique écrivain de production publie toujours le snapshot avant d'enregistrer l'état.
+Pour un état présent, la requête lit aussi le décompte des changements archivés laissés de côté, dans le contenu du snapshot.
 
 ### Dans quel ordre `save` contrôle-t-il et écrit-il ?
 

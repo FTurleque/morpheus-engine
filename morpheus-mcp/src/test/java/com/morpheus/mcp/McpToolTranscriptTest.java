@@ -309,7 +309,8 @@ class McpToolTranscriptTest {
                         "Define the persistent-session data model", false, provenance)),
                 List.of(criterion(requirementId, changeId, provenance)),
                 List.of(evidence),
-                List.of());
+                List.of(),
+                0);
     }
 
     private static AcceptanceCriterion criterion(RequirementId requirementId, ChangeId changeId, Provenance provenance) {

@@ -165,7 +165,8 @@ class TaskAcceptanceQualityContractTest {
                 fixture.activeContent().designDecisions(),
                 List.of(),
                 fixture.activeContent().acceptanceCriteria(),
-                fixture.activeContent().evidence());
+                fixture.activeContent().evidence(),
+                0);
 
         var core = new MemorySpecificationKnowledgeStore();
         var content = new MemorySnapshotBusinessContentStore(core, core);
@@ -573,7 +574,8 @@ class TaskAcceptanceQualityContractTest {
                     List.of(),
                     tasks,
                     List.of(),
-                    List.of(evidence));
+                    List.of(evidence),
+                    0);
         }
     }
 }

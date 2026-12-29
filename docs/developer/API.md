@@ -166,7 +166,9 @@ GET /api/v1/projects/{projectId}/changes/{changeId}/blocking-conditions
 
 La liste des changements rend ceux qui sont en cours ; `archived=true` rend à la place ceux que la source range parmi ses
 archives. Chaque changement porte `archived` et `archivedOn` (chaîne vide sans date). Une valeur autre que `true` ou
-`false` est refusée (`400`) avant toute lecture.
+`false` est refusée (`400`) avant toute lecture. Avec `archived=true`, la page porte aussi `archivedChangesLeftOut`, le nombre de
+changements archivés que le snapshot n'a pas parce que l'archive dépasse son budget de lecture ; `totalMatches` ne les compte
+pas. Quand ce nombre n'est pas nul, le `404` d'un changement introuvable le dit dans son message.
 
 Contexte NEXUS live :
 
@@ -263,7 +265,7 @@ GET /api/v1/projects/{projectId}/composition/conflicts
 
 Ils exposent des projections **provider-neutral** et JSON-safe.
 
-Le premier endpoint expose l’état de composition : providers observés, priorités, snapshot scope et informations de composition disponibles.
+Le premier endpoint expose l’état de composition : providers observés, priorités, snapshot scope et informations de composition disponibles. `archivedChangesLeftOut`, toujours présent, dit combien de changements archivés le snapshot n’a pas.
 
 Le second expose les conflits explicites et leurs candidats/provenances.
 

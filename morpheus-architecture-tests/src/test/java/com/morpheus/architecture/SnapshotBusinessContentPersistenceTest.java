@@ -122,7 +122,7 @@ class SnapshotBusinessContentPersistenceTest {
                 fixture.snapshotId(), fixture.versionId(),
                 List.of(content.specifications().get(0), content.specifications().get(0)),
                 content.scenarios(), content.changes(), content.constraints(), content.designDecisions(), content.tasks(),
-                content.acceptanceCriteria(), content.evidence()));
+                content.acceptanceCriteria(), content.evidence(), 0));
         assertEquals("duplicate specifications identity: " + content.specifications().get(0).id(),
                 duplicateFailure.getMessage());
 
@@ -130,7 +130,7 @@ class SnapshotBusinessContentPersistenceTest {
                 ConstraintId.generate(), ChangeId.generate(), "must remain auditable", content.constraints().get(0).provenance());
         IllegalArgumentException brokenChangeFailure = assertThrows(IllegalArgumentException.class, () -> new SnapshotBusinessContent(
                 fixture.snapshotId(), fixture.versionId(), content.specifications(), content.scenarios(), content.changes(),
-                List.of(broken), content.designDecisions(), content.tasks(), content.acceptanceCriteria(), content.evidence()));
+                List.of(broken), content.designDecisions(), content.tasks(), content.acceptanceCriteria(), content.evidence(), 0));
         assertEquals("constraint references unknown change: " + broken.id(), brokenChangeFailure.getMessage());
 
         Specification unknownEvidence = new Specification(
@@ -138,7 +138,7 @@ class SnapshotBusinessContentPersistenceTest {
                 provenance(EvidenceId.generate(), "specs/unknown.md", "SPEC-UNKNOWN"));
         IllegalArgumentException unknownEvidenceFailure = assertThrows(IllegalArgumentException.class, () -> new SnapshotBusinessContent(
                 fixture.snapshotId(), fixture.versionId(), List.of(unknownEvidence), List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), content.evidence()));
+                List.of(), List.of(), List.of(), content.evidence(), 0));
         assertEquals("provenance references unknown evidence: " + unknownEvidence.provenance().evidenceId(),
                 unknownEvidenceFailure.getMessage());
 
@@ -153,7 +153,7 @@ class SnapshotBusinessContentPersistenceTest {
                 content.acceptanceCriteria().getFirst().provenance());
         IllegalArgumentException brokenVerificationFailure = assertThrows(IllegalArgumentException.class, () -> new SnapshotBusinessContent(
                 fixture.snapshotId(), fixture.versionId(), content.specifications(), content.scenarios(), content.changes(),
-                content.constraints(), content.designDecisions(), content.tasks(), List.of(brokenVerificationEvidence), content.evidence()));
+                content.constraints(), content.designDecisions(), content.tasks(), List.of(brokenVerificationEvidence), content.evidence(), 0));
         assertEquals("provenance references unknown evidence: "
                 + brokenVerificationEvidence.verificationEvidenceIds().getFirst(),
                 brokenVerificationFailure.getMessage());
@@ -226,6 +226,40 @@ class SnapshotBusinessContentPersistenceTest {
         }
     }
 
+    @Test
+    void theCountOfTheArchivedChangesLeftOutIsReadBackAlikeFromMemoryAndFromAReopenedDatabase() {
+        Fixture fixture = fixture();
+        SnapshotBusinessContent truncated = leavingOut(3, fixture.content());
+
+        MemorySpecificationKnowledgeStore memoryCore = new MemorySpecificationKnowledgeStore();
+        MemorySnapshotBusinessContentStore memoryContent = new MemorySnapshotBusinessContentStore(memoryCore, memoryCore);
+        seed(memoryCore, memoryCore, fixture);
+        memoryContent.putSnapshotContent(truncated);
+        verifyCount(memoryContent, fixture, truncated);
+
+        Path database = tempDir.resolve("left-out.db");
+        try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
+             var versions = new SqliteVersionedRequirementStore(database);
+             var content = new SqliteSnapshotBusinessContentStore(database)) {
+            seed(snapshots, versions, fixture);
+            content.putSnapshotContent(truncated);
+        }
+        try (var reopened = new SqliteSnapshotBusinessContentStore(database)) {
+            verifyCount(reopened, fixture, truncated);
+        }
+    }
+
+    private void verifyCount(SnapshotBusinessContentStore store, Fixture fixture, SnapshotBusinessContent truncated) {
+        assertEquals(3, store.findArchivedChangesLeftOut(fixture.snapshotId()));
+        assertEquals(truncated, store.findSnapshotContent(fixture.snapshotId()).orElseThrow());
+        assertEquals(3, store.findUnarchivedContent(fixture.snapshotId()).orElseThrow().archivedChangesLeftOut());
+        assertEquals(0, store.findArchivedChangesLeftOut(KnowledgeSnapshotId.generate()),
+                "a snapshot without content lacks nothing");
+        SnapshotBusinessContent otherCount = leavingOut(4, truncated);
+        assertThrows(KnowledgeStoreException.class, () -> store.putSnapshotContent(otherCount),
+                "the count is part of the immutable content");
+    }
+
     private void verifyOwnershipFailures(
             SnapshotBusinessContentStore store,
             Fixture fixture,
@@ -279,7 +313,15 @@ class SnapshotBusinessContentPersistenceTest {
                 base.designDecisions(),
                 base.tasks(),
                 base.acceptanceCriteria(),
-                base.evidence());
+                base.evidence(),
+                base.archivedChangesLeftOut());
+    }
+
+    private SnapshotBusinessContent leavingOut(int archivedChanges, SnapshotBusinessContent base) {
+        return new SnapshotBusinessContent(
+                base.snapshotId(), base.specificationVersionId(), base.specifications(), base.scenarios(), base.changes(),
+                base.constraints(), base.designDecisions(), base.tasks(), base.acceptanceCriteria(), base.evidence(),
+                archivedChanges);
     }
 
     private void seed(
@@ -385,7 +427,8 @@ class SnapshotBusinessContentPersistenceTest {
                 List.of(decision),
                 List.of(task),
                 List.of(verified, notVerified),
-                List.of(evidence, verificationEvidence));
+                List.of(evidence, verificationEvidence),
+                0);
         return new Fixture(
                 projectId,
                 snapshotId,

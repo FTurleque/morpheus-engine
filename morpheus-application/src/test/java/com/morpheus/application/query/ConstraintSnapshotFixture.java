@@ -105,7 +105,8 @@ public final class ConstraintSnapshotFixture {
                 List.of(),
                 List.of(),
                 List.of(),
-                List.of(definition, support));
+                List.of(definition, support),
+                0);
         return port(SnapshotBusinessContentStore.class, "findUnarchivedContent", Optional.of(content));
     }
 

@@ -169,7 +169,7 @@ class RequirementSearchRelevanceContractTest {
         content.putSnapshotContent(new SnapshotBusinessContent(SNAPSHOT, VERSION, List.of(), List.of(
                 scenario(20, JOURNAL, "Accès refusé", "Une session est refusée"),
                 scenario(21, REFUSED_REQUEST, "Cas nominal", "La requête est refusée")), List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(EVIDENCE)));
+                List.of(), List.of(), List.of(EVIDENCE), 0));
         snapshots.activateSnapshot(SNAPSHOT, Optional.empty());
     }
 

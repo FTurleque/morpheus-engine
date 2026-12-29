@@ -187,7 +187,7 @@ record QualityReportPopulation(
         }
         content.putSnapshotContent(new SnapshotBusinessContent(
                 snapshotId, versionId, List.of(specification), List.of(), changes, List.of(), decisions, tasks,
-                List.of(), List.of(evidence)));
+                List.of(), List.of(evidence), 0));
         traceability.putLinks(snapshotId, links);
         core.activateSnapshot(snapshotId, Optional.empty());
     }

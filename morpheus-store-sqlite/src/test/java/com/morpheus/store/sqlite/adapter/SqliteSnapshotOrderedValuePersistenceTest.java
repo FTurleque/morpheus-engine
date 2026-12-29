@@ -98,7 +98,8 @@ class SqliteSnapshotOrderedValuePersistenceTest {
                 List.of(),
                 List.of(),
                 List.of(),
-                List.of(evidence));
+                List.of(evidence),
+                0);
 
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var versions = new SqliteVersionedRequirementStore(database);

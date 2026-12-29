@@ -168,7 +168,7 @@ class QualityThresholdFactTest {
                 new ChangeTransitionEvaluationService(snapshots, content, requirements, links),
                 quality(world),
                 new QueryExecutionService(snapshots, requirements, content, unusedPortfolios()),
-                new CompositionQueryService(snapshots, new NoComposition()));
+                new CompositionQueryService(snapshots, content, new NoComposition()));
     }
 
     private static QualityReportService quality(PublishedSnapshotWorld world) {

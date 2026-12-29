@@ -81,7 +81,8 @@ class ConstraintGuardBudgetTest {
                         unusedPort(SnapshotBusinessContentStore.class),
                         unusedPort(PortfolioStore.class)),
                 new CompositionQueryService(
-                        unusedPort(SpecificationKnowledgeStore.class), unusedPort(CompositionStateStore.class)));
+                        unusedPort(SpecificationKnowledgeStore.class), unusedPort(SnapshotBusinessContentStore.class),
+                        unusedPort(CompositionStateStore.class)));
         PolicyRule rule = new PolicyRule(
                 PolicyIds.RuleId.generate(),
                 "No explicit blockers",

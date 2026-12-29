@@ -114,7 +114,7 @@ class DefaultPolicyFactResolverEvaluationTest {
                 new ChangeTransitionEvaluationService(snapshots, content, requirements, links),
                 quality,
                 new QueryExecutionService(snapshots, requirements, content, unusedPortfolios()),
-                new CompositionQueryService(snapshots, new NoComposition()));
+                new CompositionQueryService(snapshots, content, new NoComposition()));
     }
 
     private static PortfolioStore unusedPortfolios() {

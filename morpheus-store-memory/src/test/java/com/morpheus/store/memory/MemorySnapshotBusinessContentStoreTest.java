@@ -128,7 +128,7 @@ class MemorySnapshotBusinessContentStoreTest {
         return new SnapshotBusinessContent(snapshotId, versionId, List.of(specification), List.of(),
                 List.of(change), List.of(), List.of(), List.of(), List.of(),
                 List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/sessions.md"), Optional.empty(),
-                        Optional.empty())));
+                        Optional.empty())), 0);
     }
 
     private static Provenance provenance() {

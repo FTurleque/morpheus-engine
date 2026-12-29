@@ -43,7 +43,8 @@ public final class MorpheusMcpToolCatalog {
                     List.of(
                             projectId(),
                             McpToolProperty.flag("archived",
-                                    "True to list the archived changes instead of the current ones. Default false."),
+                                    "True to list the archived changes instead of the current ones, with archivedChangesLeftOut, "
+                                            + "how many the snapshot lacks. Default false."),
                             offset(),
                             limit()),
                     "projectId"),

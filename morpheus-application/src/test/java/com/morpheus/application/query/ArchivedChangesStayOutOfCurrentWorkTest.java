@@ -8,6 +8,7 @@ import com.morpheus.application.quality.QualityReport;
 import com.morpheus.application.quality.QualityReportService;
 import com.morpheus.application.quality.RequirementQualityService;
 import com.morpheus.application.quality.TaskQualityService;
+import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.domain.change.ChangeProposal;
@@ -16,7 +17,9 @@ import com.morpheus.domain.change.lifecycle.ChangeLifecycle;
 import com.morpheus.domain.change.lifecycle.ChangeLifecyclePolicy;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.evidence.Evidence;
+import com.morpheus.domain.project.ProjectSpecification;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.source.SourceLocator;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -77,6 +80,35 @@ class ArchivedChangesStayOutOfCurrentWorkTest {
                 current.acceptanceCriteria().stream().map(item -> item.changeId()).toList());
         assertEquals(List.of(world.definition()), current.evidence(),
                 "an evidence a current item cites stays, even when an archived change cites it too");
+    }
+
+    /** The current work of a snapshot says that the history beside it is truncated. */
+    @Test
+    void theContentWithoutArchivedChangesKeepsTheCountOfThoseTheSnapshotLacks() {
+        populated(archived("old", Optional.empty()));
+        SnapshotBusinessContent held = world.content();
+        SnapshotBusinessContent truncated = new SnapshotBusinessContent(
+                held.snapshotId(), held.specificationVersionId(), held.specifications(), held.scenarios(), held.changes(),
+                held.constraints(), held.designDecisions(), held.tasks(), held.acceptanceCriteria(), held.evidence(), 4);
+
+        SnapshotBusinessContent current = truncated.withoutArchivedChanges();
+
+        assertEquals(List.of(), current.changes());
+        assertEquals(4, current.archivedChangesLeftOut());
+    }
+
+    @Test
+    void neitherContentAcceptsANegativeCount() {
+        SnapshotBusinessContent held = world.content();
+        ProjectSpecification project =
+                new ProjectSpecification(world.projectId(), "workspace", SourceLocator.file("workspace"));
+
+        assertEquals("archivedChangesLeftOut must be >= 0", assertThrows(IllegalArgumentException.class,
+                () -> new SnapshotBusinessContent(held.snapshotId(), held.specificationVersionId(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1)).getMessage());
+        assertEquals("archivedChangesLeftOut must be >= 0", assertThrows(IllegalArgumentException.class,
+                () -> new NormalizedProjectContent(project, List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1)).getMessage());
     }
 
     @Test

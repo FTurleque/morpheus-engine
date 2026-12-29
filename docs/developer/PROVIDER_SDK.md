@@ -1,6 +1,6 @@
 # Provider SDK — développer un plugin MORPHEUS
 
-Statut : **M22 livré et intégré** — SDK API `1` ; ce document décrit le comportement actuel ; la preuve de qualification du jalon reste `docs/project/validation/VALIDATION_M22.md` (historique).
+Statut : **M22 livré et intégré** — SDK API `2` depuis 1.2.6 ; ce document décrit le comportement actuel ; la preuve de qualification du jalon reste `docs/project/validation/VALIDATION_M22.md` (historique).
 
 MORPHEUS M22 permet de livrer un provider comme JAR externe sans modifier ni recompiler `morpheus-domain`, `morpheus-application` ni le launcher. Le launcher porte déjà le SDK (il exécute la découverte, le probe et le worker) ; `morpheus-domain`, `morpheus-application` et les providers intégrés n'en dépendent pas, et la liste des modules qui le compilent est tenue par `ProviderPluginPlatformContractTest`.
 
@@ -50,7 +50,7 @@ Un provider externe compile contre :
 </dependency>
 ```
 
-`morpheus.version` est une propriété de votre POM : la version de MORPHEUS que le plugin vise, 1.2.1 au minimum s'il emploie les fabriques décrites en section 6.
+`morpheus.version` est une propriété de votre POM : la version de MORPHEUS que le plugin vise, 1.2.6 au minimum, première version de l'API 2.
 
 Le template maintenu dans le dépôt est `morpheus-provider-reference`.
 
@@ -88,8 +88,8 @@ Exemple :
 plugin.id=my-provider-plugin
 provider.id=my-provider
 plugin.version=1.0.0
-sdk.apiVersion=1
-morpheus.minVersion=1.2.1
+sdk.apiVersion=2
+morpheus.minVersion=1.2.6
 # morpheus.maxVersion=1.9.0   # optionnel
 ```
 
@@ -99,7 +99,7 @@ Contraintes M22 :
 - `provider.id` doit correspondre au provider **et** au content reader réellement créés ;
 - `provider.id` ne contient aucun caractère de contrôle : `ProviderId` le refuse, métadonnées comprises (ADR-0168) ;
 - `plugin.version`, min/max MORPHEUS utilisent une version `x.y.z` avec prerelease/build optionnels ;
-- `sdk.apiVersion` doit être exactement `1` pour M22.
+- `sdk.apiVersion` doit être exactement `2`, la valeur de `ProviderSdk.API_VERSION` (§ 6).
 
 Le manifeste est une déclaration de compatibilité, **pas une signature ni une preuve de confiance**.
 
@@ -153,11 +153,13 @@ La comparaison respecte l’ordre SemVer utile au contrat, y compris l’ordre n
 
 Un plugin incompatible reste visible avec ses diagnostics mais n’est pas activé.
 
-`sdk.apiVersion` vaut `1` depuis M22, y compris pour 1.2.1, qui a retiré des constructeurs publics de `Constraint` et
-de `NormalizedProjectContent` au profit de fabriques nommées. Un plugin qui appelle ces fabriques déclare
-`morpheus.minVersion=1.2.1`. Un plugin compilé contre 1.2.0 qui appelle un constructeur retiré passe le contrôle de
-compatibilité puis échoue au chargement (`NoSuchMethodError`) : il se reconstruit contre 1.2.1. Une rupture binaire
-ultérieure d’un type que le SDK expose fait monter `ProviderSdk.API_VERSION` dans le même changement.
+`sdk.apiVersion` vaut `2` depuis 1.2.6, où `NormalizedProjectContent` gagne le composant `archivedChangesLeftOut`. Elle vaut `1`
+de M22 à 1.2.5, bien que 1.2.1 retire des constructeurs publics de `Constraint` et de `NormalizedProjectContent` et que 1.2.5
+ajoute un composant à `ChangeProposal` : l’API 1 ne garantit donc pas qu’un plugin trouve les constructeurs qu’il appelle.
+
+Un plugin qui déclare l’API 1 est refusé par 1.2.6 avant tout chargement, avec `SDK_API_VERSION_MISMATCH`. Il se reconstruit
+contre 1.2.6 et déclare `sdk.apiVersion=2` et `morpheus.minVersion=1.2.6`. Toute rupture binaire d’un type que le SDK expose fait
+monter `ProviderSdk.API_VERSION` dans le même changement.
 
 ## 7. Activation et isolation
 
@@ -227,9 +229,12 @@ constructeur plus court :
 |---|---|
 | des spécifications courantes seulement (spécifications, exigences, scénarios) | `NormalizedProjectContent.currentSpecificationsOnly(project, specifications, requirements, scenarios, evidence, diagnostics)` |
 | tout sauf des critères d'acceptation | `NormalizedProjectContent.withoutAcceptanceCriteria(project, specifications, requirements, scenarios, changes, requirementDeltas, constraints, designDecisions, tasks, evidence, diagnostics)` |
-| tout | `new NormalizedProjectContent(...)`, les douze composants |
+| tout | `new NormalizedProjectContent(...)`, les treize composants |
 | une contrainte dont la source ne donne que l'énoncé | `Constraint.withUnknownSemantics(id, changeId, statement, provenance)` |
 | une contrainte dont la source donne la sémantique | `new Constraint(...)`, les neuf composants |
+
+Les deux fabriques de `NormalizedProjectContent` rendent un `archivedChangesLeftOut` de `0` : aucun changement archivé n'est
+laissé de côté. Un plugin qui lit une archive en partie passe par le constructeur et y donne le nombre de ceux qui manquent.
 
 `withUnknownSemantics` produit une contrainte `UNKNOWN` sur l'applicabilité, la sévérité et la satisfaction, une
 politique de blocage inconnue et aucune preuve à l'appui : rien n'est déduit du texte. Un `ProviderProbeResult` se

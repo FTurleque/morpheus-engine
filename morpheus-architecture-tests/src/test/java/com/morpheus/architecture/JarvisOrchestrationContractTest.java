@@ -298,7 +298,8 @@ class JarvisOrchestrationContractTest {
                 List.of(),
                 List.of(completedTask),
                 List.of(),
-                evidenceList));
+                evidenceList,
+                0));
         traceability.putLink(snapshotId, new TraceabilityLink(
                 TraceabilityLinkId.generate(),
                 new TraceabilityEntityRef(TraceabilityEntityKind.CHANGE, change.id().value()),

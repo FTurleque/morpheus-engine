@@ -99,7 +99,8 @@ class ChangeAnalysisTraversalCostTest {
         snapshots.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
         content.putSnapshotContent(new SnapshotBusinessContent(
                 snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of()));
+                List.of(),
+                0));
 
         RequirementId rootId = RequirementId.generate();
         Requirement root = new Requirement(

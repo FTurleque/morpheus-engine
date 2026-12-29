@@ -346,7 +346,8 @@ class M19FullPublishPerformanceGate {
                 base.tasks(),
                 base.acceptanceCriteria(),
                 evidence,
-                base.diagnostics());
+                base.diagnostics(),
+                0);
     }
 
     private NormalizedProjectContent contentWithEveryChildTableFilled() {
@@ -445,7 +446,8 @@ class M19FullPublishPerformanceGate {
                 List.of(),
                 criteria,
                 evidence,
-                List.of());
+                List.of(),
+                0);
     }
 
     private void assertCounts(ProjectSnapshotImportResult result, Stores stores) {
@@ -542,7 +544,8 @@ class M19FullPublishPerformanceGate {
                 List.of(),
                 List.of(),
                 evidence,
-                List.of());
+                List.of(),
+                0);
     }
 
     private Evidence evidence(long namespace, long ordinal, String source) {

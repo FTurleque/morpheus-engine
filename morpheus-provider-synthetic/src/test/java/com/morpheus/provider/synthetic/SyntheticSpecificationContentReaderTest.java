@@ -332,6 +332,24 @@ class SyntheticSpecificationContentReaderTest {
                 content.scenarios().getFirst().provenance().externalId().orElseThrow());
     }
 
+    @Test
+    void aReadPastHalfOfTheLineBoundIsPublishedWithOneWarningMore() throws Exception {
+        Path workspace = fixtureWithScenarioTitle("half-used", "Retain every invoice");
+        var request = ProviderReadRequest.all(workspace, ProjectSpecificationId.generate());
+        var before = reader.read(request, new InMemoryResolver());
+        Path source = workspace.resolve(SyntheticSpecificationProvider.SOURCE_FILE);
+        Files.writeString(source, Files.readString(source)
+                + "\n".repeat(ProviderIngestionBudget.DEFAULT.maxLines() / 2));
+
+        var after = reader.read(request, new InMemoryResolver());
+
+        assertFalse(before.diagnostics().stream()
+                .anyMatch(item -> item.code() == DiagnosticCode.INGESTION_BUDGET_HALF_USED));
+        assertEquals(1, after.content().orElseThrow().diagnostics().stream()
+                .filter(item -> item.code() == DiagnosticCode.INGESTION_BUDGET_HALF_USED).count());
+        assertEquals(before.categoryReports(), after.categoryReports(), "the warning changes no category");
+    }
+
     private Path fixtureWithScenarioTitle(String directory, String title) throws Exception {
         Path source = RepositoryRoot.fixture("synthetic-basic");
         Path workspace = Files.createDirectory(temp.resolve(directory));

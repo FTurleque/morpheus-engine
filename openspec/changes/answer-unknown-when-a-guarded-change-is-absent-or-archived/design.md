@@ -77,8 +77,9 @@ Sans objet : aucun cycle de vie ne change. `NamedChangeStanding` est lu dans un 
 
 Lignes `policy.evaluate` et `policy.dry-run` de `contracts/public-surfaces.tsv`, inchangées. Forme du rapport inchangée :
 `originalDecision`, `effectiveDecision`, `applicability` (`UNKNOWN`), `reason`, `evidence` (vide). Codes de la CLI inchangés dans leur
-sens : `MorpheusPolicyCli#exitCodeOf` rend `STATE_ERROR` sur `UNKNOWN`. `constraints evaluate` garde sa sortie : la CLI imprime
-`page()` sans lire `change()` ; le change `say-that-a-named-change-is-archived` lui donne un refus.
+sens : `MorpheusPolicyCli#exitCodeOf` rend `STATE_ERROR` sur `UNKNOWN`. `constraints evaluate` garde sa sortie : la CLI
+refuse déjà, avec le code 3, un changement absent d'un historique tronqué ; sinon elle imprime `page()` sans lire `change()`, et
+le change `say-that-a-named-change-is-archived` lui donne un refus.
 
 ## Persistance et intégrité
 
@@ -316,7 +317,7 @@ Invariant de `ChangeConstraintEvaluations` : une page qui compte au moins une co
 |---|---|---|---|
 | Information absente rendue `PASS` | `DefaultPolicyFactResolver#constraint` | ADR-0093, décision 4 | D1, D2 |
 | Information absente levée en exception | `DefaultPolicyFactResolver.Evaluation#lifecycleFact` | ADR-0093, décision 4 | D3 |
-| `constraints evaluate` rend une page vide en succès pour un changement absent ou archivé | `MorpheusConstraintSemanticsCli` | `historical-change-reading` | hors périmètre : change `say-that-a-named-change-is-archived` |
+| `constraints evaluate` rend une page vide en succès pour un changement archivé, ou absent d'un historique complet (absent d'un historique tronqué, il est refusé avec le code 3) | `MorpheusConstraintSemanticsCli` | `historical-change-reading` | hors périmètre : change `say-that-a-named-change-is-archived` |
 
 ## Stratégie de vérification
 

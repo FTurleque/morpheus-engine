@@ -187,7 +187,7 @@ class M19QueryPerformanceGate {
                     provenance));
         }
         return new SnapshotBusinessContent(snapshotId, versionId, List.of(), scenarios, List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(evidence));
+                List.of(), List.of(), List.of(evidence), 0);
     }
 
     private RequirementVersionRecord requirementRecord(

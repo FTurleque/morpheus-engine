@@ -64,10 +64,9 @@ public final class MorpheusChangeMcpTools {
     private static Object getChange(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         ChangeId changeId = changeId(arguments);
-        var result = McpCatalogTool.business(runtime).activeChange(projectId, changeId)
-                .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId));
-        ChangeProposal change = result.item().orElseThrow(() -> McpCatalogTool.notFound("change not found: " + changeId));
-        return PayloadMap.of("snapshotId", result.snapshot().id().toString(), "change", PublicPayloads.change(change));
+        var result = McpCatalogTool.requireChange(runtime, projectId, changeId);
+        return PayloadMap.of("snapshotId", result.snapshot().id().toString(),
+                "change", PublicPayloads.change(result.item().orElseThrow()));
     }
 
     private static McpCatalogTool.Answer listChanges(Map<String, Object> arguments) {
@@ -78,7 +77,11 @@ public final class MorpheusChangeMcpTools {
             SnapshotPage<ChangeProposal> result = McpCatalogTool.business(runtime)
                     .listActiveChanges(projectId, archived, page)
                     .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId));
-            return McpContentPayloads.page(result, result.items().stream().map(PublicPayloads::change).toList());
+            List<?> items = result.items().stream().map(PublicPayloads::change).toList();
+            return archived
+                    ? McpContentPayloads.archivePage(
+                            result, items, runtime.content().findArchivedChangesLeftOut(result.snapshot().id()))
+                    : McpContentPayloads.page(result, items);
         };
     }
 
@@ -122,7 +125,7 @@ public final class MorpheusChangeMcpTools {
                 .active(projectId, changeId, depth, Set.of())
                 .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId));
         if (result.change().isEmpty()) {
-            throw McpCatalogTool.notFound("change not found: " + changeId);
+            throw McpCatalogTool.changeNotFound(runtime, changeId, result.snapshot().id());
         }
         return McpCatalogTool.json(new CompactQueryViewService(runtime.content()).changeContext(result));
     }
@@ -169,7 +172,7 @@ public final class MorpheusChangeMcpTools {
         return report.changes().stream()
                 .filter(item -> item.change().id().equals(changeId))
                 .findFirst()
-                .orElseThrow(() -> McpCatalogTool.notFound("change not found: " + changeId));
+                .orElseThrow(() -> McpCatalogTool.changeNotFound(runtime, changeId, report.snapshot().id()));
     }
 
     private static String activeSnapshotId(MorpheusMcpRuntime runtime, ProjectSpecificationId projectId) {

@@ -43,10 +43,14 @@ final class SqliteSnapshotBusinessContentWriter {
     }
 
     private void insertManifest(SnapshotBusinessContent content) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "INSERT INTO snapshot_business_content(snapshot_id, specification_version_id) VALUES (?, ?)")) {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO snapshot_business_content(
+                    snapshot_id, specification_version_id, archived_changes_left_out
+                ) VALUES (?, ?, ?)
+                """)) {
             statement.setString(1, content.snapshotId().toString());
             statement.setString(2, content.specificationVersionId().toString());
+            statement.setInt(3, content.archivedChangesLeftOut());
             statement.executeUpdate();
         }
     }

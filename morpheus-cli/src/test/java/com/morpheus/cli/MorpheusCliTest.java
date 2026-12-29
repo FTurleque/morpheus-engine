@@ -743,7 +743,8 @@ class MorpheusCliTest {
         }
         assertEquals(0, json.exitCode(), json.stderr());
         assertTrue(json.stdout().contains("\"requirementCount\":" + value(first.stdout(), "requirements")
-                + ",\"traceabilityLinkCount\":" + value(first.stdout(), "traceLinks") + ",\"diagnosticCount\":0,\"published\":false"),
+                + ",\"traceabilityLinkCount\":" + value(first.stdout(), "traceLinks")
+                + ",\"archivedChangesLeftOut\":0,\"diagnosticCount\":0,\"published\":false"),
                 json.stdout());
     }
 

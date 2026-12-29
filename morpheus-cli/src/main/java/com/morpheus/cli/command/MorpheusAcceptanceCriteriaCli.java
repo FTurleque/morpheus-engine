@@ -66,6 +66,8 @@ public final class MorpheusAcceptanceCriteriaCli {
                                         .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId))
                                 : query.activeAcceptanceCriteria(projectId, pageRequest)
                                         .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId));
+                changeId.ifPresent(change ->
+                        MorpheusChangeCli.refuseAChangeATruncatedHistoryLacks(runtime, projectId, change, page));
                 write(page, parsed.json(), out);
                 return CliExitCode.SUCCESS.code();
             }

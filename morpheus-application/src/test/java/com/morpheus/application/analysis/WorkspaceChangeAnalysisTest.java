@@ -181,7 +181,7 @@ class WorkspaceChangeAnalysisTest {
             return new NormalizedProjectContent(
                     new ProjectSpecification(request.projectId(), "analyzed", SourceLocator.file("workspace")),
                     List.of(specification), List.of(current), List.of(), List.of(change), deltas, List.of(), List.of(),
-                    List.of(), List.of(), List.of(evidence), List.of());
+                    List.of(), List.of(), List.of(evidence), List.of(), 0);
         }
     }
 
