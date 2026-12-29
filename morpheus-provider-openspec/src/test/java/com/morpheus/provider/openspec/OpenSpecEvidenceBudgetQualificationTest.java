@@ -34,8 +34,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The default evidence bound is qualified on corpora larger than the projects it was measured on, and still refuses a
  * corpus beyond it. The declared margin is written beside the bound, in {@code ProviderIngestionBudget.DEFAULT}, and the
  * measurement in {@code docs/developer/specifications/provider-ingestion-budget.md}: the largest measured project, its
- * archived changes included, sits under the margin, which is half of the bound. The thresholds below are fractions of the bound that lie above that measurement, so
- * the bound is read, not restated.
+ * archived changes included, sits under the margin, which is half of the bound. The thresholds below are fractions of
+ * the bound that lie above that measurement, so the bound is read, not restated.
  */
 class OpenSpecEvidenceBudgetQualificationTest {
     private static final Set<ReadCategory> EVERY_READ_GROUP = EnumSet.of(

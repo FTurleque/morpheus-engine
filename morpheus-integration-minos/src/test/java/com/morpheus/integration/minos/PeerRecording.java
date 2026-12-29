@@ -21,6 +21,7 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -211,21 +212,32 @@ record PeerRecording(SortedMap<String, String> files) {
         return node.valueStream().anyMatch(child -> anyText(child, test));
     }
 
-    /**
-     * The digest of a source tree: relative paths and texts, whatever the line endings of the checkout. The versioned
-     * tree carries a {@code .txt} suffix and keeps its classes under {@code main} and {@code test}, so that no control of
-     * the repository takes it for a module or for production sources; the digest is the one of the real project.
-     */
+    /** The digest of a project as it lies: relative paths and texts, whatever the line endings of the checkout. */
     static String treeDigest(Path root) throws IOException {
+        return treeDigest(root, UnaryOperator.identity());
+    }
+
+    /**
+     * The digest of the project the versioned tree stands for. That tree carries a {@code .txt} suffix and keeps its
+     * classes under {@code main} and {@code test}, so that no control of the repository takes it for a module or for
+     * production sources. Only that tree is read this way: a copy left in its layout has another digest.
+     */
+    static String versionedTreeDigest(Path root) throws IOException {
+        return treeDigest(root, path -> path.replaceFirst("\\.txt$", "").replaceFirst("^(main|test)/", "src/$1/java/"));
+    }
+
+    private static String treeDigest(Path root, UnaryOperator<String> projectPath) throws IOException {
         List<Path> sources;
         try (Stream<Path> tree = Files.walk(root)) {
             sources = tree.filter(Files::isRegularFile).toList();
         }
         SortedMap<String, String> texts = new TreeMap<>();
         for (Path source : sources) {
-            texts.put(root.relativize(source).toString().replace('\\', '/')
-                            .replaceFirst("\\.txt$", "").replaceFirst("^(main|test)/", "src/$1/java/"),
-                    new String(Files.readAllBytes(source), StandardCharsets.UTF_8).replace("\r\n", "\n"));
+            String path = projectPath.apply(root.relativize(source).toString().replace('\\', '/'));
+            String text = new String(Files.readAllBytes(source), StandardCharsets.UTF_8).replace("\r\n", "\n");
+            if (texts.put(path, text) != null) {
+                throw new IllegalStateException("two files of the tree stand for " + path);
+            }
         }
         StringBuilder tree = new StringBuilder();
         texts.forEach((path, text) -> tree.append(path).append('\0').append(text).append('\0'));

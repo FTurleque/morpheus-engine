@@ -186,7 +186,8 @@ MINOS 1.3.0 garde son stockage dans son répertoire de données : aucune base n'
   n'est pas prouvé.
 - **Projet neutre gardé comme donnée** : ses fichiers portent un suffixe `.txt`, et ses classes sont sous `main/` et `test/` au lieu de
   `src/main/java/` et `src/test/java/`, sans quoi les contrôles du dépôt compteraient son `pom.xml` parmi les modules et sa classe
-  parmi les sources du produit. L'empreinte se calcule sur les chemins du vrai projet, que citent les réponses enregistrées.
+  parmi les sources du produit. Son empreinte se calcule sur les chemins du vrai projet, que citent les réponses
+  enregistrées. L'outil, lui, prend les chemins de la copie tels quels : une copie mal rangée porte une autre empreinte.
 - **Empreinte du projet neutre** : elle est comparée au projet versionné dans le module MINOS, qui le porte. `RecordedPeerCopiesStayInStepTest`
   exige la même dans la fiche de NEXUS ; les deux pairs s'enregistrent donc ensemble quand le projet change.
 - **Durées** : `durationMs` de NEXUS change à chaque enregistrement, et les valeurs attendues avec lui.

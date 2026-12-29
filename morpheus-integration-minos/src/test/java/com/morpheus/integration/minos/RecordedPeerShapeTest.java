@@ -1,17 +1,22 @@
 package com.morpheus.integration.minos;
 
+import com.morpheus.application.foundation.TextDigest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What the versioned recording must hold, and that each way of losing it is named. */
@@ -27,10 +32,25 @@ class RecordedPeerShapeTest {
     @Test
     void theRecordingWasMadeOnTheNeutralProjectVersionedWithIt() throws IOException {
         assertEquals(
-                PeerRecording.treeDigest(RecordedMinos.neutralProject()),
+                PeerRecording.versionedTreeDigest(RecordedMinos.neutralProject()),
                 PeerRecording.properties(RecordedMinos.recording().files().get(PeerRecording.SHEET))
                         .getProperty(PeerRecording.NEUTRAL_PROJECT_SHA256),
                 "the neutral project changed since it was recorded: record both peers again");
+    }
+
+    @Test
+    void twoFilesThatStandForTheSameOneAreRefusedByTheDigest(@TempDir Path tree) throws IOException {
+        for (String file : List.of("main/Greeter.java.txt", "src/main/java/Greeter.java")) {
+            Files.createDirectories(tree.resolve(file).getParent());
+            Files.writeString(tree.resolve(file), file);
+        }
+
+        IllegalStateException refused = assertThrows(
+                IllegalStateException.class, () -> PeerRecording.versionedTreeDigest(tree));
+
+        assertEquals("two files of the tree stand for src/main/java/Greeter.java", refused.getMessage());
+        assertEquals(TextDigest.sha256("main/Greeter.java.txt\0main/Greeter.java.txt\0"
+                + "src/main/java/Greeter.java\0src/main/java/Greeter.java\0"), PeerRecording.treeDigest(tree));
     }
 
     @Test

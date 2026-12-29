@@ -19,6 +19,7 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** The recorder against a peer that serves an altered copy of the versioned recording. */
@@ -90,6 +91,36 @@ class PeerResponseRecorderTest {
         assertEquals(List.of(), written.problems(RecordedMinos.PEER, RecordedMinos.READ_FIELDS));
         assertEquals(RecordedMinos.recording().files().get(SYMBOLS).stripTrailing(),
                 written.files().get(SYMBOLS).stripTrailing());
+    }
+
+    @Test
+    void theDigestIsTheOneOfTheProjectRecordedSoThatACopyLeftInTheVersionedLayoutIsSeen() throws IOException {
+        serve(RecordedMinos.recording());
+        Path versioned = RecordedMinos.neutralProject();
+        Path arranged = work.resolve("arranged");
+        for (Map.Entry<String, String> file : Map.of(
+                "pom.xml.txt", "pom.xml",
+                "main/org/example/greeting/Greeter.java.txt", "src/main/java/org/example/greeting/Greeter.java",
+                "test/org/example/greeting/GreeterTest.java.txt", "src/test/java/org/example/greeting/GreeterTest.java")
+                .entrySet()) {
+            Path target = arranged.resolve(file.getValue());
+            Files.createDirectories(target.getParent());
+            Files.copy(versioned.resolve(file.getKey()), target);
+        }
+        String recorded = digest(RecordedMinos.recording());
+
+        assertEquals(recorded, digestRecordedOn(arranged));
+        assertNotEquals(recorded, digestRecordedOn(versioned));
+    }
+
+    private String digestRecordedOn(Path project) throws IOException {
+        PeerResponseRecorder.record(request(Optional.of(dedicated), served(), project));
+        return digest(PeerRecording.read(output));
+    }
+
+    private static String digest(PeerRecording recording) throws IOException {
+        return PeerRecording.properties(recording.files().get(PeerRecording.SHEET))
+                .getProperty(PeerRecording.NEUTRAL_PROJECT_SHA256);
     }
 
     @Test
@@ -183,7 +214,12 @@ class PeerResponseRecorderTest {
     }
 
     private PeerResponseRecorder.Request request(Optional<Path> dataDirectory, Function<Path, McpPeerLaunch> launch) {
-        return new PeerResponseRecorder.Request(dataDirectory, List.of(usual), launch, RecordedMinos.neutralProject(),
+        return request(dataDirectory, launch, RecordedMinos.neutralProject());
+    }
+
+    private PeerResponseRecorder.Request request(
+            Optional<Path> dataDirectory, Function<Path, McpPeerLaunch> launch, Path project) {
+        return new PeerResponseRecorder.Request(dataDirectory, List.of(usual), launch, project,
                 "9.9.9", "a".repeat(40), "deduced", "b".repeat(64), "recording-account", output);
     }
 

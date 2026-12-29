@@ -1,5 +1,6 @@
 package com.morpheus.integration.nexus;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.transport.mcp.McpPeerLaunch;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -96,6 +97,20 @@ class PeerResponseRecorderTest {
     }
 
     @Test
+    void theDigestIsTheOneOfThePathsOfTheProjectRecordedAndTranslatesNone() throws IOException {
+        serve(RecordedNexus.recording());
+        Path project = work.resolve("misplaced");
+        Files.createDirectories(project.resolve("main"));
+        Files.writeString(project.resolve("main/Greeter.java.txt"), "class Greeter {}");
+
+        PeerResponseRecorder.record(request(Optional.of(dedicated), served(), project));
+
+        assertEquals(TextDigest.sha256("main/Greeter.java.txt\0class Greeter {}\0"),
+                PeerRecording.properties(PeerRecording.read(output).files().get(PeerRecording.SHEET))
+                        .getProperty(PeerRecording.NEUTRAL_PROJECT_SHA256));
+    }
+
+    @Test
     void anotherLocationIsRefusedByItsToolWithoutBeingCopied() throws IOException {
         serve(RecordedNexus.recording().with(CONTEXT, noted(CONTEXT, "/home/someone/elsewhere")));
 
@@ -180,7 +195,12 @@ class PeerResponseRecorderTest {
     }
 
     private PeerResponseRecorder.Request request(Optional<Path> dataDirectory, Function<Path, McpPeerLaunch> launch) {
-        return new PeerResponseRecorder.Request(dataDirectory, List.of(usual), launch, neutral,
+        return request(dataDirectory, launch, neutral);
+    }
+
+    private PeerResponseRecorder.Request request(
+            Optional<Path> dataDirectory, Function<Path, McpPeerLaunch> launch, Path project) {
+        return new PeerResponseRecorder.Request(dataDirectory, List.of(usual), launch, project,
                 "9.9.9", "a".repeat(40), "deduced", "b".repeat(64), "recording-account", output);
     }
 
