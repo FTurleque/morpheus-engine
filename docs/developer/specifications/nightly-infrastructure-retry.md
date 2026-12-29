@@ -1,7 +1,7 @@
 # Reprise d'une nocturne tombée sur l'infrastructure (`nightly-infrastructure-retry`)
 
-Spec de référence : `nightly-infrastructure-retry`, créée à l'archivage de `retry-a-nightly-lane-that-failed-on-infrastructure`.
-· Relevé du 2026-12-28 sur `1ec85cced`, changement `retry-a-nightly-lane-that-failed-on-infrastructure`.
+Spec de référence : [`openspec/specs/nightly-infrastructure-retry/spec.md`](../../../openspec/specs/nightly-infrastructure-retry/spec.md)
+· Relevé du 2026-12-28 sur `1ec85cced`, changement `2026-12-29-retry-a-nightly-lane-that-failed-on-infrastructure`.
 
 ## Objet et périmètre
 
@@ -142,7 +142,7 @@ Le doute ne devient jamais une panne : tout ce que la liste ne reconnaît pas la
 
 ## Traçabilité
 
-Changement : `retry-a-nightly-lane-that-failed-on-infrastructure`. CNF : `scripts/tests/test_classify_nightly_failure.py`. NRW :
+Changement : `2026-12-29-retry-a-nightly-lane-that-failed-on-infrastructure`. CNF : `scripts/tests/test_classify_nightly_failure.py`. NRW :
 [`NightlyRetryWorkflowContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/d2/NightlyRetryWorkflowContractTest.java).
 
 | Exigence | Scénario | Conception ou diagramme | Preuve |

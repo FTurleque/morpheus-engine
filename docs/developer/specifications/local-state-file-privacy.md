@@ -1,7 +1,7 @@
 # Fichiers d'état privés (`local-state-file-privacy`)
 
-Spec de référence : `openspec/specs/local-state-file-privacy/spec.md`, créée à l'archivage du changement
-`create-every-state-and-journal-file-private` · Relevé du 2026-12-28 sur `a9cb06553`, changement compris.
+Spec de référence : [`openspec/specs/local-state-file-privacy/spec.md`](../../../openspec/specs/local-state-file-privacy/spec.md) · Changement
+`2026-12-29-create-every-state-and-journal-file-private` · Relevé du 2026-12-28 sur `a9cb06553`, changement compris.
 
 ## Objet et périmètre
 
@@ -177,7 +177,7 @@ L'autre compte n'a aucun instant où ouvrir la copie : elle est privée avant de
 
 ## Traçabilité
 
-Changement de chaque ligne : `create-every-state-and-journal-file-private`. Les cas POSIX s'exécutent sous Linux, les cas à ACL
+Changement de chaque ligne : `2026-12-29-create-every-state-and-journal-file-private`. Les cas POSIX s'exécutent sous Linux, les cas à ACL
 sous Windows.
 
 | Exigence | Scénario | Conception ou diagramme | Preuve |

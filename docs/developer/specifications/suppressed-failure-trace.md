@@ -247,7 +247,7 @@ rien ne prouve que l'appel est atteint à l'exécution. La revue les lit.
 | R5 | Un défaut interne avec le journal JSON sur la sortie d'erreur | séquence ; `CliCommandRun.refuse` compte avant d'écrire la ligne `10` | archive `2026-12-15-answer-an-unforeseen-cli-failure-as-an-internal-error` | `CliInternalErrorCountTest` (`morpheus-cli`) |
 | R5 | Le compteur bouge journal éteint | idem | idem | `CliInternalErrorCountTest` |
 | R5 | Un refus d'état n'est pas compté | idem | idem | `CliInternalErrorCountTest` |
-| R6 | Une famille sans émetteur | activité (familles) | changement `remove-the-source-watch-failure-family` | [`SuppressedFailureFamilyEmitterArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SuppressedFailureFamilyEmitterArchitectureTest.java)`#everyDeclaredFamilyIsRecordedByAProductionClassOtherThanItsDeclaration` |
+| R6 | Une famille sans émetteur | activité (familles) | changement `2026-12-28-remove-the-source-watch-failure-family` | [`SuppressedFailureFamilyEmitterArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SuppressedFailureFamilyEmitterArchitectureTest.java)`#everyDeclaredFamilyIsRecordedByAProductionClassOtherThanItsDeclaration` |
 | R6 | Une famille seulement citée | idem | idem | `SuppressedFailureFamilyEmitterArchitectureTest#everyDeclaredFamilyIsRecordedByAProductionClassOtherThanItsDeclaration` |
 | R6 | Une ligne de la page sans famille | idem | idem | `SuppressedFailureFamilyEmitterArchitectureTest#everyRowOfTheOperabilityPageNamesADeclaredFamily` |
 | R6 | Une famille absente de la page | idem | idem | `SuppressedFailureFamilyEmitterArchitectureTest#everyDeclaredFamilyHasExactlyOneRowInTheOperabilityPage` |

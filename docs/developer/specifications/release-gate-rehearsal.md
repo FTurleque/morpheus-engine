@@ -3,7 +3,7 @@
 Spec de référence : [`openspec/specs/release-gate-rehearsal/spec.md`](../../../openspec/specs/release-gate-rehearsal/spec.md)
 · Changement archivé `2026-12-26-rehearse-the-tag-time-installer-gate-before-tagging`
 · Relevé du 2026-12-25 sur `c9fbca773`.
-· Relevé de R4 et de ses deux vues : 2026-12-28, changement `keep-a-waiting-release-rehearsal-in-the-queue`.
+· Relevé de R4 et de ses deux vues : 2026-12-28, changement `2026-12-28-keep-a-waiting-release-rehearsal-in-the-queue`.
 
 ## Objet et périmètre
 
@@ -189,7 +189,7 @@ Le remplacement ne subsiste qu'entre exécutions planifiées, où la plus récen
 | R2 | Invocations alignées | idem | idem | `#theRehearsalRunsTheInstallerGateExactlyAsTheReleaseDoes` |
 | R3 | Relevé de qualification | activité ; D3 | idem | `#aQualificationRecordNamesTheRehearsalOfTheTaggedCommit`, `#aRecordThatDoesNotNameItsRehearsalIsRefused` ; le prochain relevé est **manuel** |
 | R3 | Commit différent | idem | idem | les deux lignes de commit sont exigées par les mêmes méthodes ; leur comparaison est **manuelle** |
-| R4 | Le cron arrive pendant une répétition | composants, activité ; D1 | `keep-a-waiting-release-rehearsal-in-the-queue` | clé tenue par `#aRequestedRehearsalOwnsItsConcurrencyGroupAndScheduledRunsShareOne` ; exécution réelle **manuelle**, après la fusion |
+| R4 | Le cron arrive pendant une répétition | composants, activité ; D1 | `2026-12-28-keep-a-waiting-release-rehearsal-in-the-queue` | clé tenue par `#aRequestedRehearsalOwnsItsConcurrencyGroupAndScheduledRunsShareOne` ; exécution réelle **manuelle**, après la fusion |
 | R4 | Deux répétitions demandées | idem | idem | même méthode ; deux lancements rapprochés, **manuels**, après la fusion |
 | R4 | Deux exécutions planifiées | activité ; D1 | idem | même méthode pour le groupe commun et `cancel-in-progress: false` ; l'attente relève de la règle de GitHub, aucun test ne l'exécute |
 | R4 | Groupe commun réintroduit | composants ; D1 | idem | `#aConcurrencyThatCanCancelARequestedRehearsalIsRefused` |

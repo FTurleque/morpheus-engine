@@ -3,7 +3,7 @@
 Spec de référence : [`openspec/specs/maven-artifact-integrity/spec.md`](../../../openspec/specs/maven-artifact-integrity/spec.md)
 · Relevé du 2026-12-15 sur `6d062450`.
 · Vues relevées le 2026-12-24 sur `9edf499a`.
-· Relevé de R3 et de sa vue : 2026-12-28, changement `retry-a-nightly-lane-that-failed-on-infrastructure`.
+· Relevé de R3 et de sa vue : 2026-12-28, changement `2026-12-29-retry-a-nightly-lane-that-failed-on-infrastructure`.
 
 ## Objet et périmètre
 
@@ -157,7 +157,7 @@ enregistrées avant ce contrat se restaurent encore, jusqu'à leur expiration ou
 | R1 | Le reactor se construit à cache vide sous le réglage | idem | idem | **Preuve partielle** : `./mvnw -DskipTests verify` à dépôt local vide, Windows |
 | R2 | Les jobs de release résolvent depuis le dépôt distant | les deux organigrammes | idem | `MavenArtifactIntegrityContractTest#noJobOfTheReleaseWorkflowThatRunsMavenRestoresARepositoryAnotherRunFilled` |
 | R2 | Un cache réintroduit fait échouer le build | organigramme du contrat | idem | idem (violation plantée : `cache: maven` sur `windows-release`) |
-| R3 | Le scan de sécurité finit le premier | vue « Composants » ; D1 | `retry-a-nightly-lane-that-failed-on-infrastructure` | `MavenArtifactIntegrityContractTest#onlyTheNamedJobOfASystemSavesTheSharedMavenArchive` ; journaux d'une fusion : **manuel**, après la fusion |
+| R3 | Le scan de sécurité finit le premier | vue « Composants » ; D1 | `2026-12-29-retry-a-nightly-lane-that-failed-on-infrastructure` | `MavenArtifactIntegrityContractTest#onlyTheNamedJobOfASystemSavesTheSharedMavenArchive` ; journaux d'une fusion : **manuel**, après la fusion |
 | R3 | Un job partiel devient écrivain | idem | idem | `MavenArtifactIntegrityContractTest#aJobThatBecomesAWriterOrASecondWriterOfASystemIsRefusedByName` |
 | R3 | Deux écrivains pour un système | idem | idem | même méthode |
 | R3 | Aucune archive disponible | idem | idem | `cache-read-only` tenu par `#onlyTheNamedJobOfASystemSavesTheSharedMavenArchive` ; téléchargement réel : **manuel**, après la fusion |

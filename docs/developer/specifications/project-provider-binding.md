@@ -406,6 +406,6 @@ erDiagram
 ## Sources
 
 - Changement : `openspec/changes/archive/2026-12-24-publish-a-project-through-the-provider-it-was-registered-with/` (conception D1 à D8).
-- Changement de R6 : `name-the-embedded-providers-in-a-refusal` (conception D1).
+- Changement de R6 : `2026-12-28-name-the-embedded-providers-in-a-refusal` (conception D1).
 - Décision : ADR-0178 ; ADR-0169 reste le choix du provider de référence.
 - Pages liées : [`project-ingestion-port.md`](project-ingestion-port.md), [`../OPENSPEC_PROVIDER.md`](../OPENSPEC_PROVIDER.md).

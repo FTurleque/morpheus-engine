@@ -1,7 +1,7 @@
 # Données persistantes et répertoire du programme (`installer-program-data-separation`)
 
-Spec de référence : `openspec/specs/installer-program-data-separation/spec.md`, écrite à l'archivage du changement
-`keep-persistent-data-out-of-the-program-directory` · Relevé du 2026-12-28 sur `a08fb9b93` et ce changement.
+Spec de référence : [`openspec/specs/installer-program-data-separation/spec.md`](../../../openspec/specs/installer-program-data-separation/spec.md) · Changement
+`2026-12-29-keep-persistent-data-out-of-the-program-directory` · Relevé du 2026-12-28 sur `a08fb9b93` et ce changement.
 
 ## Objet et périmètre
 
@@ -226,7 +226,7 @@ Les deux ensembles sont disjoints : c'est l'invariant que l'installeur vérifie 
 ## Traçabilité
 
 Scénarios du moteur : `scripts/verify-windows-transactional-upgrade.ps1`, par numéro. Fumée :
-`scripts/verify-windows-setup-mcp-smoke.ps1`. Changement : `keep-persistent-data-out-of-the-program-directory`.
+`scripts/verify-windows-setup-mcp-smoke.ps1`. Changement : `2026-12-29-keep-persistent-data-out-of-the-program-directory`.
 
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|

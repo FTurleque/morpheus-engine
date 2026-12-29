@@ -1,7 +1,7 @@
 # Réponses réelles des pairs MCP rejouées (`mcp-peer-response-contract`)
 
-Spec de référence : `mcp-peer-response-contract`, créée à l'archivage de `replay-recorded-minos-and-nexus-responses`.
-· Relevé du 2026-12-29 sur `5dd7431a6`, changement `replay-recorded-minos-and-nexus-responses`.
+Spec de référence : [`openspec/specs/mcp-peer-response-contract/spec.md`](../../../openspec/specs/mcp-peer-response-contract/spec.md)
+· Relevé du 2026-12-29 sur `5dd7431a6`, changement `2026-12-29-replay-recorded-minos-and-nexus-responses`.
 
 ## Objet et périmètre
 
@@ -192,7 +192,7 @@ MINOS 1.3.0 garde son stockage dans son répertoire de données : aucune base n'
 
 ## Traçabilité
 
-Changement : `replay-recorded-minos-and-nexus-responses`. Chaque classe existe dans
+Changement : `2026-12-29-replay-recorded-minos-and-nexus-responses`. Chaque classe existe dans
 `morpheus-integration-minos/src/test/java/com/morpheus/integration/minos/` et dans
 `morpheus-integration-nexus/src/test/java/com/morpheus/integration/nexus/`.
 
