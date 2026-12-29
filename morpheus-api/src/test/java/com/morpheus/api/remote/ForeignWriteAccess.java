@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** Lets another account of the host write a file, on a POSIX file system and on an ACL one, and says what it did. */
@@ -40,7 +41,6 @@ final class ForeignWriteAccess {
         AclFileAttributeView view = Files.getFileAttributeView(file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         assumeTrue(view != null, "the file system exposes neither POSIX permissions nor an ACL");
         GroupPrincipal broad = broadGroupPrincipal();
-        assumeTrue(broad != null, "no broad group could be resolved from its well-known SID");
         List<AclEntry> acl = new ArrayList<>(view.getAcl());
         acl.add(0, AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW)
@@ -59,7 +59,6 @@ final class ForeignWriteAccess {
             Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwxr-xr-x"));
         } else {
             GroupPrincipal broad = broadGroupPrincipal();
-            assumeTrue(broad != null, "no broad group could be resolved from its well-known SID");
             List<AclEntry> acl = new ArrayList<>(view.getAcl());
             acl.add(AclEntry.newBuilder()
                     .setType(AclEntryType.ALLOW)
@@ -96,40 +95,61 @@ final class ForeignWriteAccess {
         return Files.getPosixFilePermissions(file, LinkOption.NOFOLLOW_LINKS).stream().sorted().toList().toString();
     }
 
-    private static GroupPrincipal broadGroupPrincipal() throws IOException {
-        for (String sid : List.of("S-1-1-0", "S-1-5-32-545")) {
-            String localName = localNameOfSid(sid);
-            if (localName == null) continue;
-            try {
-                return FileSystems.getDefault().getUserPrincipalLookupService().lookupPrincipalByGroupName(localName);
-            } catch (UserPrincipalNotFoundException ignored) {
-                continue;
-            }
-        }
-        return null;
+    private static GroupPrincipal broadGroupPrincipal() {
+        return Broad.RESOLVED.orFail();
     }
 
-    private static String localNameOfSid(String sid) {
-        String systemRoot = System.getenv("SystemRoot");
-        if (systemRoot == null) return null;
-        Path shipped = Path.of(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-        try {
-            Process process = new ProcessBuilder(shipped.toString(), "-NoProfile", "-NonInteractive", "-Command",
-                    "(New-Object System.Security.Principal.SecurityIdentifier('" + sid + "'))"
-                            + ".Translate([System.Security.Principal.NTAccount]).Value")
-                    .redirectErrorStream(true)
-                    .start();
-            if (!process.waitFor(30, TimeUnit.SECONDS)) {
-                process.destroyForcibly();
-                return null;
+    private static final class Broad {
+        private static final Resolution RESOLVED = Resolution.ofFirst("S-1-1-0", "S-1-5-32-545");
+    }
+
+    /** What one resolution gave, kept for the whole JVM: a PowerShell is started for it, and a failure keeps its cause. */
+    private record Resolution(GroupPrincipal group, String failure) {
+        static Resolution ofFirst(String... sids) {
+            List<String> failures = new ArrayList<>();
+            for (String sid : sids) {
+                try {
+                    return new Resolution(FileSystems.getDefault().getUserPrincipalLookupService()
+                            .lookupPrincipalByGroupName(localNameOfSid(sid)), null);
+                } catch (UserPrincipalNotFoundException unknown) {
+                    failures.add(sid + ": no group is named " + unknown.getName());
+                } catch (IOException unresolved) {
+                    failures.add(sid + ": " + unresolved);
+                }
             }
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
-            return process.exitValue() != 0 || output.isEmpty() ? null : output;
-        } catch (IOException missing) {
-            return null;
+            return new Resolution(null, String.join("; ", failures));
+        }
+
+        GroupPrincipal orFail() {
+            assertNotNull(group, () -> "no group could be resolved from its well-known SID: " + failure);
+            return group;
+        }
+    }
+
+    private static String localNameOfSid(String sid) throws IOException {
+        String systemRoot = System.getenv("SystemRoot");
+        if (systemRoot == null) throw new IOException("the SystemRoot variable is missing");
+        Path shipped = Path.of(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+        Process process = new ProcessBuilder(shipped.toString(), "-NoProfile", "-NonInteractive", "-Command",
+                "(New-Object System.Security.Principal.SecurityIdentifier('" + sid + "'))"
+                        + ".Translate([System.Security.Principal.NTAccount]).Value")
+                .redirectErrorStream(true)
+                .start();
+        try {
+            // Bounded before reading: reading first would wait on the stream of a hung PowerShell without limit.
+            if (!process.waitFor(30, TimeUnit.SECONDS)) {
+                throw new IOException("PowerShell gave no answer within 30 seconds");
+            }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            return null;
+            throw new IOException("interrupted while PowerShell was running", interrupted);
+        } finally {
+            process.destroyForcibly();
         }
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        if (process.exitValue() != 0 || output.isEmpty()) {
+            throw new IOException("PowerShell exited with code " + process.exitValue() + " and wrote: " + output);
+        }
+        return output;
     }
 }

@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
@@ -105,48 +106,61 @@ final class OtherAccounts {
         return view;
     }
 
-    private static GroupPrincipal group() throws IOException {
-        GroupPrincipal group = null;
-        for (String sid : List.of("S-1-1-0", "S-1-5-32-545")) {
-            if (group == null) {
-                group = groupOfSid(sid);
+    private static GroupPrincipal group() {
+        return Broad.RESOLVED.orFail();
+    }
+
+    private static final class Broad {
+        private static final Resolution RESOLVED = Resolution.ofFirst("S-1-1-0", "S-1-5-32-545");
+    }
+
+    /** What one resolution gave, kept for the whole JVM: a PowerShell is started for it, and a failure keeps its cause. */
+    private record Resolution(GroupPrincipal group, String failure) {
+        static Resolution ofFirst(String... sids) {
+            List<String> failures = new ArrayList<>();
+            for (String sid : sids) {
+                try {
+                    return new Resolution(FileSystems.getDefault().getUserPrincipalLookupService()
+                            .lookupPrincipalByGroupName(localNameOfSid(sid)), null);
+                } catch (UserPrincipalNotFoundException unknown) {
+                    failures.add(sid + ": no group is named " + unknown.getName());
+                } catch (IOException unresolved) {
+                    failures.add(sid + ": " + unresolved);
+                }
             }
+            return new Resolution(null, String.join("; ", failures));
         }
-        assumeTrue(group != null, "no broad group could be resolved from its well-known SID");
-        return group;
-    }
 
-    private static GroupPrincipal groupOfSid(String sid) throws IOException {
-        String name = localNameOfSid(sid);
-        try {
-            return name == null ? null
-                    : FileSystems.getDefault().getUserPrincipalLookupService().lookupPrincipalByGroupName(name);
-        } catch (UserPrincipalNotFoundException unresolved) {
-            return null;
+        GroupPrincipal orFail() {
+            assertNotNull(group, () -> "no group could be resolved from its well-known SID: " + failure);
+            return group;
         }
     }
 
-    private static String localNameOfSid(String sid) {
+    private static String localNameOfSid(String sid) throws IOException {
         String systemRoot = System.getenv("SystemRoot");
-        if (systemRoot == null) return null;
+        if (systemRoot == null) throw new IOException("the SystemRoot variable is missing");
         Path shipped = Path.of(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+        Process process = new ProcessBuilder(shipped.toString(), "-NoProfile", "-NonInteractive", "-Command",
+                "(New-Object System.Security.Principal.SecurityIdentifier('" + sid + "'))"
+                        + ".Translate([System.Security.Principal.NTAccount]).Value")
+                .redirectErrorStream(true)
+                .start();
         try {
-            Process process = new ProcessBuilder(shipped.toString(), "-NoProfile", "-NonInteractive", "-Command",
-                    "(New-Object System.Security.Principal.SecurityIdentifier('" + sid + "'))"
-                            + ".Translate([System.Security.Principal.NTAccount]).Value")
-                    .redirectErrorStream(true)
-                    .start();
+            // Bounded before reading: reading first would wait on the stream of a hung PowerShell without limit.
             if (!process.waitFor(30, TimeUnit.SECONDS)) {
-                process.destroyForcibly();
-                return null;
+                throw new IOException("PowerShell gave no answer within 30 seconds");
             }
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
-            return process.exitValue() != 0 || output.isEmpty() ? null : output;
-        } catch (IOException missing) {
-            return null;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            return null;
+            throw new IOException("interrupted while PowerShell was running", interrupted);
+        } finally {
+            process.destroyForcibly();
         }
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        if (process.exitValue() != 0 || output.isEmpty()) {
+            throw new IOException("PowerShell exited with code " + process.exitValue() + " and wrote: " + output);
+        }
+        return output;
     }
 }

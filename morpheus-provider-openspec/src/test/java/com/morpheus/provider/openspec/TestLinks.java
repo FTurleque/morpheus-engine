@@ -23,6 +23,7 @@ final class TestLinks implements AutoCloseable {
         try {
             symbolicLink(link, target);
         } catch (UnsupportedOperationException | IOException | SecurityException unavailable) {
+            if (!OS.WINDOWS.isCurrentOs()) throw unavailable;
             junction(link, target);
         }
     }

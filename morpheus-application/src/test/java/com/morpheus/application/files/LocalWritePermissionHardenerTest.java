@@ -185,7 +185,6 @@ class LocalWritePermissionHardenerTest {
         AclFileAttributeView view = Files.getFileAttributeView(existing, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         assertTrue(view != null, "an NTFS directory exposes an ACL view");
         GroupPrincipal broad = BroadGroup.principal();
-        assumeTrue(broad != null, "no broad group could be resolved from its well-known SID");
 
         List<AclEntry> acl = new ArrayList<>(view.getAcl());
         acl.add(0, AclEntry.newBuilder()
@@ -265,7 +264,6 @@ class LocalWritePermissionHardenerTest {
     void aPrivateFileStaysOpenToTheRuntimeAccountWhenAnotherTrustedPrincipalOwnsIt() throws Exception {
         UserPrincipal owner = Files.getOwner(Files.createFile(tempDir.resolve("control")));
         GroupPrincipal runtime = BroadGroup.principal();
-        assumeTrue(runtime != null, "no broad group could be resolved from its well-known SID");
         LocalWritePermissionHardener hardener = new LocalWritePermissionHardener(
                 LocalWritePermissionHardener.DirectoryCreationObserver.NONE,
                 LocalWritePermissionHardener.FileCreationObserver.NONE,
@@ -414,7 +412,6 @@ class LocalWritePermissionHardenerTest {
         AclFileAttributeView view = Files.getFileAttributeView(file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         assertTrue(view != null, "an NTFS file exposes an ACL view");
         GroupPrincipal broad = BroadGroup.principal();
-        assumeTrue(broad != null, "no broad group could be resolved from its well-known SID");
         List<AclEntry> acl = new ArrayList<>(view.getAcl());
         acl.add(0, AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW)
@@ -568,7 +565,6 @@ class LocalWritePermissionHardenerTest {
     void aFileAlreadyPrivateToTheRuntimeAccountIsNotGivenToItsOwner() throws Exception {
         UserPrincipal owner = Files.getOwner(Files.createFile(tempDir.resolve("control")));
         GroupPrincipal runtime = BroadGroup.principal();
-        assumeTrue(runtime != null, "no broad group could be resolved from its well-known SID");
         LocalWritePermissionHardener hardener = runningAs(runtime, owner, LocalWritePermissionHardener.FileCreationObserver.NONE);
         Path file = tempDir.resolve("journal");
         hardener.createPrivateFile(file);
@@ -589,7 +585,6 @@ class LocalWritePermissionHardenerTest {
     void theDirectoriesCreatedAreOpenToTheRuntimeAccountWhoeverOwnsThem() throws Exception {
         UserPrincipal owner = Files.getOwner(Files.createFile(tempDir.resolve("control")));
         GroupPrincipal runtime = BroadGroup.principal();
-        assumeTrue(runtime != null, "no broad group could be resolved from its well-known SID");
         LocalWritePermissionHardener hardener = runningAs(runtime, owner, LocalWritePermissionHardener.FileCreationObserver.NONE);
         Path state = tempDir.resolve("owned-state");
         Path backups = state.resolve("backups");
@@ -606,7 +601,6 @@ class LocalWritePermissionHardenerTest {
     void aSecondOpenerThatRestrictsTheFileMeanwhileDoesNotMakeTheCreationFail() throws Exception {
         UserPrincipal owner = Files.getOwner(Files.createFile(tempDir.resolve("control")));
         GroupPrincipal runtime = BroadGroup.principal();
-        assumeTrue(runtime != null, "no broad group could be resolved from its well-known SID");
         LocalWritePermissionHardener second = runningAs(runtime, owner, LocalWritePermissionHardener.FileCreationObserver.NONE);
         LocalWritePermissionHardener first = runningAs(runtime, owner, second::hardenFile);
         Path file = tempDir.resolve("shared.db");
@@ -624,7 +618,6 @@ class LocalWritePermissionHardenerTest {
         Path file = Files.writeString(tempDir.resolve("existing.db"), "content");
         UserPrincipal owner = Files.getOwner(file);
         GroupPrincipal mistaken = BroadGroup.localService();
-        assumeTrue(mistaken != null, "no broad group could be resolved from its well-known SID");
         AclFileAttributeView view = Files.getFileAttributeView(
                 file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         List<AclEntry> before = view.getAcl();
@@ -645,7 +638,6 @@ class LocalWritePermissionHardenerTest {
     void whatIsCreatedClosedToThisProcessIsRefusedAndNotLeftBehind() throws Exception {
         UserPrincipal owner = Files.getOwner(Files.createFile(tempDir.resolve("control")));
         GroupPrincipal mistaken = BroadGroup.localService();
-        assumeTrue(mistaken != null, "no broad group could be resolved from its well-known SID");
         String closed = "Local storage restricted to the account running MORPHEUS is closed to this process";
         Path absent = tempDir.resolve("absent");
 

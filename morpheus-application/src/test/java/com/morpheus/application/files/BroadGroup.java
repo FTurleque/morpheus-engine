@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /** A group that holds the other accounts of a Windows host, and the read right a directory hands down to it. */
 public final class BroadGroup {
@@ -40,7 +40,6 @@ public final class BroadGroup {
     private static GroupPrincipal grant(
             Path directory, Set<AclEntryPermission> permissions, Set<AclEntryFlag> flags) throws IOException {
         GroupPrincipal broad = principal();
-        assumeTrue(broad != null, "no broad group could be resolved from its well-known SID");
         AclFileAttributeView view = Files.getFileAttributeView(
                 directory, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         List<AclEntry> acl = new ArrayList<>(view.getAcl());
@@ -65,29 +64,24 @@ public final class BroadGroup {
      * looking it up by its English name resolves nothing and lets a test pass having verified nothing. The JDK looks
      * principals up by name only, so the SID is translated to the local name by the platform.
      */
-    public static GroupPrincipal principal() throws IOException {
-        return firstResolved(List.of("S-1-1-0", "S-1-5-32-545"));
+    public static GroupPrincipal principal() {
+        return Broad.RESOLVED.orFail();
     }
 
     /**
      * The account of the local services, which no test process runs as: what is granted to it alone is closed to the
      * test. Its name has no accent in the languages where the one of the system does, which the translation garbles.
      */
-    static GroupPrincipal localService() throws IOException {
-        return firstResolved(List.of("S-1-5-19"));
+    static GroupPrincipal localService() {
+        return LocalService.RESOLVED.orFail();
     }
 
-    private static GroupPrincipal firstResolved(List<String> sids) throws IOException {
-        for (String sid : sids) {
-            String localName = localNameOfSid(sid);
-            if (localName == null) continue;
-            try {
-                return FileSystems.getDefault().getUserPrincipalLookupService().lookupPrincipalByGroupName(localName);
-            } catch (UserPrincipalNotFoundException ignored) {
-                // Try the next well-known SID.
-            }
-        }
-        return null;
+    private static final class Broad {
+        private static final Resolution RESOLVED = Resolution.ofFirst("S-1-1-0", "S-1-5-32-545");
+    }
+
+    private static final class LocalService {
+        private static final Resolution RESOLVED = Resolution.ofFirst("S-1-5-19");
     }
 
     /** Windows PowerShell ships with Windows, at a fixed place under the system root; the PATH is not relied on. */
@@ -98,25 +92,50 @@ public final class BroadGroup {
         return Files.isRegularFile(shipped) ? shipped.toString() : "powershell";
     }
 
-    private static String localNameOfSid(String sid) {
+    /** What one resolution gave, kept for the whole JVM: a PowerShell is started for it, and a failure keeps its cause. */
+    private record Resolution(GroupPrincipal group, String failure) {
+        static Resolution ofFirst(String... sids) {
+            List<String> failures = new ArrayList<>();
+            for (String sid : sids) {
+                try {
+                    return new Resolution(FileSystems.getDefault().getUserPrincipalLookupService()
+                            .lookupPrincipalByGroupName(localNameOfSid(sid)), null);
+                } catch (UserPrincipalNotFoundException unknown) {
+                    failures.add(sid + ": no group is named " + unknown.getName());
+                } catch (IOException unresolved) {
+                    failures.add(sid + ": " + unresolved);
+                }
+            }
+            return new Resolution(null, String.join("; ", failures));
+        }
+
+        GroupPrincipal orFail() {
+            assertNotNull(group, () -> "no group could be resolved from its well-known SID: " + failure);
+            return group;
+        }
+    }
+
+    private static String localNameOfSid(String sid) throws IOException {
+        Process process = new ProcessBuilder(windowsPowerShell(), "-NoProfile", "-NonInteractive", "-Command",
+                "(New-Object System.Security.Principal.SecurityIdentifier('" + sid + "'))"
+                        + ".Translate([System.Security.Principal.NTAccount]).Value")
+                .redirectErrorStream(true)
+                .start();
         try {
-            Process process = new ProcessBuilder(windowsPowerShell(), "-NoProfile", "-NonInteractive", "-Command",
-                    "(New-Object System.Security.Principal.SecurityIdentifier('" + sid + "'))"
-                            + ".Translate([System.Security.Principal.NTAccount]).Value")
-                    .redirectErrorStream(true)
-                    .start();
             // Bounded before reading: reading first would wait on the stream of a hung PowerShell without limit.
             if (!process.waitFor(30, TimeUnit.SECONDS)) {
-                process.destroyForcibly();
-                return null;
+                throw new IOException("PowerShell gave no answer within 30 seconds");
             }
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
-            return process.exitValue() != 0 || output.isEmpty() ? null : output;
-        } catch (IOException interruptedOrMissing) {
-            return null;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            return null;
+            throw new IOException("interrupted while PowerShell was running", interrupted);
+        } finally {
+            process.destroyForcibly();
         }
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        if (process.exitValue() != 0 || output.isEmpty()) {
+            throw new IOException("PowerShell exited with code " + process.exitValue() + " and wrote: " + output);
+        }
+        return output;
     }
 }

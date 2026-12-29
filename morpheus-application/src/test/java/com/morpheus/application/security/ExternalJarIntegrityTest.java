@@ -87,14 +87,16 @@ class ExternalJarIntegrityTest {
         Path jar = temp.resolve("plugin.jar");
         Files.writeString(jar, "trusted-content");
         Path shared = temp.resolve("shared");
+        List<String> arguments = new ArrayList<>(List.of(jar.toString()));
         if (Files.getFileAttributeView(temp, PosixFileAttributeView.class) != null) {
             Files.createDirectory(shared);
             Files.setPosixFilePermissions(shared, PosixFilePermissions.fromString("rwxr-xr-x"));
         } else {
-            BroadGroup.readsWhatIsCreatedIn(shared);
+            arguments.add(BroadGroup.readsWhatIsCreatedIn(shared).getName());
         }
 
-        assertEquals("false 0 false trusted-content", inAnotherJvm(shared, StagedCopyPermissions.class, jar.toString()));
+        assertEquals("false 0 false trusted-content",
+                inAnotherJvm(shared, StagedCopyPermissions.class, arguments.toArray(String[]::new)));
         assertNoCopyIn(shared);
     }
 

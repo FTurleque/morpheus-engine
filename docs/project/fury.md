@@ -63,6 +63,7 @@ surface publique, `coverage-ratchet` pour un ratchet.
   chercher une régression, et le dire.
 - Un test propre à un système le déclare par `@EnabledOnOs` : un saut par `assumeTrue` fait échouer
   `SkippedTestReasonGateTest`, que seul `clean verify` lance.
+- Les tests Linux se lancent sous un compte ordinaire : sous `root`, `ExternalJarIntegrityTest` saute un cas.
 - `sed -i` de Git Bash réécrit un fichier en LF : employer `sed -b -i`.
 - Un worktree porte un nom court : les chemins Windows sont limités.
 - `SUIVI.md` est écrit par le moteur de FURY ; ne pas l'éditer.
