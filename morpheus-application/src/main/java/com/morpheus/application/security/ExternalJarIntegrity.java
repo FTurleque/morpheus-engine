@@ -7,10 +7,11 @@ import com.morpheus.application.operability.SuppressedFailureFamily;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -40,7 +41,7 @@ public final class ExternalJarIntegrity {
     }
 
     /**
-     * Copies a trusted JAR to an owner-hardened private staging file and verifies that immutable copy.
+     * Copies a trusted JAR to a staging file no other account can open, then verifies that copy, the one that runs.
      * The caller must delete the returned path after its classloader has been closed.
      *
      * <p>That explicit deletion is the normal path. The copy is also marked for deletion when the JVM exits, so a
@@ -54,12 +55,8 @@ public final class ExternalJarIntegrity {
         Path staged = null;
         boolean success = false;
         try {
-            staged = Files.createTempFile("morpheus-trusted-plugin-", ".jar");
-            staged.toFile().deleteOnExit();
-            try (InputStream input = Files.newInputStream(candidate, LinkOption.NOFOLLOW_LINKS)) {
-                Files.copy(input, staged, StandardCopyOption.REPLACE_EXISTING);
-            }
-            new LocalWritePermissionHardener().hardenFile(staged);
+            staged = createPrivateCopy();
+            fill(candidate, staged);
             verifySha256(staged, expected);
             success = true;
             return staged;
@@ -69,6 +66,28 @@ public final class ExternalJarIntegrity {
             if (!success && staged != null) {
                 deleteRejectedCopy(staged, LocalOperationalRuntime.recorder());
             }
+        }
+    }
+
+    /**
+     * Creates the empty copy with its final permissions. The temporary-file factory only chooses the name: on Windows
+     * the file it creates has the permissions of its directory, and an account that opened it would still hold it when
+     * the copy is verified. A file another account puts under that name meanwhile is refused and left as it is.
+     */
+    static Path createPrivateCopy() throws IOException {
+        Path staged = Files.createTempFile("morpheus-trusted-plugin-", ".jar");
+        Files.delete(staged);
+        new LocalWritePermissionHardener().createPrivateFile(staged);
+        staged.toFile().deleteOnExit();
+        return staged;
+    }
+
+    /** Writes into the file that exists: a copy that replaces it would create it again with ordinary permissions. */
+    static void fill(Path candidate, Path staged) throws IOException {
+        try (InputStream input = Files.newInputStream(candidate, LinkOption.NOFOLLOW_LINKS);
+             OutputStream output = Files.newOutputStream(
+                     staged, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
+            input.transferTo(output);
         }
     }
 

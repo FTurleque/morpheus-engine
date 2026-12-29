@@ -1,11 +1,15 @@
 package com.morpheus.application.security;
 
+import com.morpheus.application.files.BroadGroup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -69,6 +73,52 @@ class ExternalJarIntegrityTest {
         } finally {
             Files.deleteIfExists(staged);
         }
+    }
+
+    @Test
+    void noOtherAccountCanOpenTheStagedCopyWhileItIsCreatedAndFilled() throws Exception {
+        Path jar = temp.resolve("plugin.jar");
+        Files.writeString(jar, "trusted-content");
+        Path shared = temp.resolve("shared");
+        if (Files.getFileAttributeView(temp, PosixFileAttributeView.class) != null) {
+            Files.createDirectory(shared);
+            Files.setPosixFilePermissions(shared, PosixFilePermissions.fromString("rwxr-xr-x"));
+        } else {
+            BroadGroup.readsWhatIsCreatedIn(shared);
+        }
+
+        assertEquals("false 0 false trusted-content", inAnotherJvm(shared, StagedCopyPermissions.class, jar.toString()));
+        try (var left = Files.list(shared)) {
+            assertEquals(List.of(), left.filter(file -> file.toString().endsWith(".jar")).toList());
+        }
+    }
+
+
+    @Test
+    void aRefusedCopyLeavesNothingInTheTemporaryDirectory() throws Exception {
+        Path jar = temp.resolve("plugin.jar");
+        Files.writeString(jar, "substituted-content");
+        Path tmp = Files.createDirectory(temp.resolve("tmp"));
+
+        String output = inAnotherJvm(tmp, RefusedStagedCopy.class, jar.toString());
+
+        assertTrue(output.startsWith("external JAR integrity mismatch for morpheus-trusted-plugin-"), output);
+        try (var left = Files.list(tmp)) {
+            assertEquals(List.of(), left.filter(file -> file.toString().endsWith(".jar")).toList());
+        }
+    }
+
+    private static String inAnotherJvm(Path temporaryDirectory, Class<?> main, String argument) throws Exception {
+        String classPath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        Process child = new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Djava.io.tmpdir=" + temporaryDirectory, "-cp", classPath, main.getName(), argument)
+                .redirectErrorStream(true)
+                .start();
+        String output = new String(child.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        assertTrue(child.waitFor(30, TimeUnit.SECONDS), "the child JVM must exit");
+        assertEquals(0, child.exitValue(), output);
+        return output;
     }
 
     /**

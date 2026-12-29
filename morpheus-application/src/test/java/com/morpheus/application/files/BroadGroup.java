@@ -53,7 +53,7 @@ public final class BroadGroup {
      * looking it up by its English name resolves nothing and lets a test pass having verified nothing. The JDK looks
      * principals up by name only, so the SID is translated to the local name by the platform.
      */
-    static GroupPrincipal principal() throws IOException {
+    public static GroupPrincipal principal() throws IOException {
         return firstResolved(List.of("S-1-1-0", "S-1-5-32-545"));
     }
 
