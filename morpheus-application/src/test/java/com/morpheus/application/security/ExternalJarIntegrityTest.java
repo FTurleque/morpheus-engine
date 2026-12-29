@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -93,30 +94,52 @@ class ExternalJarIntegrityTest {
         }
     }
 
+    @Test
+    void aTemporaryDirectoryAnotherAccountCanWriteInRefusesTheCopyByItsName() throws Exception {
+        Path jar = temp.resolve("plugin.jar");
+        Files.writeString(jar, "trusted-content");
+        Path shared = Files.createDirectory(temp.resolve("writable"));
+        if (Files.getFileAttributeView(temp, PosixFileAttributeView.class) != null) {
+            Files.setPosixFilePermissions(shared, PosixFilePermissions.fromString("rwxrwxrwx"));
+        } else {
+            BroadGroup.canWriteIn(shared);
+        }
+
+        assertEquals("cannot stage trusted external JAR", inAnotherJvm(shared, RefusedStagedCopy.class, jar.toString()));
+    }
 
     @Test
     void aRefusedCopyLeavesNothingInTheTemporaryDirectory() throws Exception {
         Path jar = temp.resolve("plugin.jar");
         Files.writeString(jar, "substituted-content");
-        Path tmp = Files.createDirectory(temp.resolve("tmp"));
+        Path temporaryDirectory = Files.createDirectory(temp.resolve("tmp"));
 
-        String output = inAnotherJvm(tmp, RefusedStagedCopy.class, jar.toString());
+        String output = inAnotherJvm(temporaryDirectory, RefusedStagedCopy.class, jar.toString());
 
         assertTrue(output.startsWith("external JAR integrity mismatch for morpheus-trusted-plugin-"), output);
-        try (var left = Files.list(tmp)) {
+        try (var left = Files.list(temporaryDirectory)) {
             assertEquals(List.of(), left.filter(file -> file.toString().endsWith(".jar")).toList());
         }
     }
 
-    private static String inAnotherJvm(Path temporaryDirectory, Class<?> main, String argument) throws Exception {
+    /** The output goes to a file: reading the stream of a child that hangs would wait without limit. */
+    private String inAnotherJvm(Path temporaryDirectory, Class<?> main, String... arguments) throws Exception {
         String classPath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
-        Process child = new ProcessBuilder(
+        List<String> command = new ArrayList<>(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-Djava.io.tmpdir=" + temporaryDirectory, "-cp", classPath, main.getName(), argument)
+                "-Djava.io.tmpdir=" + temporaryDirectory, "-cp", classPath, main.getName()));
+        command.addAll(List.of(arguments));
+        Path written = temp.resolve("child-output.txt");
+        Process child = new ProcessBuilder(command)
                 .redirectErrorStream(true)
+                .redirectOutput(written.toFile())
                 .start();
-        String output = new String(child.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
-        assertTrue(child.waitFor(30, TimeUnit.SECONDS), "the child JVM must exit");
+        try {
+            assertTrue(child.waitFor(30, TimeUnit.SECONDS), "the child JVM must exit");
+        } finally {
+            child.destroyForcibly();
+        }
+        String output = Files.readString(written, StandardCharsets.UTF_8).trim();
         assertEquals(0, child.exitValue(), output);
         return output;
     }
@@ -131,19 +154,8 @@ class ExternalJarIntegrityTest {
         Files.writeString(jar, "trusted-content");
         String trusted = ExternalJarIntegrity.sha256(jar);
 
-        String classPath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
-        Process child = new ProcessBuilder(
-                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-Djava.io.tmpdir=" + System.getProperty("java.io.tmpdir"),
-                "-cp", classPath,
-                StagedCopyLeftOpen.class.getName(),
-                jar.toString(),
-                trusted)
-                .redirectErrorStream(true)
-                .start();
-        String output = new String(child.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
-        assertTrue(child.waitFor(30, TimeUnit.SECONDS), "the child JVM must exit");
-        assertEquals(0, child.exitValue(), output);
+        String output = inAnotherJvm(
+                Path.of(System.getProperty("java.io.tmpdir")), StagedCopyLeftOpen.class, jar.toString(), trusted);
 
         Path staged = Path.of(output.lines().reduce((first, last) -> last).orElseThrow());
         assertTrue(staged.getFileName().toString().startsWith("morpheus-trusted-plugin-"), output);

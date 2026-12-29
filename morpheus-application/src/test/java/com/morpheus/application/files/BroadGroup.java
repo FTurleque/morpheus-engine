@@ -15,6 +15,7 @@ import java.nio.file.attribute.GroupPrincipal;
 import java.nio.file.attribute.UserPrincipalNotFoundException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -26,17 +27,28 @@ public final class BroadGroup {
 
     /** Creates a directory whose new files the group can read, unless they are created with permissions of their own. */
     public static GroupPrincipal readsWhatIsCreatedIn(Path directory) throws IOException {
+        Files.createDirectory(directory);
+        return grant(directory, Set.of(AclEntryPermission.READ_DATA, AclEntryPermission.READ_ATTRIBUTES),
+                Set.of(AclEntryFlag.FILE_INHERIT));
+    }
+
+    /** Lets the group create files in an existing directory. */
+    public static void canWriteIn(Path directory) throws IOException {
+        grant(directory, Set.of(AclEntryPermission.ADD_FILE, AclEntryPermission.READ_ATTRIBUTES), Set.of());
+    }
+
+    private static GroupPrincipal grant(
+            Path directory, Set<AclEntryPermission> permissions, Set<AclEntryFlag> flags) throws IOException {
         GroupPrincipal broad = principal();
         assumeTrue(broad != null, "no broad group could be resolved from its well-known SID");
-        Files.createDirectory(directory);
         AclFileAttributeView view = Files.getFileAttributeView(
                 directory, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         List<AclEntry> acl = new ArrayList<>(view.getAcl());
         acl.add(AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW)
                 .setPrincipal(broad)
-                .setPermissions(AclEntryPermission.READ_DATA, AclEntryPermission.READ_ATTRIBUTES)
-                .setFlags(AclEntryFlag.FILE_INHERIT)
+                .setPermissions(permissions)
+                .setFlags(flags)
                 .build());
         view.setAcl(acl);
         return broad;

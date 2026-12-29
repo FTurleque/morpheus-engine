@@ -60,7 +60,7 @@ public final class ExternalJarIntegrity {
             verifySha256(staged, expected);
             success = true;
             return staged;
-        } catch (IOException failure) {
+        } catch (IOException | LocalWritePermissionHardener.LocalWritePermissionException failure) {
             throw new IllegalArgumentException("cannot stage trusted external JAR", failure);
         } finally {
             if (!success && staged != null) {
