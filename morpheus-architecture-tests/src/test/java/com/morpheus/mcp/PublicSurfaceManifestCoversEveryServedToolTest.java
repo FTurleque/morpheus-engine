@@ -40,8 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * wired or not.</p>
  *
  * <p><b>Where it lives and why.</b> In this module, next to the manifest guards, because it reads the manifest
- * through {@link PublicSurfaceManifest}, the one reader of the file. A guard inside {@code morpheus-mcp} would
- * need a second manifest reader that nothing could hold equal to the first.</p>
+ * through {@link PublicSurfaceManifest}, the shared parser of its rows. A guard inside {@code morpheus-mcp} would
+ * need a second parser that nothing could hold equal to the first.</p>
  *
  * <p><b>What it does not cover.</b> Only the <em>presence</em> of a row. It does not check that the {@code cli} and
  * {@code http} columns are true, that an intent is right, or that a note says what the code does. It does not tell a

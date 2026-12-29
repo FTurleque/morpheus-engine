@@ -169,8 +169,7 @@ class DependencyCheckWorkflowContractTest {
      * A summary that names where the scanned database came from is the only continuous evidence that
      * {@code NVD_API_KEY} is still being read.
      *
-     * <p>The pull-request summary is the only one anyone opens daily. If it said how the database reached the run and not
-     * how it was produced, a key that disappears would change nothing visible until the freshness budget expires, under
+     * <p>If the pull-request summary said how the database reached the run and not how it was produced, a key that disappears would change nothing visible until the freshness budget expires, under
      * {@code STALE_DATABASE}, the reason a legitimately old cache gives too.</p>
      *
      * <p>The chain is pinned end to end: the writer records the provenance, the reader re-emits it on the only path the
@@ -268,9 +267,9 @@ class DependencyCheckWorkflowContractTest {
      * A refresh that failed is not a refresh -- and it is also not, by itself, a reason to refuse the scan.
      *
      * <p>The budget is the refusal: a database past {@code DEPENDENCY_CHECK_MAX_CACHE_AGE_HOURS} stops every scan, and a
-     * database with no sentinel at all stops it too. A key the NVD refuses and an absent key both mean that nothing here
-     * refreshed the feed: they get one handling, and stay distinguishable in every message through
-     * {@code refresh_skipped_because}.</p>
+     * database with no sentinel at all stops it too. A key the NVD refuses and an absent key both mean that the NVD API
+     * refreshed nothing: the data feeds are tried next, and nothing here refreshed the database only when they fail too.
+     * The causes get one handling, and stay distinguishable in every message through {@code refresh_skipped_because}.</p>
      *
      * <p>A failed refresh leaves no sentinel and {@code updated=false}, so nothing downstream can mistake the run for a
      * refresh or publish a cache in its name.</p>

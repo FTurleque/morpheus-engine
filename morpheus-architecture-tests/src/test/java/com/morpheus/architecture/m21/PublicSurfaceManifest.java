@@ -7,7 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The one reader of {@code contracts/public-surfaces.tsv} for the architecture tests.
+ * The shared parser of the rows of {@code contracts/public-surfaces.tsv} for the architecture tests. A test that pins
+ * exact lines reads the text of the file itself.
  *
  * <p>It reads by lines, never by {@code '\n'}: the file is CRLF in a Windows working tree and LF in the index, and a
  * reader that split on the newline character alone would carry a {@code '\r'} into the last column. Comment lines
