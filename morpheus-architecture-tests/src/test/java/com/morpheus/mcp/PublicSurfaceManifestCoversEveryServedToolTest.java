@@ -39,8 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code EXPLICITLY_NOT_EXPOSED}, {@link McpDeclaresNoProviderPluginToolTest} refuses any declaration in the module
  * wired or not.</p>
  *
- * <p><b>Where it lives and why.</b> {@code toolSpecifications} is package-private, so this class sits in the
- * {@code com.morpheus.mcp} package of this module's tests, next to the manifest guards and reading the manifest
+ * <p><b>Where it lives and why.</b> In this module, next to the manifest guards, because it reads the manifest
  * through {@link PublicSurfaceManifest}, the one reader of the file. A guard inside {@code morpheus-mcp} would
  * need a second manifest reader that nothing could hold equal to the first.</p>
  *
@@ -164,8 +163,7 @@ class PublicSurfaceManifestCoversEveryServedToolTest {
 
     /**
      * Which directory MORPHEUS reads is the choice of a person (ADR-0194): the row exists, its MCP cell names no tool
-     * and its note says why. Violation planted on 26 December 2026 and withdrawn: a served {@code register_project}
-     * named by the row passed the comparison above and failed here, by name.
+     * and its note says why.
      */
     @Test
     void noServedToolRegistersAProject() throws IOException {
