@@ -26,7 +26,7 @@ Connecter le MCP natif MORPHEUS à :
   ☐ GitHub Copilot — JetBrains / IntelliJ   [non détecté]
   ☑ GitHub Copilot CLI                      [déjà configuré]
   ☐ Claude Code                             [détecté — disponible]
-  ☐ Claude Desktop                          [configuration à mettre à jour]
+  ☐ Claude Desktop                          [changera de répertoires de données]
   ☐ OpenAI Codex                            [entrée « morpheus » étrangère, non modifiée]
 ```
 
@@ -35,19 +35,26 @@ Règles d'affichage par état :
 - **non détecté** → case décochée et désactivée ;
 - **détecté, disponible** → case décochée, activée (sélection possible) ;
 - **déjà configuré** (MORPHEUS possède l'entrée et elle est à jour) → case cochée et désactivée ;
-- **configuration à mettre à jour** (l'entrée existe mais pointe vers un ancien emplacement d'installation
-  ou d'anciens répertoires de données/config) → case cochée, activée : la resélectionner répare l'entrée
-  au moment de l'installation ;
+- **programme déplacé** (l'entrée pointe vers un ancien emplacement d'installation, avec les mêmes répertoires de
+  données et de configuration) → case cochée, activée : l'entrée est mise à jour à l'installation ;
+- **répertoires changés** (l'entrée utilise d'autres répertoires de données ou de configuration que ceux choisis) → case
+  décochée, activée. La ligne et le résumé nomment l'ancien et le nouveau répertoire. Cocher la case fait passer ce client
+  sur l'autre base ; la laisser décochée le garde sur la sienne ;
+- **entrée périmée que l'installeur ne sait pas mettre à jour** (Copilot CLI, Claude Code, OpenAI Codex, quand le programme
+  ou les répertoires ont changé) → case décochée et désactivée. Le client garde son programme et ses répertoires, que la
+  ligne nomme s'ils diffèrent. Pour le faire suivre : retirer son entrée `morpheus` (`copilot mcp remove morpheus`, `claude
+  mcp remove morpheus` ou `codex mcp remove morpheus`), puis relancer le setup et cocher le client ;
 - **conflit** (une entrée `morpheus` existe et n'appartient pas à MORPHEUS, ou le fichier JSON est invalide)
   → case décochée et désactivée, jamais écrasée automatiquement.
 
 Une page **Standard / Avancé** précède le choix des répertoires (Avancé permet de personnaliser les
 répertoires de données et de configuration) et une page **Résumé** en lecture seule précède l'installation
 réelle. Le choix reste explicite : installer MORPHEUS ne modifie aucun client tiers sans sélection de
-l'utilisateur, et une installation silencieuse (`/VERYSILENT`) ne sélectionne aucun client sauf si
-`/MORPHEUSMCPCLIENTS="id1,id2"` est fourni sur la ligne de commande (identifiants : `copilot-jetbrains`,
+l'utilisateur, et une installation silencieuse (`/VERYSILENT`) ne modifie que les clients nommés par
+`/MORPHEUSMCPCLIENTS="id1,id2"` sur la ligne de commande (identifiants : `copilot-jetbrains`,
 `claude-desktop`, `copilot-cli`, `claude-code`, `codex`) — et uniquement parmi les clients que la détection
-a laissés sélectionnables.
+a laissés sélectionnables. Un client déjà configuré mais non nommé, ou que l'installeur ne sait pas mettre à jour, garde son
+entrée, même périmée : `%LOCALAPPDATA%\MORPHEUS\install.log` le nomme et dit ce qui a changé.
 
 Le gestionnaire installé est :
 
@@ -88,8 +95,12 @@ Après une modification des spécifications, lui demander de resynchroniser : `s
 Sans changement, il ne publie rien et répond `published: false`. Il n'écrit que dans la base de MORPHEUS, jamais dans le
 projet. Votre client peut demander votre accord, car l'outil s'annonce comme une écriture.
 
-Si le projet n'apparaît pas dans `list_projects`, il n'est pas enregistré, ou le client utilise un autre
-`MORPHEUS_DATA_DIR` que le terminal.
+Si le projet n'apparaît pas dans `list_projects`, il n'est pas enregistré, ou le client utilise un autre répertoire de
+données que le terminal. Sous Windows, cela arrive quand `MORPHEUS_DATA_DIR` a été posée à la main, ou quand la case d'un
+client dont les répertoires changent est restée décochée. `morpheus paths` affiche la base du terminal ; l'entrée du client
+porte la sienne dans `MORPHEUS_DATA_DIR`. Relancer le setup et cocher le client les réunit (pour Copilot CLI,
+Claude Code et Codex, retirer d'abord l'entrée : section 1), sauf si la variable posée à la
+main nomme un autre répertoire : la corriger ou la retirer.
 
 ## 3. Configuration commune Windows
 

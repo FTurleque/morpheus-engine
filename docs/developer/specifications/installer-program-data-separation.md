@@ -214,10 +214,11 @@ Les deux ensembles sont disjoints : c'est l'invariant que l'installeur vérifie 
   mise à jour, qui le retire. La désinstallation le laisse.
 - **Preuve manquante** : le clic et l'affichage du message, sur la page « Emplacements avancés » comme sur celle du
   répertoire, ne sont pas prouvés à l'écran ; un test lit le contrôle et son texte.
-- `[EXISTANT VÉRIFIÉ]` Le Setup de fumée lance les CLI des clients installés pour les détecter : `validate-m28.ps1` l'exécute
-  en CI, sur une machine jetable. Sur un poste où MORPHEUS est installé, `-SkipInstaller` l'évite.
-- **Preuve manquante** : le Setup de fumée nomme toujours ses racines par variables d'environnement. Les branches réelles de
-  `GetDataRoot` et de `GetConfigRoot` (installation Standard, pages Avancées) ne sont lues que dans le code.
+- `[EXISTANT VÉRIFIÉ]` `validate-m28.ps1` exécute le Setup de fumée en CI, sur une machine jetable. Sur un poste où MORPHEUS
+  est installé, `-SkipInstaller` l'évite.
+- `[EXISTANT VÉRIFIÉ]` Les scénarios de fumée de cette page nomment leurs racines par `MORPHEUS_SMOKE_DATA_ROOT` et
+  `MORPHEUS_SMOKE_CONFIG_ROOT`. Les branches réelles de `GetDataRoot` et de `GetConfigRoot` sont exécutées par ceux des
+  [racines retenues](installer-chosen-roots.md).
 - **Preuve manquante** : la mise à jour réelle de 1.2.5 vers 1.2.6, suivie d'une désinstallation avec un état sous le
   programme, n'est pas prouvée par la CI. L'ancien effacement de `{app}` ne devrait pas revenir : il est enregistré dans
   l'ancien `unins000.dat`, que le moteur met de côté avec le reste avant qu'Inno Setup ne cherche un journal à compléter.
@@ -231,7 +232,7 @@ Scénarios du moteur : `scripts/verify-windows-transactional-upgrade.ps1`, par n
 | Exigence | Scénario | Conception ou diagramme | Changement ou tâche | Preuve |
 |---|---|---|---|---|
 | R1 | Racine choisie sous le programme dans l'assistant | séquence | 3.1, 3.4 | clic et affichage non prouvés (manuel) ; `McpClientIntegrationArchitectureTest#theInstallerRefusesAPersistentRootUnderTheProgramDirectory` |
-| R1 | Répertoire du programme qui contient les racines par défaut | déploiement | 2.3, 3.1 | scénario 37 (racine sous le programme, programme non créé) ; fumée, en CI (`validate-m28.ps1`), racines données par variables : les valeurs par défaut de `GetDataRoot` ne sont pas exécutées |
+| R1 | Répertoire du programme qui contient les racines par défaut | déploiement | 2.3, 3.1 | scénario 37 (racine sous le programme, programme non créé) ; fumée, en CI (`validate-m28.ps1`), racines données par variables |
 | R1 | Installation silencieuse | séquence | 2.3, 3.1 | scénario 37 (code non nul, motif dans `install.log`) ; fumée, en CI (`validate-m28.ps1`) |
 | R1 | Répertoire voisin au nom proche | déploiement | 2.3 | scénario 37 ; fumée, en CI (`validate-m28.ps1`) |
 | R2 | Base de données sous le programme | séquence | 2.1 | scénario 33 ; racines du registre : scénario 38 ; variables `MORPHEUS_*` et `provider-plugins` : scénario 42 ; base tenue sans partage : scénario 39 |

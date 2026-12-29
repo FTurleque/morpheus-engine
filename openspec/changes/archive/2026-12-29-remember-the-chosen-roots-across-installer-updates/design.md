@@ -37,7 +37,8 @@ clients et environnement ; l'installeur ne retire que ce qu'il a écrit.
 ## Traitements et interactions
 
 Voir les vues de séquence et d'activité. Les racines sont résolues dans `InitializeWizard`, avant la première page. Les
-écritures ont lieu dans `CurStepChanged(ssPostInstall)`, après le succès du moteur.
+écritures ont lieu dans `RegisterPreviousData`, qu'Inno Setup appelle après le succès du moteur et avant `ssPostInstall` : ce
+qui est mémorisé comme écrit est ainsi ce qui l'a été.
 
 ## États et transitions
 
@@ -63,7 +64,7 @@ L'échec d'une écriture d'environnement n'annule pas l'installation : la page d
 ## Sécurité et isolation
 
 Seul l'environnement de l'utilisateur est écrit, sans élévation. Une racine relue du registre des clients ou des données
-mémorisées repasse les contrôles d'une racine saisie. Le Setup de fumée écrit sous une clé d'essai donnée par une surcharge
+mémorisées repasse les contrôles d'une racine saisie. Le Setup de fumée écrit sous une clé d'essai, constante
 compilée avec `SmokeMode` ; le Setup de production ne contient pas cette branche.
 
 ## Gestion des erreurs et reprise
@@ -86,7 +87,8 @@ Aucun budget. L'action `Roots` lit un fichier et ne lance aucun client.
   une dernière fois. Le registre peut déjà porter les racines par défaut si une mise à jour l'a réécrit : la page les montre.
 - Terminal : après une installation Avancée, il change de base. Le résumé l'annonce ; l'ancienne base reste sur le disque.
 - Déploiement silencieux qui comptait sur la réparation d'office : nommer les clients.
-- Retour arrière : un installeur antérieur ignore les données mémorisées ; les variables restent et continuent de valoir.
+- Retour arrière : un installeur antérieur efface les données mémorisées ; les variables restent et continuent de valoir. L'installeur
+  suivant les tient pour des valeurs de l'utilisateur : il les garde, et elles se retirent à la main.
 
 ## Diagrammes
 
@@ -173,6 +175,8 @@ erDiagram
         string ConfigRoot
         string WrittenDataDir
         string WrittenConfigDir
+        string DataRootFromClients
+        string ConfigRootFromClients
     }
     VARIABLE_UTILISATEUR {
         string nom PK
@@ -253,7 +257,8 @@ Le pointillé est ce qui manque : le terminal rejoint la base des clients.
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : Une installation silencieuse ne touche que les clients nommés ; Un changement de racine est annoncé avant d'atteindre un client
 - **Choix** : cause `command` cochée, cause `roots` décochée et expliquée ; en silencieux, tout est décoché avant
-  d'appliquer la liste.
+  d'appliquer la liste. Le gestionnaire dit dans son relevé (`RepairSupported`) s'il sait réparer l'entrée ; sinon la case est
+  inactive, et le client est annoncé comme gardant son entrée.
 - **Alternatives écartées** : garder la case cochée avec un texte (l'effet, une autre base, passerait inaperçu) ; ne plus
   proposer la réparation (deux bases coexisteraient).
 - **Compromis** : après un changement voulu de racine, l'utilisateur coche ses clients.
@@ -262,7 +267,8 @@ Le pointillé est ce qui manque : le terminal rejoint la base des clients.
 ### D5 : l'installeur écrit les variables utilisateur
 - **Nature** : [DÉCISION] mainteneur, 2026-12-27
 - **Exigences servies** : Les racines personnalisées valent aussi pour le terminal
-- **Choix** : `MORPHEUS_DATA_DIR` et `MORPHEUS_CONFIG_DIR`, écrites ensemble quand une racine est personnalisée.
+- **Choix** : `MORPHEUS_DATA_DIR` et `MORPHEUS_CONFIG_DIR`, écrites ensemble quand une racine est personnalisée, sauf le
+  cas de D6.
 - **Alternatives écartées** : le dire seulement (deux bases resteraient) ; un fichier de réglages lu par la CLI (un contrat
   nouveau pour les trois plateformes).
 - **Compromis** : tout MORPHEUS lancé par l'utilisateur les lit, archive portable comprise.
@@ -272,7 +278,8 @@ Le pointillé est ce qui manque : le terminal rejoint la base des clients.
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : Les racines personnalisées valent aussi pour le terminal
 - **Choix** : comparer à la valeur écrite mémorisée ; en cas d'écart, garder et nommer. Une racine issue du seul registre
-  des clients, en silencieux, n'écrit aucune variable : personne ne l'a choisie pour le terminal.
+  des clients, en silencieux, n'écrit pas sa variable, même si l'autre racine a été choisie : personne ne l'a choisie pour le
+  terminal.
 - **Alternatives écartées** : remplacer après accord (la désinstallation ne saurait pas rétablir l'ancienne valeur).
 - **Compromis** : clients et terminal peuvent rester sur deux bases ; c'est écrit.
 - **ADR** : non concerné.
@@ -296,15 +303,15 @@ Cibles `.iss` et `.ps1` : assertions textuelles pour le contrat, scénarios exé
 | L'installeur reprend … | présélection affichée | relecture de l'assistant | manuel |
 | … accepte des racines nommées | les deux | même script | à écrire |
 | … que les clients nommés | les deux | même script | à écrire |
-| Un changement de racine est annoncé … | les deux | cause : `scripts/verify-m28-mcp-client-integration.ps1` ; case : `McpClientIntegrationArchitectureTest` et relecture | à écrire et manuel |
+| Un changement de racine est annoncé … | les trois | cause : `scripts/verify-m28-mcp-client-integration.ps1` ; case : `McpClientIntegrationArchitectureTest` et relecture | à écrire et manuel |
 | … aussi pour le terminal | les cinq | même script de fumée, clé d'environnement d'essai | à écrire |
 | … aussi pour le terminal | `morpheus` ouvre la base nommée par la variable | `CliLayout#resolve`, test existant à identifier par la tâche 1.3 | à vérifier |
 
 ## Documentation durable et diagrammes à mettre à jour
 
 Page durable à créer `docs/developer/specifications/installer-chosen-roots.md`, avec les quatre vues et sa ligne d'index ;
-[`INSTALLATION.md`](../../../docs/user/INSTALLATION.md) ; [`MCP_CLIENTS.md`](../../../docs/user/MCP_CLIENTS.md) ;
-[`MCP.md`](../../../docs/developer/MCP.md) ; [`distribution/README.md`](../../../distribution/README.md).
+[`INSTALLATION.md`](../../../../docs/user/INSTALLATION.md) ; [`MCP_CLIENTS.md`](../../../../docs/user/MCP_CLIENTS.md) ;
+[`MCP.md`](../../../../docs/developer/MCP.md) ; [`distribution/README.md`](../../../../distribution/README.md).
 
 ## Questions ouvertes
 

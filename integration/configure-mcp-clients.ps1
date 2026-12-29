@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string] $InstallRoot,
 
-    [ValidateSet('Install', 'Uninstall', 'Detect')]
+    [ValidateSet('Install', 'Uninstall', 'Detect', 'Roots')]
     [string] $Action = 'Install',
 
     [switch] $CopilotJetBrains,
@@ -24,7 +24,7 @@ param(
     [string] $CopilotJetBrainsConfigPath = '',
     [string] $ClaudeDesktopConfigPath = '',
 
-    # Detect-only: where to write the per-client INI report the installer wizard reads via GetIniString.
+    # Detect and Roots: where to write the INI report the installer wizard reads via GetIniString.
     [string] $Out = ''
 )
 
@@ -670,6 +670,11 @@ function Install-CliClient(
                 Fail-Or-Warn "$DisplayName MCP entry 'morpheus' was modified after MORPHEUS configured it; preserving it."
                 return
             }
+            # Outdated, and written by MORPHEUS: this manager updates the entries of JSON clients only (RepairSupported).
+            Write-IntegrationLog ("PRESERVE client=$Id reason=outdated-entry-not-updated changed=$(Get-RepairCause -Entry $Managed)" +
+                " command='$($Managed.command)' dataRoot='$($Managed.dataRoot)' configRoot='$($Managed.configRoot)'")
+            Fail-Or-Warn ("$DisplayName keeps its outdated MORPHEUS entry, with data '$($Managed.dataRoot)' and configuration " +
+                "'$($Managed.configRoot)'. To update it, run '$ToolName $($RemoveArguments -join ' ')', then configure this client again.")
             return
         }
         if ($Probe.ExitCode -eq -2) { throw $Probe.Output }
@@ -712,24 +717,33 @@ function Uninstall-CliClient([object] $Entry) {
 # root, data root or config root differ from what was tracked, the live client still points at a location that
 # may no longer hold a running MORPHEUS. That is "needs repair", distinct from "a human edited the entry" --
 # the latter must never be touched automatically, the former is exactly what MORPHEUS itself should offer to
-# fix.
-function Test-TrackedValuesCurrent([object] $Entry) {
-    $EntryCommand = [string]$Entry.command
-    if ([string]::IsNullOrWhiteSpace($EntryCommand) -or
-            -not $EntryCommand.Equals($MorpheusExe, [StringComparison]::OrdinalIgnoreCase)) {
-        return $false
+# fix. A repair of the roots moves the client to another database: the cause says so ('command', 'roots',
+# 'command,roots', or nothing when the entry is current).
+function Get-RepairCause([object] $Entry) {
+    $Causes = @()
+    if (-not ([string]$Entry.command).Equals($MorpheusExe, [StringComparison]::OrdinalIgnoreCase)) { $Causes += 'command' }
+    if (-not ([string](Get-ObjectPropertyValue -Root $Entry -Name 'dataRoot')).Equals($DataRoot, [StringComparison]::OrdinalIgnoreCase) -or
+            -not ([string](Get-ObjectPropertyValue -Root $Entry -Name 'configRoot')).Equals($ConfigRoot, [StringComparison]::OrdinalIgnoreCase)) {
+        $Causes += 'roots'
     }
-    $EntryData = if ($Entry.PSObject.Properties['dataRoot']) { [string]$Entry.dataRoot } else { '' }
-    $EntryConfig = if ($Entry.PSObject.Properties['configRoot']) { [string]$Entry.configRoot } else { '' }
-    return $EntryData.Equals($DataRoot, [StringComparison]::OrdinalIgnoreCase) -and
-            $EntryConfig.Equals($ConfigRoot, [StringComparison]::OrdinalIgnoreCase)
+    return $Causes -join ','
 }
 
-function New-ClientState([bool] $Available, [bool] $AlreadyManaged, [bool] $NeedsRepair, [bool] $Conflict, [string] $Reason) {
+function New-ClientState(
+    [bool] $Available, [bool] $AlreadyManaged, [bool] $NeedsRepair, [bool] $Conflict, [string] $Reason,
+    [string] $RepairCause = '', [bool] $RepairSupported = $false
+) {
     return [pscustomobject]@{
         Available = $Available; AlreadyManaged = $AlreadyManaged; NeedsRepair = $NeedsRepair
-        Conflict = $Conflict; Reason = $Reason
+        Conflict = $Conflict; Reason = $Reason; RepairCause = $RepairCause; RepairSupported = $RepairSupported
     }
+}
+
+# RepairSupported says whether Install updates such an entry: the wizard offers a repair only then.
+function New-ManagedState([object] $Entry, [string] $DisplayName, [bool] $RepairSupported) {
+    $Cause = Get-RepairCause -Entry $Entry
+    if ($Cause -eq '') { return New-ClientState $false $true $false $false "$DisplayName - already configured." }
+    return New-ClientState $false $false $true $false "$DisplayName - configuration needs to be updated (changed: $Cause)." $Cause $RepairSupported
 }
 
 function Get-JsonClientState(
@@ -761,10 +775,7 @@ function Get-JsonClientState(
     if (-not (Test-ManagedJsonEntryMatches -Entry $Managed -Current $Existing)) {
         return New-ClientState $false $false $false $true "$DisplayName - the 'morpheus' MCP entry was modified manually; left as-is."
     }
-    if (-not (Test-TrackedValuesCurrent -Entry $Managed)) {
-        return New-ClientState $false $false $true $false "$DisplayName - configuration needs to be updated (install location or data/config roots changed)."
-    }
-    return New-ClientState $false $true $false $false "$DisplayName - already configured."
+    return New-ManagedState -Entry $Managed -DisplayName $DisplayName -RepairSupported $true
 }
 
 function Get-CliClientState([string] $Id, [string] $DisplayName, [string] $ToolName, [string[]] $GetArguments) {
@@ -786,16 +797,35 @@ function Get-CliClientState([string] $Id, [string] $DisplayName, [string] $ToolN
     if (-not (Test-ManagedCliProbeMatches -Entry $Managed -Probe $Probe)) {
         return New-ClientState $false $false $false $true "$DisplayName - the 'morpheus' MCP entry was modified manually; left as-is."
     }
-    if (-not (Test-TrackedValuesCurrent -Entry $Managed)) {
-        return New-ClientState $false $false $true $false "$DisplayName - configuration needs to be updated (install location or data/config roots changed)."
-    }
-    return New-ClientState $false $true $false $false "$DisplayName - already configured."
+    return New-ManagedState -Entry $Managed -DisplayName $DisplayName -RepairSupported $false
 }
 
 function Write-IniValue([System.Text.StringBuilder] $Builder, [string] $Key, [object] $Value) {
     $Text = if ($Value -is [bool]) { if ($Value) { '1' } else { '0' } } else { [string]$Value }
     $Text = $Text -replace "`r?`n", ' '
     [void]$Builder.Append($Key).Append('=').Append($Text).Append([Environment]::NewLine)
+}
+
+# UTF-16 with its mark is the one form the Windows INI functions, hence GetIniString, read whole: they take a UTF-8 mark
+# for text in front of the first section, and every accent for two characters.
+function Write-IniReport([System.Text.StringBuilder] $Builder) {
+    $Parent = Split-Path -Parent $Out
+    if (-not [string]::IsNullOrWhiteSpace($Parent)) {
+        New-Item -ItemType Directory -Force -Path $Parent | Out-Null
+    }
+    [System.IO.File]::WriteAllText($Out, $Builder.ToString(), [System.Text.Encoding]::Unicode)
+}
+
+# The roots of the last installation that managed a client, for a wizard that remembers none. No client is started.
+function Write-RootsReport {
+    $Registry = [pscustomobject]@{}
+    try { $Registry = Read-JsonObject -Path $StatePath }
+    catch { Write-IntegrationLog "WARN the registry names no root: $($_.Exception.Message)" }
+    $Builder = New-Object System.Text.StringBuilder
+    [void]$Builder.Append('[Roots]').Append([Environment]::NewLine)
+    Write-IniValue $Builder 'DataRoot' (Get-ObjectPropertyValue -Root $Registry -Name 'dataRoot')
+    Write-IniValue $Builder 'ConfigRoot' (Get-ObjectPropertyValue -Root $Registry -Name 'configRoot')
+    Write-IniReport -Builder $Builder
 }
 
 function Write-DetectReport {
@@ -823,27 +853,25 @@ function Write-DetectReport {
         Write-IniValue $Builder 'NeedsRepair' $State.NeedsRepair
         Write-IniValue $Builder 'Conflict' $State.Conflict
         Write-IniValue $Builder 'Reason' $State.Reason
+        $Managed = Get-ManagedEntry -Id $Key
+        Write-IniValue $Builder 'RepairCause' $State.RepairCause
+        Write-IniValue $Builder 'RepairSupported' $State.RepairSupported
+        Write-IniValue $Builder 'CurrentDataRoot' (Get-ObjectPropertyValue -Root $Managed -Name 'dataRoot')
+        Write-IniValue $Builder 'CurrentConfigRoot' (Get-ObjectPropertyValue -Root $Managed -Name 'configRoot')
         [void]$Builder.Append([Environment]::NewLine)
     }
-
-    $Parent = Split-Path -Parent $Out
-    if (-not [string]::IsNullOrWhiteSpace($Parent)) {
-        New-Item -ItemType Directory -Force -Path $Parent | Out-Null
-    }
-    # Written with a UTF-8 BOM (unlike the BOM-less JSON state file) so Inno Setup's GetIniString reliably
-    # reads it as Unicode rather than falling back to the system ANSI code page.
-    [System.IO.File]::WriteAllText($Out, $Builder.ToString(), [System.Text.UTF8Encoding]::new($true))
+    Write-IniReport -Builder $Builder
 }
 
 Write-IntegrationLog "BEGIN action=$Action installRoot='$InstallRoot' dataRoot='$DataRoot' configRoot='$ConfigRoot'"
 
-if ($Action -eq 'Detect') {
+if ($Action -in @('Detect', 'Roots')) {
     if ([string]::IsNullOrWhiteSpace($Out)) {
-        throw "-Out is required for -Action Detect"
+        throw "-Out is required for -Action $Action"
     }
     $Out = [System.IO.Path]::GetFullPath($Out)
-    Write-DetectReport
-    Write-IntegrationLog "END action=Detect out='$Out'"
+    if ($Action -eq 'Detect') { Write-DetectReport } else { Write-RootsReport }
+    Write-IntegrationLog "END action=$Action out='$Out'"
     return
 }
 

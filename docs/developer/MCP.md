@@ -309,14 +309,25 @@ parseur JSON. Chaque client est classé dans l’un de cinq états (`NotDetected
 `AlreadyManaged`, `NeedsRepair`, `Conflict`) par les **mêmes fonctions** que celles utilisées par
 `Install`/`Uninstall` : le wizard et le gestionnaire ne peuvent pas diverger par construction. `NeedsRepair`
 correspond à une entrée gérée par MORPHEUS mais dont le chemin d’installation ou les répertoires
-données/config trackés ne correspondent plus aux valeurs courantes ; la resélectionner et relancer
-`Install` la répare (le chemin `Install-JsonClient`/`Install-CliClient` réécrit l’entrée dès qu’elle ne
-correspond plus à la config courante). `Conflict` (entrée étrangère ou JSON invalide) reste toujours
-décoché et désactivé.
+données/config trackés ne correspondent plus aux valeurs courantes. `RepairCause` dit ce qui a changé : `command`, `roots`
+ou `command,roots` ; `CurrentDataRoot` et `CurrentConfigRoot` sont les racines de l'entrée ; `RepairSupported` dit si le
+gestionnaire sait la mettre à jour, ce qui n'est pas le cas de Copilot CLI, Claude Code et Codex. L'assistant coche une
+réparation de cause `command` et laisse décochée celle qui change une racine, donc de base. La sélectionner et relancer
+`Install` répare l'entrée : `Install-JsonClient` la réécrit dès qu'elle ne correspond plus à la configuration courante. Une
+entrée non réparable (`RepairSupported=0`) a une case inactive : `Install-CliClient` la laisse, écrit
+`PRESERVE … reason=outdated-entry-not-updated` dans son journal et avertit, ou échoue avec `-Strict`. `Conflict` (entrée
+étrangère ou JSON invalide) reste toujours décoché et désactivé.
 
 Une page `TInputOptionWizardPage` Standard/Advanced précède le choix du répertoire d’installation ; Avancé
 expose les répertoires données/config (les seuls réglages runtime réels, pas d’option théorique). Une page
 Résumé (`TNewMemo` lecture seule) précède l’installation effective.
+
+`ProposeRoots` choisit les racines proposées avant la première page : paramètres `/MORPHEUSDATADIR` et `/MORPHEUSCONFIGDIR`,
+racines de l'installation précédente, variables de l'utilisateur, registre des clients (`-Action Roots`, qui ne lance aucun
+client), valeurs par défaut. Après le remplacement réussi, `RegisterPreviousData` écrit `MORPHEUS_DATA_DIR` et
+`MORPHEUS_CONFIG_DIR` pour l'utilisateur quand une racine est personnalisée (sauf celle que seuls les clients portent, en
+silencieux), et mémorise les racines et ce qu'il a écrit. Détail : [racines retenues par
+l'installeur](specifications/installer-chosen-roots.md).
 
 Le payload applicatif n’est plus copié directement par `[Files]` : `PrepareToInstall` (avant `ssInstall`)
 extrait `update-installation.ps1` et `morpheus-payload.zip`, puis délègue à un moteur transactionnel
@@ -359,9 +370,10 @@ place d'abord les modules de sa propre édition (`$PSHOME\Modules`) : ceux de Po
 
 Une installation silencieuse (`/VERYSILENT`) ne rend jamais la page « Clients IA » — aucune case n'est donc
 jamais cochée par un clic. En revanche, Inno exécute quand même `CurPageChanged` en interne pour cette page
-même sans l'afficher (constaté empiriquement) : la détection tourne donc dans les deux modes. C'est pour
-cette raison qu'`ApplyCommandLineClientSelection` (application de `/MORPHEUSMCPCLIENTS="id1,id2"`, uniquement
-parmi les lignes que la détection a laissées sélectionnables — jamais un client `Conflict`/`NotDetected`)
+même sans l'afficher (constaté empiriquement) : la détection tourne donc dans les deux modes, et `RefreshClientsPage` coche
+les lignes qu'elle cocherait pour un utilisateur. `ApplyCommandLineClientSelection` décoche alors toutes les lignes, puis
+coche celles que nomme `/MORPHEUSMCPCLIENTS="id1,id2"` (uniquement parmi les lignes sélectionnables ou déjà gérées, jamais un
+client `Conflict`/`NotDetected`) ; `install.log` nomme les clients laissés à réparer. C'est pour cette raison qu'elle
 s'exécute dans `PrepareToInstall` **sans être conditionné** par le fait que la détection ait déjà tourné ou
 non : la première version conditionnait les deux au même indicateur, ce qui empêchait toute sélection en
 mode silencieux puisque la détection avait déjà tourné via `CurPageChanged` avant que `PrepareToInstall` ne
@@ -400,6 +412,12 @@ variables d’environnement seules. Plutôt que de renoncer à tester la sélect
   `-BackupRoot`/`-ClaudeDesktopConfigPath`/`-CopilotJetBrainsConfigPath` au script appelé ;
 - `GetInstallLogPath` lit de même `MORPHEUS_SMOKE_INSTALL_LOG_PATH` : une fumée qui provoque un refus n'écrit pas dans
   l'`install.log` de la machine ;
+- le groupe du menu Démarrer porte le nom de la fumée, pour ne pas remplacer le raccourci de l'installation réelle ;
+- `DefaultRoot` prend ses valeurs par défaut dans `MORPHEUS_SMOKE_DEFAULT_DATA_ROOT` et `MORPHEUS_SMOKE_DEFAULT_CONFIG_ROOT`,
+  et `EnvironmentKey`, constante compilée, vaut `Software\MORPHEUS Setup Smoke\Environment` : la fumée n'atteint ni le PATH ni
+  les variables de l'utilisateur, quelles que soient les variables données ;
+- `InitializeSetup` et `InitializeUninstall` refusent de démarrer s'il manque un emplacement. Seuls les CLI des clients
+  viennent du `PATH` du processus : le script de fumée le réduit à Windows avant de lancer le Setup ;
 - tout le code lisant ces variables est entouré de `#ifdef SmokeMode` : un build de production (sans ce
   define) ne contient tout simplement pas ce chemin de code, même si les variables d’environnement sont
   présentes sur la machine ;

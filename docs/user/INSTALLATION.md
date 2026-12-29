@@ -82,6 +82,33 @@ Mettre à jour ou désinstaller MORPHEUS ne supprime pas le knowledge store par 
 Le répertoire du programme ne peut contenir ni les données ni la configuration : chaque mise à jour le remplace. À partir de
 1.2.6, le setup refuse un tel choix, dans l'assistant comme en mode silencieux, et nomme les deux répertoires.
 
+### Choisir les répertoires de données et de configuration
+
+L'installation **Avancée** permet de choisir ces deux répertoires. À partir de 1.2.6 :
+
+- le setup suivant propose les mêmes répertoires, et une mise à jour silencieuse les garde ;
+- les commandes `morpheus` des terminaux ouverts ensuite utilisent les répertoires choisis. Le setup écrit pour cela
+  `MORPHEUS_DATA_DIR` et `MORPHEUS_CONFIG_DIR` dans les variables d'environnement de l'utilisateur. Les journaux et les
+  sauvegardes vont alors dans `logs` et `backups`, sous le répertoire de données ;
+- une de ces variables que vous avez posée vous-même n'est jamais remplacée. Le résumé du setup la nomme, et dit que le
+  terminal n'utilise pas les répertoires choisis ;
+- le setup retire les variables qu'il a écrites au retour aux répertoires par défaut et à la désinstallation, sauf si vous les
+  avez modifiées.
+
+Changer de répertoire ne déplace pas les données : l'ancienne base reste où elle est. Pour la garder, la déplacer avec tous les
+fichiers voisins qui commencent par son nom, MORPHEUS fermé, avant de lancer le setup.
+
+En installation silencieuse, deux paramètres nomment les répertoires ; un répertoire qui n'est pas nommé garde sa valeur
+précédente :
+
+```text
+MORPHEUS-<version>-windows-x64-setup.exe /VERYSILENT /MORPHEUSDATADIR="D:\donnees" /MORPHEUSCONFIGDIR="D:\config"
+```
+
+Le setup échoue sans rien remplacer si une valeur est vide, n'est pas un chemin absolu, est sur un lecteur absent ou sous le
+répertoire du programme. `%LOCALAPPDATA%\MORPHEUS\install.log` nomme alors le paramètre. Il dit aussi, après chaque
+installation, d'où vient chaque répertoire et lesquels le terminal utilise. Donner les répertoires par défaut y ramène.
+
 ## Mise à jour Windows
 
 **Avant de mettre à jour depuis 1.2.5, lire [UPGRADE_1_2_6.md](UPGRADE_1_2_6.md)** : une sauvegarde prise avec 1.2.5, avant l'installation, reste obligatoire.
@@ -103,7 +130,8 @@ puis propose :
   est interrompue. Le client IA reste ouvert ; s'il ne retrouve pas MORPHEUS, le relancer ;
 - **Annuler** : rien n'est fermé, rien n'est modifié.
 
-Une installation silencieuse (`/VERYSILENT`) ne ferme aucun programme : elle échoue si l'un d'eux reste ouvert. Le motif, le
+Une installation silencieuse (`/VERYSILENT`) ne modifie que les clients IA nommés par `/MORPHEUSMCPCLIENTS`
+([MCP_CLIENTS.md](MCP_CLIENTS.md)). Elle ne ferme aucun programme : elle échoue si l'un d'eux reste ouvert. Le motif, le
 fichier tenu et les programmes sont dans `%LOCALAPPDATA%\MORPHEUS\install.log`. La version précédente est conservée. Si
 aucun programme n'est en cause (droits d'accès, disque plein), le setup affiche le motif donné par Windows.
 
@@ -148,7 +176,8 @@ L’uninstall retire les fichiers programme et les intégrations qu’il gère e
 - une entrée modifiée manuellement après installation est conservée ;
 - la suppression est pilotée par le registre de propriété MORPHEUS.
 
-L’état persistant sous `%LOCALAPPDATA%\MORPHEUS` est conservé par défaut.
+L’état persistant sous `%LOCALAPPDATA%\MORPHEUS`, ou dans les répertoires choisis, est conservé par défaut. Une réinstallation
+ne se souvient pas des répertoires choisis avant la désinstallation : les nommer de nouveau.
 
 À partir de 1.2.6, le désinstalleur ne retire du répertoire du programme que ce que MORPHEUS y a installé. Un autre fichier
 reste, et le répertoire avec lui. Le désinstalleur de 1.2.5 et des versions antérieures efface encore tout ce répertoire.

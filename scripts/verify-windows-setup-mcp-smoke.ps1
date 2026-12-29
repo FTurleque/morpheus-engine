@@ -35,10 +35,10 @@ function Read-Json([string] $Path) {
 # thing this script does differently is provide the selection via /MORPHEUSMCPCLIENTS instead of a mouse
 # click, because a silent install never shows wizard pages. MORPHEUS_SMOKE_* env vars are what let a smoke
 # build point that same code path at sandboxed files instead of the real Claude Desktop configuration.
-function Invoke-SmokeSetup([string] $InstallDirValue, [string] $LogPath, [string] $Clients) {
+function Invoke-SmokeSetup([string] $InstallDirValue, [string] $LogPath, [string] $Clients, [string[]] $Roots = @()) {
     $InstallArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/NOICONS',
-        '/TASKS=', ('/MORPHEUSMCPCLIENTS=' + $Clients),
-        ('/DIR="' + $InstallDirValue + '"'), ('/LOG="' + $LogPath + '"'))
+        '/TASKS=', ('/DIR="' + $InstallDirValue + '"'), ('/LOG="' + $LogPath + '"')) + $Roots
+    if ($Clients -ne '') { $InstallArgs += '/MORPHEUSMCPCLIENTS=' + $Clients }
     $Process = Start-Process -FilePath $SmokeSetupExePath -ArgumentList $InstallArgs -Wait -PassThru -NoNewWindow
     return $Process.ExitCode
 }
@@ -46,6 +46,62 @@ function Invoke-SmokeSetup([string] $InstallDirValue, [string] $LogPath, [string
 # The smoke build's AppId (MORPHEUS.iss, #ifdef SmokeMode) is deliberately distinct and stable so this test's
 # HKCU uninstall key can never be confused with -- or collide with -- the real production installation's.
 $SmokeRegistryKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6BF23F0E-6C9B-4B5A-9E51-8B6D1F0C7E42}_is1'
+
+# The user environment of the smoke build, compiled into it: it has no way to reach HKCU\Environment.
+$SmokeSoftwareKey = 'HKCU:\Software\MORPHEUS Setup Smoke'
+$SmokeEnvironmentKey = Join-Path $SmokeSoftwareKey 'Environment'
+
+function Get-SmokeVariable([string] $Name) {
+    if (-not (Test-Path -LiteralPath $SmokeEnvironmentKey)) { return $null }
+    return (Get-Item -LiteralPath $SmokeEnvironmentKey).GetValue($Name, $null, 'DoNotExpandEnvironmentNames')
+}
+
+function Get-RememberedValue([string] $Name) {
+    if (-not (Test-Path -LiteralPath $SmokeRegistryKey)) { return $null }
+    return (Get-Item -LiteralPath $SmokeRegistryKey).GetValue("Inno Setup CodeFile: $Name", $null)
+}
+
+# What a run may not change on the machine, as fingerprints: a value of the user environment can be a secret, so a failure
+# names the item and never shows a value.
+function Get-Fingerprint([string] $Text) {
+    $Sha256 = [System.Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($Sha256.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Text))) }
+    finally { $Sha256.Dispose() }
+}
+
+function Get-RealMachineState {
+    $LocalAppData = [Environment]::GetFolderPath('LocalApplicationData')
+    $UserHome = [Environment]::GetFolderPath('UserProfile')
+    $State = [ordered]@{}
+    foreach ($Key in @('HKCU:\Environment',
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{4D0DC052-2FD6-49F5-88F4-E32C9B1EB67A}_is1')) {
+        $State[$Key] = 'absent'
+        if (Test-Path -LiteralPath $Key) {
+            $Item = Get-Item -LiteralPath $Key
+            $State[$Key] = Get-Fingerprint -Text (@($Item.GetValueNames() | Sort-Object | ForEach-Object {
+                        "$_|$($Item.GetValueKind($_))|$($Item.GetValue($_, $null, 'DoNotExpandEnvironmentNames'))" }) -join "`n")
+        }
+    }
+    foreach ($File in @($RealClaudeDesktopConfig, $RealFailureLog,
+            (Join-Path $LocalAppData 'github-copilot\intellij\mcp.json'),
+            (Join-Path $LocalAppData 'MORPHEUS\mcp-client-integrations.json'),
+            (Join-Path $LocalAppData 'MORPHEUS\mcp-clients.log'),
+            (Join-Path $LocalAppData 'Programs\MORPHEUS\.morpheus-install.json'),
+            (Join-Path ([Environment]::GetFolderPath('Programs')) 'MORPHEUS\MORPHEUS.lnk'),
+            (Join-Path $UserHome '.claude.json'),
+            (Join-Path $UserHome '.codex\config.toml'),
+            (Join-Path $UserHome '.copilot\mcp-config.json'))) {
+        $State[$File] = if (Test-Path -LiteralPath $File) { (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash } else { 'absent' }
+    }
+    return $State
+}
+
+function Assert-RealMachineUntouched([object] $Before, [string] $When) {
+    $After = Get-RealMachineState
+    foreach ($Name in $Before.Keys) {
+        Assert-True ($After[$Name] -ceq $Before[$Name]) "The real machine changed during the smoke run ($When): $Name. An AI client left open writes into its own file: close it, then run again."
+    }
+}
 
 $Root = Join-Path ([System.IO.Path]::GetTempPath()) ("morpheus-setup-mcp-smoke-" + [Guid]::NewGuid())
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
@@ -63,12 +119,29 @@ $RealFailureLog = Join-Path ([Environment]::GetFolderPath('LocalApplicationData'
 $SmokeEnvNames = @(
     'MORPHEUS_SMOKE_MODE', 'MORPHEUS_SMOKE_DATA_ROOT', 'MORPHEUS_SMOKE_CONFIG_ROOT',
     'MORPHEUS_SMOKE_STATE_PATH', 'MORPHEUS_SMOKE_LOG_PATH', 'MORPHEUS_SMOKE_BACKUP_ROOT',
-    'MORPHEUS_SMOKE_CLAUDE_DESKTOP_CONFIG_PATH', 'MORPHEUS_SMOKE_INSTALL_LOG_PATH'
+    'MORPHEUS_SMOKE_CLAUDE_DESKTOP_CONFIG_PATH', 'MORPHEUS_SMOKE_INSTALL_LOG_PATH',
+    'MORPHEUS_SMOKE_COPILOT_JETBRAINS_CONFIG_PATH', 'MORPHEUS_SMOKE_DEFAULT_DATA_ROOT', 'MORPHEUS_SMOKE_DEFAULT_CONFIG_ROOT',
+    'MORPHEUS_SMOKE_HOME', 'Path',
+    # Settings of the machine that the installed program would follow to a real database or real logs.
+    'MORPHEUS_DATA_DIR', 'MORPHEUS_CONFIG_DIR', 'MORPHEUS_DB', 'MORPHEUS_LOGS_DIR', 'MORPHEUS_BACKUPS_DIR'
 )
+$DefaultDataRoot = Join-Path $Root 'default\data'
+$DefaultConfigRoot = Join-Path $Root 'default\config'
 $SavedEnv = @{}
 foreach ($Name in $SmokeEnvNames) { $SavedEnv[$Name] = [Environment]::GetEnvironmentVariable($Name) }
 
+# Before the try: its cleanup removes these keys, which belong to another run here.
+# An interrupted run leaves an uninstaller that refuses to start without the variables of that run: the message names what to
+# remove by hand.
+$Leftovers = @(@($SmokeRegistryKey, $SmokeSoftwareKey) | Where-Object { Test-Path -LiteralPath $_ })
+if (Test-Path -LiteralPath $SmokeRegistryKey) {
+    $LeftInstallation = [string](Get-Item -LiteralPath $SmokeRegistryKey).GetValue('InstallLocation', '')
+    if ($LeftInstallation -ne '') { $Leftovers += $LeftInstallation }
+}
+Assert-True ($Leftovers.Count -eq 0) "Another smoke run is open, or was interrupted. If none is open, remove by hand: $($Leftovers -join ' ; ')"
+
 try {
+    $RealMachineBefore = Get-RealMachineState
     $RealConfigExistedBefore = Test-Path -LiteralPath $RealClaudeDesktopConfig
     $RealConfigHashBefore = if ($RealConfigExistedBefore) { (Get-FileHash -LiteralPath $RealClaudeDesktopConfig -Algorithm SHA256).Hash } else { $null }
 
@@ -82,7 +155,19 @@ try {
         keepMe = 'smoke-value'
     })
 
+    foreach ($Name in @('MORPHEUS_DATA_DIR', 'MORPHEUS_CONFIG_DIR', 'MORPHEUS_DB', 'MORPHEUS_LOGS_DIR', 'MORPHEUS_BACKUPS_DIR')) {
+        [Environment]::SetEnvironmentVariable($Name, $null)
+    }
+    # Setup and its uninstaller look the clients up on the PATH they inherit: none of the machine is there to be started.
+    $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+    foreach ($Name in @('copilot', 'claude', 'codex')) {
+        Assert-True ($null -eq (Get-Command $Name -ErrorAction SilentlyContinue)) "The client '$Name' of the machine is still reachable."
+    }
     $env:MORPHEUS_SMOKE_MODE = '1'
+    $env:MORPHEUS_SMOKE_HOME = $Root
+    $env:MORPHEUS_SMOKE_DEFAULT_DATA_ROOT = $DefaultDataRoot
+    $env:MORPHEUS_SMOKE_DEFAULT_CONFIG_ROOT = $DefaultConfigRoot
+    $env:MORPHEUS_SMOKE_COPILOT_JETBRAINS_CONFIG_PATH = Join-Path $Root 'no-jetbrains\mcp.json'
     $env:MORPHEUS_SMOKE_DATA_ROOT = $DataRoot
     $env:MORPHEUS_SMOKE_CONFIG_ROOT = $ConfigRoot
     $env:MORPHEUS_SMOKE_STATE_PATH = $StatePath
@@ -90,6 +175,13 @@ try {
     $env:MORPHEUS_SMOKE_BACKUP_ROOT = $BackupRoot
     $env:MORPHEUS_SMOKE_CLAUDE_DESKTOP_CONFIG_PATH = $ClaudeDesktopConfig
     $env:MORPHEUS_SMOKE_INSTALL_LOG_PATH = $FailureLog
+
+    # --- A smoke Setup that misses one location refuses to start, or it would use the one of the machine ------------
+    $env:MORPHEUS_SMOKE_COPILOT_JETBRAINS_CONFIG_PATH = $null
+    try { $ExitCode = Invoke-SmokeSetup -InstallDirValue $InstallDir -LogPath (Join-Path $Root 'unconfined.log') -Clients '' }
+    finally { $env:MORPHEUS_SMOKE_COPILOT_JETBRAINS_CONFIG_PATH = Join-Path $Root 'no-jetbrains\mcp.json' }
+    Assert-True ($ExitCode -ne 0) 'A smoke Setup started although a location was missing.'
+    Assert-True (-not (Test-Path -LiteralPath $InstallDir)) 'A refused smoke Setup created the program directory.'
 
     # --- Real wizard end to end: preflight detects the sandboxed client -> /MORPHEUSMCPCLIENTS selects it
     # (the same ApplyCommandLineClientSelection an interactive checkbox click would use) -> CurStepChanged ->
@@ -232,6 +324,9 @@ try {
     $ConfigAfterModifiedUninstall = Read-Json -Path $ClaudeDesktopConfig
     Assert-True ($ConfigAfterModifiedUninstall.mcpServers.morpheus.command -eq 'user-custom-morpheus.exe') 'A manually modified managed entry was not preserved by the real Setup.exe uninstaller.'
     Assert-True ($null -ne $ConfigAfterModifiedUninstall.mcpServers.filesystem) 'Foreign entry was lost while uninstalling a modified managed entry.'
+    # The entry stays, so does the registry: it must keep the roots of the installation, not the default ones of the manager.
+    $StateAfterModifiedUninstall = Read-Json -Path $StatePath
+    Assert-True ($StateAfterModifiedUninstall.dataRoot -ceq $DataRoot -and $StateAfterModifiedUninstall.configRoot -ceq $ConfigRoot) "The uninstaller changed the roots of the client registry: data=$($StateAfterModifiedUninstall.dataRoot) configuration=$($StateAfterModifiedUninstall.configRoot)."
     Assert-True (-not (Test-Path -LiteralPath $InstallDir)) 'Program directory was not removed by uninstall.'
     Assert-True (-not (Test-Path -LiteralPath $SmokeRegistryKey)) 'Smoke per-user uninstall key was not removed after uninstall.'
 
@@ -293,19 +388,216 @@ try {
     Assert-True ($Remaining.Count -eq 1 -and $Remaining[0] -eq 'data') "The uninstaller left program files behind: $($Remaining -join ', ')"
     Assert-True (-not (Test-Path -LiteralPath $SmokeRegistryKey)) 'Smoke per-user uninstall key was not removed after the uninstall over a database.'
 
+    # --- The chosen roots, from one installation to the next ----------------------------------------------------------
+    # MORPHEUS_SMOKE_DATA_ROOT and MORPHEUS_SMOKE_CONFIG_ROOT would hide the memory: from here on the real branches answer.
+    $env:MORPHEUS_SMOKE_DATA_ROOT = $null
+    $env:MORPHEUS_SMOKE_CONFIG_ROOT = $null
+    Remove-Item -LiteralPath $StatePath -Force -ErrorAction SilentlyContinue
+    $RootsDir = Join-Path $Root 'MORPHEUS roots'
+    $RootsExe = Join-Path $RootsDir 'morpheus.exe'
+    $RootsUninstaller = Join-Path $RootsDir 'unins000.exe'
+    $FirstData = Join-Path $Root 'first data'
+    $SecondData = Join-Path $Root 'second data'
+    $ThirdData = Join-Path $Root 'third data'
+    $ForeignData = Join-Path $Root 'foreign data'
+    $DataDirParameter = { param($Directory) '/MORPHEUSDATADIR="' + $Directory + '"' }
+    $ConfigDirParameter = { param($Directory) '/MORPHEUSCONFIGDIR="' + $Directory + '"' }
+
+    # Runs one silent installation and returns what it wrote into install.log.
+    function Install-Roots([string] $Name, [string] $Clients = '', [string[]] $Roots = @(), [switch] $Refused) {
+        Remove-Item -LiteralPath $FailureLog -Force -ErrorAction SilentlyContinue
+        $Code = Invoke-SmokeSetup -InstallDirValue $RootsDir -LogPath (Join-Path $Root "roots-$Name.log") -Clients $Clients -Roots $Roots
+        Assert-True (Test-Path -LiteralPath $FailureLog -PathType Leaf) "[$Name] install.log was not written; the code of Setup is $Code."
+        $Text = Get-Content -Raw -LiteralPath $FailureLog -Encoding UTF8
+        if ($Refused) { Assert-True ($Code -ne 0) "[$Name] Setup accepted what it must refuse: $Text" }
+        else { Assert-True ($Code -eq 0) "[$Name] Setup failed with exit code ${Code}: $Text" }
+        return $Text
+    }
+
+    function Uninstall-Roots([string] $Name) {
+        Remove-Item -LiteralPath $FailureLog -Force -ErrorAction SilentlyContinue
+        $Process = Start-Process -FilePath $RootsUninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/LOG="' + (Join-Path $Root "roots-$Name.log") + '"')) -Wait -PassThru -NoNewWindow
+        Assert-True ($Process.ExitCode -eq 0) "[$Name] the uninstaller failed with exit code $($Process.ExitCode)."
+        if (Test-Path -LiteralPath $FailureLog) { return Get-Content -Raw -LiteralPath $FailureLog -Encoding UTF8 }
+        return ''
+    }
+
+    function Assert-Roots([string] $Name, [string] $Text, [string] $Data, [string] $DataSource, [string] $Config, [string] $ConfigSource) {
+        $Expected = "installation roots: data=$Data ($DataSource) configuration=$Config ($ConfigSource)"
+        Assert-True ($Text.Contains($Expected)) "[$Name] install.log does not say '$Expected': $Text"
+        Assert-True ((Get-RememberedValue 'DataRoot') -ceq $Data -and (Get-RememberedValue 'ConfigRoot') -ceq $Config) "[$Name] the effective roots were not remembered."
+    }
+
+    function Assert-Variables([string] $Name, [object] $Data, [object] $Config) {
+        Assert-True ((Get-SmokeVariable 'MORPHEUS_DATA_DIR') -ceq $Data) "[$Name] MORPHEUS_DATA_DIR is '$(Get-SmokeVariable 'MORPHEUS_DATA_DIR')', expected '$Data'."
+        Assert-True ((Get-SmokeVariable 'MORPHEUS_CONFIG_DIR') -ceq $Config) "[$Name] MORPHEUS_CONFIG_DIR is '$(Get-SmokeVariable 'MORPHEUS_CONFIG_DIR')', expected '$Config'."
+    }
+
+    $ClientBytes = { [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($ClaudeDesktopConfig)) }
+
+    # A first Standard installation writes no variable.
+    $Text = Install-Roots 'standard'
+    Assert-Roots 'standard' $Text $DefaultDataRoot 'default' $DefaultConfigRoot 'default'
+    Assert-Variables 'standard' $null $null
+
+    # A named root is effective and remembered, the other keeps its value, and the terminal follows.
+    $Text = Install-Roots 'named' -Clients 'claude-desktop' -Roots @(& $DataDirParameter $FirstData)
+    Assert-Roots 'named' $Text $FirstData 'command line /MORPHEUSDATADIR' $DefaultConfigRoot 'previous installation'
+    Assert-Variables 'named' $FirstData $DefaultConfigRoot
+    $Client = (Read-Json -Path $ClaudeDesktopConfig).mcpServers.morpheus
+    Assert-True ($Client.env.MORPHEUS_DATA_DIR -ceq $FirstData -and $Client.env.MORPHEUS_CONFIG_DIR -ceq $DefaultConfigRoot) '[named] the client did not receive the effective roots.'
+    foreach ($Name in @('MORPHEUS_DATA_DIR', 'MORPHEUS_CONFIG_DIR')) { [Environment]::SetEnvironmentVariable($Name, (Get-SmokeVariable $Name)) }
+    try { $Paths = (& $RootsExe 'paths' | Out-String) }
+    finally { foreach ($Name in @('MORPHEUS_DATA_DIR', 'MORPHEUS_CONFIG_DIR')) { [Environment]::SetEnvironmentVariable($Name, $null) } }
+    Assert-True ($LASTEXITCODE -eq 0 -and $Paths.Contains((Join-Path $FirstData 'morpheus.db'))) "[named] a terminal does not open the database of the chosen directory: $Paths"
+
+    # A silent update that names nothing keeps both roots, and no client is to repair for them.
+    $BytesBefore = & $ClientBytes
+    $Text = Install-Roots 'update'
+    Assert-Roots 'update' $Text $FirstData 'previous installation' $DefaultConfigRoot 'previous installation'
+    Assert-Variables 'update' $FirstData $DefaultConfigRoot
+    Assert-True (-not $Text.Contains('client left to repair')) "[update] a client is to repair although nothing changed: $Text"
+    Assert-True ((& $ClientBytes) -ceq $BytesBefore) '[update] the client configuration changed.'
+
+    # What is refused changes nothing: neither the program, nor the memory, nor the environment.
+    $Junction = Join-Path $Root 'junction'
+    New-Item -ItemType Junction -Path $Junction -Target $RootsDir | Out-Null
+    $AbsentDrive = @([char[]]'QRSTUVWXYZ' | ForEach-Object { "${_}:\" } | Where-Object { -not (Test-Path -LiteralPath $_) })[0]
+    $RefusedRoots = @(
+        @{ Name = 'relative'; Roots = @('/MORPHEUSDATADIR=donnees'); Parameter = '/MORPHEUSDATADIR' }
+        @{ Name = 'drive-relative'; Roots = @('/MORPHEUSDATADIR=C:donnees'); Parameter = '/MORPHEUSDATADIR' }
+        @{ Name = 'empty'; Roots = @('/MORPHEUSDATADIR='); Parameter = '/MORPHEUSDATADIR' }
+        @{ Name = 'relative-config'; Roots = @('/MORPHEUSCONFIGDIR=config'); Parameter = '/MORPHEUSCONFIGDIR' }
+        @{ Name = 'absent-drive'; Roots = @(& $DataDirParameter "${AbsentDrive}data"); Parameter = '/MORPHEUSDATADIR' }
+        @{ Name = 'under-program'; Roots = @(& $DataDirParameter (Join-Path $RootsDir 'data')); Parameter = '/MORPHEUSDATADIR' }
+        @{ Name = 'under-program-config'; Roots = @(& $ConfigDirParameter $RootsDir); Parameter = '/MORPHEUSCONFIGDIR' }
+        @{ Name = 'under-program-prefix'; Roots = @(& $DataDirParameter ('\\?\' + (Join-Path $RootsDir 'data'))); Parameter = '/MORPHEUSDATADIR' }
+        @{ Name = 'under-program-junction'; Roots = @(& $DataDirParameter (Join-Path $Junction 'data')); Parameter = '/MORPHEUSDATADIR' }
+    )
+    $TreeBefore = & $TreeOf $RootsDir
+    foreach ($Case in $RefusedRoots) {
+        $Text = Install-Roots $Case.Name -Clients 'claude-desktop' -Roots $Case.Roots -Refused
+        Assert-True ($Text.Contains('installation refused') -and $Text.Contains($Case.Parameter)) "[$($Case.Name)] install.log does not name the parameter: $Text"
+        Assert-True ((& $TreeOf $RootsDir) -ceq $TreeBefore) "[$($Case.Name)] a refused root changed the installation."
+        Assert-True ((Get-RememberedValue 'DataRoot') -ceq $FirstData -and (Get-RememberedValue 'ConfigRoot') -ceq $DefaultConfigRoot) "[$($Case.Name)] a refusal changed the remembered roots."
+        Assert-Variables $Case.Name $FirstData $DefaultConfigRoot
+        Assert-True ((& $ClientBytes) -ceq $BytesBefore) "[$($Case.Name)] a refusal changed the client configuration."
+    }
+    [System.IO.Directory]::Delete($Junction)
+
+    # The engine refuses after the checks of the wizard: same result.
+    $StateFile = Join-Path $RootsDir 'state.db'
+    [System.IO.File]::WriteAllText($StateFile, "SQLite format 3$([char]0)", [System.Text.Encoding]::ASCII)
+    $Text = Install-Roots 'engine-refusal' -Clients 'claude-desktop' -Roots @(& $DataDirParameter $SecondData) -Refused
+    Assert-True ($Text.Contains($StateFile)) "[engine-refusal] another reason refused the installation: $Text"
+    Assert-True ((Get-RememberedValue 'DataRoot') -ceq $FirstData) '[engine-refusal] the remembered root changed.'
+    Assert-Variables 'engine-refusal' $FirstData $DefaultConfigRoot
+    Assert-True ((& $ClientBytes) -ceq $BytesBefore) '[engine-refusal] the client configuration changed.'
+    Remove-Item -LiteralPath $StateFile -Force
+
+    # A remembered root goes through the same checks as a typed one.
+    Set-ItemProperty -LiteralPath $SmokeRegistryKey -Name 'Inno Setup CodeFile: DataRoot' -Value "${AbsentDrive}data"
+    $Text = Install-Roots 'remembered-absent-drive' -Refused
+    Assert-True ($Text.Contains("${AbsentDrive}data") -and $Text.Contains('retenu de l')) "[remembered-absent-drive] install.log does not say where the root comes from: $Text"
+    Set-ItemProperty -LiteralPath $SmokeRegistryKey -Name 'Inno Setup CodeFile: DataRoot' -Value (Join-Path $RootsDir 'data')
+    $Text = Install-Roots 'remembered-under-program' -Refused
+    Assert-True ($Text.Contains((Join-Path $RootsDir 'data')) -and $Text.Contains('retenu de l')) "[remembered-under-program] install.log does not say where the root comes from: $Text"
+    Set-ItemProperty -LiteralPath $SmokeRegistryKey -Name 'Inno Setup CodeFile: DataRoot' -Value $FirstData
+
+    # Other roots: a client nobody named keeps its own, byte for byte, and install.log says so.
+    $Text = Install-Roots 'other-roots' -Roots @(& $DataDirParameter $SecondData)
+    Assert-Roots 'other-roots' $Text $SecondData 'command line /MORPHEUSDATADIR' $DefaultConfigRoot 'previous installation'
+    Assert-Variables 'other-roots' $SecondData $DefaultConfigRoot
+    Assert-True ((& $ClientBytes) -ceq $BytesBefore) '[other-roots] a silent installation changed a client nobody named.'
+    Assert-True ($Text.Contains("client left to repair: claude-desktop (changed: roots) data=$FirstData")) "[other-roots] install.log does not name the client left to repair: $Text"
+    $Text = Install-Roots 'named-client' -Clients 'claude-desktop'
+    $Client = (Read-Json -Path $ClaudeDesktopConfig).mcpServers.morpheus
+    Assert-True ($Client.env.MORPHEUS_DATA_DIR -ceq $SecondData -and $Client.env.MORPHEUS_CONFIG_DIR -ceq $DefaultConfigRoot) '[named-client] the named client was not repaired.'
+    Assert-True (-not $Text.Contains('client left to repair')) "[named-client] the repaired client is said to be left: $Text"
+
+    # A value the user wrote stays, install.log names the database the terminal keeps, and the uninstaller leaves it too.
+    Set-ItemProperty -LiteralPath $SmokeEnvironmentKey -Name 'MORPHEUS_DATA_DIR' -Value '%MORPHEUS_SMOKE_HOME%\foreign data' -Type ExpandString
+    $Text = Install-Roots 'foreign-variable' -Roots @(& $DataDirParameter $ThirdData)
+    Assert-Roots 'foreign-variable' $Text $ThirdData 'command line /MORPHEUSDATADIR' $DefaultConfigRoot 'previous installation'
+    Assert-Variables 'foreign-variable' '%MORPHEUS_SMOKE_HOME%\foreign data' $DefaultConfigRoot
+    Assert-True ($Text.Contains("user variable kept, the installer did not write it: MORPHEUS_DATA_DIR=$ForeignData")) "[foreign-variable] install.log does not name the kept value: $Text"
+    Assert-True ($Text.Contains("terminal roots: data=$ForeignData configuration=$DefaultConfigRoot")) "[foreign-variable] install.log does not say which database the terminal keeps: $Text"
+    foreach ($Directory in @($ThirdData, $DefaultConfigRoot)) {
+        New-Item -ItemType Directory -Force -Path $Directory | Out-Null
+        Set-Content -LiteralPath (Join-Path $Directory 'mine.txt') -Value 'mine' -Encoding ascii
+    }
+    $Text = Uninstall-Roots 'uninstall-foreign'
+    Assert-Variables 'uninstall-foreign' '%MORPHEUS_SMOKE_HOME%\foreign data' $null
+    Assert-True ($Text.Contains('user variable removed: MORPHEUS_CONFIG_DIR') -and $Text.Contains('user variable kept')) "[uninstall-foreign] install.log does not say what was removed and kept: $Text"
+    foreach ($Directory in @($ThirdData, $DefaultConfigRoot)) {
+        Assert-True (Test-Path -LiteralPath (Join-Path $Directory 'mine.txt')) "[uninstall-foreign] the uninstaller touched $Directory."
+    }
+
+    # With no memory, the user variable comes before the registry of the clients; alone, it holds the configuration too.
+    $Text = Install-Roots 'variable-source'
+    Assert-Roots 'variable-source' $Text $ForeignData 'user variable' (Join-Path $ForeignData 'config') 'user variable'
+    Assert-Variables 'variable-source' '%MORPHEUS_SMOKE_HOME%\foreign data' (Join-Path $ForeignData 'config')
+    [void](Uninstall-Roots 'uninstall-variable-source')
+    Assert-Variables 'uninstall-variable-source' '%MORPHEUS_SMOKE_HOME%\foreign data' $null
+    Remove-ItemProperty -LiteralPath $SmokeEnvironmentKey -Name 'MORPHEUS_DATA_DIR'
+
+    # Back to the default roots: what the installer wrote goes.
+    [void](Install-Roots 'custom-again' -Clients 'claude-desktop' -Roots @((& $DataDirParameter $FirstData), (& $ConfigDirParameter (Join-Path $Root 'first config'))))
+    Assert-Variables 'custom-again' $FirstData (Join-Path $Root 'first config')
+    $Text = Install-Roots 'back-to-default' -Clients 'claude-desktop' -Roots @((& $DataDirParameter $DefaultDataRoot), (& $ConfigDirParameter $DefaultConfigRoot))
+    Assert-Roots 'back-to-default' $Text $DefaultDataRoot 'command line /MORPHEUSDATADIR' $DefaultConfigRoot 'command line /MORPHEUSCONFIGDIR'
+    Assert-Variables 'back-to-default' $null $null
+
+    # An installation of a version that remembered nothing: only the registry of the clients carries the roots. They are kept,
+    # and the terminal, for which nobody chose them, stays where it is, at this installation and at the next one.
+    [void](Install-Roots 'before-memory' -Clients 'claude-desktop' -Roots @(& $DataDirParameter $FirstData))
+    $ForgetMemory = {
+        foreach ($Name in @('DataRoot', 'ConfigRoot', 'WrittenDataDir', 'WrittenConfigDir', 'DataRootFromClients', 'ConfigRootFromClients')) {
+            Remove-ItemProperty -LiteralPath $SmokeRegistryKey -Name "Inno Setup CodeFile: $Name" -ErrorAction SilentlyContinue
+        }
+    }
+    & $ForgetMemory
+    foreach ($Name in @('MORPHEUS_DATA_DIR', 'MORPHEUS_CONFIG_DIR')) { Remove-ItemProperty -LiteralPath $SmokeEnvironmentKey -Name $Name }
+    $BytesBefore = & $ClientBytes
+    foreach ($Case in @(@{ Name = 'registry-source'; Source = 'client registry' }, @{ Name = 'registry-source-again'; Source = 'previous installation' })) {
+        $Text = Install-Roots $Case.Name
+        Assert-Roots $Case.Name $Text $FirstData $Case.Source $DefaultConfigRoot $Case.Source
+        Assert-Variables $Case.Name $null $null
+        Assert-True ($Text.Contains("terminal roots: data=$DefaultDataRoot configuration=$DefaultConfigRoot (no variable written for data: only the AI clients carried $FirstData)")) "[$($Case.Name)] install.log does not say that the terminal keeps its database: $Text"
+        Assert-True ((& $ClientBytes) -ceq $BytesBefore) "[$($Case.Name)] the client configuration changed."
+    }
+
+    # The same installation, where the user set one variable: that root is chosen, the other one is still carried by the
+    # clients alone, and its variable is not written, at this installation and at the next one.
+    & $ForgetMemory
+    $OneConfig = Join-Path $Root 'one config'
+    Set-ItemProperty -LiteralPath $SmokeEnvironmentKey -Name 'MORPHEUS_CONFIG_DIR' -Value $OneConfig -Type String
+    foreach ($Case in @(@{ Name = 'one-variable'; Data = 'client registry'; Config = 'user variable' }, @{ Name = 'one-variable-again'; Data = 'previous installation'; Config = 'previous installation' })) {
+        $Text = Install-Roots $Case.Name
+        Assert-Roots $Case.Name $Text $FirstData $Case.Data $OneConfig $Case.Config
+        Assert-Variables $Case.Name $null $OneConfig
+        Assert-True ($Text.Contains("terminal roots: data=$DefaultDataRoot configuration=$OneConfig (no variable written for data")) "[$($Case.Name)] install.log does not say that the terminal keeps its database: $Text"
+        Assert-True ((& $ClientBytes) -ceq $BytesBefore) "[$($Case.Name)] the client configuration changed."
+    }
+    [void](Uninstall-Roots 'uninstall-roots')
+    Assert-Variables 'uninstall-roots' $null $OneConfig
+    Assert-True (-not (Test-Path -LiteralPath $RootsDir)) 'Program directory was not removed by the last uninstall.'
+    Assert-RealMachineUntouched -Before $RealMachineBefore -When 'at the end'
+
     Assert-True ((Test-Path -LiteralPath $RealClaudeDesktopConfig) -eq $RealConfigExistedBefore) "The real Claude Desktop configuration file's existence changed by the end of the smoke run."
     if ($RealConfigExistedBefore) {
         Assert-True ((Get-FileHash -LiteralPath $RealClaudeDesktopConfig -Algorithm SHA256).Hash -eq $RealConfigHashBefore) 'The real Claude Desktop configuration file was modified by the end of the smoke run.'
     }
 
     Write-Host 'MORPHEUS Windows setup MCP smoke verification: PASS' -ForegroundColor Green
-    Write-Host 'wizard-select=PASS foreign-preservation=PASS state-agreement=PASS idempotent=PASS open-server-refusal=PASS upgrade-once-closed=PASS foreign-directory=PASS root-under-program=PASS modified-preserved=PASS clean-removed=PASS state-refusal=PASS uninstall-keeps-state=PASS real-machine-untouched=PASS'
+    Write-Host 'wizard-select=PASS foreign-preservation=PASS state-agreement=PASS idempotent=PASS open-server-refusal=PASS upgrade-once-closed=PASS foreign-directory=PASS root-under-program=PASS modified-preserved=PASS clean-removed=PASS state-refusal=PASS uninstall-keeps-state=PASS confined=PASS remembered-roots=PASS named-roots=PASS refused-roots=PASS named-clients-only=PASS user-variables=PASS real-machine-untouched=PASS'
 }
 finally {
     # Best-effort cleanup even on failure: never leave a real (smoke-identified) HKCU key or sandbox files
     # behind longer than necessary.
-    $LeftoverUninstaller = Join-Path $InstallDir 'unins000.exe'
-    if (Test-Path -LiteralPath $LeftoverUninstaller -PathType Leaf) {
+    foreach ($Directory in @($InstallDir, (Join-Path $Root 'MORPHEUS roots'))) {
+        $LeftoverUninstaller = Join-Path $Directory 'unins000.exe'
+        if (-not (Test-Path -LiteralPath $LeftoverUninstaller -PathType Leaf)) { continue }
         try {
             Start-Process -FilePath $LeftoverUninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -NoNewWindow -ErrorAction SilentlyContinue | Out-Null
         }
@@ -314,5 +606,6 @@ finally {
     foreach ($Name in $SmokeEnvNames) {
         [Environment]::SetEnvironmentVariable($Name, $SavedEnv[$Name])
     }
+    Remove-Item -LiteralPath $SmokeSoftwareKey -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $Root -Recurse -Force -ErrorAction SilentlyContinue
 }

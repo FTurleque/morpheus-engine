@@ -91,6 +91,23 @@ MORPHEUS. 1.2.5 les effaçait. Le refus nomme l'emplacement ; le déplacer, puis
 [INSTALLATION.md](INSTALLATION.md#des-données-morpheus-sont-dans-le-répertoire-du-programme). Ne pas désinstaller 1.2.5
 avant : son désinstalleur efface tout ce répertoire. Celui de 1.2.6 n'y retire que le programme.
 
+**Setup Windows silencieux : nommer les clients IA.** 1.2.5 mettait à jour, sans qu'on le demande, un client déjà configuré dont
+l'entrée était périmée. 1.2.6 ne modifie que les clients nommés par `/MORPHEUSMCPCLIENTS`. Un déploiement qui comptait sur
+cette mise à jour doit les nommer ; `%LOCALAPPDATA%\MORPHEUS\install.log` liste ceux qui restent à réparer. Copilot CLI,
+Claude Code et Codex gardent leur entrée même nommés : [MCP_CLIENTS.md](MCP_CLIENTS.md#1-installation-windows-recommandée).
+
+**Setup Windows : le terminal suit les répertoires choisis.** Après une installation Avancée, les commandes `morpheus` du terminal
+ouvraient encore la base par défaut, alors que les clients IA utilisaient les répertoires choisis. 1.2.6 écrit
+`MORPHEUS_DATA_DIR` et `MORPHEUS_CONFIG_DIR` pour l'utilisateur : **le terminal change de base**, ses journaux et ses
+sauvegardes aussi. L'ancienne base reste sur le disque ; `morpheus --data-dir "%LOCALAPPDATA%\MORPHEUS\data" projects list` la
+lit dans l'invite de commandes. Une archive portable lancée par le même utilisateur suit aussi ces variables. Le résumé du setup annonce le
+changement. Une mise à jour silencieuse ne change pas la base du terminal si seuls les clients IA portaient ces répertoires.
+Après un retour à 1.2.5, ces deux variables restent : les retirer à la main dans les variables d'environnement de Windows.
+
+1.2.5 ne retenait pas les répertoires choisis. À la première mise à jour, 1.2.6 les reprend des clients IA configurés ; si
+aucun ne l'est, les choisir une dernière fois dans l'installation Avancée. Vérifier dans tous les cas ceux que la page affiche :
+[INSTALLATION.md](INSTALLATION.md#choisir-les-répertoires-de-données-et-de-configuration).
+
 ## Sauvegarde obligatoire
 
 Elle se prend **avec la version déjà installée**, avant d'installer la nouvelle.
@@ -168,6 +185,9 @@ Il n'existe pas de migration descendante. Le retour se fait ainsi :
 
 5. Démarrer 1.2.5 et vérifier projets, snapshots actifs et historique.
 6. Retirer ou adapter les intégrations MCP qui pointent vers le binaire 1.2.6.
+7. Sous Windows, le setup 1.2.5 propose de nouveau les répertoires par défaut : choisir les vôtres dans l'installation Avancée.
+   `MORPHEUS_DATA_DIR` et `MORPHEUS_CONFIG_DIR` restent en place et 1.2.5 les suit ; les retirer à la main si le terminal doit
+   revenir à la base par défaut.
 
 La restauration est hors ligne : elle échoue tant qu'un serveur tient la base, et ne doit jamais être tentée par-dessus
 une base utilisée par une instance active.

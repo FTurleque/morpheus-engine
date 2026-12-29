@@ -236,6 +236,18 @@ MORPHEUS_DB
 
 Linux respecte aussi `XDG_DATA_HOME`, `XDG_CONFIG_HOME` et `XDG_STATE_HOME`.
 
+Paramètres du setup Windows, en plus de ceux d'Inno Setup :
+
+```text
+/MORPHEUSDATADIR="D:\donnees"       répertoire de données
+/MORPHEUSCONFIGDIR="D:\config"      répertoire de configuration
+/MORPHEUSMCPCLIENTS="id1,id2"       en silencieux, les seuls clients IA à configurer
+```
+
+Le setup retient les deux répertoires d'une version à l'autre et écrit `MORPHEUS_DATA_DIR` et `MORPHEUS_CONFIG_DIR` pour
+l'utilisateur quand l'un d'eux n'est pas celui par défaut :
+[racines retenues par l'installeur](../docs/developer/specifications/installer-chosen-roots.md).
+
 ## Documentation
 
 - [Installation](../docs/user/INSTALLATION.md)

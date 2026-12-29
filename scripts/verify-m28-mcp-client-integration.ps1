@@ -598,8 +598,158 @@ exit /b 2
     New-Item -ItemType Directory -Force -Path $S13Package | Out-Null
     Assert-S13Profile (Join-Path $S13MsixProfile 'claude_desktop_config.json') 'a registered MSIX package must select its profile'
 
+    # Scenario 15: a repair says what changed. The wizard ticks a repair of the command alone; a repair that changes a
+    # root moves the client to another database, so the report names it and the roots the client has today.
+    $S15Root = Join-Path $Root2 'scenario-15'
+    $S15OldInstall = Join-Path $S15Root 'MORPHEUS-old'
+    $S15NewInstall = Join-Path $S15Root 'MORPHEUS-new'
+    $S15Bin = Join-Path $S15Root 'bin'
+    New-Item -ItemType Directory -Force -Path $S15OldInstall, $S15NewInstall, $S15Bin | Out-Null
+    New-Item -ItemType File -Force -Path (Join-Path $S15OldInstall 'morpheus.exe'), (Join-Path $S15NewInstall 'morpheus.exe') | Out-Null
+    New-FakeMcpCli -Directory $S15Bin -Name 'claude' | Out-Null
+    # An accent: the wizard shows these paths, and reads them through the INI functions of Windows.
+    $S15Data = Join-Path $S15Root ('donn' + [char]0xE9 + 'es')
+    $S15Config = Join-Path $S15Root 'config'
+    $S15OtherData = Join-Path $S15Root 'other data'
+    $S15OtherConfig = Join-Path $S15Root 'other config'
+    $S15StatePath = Join-Path $S15Root 'state.json'
+    $S15JetBrainsConfig = Join-Path $S15Root 'jetbrains\mcp.json'
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $S15JetBrainsConfig) | Out-Null
+    $env:Path = $S15Bin
+    & $Manager -InstallRoot $S15OldInstall -CopilotJetBrains -ClaudeCode -Strict `
+        -DataRoot $S15Data -ConfigRoot $S15Config `
+        -StatePath $S15StatePath -LogPath (Join-Path $S15Root 'install.log') -BackupRoot (Join-Path $S15Root 'backups') `
+        -CopilotJetBrainsConfigPath $S15JetBrainsConfig
+    $env:Path = $BasePath
+
+    $S15Cases = @(
+        @{ Name = 'command-only'; Install = $S15NewInstall; Data = $S15Data; Config = $S15Config; Cause = 'command' }
+        @{ Name = 'data-only'; Install = $S15OldInstall; Data = $S15OtherData; Config = $S15Config; Cause = 'roots' }
+        @{ Name = 'config-only'; Install = $S15OldInstall; Data = $S15Data; Config = $S15OtherConfig; Cause = 'roots' }
+        @{ Name = 'command-and-roots'; Install = $S15NewInstall; Data = $S15OtherData; Config = $S15OtherConfig; Cause = 'command,roots' }
+        @{ Name = 'nothing'; Install = $S15OldInstall; Data = $S15Data; Config = $S15Config; Cause = '' }
+    )
+    foreach ($Case in $S15Cases) {
+        $S15ReportPath = Join-Path $S15Root "report-$($Case.Name).ini"
+        $S15Report = Invoke-Detect -DetectInstallRoot $Case.Install `
+            -DetectDataRoot $Case.Data -DetectConfigRoot $Case.Config `
+            -DetectStatePath $S15StatePath -DetectOut $S15ReportPath `
+            -DetectCopilotJetBrainsConfig $S15JetBrainsConfig `
+            -DetectClaudeDesktopConfig (Join-Path $S15Root 'no-claude-desktop\claude_desktop_config.json') `
+            -DetectPath $S15Bin
+        foreach ($Section in @('copilot-jetbrains', 'claude-code')) {
+            $Expected = if ($Case.Cause -eq '') { 'AlreadyManaged' } else { 'NeedsRepair' }
+            Assert-ClientState $S15Report $Section $Expected "Scenario15-$($Case.Name)"
+            $Row = $S15Report[$Section]
+            Assert-True ($Row['RepairCause'] -ceq $Case.Cause) "Scenario15-$($Case.Name) - $Section.RepairCause expected '$($Case.Cause)' but was '$($Row['RepairCause'])'."
+            $Supported = if ($Case.Cause -ne '' -and $Section -eq 'copilot-jetbrains') { '1' } else { '0' }
+            Assert-True ($Row['RepairSupported'] -ceq $Supported) "Scenario15-$($Case.Name) - $Section.RepairSupported expected '$Supported' but was '$($Row['RepairSupported'])'."
+            Assert-True ($Row['CurrentDataRoot'] -ceq $S15Data) "Scenario15-$($Case.Name) - $Section.CurrentDataRoot was '$($Row['CurrentDataRoot'])'."
+            Assert-True ($Row['CurrentConfigRoot'] -ceq $S15Config) "Scenario15-$($Case.Name) - $Section.CurrentConfigRoot was '$($Row['CurrentConfigRoot'])'."
+        }
+        Assert-True ($S15Report['claude-desktop']['RepairCause'] -eq '' -and $S15Report['claude-desktop']['CurrentDataRoot'] -eq '') `
+            "Scenario15-$($Case.Name) - a client MORPHEUS does not manage has no root to name."
+    }
+
+    # The wizard reads the report with GetPrivateProfileString: the first section and an accent must survive it.
+    Add-Type -Namespace MorpheusM28 -Name IniFile -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern int GetPrivateProfileString(string section, string key, string fallback, System.Text.StringBuilder value, int size, string path);
+'@
+    function Read-IniValueAsSetup([string] $Path, [string] $Section, [string] $Key) {
+        $Buffer = New-Object System.Text.StringBuilder 1024
+        [void][MorpheusM28.IniFile]::GetPrivateProfileString($Section, $Key, '<absent>', $Buffer, $Buffer.Capacity, $Path)
+        return $Buffer.ToString()
+    }
+    $S15RootsReport = Join-Path $S15Root 'report-data-only.ini'
+    foreach ($Section in @('copilot-jetbrains', 'claude-code')) {
+        Assert-True ((Read-IniValueAsSetup $S15RootsReport $Section 'NeedsRepair') -eq '1') "Scenario15 - Windows does not read section '$Section' of the Detect report."
+        Assert-True ((Read-IniValueAsSetup $S15RootsReport $Section 'CurrentDataRoot') -ceq $S15Data) "Scenario15 - Windows does not read the accent of $Section.CurrentDataRoot."
+    }
+
+    # Scenario 16: -Action Roots gives the roots of the registry and starts no client. A client that would answer leaves a
+    # trace, and the roots do not come from the arguments.
+    $S16Root = Join-Path $Root2 'scenario-16'
+    $S16Bin = Join-Path $S16Root 'bin'
+    New-Item -ItemType Directory -Force -Path $S16Bin | Out-Null
+    foreach ($Name in @('copilot', 'claude', 'codex')) {
+        Set-Content -LiteralPath (Join-Path $S16Bin "$Name.cmd") -Value "@echo started>`"%~dp0started.txt`"" -Encoding ascii
+    }
+    function Get-RegistryRoots([string] $State, [string] $Name) {
+        $Report = Join-Path $S16Root "$Name.ini"
+        $SavedPath = $env:Path
+        try {
+            $env:Path = $S16Bin
+            & $Manager -InstallRoot (Join-Path $S16Root 'not installed yet') -Action Roots -StatePath $State `
+                -LogPath (Join-Path $S16Root 'roots.log') -Out $Report 3> $null
+        }
+        finally { $env:Path = $SavedPath }
+        return @((Read-IniValueAsSetup $Report 'Roots' 'DataRoot'), (Read-IniValueAsSetup $Report 'Roots' 'ConfigRoot'))
+    }
+    $S16StateBefore = (Get-FileHash -LiteralPath $S15StatePath -Algorithm SHA256).Hash
+    $S16Roots = Get-RegistryRoots $S15StatePath 'registry'
+    Assert-True ($S16Roots[0] -ceq $S15Data -and $S16Roots[1] -ceq $S15Config) "Scenario16 - the registry roots were '$($S16Roots -join "', '")'."
+    Assert-True ((Get-FileHash -LiteralPath $S15StatePath -Algorithm SHA256).Hash -eq $S16StateBefore) 'Scenario16 - -Action Roots changed the registry.'
+    $S16Roots = Get-RegistryRoots (Join-Path $S16Root 'absent.json') 'absent'
+    Assert-True ($S16Roots[0] -eq '' -and $S16Roots[1] -eq '') "Scenario16 - an absent registry gave '$($S16Roots -join "', '")'."
+    $S16Invalid = Join-Path $S16Root 'invalid.json'
+    [System.IO.File]::WriteAllText($S16Invalid, '{ invalid json', [System.Text.UTF8Encoding]::new($false))
+    $S16Roots = Get-RegistryRoots $S16Invalid 'invalid'
+    Assert-True ($S16Roots[0] -eq '' -and $S16Roots[1] -eq '') "Scenario16 - an unreadable registry gave '$($S16Roots -join "', '")'."
+    Assert-True ((Get-Content -Raw -LiteralPath $S16Invalid) -eq '{ invalid json') 'Scenario16 - an unreadable registry was changed.'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $S16Bin 'started.txt'))) 'Scenario16 - -Action Roots started a client.'
+
+    # Scenario 17: an outdated entry of a command line client is not updated by this manager. It stays as it is, in the client
+    # and in the registry, and the manager says which roots the client keeps: on the console, in its log, and as a failure
+    # when -Strict asks for one.
+    $S17Root = Join-Path $Root2 'scenario-17'
+    $S17Bin = Join-Path $S17Root 'bin'
+    $S17Install = Join-Path $S17Root 'MORPHEUS'
+    New-Item -ItemType Directory -Force -Path $S17Bin, $S17Install | Out-Null
+    New-Item -ItemType File -Force -Path (Join-Path $S17Install 'morpheus.exe') | Out-Null
+    $S17Clients = @(
+        @{ Id = 'copilot-cli'; Tool = 'copilot'; Selection = @{ CopilotCli = $true } }
+        @{ Id = 'claude-code'; Tool = 'claude'; Selection = @{ ClaudeCode = $true } }
+        @{ Id = 'codex'; Tool = 'codex'; Selection = @{ Codex = $true } }
+    )
+    $SavedPath = $env:Path
+    try {
+        $env:Path = $S17Bin
+        foreach ($Client in $S17Clients) {
+            New-FakeMcpCli -Directory $S17Bin -Name $Client.Tool | Out-Null
+            $S17State = Join-Path $S17Root "$($Client.Id).json"
+            $S17Log = Join-Path $S17Root "$($Client.Id).log"
+            $S17Selection = $Client.Selection
+            $S17Common = @{ InstallRoot = $S17Install; StatePath = $S17State; LogPath = $S17Log; BackupRoot = (Join-Path $S17Root 'backups') }
+            & $Manager @S17Common @S17Selection -Strict -DataRoot (Join-Path $S17Root 'data') -ConfigRoot (Join-Path $S17Root 'config')
+            $S17CliState = Join-Path $S17Bin "$($Client.Tool).state"
+            $S17EntryBefore = Get-Content -Raw -LiteralPath $S17CliState
+            $S17Moved = @{ DataRoot = (Join-Path $S17Root 'other data'); ConfigRoot = (Join-Path $S17Root 'config') }
+
+            $S17Warnings = @()
+            & $Manager @S17Common @S17Selection @S17Moved -WarningVariable S17Warnings -WarningAction SilentlyContinue
+            $S17Said = $S17Warnings -join ' '
+            Assert-True ($S17Said.Contains('keeps its outdated MORPHEUS entry') -and $S17Said.Contains("data '$(Join-Path $S17Root 'data')'")) "Scenario17 - $($Client.Id): the manager does not say which roots the client keeps: '$S17Said'."
+            Assert-True ($S17Said.Contains("$($Client.Tool) mcp remove morpheus")) "Scenario17 - $($Client.Id): the manager does not say how to update the entry."
+            $S17LogText = Get-Content -Raw -LiteralPath $S17Log
+            Assert-True ($S17LogText.Contains("PRESERVE client=$($Client.Id) reason=outdated-entry-not-updated changed=roots")) "Scenario17 - $($Client.Id): the log does not name the client left outdated."
+            Assert-True ((Get-Content -Raw -LiteralPath $S17CliState) -ceq $S17EntryBefore) "Scenario17 - $($Client.Id): the entry changed."
+            Assert-True ((Read-Json -Path $S17State).clients[0].dataRoot -ceq (Join-Path $S17Root 'data')) "Scenario17 - $($Client.Id): the registry claims roots the client does not have."
+
+            $S17Failed = $false
+            try { & $Manager @S17Common @S17Selection @S17Moved -Strict } catch { $S17Failed = $true }
+            Assert-True $S17Failed "Scenario17 - $($Client.Id): -Strict accepted an entry left outdated."
+
+            # The way the message gives: once the entry is removed, the client is configured with the new roots.
+            & (Join-Path $S17Bin "$($Client.Tool).cmd") mcp remove morpheus | Out-Null
+            & $Manager @S17Common @S17Selection @S17Moved -Strict
+            Assert-True ((Get-Content -Raw -LiteralPath $S17CliState).Contains((Join-Path $S17Root 'other data'))) "Scenario17 - $($Client.Id): the client was not configured again."
+        }
+    }
+    finally { $env:Path = $SavedPath }
+
     Write-Host 'M28 MCP client preflight verification: PASS' -ForegroundColor Green
-    Write-Host 'scenarios=16 states=NotDetected,Available,AlreadyManaged,NeedsRepair,Conflict shim-rejection=PASS stale-repair=PASS timeout-bound=PASS'
+    Write-Host 'scenarios=19 states=NotDetected,Available,AlreadyManaged,NeedsRepair,Conflict shim-rejection=PASS stale-repair=PASS timeout-bound=PASS repair-cause=PASS registry-roots=PASS outdated-cli-entry-said=PASS'
 }
 finally {
     $env:Path = $BasePath

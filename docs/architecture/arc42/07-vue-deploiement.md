@@ -73,7 +73,9 @@ Sur Windows, la distribution per-user utilise notamment :
 
 L'installeur refuse une racine persistante placée sous le répertoire du programme, et la mise à jour refuse de remplacer un
 répertoire qui porte un état
-([`installer-program-data-separation`](../../developer/specifications/installer-program-data-separation.md)).
+([`installer-program-data-separation`](../../developer/specifications/installer-program-data-separation.md)). Il retient les
+racines choisies d'une version à l'autre et les donne au terminal par deux variables de l'utilisateur
+([`installer-chosen-roots`](../../developer/specifications/installer-chosen-roots.md)).
 
 Sous Linux, l'état suit les conventions XDG définies par la distribution.
 
