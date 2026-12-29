@@ -241,7 +241,11 @@ une option sans son entité : elle est refusée comme le shell la couperait.
   expression citée dans une phrase, ou seule dans un bloc sans option ni membre JSON, n'est pas jugée ; les guides n'en
   portent aucune qui cite un champ.
 - `[EXISTANT VÉRIFIÉ]` **Valeur d'un champ** : l'analyseur accepte toute valeur non vide d'un champ texte, identité ou
-  énuméré. Un exemple qui cite un provider ou un statut inexistant passe, et rend une réponse vide.
+  énuméré. Un exemple qui cite un statut inexistant passe, et rend une réponse vide. Un provider inexistant est refusé
+  par [`PublishedProviderExamplesTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/PublishedProviderExamplesTest.java),
+  qui compare aux providers embarqués ceux que citent les exemples des guides, des contrats OpenAPI et de l'aide. Ce
+  contrôle, hors des exigences R1 à R6, lit les filtres `providerId` par `eq`, `neq` ou `in` et les valeurs de `--provider` et
+  `--providers`. Un filtre `providers contains` et un membre JSON `providers` ne sont pas lus.
 - `[EXISTANT VÉRIFIÉ]` **Options hors du DSL** : `export query` refuse `--offset` et `--limit`, et une requête sans portée
   est refusée par la CLI ; ce contrôle ne voit ni l'un ni l'autre. Un corps JSON à plat est lu comme des arguments MCP
   quand son bloc ne cite aucune route `/api/v1/`.

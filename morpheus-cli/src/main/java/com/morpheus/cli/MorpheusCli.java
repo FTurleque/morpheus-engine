@@ -78,7 +78,7 @@ public final class MorpheusCli {
                   morpheus export query --format json|csv|markdown (--project ID | --portfolio ID) --entity TYPE [--filter DSL] [--sort field:asc,...] [--fields a,b]
                   morpheus export view --format json|csv|markdown --id ID
                   An export is always complete (at most %d rows): it takes no --offset or --limit, and export view ignores the stored page.
-                  Filter DSL examples: title contains "security" ; and(title contains login,providerId in [openspec,markdown])
+                  Filter DSL examples: title contains "security" ; and(title contains login,providerId in [openspec,structured-markdown])
 
                 Portfolio intelligence:
                   morpheus [--json] portfolio create --name NAME

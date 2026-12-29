@@ -61,6 +61,7 @@ class UserGuideQueryExamplesTest {
     private static final Pattern QUERY_OPTION =
             Pattern.compile("--(entity|filter|sort|fields|offset|limit)(=.*)?", Pattern.DOTALL);
     private static final Pattern WRITTEN_QUERY_OPTION = Pattern.compile("(?<!\\S)\\[?--" + QUERY_PART + "(?=[\\s=]|$)");
+    private static final Pattern REDIRECTION = Pattern.compile("\\d*>");
     private static final Pattern JSON_OPENING = Pattern.compile("\\{\\s*[\\\\`]?\"");
     private static final Pattern JSON_QUERY_MEMBER = Pattern.compile("\"" + QUERY_PART + "[\\\\`]?\"+\\s*:");
 
@@ -244,6 +245,8 @@ class UserGuideQueryExamplesTest {
                 morpheus query execute --project <projectId> --entity requirement --fields id, title
                 morpheus query execute --project <projectId> --entity requirement --sort title:asc, id:asc
                 morpheus export query --format csv --project <projectId> --entity requirement --fields id,title > rows.csv
+                morpheus query execute --project <projectId> --entity requirement --filter 'title exists' 2> err.log
+                morpheus query execute --project <projectId> --entity requirement --fields id,title 2>&1 --sort title:asc
                 ```
                 """);
 
@@ -253,6 +256,28 @@ class UserGuideQueryExamplesTest {
         assertTrue(refusal.contains("QUERIES.md:3: writes title after the value of --fields"), refusal);
         assertTrue(refusal.contains("QUERIES.md:4: writes id:asc after the value of --sort"), refusal);
         assertFalse(refusal.contains("QUERIES.md:5"), refusal);
+        assertFalse(refusal.contains("QUERIES.md:6"), refusal);
+        assertFalse(refusal.contains("QUERIES.md:7"), refusal);
+    }
+
+    @Test
+    void anAnswerPastedInAGuideIsNoExampleWhileARequestThatMisnamesItsEntityIs(@TempDir Path root) throws IOException {
+        write(root, "docs/user/QUERIES.md", """
+                ```json
+                {"query": {"scope": {"kind": "PROJECT", "id": "<projectId>"}, "entityType": "REQUIREMENT",
+                           "filter": {"kind": "PREDICATE", "field": "title", "operator": "EXISTS"},
+                           "sort": [{"field": "title", "direction": "ASC"}], "projection": ["id"]},
+                 "columns": ["id"], "items": [], "totalMatches": 0, "hasMore": false}
+                ```
+                ```json
+                {"scopeKind": "PROJECT", "entityType": "requirement", "filter": "title exists"}
+                ```
+                """);
+
+        String refusal = refusal(root);
+
+        assertFalse(refusal.contains("QUERIES.md:2"), refusal);
+        assertTrue(refusal.contains("QUERIES.md:8: gives filter without its entity"), refusal);
     }
 
     @Test
@@ -502,7 +527,8 @@ class UserGuideQueryExamplesTest {
             if (parts.put(option.group(1), words.get(index + 1)) != null) {
                 return Optional.of(Example.unreadable(page, line, "gives " + name + " twice"));
             }
-            if (index + 2 < words.size() && !words.get(index + 2).startsWith("--") && !words.get(index + 2).startsWith(">")) {
+            if (index + 2 < words.size() && !words.get(index + 2).startsWith("--")
+                    && !REDIRECTION.matcher(words.get(index + 2)).lookingAt()) {
                 return Optional.of(Example.unreadable(page, line, "writes " + words.get(index + 2) + " after the value of "
                         + name + "; quote a value that holds spaces"));
             }
@@ -532,9 +558,15 @@ class UserGuideQueryExamplesTest {
         return examples;
     }
 
-    /** An MCP call writes the query beside its scope; an HTTP body nests it in {@code query}, beside its scope. */
+    /**
+     * An MCP call writes the query beside its scope; an HTTP body nests it in {@code query}, beside its scope. An answer of the
+     * product describes its query under {@code entityType}, and no text expression: it is no example.
+     */
     private static void queriesOf(JsonNode node, String name, boolean ofAProject, JsonPlace place, List<Example> found) {
         boolean project = node.path("scopeKind").asString("").equalsIgnoreCase("project") || ofAProject;
+        if (node.has("entityType") && QUERY_PARTS.stream().noneMatch(part -> node.path(part).isString())) {
+            return;
+        }
         if (node.isObject() && QUERY_PARTS.stream().anyMatch(node::has)) {
             found.add(jsonExample(node, name, project, place));
             return;
@@ -646,7 +678,8 @@ class UserGuideQueryExamplesTest {
             StringBuilder word = new StringBuilder();
             while (position < line.length()) {
                 char current = line.charAt(position);
-                if (Character.isWhitespace(current) || "|;&".indexOf(current) >= 0) {
+                boolean joinedToARedirection = current == '&' && !word.isEmpty() && word.charAt(word.length() - 1) == '>';
+                if (Character.isWhitespace(current) || "|;&".indexOf(current) >= 0 && !joinedToARedirection) {
                     break;
                 }
                 position++;

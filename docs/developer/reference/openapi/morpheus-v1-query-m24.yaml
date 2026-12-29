@@ -196,7 +196,7 @@ components:
           maxLength: 16384
           description: >-
             Bounded M24 DSL expression, for example
-            and(title contains "security",providerId in [openspec,markdown]). Never SQL.
+            and(title contains "security",providerId in [openspec,structured-markdown]). Never SQL.
         sort:
           type: [string, 'null']
           description: Comma-separated field:asc or field:desc ordering keys; maximum 8 fields.
