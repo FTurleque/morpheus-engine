@@ -29,14 +29,13 @@ public record ProviderIngestionBudget(
     /**
      * The bounds every provider reads under.
      *
-     * <p>The evidence bound is qualified on measured corpora. Measured on 2026-12-26 on three real OpenSpec workspaces,
-     * read in full with every cited line counted once per file and their archived changes included, the largest cites
-     * 5 201 825 bytes, most of them from 258 archived changes: 41 % of the bound. The declared margin is half of the
-     * bound: a corpus that cites more than half of it lies beyond what was qualified, and a read beyond the bound is
-     * refused. The other bounds are not qualified this way: the same corpus holds 72 % of the bound on lines.</p>
+     * <p>The evidence bound is qualified on measured corpora, archived changes included. The declared margin is half of
+     * the bound: a corpus that cites more than half of it lies beyond what was qualified, and a read beyond the bound is
+     * refused. The other bounds are not qualified this way. The measurements are in
+     * {@code docs/developer/specifications/provider-ingestion-budget.md}.</p>
      *
-     * <p>A provider that reads an archive opens a second session with these bounds for it, so that the measured total
-     * is split over two sessions and an archive that grows takes no room from the current content.</p>
+     * <p>A provider that reads an archive opens a second session with these bounds for it, so that an archive that grows
+     * takes no room from the current content.</p>
      */
     public static final ProviderIngestionBudget DEFAULT = new ProviderIngestionBudget(
             1L * 1024 * 1024,

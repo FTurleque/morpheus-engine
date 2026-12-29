@@ -169,8 +169,9 @@ class DependencyCheckWorkflowContractTest {
      * A summary that names where the scanned database came from is the only continuous evidence that
      * {@code NVD_API_KEY} is still being read.
      *
-     * <p>If the pull-request summary said how the database reached the run and not how it was produced, a key that disappears would change nothing visible until the freshness budget expires, under
-     * {@code STALE_DATABASE}, the reason a legitimately old cache gives too.</p>
+     * <p>If the pull-request summary said how the database reached the run and not how it was produced, a key that
+     * disappears would change nothing visible until the freshness budget expires, under {@code STALE_DATABASE}, the reason
+     * a legitimately old cache gives too.</p>
      *
      * <p>The chain is pinned end to end: the writer records the provenance, the reader re-emits it on the only path the
      * pull-request step reads, and that step extracts it and passes it on. A break anywhere along it degrades into
@@ -271,8 +272,8 @@ class DependencyCheckWorkflowContractTest {
      * refreshed nothing: the data feeds are tried next, and nothing here refreshed the database only when they fail too.
      * The causes get one handling, and stay distinguishable in every message through {@code refresh_skipped_because}.</p>
      *
-     * <p>A failed refresh leaves no sentinel and {@code updated=false}, so nothing downstream can mistake the run for a
-     * refresh or publish a cache in its name.</p>
+     * <p>When both sources fail, the run writes no sentinel and leaves {@code updated=false}, so nothing downstream can
+     * mistake it for a refresh or publish a cache in its name.</p>
      */
     @Test
     void aRefreshThatFailedIsNotARefreshAndIsAlsoNotByItselfARefusal() throws IOException {

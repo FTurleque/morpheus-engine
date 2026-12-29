@@ -72,8 +72,8 @@ plusieurs fois.
   quel que soit le nombre de citations qui la couvrent. Un refus ne compte rien et ne retient aucune ligne. Le Markdown
   structuré et le provider synthétique comptent un fichier d'évidence entier (`readEvidence`) ou un bloc
   (`addEvidenceFragment(fragment, source)`).
-- `[EXISTANT VÉRIFIÉ]` La borne d'évidence de `DEFAULT` vaut 12 Mio, commune aux trois providers. Son commentaire écrit
-  la mesure qui la fonde, sa date et la marge déclarée : **la moitié de la borne**. Un corpus qui cite plus de la moitié
+- `[EXISTANT VÉRIFIÉ]` La borne d'évidence de `DEFAULT` vaut 12 Mio, commune aux trois providers. Son commentaire
+  déclare la marge, **la moitié de la borne**, et renvoie à cette page pour la mesure qui la fonde. Un corpus qui cite plus de la moitié
   de la borne sort de ce qui a été qualifié ; au-delà de la borne, la lecture est refusée comme pour toute grandeur
   cumulative. La lecture d'évidence d'un fichier entier reste bornée par la borne par document : un fichier d'évidence
   du Markdown structuré ou du provider synthétique est lu jusqu'au plus petit de `maxDocumentBytes` et de la borne
