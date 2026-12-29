@@ -895,7 +895,7 @@ components:
     SyncResult:
       type: object
       additionalProperties: false
-      required: [projectId, snapshotId, mode, fullRebuildReason, sourceCount, requirementCount, traceabilityLinkCount, archivedChangesLeftOut, diagnosticCount, published, diagnostics]
+      required: [projectId, snapshotId, mode, fullRebuildReason, unattachedRevision, sourceCount, requirementCount, traceabilityLinkCount, archivedChangesLeftOut, diagnosticCount, published, diagnostics]
       properties:
         projectId: {$ref: '#/components/schemas/Uuid'}
         snapshotId: {$ref: '#/components/schemas/Uuid'}
@@ -904,6 +904,10 @@ components:
           type: string
           minLength: 1
           description: The name of the full-rebuild reason, or none.
+        unattachedRevision:
+          type: string
+          minLength: 1
+          description: The requested revision when nothing was published and the ACTIVE snapshot carries another one, or none. This route publishes at each call and attaches the requested revision, so it always answers none.
         sourceCount: {type: integer, minimum: 0}
         requirementCount: {type: integer, minimum: 0}
         traceabilityLinkCount: {type: integer, minimum: 0}

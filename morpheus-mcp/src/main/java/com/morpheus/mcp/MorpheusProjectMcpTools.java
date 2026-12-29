@@ -72,8 +72,10 @@ public final class MorpheusProjectMcpTools implements McpToolFamily {
                 List.of(
                         SharedToolProperties.projectId(),
                         McpToolProperty.nonEmptyText("revision",
-                                "Source revision the workspace is at, such as a Git commit, recorded "
-                                        + "with the snapshot; MORPHEUS does not check it.")),
+                                "Source revision the workspace is at, such as a Git commit. It is recorded with the "
+                                        + "snapshot this call publishes; when the call publishes nothing and the ACTIVE "
+                                        + "snapshot carries another revision, the receipt returns it as "
+                                        + "unattachedRevision. MORPHEUS does not check it.")),
                 List.of("projectId"), McpToolIntent.WRITE, McpToolProfile.CORE);
     }
 

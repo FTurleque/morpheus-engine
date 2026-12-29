@@ -145,6 +145,12 @@ Le reçu dit ce qui a été fait. `published=true` : un snapshot vient d’être
 n’est publié, `mode=INCREMENTAL`. Dans les deux cas, `snapshotId`, `requirements` et `traceLinks` décrivent le snapshot
 `ACTIVE`, donc ce que les autres commandes rendent. `--force` publie même quand rien n’a changé.
 
+`--revision` nomme l’état des sources, par exemple un commit Git ; MORPHEUS ne la vérifie pas. Elle est enregistrée avec le
+snapshot que la commande publie. Quand rien n’est publié, le snapshot `ACTIVE` garde la sienne, `sync-status` continue de la
+rendre, et `unattachedRevision` nomme la révision demandée si elle en diffère (`none` sinon, `null` en JSON). Pour l’attacher sans
+changement de source : `sync --force --revision <revision>`. Un projet synchronisé avec une révision, puis sans, est publié une
+fois de plus (`REVISION_SIGNAL_LOST`).
+
 `archivedChangesLeftOut` est le nombre de changements archivés que ce snapshot n’a pas, parce que l’archive dépasse son budget
 de lecture (voir plus bas). Zéro : l’historique est complet.
 

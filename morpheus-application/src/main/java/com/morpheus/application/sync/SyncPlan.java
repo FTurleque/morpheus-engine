@@ -60,6 +60,30 @@ public record SyncPlan(
         return diff.map(SourceInventoryDiff::changed).orElse(false);
     }
 
+    /**
+     * This plan when nothing is published: the sources it observed, under the revision of the snapshot that stays
+     * ACTIVE. Whatever closes it, a success, its retry or a failure, then compares and records that revision, never the
+     * one the caller requested.
+     */
+    SyncPlan withoutPublication(Optional<String> activeRevision) {
+        if (mode == SyncMode.FULL_REBUILD || hasSourceChanges()) {
+            throw new IllegalStateException("only an INCREMENTAL plan without source change is closed without publication");
+        }
+        SourceInventory observed = currentInventory.orElseThrow();
+        return new SyncPlan(
+                projectId,
+                attemptedAt,
+                mode,
+                fullRebuildReason,
+                trigger,
+                previousInventory,
+                Optional.of(new SourceInventory(projectId, activeRevision, observed.capturedAt(), observed.entries())),
+                diff,
+                invalidation,
+                archiveActions,
+                stateRevision);
+    }
+
     public enum SyncMode {
         INCREMENTAL,
         FULL_REBUILD

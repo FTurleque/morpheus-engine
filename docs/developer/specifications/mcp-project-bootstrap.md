@@ -36,14 +36,14 @@ projet sans son chemin : le dernier nom du répertoire (`workspaceName`) et le s
 | Argument | Obligatoire | Sens |
 |---|---|---|
 | `projectId` | oui | le projet, tel que `list_projects` le rend |
-| `revision` | non | la révision des sources, enregistrée avec le snapshot, jamais vérifiée |
+| `revision` | non | la révision des sources, jamais vérifiée ; enregistrée avec le snapshot si l'appel publie, sinon rendue par `unattachedRevision` quand le snapshot `ACTIVE` en porte une autre |
 
 `[EXISTANT VÉRIFIÉ]` L'outil relit le workspace enregistré par le provider enregistré. Il force la publication dans un seul
 cas, un projet sans snapshot `ACTIVE` ; sinon un appel sans changement rend `published=false` et les décomptes du snapshot
 en vigueur. Un client ne peut pas forcer : c'est un geste de la CLI (`sync --force`).
 
 Le reçu a les clés de HTTP, écrites une fois par `ProjectSynchronizationPublicView` : `projectId`, `snapshotId`, `mode`,
-`fullRebuildReason`, `sourceCount`, `requirementCount`, `traceabilityLinkCount`, `archivedChangesLeftOut`, `diagnosticCount`, `published`,
+`fullRebuildReason`, `unattachedRevision`, `sourceCount`, `requirementCount`, `traceabilityLinkCount`, `archivedChangesLeftOut`, `diagnosticCount`, `published`,
 `diagnostics`. Les diagnostics sont ceux que la lecture a produits, sans filtre : le serveur MCP n'est servi qu'en STDIO, à
 un client du même poste (ADR-0179).
 

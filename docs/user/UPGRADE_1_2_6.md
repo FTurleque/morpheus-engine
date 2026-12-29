@@ -54,6 +54,26 @@ fichiers ou répertoires, de 64 Mio pour un fichier ou de 2 Gio en tout, la sync
 - ce code est un avertissement : une lecture a pris plus de la moitié d'une borne. Il revient à chaque publication d'un projet
   qui reste au-dessus, et n'empêche rien ([CLI.md, § 6](CLI.md#6-synchronisation-publiée)).
 
+**Une révision n'est enregistrée qu'avec un snapshot publié.** `sync --revision B` sans fichier modifié ne publie rien ; 1.2.5
+enregistrait pourtant B, et `sync-status` annonçait une révision que le snapshot lu ne portait pas. 1.2.6 garde la révision du
+snapshot en service. Quatre choses à savoir :
+
+- un script qui lit dans `sync-status` la révision qu'il vient de demander y trouve celle du snapshot. Pour attacher une révision
+  sans changement de source : `morpheus sync --force --revision <revision>` ;
+- le reçu de `sync`, sur la CLI, MCP et HTTP, porte un champ de plus, `unattachedRevision` : la révision demandée quand elle n'a pas
+  été attachée, `none` sinon (`null` dans le JSON de la CLI). **Un client HTTP qui valide les réponses contre le schéma `SyncResult`
+  de 1.2.5 refuse ce champ aussi.** HTTP publie à chaque appel : il y vaut toujours `none` ;
+- une base où l'état et le snapshot ne disent pas la même révision est corrigée par la première synchronisation sans changement. Si
+  cette `sync` ne donne pas de `--revision`, elle publie une fois, et le nouveau snapshot n'a plus de révision ;
+- `composition sync --revision C` publie sans mettre à jour l'état de synchronisation. Ce que fait la `sync` suivante, sans
+  changement de source, dépend du projet :
+  - déjà synchronisé, sans révision : elle ne publie rien et reprend C dans l'état. La `sync` d'après, sans `--revision`, publie
+    une fois et remplace le snapshot composé ; redonner la révision C évite cette publication ;
+  - déjà synchronisé avec une révision A : sans `--revision`, elle publie tout de suite et remplace le snapshot composé, comme en
+    1.2.5 ; avec `--revision C`, elle ne publie rien ;
+  - jamais synchronisé, publié seulement par `composition sync` : elle publie tout de suite et remplace le snapshot composé, même
+    avec `--revision C`, comme en 1.2.5.
+
 **Plugins provider : à reconstruire.** L'API du SDK passe à la version 2. Un plugin qui déclare `sdk.apiVersion=1` est refusé avant
 d'être chargé, avec `SDK_API_VERSION_MISMATCH` ; il reste visible dans la liste des plugins. Le reconstruire contre 1.2.6 et
 déclarer `sdk.apiVersion=2` ([PROVIDER_SDK.md](../developer/PROVIDER_SDK.md)). Le nouveau JAR a une autre empreinte SHA-256 : mettre

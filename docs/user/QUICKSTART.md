@@ -222,6 +222,9 @@ Révision source optionnelle :
 morpheus sync --revision <revision>
 ```
 
+La révision est enregistrée avec le snapshot publié. Si aucune source n’a changé, rien n’est publié ; quand le snapshot
+`ACTIVE` porte une autre révision, le reçu nomme dans `unattachedRevision` celle qui était demandée. Ajouter `--force` pour publier quand même.
+
 Un snapshot candidat ne remplace l’`ACTIVE` qu’après validation réussie. Si le candidat échoue, l’ancien `ACTIVE` reste publié.
 
 ## 6. Composer plusieurs providers

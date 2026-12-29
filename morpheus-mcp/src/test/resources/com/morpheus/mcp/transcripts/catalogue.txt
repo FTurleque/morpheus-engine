@@ -228,7 +228,7 @@ inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","addition
 
 tool: sync_project
 description: Read again the workspace a project was registered with and publish a new ACTIVE snapshot if its sources changed; published is false when nothing changed. It writes to the MORPHEUS database only, never to the workspace. A refusal leaves the previous ACTIVE snapshot in place.
-inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"projectId":{"description":"MORPHEUS project identifier (UUID) returned by list_projects; not the name or the path of the project.","minLength":1,"type":"string"},"revision":{"description":"Source revision the workspace is at, such as a Git commit, recorded with the snapshot; MORPHEUS does not check it.","minLength":1,"type":"string"}},"required":["projectId"],"type":"object"}
+inputSchema: {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"projectId":{"description":"MORPHEUS project identifier (UUID) returned by list_projects; not the name or the path of the project.","minLength":1,"type":"string"},"revision":{"description":"Source revision the workspace is at, such as a Git commit. It is recorded with the snapshot this call publishes; when the call publishes nothing and the ACTIVE snapshot carries another revision, the receipt returns it as unattachedRevision. MORPHEUS does not check it.","minLength":1,"type":"string"}},"required":["projectId"],"type":"object"}
 
 tool: trace_requirement
 description: Return bounded deterministic traceability context for one CURRENT requirement.

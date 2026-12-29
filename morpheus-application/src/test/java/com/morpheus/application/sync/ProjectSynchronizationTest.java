@@ -54,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -94,7 +95,7 @@ class ProjectSynchronizationTest {
 
         KnowledgeSnapshotId active = activeSnapshot();
         assertEquals(new ProjectSynchronizationReceipt(projectId, active, SyncPlan.SyncMode.FULL_REBUILD,
-                Optional.of(SyncPlan.FullRebuildReason.FORCED), 1, 1, linkCount(active), 0, List.of(WARNING), true),
+                Optional.of(SyncPlan.FullRebuildReason.FORCED), Optional.empty(), 1, 1, linkCount(active), 0, List.of(WARNING), true),
                 receipt);
         assertTrue(receipt.traceabilityLinkCount() > 0, "the fixture publishes at least one link");
         assertEquals(2L, state.current.revision(), "one attempt, one commit");
@@ -110,7 +111,7 @@ class ProjectSynchronizationTest {
         ProjectSynchronizationReceipt unchanged = synchronize(ON_CHANGE);
 
         assertEquals(new ProjectSynchronizationReceipt(projectId, published.snapshotId(), SyncPlan.SyncMode.INCREMENTAL,
-                Optional.empty(), 1, published.requirementCount(), published.traceabilityLinkCount(), 0, List.of(),
+                Optional.empty(), Optional.empty(), 1, published.requirementCount(), published.traceabilityLinkCount(), 0, List.of(),
                 false), unchanged);
         assertEquals(1, reader.reads);
         assertEquals(1L, counter("snapshot.publish.started"));
@@ -134,8 +135,13 @@ class ProjectSynchronizationTest {
     }
 
     private <T> T recorded(Class<T> port, List<String> calls) {
+        return observed(port, calls::add);
+    }
+
+    /** The in-memory stores behind one port, each call announced by its name before it runs. */
+    private <T> T observed(Class<T> port, Consumer<String> beforeCall) {
         return port.cast(Proxy.newProxyInstance(port.getClassLoader(), new Class<?>[] {port}, (proxy, method, arguments) -> {
-            calls.add(method.getName());
+            beforeCall.accept(method.getName());
             return method.invoke(stores, arguments);
         }));
     }
@@ -159,9 +165,257 @@ class ProjectSynchronizationTest {
     void aReceiptCannotLackANegativeNumberOfArchivedChanges() {
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
                 () -> new ProjectSynchronizationReceipt(projectId, KnowledgeSnapshotId.generate(),
-                        SyncPlan.SyncMode.INCREMENTAL, Optional.empty(), 1, 1, 1, -1, List.of(), false));
+                        SyncPlan.SyncMode.INCREMENTAL, Optional.empty(), Optional.empty(), 1, 1, 1, -1, List.of(), false));
 
         assertEquals("archivedChangesLeftOut must be >= 0", refused.getMessage());
+    }
+
+    // The revision: the state, the ACTIVE snapshot, the requested one and the sources ----------------------------
+
+    @Test
+    void aDifferentRevisionWithoutAChangedSourceIsNotRecordedAndTheReceiptNamesIt() {
+        ProjectSynchronizationReceipt published = synchronize("A", FORCED);
+
+        ProjectSynchronizationReceipt unchanged = synchronize("B", ON_CHANGE);
+        ProjectSynchronizationReceipt repeated = synchronize("B", ON_CHANGE);
+
+        assertFalse(unchanged.published());
+        assertEquals(Optional.of("B"), unchanged.unattachedRevision());
+        assertEquals(published.snapshotId(), activeSnapshot());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("A"));
+        assertEquals(unchanged, repeated);
+    }
+
+    @Test
+    void theRevisionOfTheActiveSnapshotLeavesNothingToSay() {
+        synchronize("A", FORCED);
+
+        ProjectSynchronizationReceipt unchanged = synchronize(" A ", ON_CHANGE);
+
+        assertFalse(unchanged.published());
+        assertEquals(Optional.empty(), unchanged.unattachedRevision());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("A"));
+    }
+
+    @Test
+    void aFirstRevisionGivenToAProjectPublishedWithoutOneIsNotAttached() {
+        synchronize(FORCED);
+
+        ProjectSynchronizationReceipt unchanged = synchronize("B", ON_CHANGE);
+
+        assertFalse(unchanged.published());
+        assertEquals(Optional.of("B"), unchanged.unattachedRevision());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.empty());
+    }
+
+    @Test
+    void aKnownRevisionThatIsOmittedStillPublishesOnce() {
+        synchronize("A", FORCED);
+
+        ProjectSynchronizationReceipt omitted = synchronize(ON_CHANGE);
+
+        assertEquals(Optional.of(SyncPlan.FullRebuildReason.REVISION_SIGNAL_LOST), omitted.fullRebuildReason());
+        assertEquals(Optional.empty(), omitted.unattachedRevision());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.empty());
+        assertFalse(synchronize(ON_CHANGE).published());
+    }
+
+    @Test
+    void aDifferentRevisionWithAChangedSourceIsPublished() throws IOException {
+        synchronize("A", FORCED);
+        Files.writeString(source(), "Sessions expire after an hour.");
+
+        ProjectSynchronizationReceipt changed = synchronize("B", ON_CHANGE);
+
+        assertTrue(changed.published());
+        assertEquals(Optional.empty(), changed.unattachedRevision());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("B"));
+    }
+
+    @Test
+    void aForcedSynchronizationAttachesItsRevisionWithoutAChangedSource() {
+        synchronize("A", FORCED);
+
+        ProjectSynchronizationReceipt forced = synchronize("B", FORCED);
+
+        assertTrue(forced.published());
+        assertEquals(Optional.empty(), forced.unattachedRevision());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("B"));
+    }
+
+    @Test
+    void aStateThatNamesAnotherRevisionThanTheActiveSnapshotIsRealignedWhateverRevisionIsRequested() {
+        synchronize("A", FORCED);
+
+        for (String requested : List.of("A", "B", "C")) {
+            state.nameRevision(Optional.of("B"));
+
+            ProjectSynchronizationReceipt realigned = synchronize(requested, ON_CHANGE);
+
+            assertFalse(realigned.published());
+            assertEquals(Optional.of(requested).filter(revision -> !revision.equals("A")),
+                    realigned.unattachedRevision());
+            assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("A"));
+        }
+    }
+
+    @Test
+    void aStateThatNamesAnotherRevisionThanTheActiveSnapshotPublishesOnceWhenNoneIsRequested() {
+        synchronize("A", FORCED);
+        state.nameRevision(Optional.of("B"));
+
+        ProjectSynchronizationReceipt omitted = synchronize(ON_CHANGE);
+
+        assertEquals(Optional.of(SyncPlan.FullRebuildReason.REVISION_SIGNAL_LOST), omitted.fullRebuildReason());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.empty());
+    }
+
+    /** {@code composition sync} publishes its revision and never writes the state, which names it at the next sync. */
+    @Test
+    void aRevisionThatAnotherPublicationAttachedIsTakenByTheStateThenPublishedAwayOnceItIsOmittedAgain() {
+        synchronize("C", FORCED);
+        state.nameRevision(Optional.empty());
+
+        ProjectSynchronizationReceipt aligned = synchronize(ON_CHANGE);
+
+        assertFalse(aligned.published());
+        assertEquals(Optional.empty(), aligned.unattachedRevision());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("C"));
+        assertEquals(Optional.of(SyncPlan.FullRebuildReason.REVISION_SIGNAL_LOST),
+                synchronize(ON_CHANGE).fullRebuildReason());
+    }
+
+    /** {@code composition sync} leaves a project without any recorded inventory: nothing says its sources are unchanged. */
+    @Test
+    void aProjectThatOnlyACompositionPublishedIsPublishedByItsFirstSynchronizationWhateverTheRevision() {
+        for (Optional<String> requested : List.of(Optional.of("C"), NO_REVISION)) {
+            synchronize("C", FORCED);
+            state.current = ProjectSyncState.empty(projectId);
+            state.inventory = Optional.empty();
+
+            ProjectSynchronizationReceipt first = synchronization.synchronize(
+                    projectId, provider(), workspace, requested, ON_CHANGE);
+
+            assertEquals(Optional.of(SyncPlan.FullRebuildReason.NO_BASELINE), first.fullRebuildReason());
+            assertEquals(Optional.empty(), first.unattachedRevision());
+            assertRevisionOfTheStateAndOfTheActiveSnapshot(requested);
+        }
+    }
+
+    /** The unattached revision left no trace: changed bytes under the published revision are an inconsistency. */
+    @Test
+    void aChangedSourceIsComparedWithTheRevisionOfTheActiveSnapshotAfterAnUnattachedOne() throws IOException {
+        synchronize("A", FORCED);
+        synchronize("B", ON_CHANGE);
+        Files.writeString(source(), "Sessions expire after an hour.");
+
+        ProjectSynchronizationReceipt changed = synchronize("A", ON_CHANGE);
+
+        assertEquals(Optional.of(SyncPlan.FullRebuildReason.REVISION_INCONSISTENCY), changed.fullRebuildReason());
+    }
+
+    @Test
+    void theRetryOfAClosureWithoutPublicationRecordsTheRevisionOfTheActiveSnapshot() {
+        synchronize("A", FORCED);
+        state.commits = 0;
+        state.commitRefusedBeforeWriting = 1;
+
+        ProjectSynchronizationReceipt unchanged = synchronize("B", ON_CHANGE);
+
+        assertEquals(Optional.of("B"), unchanged.unattachedRevision());
+        assertEquals(2, state.commits, "one refused commit, one retry");
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("A"));
+    }
+
+    @Test
+    void aClosureWithoutPublicationThatFailsOnceWrittenIsRecognizedAndNotRepeated() {
+        synchronize("A", FORCED);
+        state.commits = 0;
+        state.commitRefusedOnceWritten = 1;
+
+        ProjectSynchronizationReceipt unchanged = synchronize("B", ON_CHANGE);
+
+        assertEquals(Optional.of("B"), unchanged.unattachedRevision());
+        assertEquals(1, state.commits);
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("A"));
+    }
+
+    /** The state is already closed in success when the receipt cannot be counted: that failure must not reopen it. */
+    @Test
+    void aReceiptThatCannotBeCountedLeavesTheClosedStateInSuccess() {
+        synchronize("A", FORCED);
+        IllegalStateException unreadable = new IllegalStateException("the requirements cannot be counted");
+        ProjectSynchronization uncounted = over(stores, observed(VersionedRequirementStore.class, call -> {
+            throw unreadable;
+        }));
+
+        assertSame(unreadable, assertThrows(IllegalStateException.class, () -> uncounted.synchronize(
+                projectId, provider(), workspace, Optional.of("B"), ON_CHANGE)));
+
+        assertEquals(0, unreadable.getSuppressed().length);
+        assertEquals(Optional.empty(), state.current.pendingFullRebuildReason());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("A"));
+    }
+
+    @Test
+    void aClosureWithoutPublicationOvertakenByAnotherSynchronizationWritesNothing() {
+        synchronize("A", FORCED);
+        List<String> reads = new ArrayList<>();
+        ProjectSynchronization overtaken = over(observed(SpecificationKnowledgeStore.class, call -> {
+            reads.add(call);
+            if (reads.size() == 2) {
+                state.recordAttempt(projectId, state.current.revision(), AT, Optional.empty());
+            }
+        }), stores);
+
+        SyncStateConflictException refused = assertThrows(SyncStateConflictException.class, () -> overtaken.synchronize(
+                projectId, provider(), workspace, Optional.of("B"), ON_CHANGE));
+
+        assertEquals(refused.expectedRevision() + 1, state.current.revision(), "only the other synchronization wrote");
+        assertEquals(Optional.empty(), state.current.pendingFullRebuildReason());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("A"));
+    }
+
+    @Test
+    void anActiveSnapshotThatCannotBeReadClosesThePlanInFailure() {
+        synchronize("A", FORCED);
+        IllegalStateException unreadable = new IllegalStateException("the ACTIVE snapshot cannot be read");
+        List<String> reads = new ArrayList<>();
+        ProjectSynchronization unread = over(observed(SpecificationKnowledgeStore.class, call -> {
+            reads.add(call);
+            if (reads.size() == 2) {
+                throw unreadable;
+            }
+        }), stores);
+
+        assertSame(unreadable, assertThrows(IllegalStateException.class, () -> unread.synchronize(
+                projectId, provider(), workspace, Optional.of("B"), ON_CHANGE)));
+
+        assertEquals(Optional.of(SyncPlan.FullRebuildReason.EXECUTION_FAILED), state.current.pendingFullRebuildReason());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("A"));
+    }
+
+    @Test
+    void aPlanThatRebuildsIsNotClosedWithoutPublication() {
+        SourceInventory inventory = new SourceInventory(projectId, Optional.of("A"), AT, List.of());
+        SyncPlan rebuild = new IncrementalSyncService(state, OperationalRecorder.noop())
+                .prepare(SourceInventoryScanResult.complete(inventory), FORCED, AT);
+
+        IllegalStateException refused =
+                assertThrows(IllegalStateException.class, () -> rebuild.withoutPublication(Optional.of("A")));
+
+        assertEquals("only an INCREMENTAL plan without source change is closed without publication", refused.getMessage());
+    }
+
+    private void assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional<String> expected) {
+        assertEquals(expected, stores.activeSnapshot(projectId).orElseThrow().sourceRevision());
+        assertEquals(expected, state.current.sourceRevision());
+        assertEquals(expected, state.inventory.orElseThrow().sourceRevision());
+    }
+
+    private ProjectSynchronization over(SpecificationKnowledgeStore snapshots, VersionedRequirementStore requirements) {
+        return new ProjectSynchronization(snapshots, requirements, stores, stores, new NoIdentities(), state,
+                OperationalRecorder.noop(), Clock.fixed(AT, ZoneOffset.UTC));
     }
 
     @Test
@@ -284,14 +538,28 @@ class ProjectSynchronizationTest {
                 refusal(snapshotId, SyncPlan.SyncMode.INCREMENTAL, Optional.empty(), List.of(WARNING), false));
     }
 
+    @Test
+    void aPublishedReceiptCannotNameAnUnattachedRevision() {
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> new ProjectSynchronizationReceipt(projectId, KnowledgeSnapshotId.generate(),
+                        SyncPlan.SyncMode.FULL_REBUILD, Optional.of(SyncPlan.FullRebuildReason.FORCED),
+                        Optional.of("B"), 1, 1, 1, 0, List.of(), true));
+
+        assertEquals("a published receipt attached the requested revision to its snapshot", refused.getMessage());
+    }
+
     private String refusal(KnowledgeSnapshotId snapshotId, SyncPlan.SyncMode mode,
             Optional<SyncPlan.FullRebuildReason> reason, List<Diagnostic> diagnostics, boolean published) {
         return assertThrows(IllegalArgumentException.class, () -> new ProjectSynchronizationReceipt(
-                projectId, snapshotId, mode, reason, 1, 1, 1, 0, diagnostics, published)).getMessage();
+                projectId, snapshotId, mode, reason, Optional.empty(), 1, 1, 1, 0, diagnostics, published)).getMessage();
     }
 
     private ProjectSynchronizationReceipt synchronize(SyncPlan.Trigger trigger) {
         return synchronization.synchronize(projectId, provider(), workspace, NO_REVISION, trigger);
+    }
+
+    private ProjectSynchronizationReceipt synchronize(String revision, SyncPlan.Trigger trigger) {
+        return synchronization.synchronize(projectId, provider(), workspace, Optional.of(revision), trigger);
     }
 
     private PublishableProvider provider() {
@@ -372,6 +640,19 @@ class ProjectSynchronizationTest {
         private Optional<SourceInventory> inventory = Optional.empty();
         private int attempts;
         private int refusedAttempt;
+        private int commits;
+        private int commitRefusedBeforeWriting;
+        private int commitRefusedOnceWritten;
+
+        /** What a version that recorded any requested revision left: the same sources under {@code revision}. */
+        private void nameRevision(Optional<String> revision) {
+            SourceInventory recorded = inventory.orElseThrow();
+            inventory = Optional.of(new SourceInventory(
+                    projectId, revision, recorded.capturedAt(), recorded.entries()));
+            current = new ProjectSyncState(projectId, current.lastAttemptAt(), current.lastSuccessfulSyncAt(),
+                    current.lastObservedChangeAt(), revision, current.lastSuccessfulMode(),
+                    current.pendingFullRebuildReason(), current.currentSourceCount(), current.revision());
+        }
 
         @Override
         public Optional<ProjectSyncState> findSyncState(ProjectSpecificationId id) {
@@ -405,11 +686,17 @@ class ProjectSynchronizationTest {
         public long commitSuccessfulSync(SourceInventory committed, long expectedRevision, SyncPlan.SyncMode mode,
                 Instant attemptedAt, Instant completedAt, Optional<Instant> lastObservedChangeAt,
                 List<SourceArchiveRecord> newArchives) {
+            if (++commits == commitRefusedBeforeWriting) {
+                throw refusal;
+            }
             requireRevision(expectedRevision);
             inventory = Optional.of(committed);
             current = new ProjectSyncState(committed.projectId(), Optional.of(attemptedAt), Optional.of(completedAt),
                     lastObservedChangeAt, committed.sourceRevision(), Optional.of(mode), Optional.empty(),
                     committed.entries().size(), expectedRevision + 1);
+            if (commits == commitRefusedOnceWritten) {
+                throw refusal;
+            }
             return current.revision();
         }
 

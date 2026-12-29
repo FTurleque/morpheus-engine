@@ -20,12 +20,13 @@
 ## Composants et frontières
 
 `ProjectSynchronization` lit l'`ACTIVE` avant de clore le plan et remet au planificateur l'inventaire observé, porteur de la
-révision de l'`ACTIVE`. `IncrementalSyncService` gagne cette clôture sans publication ; celle d'une publication est inchangée.
+révision de l'`ACTIVE`. `SyncPlan#withoutPublication` fabrique ce plan ; `IncrementalSyncService` clôt, réessaie et marque un échec sans changer, puisqu'il ne
+lit que l'inventaire du plan reçu.
 Aucun port, module ni sens de dépendance ne change.
 
 ## Modèle de domaine et invariants
 
-- Après un succès : révision de l'état = révision de l'inventaire enregistré = révision de l'`ACTIVE`.
+- Après un succès, hors composition concurrente (§Transactions) : révision de l'état = révision de l'inventaire enregistré = révision de l'`ACTIVE`.
 - `ProjectSynchronizationReceipt#unattachedRevision` est facultatif ; le constructeur refuse un reçu publié qui en porte un.
 
 ## Traitements et interactions
@@ -39,6 +40,9 @@ Aucun port, module ni sens de dépendance ne change.
 | A / A | B | modifiées | publie avec B |
 | B / A (ancien écart) | toute | inchangées | rien publié, état ramené à A |
 | B / A (ancien écart) | aucune | inchangées | `REVISION_SIGNAL_LOST`, publie sans révision ; l'écart disparaît |
+| aucune / C (`composition sync --revision C`) | aucune | inchangées | rien publié, l'état prend C ; l'appel suivant sans révision publie (`REVISION_SIGNAL_LOST`) |
+| A / C (`composition sync --revision C`) | aucune | inchangées | `REVISION_SIGNAL_LOST`, publie dès le premier appel (inchangé) |
+| jamais synchronisé / C (`composition sync --revision C`) | aucune ou C | sans relevé précédent | `NO_BASELINE`, publie dès le premier appel (inchangé) |
 
 Conséquence à connaître : une source modifiée puis synchronisée avec `A`, alors que `B` avait été demandée sans effet, est
 désormais comparée à `A` et donne `REVISION_INCONSISTENCY`. C'est exact : les octets ont changé sous une même révision.
@@ -49,11 +53,13 @@ Sans objet : les états du plan et du snapshot ne changent pas.
 
 ## Contrats d'interface
 
-- CLI `sync` : ligne `unattachedRevision=<révision>`, `none` en son absence ; même clé en JSON, absente si vide, comme
+- CLI `sync` : ligne `unattachedRevision=<révision>`, `none` en son absence ; même clé en JSON, `null` si vide, comme
   `fullRebuildReason`.
 - `ProjectSynchronizationPublicView` (HTTP et MCP) : clé `unattachedRevision`, `none` en son absence, comme `fullRebuildReason`.
-- `SyncResult` (OpenAPI) : propriété obligatoire ajoutée, bornée comme la révision demandée.
-- `sync_project` : la description du paramètre dit que la révision est enregistrée si l'appel publie, et signalée sinon.
+- `SyncResult` (OpenAPI) : propriété obligatoire ajoutée, non vide et sans longueur maximale : la révision demandée n'en a pas non
+  plus.
+- `sync_project` : la description du paramètre dit que la révision est enregistrée si l'appel publie, et signalée sinon quand l'`ACTIVE`
+  en porte une autre.
 
 ## Persistance et intégrité
 
@@ -62,8 +68,11 @@ et `sync-status` le montre d'ici là comme aujourd'hui.
 
 ## Transactions, concurrence et idempotence
 
-L'`ACTIVE` est lu entre la tentative et la clôture. Une autre synchronisation qui publierait entre-temps aurait déplacé la
-révision attendue de `SyncStateStore` : la clôture est refusée comme conflit d'état. Rejouer `sync --revision B` rend le même reçu.
+L'`ACTIVE` est lu entre la tentative et la clôture. Une autre `sync` qui publierait entre-temps aurait déplacé la révision
+attendue de `SyncStateStore` : la clôture est refusée comme conflit d'état. Rejouer `sync --revision B` rend le même reçu.
+
+Exception : `composition sync` publie sans toucher `SyncStateStore`. Si elle active son snapshot entre la lecture de l'`ACTIVE` et la
+clôture, rien n'est refusé : l'état garde la révision du snapshot précédent, que le reçu décrit, jusqu'à la `sync` suivante.
 
 ## Sécurité et isolation
 
@@ -167,7 +176,8 @@ sequenceDiagram
 - **Choix :** `unattachedRevision` porte la valeur.
 - **Alternatives écartées :** un booléen (impossible à distinguer de « aucune révision demandée ») ; un diagnostic (le reçu sans
   publication n'en porte aucun, invariant tenu par son constructeur).
-- **Compromis :** un champ presque toujours vide, et toujours en HTTP.
+- **Compromis :** un champ presque toujours vide, et toujours en HTTP. Limite acceptée : une révision nommée littéralement `none` ne se
+  distingue pas de l'absence en CLI texte, en MCP et en HTTP ; le JSON de la CLI rend `null` en son absence.
 - **ADR :** aucun.
 
 ## Écarts constatés
@@ -181,9 +191,9 @@ sequenceDiagram
 
 | Exigence | Scénario | Preuve (test, validateur, relecture, mesure) | État |
 |---|---|---|---|
-| Une révision de source n'est attachée qu'à un snapshot publié | les six | `ProjectSynchronizationTest`, un test par ligne de la table des cas | à écrire |
-| Une révision de source n'est attachée qu'à un snapshot publié | révision différente, sur les surfaces | `SyncReceiptSaysWhatRanOnEverySurfaceTest` | existant, à compléter |
-| Une révision de source n'est attachée qu'à un snapshot publié | base en écart | test sur un store SQLite réel, dans `morpheus-architecture-tests` | à écrire |
+| Une révision de source n'est attachée qu'à un snapshot publié | les six | `ProjectSynchronizationTest`, un test par ligne de la table des cas | écrit |
+| Une révision de source n'est attachée qu'à un snapshot publié | révision différente, sur les surfaces | `SyncReceiptSaysWhatRanOnEverySurfaceTest` | complété |
+| Une révision de source n'est attachée qu'à un snapshot publié | base en écart | test sur un store SQLite réel, dans `morpheus-architecture-tests` (`SyncReceiptSaysWhatRanOnEverySurfaceTest`) | écrit |
 
 ## Documentation durable et diagrammes à mettre à jour
 

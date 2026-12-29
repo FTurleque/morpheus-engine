@@ -12,7 +12,7 @@ Constat traité : AUD-ARC-36.
 ## 1. Reproduire
 
 - [ ] 1.1 Écrire le test « refus sur les trois surfaces » après une composition de deux providers — exigence : `project-synchronization` › Une synchronisation simple ne remplace pas une composition sans demande explicite ; vérification : `ComposedSnapshotRefusalOnEverySurfaceTest` (à écrire) rouge, composition absente après `sync`
-- [ ] 1.2 Écrire le test « `sync-status` après composition » — exigence : `composed-snapshot-publication` › Une publication composée est exécutée par un seul cas d'usage applicatif ; vérification : rouge, `UNKNOWN` au lieu de `FRESH`
+- [ ] 1.2 Écrire le test « `sync-status` après composition » — exigence : `composed-snapshot-publication` › Une publication composée est exécutée par un seul cas d'usage applicatif ; vérification : rouge, `UNKNOWN` au lieu de `FRESH` ; après `composition sync --revision C`, `sync-status` rend aussi la révision `C`
 
 ## 3. Le cas d'usage (`morpheus-application`)
 
@@ -36,7 +36,7 @@ Constat traité : AUD-ARC-36.
 ## 6. Documentation
 
 - [ ] 6.1 Créer et indexer la page durable `composed-snapshot-publication`, y reporter composants, séquence et paquets — vérification : `RepositoryDocumentationCoherenceTest`
-- [ ] 6.2 Mettre à jour `docs/developer/specifications/project-synchronization.md` (activité, cas d'utilisation), `mcp-project-bootstrap.md`, arc42 §6.1, `docs/user/CLI.md`, `QUICKSTART.md`, `MCP_CLIENTS.md` et le guide de mise à niveau (deux ruptures) — vérification : diagrammes rendus, relecture contre 4.2
+- [ ] 6.2 Mettre à jour `docs/developer/specifications/project-synchronization.md` (activité, cas d'utilisation), `mcp-project-bootstrap.md`, arc42 §6.1, `docs/user/CLI.md`, `QUICKSTART.md`, `MCP_CLIENTS.md` et le guide de mise à niveau (deux ruptures) ; corriger ce que ce changement rend faux : dans `UPGRADE_1_2_6.md`, le point « `composition sync --revision C` publie sans mettre à jour l'état de synchronisation » ; dans `project-synchronization.md` (R4), les trois lignes de la table où l'`ACTIVE` porte C, la puce qui les explique et l'exception de concurrence ; dans `ProjectSynchronizationTest`, le Javadoc de `aRevisionThatAnotherPublicationAttachedIsTakenByTheStateThenPublishedAwayOnceItIsOmittedAgain` et de `aProjectThatOnlyACompositionPublishedIsPublishedByItsFirstSynchronizationWhateverTheRevision` — vérification : diagrammes rendus, relecture contre 4.2
 
 ## 7. Vérification d'ensemble
 

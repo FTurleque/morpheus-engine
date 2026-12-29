@@ -108,6 +108,8 @@ GET  /api/v1/projects/{projectId}/sync-status
 ```
 
 La synchronisation publie des snapshots. Un candidat ne devient `ACTIVE` qu’après validation et activation atomique.
+La révision facultative du corps est attachée au snapshot publié. Cette route publie à chaque appel, donc le champ
+`unattachedRevision` de son reçu, qui nomme une révision demandée mais non attachée, y vaut toujours `none`.
 
 ```mermaid
 sequenceDiagram

@@ -13,7 +13,7 @@ import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.project.ProjectSpecificationId;
-import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 
 import java.nio.file.Path;
 import java.time.Clock;
@@ -22,15 +22,17 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * The one synchronization of a project, whatever surface asks for it: scan the sources, plan, read them through the
  * provider of the project, publish them in full, and close the plan.
  *
- * <p>A synchronization that finds no source changed publishes nothing and answers the ACTIVE snapshot. An incomplete
- * scan is refused by an {@link IncompleteSourceScanException} before anything is read. Every failure that follows the
- * plan closes it in failure and leaves the ACTIVE snapshot in place; a plan that cannot be closed does not replace
- * the failure that made it necessary, which carries it as a suppressed one.</p>
+ * <p>A synchronization that finds no source changed publishes nothing and answers the ACTIVE snapshot: the state
+ * takes the revision of that snapshot, and the receipt names the requested one when it differs. An incomplete scan is
+ * refused by an {@link IncompleteSourceScanException} before anything is read. Every failure that follows the plan
+ * closes it in failure and leaves the ACTIVE snapshot in place; a plan that cannot be closed does not replace the
+ * failure that made it necessary, which carries it as a suppressed one.</p>
  */
 public final class ProjectSynchronization {
     private final SpecificationKnowledgeStore snapshots;
@@ -87,40 +89,43 @@ public final class ProjectSynchronization {
         SourceInventoryScanResult scan = new LocalSourceInventoryScanner(recorder)
                 .scan(workspace, projectId, sourceRevision, attemptedAt, provider.sourceDirectories());
         SyncPlan plan = planner.prepare(scan, trigger.withoutIncrementalExecutor(), attemptedAt);
-        try {
-            SourceInventory inventory = scan.inventory().orElseThrow(() -> new IncompleteSourceScanException(scan));
-            int sourceCount = inventory.entries().size();
-            return plan.mode() == SyncPlan.SyncMode.INCREMENTAL
-                    ? describeActive(plan, sourceCount)
-                    : publish(plan, sourceCount, provider, workspace, sourceRevision);
-        } catch (RuntimeException failure) {
-            closeInFailure(plan, failure);
-            throw failure;
+        if (plan.mode() == SyncPlan.SyncMode.INCREMENTAL) {
+            KnowledgeSnapshotMetadata active = closingInFailure(
+                    plan, () -> snapshots.activeSnapshot(projectId).orElseThrow());
+            SyncPlan unpublished = plan.withoutPublication(active.sourceRevision());
+            return closingInFailure(unpublished, () -> describeActive(unpublished, active, revisionOf(plan)));
         }
+        return closingInFailure(plan, () -> publish(plan, scan, provider, workspace, sourceRevision));
     }
 
-    private ProjectSynchronizationReceipt describeActive(SyncPlan plan, int sourceCount) {
+    private ProjectSynchronizationReceipt describeActive(
+            SyncPlan plan, KnowledgeSnapshotMetadata active, Optional<String> requestedRevision) {
         planner.complete(plan, clock.instant());
-        KnowledgeSnapshotId active = snapshots.activeSnapshot(plan.projectId()).orElseThrow().id();
         return new ProjectSynchronizationReceipt(
                 plan.projectId(),
-                active,
+                active.id(),
                 plan.mode(),
                 plan.fullRebuildReason(),
-                sourceCount,
-                requirements.countCurrentRequirementVersions(active),
-                traceability.linksBetweenKinds(active, Set.of(), Set.of(), Set.of()).size(),
-                content.findArchivedChangesLeftOut(active),
+                requestedRevision.filter(requested -> !active.sourceRevision().equals(Optional.of(requested))),
+                plan.currentInventory().orElseThrow().entries().size(),
+                requirements.countCurrentRequirementVersions(active.id()),
+                traceability.linksBetweenKinds(active.id(), Set.of(), Set.of(), Set.of()).size(),
+                content.findArchivedChangesLeftOut(active.id()),
                 List.of(),
                 false);
     }
 
+    private static Optional<String> revisionOf(SyncPlan plan) {
+        return plan.currentInventory().flatMap(SourceInventory::sourceRevision);
+    }
+
     private ProjectSynchronizationReceipt publish(
             SyncPlan plan,
-            int sourceCount,
+            SourceInventoryScanResult scan,
             PublishableProvider provider,
             Path workspace,
             Optional<String> sourceRevision) {
+        SourceInventory inventory = scan.inventory().orElseThrow(() -> new IncompleteSourceScanException(scan));
         var read = new ProjectContentIngestion(provider.reader())
                 .read(workspace, plan.projectId(), new PersistentEntityIdentityResolver(identities));
         ProjectSnapshotImportResult imported = new ObservedProjectSnapshotPublisher(
@@ -132,7 +137,8 @@ public final class ProjectSynchronization {
                 imported.snapshot().id(),
                 plan.mode(),
                 plan.fullRebuildReason(),
-                sourceCount,
+                Optional.empty(),
+                inventory.entries().size(),
                 imported.requirementCount(),
                 imported.traceabilityLinkCount(),
                 read.archivedChangesLeftOut(),
@@ -140,11 +146,17 @@ public final class ProjectSynchronization {
                 true);
     }
 
-    private void closeInFailure(SyncPlan plan, RuntimeException failure) {
+    /** Runs one step of an open plan; its failure closes the plan in failure and reaches the caller. */
+    private <T> T closingInFailure(SyncPlan plan, Supplier<T> step) {
         try {
-            planner.fail(plan, clock.instant());
-        } catch (RuntimeException unclosed) {
-            failure.addSuppressed(unclosed);
+            return step.get();
+        } catch (RuntimeException failure) {
+            try {
+                planner.fail(plan, clock.instant());
+            } catch (RuntimeException unclosed) {
+                failure.addSuppressed(unclosed);
+            }
+            throw failure;
         }
     }
 }

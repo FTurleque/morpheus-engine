@@ -5,6 +5,7 @@ projectId=<project>
 snapshotId=<id-1>
 mode=FULL_REBUILD
 fullRebuildReason=FORCED
+unattachedRevision=none
 sources=10
 requirements=2
 traceLinks=16
