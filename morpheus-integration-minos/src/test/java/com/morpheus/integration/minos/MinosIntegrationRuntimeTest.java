@@ -112,8 +112,8 @@ class MinosIntegrationRuntimeTest {
         String openMessage = refusal + "the temporary directory is open to another account or does not guarantee a"
                 + " private file, set java.io.tmpdir, or TMP and TEMP on Windows, to a directory reserved for the account"
                 + " that runs MORPHEUS";
-        String missingMessage = refusal + "the JAR cannot be read or its copy cannot be written, check the temporary"
-                + " directory and the free space";
+        String missingMessage = refusal + "the JAR cannot be read or its copy cannot be written or read back, check"
+                + " the temporary directory and the free space";
         assertEquals(List.of("UNAVAILABLE", openMessage, openMessage), open);
         assertEquals(List.of("UNAVAILABLE", missingMessage, missingMessage), missing);
         try (var left = Files.list(shared)) {

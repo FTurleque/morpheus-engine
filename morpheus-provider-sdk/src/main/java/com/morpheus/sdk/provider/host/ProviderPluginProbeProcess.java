@@ -261,8 +261,10 @@ final class ProviderPluginProbeProcess {
         if (childClassPath == null || childClassPath.isBlank()) {
             throw new ProviderPluginProbeProcessException("current JVM classpath is unavailable", false);
         }
+        // The worker stages its own copy of the JAR: a directory given to this JVM as a property reaches it only here.
         return List.of(
                 javaExecutable().toString(),
+                "-Djava.io.tmpdir=" + System.getProperty("java.io.tmpdir"),
                 "-cp",
                 childClassPath,
                 ProviderPluginProbeWorker.class.getName(),

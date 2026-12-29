@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
@@ -63,7 +64,7 @@ public final class ExternalJarIntegrity {
         try {
             staged = createPrivateCopy();
             fill(candidate, staged);
-            requireDigest(requireRegularJar(staged), expected, digest(staged));
+            requireVerifiedCopy(staged, expected);
             success = true;
             return staged;
         } catch (IOException failure) {
@@ -97,6 +98,14 @@ public final class ExternalJarIntegrity {
                      staged, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
             input.transferTo(output);
         }
+    }
+
+    /** A copy that is gone, or is no longer a file, says nothing about the JAR: only a digest that differs does. */
+    static void requireVerifiedCopy(Path staged, String expected) throws IOException {
+        if (!Files.isRegularFile(staged, LinkOption.NOFOLLOW_LINKS)) {
+            throw new NoSuchFileException(staged.toString(), null, "the private copy is no longer a regular file");
+        }
+        requireDigest(staged, expected, digest(staged));
     }
 
     public static String sha256(Path jar) {

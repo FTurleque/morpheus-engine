@@ -53,7 +53,8 @@ refuse avant toute lecture, ce que le chargeur de classes voit, et comment le bu
 ### Classpath du worker (R6, R7)
 
 `[EXISTANT VÉRIFIÉ]` `ProviderPluginProbeProcess.command` compose
-`java.home/bin/java -cp <classpath> ProviderPluginProbeWorker <jar> <espace> <pin> <résultat>`. Le classpath vient d'un
+`java.home/bin/java -Djava.io.tmpdir=<valeur du parent> -cp <classpath> ProviderPluginProbeWorker <jar> <espace> <pin> <résultat>`.
+Le worker prépare ainsi sa copie du JAR dans le répertoire temporaire de MORPHEUS. Le classpath vient d'un
 `Supplier<String>` que reçoit le constructeur complet de la classe (paquet seulement) ; les constructeurs de production
 lui passent `java.class.path`, et une valeur nulle ou blanche lève `ProviderPluginProbeProcessException` « current JVM
 classpath is unavailable » avant tout processus. Il n'y a plus de lecture de `surefire.test.class.path` dans le code
@@ -197,7 +198,7 @@ sequenceDiagram
   alt classpath absent ou vide
     P-->>S: ProviderPluginProbeProcessException "current JVM classpath is unavailable"
   else classpath présent
-    P->>C: java.home/bin/java -cp classpath ProviderPluginProbeWorker ...
+    P->>C: java.home/bin/java -Djava.io.tmpdir=... -cp classpath ProviderPluginProbeWorker ...
     C-->>P: fichier de résultat
   end
 ```

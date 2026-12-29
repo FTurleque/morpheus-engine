@@ -4,6 +4,7 @@ import com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePer
 import com.morpheus.application.files.LocalWritePermissionHardener.UnusableAccountException;
 
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 
 /**
  * The private copy of a pinned JAR cannot be made, so the JAR is neither loaded nor launched. It says nothing about the
@@ -17,8 +18,8 @@ public final class StagedCopyUnavailableException extends RuntimeException {
             + " runs MORPHEUS";
     private static final String ACCOUNT_UNUSABLE = "the account that runs MORPHEUS cannot be resolved, or is not the one"
             + " this process runs as, start MORPHEUS from an ordinary session of that account";
-    private static final String NOT_WRITTEN = "the JAR cannot be read or its copy cannot be written, check the temporary"
-            + " directory and the free space";
+    private static final String NOT_WRITTEN = "the JAR cannot be read or its copy cannot be written or read back, check"
+            + " the temporary directory and the free space";
 
     private StagedCopyUnavailableException(String reason, Exception cause) {
         super(NO_COPY + reason, cause);
@@ -32,7 +33,9 @@ public final class StagedCopyUnavailableException extends RuntimeException {
         if (refusal instanceof UnusableAccountException) {
             return new StagedCopyUnavailableException(ACCOUNT_UNUSABLE, refusal);
         }
-        return new StagedCopyUnavailableException(
-                refusal.getCause() instanceof IOException ? NOT_WRITTEN : NOT_PRIVATE, refusal);
+        // The name was free a moment before: another process of the temporary directory took it.
+        boolean nameTaken = refusal.getCause() instanceof FileAlreadyExistsException;
+        boolean notWritten = refusal.getCause() instanceof IOException && !nameTaken;
+        return new StagedCopyUnavailableException(notWritten ? NOT_WRITTEN : NOT_PRIVATE, refusal);
     }
 }

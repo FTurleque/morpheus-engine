@@ -1,6 +1,7 @@
 package com.morpheus.application.security;
 
 import com.morpheus.application.files.BroadGroup;
+import com.morpheus.application.files.LocalWritePermissionHardener;
 import com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePermissionException;
 import com.morpheus.application.files.LocalWritePermissionHardener.UnusableAccountException;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -127,8 +129,39 @@ class ExternalJarIntegrityTest {
         String output = inAnotherJvm(temp.resolve("missing"), RefusedStagedCopy.class, jar.toString());
 
         assertTrue(output.contains("no private copy of the trusted external JAR could be made: the JAR cannot be read or"
-                + " its copy cannot be written, check the temporary directory and the free space"), output);
+                + " its copy cannot be written or read back, check the temporary directory and the free space"), output);
         assertTrue(output.contains("cause=java.nio.file.NoSuchFileException: "), output);
+    }
+
+    @Test
+    void aCopyThatDisappearsOnceFilledIsUnavailableAndNotAnIntegrityFailure() throws Exception {
+        Path jar = temp.resolve("plugin.jar");
+        Files.writeString(jar, "trusted-content");
+        String trusted = ExternalJarIntegrity.sha256(jar);
+        Path directoryInItsPlace = Files.createDirectory(temp.resolve("replaced.jar"));
+
+        for (Path lost : List.of(temp.resolve("gone.jar"), directoryInItsPlace)) {
+            NoSuchFileException failure = assertThrows(
+                    NoSuchFileException.class, () -> ExternalJarIntegrity.requireVerifiedCopy(lost, trusted));
+            assertEquals(lost.toString(), failure.getFile());
+        }
+
+        IllegalArgumentException missingJar = assertThrows(IllegalArgumentException.class,
+                () -> ExternalJarIntegrity.stageVerifiedCopy(temp.resolve("gone.jar"), trusted));
+        assertEquals("trusted external JAR must be a regular non-symbolic file", missingJar.getMessage());
+    }
+
+    @Test
+    void aFileAnotherAccountPutsUnderTheNameOfTheCopyIsAPrivacyRefusal() throws Exception {
+        Path taken = Files.writeString(temp.resolve("taken.jar"), "left as it is");
+        LocalWritePermissionException refusal = assertThrows(LocalWritePermissionException.class,
+                () -> new LocalWritePermissionHardener().createPrivateFile(taken));
+
+        String message = StagedCopyUnavailableException.refused(refusal).getMessage();
+
+        assertTrue(message.startsWith("no private copy of the trusted external JAR could be made: the temporary directory"
+                + " is open to another account or does not guarantee a private file"), message);
+        assertEquals("left as it is", Files.readString(taken));
     }
 
     @Test
