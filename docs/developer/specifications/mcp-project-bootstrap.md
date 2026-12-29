@@ -198,7 +198,7 @@ Aucune de ces branches ne ferme la session.
 
 | Exigence | Scénario | Diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Base avec deux projets | composants | changement actif | [`RegisteredProjectsAreListedAlikeByTheCliAndMcpTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/RegisteredProjectsAreListedAlikeByTheCliAndMcpTest.java) ; [`MorpheusProjectMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusProjectMcpToolsTest.java)`#theRegisteredProjectsAreListedInTheOrderOfTheStoreWithTheirWorkspaceAndProvider`, `#listingReadsNoWorkspaceAndWritesNothing` |
+| R1 | Base avec deux projets | composants | `2026-12-26-let-an-mcp-client-list-projects-and-synchronize-one` | [`RegisteredProjectsAreListedAlikeByTheCliAndMcpTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/RegisteredProjectsAreListedAlikeByTheCliAndMcpTest.java) ; [`MorpheusProjectMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusProjectMcpToolsTest.java)`#theRegisteredProjectsAreListedInTheOrderOfTheStoreWithTheirWorkspaceAndProvider`, `#listingReadsNoWorkspaceAndWritesNothing` |
 | R1 | Base sans projet | — | idem | `MorpheusProjectMcpToolsTest#aDatabaseWithoutAProjectAnswersAnEmptyPage` |
 | R1 | Page suivante | — | idem | `MorpheusProjectMcpToolsTest#twoPagesOfThreeProjectsNameEachProjectOnce`, `#aPageOutOfBoundsIsRefusedBeforeTheDatabaseIsOpened` |
 | R1 | Argument inconnu | séquence | idem | [`McpFailureContractTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/McpFailureContractTest.java)`#anUnknownArgumentIsRefusedBeforeAnyHandlerSeesIt` (tous les outils servis) |

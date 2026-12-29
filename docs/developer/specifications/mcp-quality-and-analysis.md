@@ -182,7 +182,7 @@ sequenceDiagram
 
 | Exigence | Scénario | Diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Projet synchronisé | composants | changement actif | [`QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest.java)`#thePagesOfTheReportHoldTheReportTheCommandPrints` ; [`QualityAndChangeAnalysisMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/QualityAndChangeAnalysisMcpToolsTest.java)`#theReportIsReadFromTheSnapshotWithoutTheWorkspaceAndWritesNothing` |
+| R1 | Projet synchronisé | composants | `2026-12-26-serve-the-quality-report-and-change-analysis-to-mcp-clients` | [`QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest.java)`#thePagesOfTheReportHoldTheReportTheCommandPrints` ; [`QualityAndChangeAnalysisMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/QualityAndChangeAnalysisMcpToolsTest.java)`#theReportIsReadFromTheSnapshotWithoutTheWorkspaceAndWritesNothing` |
 | R1 | Projet dont les constats dépassent une page | composants | idem | `QualityAndChangeAnalysisMcpToolsTest#theReportCarriesItsMetricsWholeAndItsFindingsByPage` |
 | R1 | Projet sans snapshot | séquence | idem | `QualityAndChangeAnalysisMcpToolsTest#aProjectWithoutASnapshotIsToldSoByBothTools`, `#anUnknownProjectIsNamedByBothTools` |
 | R2 | Analyse d'un changement proposé | séquence | idem | `QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest#theAnalysisIsTheDocumentTheCommandPrints` |
