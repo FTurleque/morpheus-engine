@@ -63,7 +63,7 @@ pairs.
 - `morpheus-integration-minos` et `morpheus-integration-nexus` : sources et ressources de test seulement.
 - Aucun contrat public, aucune migration, aucune dépendance de production, aucun ADR : ARCH-0181 est appliqué.
 - Effet durable : adopter une nouvelle version d'un pair demande un nouvel enregistrement.
-- **Prérequis hors du dépôt, à la charge du mainteneur** : un MINOS avec une base jetable et un NEXUS avec un répertoire de données
+- **Prérequis hors du dépôt, à la charge de la personne qui enregistre** : un MINOS et un NEXUS, chacun avec un répertoire de données
   distinct du sien. Sans eux, le change ne peut pas être livré ; aucun fichier écrit à la main ne les remplace.
 
 ## Questions ouvertes

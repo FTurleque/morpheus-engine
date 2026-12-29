@@ -60,6 +60,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `mcp-peer-launch-command` | [commande de lancement d'un pair MCP](mcp-peer-launch-command.md) | [spec](../../../openspec/specs/mcp-peer-launch-command/spec.md) |
 | `mcp-peer-settings-resolution` | [résolution des réglages d'un pair MCP](mcp-peer-settings-resolution.md) | [spec](../../../openspec/specs/mcp-peer-settings-resolution/spec.md) |
 | `mcp-peer-gateway-lifecycle` | [cycle de vie d'un client de pair MCP](mcp-peer-gateway-lifecycle.md) | [spec](../../../openspec/specs/mcp-peer-gateway-lifecycle/spec.md) |
+| `mcp-peer-response-contract` | [réponses réelles des pairs MCP rejouées](mcp-peer-response-contract.md) | créée à l'archivage de `replay-recorded-minos-and-nexus-responses` |
 | `launch-environment-disclosure` | [variables d'environnement documentées](launch-environment-disclosure.md) | [spec](../../../openspec/specs/launch-environment-disclosure/spec.md) |
 
 ### Persistance SQLite et stores

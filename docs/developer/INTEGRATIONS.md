@@ -89,6 +89,53 @@ Pour mettre à jour un JAR : déposer le nouveau binaire, calculer son SHA-256 a
 mettre à jour le chemin et le pin dans la même opération de configuration, redémarrer MORPHEUS puis contrôler
 le statut de l'intégration. Ne jamais déduire la confiance du nom de fichier ou de son manifeste.
 
+## Réenregistrer les réponses des pairs
+
+Les tests de `morpheus-integration-minos` et de `morpheus-integration-nexus` rejouent des réponses réelles, versionnées sous
+`src/test/resources/recorded/` ([contrat](specifications/mcp-peer-response-contract.md)). Adopter une nouvelle version d'un pair, ou
+changer le projet neutre, demande un nouvel enregistrement. Un fichier enregistré ne se corrige pas à la main.
+
+1. Copier `morpheus-integration-minos/src/test/resources/recorded/neutral-project` dans un dossier jetable, et retirer le suffixe `.txt`
+   de chaque fichier : il évite que les contrôles du dépôt prennent ce projet pour un module. Créer un répertoire de données vide par
+   pair. Pointer `MINOS_HOME` et `NEXUS_HOME` dessus pour les étapes 2 et 3, et donner `-Duser.home` à MINOS :
+   son import écrit aussi un dossier de travail dans le répertoire du compte.
+2. Enregistrer et indexer le projet sous le nom `neutral-greeting` avec chaque pair. Sous Linux, MINOS demande, pour un projet
+   Java, un dépôt Maven désigné (`MINOS_SCIP_JAVA_MAVEN_REPOSITORY`) et un cgroup délégué, qu'il occupe seul
+   (`systemd-run --user --pipe --wait -p Delegate=yes <java> -jar <JAR> index neutral-greeting`).
+3. Vérifier que `minos project list` et `nexus project list` ne rendent que ce projet, puis retirer les deux variables.
+4. Préparer le chemin de classes, puis lancer l'outil avec un JDK 21, depuis la racine du dépôt. `recorder.commitSource` vaut `manifest`
+   quand le JAR écrit son commit, `deduced` sinon. Pour NEXUS, remplacer `minos` par `nexus`. Sous Linux ou WSL :
+
+   ```bash
+   ./mvnw test-compile dependency:build-classpath -Dmdep.outputFile=target/recorder.classpath \
+     -pl morpheus-integration-minos -am
+   M=morpheus-integration-minos
+   java -Drecorder.jar=<JAR du pair> -Drecorder.commit=<commit du JAR> -Drecorder.commitSource=deduced \
+     -Drecorder.dataDirectory=<répertoire de données dédié> -Drecorder.neutralProject=<copie du projet neutre> \
+     -Drecorder.output=$M/src/test/resources/recorded/minos \
+     -cp "$M/target/test-classes:$M/target/classes:$(cat $M/target/recorder.classpath)" \
+     com.morpheus.integration.minos.PeerResponseRecorder
+   ```
+
+   Sous Windows, dans PowerShell, où chaque option se met entre guillemets :
+
+   ```powershell
+   .\mvnw.cmd test-compile dependency:build-classpath "-Dmdep.outputFile=target/recorder.classpath" `
+     -pl morpheus-integration-minos -am
+   $M = "morpheus-integration-minos"
+   java "-Drecorder.jar=<JAR du pair>" "-Drecorder.commit=<commit du JAR>" "-Drecorder.commitSource=deduced" `
+     "-Drecorder.dataDirectory=<répertoire de données dédié>" "-Drecorder.neutralProject=<copie du projet neutre>" `
+     "-Drecorder.output=$M/src/test/resources/recorded/minos" `
+     -cp "$M/target/test-classes;$M/target/classes;$(Get-Content $M/target/recorder.classpath)" `
+     com.morpheus.integration.minos.PeerResponseRecorder
+   ```
+
+5. Relire l'écart dans Git, puis mettre à jour les valeurs attendues de `RecordedPeerResponsesTest`. Un champ que le contrôle de
+   forme dit absent est un changement du pair : c'est la passerelle qui se corrige, pas l'enregistrement.
+
+L'outil refuse d'écrire quand le répertoire de données est celui du pair par défaut, quand l'index n'est pas prêt, ou quand une
+réponse porte un autre projet, un emplacement du poste ou le nom du compte.
+
 ## 4. JARVIS
 
 JARVIS consomme les faits et décisions MORPHEUS mais reste propriétaire du choix et du séquencement des actions.

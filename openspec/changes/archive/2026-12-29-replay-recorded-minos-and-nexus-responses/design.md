@@ -12,7 +12,7 @@
 - [EXISTANT VÉRIFIÉ] `ServerLocationDisclosure` (`morpheus-application`) sait dire qu'un texte nomme un emplacement ; les deux modules
   dépendent déjà de `morpheus-application`.
 - [EXISTANT VÉRIFIÉ] Relevé du 2026-10-08 (change archivé `2026-10-09-strengthen-test-evidence`, tâche 3.3) : MINOS 1.2.0 avec un `MINOS_HOME`
-  isolé échoue à indexer, faute de base ; NEXUS n'a pas été tenté car il aurait écrit dans son vrai répertoire.
+  isolé échoue à indexer, faute de base (MINOS 1.3.0 garde son stockage dans son répertoire de données) ; NEXUS n'a pas été tenté car il aurait écrit dans son vrai répertoire.
 
 ## Exigences couvertes
 
@@ -33,7 +33,8 @@ Tout est en source de test, dans chaque module d'intégration.
   une classe livrée.
 
 Les deux modules portent chacun leur copie de ces petites classes : un module partagé de support de test ajouterait une frontière au
-reactor pour quelques dizaines de lignes.
+reactor. `PeerRecording` et `RecordedPeerServer`, environ 340 lignes, y sont égales au paquet près : `RecordedPeerCopiesStayInStepTest`
+(`morpheus-architecture-tests`) refuse un écart.
 
 ## Modèle de domaine et invariants
 
@@ -60,12 +61,12 @@ Fichiers versionnés sous `src/test/resources/recorded/<pair>/` de chaque module
 
 | Fichier | Contenu |
 |---|---|
-| `peer.properties` | nom, version, commit, SHA-256 du JAR, date, commit du projet neutre, remplacement déclaré |
+| `peer.properties` | nom, version, commit et sa source (`manifest` ou `deduced`), SHA-256 du JAR, date, empreinte du projet neutre, remplacement déclaré |
 | `tools-list.json` | réponse de `tools/list` |
 | `<outil>.request.json`, `<outil>.response.json` | arguments envoyés et texte rendu |
 
 Le projet neutre est un petit projet Maven d'une classe et de son test, versionné dans les ressources de test du module MINOS et indexé par
-les deux pairs.
+les deux pairs. Ses fichiers y portent un suffixe `.txt` : les contrôles du dépôt prendraient un `pom.xml` pour un module.
 
 ## Transactions, concurrence et idempotence
 
@@ -75,9 +76,10 @@ même version remplace les fichiers ; Git montre l'écart.
 ## Sécurité et isolation
 
 - Le répertoire de données est obligatoire et comparé à celui du pair par défaut, liens résolus.
+- NEXUS liste ses projets : un projet en trop est refusé. MINOS 1.3.0 ne les liste pas : une réponse qui porte un autre projet l'est.
 - La racine du projet neutre est remplacée par un marqueur ; tout autre emplacement refuse l'écriture.
 - Un enregistrement est une donnée : le rejeu ne l'exécute pas.
-- Aucun secret n'entre dans la fiche ; la chaîne de connexion de la base jetable de MINOS reste dans sa propre configuration.
+- Aucun secret n'entre dans la fiche.
 
 ## Gestion des erreurs et reprise
 
@@ -201,7 +203,7 @@ flowchart TB
         rec["PeerResponseRecorder"]
         subgraph isole["Environnement jetable"]
             minos["MINOS"]
-            base[("Base dédiée de MINOS")]
+            base[("Répertoire de données dédié de MINOS")]
             nexus["NEXUS"]
             data[("Répertoire de données dédié de NEXUS")]
         end
@@ -217,7 +219,7 @@ flowchart TB
     rec -.->|"fichiers versionnés"| tests
 ```
 
-L'environnement jetable est à préparer par le mainteneur ; la CI n'en a pas besoin.
+L'environnement jetable est à préparer par la personne qui enregistre ; la CI n'en a pas besoin.
 
 ## Décisions
 

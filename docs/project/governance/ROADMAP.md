@@ -1,12 +1,12 @@
 # Feuille de route — MORPHEUS
 
-Mise à jour : 28 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026) · Version en préparation : 1.2.6
+Mise à jour : 29 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026) · Version en préparation : 1.2.6
 
 ## En bref
 
 - **But** : suivre les exigences d'un projet, leurs changements et leurs preuves, sur le poste, et y répondre par ligne de commande, API ou assistant IA.
 - **Où on en est** : sept étapes sur neuf sont livrées. La 1.2.5 rend l'application utilisable dès la première heure.
-- **Prochaine étape** : essayer les connexions à MINOS et à NEXUS avec de vraies réponses.
+- **Prochaine étape** : relire les réponses enregistrées de MINOS et de NEXUS, puis fermer leur issue.
 - **Ce qui bloque** : rien n'empêche de travailler. La suite du produit attend un choix du propriétaire.
 
 ## Vue d'ensemble
@@ -20,17 +20,17 @@ Mise à jour : 28 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026)
 | 5. Équipe et assistants IA (M26 à M28) | Serveur partagé, raisonnement assisté, connexion aux clients MCP | Livré | |
 | 6. Durcissement (1.2.1 et 1.2.4) | Dépôt, sécurité et documentation consolidés | Livré | |
 | 7. Premier contact (1.2.5) | Trouver, comprendre et être aidé sans connaître l'outil | Livré | 14 / 14 |
-| 8. Entretien des contrôles | Essais avec de vraies réponses | À faire | 0 / 1 |
+| 8. Entretien des contrôles | Essais avec de vraies réponses | En cours | 0 / 1 |
 | 9. Prochain jalon | La suite du produit | À décider | |
 
 L'avancement compte les changements OpenSpec archivés (étape 7) et les issues fermées (étape 8).
 
 ```mermaid
 flowchart LR
-    acquis["Étapes 1 à 7<br/>Livrées"] --> entretien["Étape 8 : entretien des contrôles<br/>À faire"]
+    acquis["Étapes 1 à 7<br/>Livrées"] --> entretien["Étape 8 : entretien des contrôles<br/>En cours"]
     acquis --> suite["Étape 9 : prochain jalon<br/>À décider"]
     choix(["Décision n° 1"]) --> suite
-    essais(["Projet neutre<br/>et base jetable"]) --> entretien
+    essais(["Relecture<br/>des enregistrements"]) --> entretien
 ```
 
 ## Prochaines actions
@@ -38,7 +38,7 @@ flowchart LR
 | Ordre | Action | Qui | Étape |
 |---|---|---|---|
 | 1 | Choisir le sujet du prochain jalon | Propriétaire | 9 |
-| 2 | Enregistrer de vraies réponses de MINOS et de NEXUS (issue #419) | Assistant, avec le propriétaire | 8 |
+| 2 | Relire les réponses enregistrées de MINOS et de NEXUS, puis fermer l'issue #419 | Propriétaire | 8 |
 | 3 | Trancher la signature de l'installateur Windows | Propriétaire | 9 |
 
 ## Étapes en détail
@@ -152,19 +152,21 @@ architecture ratchet             >= 1141
 
 </details>
 
-### 8. Entretien des contrôles — À faire
+### 8. Entretien des contrôles — En cours
 
 **Pourquoi** : un essai qui s'appuie sur des réponses inventées rassure à tort.
 
 **Déjà en place** : un contrôle nocturne tombé sur une panne passagère connue est relancé une fois. L'alerte du premier essai part quand même ; un essai suivant réussi la clôt ([règle](../../developer/specifications/nightly-infrastructure-retry.md)).
 
+Les tests relisent aussi de vraies réponses de MINOS et de NEXUS, prises sur un projet neutre ([contrat](../../developer/specifications/mcp-peer-response-contract.md)).
+
 **Reste**
 
-- [ ] Enregistrer de vraies réponses de MINOS et de NEXUS, pour les rejouer dans les tests (issue #419)
+- [ ] Relire les réponses enregistrées, puis fermer l'issue #419
 
 **Terminée quand** : l'issue est fermée, avec sa preuve.
 
-**Dépend de** : un projet neutre et une base jetable pour les enregistrements.
+**Dépend de** : la relecture du propriétaire.
 
 **Détail** : [risques](../../architecture/risks/register.md).
 

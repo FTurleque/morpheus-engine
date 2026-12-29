@@ -1,0 +1,10 @@
+package org.example.greeting;
+
+public class GreeterTest {
+    public void testGreetsTheReaderByName() {
+        String greeting = new Greeter("Hello").greet("reader");
+        if (!greeting.equals("Hello, reader!")) {
+            throw new AssertionError(greeting);
+        }
+    }
+}
