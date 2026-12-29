@@ -2,6 +2,7 @@ package com.morpheus.store.sqlite.runtime;
 
 import com.morpheus.application.files.LocalWritePermissionHardener;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -57,11 +58,12 @@ final class SqliteDatabaseSecurity {
         SqliteDatabaseLease.Lease lease = SqliteDatabaseLease.acquireShared(absolutePath);
         Connection connection = null;
         try {
-            connection = DriverManager.getConnection("jdbc:sqlite:" + absolutePath);
+            connection = connectToPrivateFile(absolutePath, hardener,
+                    () -> DriverManager.getConnection("jdbc:sqlite:" + absolutePath));
             hardener.hardenFile(absolutePath);
             SqliteInitializationGate gate = SqliteDatabaseLease.initializationGate(absolutePath);
             configureSecureDefaults(connection, busyTimeoutMillis, gate);
-            createPersistentJournalIfAbsent(connection, sidecar(absolutePath, "-journal"), gate);
+            preparePrivateJournal(connection, absolutePath, hardener, gate);
             verifyAndHardenPersistentJournal(absolutePath, hardener);
             return SqliteDatabaseLease.guard(connection, lease, contention);
         } catch (SQLException | RuntimeException | Error failure) {
@@ -69,6 +71,21 @@ final class SqliteDatabaseSecurity {
             unwind(absolutePath, connection, lease, failure);
             throw failure;
         }
+    }
+
+    /**
+     * Connects to the database once its file exists. SQLite creates a missing file with the permissions the process
+     * gives any file, and takes an empty one for a new database: the file is created private before the connection.
+     */
+    static Connection connectToPrivateFile(
+            Path databasePath, LocalWritePermissionHardener hardener, ConnectionOpening opening) throws SQLException {
+        hardener.createPrivateFileIfAbsent(databasePath);
+        return opening.connect();
+    }
+
+    @FunctionalInterface
+    interface ConnectionOpening {
+        Connection connect() throws SQLException;
     }
 
     /**
@@ -129,7 +146,6 @@ final class SqliteDatabaseSecurity {
                 statement.execute("PRAGMA busy_timeout = " + busyTimeoutMillis);
                 statement.execute("PRAGMA temp_store = MEMORY");
                 statement.execute("PRAGMA locking_mode = NORMAL");
-                ensurePersistentJournalMode(statement);
             }
             return null;
         });
@@ -154,21 +170,74 @@ final class SqliteDatabaseSecurity {
         }
     }
 
-    private static void createPersistentJournalIfAbsent(
-            Connection connection, Path journal, SqliteInitializationGate gate) throws SQLException {
-        if (Files.isRegularFile(journal, LinkOption.NOFOLLOW_LINKS)) {
-            return;
+    /**
+     * Gives the database a rollback journal that is private before SQLite writes into it. SQLite would create a missing
+     * one with the permissions of its directory on Windows, and PERSIST reuses the file for every later transaction: a
+     * descriptor another account opened meanwhile would read them all.
+     *
+     * <p>SQLite deletes a journal it finds beside a database without any page, so the first pages are written first.
+     * That transaction holds no project data and runs in DELETE mode, whose journal is gone when it ends: the file
+     * PERSIST keeps is the one created here. A database seen with pages never goes through DELETE mode, which would
+     * remove a journal another process is using.</p>
+     *
+     * <p>Between two processes the view can be out of date: one that found no page can remove the journal of another
+     * that has written them since. That journal is created again with the permissions of the directory, and restricted
+     * by the next connection. The gate orders the threads of this process only.</p>
+     */
+    static void preparePrivateJournal(
+            Connection connection, Path databasePath, LocalWritePermissionHardener hardener,
+            SqliteInitializationGate gate) throws SQLException {
+        if (hasNoContent(databasePath)) {
+            gate.prepare(() -> writeFirstPages(connection));
         }
-        gate.prepare(() -> {
-            if (Files.isRegularFile(journal, LinkOption.NOFOLLOW_LINKS)) {
-                return null;
+        if (gate.verify(() -> persistJournalThenCountPages(connection)) == 0) {
+            gate.prepare(() -> {
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("PRAGMA journal_mode = DELETE");
+                }
+                return writeFirstPages(connection);
+            });
+            gate.verify(() -> persistJournalThenCountPages(connection));
+        }
+        hardener.createPrivateFileIfAbsent(sidecar(databasePath, "-journal"));
+    }
+
+    private static boolean hasNoContent(Path databasePath) throws SQLException {
+        try {
+            return Files.size(databasePath) == 0;
+        } catch (IOException unreadable) {
+            throw new SQLException("SQLite database file cannot be read", unreadable);
+        }
+    }
+
+    /**
+     * The count is read under SQLite's shared lock: it waits for another process that is writing the first pages, whose
+     * temporary journal is gone when that lock is granted. An interrupted first transaction is rolled back to no page.
+     */
+    private static int persistJournalThenCountPages(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            ensurePersistentJournalMode(statement);
+            return countPages(statement);
+        }
+    }
+
+    private static int countPages(Statement statement) throws SQLException {
+        try (ResultSet pages = statement.executeQuery("PRAGMA page_count")) {
+            return pages.next() ? pages.getInt(1) : 0;
+        }
+    }
+
+    /** The write lock is taken before the count: of two processes that find no page, one writes them. */
+    private static Void writeFirstPages(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("BEGIN IMMEDIATE");
+            if (countPages(statement) == 0) {
+                statement.execute("CREATE TABLE morpheus_local_security_probe(id INTEGER PRIMARY KEY)");
+                statement.execute("DROP TABLE morpheus_local_security_probe");
             }
-            try (Statement statement = connection.createStatement()) {
-                statement.execute("CREATE TABLE IF NOT EXISTS morpheus_local_security_probe(id INTEGER PRIMARY KEY)");
-                statement.execute("DROP TABLE IF EXISTS morpheus_local_security_probe");
-            }
-            return null;
-        });
+            statement.execute("COMMIT");
+        }
+        return null;
     }
 
     private static void verifyAndHardenPersistentJournal(

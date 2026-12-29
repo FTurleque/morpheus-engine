@@ -1,5 +1,7 @@
 package com.morpheus.application.operability;
 
+import com.morpheus.application.files.BroadGroup;
+import com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePermissionException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -9,11 +11,13 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.GroupPrincipal;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -112,6 +116,106 @@ class RotatingOperationalLogFileTest {
                 logs.resolve(RotatingOperationalLogFile.FILE_NAME + ".1"))));
     }
 
+    /** A log restored from an archive, say: its past events grant nothing, so it is restricted rather than refused. */
+    @Test
+    @EnabledOnOs(value = {OS.LINUX, OS.MAC}, disabledReason = "the JDK exposes no POSIX permission view on Windows")
+    void theFilesFoundReadableByOthersAreRestrictedAtTheOpeningAndKeepTheirEvents() throws IOException {
+        Path logs = Files.createDirectory(temporaryDirectory.resolve("traversable"));
+        Files.setPosixFilePermissions(logs, PosixFilePermissions.fromString("rwxr-xr-x"));
+        Path current = logs.resolve(RotatingOperationalLogFile.FILE_NAME);
+        List<Path> found = List.of(current, logs.resolve(RotatingOperationalLogFile.FILE_NAME + ".1"),
+                logs.resolve(RotatingOperationalLogFile.FILE_NAME + ".2"));
+        for (Path file : found) {
+            Files.writeString(file, "events of " + file.getFileName() + "\n");
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r--r--"));
+        }
+
+        RotatingOperationalLogFile.open(logs, 1024, 2, metrics);
+
+        for (Path file : found) {
+            assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)), file::toString);
+            assertEquals("events of " + file.getFileName() + "\n", Files.readString(file));
+        }
+        assertEquals("rwxr-xr-x", PosixFilePermissions.toString(Files.getPosixFilePermissions(logs)));
+    }
+
+    @Test
+    @EnabledOnOs(value = {OS.LINUX, OS.MAC}, disabledReason = "the JDK exposes no POSIX permission view on Windows")
+    void aRotationInADirectoryOthersCanTraverseLeavesOnlyPrivateFiles() throws IOException {
+        Path logs = Files.createDirectory(temporaryDirectory.resolve("traversable"));
+        Files.setPosixFilePermissions(logs, PosixFilePermissions.fromString("rwxr-xr-x"));
+        RotatingOperationalLogFile log = RotatingOperationalLogFile.open(logs, 16, 1, metrics);
+
+        log.emit(event("first", Map.of()));
+        log.emit(event("second", Map.of()));
+
+        assertEquals(List.of("second"), messages(log.file()));
+        for (String name : names(logs)) {
+            assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(logs.resolve(name))), name);
+        }
+        assertEquals(2, names(logs).size());
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
+    void theFilesThatInheritedAReadRightAreRestrictedAndTheNewOnesInheritNone() throws IOException {
+        Path logs = temporaryDirectory.resolve("readable");
+        GroupPrincipal broad = BroadGroup.readsWhatIsCreatedIn(logs);
+        Path current = Files.writeString(logs.resolve(RotatingOperationalLogFile.FILE_NAME), "an earlier event\n");
+        Path older = Files.writeString(logs.resolve(RotatingOperationalLogFile.FILE_NAME + ".1"), "an older event\n");
+        assertTrue(BroadGroup.isGrantedAnythingOn(broad, current), "an ordinary file inherits the right to read");
+
+        RotatingOperationalLogFile log = RotatingOperationalLogFile.open(logs, 16, 2, metrics);
+
+        assertFalse(BroadGroup.isGrantedAnythingOn(broad, current));
+        assertFalse(BroadGroup.isGrantedAnythingOn(broad, older));
+        assertEquals("an earlier event\n", Files.readString(current));
+        assertEquals("an older event\n", Files.readString(older));
+
+        log.emit(event("after a rotation", Map.of()));
+
+        assertEquals(List.of("after a rotation"), messages(current));
+        for (String name : names(logs)) {
+            assertFalse(BroadGroup.isGrantedAnythingOn(broad, logs.resolve(name)), name);
+        }
+    }
+
+    /** Another process rotates while this one opens: the file found is gone when it is restricted, then back. */
+    @Test
+    void aFileThatMovesDuringItsRestrictionIsTriedAgainThenRefusedByName() throws IOException {
+        Path file = Files.writeString(temporaryDirectory.resolve("moving.jsonl"), "");
+        AtomicInteger attempts = new AtomicInteger();
+
+        RotatingOperationalLogFile.restrictIfPresent(file, path -> {
+            if (attempts.incrementAndGet() == 1) throw new IllegalArgumentException("file must exist before hardening");
+        });
+        assertEquals(2, attempts.get());
+
+        LocalWritePermissionException refused = assertThrows(LocalWritePermissionException.class,
+                () -> RotatingOperationalLogFile.restrictIfPresent(file, path -> {
+                    throw new IllegalArgumentException("file must exist before hardening");
+                }));
+        assertEquals("A log file kept moving while it was being restricted", refused.getMessage());
+
+        RotatingOperationalLogFile.restrictIfPresent(temporaryDirectory.resolve("gone"), path -> {
+            throw new AssertionError("nothing to restrict");
+        });
+    }
+
+    @Test
+    void somethingElseThanAFileAtTheNameOfTheLogOrOfAGenerationRefusesTheOpening() throws IOException {
+        for (String name : List.of(RotatingOperationalLogFile.FILE_NAME, RotatingOperationalLogFile.FILE_NAME + ".2")) {
+            Path logs = Files.createDirectory(temporaryDirectory.resolve("logs-" + name));
+            Files.createDirectory(logs.resolve(name));
+
+            OperationalLogFileException refused = assertThrows(OperationalLogFileException.class,
+                    () -> RotatingOperationalLogFile.open(logs, 16, 2, metrics));
+
+            assertTrue(refused.getMessage().startsWith(RotatingOperationalLogFile.REFUSAL + ": "), refused::getMessage);
+            assertEquals("Refusing to harden a non-regular file", refused.getCause().getMessage());
+        }
+    }
+
     @Test
     void aDirectoryThatCannotBeOneIsRefusedByNameWithWhatToDo() throws IOException {
         Path occupied = Files.writeString(temporaryDirectory.resolve("logs"), "a file where the directory should be");
@@ -178,8 +282,10 @@ class RotatingOperationalLogFileTest {
     @EnabledOnOs(OS.LINUX)
     void writersWaitingForASlowFileLeaveTheCarriersToTheOthers() throws Exception {
         Path pipe = temporaryDirectory.resolve("slow.jsonl");
-        assertEquals(0, new ProcessBuilder("/usr/bin/mkfifo", pipe.toString()).start().waitFor());
+        // The log refuses to open over a pipe, so the pipe takes the place of its file once it is open.
         RotatingOperationalLogFile log = RotatingOperationalLogFile.openFile(pipe, 1024 * 1024, 1, metrics);
+        Files.delete(pipe);
+        assertEquals(0, new ProcessBuilder("/usr/bin/mkfifo", pipe.toString()).start().waitFor());
         int writers = Runtime.getRuntime().availableProcessors() + 2;
         CountDownLatch arrived = new CountDownLatch(writers);
         CountDownLatch elsewhere = new CountDownLatch(1);

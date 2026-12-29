@@ -4,10 +4,10 @@
 
 ### Requirement: The journal SHALL be bounded, private and separate from the identity file
 
-The journal MUST be a file of its own, with a bound in size and in generations, created with the permissions of a
-private file, and MUST NOT be written into the identity file or its credential audit. Each file MUST be private from
-the moment it exists, rotations included. When the journal is opened, a journal file found open to another account
-MUST be restricted to its owner before any record is written, or the opening refused.
+The journal MUST be a file of its own, bounded in size and in generations, created with the permissions of a private
+file, and MUST NOT be written into the identity file or its credential audit. Each file MUST be private from the moment
+it exists, rotations included. When the journal is opened, a file found open to another account MUST be restricted to
+the account that runs MORPHEUS before any record is written, or the opening refused.
 
 #### Scenario: Rotation at the bound
 

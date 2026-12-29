@@ -487,7 +487,8 @@ Par défaut, les backups sont écrits dans le `backupsDirectory` du layout MORPH
 
 Chaque backup :
 
-- est créé par SQLite `VACUUM INTO` ;
+- est privé dès sa création : seul le compte qui exécute MORPHEUS peut l'ouvrir ;
+- est rempli par SQLite `VACUUM INTO` ;
 - reçoit un SHA-256 ;
 - passe `PRAGMA integrity_check` ;
 - contient un ledger `schema_migrations` reconnu ;

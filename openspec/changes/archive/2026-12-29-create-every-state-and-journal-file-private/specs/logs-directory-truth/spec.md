@@ -30,7 +30,7 @@ the directory MUST NOT be resolved, printed or documented.
 
 - **GIVEN** the file mode and a logs directory that holds a log file other accounts can read
 - **WHEN** the process starts
-- **THEN** the file is restricted to its owner before any event is written, and its events are unchanged
+- **THEN** the file is restricted to the account that runs MORPHEUS before any event is written, and its events are unchanged
 - **AND** a file that cannot be restricted refuses the start with `OPERATIONAL_LOG_FILE_UNUSABLE`
 
 #### Scenario: A directory that cannot be written is refused by name

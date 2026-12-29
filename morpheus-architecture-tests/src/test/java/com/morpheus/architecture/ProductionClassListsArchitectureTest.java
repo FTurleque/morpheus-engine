@@ -160,6 +160,8 @@ class ProductionClassListsArchitectureTest {
                     Kind.debtCounterEnumeratedBy("ARCH-0177", SIMPLE_NAMES)),
             Map.entry("SqliteStorePackagesArchitectureTest.RUNTIME_PUBLIC_TYPES", Kind.debtCounterUnder("ARCH-0177")),
             Map.entry("SqliteStorePackagesArchitectureTest.RUNTIME_TO_ADAPTER_EDGES", Kind.debtCounterUnder("ARCH-0177")),
+            Map.entry("StateFileCreationArchitectureTest.DATABASE_CONNECTORS", Kind.TABLE_OF_FACTS),
+            Map.entry("StateFileCreationArchitectureTest.LOCK_FILE_OPENERS", Kind.TABLE_OF_FACTS),
             Map.entry("StaticOperationalRuntimeUsersArchitectureTest.MAIN_USERS", Kind.debtCounterUnder("ARCH-0115")),
             Map.entry("StaticOperationalRuntimeUsersArchitectureTest.PROCESS_RUNTIME_TAKERS", Kind.TABLE_OF_FACTS),
             Map.entry("TextDigestOwnershipArchitectureTest.DIGEST_SITES", Kind.TABLE_OF_FACTS),

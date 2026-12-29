@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** The access journal on its own: what it records, its bound, and what a record that cannot be written costs. */
 class RemoteAccessJournalTest {
@@ -165,6 +166,74 @@ class RemoteAccessJournalTest {
 
         assertTrue(refused.getMessage().startsWith(RemoteAccessJournal.REFUSAL + ": "), refused::getMessage);
         assertFalse(refused.getMessage().contains(temp.toString()), refused::getMessage);
+    }
+
+    /** The files of a journal restored from an archive: their records grant nothing, so they are restricted and kept. */
+    @Test
+    void theFilesOfAJournalFoundReadableByOthersAreRestrictedAtTheOpeningAndKeepTheirRecords() throws IOException {
+        Path directory = ForeignWriteAccess.readableWhatIsCreatedIn(temp.resolve("readable"));
+        List<Path> found = List.of(directory.resolve(RemoteAccessJournal.FILE_NAME),
+                directory.resolve(RemoteAccessJournal.FILE_NAME + ".1"),
+                directory.resolve(RemoteAccessJournal.WRITES_FILE_NAME),
+                directory.resolve(RemoteAccessJournal.WRITES_FILE_NAME + ".1"));
+        for (Path file : found) {
+            Files.writeString(file, "records of " + file.getFileName() + "\n");
+            assertTrue(ForeignWriteAccess.isOpen(file), file::toString);
+        }
+        String before = ForeignWriteAccess.describe(directory);
+
+        RemoteAccessJournal.beside(directory.resolve("remote-auth.txt"), metrics);
+
+        for (Path file : found) {
+            assertFalse(ForeignWriteAccess.isOpen(file), file::toString);
+            assertEquals("records of " + file.getFileName() + "\n", Files.readString(file));
+        }
+        assertEquals(before, ForeignWriteAccess.describe(directory));
+    }
+
+    @Test
+    void aRotationInADirectoryOthersCanTraverseLeavesOnlyPrivateFiles() throws IOException {
+        Path directory = ForeignWriteAccess.readableWhatIsCreatedIn(temp.resolve("readable"));
+        RemoteAccessJournal journal = RemoteAccessJournal.open(directory.resolve(RemoteAccessJournal.FILE_NAME),
+                directory.resolve(RemoteAccessJournal.WRITES_FILE_NAME), 600, 2, metrics);
+
+        for (int number = 0; number < 40; number++) {
+            journal.completed(request("reader", MorpheusRemoteRole.READ, MorpheusRemoteRole.READ), 200);
+        }
+
+        try (Stream<Path> entries = Files.list(directory)) {
+            List<Path> files = entries.sorted().toList();
+            assertEquals(4, files.size(), files::toString);
+            for (Path file : files) {
+                assertFalse(ForeignWriteAccess.isOpen(file), file::toString);
+            }
+        }
+    }
+
+    @Test
+    void aDirectoryOrALinkAtTheNameOfAJournalFileRefusesTheOpeningWithoutALocation() throws IOException {
+        for (String name : List.of(RemoteAccessJournal.FILE_NAME, RemoteAccessJournal.WRITES_FILE_NAME)) {
+            Path directory = Files.createDirectory(temp.resolve("directory-at-" + name));
+            Files.createDirectory(directory.resolve(name));
+            assertRefusedWithoutALocation(directory);
+        }
+        Path target = Files.writeString(temp.resolve("target"), "another file");
+        Path directory = Files.createDirectory(temp.resolve("link"));
+        try {
+            Files.createSymbolicLink(directory.resolve(RemoteAccessJournal.FILE_NAME), target);
+        } catch (IOException | UnsupportedOperationException unavailable) {
+            assumeTrue(false, "symbolic links cannot be created in this environment");
+        }
+        assertRefusedWithoutALocation(directory);
+        assertEquals("another file", Files.readString(target));
+    }
+
+    private void assertRefusedWithoutALocation(Path directory) {
+        IllegalStateException refused = assertThrows(IllegalStateException.class,
+                () -> RemoteAccessJournal.beside(directory.resolve("remote-auth.txt"), metrics));
+
+        assertTrue(refused.getMessage().startsWith(RemoteAccessJournal.REFUSAL + ": "), refused::getMessage);
+        assertFalse(refused.getMessage().contains(temp.getFileName().toString()), refused::getMessage);
     }
 
     private static RemoteAccessJournal.Request request(

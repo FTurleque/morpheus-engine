@@ -5,7 +5,7 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 
 | Change | Vague | Tâches | État | Relecteur |
 |---|---:|---:|---|---|
-| give-the-archive-its-own-ingestion-budget | 3 | 0/22 | En attente | — |
+| give-the-archive-its-own-ingestion-budget | 3 | 0/22 | Prêt | — |
 | refuse-a-linked-openspec-change-directory | 4 | 0/15 | En attente | — |
 | read-current-work-without-loading-the-archive | 5 | 0/16 | En attente | — |
 | attach-a-source-revision-only-to-a-published-snapshot | 4 | 0/11 | En attente | — |

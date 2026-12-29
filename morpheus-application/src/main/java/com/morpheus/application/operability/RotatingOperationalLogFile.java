@@ -4,6 +4,8 @@ import com.morpheus.application.files.LocalWritePermissionHardener;
 import com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePermissionException;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -12,6 +14,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Objects;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 
 /**
  * The operational log as a file of the logs directory: one JSON event per line, bounded in size and in number.
@@ -19,8 +22,13 @@ import java.util.concurrent.locks.ReentrantLock;
  * <p>The product published a logs directory - in its layout, in the {@code paths} command, in its user pages - and
  * wrote nothing in it. This sink is what the directory is for. The current file never grows past its bound: the event
  * that would cross it starts a new file, and the previous ones are kept as {@code .1} (the most recent) to
- * {@code .N}, the oldest being deleted. The directory and each file are private to the account that runs the
- * product.</p>
+ * {@code .N}, the oldest being deleted.</p>
+ *
+ * <p>The directory and each file are private to the account that runs the product. A file is private from the moment it
+ * exists, at the opening and after each rotation. The files already there when the log is opened are restricted to that
+ * account before anything is written, and the opening is refused when one of them cannot be: a file restored with wider
+ * permissions is not a reason to refuse, since what it holds grants nothing. They are not restricted again at each
+ * event.</p>
  *
  * <p>Nothing is held open between two events and the size is read from the file each time, so several MORPHEUS
  * processes of one account can append to the same log. An event that cannot be written is counted
@@ -95,7 +103,8 @@ public final class RotatingOperationalLogFile implements OperationalEventSink {
                 file.toAbsolutePath().normalize(), maxFileBytes, keptGenerations, metrics);
         try {
             log.hardener.hardenDirectory(log.file.getParent());
-            log.createPrivateFileIfMissing();
+            log.restrictExistingFiles();
+            log.hardener.createPrivateFileIfAbsent(log.file);
         } catch (LocalWritePermissionException notPrivate) {
             throw new IOException(notPrivate.getMessage(), notPrivate);
         }
@@ -120,13 +129,13 @@ public final class RotatingOperationalLogFile implements OperationalEventSink {
         byte[] line = (format.line(event) + "\n").getBytes(StandardCharsets.UTF_8);
         writing.lock();
         try {
-            createPrivateFileIfMissing();
+            hardener.createPrivateFileIfAbsent(file);
             long size = Files.size(file);
             if (size > 0 && size + line.length > maxFileBytes) {
                 rotate();
-                createPrivateFileIfMissing();
+                hardener.createPrivateFileIfAbsent(file);
             }
-            Files.write(file, line, StandardOpenOption.APPEND);
+            append(line);
         } catch (LocalWritePermissionException notPrivate) {
             throw new IOException(notPrivate.getMessage(), notPrivate);
         } finally {
@@ -134,10 +143,46 @@ public final class RotatingOperationalLogFile implements OperationalEventSink {
         }
     }
 
-    private void createPrivateFileIfMissing() throws IOException {
-        if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
-            Files.createFile(file);
-            hardener.hardenFile(file);
+    /** From the newest to the oldest: a file another process rotates meanwhile is met again under its next name. */
+    private void restrictExistingFiles() {
+        restrictIfPresent(file);
+        for (int number = 1; number <= keptGenerations; number++) {
+            restrictIfPresent(generation(number));
+        }
+    }
+
+    private void restrictIfPresent(Path existing) {
+        restrictIfPresent(existing, hardener::hardenFile);
+    }
+
+    /**
+     * Tried twice: a rotation by another process can move the file away between the moment it is found and its
+     * restriction, then put another one under the same name.
+     */
+    static void restrictIfPresent(Path existing, Consumer<Path> restriction) {
+        RuntimeException refusal = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            if (!Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+                return;
+            }
+            try {
+                restriction.accept(existing);
+                return;
+            } catch (IllegalArgumentException | LocalWritePermissionException refused) {
+                refusal = refused;
+            }
+        }
+        throw refusal instanceof LocalWritePermissionException named ? named
+                : new LocalWritePermissionException("A log file kept moving while it was being restricted", refusal);
+    }
+
+    /** Opened without {@code CREATE}: a file that disappeared since is an event lost, not a file open to others. */
+    private void append(byte[] line) throws IOException {
+        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
+            ByteBuffer remaining = ByteBuffer.wrap(line);
+            while (remaining.hasRemaining()) {
+                channel.write(remaining);
+            }
         }
     }
 

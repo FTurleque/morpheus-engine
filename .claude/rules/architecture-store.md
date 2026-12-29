@@ -41,3 +41,9 @@ tient une collection enveloppée par `Collections.synchronized*` est un moniteur
 voit le modificateur et l'appel qui enveloppe ; un bloc ne laisse que des `monitorenter` qu'ArchUnit n'expose pas, et le
 texte le voit.
 > `SqliteStoreAdapterHoldsNoMonitorArchitectureTest`
+
+## Un fichier du store naît privé
+`runtime` crée une base, une copie, une sauvegarde ou une copie de travail par `LocalWritePermissionHardener`, avant que SQLite
+y écrive : `VACUUM INTO` et une première connexion acceptent un fichier vide et gardent ses droits. Le détail est dans
+`security.md`, section « Fichiers d'état et de journal ».
+> `StateFileCreationArchitectureTest`

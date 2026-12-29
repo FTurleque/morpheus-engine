@@ -26,7 +26,7 @@ The remote identity file and the TLS keystore are read only when no other accoun
 
 MORPHEUS integrates no secret vault and persists no reusable secret: tokens are stored as SHA-256 hashes only, and the TLS keystore password is read from the `MORPHEUS_SERVER_TLS_PASSWORD` environment variable alone — never from a command-line argument or a `-D` JVM property, both of which other local accounts can read. The protection is bounded to other accounts of the host; it does not extend to a compromise of the account running MORPHEUS, to an administrator, or to unencrypted backups. The full threat model and the conditions that would reopen the decision are in [ADR-0105](docs/architecture/adr/SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md).
 
-Before it advances the schema of an existing database, MORPHEUS writes a copy of that database beside it (`<database>.pre-migration-v<NNN>-<timestamp>-<id>.db`, [ADR-0184](docs/architecture/adr/DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md)). The copy holds everything the database held, is unencrypted like any backup, receives the same local permission hardening as the database, and is never removed automatically: it falls under the same handling rules as a backup. If it cannot be written, the upgrade is refused rather than performed without a way back.
+Before it advances the schema of an existing database, MORPHEUS writes a copy of that database beside it (`<database>.pre-migration-v<NNN>-<timestamp>-<id>.db`, [ADR-0184](docs/architecture/adr/DATA-0184-versionner-le-schema-sqlite-apres-copie-de-la-base.md)). The copy holds everything the database held, is unencrypted like any backup, is private from the moment it exists like the database (see [Files that hold the state](#files-that-hold-the-state)), and is never removed automatically: it falls under the same handling rules as a backup. If it cannot be written, the upgrade is refused rather than performed without a way back.
 
 ### Two records: what happens to credentials, and what they are used for
 
@@ -58,7 +58,7 @@ allowed to make, both phases, go to the writes file; everything else goes to the
 of a role included. A principal with the `READ` role, however many reads it makes, rotates only the reads file and
 cannot remove the record of a write or of an administration action. A principal allowed to write can rotate the writes
 file by writing, and every one of those writes is attributed to it. Neither retention guarantees a record beyond its
-bound: collect both files continuously if a trace must outlive them. Treat them as sensitive: they name principals and
+bound: collect both files continuously, under the account that runs MORPHEUS, if a trace must outlive them. Treat them as sensitive: they name principals and
 what they did.
 
 ### Response lifetime and abandoned clients
@@ -101,6 +101,34 @@ undocumented, which is why the launch verifies them instead of trusting a deploy
 for the length of the time bound, during which new connections are refused. Put a TLS terminator or a reverse proxy
 that applies per-address limits and its own handshake and header timeouts in front of the server when it is exposed
 beyond a network you control.
+
+## Files that hold the state
+
+The database, the copy kept before a migration, a backup, the working copy of a restore, the identity file, the
+operational log and the access journal are reserved for the account that runs MORPHEUS **from the moment each file
+exists**, before anything is written into it. Permissions are checked when a file is opened: restricting a file after
+writing it would leave a descriptor opened meanwhile able to read all of it. A data, backup or identity directory that
+MORPHEUS creates is private the same way, with each missing parent. A location where the file does not come out private
+is refused, and the file is removed.
+
+The database, its `-journal` file, the operational log and the access journal are restricted when they are opened if they
+exist already, then their permissions are read back. A log or journal file found open to other accounts, its older
+generations included, is restricted before anything is added to it and keeps its records; one that cannot be restricted
+refuses the start. The identity file is checked and never repaired: one another account can write is refused. An existing
+backup is only read, and keeps its permissions.
+
+What this does not cover:
+
+- a descriptor another account opened before a restriction keeps reading: on a log or journal file until its next
+  rotation, on a database or its `-journal` file found open to others for as long as it is held;
+- on Windows, SQLite writes the first pages of a new database through a temporary journal that has the permissions the
+  directory hands down. It holds no project data and is gone before the lasting `-journal` file is created private;
+- on Windows, the access goes to the account that runs MORPHEUS, elevated or not. When a trusted principal owns the file,
+  as the Administrators group does for one an elevated process created, that owner keeps the right to change its
+  permissions;
+- a directory that exists already keeps its permissions: other accounts may see the names of the files, not their
+  content. One another account can write in is refused;
+- a copy the operator makes has the permissions the operator gives it.
 
 ## Local API
 

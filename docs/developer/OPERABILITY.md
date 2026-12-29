@@ -323,12 +323,12 @@ sans devenir une instruction de navigation réseau : l'application n'atteint pas
 ```text
 POSIX directory rwx------
 POSIX file      rw-------
-Windows ACL     owner-only
+Windows ACL     compte d'exécution seul
 ```
 
-Les chemins symboliques sont refusés.
+Les chemins symboliques sont refusés. Un fichier d'état ou de journal est créé vide avec ces droits, avant qu'on y écrive ; les droits d'un fichier déjà présent sont relus après sa restriction. Le détail est dans [`specifications/local-state-file-privacy.md`](specifications/local-state-file-privacy.md).
 
-Les neuf adapters SQLite publics passent par `SqliteDatabaseSecurity`. Le factory refuse les chemins symboliques/non réguliers, durcit le fichier principal et ne remplace pas les ACL d'un parent utilisateur préexistant. Les PRAGMA locales imposent notamment :
+Les neuf adapters SQLite publics passent par `SqliteDatabaseSecurity`. Le factory refuse les chemins symboliques/non réguliers, crée un fichier principal absent vide et privé avant la première connexion, durcit celui qui existe et ne remplace pas les ACL d'un parent utilisateur préexistant. Les PRAGMA locales imposent notamment :
 
 ```text
 foreign_keys = ON
@@ -338,7 +338,7 @@ locking_mode = NORMAL
 journal_mode = PERSIST
 ```
 
-Un probe sans donnée crée une fois le rollback journal `-journal`, puis ce fichier réutilisable est durci owner-only avant toute donnée métier. Les sidecars symboliques ou non réguliers sont refusés. Le contrat exécutable vérifie ses permissions pendant et après une transaction ainsi que l'absence de WAL/SHM. Les gates de taille incluent le fichier principal et les sidecars présents.
+Un probe sans donnée écrit une fois les premières pages de la base ; le rollback journal `-journal`, réutilisable, est ensuite créé vide et privé avant toute donnée métier, et durci à chaque ouverture. Les sidecars symboliques ou non réguliers sont refusés. Le contrat exécutable vérifie ses permissions pendant et après une transaction ainsi que l'absence de WAL/SHM. Les gates de taille incluent le fichier principal et les sidecars présents.
 
 ## Diagnostics SQLite
 

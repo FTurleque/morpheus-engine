@@ -105,7 +105,7 @@ JVM mutation lock
     -> read current snapshot
     -> validate invariants, dont dernier ADMIN actif
     -> retain only the latest 512 audit records
-    -> temp file owner-only
+    -> temp file owner-only dès sa création
     -> atomic move/replace
 ```
 
@@ -340,8 +340,8 @@ Aucun header, token, token hash, keystore password ou payload métier.
 1. ouvre le store pour confirmer/migrer normalement le schéma courant ;
 2. crée une destination sous le répertoire explicitement fourni ;
 3. rejette symlink et path escape ;
-4. exécute `VACUUM INTO` ;
-5. durcit les permissions ;
+4. crée le fichier vide et privé ;
+5. exécute `VACUUM INTO`, qui le remplit et garde ses droits ;
 6. exécute `integrity_check` ;
 7. lit `schema_migrations` ;
 8. calcule SHA-256.

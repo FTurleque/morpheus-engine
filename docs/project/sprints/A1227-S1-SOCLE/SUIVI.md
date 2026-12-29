@@ -12,4 +12,4 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 | keep-a-waiting-release-rehearsal-in-the-queue | 2 | 8/8 | Intégré localement | security-reviewer |
 | retry-a-nightly-lane-that-failed-on-infrastructure | 3 | 17/17 | Intégré localement | security-reviewer |
 | replay-recorded-minos-and-nexus-responses | 4 | 0/17 | Prêt | — |
-| create-every-state-and-journal-file-private | 2 | 0/22 | Prêt | — |
+| create-every-state-and-journal-file-private | 2 | 32/32 | Intégré localement | security-reviewer, architect |

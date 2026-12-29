@@ -45,7 +45,7 @@ ajoutée.
 ## Modèle de domaine et invariants
 
 Sans objet : aucun type du domaine ne change. Invariant tenu par le durcisseur : un fichier créé par lui n'est jamais observable avec
-des droits plus larges que ceux de son propriétaire.
+un accès pour un autre compte que celui qui exécute MORPHEUS.
 
 ## Traitements et interactions
 
@@ -89,8 +89,9 @@ Modèle de menace d'ADR-0105 : les autres comptes de l'hôte, ni l'administrateu
 `SECURITY.md` :
 
 - un descripteur ouvert sur un journal avant que MORPHEUS le restreigne continue de lire ce fichier jusqu'à la rotation suivante ;
-- sous Windows, SQLite crée le fichier `-journal` avec les droits hérités du répertoire, et MORPHEUS le restreint avant de rendre
-  la connexion ; à la création d'une base, ce fichier ne porte aucune donnée d'un projet ;
+- sous Windows, SQLite écrit les premières pages d'une base neuve sous un journal temporaire qui a les droits hérités du répertoire ;
+  il ne porte aucune donnée d'un projet et il a disparu avant que MORPHEUS crée, privé, le `-journal` durable ;
+- sous Windows, un principal de confiance qui possède un fichier garde le droit d'en changer les droits ;
 - un répertoire déjà présent garde ses droits : un autre compte peut voir les noms des fichiers sans les ouvrir.
 
 Aucun chemin n'entre dans un refus rendu à un client distant.
@@ -188,7 +189,7 @@ sequenceDiagram
     actor X as Autre compte
     O->>S: ouverture d'une base ancienne, ou server backup create
     S->>D: createPrivateFile(cible)
-    D->>F: création vide, droits du propriétaire seul
+    D->>F: création vide, accès au seul compte d'exécution
     D->>F: relecture des droits
     alt droits appliqués
         X--xF: ouverture refusée, dès cet instant
@@ -270,11 +271,24 @@ La restriction des fichiers présents n'a lieu qu'à l'ouverture : la refaire à
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : les deux exigences de `local-state-file-privacy`
 - **Choix** : aucune classe de `com.morpheus.store.sqlite..`, `com.morpheus.application.operability..`, `com.morpheus.api.remote..` ni
-  `com.morpheus.api.local..` n'appelle `Files.createFile`, `Files.createTempFile`, `Files.createDirectory` ou
-  `Files.createDirectories`. Intention : un fichier d'état a un seul créateur.
-- **Alternatives écartées** : une assertion textuelle par fichier (elle ne voit pas la classe suivante). La règle ne voit pas une création par
-  `FileChannel.open` : les fichiers de verrou l'emploient, ils sont vides, et la revue lit les autres.
-- **Compromis** : aucun nom d'exception au départ.
+  `com.morpheus.api.local..` n'appelle, ni ne passe en référence, une création de `java.nio.file.Files` (copies et flux d'écriture
+  compris), de `java.io` ou d'`AsynchronousFileChannel`. `StandardOpenOption.CREATE` et la connexion à une base SQLite sont réservés à
+  deux listes exactes de classes nommées, chacune avec sa raison. `Files.writeString` est permis à la seule API locale. Intention : un
+  fichier d'état a un seul créateur.
+- **Alternatives écartées** : une assertion textuelle par fichier (elle ne voit pas la classe suivante) ; interdire `FileChannel.open`
+  (les verrous l'emploient, et le remplissage d'un fichier créé privé aussi).
+- **Compromis** : dans une classe nommée, la règle ne dit pas quel fichier est ouvert ; elle ne voit pas un fichier que SQLite crée
+  lui-même. Les tests du store observent ces cas.
+- **ADR** : non concerné.
+
+### D6 : donner l'accès au compte d'exécution sous Windows
+- **Nature** : décision du pilote de la campagne, 2026-12-28
+- **Exigences servies** : les quatre exigences
+- **Choix** : `hardenFile` et `hardenDirectory` donnent l'accès au compte qui exécute MORPHEUS, comme `createPrivateFile`. Le contrôle
+  du propriétaire reste. Une restriction qui ferme le fichier ou le répertoire au processus est défaite et refusée.
+- **Alternatives écartées** : le propriétaire (pour un processus élevé, c'est le groupe Administrateurs : la base se ferme au même
+  compte sans élévation, et le créateur ne reconnaît plus l'ACL qu'un second processus vient de poser).
+- **Compromis** : un propriétaire de confiance autre que le compte garde le droit Windows de changer l'ACL.
 - **ADR** : non concerné.
 
 ## Écarts constatés

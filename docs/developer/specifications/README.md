@@ -16,7 +16,7 @@ Le mode d'emploi du schéma qui produit les specs est dans [`../OPENSPEC_SCHEMA.
 
 ## Pages disponibles
 
-Chaque capacité de `openspec/specs/` a sa page, et chaque page ouvre ses diagrammes par le tableau de ses vues. Le relevé
+Chaque capacité de `openspec/specs/` a sa page, une capacité qu'un changement ajoute a la sienne avant son archivage, et chaque page ouvre ses diagrammes par le tableau de ses vues. Le relevé
 de couverture du 2026-11-03 est dans [`AUDIT_SPECIFICATIONS_OPENSPEC_2026-11-03.md`](../../project/audits/AUDIT_SPECIFICATIONS_OPENSPEC_2026-11-03.md).
 
 ### Frontière HTTP locale et distante
@@ -66,6 +66,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 
 | Capacité | Page | Spec de référence |
 |---|---|---|
+| `local-state-file-privacy` | [fichiers d'état privés](local-state-file-privacy.md) | créée à l'archivage de `create-every-state-and-journal-file-private` |
 | `sqlite-connection-policy` | [politique de connexion SQLite d'une opération](sqlite-connection-policy.md) | [spec](../../../openspec/specs/sqlite-connection-policy/spec.md) |
 | `sqlite-index-coverage` | [couverture des index SQLite](sqlite-index-coverage.md) | [spec](../../../openspec/specs/sqlite-index-coverage/spec.md) |
 | `sqlite-read-shaping` | [filtre et ordre des lectures SQLite](sqlite-read-shaping.md) | [spec](../../../openspec/specs/sqlite-read-shaping/spec.md) |

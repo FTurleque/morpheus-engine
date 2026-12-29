@@ -156,10 +156,26 @@ Supprimer une de ces chaînes casse le build.
 - Un manifeste distant utilise **uniquement `https:`** ; `http:` est refusé avant tout I/O réseau.
 - La découverte reste read-only : aucun téléchargement, installation ou exécution automatique de l'artefact annoncé.
 
+## Fichiers d'état et de journal — privés dès leur création
+
+- Un fichier d'état ou de journal est créé **vide et privé** par `LocalWritePermissionHardener.createPrivateFile` (ou
+  `createPrivateFileIfAbsent`), puis rempli. Les droits sont contrôlés à l'ouverture : **jamais** créer, écrire puis durcir.
+- Un répertoire absent est créé par `hardenDirectory`, **avant** l'ouverture du verrou ou de la base ; jamais de
+  `Files.createDirectories` devant lui.
+- Remplir par `FileChannel.open` sans `CREATE`, jamais par `Files.copy` : il recrée la cible avec les droits de la source.
+- `StateFileCreationArchitectureTest` refuse les créations du JDK dans `com.morpheus.store.sqlite`,
+  `com.morpheus.application.operability`, `com.morpheus.api.remote` et `com.morpheus.api.local`. `StandardOpenOption.CREATE`
+  y est réservé aux classes qui ouvrent un verrou, vide, et une connexion SQLite aux classes nommées. Dans une classe
+  nommée, elle ne dit pas quel fichier est ouvert, et elle ne voit pas ceux que SQLite crée lui-même.
+- Le `-journal` d'une base est créé privé par `SqliteDatabaseSecurity.preparePrivateJournal`, une fois les premières pages
+  écrites : SQLite supprime un journal trouvé à côté d'une base sans page.
+- Le refus d'une copie porte un motif fixe (`PrivateFileRefusal`), jamais le message du durcisseur, qui peut nommer un chemin.
+- La garantie et ses limites sont dans `SECURITY.md`, section « Files that hold the state ».
+
 ## Persistance SQLite
 
 - Schéma supporté : `SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION` — lire la constante, ne jamais recopier sa valeur ici (cf. `rules/meta.md`) ; `SqliteServerMaintenance` doit la consommer, jamais restituer un littéral
-- Backup : `VACUUM INTO` + `PRAGMA integrity_check` + `tryLock` + `ATOMIC_MOVE`
+- Backup : fichier créé privé, puis `VACUUM INTO` + `PRAGMA integrity_check` + `tryLock` + `ATOMIC_MOVE`
 - Restore : exige une **`explicit confirmation`**, et reste `EXPLICITLY_OFFLINE_ONLY`
 - `SqliteTransactionRunner` doit gérer `catch (Error failure)` + `rollbackSuppressing(connection, failure)`
 - Ouvrir les connexions via `SqliteConnectionScope.open(databasePath, recorder)` — il n'y a pas d'ouverture sans recorder, et la portée y compte sa connexion et sa vérification de schéma (plus aucun compteur statique, ADR-0115) : depuis le 15/10/2026 une seule classe,

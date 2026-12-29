@@ -1,13 +1,17 @@
 package com.morpheus.api.remote;
 
+import com.morpheus.application.files.LocalWritePermissionHardener;
 import com.morpheus.application.store.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -83,6 +87,36 @@ class RemoteIdentityFileStoreTest {
             assertTrue(entries.noneMatch(entry -> entry.getFileName().toString().startsWith(".morpheus-auth-")));
         }
         assertFalse(Files.exists(file), "a refused write must not create the file it refused to write");
+    }
+
+    /** Observed while it is still empty: a restriction that comes later does not close a descriptor already open. */
+    @Test
+    void theTemporaryFileIsPrivateBeforeItReceivesTheSnapshot() throws IOException {
+        Path directory = ForeignWriteAccess.readableWhatIsCreatedIn(temp.resolve("readable"));
+
+        Path created = RemoteIdentityFileStore.createPrivateTemporaryFile(new LocalWritePermissionHardener(), directory);
+
+        assertEquals(0, Files.size(created));
+        assertFalse(ForeignWriteAccess.isOpen(created));
+        Path file = directory.resolve("auth.txt");
+        RemoteIdentityFileStore.writeAtomically(file, "first\n");
+        assertFalse(ForeignWriteAccess.isOpen(file));
+    }
+
+    @Test
+    @EnabledOnOs(value = {OS.LINUX, OS.MAC}, disabledReason = "the JDK exposes no POSIX permission view on Windows")
+    void everyMissingDirectoryOfTheFirstIdentityIsCreatedPrivate() throws IOException {
+        ForeignWriteAccess.readableWhatIsCreatedIn(temp.resolve("control"));
+        Path locked = temp.resolve("locked").resolve("identities");
+        Path written = temp.resolve("written").resolve("identities");
+
+        RemoteIdentityFileStore.withMutationLock(locked.resolve("auth.txt"), file -> null);
+        RemoteIdentityFileStore.writeAtomically(written.resolve("auth.txt"), "first\n");
+
+        for (Path directory : List.of(locked, locked.getParent(), written, written.getParent())) {
+            assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(directory)),
+                    directory::toString);
+        }
     }
 
     @Test

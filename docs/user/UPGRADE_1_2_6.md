@@ -28,6 +28,29 @@ retour à 1.2.5       -> par restauration d'une sauvegarde prise avant la mise �
 **Serveur distant.** Une écriture lente du journal d'accès ne bloque plus les autres requêtes. La limite connue de 1.2.4 et 1.2.5,
 décrite dans [TEAM_REMOTE_SERVER.md](TEAM_REMOTE_SERVER.md), est levée ; aucun réglage ne change.
 
+**Fichiers et répertoires créés privés.** La base, ses copies, ses sauvegardes, les journaux et le fichier d'identités sont
+réservés au compte qui exécute MORPHEUS dès l'instant où ils existent. Un répertoire de données, de sauvegarde ou d'identités que
+MORPHEUS crée l'est aussi. Un répertoire déjà présent garde ses droits. Trois effets sont visibles :
+
+- un journal (`morpheus-operational.jsonl`, `morpheus-remote-access.jsonl`, `morpheus-remote-access-writes.jsonl`) que d'autres
+  comptes peuvent lire est restreint au démarrage, avec ses fichiers plus anciens. Un outil de collecte qui le lisait sous un
+  autre compte perd cet accès : le faire tourner sous le compte de MORPHEUS, ou lui donner une copie ;
+- un journal qui ne peut pas être restreint, parce qu'il appartient à un autre compte ou n'est pas un fichier, refuse le démarrage
+  (`OPERATIONAL_LOG_FILE_UNUSABLE` ou `ACCESS_JOURNAL_UNAVAILABLE`) ;
+- un emplacement qui accepte les droits sans les appliquer, comme certains partages réseau et volumes FAT, est refusé pour la base,
+  ses copies, les journaux et le fichier d'identités. **Une base qui se trouve déjà sur un tel volume ne s'ouvre plus** : la
+  déplacer sur un disque local avant la mise à niveau.
+
+**Windows, MORPHEUS lancé en administrateur.** L'accès va maintenant au compte qui exécute MORPHEUS, avec ou sans élévation. Une
+version antérieure lancée en administrateur a pu donner la base au groupe Administrateurs : elle est alors refusée au même compte
+sans élévation. L'ouvrir une fois avec 1.2.6 lancé en administrateur la répare. Le fichier d'identités n'est jamais réparé à la
+lecture : lui rendre l'accès au compte dans ses propriétés, onglet Sécurité, ou lancer en administrateur
+`morpheus server identity rotate --principal <nom>`, qui le réécrit au nom du compte. Cette commande remplace le jeton de
+l'identité : l'ancien est refusé dès la requête suivante, il faut donner le nouveau au client. Un
+répertoire déjà présent garde ses droits : s'il a été créé de la même façon, les rendre au compte de même.
+
+Le contenu d'une base, d'une sauvegarde et d'un journal déjà écrits ne change pas.
+
 ## Sauvegarde obligatoire
 
 Elle se prend **avec la version déjà installée**, avant d'installer la nouvelle.
@@ -106,3 +129,32 @@ politiques, vues — n'existe pas dans la sauvegarde et ne revient pas.
 
 Le programme est plus ancien que la base, ou que la sauvegarde, qu'on lui présente. Il n'existe pas de migration
 descendante. Utiliser la version qui a migré la base, ou suivre « Retour à 1.2.5 ».
+
+### `OPERATIONAL_LOG_FILE_UNUSABLE` ou `ACCESS_JOURNAL_UNAVAILABLE` au démarrage
+
+MORPHEUS ne peut pas réserver le journal, ou un de ses fichiers plus anciens, au compte qui l'exécute. Vérifier que chaque fichier du
+journal est un fichier ordinaire et appartient à ce compte, ou le déplacer hors du répertoire ; un nouveau est créé au démarrage.
+
+### `stays open to other accounts` ou `is open to other accounts`
+
+L'emplacement n'applique pas les droits demandés. Placer les données sur un disque local qui gère les droits (NTFS, ext4, APFS…) avec
+`--data-dir`.
+
+### `the location does not guarantee permissions reserved for the account that runs MORPHEUS`
+
+Ce motif suit `Cannot create SQLite server backup`, `PRE_MIGRATION_BACKUP_FAILED` ou `Cannot restore SQLite server backup` :
+l'emplacement n'applique pas les droits demandés. Aucune copie n'est laissée et la base reste intacte. Pour une sauvegarde, choisir un
+autre répertoire avec `--output-dir`. Une copie avant migration et une restauration s'écrivent à côté de la base : déplacer les données.
+
+Trois autres motifs existent :
+
+- `a file of that name exists already` : choisir un autre nom ;
+- `a file cannot be created at that location` : vérifier les droits du répertoire et la place disponible ;
+- `the account that runs MORPHEUS cannot be resolved, or is not the one this process runs as` : relancer MORPHEUS depuis une session
+  ordinaire de ce compte.
+
+### `Sensitive path` suivi d'un emplacement
+
+Un autre compte peut écrire dans le répertoire de la base ou de la sauvegarde, ou dans un de ses parents. Ce refus vient avant toute
+création et remplace les motifs ci-dessus ; lu en local, il nomme l'emplacement et, sous Windows, le compte. Retirer à ce compte
+l'écriture dans ce répertoire, ou en choisir un autre : `--output-dir` pour une sauvegarde, `--data-dir` pour les données.

@@ -2,6 +2,7 @@ package com.morpheus.store.sqlite.runtime;
 
 import com.morpheus.application.operability.StartupOwnership;
 import com.morpheus.application.files.LocalWritePermissionHardener;
+import com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePermissionException;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 
@@ -34,6 +35,9 @@ import java.util.UUID;
 /** M26 SQLite backup, verification and explicitly-offline restore support. */
 public final class SqliteServerMaintenance {
     public static final int SUPPORTED_SCHEMA_VERSION = SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION;
+    private static final String CANNOT_CREATE_BACKUP = "Cannot create SQLite server backup";
+    private static final String CANNOT_RESTORE_BACKUP = "Cannot restore SQLite server backup";
+
     private static final DateTimeFormatter BACKUP_TIME = DateTimeFormatter
             .ofPattern("yyyyMMdd-HHmmss")
             .withZone(ZoneOffset.UTC);
@@ -95,13 +99,12 @@ public final class SqliteServerMaintenance {
         Path lockPath = lockPath(databasePath);
         try (StartupOwnership owned = new StartupOwnership()) {
             Path parent = lockPath.getParent();
-            if (parent != null) Files.createDirectories(parent);
+            LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
+            if (parent != null) hardener.hardenDirectory(parent);
             rejectUnsafeEntry(lockPath, false, "server lease");
             FileChannel channel = owned.keep(
                     FileChannel.open(lockPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE),
                     SqliteServerMaintenance::closeQuietly);
-            LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
-            if (parent != null) hardener.hardenDirectory(parent);
             hardener.hardenFile(lockPath);
             FileLock lock;
             try {
@@ -134,7 +137,6 @@ public final class SqliteServerMaintenance {
         Path db = databasePath.toAbsolutePath().normalize();
         Path directory = backupDirectory.toAbsolutePath().normalize();
         try {
-            Files.createDirectories(directory);
             rejectUnsafeEntry(directory, true, "backup directory");
             new LocalWritePermissionHardener().hardenDirectory(directory);
             try (SqliteSpecificationKnowledgeStore ignored = new SqliteSpecificationKnowledgeStore(db)) {
@@ -146,18 +148,43 @@ public final class SqliteServerMaintenance {
             if (!target.getParent().equals(directory)) {
                 throw new IllegalArgumentException("backup path escaped configured directory");
             }
-            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
-                throw new IllegalStateException("backup destination already exists");
+            try (Connection connection = SqliteDatabaseSecurity.open(db)) {
+                return writeBackup(connection, target);
             }
-            try (Connection connection = SqliteDatabaseSecurity.open(db);
-                 PreparedStatement statement = connection.prepareStatement("VACUUM INTO ?")) {
+        } catch (SQLException failure) {
+            throw new KnowledgeStoreException(CANNOT_CREATE_BACKUP, failure);
+        }
+    }
+
+    /**
+     * Writes and verifies the backup in a file created empty and private: {@code VACUUM INTO} fills an empty target and
+     * keeps its permissions, and would create a missing one with those the process gives any file. A backup that cannot
+     * be written or verified leaves no file; a name already taken is refused and its file left alone.
+     */
+    BackupVerification writeBackup(Connection connection, Path target) throws SQLException {
+        try {
+            new LocalWritePermissionHardener().createPrivateFile(target);
+        } catch (LocalWritePermissionException refused) {
+            throw new KnowledgeStoreException(
+                    CANNOT_CREATE_BACKUP + ": " + PrivateFileRefusal.of(refused).words(), refused);
+        }
+        try {
+            try (PreparedStatement statement = connection.prepareStatement("VACUUM INTO ?")) {
                 statement.setString(1, target.toString());
                 statement.execute();
             }
-            new LocalWritePermissionHardener().hardenFile(target);
             return verify(target);
-        } catch (SQLException | IOException failure) {
-            throw new KnowledgeStoreException("Cannot create SQLite server backup", failure);
+        } catch (SQLException | RuntimeException failure) {
+            discardIncomplete(target, failure);
+            throw failure;
+        }
+    }
+
+    private static void discardIncomplete(Path target, Exception primary) {
+        try {
+            Files.deleteIfExists(target);
+        } catch (IOException undeletable) {
+            primary.addSuppressed(undeletable);
         }
     }
 
@@ -232,14 +259,14 @@ public final class SqliteServerMaintenance {
         BackupVerification restored;
         try (ServerLease ignored = acquireServerLease(database);
              SqliteDatabaseLease.Lease databaseLease = SqliteDatabaseLease.acquireExclusive(database)) {
-            Files.createDirectories(parent);
             rejectUnsafeEntry(database, false, "database");
             rejectUnsafeEntry(sidecar(database, "-journal"), false, "SQLite journal");
             rejectUnsafeEntry(sidecar(database, "-wal"), false, "SQLite WAL");
             rejectUnsafeEntry(sidecar(database, "-shm"), false, "SQLite SHM");
-            Path temp = Files.createTempFile(parent, ".morpheus-restore-", ".db");
+            LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
+            Path temp = createPrivateStagingFile(hardener, parent);
             try {
-                Files.copy(source.path(), temp, StandardCopyOption.REPLACE_EXISTING);
+                fill(temp, source.path());
                 BackupVerification staged = verify(temp);
                 if (!staged.sha256().equals(source.sha256())) {
                     throw new IllegalStateException("restored staging copy checksum mismatch");
@@ -252,8 +279,6 @@ public final class SqliteServerMaintenance {
                     throw failure;
                 }
                 quarantine.discard();
-                LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
-                hardener.hardenDirectory(parent);
                 hardener.hardenFile(database);
                 // Verification belongs inside the exclusive lease: outside it, the database it reports on is one
                 // any other operation is already free to open and change.
@@ -262,9 +287,38 @@ public final class SqliteServerMaintenance {
                 Files.deleteIfExists(temp);
             }
         } catch (IOException failure) {
-            throw new KnowledgeStoreException("Cannot restore SQLite server backup", failure);
+            throw new KnowledgeStoreException(CANNOT_RESTORE_BACKUP, failure);
         }
         return restored;
+    }
+
+    static Path createPrivateStagingFile(LocalWritePermissionHardener hardener, Path parent) {
+        Path staging = parent.resolve(".morpheus-restore-" + UUID.randomUUID() + ".db");
+        try {
+            hardener.createPrivateFile(staging);
+        } catch (LocalWritePermissionException refused) {
+            throw new KnowledgeStoreException(
+                    CANNOT_RESTORE_BACKUP + ": " + PrivateFileRefusal.of(refused).words(), refused);
+        }
+        return staging;
+    }
+
+    /**
+     * Copies the content of the backup and none of its permissions: a copy that replaces the file would give it those
+     * of the backup, which other accounts may read. A source that shrinks meanwhile ends the copy; the checksum
+     * comparison that follows refuses it.
+     */
+    private static void fill(Path privateFile, Path source) throws IOException {
+        try (FileChannel from = FileChannel.open(source, StandardOpenOption.READ);
+             FileChannel to = FileChannel.open(privateFile, StandardOpenOption.WRITE)) {
+            long size = from.size();
+            long copied = 0;
+            long transferred = -1;
+            while (copied < size && transferred != 0) {
+                transferred = from.transferTo(copied, size - copied, to);
+                copied += transferred;
+            }
+        }
     }
 
     /**

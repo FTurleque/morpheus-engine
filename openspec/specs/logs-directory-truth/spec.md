@@ -29,6 +29,14 @@ the directory MUST NOT be resolved, printed or documented.
 - **GIVEN** the file mode and a logs directory that holds no log file yet
 - **WHEN** the file is created
 - **THEN** it has the permissions the product gives a private file it writes
+- **AND** it has them from the moment it exists, before any event is written, at the first opening and at each rotation
+
+#### Scenario: A log file found open to other accounts
+
+- **GIVEN** the file mode and a logs directory that holds a log file other accounts can read
+- **WHEN** the process starts
+- **THEN** the file is restricted to the account that runs MORPHEUS before any event is written, and its events are unchanged
+- **AND** a file that cannot be restricted refuses the start with `OPERATIONAL_LOG_FILE_UNUSABLE`
 
 #### Scenario: A directory that cannot be written is refused by name
 

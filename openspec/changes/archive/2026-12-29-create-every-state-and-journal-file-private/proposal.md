@@ -17,12 +17,14 @@ utilisateurs au moment de la mise à niveau.
 - La base neuve, la copie avant migration, la sauvegarde et la copie de travail d'une restauration sont créées vides et privées,
   puis remplies.
 - Le journal d'accès distant et le journal opérationnel sont créés privés, à l'ouverture et à chaque rotation.
-- Un fichier de journal existant, courant ou ancien, plus ouvert que son propriétaire seul est restreint à l'ouverture ; si c'est
-  impossible, l'ouverture est refusée sous le refus nommé existant de ce journal.
+- Un fichier de journal existant, courant ou ancien, ouvert à un autre compte est restreint à l'ouverture au compte qui exécute
+  MORPHEUS ; si c'est impossible, l'ouverture est refusée sous le refus nommé existant de ce journal.
 - Les répertoires d'état absents sont créés par le durcisseur, donc privés : aujourd'hui un premier démarrage du serveur distant crée le
   répertoire de données ouvert à la lecture.
 - **BREAKING (limite)** : sur un système de fichiers qui accepte des droits sans les appliquer, la création est refusée au
   lieu de laisser un fichier ouvert sans le dire.
+- Sous Windows, l'accès à un fichier restreint et à un répertoire créé va au compte qui exécute MORPHEUS, et non au propriétaire, qui
+  est le groupe Administrateurs quand le processus est élevé.
 - Une règle d'architecture refuse la création directe d'un fichier ou d'un répertoire par ces paquets.
 
 ## Type et parties touchées
