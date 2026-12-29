@@ -28,7 +28,10 @@ Sans objet : aucun type de production ne change.
 
 ## Traitements et interactions
 
-Le test repère les blocs de code des pages actives, joint les lignes continuées par `\`, découpe chaque commande `morpheus` en arguments en respectant les guillemets, puis passe `--entity`, `--filter`, `--sort` et `--fields` à `QueryDslParser#parse` avec un scope factice. Voir la vue d'activité.
+Le test repère les blocs de code des pages actives, joint les lignes continuées par `\`, découpe en arguments chaque commande qui porte une option de requête en respectant les guillemets, puis passe `--entity`, `--filter`, `--sort` et `--fields` à `QueryDslParser#parse` avec un scope factice. Un bloc
+`powershell` est découpé selon les guillemets et la continuation de PowerShell. Un objet JSON d'un bloc de code (arguments
+d'un appel MCP, `query` d'un corps HTTP) qui porte l'un de ces membres est jugé de la même façon. `--offset` et `--limit`
+sont jugés quand ils sont écrits. Voir la vue d'activité.
 
 ## États et transitions
 
@@ -85,7 +88,7 @@ Sans effet sur le produit. Le retour arrière retire le test et rend les anciens
 
 ### Quels éléments jugent un exemple du guide ?
 
-Type : flowchart (composants, adaptation UML) · Portée : cible (pointillé : à créer) · Exigences : `stated-fact-currency` › Un exemple de requête d'un guide utilisateur actif DOIT être accepté par l'analyseur du DSL
+Type : flowchart (composants, adaptation UML) · Portée : cible · Exigences : `stated-fact-currency` › Un exemple de requête d'un guide utilisateur actif DOIT être accepté par l'analyseur du DSL
 
 ```mermaid
 flowchart LR
@@ -93,15 +96,15 @@ flowchart LR
         guide["Pages actives"]
     end
     subgraph gates["Gates et preuves"]
-        t["UserGuideQueryExamplesTest (à écrire)"]
+        t["UserGuideQueryExamplesTest"]
     end
     subgraph req["Requêtes et analyse"]
         p["QueryDslParser"]
         v["QueryValidator"]
         r["QuerySchemaRegistry"]
     end
-    t -.->|"lit les exemples"| guide
-    t -.->|"parse"| p
+    t -->|"lit les exemples"| guide
+    t -->|"parse"| p
     p --> v
     v --> r
 ```
@@ -173,8 +176,8 @@ Une commande qui ne porte que `--entity` est aussi passée à l'analyseur : une 
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Un exemple de requête d'un guide utilisateur actif DOIT être accepté par l'analyseur du DSL | Les exemples de la révision courante sont acceptés | `UserGuideQueryExamplesTest`, sur le dépôt | à écrire |
-| Un exemple de requête d'un guide utilisateur actif DOIT être accepté par l'analyseur du DSL | les deux champs inconnus, le filtre sans entité, le relevé daté, aucun exemple | `UserGuideQueryExamplesTest`, sur des arbres plantés | à écrire |
+| Un exemple de requête d'un guide utilisateur actif DOIT être accepté par l'analyseur du DSL | Les exemples de la révision courante sont acceptés | `UserGuideQueryExamplesTest`, sur le dépôt | écrite |
+| Un exemple de requête d'un guide utilisateur actif DOIT être accepté par l'analyseur du DSL | les deux champs inconnus, le filtre sans entité, le relevé daté, aucun exemple | `UserGuideQueryExamplesTest`, sur des arbres plantés | écrite |
 
 ## Documentation durable et diagrammes à mettre à jour
 

@@ -2,24 +2,29 @@
 
 Spec de référence : [`openspec/specs/stated-fact-currency/spec.md`](../../../openspec/specs/stated-fact-currency/spec.md)
 · Changements : archive `2026-11-06-compare-every-document-that-states-a-fact-to-its-source` (R1 à R4) ;
-  `2026-12-26-keep-the-installer-names-of-user-guides-current` (R5).
+  `2026-12-26-keep-the-installer-names-of-user-guides-current` (R5) ;
+  `2026-12-29-keep-query-guide-examples-executable` (R6).
 · Relevé du 2026-11-06 sur `8c038add`.
-· Vues relevées le 2026-12-24 sur `9edf499a`.
+· Vues relevées le 2026-12-24 sur `9edf499a` ; celles de R6 le 2026-12-29, sur le changement qui les porte.
 
 ## Objet et périmètre
 
 Un document vivant qui recopie un fait dont la source est lisible par un test est comparé à cette source par le build.
-Quatre faits sont couverts : une valeur de cliquet recopiée dans `.claude/rules/`, la version produit courante énoncée
-par une page de gouvernance IA, un nom de paquet `com.morpheus` cité par un changement OpenSpec actif, et la version que
-porte un nom d'installeur ou d'archive cité par un guide utilisateur.
+Cinq faits sont couverts : une valeur de cliquet recopiée dans `.claude/rules/`, la version produit courante énoncée
+par une page de gouvernance IA, un nom de paquet `com.morpheus` cité par un changement OpenSpec actif, la version que
+porte un nom d'installeur ou d'archive cité par un guide utilisateur, et les champs qu'un exemple de requête d'un guide
+utilisateur emploie.
 
 - **Acteurs** : agent qui lit `AGENTS.md` à chaque session et `.claude/rules/` selon les fichiers touchés ; contributeur qui reprend un changement OpenSpec
-  actif ; mainteneur qui relève un cliquet ou monte la version ; utilisateur qui cherche le fichier à télécharger.
+  actif ; mainteneur qui relève un cliquet ou monte la version ; utilisateur qui cherche le fichier à télécharger
+  ou recopie un exemple de requête ; mainteneur qui change le schéma de requête.
 - **Inclus** : les pages de `.claude/rules/` (lignes de table) ; les pages de gouvernance IA (`AGENTS.md`, `CLAUDE.md`,
   `.github/AI_GOVERNANCE.md`, règles, commandes, agents, skills) pour la version produit courante ; les fichiers Markdown de `openspec/changes/` hors
-  `archive/` ; les pages actives de `docs/user/` pour les noms d'installeur et d'archive.
+  `archive/` ; les pages actives de `docs/user/` pour les noms d'installeur et d'archive, et pour les exemples de
+  requête de leurs blocs de code.
 - **Exclus** : les guides `UPGRADE_*.md`, les notes `release-notes/RELEASE_NOTES_*.md` et toute version écrite en prose
-  dans `docs/user/` ; les paragraphes datés d'une page de règles et les relevés de requalification de
+  dans `docs/user/` ; les options d'une commande étrangères au DSL de requête, tenues par
+  [`cli-command-help`](cli-command-help.md) ; les paragraphes datés d'une page de règles et les relevés de requalification de
   `docs/project/history/REQUALIFICATIONS_COUVERTURE.md` ; les releases datées
   (« livré dans 1.2.0 », « la 1.2.1 publiée ») ; les archives
   OpenSpec ; les specs principales `openspec/specs/` ; les versions de dépendances, tenues par
@@ -34,6 +39,7 @@ porte un nom d'installeur ou d'archive cité par un guide utilisateur.
 | R4 | Une version produit courante qu'une page de gouvernance IA énonce DOIT égaler la version du POM racine | version en gras ou en span de code après `:morpheus-engine`, « baseline », « actuellement », « version courante » ou « version produit », comparée à `pom.xml` et à `ProductMetadata.version()` ; scan vide refusé | `[EXIGENCE]` |
 | R3 | Seule une mention marquée « (ancien nom) » ou « (à créer) » DOIT être admise pour un paquet absent des sources | la marque suit le nom sur la même ligne ; « (à créer) » sur un paquet qui existe est refusé | `[EXIGENCE]` |
 | R5 | Un nom d'installeur cité par un guide utilisateur actif DOIT porter la version du POM racine | noms `morpheus-<version>-` suivis de `windows-x64-setup.exe`, `windows-x64.zip` ou `linux-x64.tar.gz`, comparés à `pom.xml` ; guides de mise à niveau et notes de version exemptés par leur nom ; scan vide refusé | `[EXIGENCE]` |
+| R6 | Un exemple de requête d'un guide utilisateur actif DOIT être accepté par l'analyseur du DSL | entité, filtre, tri et champs passés à `QueryDslParser#parse` ; exemple sans entité refusé ; mêmes exemptions que R5 ; scan vide refusé | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -66,6 +72,17 @@ porte un nom d'installeur ou d'archive cité par un guide utilisateur.
   joker (`*`) n'énonce aucune version : il n'est pas lu et ne compte pas pour le refus d'un scan vide. Les pages actives
   sont celles de `UserDocumentationSpeaksOfTheInstalledProductTest`, moins les guides `UPGRADE_*.md` et les notes de
   `release-notes/` ; chaque exemption doit désigner au moins une page. Un refus nomme la page, la ligne et la version lue.
+- **R6** `[EXISTANT VÉRIFIÉ]` ([`UserGuideQueryExamplesTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/UserGuideQueryExamplesTest.java)`#everyQueryExampleOfAnActiveUserPageIsAcceptedByTheProductParser`) :
+  un exemple est, dans un bloc de code délimité, une commande qui porte `--entity`, `--filter`, `--sort` ou `--fields`,
+  ou un objet JSON qui porte un membre de l'un de ces noms : à plat, à côté de `scopeKind`, dans les arguments d'un appel
+  MCP ; dans `query`, à côté de `scopeKind`, dans un corps HTTP. Chaque forme est refusée chez l'autre transport. La
+  commande est découpée comme la découpe le shell de son bloc : guillemets et continuation par accent grave dans un bloc
+  `powershell`, `pwsh` ou `ps1`, règles POSIX et `\` ailleurs. Une option de requête répétée, sans valeur, ou suivie d'un
+  mot de trop (`--fields id, title`) est refusée, comme par la CLI. `--offset` et `--limit`, quand ils sont écrits, vont
+  aussi à l'analyseur. Un bloc de code porte des exemples à recopier : un synopsis (`--entity TYPE`, `[--filter DSL]`) y
+  est refusé, et sa syntaxe s'écrit en prose. `--project` ou `scopeKind` donne la portée d'un projet ; sans elle, la portée est celle d'un portfolio,
+  qui admet toutes les entités. Le test ne tient ni liste de champs ni grammaire. Un refus nomme la page, la ligne où
+  l'exemple commence et chaque diagnostic de l'analyseur ; le guide des requêtes doit fournir au moins un exemple.
 
 ## Diagrammes
 
@@ -75,6 +92,8 @@ porte un nom d'installeur ou d'archive cité par un guide utilisateur.
 | Activité | flowchart (activité, adaptation UML) | Quand une valeur recopiée est-elle refusée ? | Gates et preuves | R1, R4 | [ci-dessous](#quand-une-valeur-recopiée-est-elle-refusée-) |
 | Activité | flowchart (activité, adaptation UML) | Quelle mention d'un paquet est admise dans un changement actif ? | Gates et preuves | R2, R3 | [ci-dessous](#quelle-mention-dun-paquet-est-admise-dans-un-changement-actif-) |
 | Activité | flowchart (activité, adaptation UML) | Comment le gate juge-t-il une page de `docs/user/` ? | Gates et preuves | R5 | [ci-dessous](#comment-le-gate-juge-t-il-une-page-de-docsuser-) |
+| Composants | flowchart (composants, adaptation UML) | Quels éléments jugent un exemple du guide ? | Gates et preuves ; Requêtes et analyse | R6 | [ci-dessous](#quels-éléments-jugent-un-exemple-du-guide-) |
+| Activité | flowchart (activité, adaptation UML) | Quand un exemple est-il refusé ? | Gates et preuves | R6 | [ci-dessous](#quand-un-exemple-est-il-refusé-) |
 
 Non applicables : séquence (gates statiques, remplacée par les vues d'activité) ; classes (aucun type de production) ; états (la vie d'une marque « (à créer) » tient en deux branches de la dernière vue) ; persistance (aucune table) ; paquets (la règle lit des noms, elle ne pose aucune arête ; voir [`module-package-correspondence`](module-package-correspondence.md)) ; cas d'utilisation (aucune surface publique) ; déploiement (aucun processus) ; contexte (aucun système externe).
 
@@ -157,6 +176,58 @@ flowchart TD
 L'exemption tient au nom du fichier, jamais à une marque dans la page : une page ne peut pas s'exempter elle-même. Tous
 les noms refusés d'une lecture sont rendus ensemble.
 
+### Quels éléments jugent un exemple du guide ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigence R6.
+
+```mermaid
+flowchart LR
+    subgraph docs["docs/user"]
+        guide["Pages actives"]
+    end
+    subgraph gates["Gates et preuves"]
+        t["UserGuideQueryExamplesTest"]
+    end
+    subgraph req["Requêtes et analyse"]
+        p["QueryDslParser"]
+        v["QueryValidator"]
+        r["QuerySchemaRegistry"]
+    end
+    t -->|"lit les exemples"| guide
+    t -->|"parse"| p
+    p --> v
+    v --> r
+```
+
+L'analyseur appelé est celui de la CLI, de MCP et de HTTP : un exemple est jugé comme le produit le juge. Un champ retiré
+de `QuerySchemaRegistry` fait échouer le build tant qu'un guide l'emploie.
+
+### Quand un exemple est-il refusé ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`UserGuideQueryExamplesTest`) · Exigence R6.
+
+```mermaid
+flowchart TD
+    a(["Page de docs/user/"]) --> b{"Guide de mise à niveau<br/>ou note de version ?"}
+    b -->|"oui"| c["Non lue"]
+    b -->|"non"| d["Lire les commandes et les objets JSON<br/>des blocs de code"]
+    d --> e{"Entité, filtre, tri<br/>ou champs présents ?"}
+    e -->|"non"| f["Non jugé"]
+    e -->|"oui"| q{"Guillemets fermés,<br/>valeur après chaque option ?"}
+    q -->|"non"| x["Refus : page, ligne, défaut de la commande"]
+    q -->|"oui"| g{"Entité écrite ?"}
+    g -->|"non"| h["Refus : page, ligne, entité demandée"]
+    g -->|"oui"| i{"QueryDslParser accepte ?"}
+    i -->|"non"| j["Refus : page, ligne, diagnostics"]
+    i -->|"oui"| k["Exemple conforme"]
+    k --> l{"Au moins un exemple lu<br/>sur l'ensemble ?"}
+    l -->|"non"| m["Échec : rien à juger"]
+    l -->|"oui"| n(["Passe"])
+```
+
+Tous les exemples refusés d'une lecture sont rendus ensemble. Une continuation que le shell du bloc ne connaît pas laisse
+une option sans son entité : elle est refusée comme le shell la couperait.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` **Version courante sans emphase** : une phrase qui énoncerait la version courante sans gras ni
@@ -166,6 +237,20 @@ les noms refusés d'une lecture sont rendus ensemble.
 - `[EXISTANT VÉRIFIÉ]` **Version d'un guide utilisateur hors d'un nom d'asset** : un titre (« Démarrage rapide MORPHEUS
   1.2.4 »), une phrase ou un nom d'une autre forme (`…-release-manifest.json`) n'est pas lu ; il se relit à la montée de
   version.
+- `[EXISTANT VÉRIFIÉ]` **Expression de filtre écrite en prose** : seuls les blocs de code délimités sont lus. Une
+  expression citée dans une phrase, ou seule dans un bloc sans option ni membre JSON, n'est pas jugée ; les guides n'en
+  portent aucune qui cite un champ.
+- `[EXISTANT VÉRIFIÉ]` **Valeur d'un champ** : l'analyseur accepte toute valeur non vide d'un champ texte, identité ou
+  énuméré. Un exemple qui cite un provider ou un statut inexistant passe, et rend une réponse vide.
+- `[EXISTANT VÉRIFIÉ]` **Options hors du DSL** : `export query` refuse `--offset` et `--limit`, et une requête sans portée
+  est refusée par la CLI ; ce contrôle ne voit ni l'un ni l'autre. Un corps JSON à plat est lu comme des arguments MCP
+  quand son bloc ne cite aucune route `/api/v1/`.
+- `[EXISTANT VÉRIFIÉ]` **Guillemets internes sous Windows PowerShell 5.1** : cette version ne protège pas les `"` d'un
+  argument passé à un exécutable. `--filter 'title contains "session"'` y arrive sans guillemets, ce que l'analyseur
+  accepte ; `--filter 'title contains "session expiry"'` y arrive coupé en deux arguments, que la CLI refuse. Il faut y
+  écrire `\"`. PowerShell 7 transmet l'argument tel quel. Essai du 2026-12-29 avec un programme Java qui affiche ses
+  arguments, sous 5.1.19041 et 7.6.11. Le contrôle lit un bloc comme PowerShell 7 ; les exemples actuels du guide sont
+  dans des blocs `bash`.
 
 ## Traçabilité
 
@@ -191,6 +276,12 @@ les noms refusés d'une lecture sont rendus ensemble.
 | R5 | Guide resté à une version passée | idem | idem | `UserGuideInstallerNamesTest#aGuideLeftAtAPastVersionIsRefusedWithItsPageLineAndVersion` |
 | R5 | Guide de mise à niveau | idem | idem | `UserGuideInstallerNamesTest#anUpgradeGuideAndAReleaseNoteKeepTheNamesOfTheirRelease` ; `#everyExemptionByNameStillDesignatesAPage` |
 | R5 | Aucun nom d'installeur trouvé | idem | idem | `UserGuideInstallerNamesTest#pagesThatNameNoVersionedInstallerAreRefusedAsAnEmptyScan` |
+| R6 | Les exemples de la révision courante sont acceptés | « Quels éléments… », « Quand un exemple… » | `2026-12-29-keep-query-guide-examples-executable` | `UserGuideQueryExamplesTest#everyQueryExampleOfAnActiveUserPageIsAcceptedByTheProductParser` ; `#aCommandIsReadAsTheShellOfItsBlockReadsIt` ; `#everyNameOfPowerShellGivesABlockItsQuoting` |
+| R6 | Un exemple filtre un champ que son entité ne porte pas | « Quand un exemple… » | idem | `UserGuideQueryExamplesTest#aFilterOnAFieldTheEntityDoesNotCarryIsRefusedWithItsPageLineAndDiagnostic` ; `#theArgumentsOfAnMcpCallAndAnHttpBodyAreJudgedLikeACommand` ; `#aQueryWrittenInTheShapeOfTheOtherTransportIsRefused` ; `#aJsonQueryTheProductCouldNotReadIsRefused` ; `#thePageAnExampleAsksForIsJudgedToo` |
+| R6 | Un exemple projette un champ que son entité ne porte pas | idem | idem | `UserGuideQueryExamplesTest#aProjectedFieldTheEntityDoesNotCarryIsRefusedWithItsName` ; `#everyRefusedExampleAndEveryDiagnosticAreGivenAtOnce` |
+| R6 | Un filtre est donné en exemple sans son entité | idem | idem | `UserGuideQueryExamplesTest#aFilterWrittenWithoutItsEntityIsRefusedAndTheEntityIsAskedFor` ; `#aCommandItsShellWouldBreakIsRefused` ; `#aQueryOptionGivenTwiceOrAValueCutByASpaceIsRefusedAsTheCommandLineRefusesIt` ; `#aSyntaxWrittenInACodeBlockIsSentBackToProse` |
+| R6 | Un relevé daté garde ses exemples d'époque | idem | idem | `UserGuideQueryExamplesTest#anUpgradeGuideAndAReleaseNoteKeepTheExamplesOfTheirRelease` |
+| R6 | Aucun exemple n'est lu | idem | idem | `UserGuideQueryExamplesTest#pagesThatGiveNoQueryExampleAreRefusedAsAnEmptyScan` |
 
 ## Sources
 
