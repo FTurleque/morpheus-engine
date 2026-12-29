@@ -53,7 +53,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MorpheusRemoteProxyResponseBudgetTest {
     private static final MorpheusRemoteProxyTransport.UpstreamDeadline SHORT_WRITE_DEADLINE =
             new MorpheusRemoteProxyTransport.UpstreamDeadline(Duration.ofMillis(300), false);
-
+    /** Long enough for the upstream to answer on a loaded machine, so that only the wait for a slot can expire. */
+    private static final MorpheusRemoteProxyTransport.UpstreamDeadline WRITE_DEADLINE_AFTER_AN_ANSWER =
+            new MorpheusRemoteProxyTransport.UpstreamDeadline(Duration.ofSeconds(3), false);
 
     private HttpServer upstream;
     private ExecutorService callers;
@@ -164,7 +166,7 @@ class MorpheusRemoteProxyResponseBudgetTest {
         MorpheusRemoteProxyTransport transport = transport(exhausted, runtime);
 
         StubExchange write = new StubExchange("POST", "/api/v1/created");
-        Object outcome = callers.submit(() -> forward(transport, write, SHORT_WRITE_DEADLINE))
+        Object outcome = callers.submit(() -> forward(transport, write, WRITE_DEADLINE_AFTER_AN_ANSWER))
                 .get(10, TimeUnit.SECONDS);
 
         assertTrue(outcome instanceof MorpheusRemoteProxyTransport.TransportException,
