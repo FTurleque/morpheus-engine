@@ -273,15 +273,17 @@ test.
   `UNCLOSED_CODE_FENCE`, est la valeur du locator du fichier : elle s'accorde avec le texte d'un refus pour tout nom
   sans `\`.
 
-## Écarts connus avec OpenSpec amont
+## Écarts connus
 
-Ces comportements sont connus et non corrigés ; les changer modifierait des deltas publiés.
+Ces comportements sont connus et non corrigés ; les changer modifierait des contenus publiés.
 
 - **Un titre indenté ne termine aucune section.** `   ## Notes` est un titre ATX valide en CommonMark, mais ni ces lecteurs
   ni OpenSpec amont n'y voient la fin de la section précédente : une exigence placée dessous hérite du genre précédent. Une
   section lue par son nom est pourtant trouvée quand son titre est indenté ; son texte appartient alors aussi à la section
   qui la précède.
 - **Le contenu d'une section `RENAMED`** n'est ni normalisé ni signalé.
+- **Une décision de `design.md` suivie d'une section `##`, puis d'un autre titre `###`**, absorbe cette section : seule la
+  dernière décision s'arrête au titre `##` suivant. Son texte et sa preuve citent alors des lignes qui ne sont pas les siennes.
 - **Un titre d'exigence sans blanc après les dièses, ou d'une autre casse**, comme `###Requirement: B` ou
   `### requirement: B`, est accepté par l'amont et ignoré ici : son texte rejoint l'exigence précédente, sans diagnostic.
 - **Une suite de `#` à la fin d'un titre** est retirée par l'amont et gardée ici. `## ADDED Requirements ##` est signalée par
