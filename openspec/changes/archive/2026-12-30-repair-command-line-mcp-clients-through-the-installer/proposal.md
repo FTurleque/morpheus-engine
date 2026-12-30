@@ -14,7 +14,8 @@ réparés.
 - Un ajout qui échoue rétablit l'entrée précédente ; le journal dit laquelle est en place.
 - Une entrée que l'utilisateur a complétée, par exemple avec `--tools core`, est conservée et signalée : la réparer
   effacerait son réglage.
-- L'installeur n'annonce un client configuré que si le registre porte la commande et les racines demandées.
+- L'installeur n'annonce un client configuré que si cette exécution a trouvé les valeurs demandées dans le client et si le registre
+  porte la même commande et les mêmes racines.
 
 ## Type et parties touchées
 
@@ -28,8 +29,8 @@ preuves.
   commande et qui n'est plus à jour.
 
 ### Modified Capabilities
-
-Aucune.
+- `installer-chosen-roots` : l'entrée que le gestionnaire ne sait pas mettre à jour est désormais celle d'un client non
+  relevé, comme Codex ; Claude Code et Copilot CLI sont réparés.
 
 ## Périmètre et exclusions
 
@@ -37,7 +38,8 @@ Aucune.
 scénarios, les pages MCP.
 
 **Exclus :**
-- Les clients configurés par fichier JSON : ils sont déjà réparés, et une entrée complétée y est déjà conservée.
+- Les clients configurés par fichier JSON : ils sont déjà réparés. Une option ajoutée y est conservée, une variable ajoutée ne
+  l'est pas : ce défaut antérieur se corrige à part.
 - Écrire directement dans les fichiers des clients en ligne de commande : leur format ne nous appartient pas.
 - Choisir quand proposer la réparation : change `remember-the-chosen-roots-across-installer-updates`.
 - Une entrée étrangère ou préexistante : elle reste intacte.
@@ -56,7 +58,8 @@ distant : inchangés.
 | La conformité est jugée par recherche de sous-chaînes | existant vérifié | `Test-ManagedCliProbeMatches` |
 | Aucun scénario ne répare un client en ligne de commande, et le faux client accepte un ajout en double | existant vérifié | `scripts/verify-m28-mcp-client-integration.ps1`, scénario 8, `New-FakeMcpCli` |
 | `claude mcp remove` retire l'entrée du périmètre qui la porte quand `--scope` manque | existant vérifié | aide de la commande, lue le 2026-12-27 |
-| Forme exacte de la sortie de `mcp get` des trois clients | hypothèse | la tâche 1.1 la relève sur les clients réels |
+| Forme exacte de la sortie de `mcp get` de Claude Code 2.1.337 et de Copilot CLI 1.0.77 | existant vérifié | relevé du 2026-12-29, page durable |
+| Forme de la sortie de `mcp get` de Codex, valeurs des variables masquées | lu dans son code public, non essayé | `codex-rs/cli/src/mcp_cmd.rs`, lu le 2026-12-30 ; client absent du poste : son entrée n'est jamais réparée |
 | Retirer puis ajouter, rétablir, conserver une entrée complétée | proposition | option recommandée du lot |
 
 ## Impact

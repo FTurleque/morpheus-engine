@@ -21,6 +21,7 @@
 | `installer-mcp-client-repair` | Une réparation qui échoue rétablit l'entrée précédente | D2 |
 | `installer-mcp-client-repair` | Une entrée complétée par l'utilisateur est conservée | D3 |
 | `installer-mcp-client-repair` | Un client n'est annoncé configuré que s'il porte les valeurs demandées | D4 |
+| `installer-chosen-roots` | Un changement de racine est annoncé avant d'atteindre un client | D1, client non relevé |
 
 ## Composants et frontières
 
@@ -49,7 +50,8 @@ Le registre garde sa version de format et ses champs. Les commandes sont celles 
 ## Persistance et intégrité
 
 Le registre s'écrit après la relecture de l'entrée. Un arrêt entre le retrait et l'ajout laisse un registre qui décrit une
-entrée absente : la sonde suivante échoue, et le chemin d'ajout existant la recrée si le client est choisi.
+entrée absente : la sonde suivante échoue, et le chemin d'ajout existant la recrée si le client est choisi. Une installation silencieuse
+qui ne nomme pas le client ne la recrée pas.
 
 ## Transactions, concurrence et idempotence
 
@@ -73,7 +75,9 @@ aboutir, et l'entrée lue décide de la suite.
 
 ## Performance et stratégie de mesure
 
-Une réparation ajoute au plus quatre commandes bornées par client. Aucun budget.
+Une réparation lance trois commandes après la première lecture : retrait, ajout, relecture. Au pire, sept en tout : lecture,
+retrait, ajout, relecture, retrait, ajout, relecture. Chacune est bornée à 20 s, soit 140 s par client, après la recherche du
+programme (`--version`, bornée de même). Aucun budget.
 
 ## Compatibilité, migration et retour arrière
 
@@ -178,8 +182,8 @@ MORPHEUS n'écrit jamais le fichier du client.
 - **Exigences servies** : Une entrée périmée écrite par MORPHEUS est réparée
 - **Choix** : `mcp remove` avec les arguments du registre, `mcp add`, puis `mcp get`.
 - **Alternatives écartées** : ajouter par-dessus (le refus ou le remplacement d'un doublon dépend du client) ; écrire dans
-  le fichier du client (format non documenté pour nous). Aucune commande de mise à jour n'existe dans `claude mcp` ; la
-  tâche 1.1 le vérifie pour les deux autres clients.
+  le fichier du client (format non documenté pour nous). Aucune commande de mise à jour n'existe dans `claude mcp` ni dans
+  `copilot mcp`. Codex n'est pas relevé : son entrée est conservée et signalée.
 - **Compromis** : l'entrée manque pendant l'opération.
 - **ADR** : GEN-0096 respecté.
 
@@ -201,11 +205,13 @@ MORPHEUS n'écrit jamais le fichier du client.
 - **Compromis** : un client qui change sa sortie rend la réparation impossible jusqu'à une correction ; le message le dit.
 - **ADR** : GEN-0096 respecté.
 
-### D4 : juger le registre, pas l'intention
+### D4 : juger ce qui a été lu, pas l'intention
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : Un client n'est annoncé configuré que s'il porte les valeurs demandées
-- **Choix** : comparer commande et racines de chaque entrée du registre, écrite après relecture.
-- **Alternatives écartées** : sonder une fois de plus chaque client (même information, plus lente).
+- **Choix** : exiger que cette exécution ait trouvé les valeurs demandées dans le client, et comparer commande et racines de son
+  entrée du registre, écrite après relecture.
+- **Alternatives écartées** : juger le registre seul (il survit à une entrée que l'utilisateur a retirée) ; sonder une fois de plus
+  chaque client (même information, plus lente).
 - **Compromis** : un échec de client reste un avertissement ; le programme est installé.
 - **ADR** : non concerné.
 
@@ -224,17 +230,17 @@ Cibles `.ps1` et `.iss` : assertions textuelles pour le contrat, scénarios exé
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Une entrée périmée … | les trois, pour chacun des trois clients | `scripts/verify-m28-mcp-client-integration.ps1` | à écrire |
-| Une entrée périmée … | Programme déplacé, client réel | essai sur Claude Code installé, configuration d'essai | manuel |
-| Une réparation qui échoue … | les trois | même script, faux client qui échoue à la demande | à écrire |
-| Une entrée complétée … | les trois | même script, sorties relevées sur les clients réels | à écrire |
-| Un client n'est annoncé … | Client resté périmé | `scripts/verify-windows-setup-mcp-smoke.ps1`, journal ; page de fin relue | à écrire et manuel |
+| Une entrée périmée … | tous, pour Copilot CLI et Claude Code ; Codex conservé | `scripts/verify-m28-mcp-client-integration.ps1`, scénarios 15, 17 et 18 | écrit |
+| Une entrée périmée … | Programme déplacé, client réel | essai sur Claude Code et Copilot CLI installés, configuration d'essai | manuel |
+| Une réparation qui échoue … | les trois | même script, scénarios 20 à 22, faux client qui échoue à la demande | écrit |
+| Une entrée complétée … | les trois | même script, scénario 19, sorties relevées sur les clients réels | écrit |
+| Un client n'est annoncé … | Client resté périmé | même script, scénario 23 ; `scripts/verify-windows-setup-mcp-smoke.ps1`, journal ; page de fin relue | écrit et manuel |
 
 ## Documentation durable et diagrammes à mettre à jour
 
 Page durable à créer `docs/developer/specifications/installer-mcp-client-repair.md`, avec les trois vues et sa ligne
-d'index ; [`MCP_CLIENTS.md`](../../../docs/user/MCP_CLIENTS.md) ; [`MCP.md`](../../../docs/developer/MCP.md) ;
-[`integration/README.md`](../../../integration/README.md).
+d'index ; [`MCP_CLIENTS.md`](../../../../docs/user/MCP_CLIENTS.md) ; [`MCP.md`](../../../../docs/developer/MCP.md) ;
+[`integration/README.md`](../../../../integration/README.md).
 
 ## Questions ouvertes
 

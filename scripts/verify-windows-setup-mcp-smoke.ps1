@@ -30,6 +30,8 @@ function Read-Json([string] $Path) {
     return Get-Content -Raw -LiteralPath $Path | ConvertFrom-Json
 }
 
+. (Join-Path $PSScriptRoot 'lib\New-FakeMcpCli.ps1')
+
 # This is the exact code path a real user drives interactively (wizard -> detect -> select ->
 # CurStepChanged -> ConfigureNativeMcpClients -> configure-mcp-clients-setup.ps1 -> the manager); the only
 # thing this script does differently is provide the selection via /MORPHEUSMCPCLIENTS instead of a mouse
@@ -515,6 +517,45 @@ try {
     Assert-True ($Client.env.MORPHEUS_DATA_DIR -ceq $SecondData -and $Client.env.MORPHEUS_CONFIG_DIR -ceq $DefaultConfigRoot) '[named-client] the named client was not repaired.'
     Assert-True (-not $Text.Contains('client left to repair')) "[named-client] the repaired client is said to be left: $Text"
 
+    # A command line client that refuses its update keeps its entry: the installation succeeds, install.log names this client
+    # and not the other one, which carries the new roots. Once it accepts, the same command updates it.
+    $FakeClients = Join-Path $Root 'fake clients'
+    New-Item -ItemType Directory -Force -Path $FakeClients | Out-Null
+    New-FakeMcpCli -Directory $FakeClients -Name 'claude' | Out-Null
+    New-FakeMcpCli -Directory $FakeClients -Name 'codex' | Out-Null
+    # The first start of a new program waits for the antivirus, and the detection waits 5 seconds: it must not meet a new one.
+    foreach ($Name in @('claude', 'codex')) {
+        & (Join-Path $FakeClients "$Name.exe") --version | Out-Null
+        Assert-True ($LASTEXITCODE -eq 0) "[cli-client] the fake $Name does not start."
+    }
+    $env:Path = "$FakeClients;$env:Path"
+    $FakeEntry = Join-Path $FakeClients 'claude.state'
+    $FakeFaults = Join-Path $FakeClients 'claude.faults'
+    $Gap = 'client without the requested values: '
+    $Text = Install-Roots 'cli-client' -Clients 'claude-code,codex'
+    Assert-True (-not $Text.Contains($Gap)) "[cli-client] a configured client is said to be outdated: $Text"
+    Assert-True ($Text.Contains('client entry accepted, its values cannot be read back: codex') -and
+        -not $Text.Contains('its values cannot be read back: claude-code')) "[cli-client] install.log does not say that codex hides its values: $Text"
+    foreach ($Name in @('claude', 'codex')) {
+        Assert-True (Test-Path -LiteralPath (Join-Path $FakeClients "$Name.state") -PathType Leaf) "[cli-client] the fake $Name received no entry: $Text"
+    }
+    $EntryBefore = Get-Content -Raw -LiteralPath $FakeEntry
+    Assert-True ($EntryBefore.Contains("MORPHEUS_DATA_DIR=$SecondData") -and $EntryBefore.Contains("command=$RootsExe")) '[cli-client] the client did not receive the entry.'
+    Set-Content -LiteralPath $FakeFaults -Value 'remove refuse 0 99' -Encoding ascii
+    $Text = Install-Roots 'cli-outdated' -Clients 'claude-code,claude-desktop,codex' -Roots @(& $DataDirParameter $FirstData)
+    Assert-True ($Text.Contains("${Gap}claude-code (roots)")) "[cli-outdated] install.log does not name the outdated client: $Text"
+    Assert-True ($Text.Contains("client left to repair: codex (changed: roots) data=$SecondData") -and $Text.Contains('cannot update the entry of this client, even named')) "[cli-outdated] install.log does not say that codex keeps its entry: $Text"
+    Assert-True (-not $Text.Contains("${Gap}claude-desktop")) "[cli-outdated] the updated client is said to be outdated: $Text"
+    Assert-True ((Get-Content -Raw -LiteralPath $FakeEntry) -ceq $EntryBefore) '[cli-outdated] the entry of the client changed.'
+    Assert-True ((Read-Json -Path $ClaudeDesktopConfig).mcpServers.morpheus.env.MORPHEUS_DATA_DIR -ceq $FirstData) '[cli-outdated] the other client was not updated.'
+    # The uninstaller leaves an entry it cannot read: its user removes it.
+    & (Join-Path $FakeClients 'codex.exe') mcp remove morpheus | Out-Null
+    Remove-Item -LiteralPath $FakeFaults -Force
+    $Text = Install-Roots 'cli-repaired' -Clients 'claude-code'
+    Assert-True (-not $Text.Contains($Gap) -and (Get-Content -Raw -LiteralPath $FakeEntry).Contains("MORPHEUS_DATA_DIR=$FirstData")) "[cli-repaired] the client was not updated: $Text"
+    $Text = Install-Roots 'cli-back' -Clients 'claude-code,claude-desktop' -Roots @(& $DataDirParameter $SecondData)
+    Assert-True (-not $Text.Contains($Gap) -and (Get-Content -Raw -LiteralPath $FakeEntry) -ceq $EntryBefore) "[cli-back] the client did not come back to its first entry: $Text"
+
     # A value the user wrote stays, install.log names the database the terminal keeps, and the uninstaller leaves it too.
     Set-ItemProperty -LiteralPath $SmokeEnvironmentKey -Name 'MORPHEUS_DATA_DIR' -Value '%MORPHEUS_SMOKE_HOME%\foreign data' -Type ExpandString
     $Text = Install-Roots 'foreign-variable' -Roots @(& $DataDirParameter $ThirdData)
@@ -590,7 +631,7 @@ try {
     }
 
     Write-Host 'MORPHEUS Windows setup MCP smoke verification: PASS' -ForegroundColor Green
-    Write-Host 'wizard-select=PASS foreign-preservation=PASS state-agreement=PASS idempotent=PASS open-server-refusal=PASS upgrade-once-closed=PASS foreign-directory=PASS root-under-program=PASS modified-preserved=PASS clean-removed=PASS state-refusal=PASS uninstall-keeps-state=PASS confined=PASS remembered-roots=PASS named-roots=PASS refused-roots=PASS named-clients-only=PASS user-variables=PASS real-machine-untouched=PASS'
+    Write-Host 'wizard-select=PASS foreign-preservation=PASS state-agreement=PASS idempotent=PASS open-server-refusal=PASS upgrade-once-closed=PASS foreign-directory=PASS root-under-program=PASS modified-preserved=PASS clean-removed=PASS state-refusal=PASS uninstall-keeps-state=PASS confined=PASS remembered-roots=PASS named-roots=PASS refused-roots=PASS named-clients-only=PASS outdated-client-named=PASS user-variables=PASS real-machine-untouched=PASS'
 }
 finally {
     # Best-effort cleanup even on failure: never leave a real (smoke-identified) HKCU key or sandbox files

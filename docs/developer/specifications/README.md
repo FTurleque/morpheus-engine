@@ -175,6 +175,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `installer-held-program-recovery` | [programmes qui tiennent une installation ouverte](installer-held-program-recovery.md) | [spec](../../../openspec/specs/installer-held-program-recovery/spec.md) |
 | `installer-program-data-separation` | [données persistantes et répertoire du programme](installer-program-data-separation.md) | [spec](../../../openspec/specs/installer-program-data-separation/spec.md) |
 | `installer-chosen-roots` | [racines retenues par l'installeur](installer-chosen-roots.md) | [spec](../../../openspec/specs/installer-chosen-roots/spec.md) |
+| `installer-mcp-client-repair` | [réparation des clients MCP en ligne de commande par l'installeur](installer-mcp-client-repair.md) | [spec](../../../openspec/specs/installer-mcp-client-repair/spec.md) |
 
 ## Conventions
 

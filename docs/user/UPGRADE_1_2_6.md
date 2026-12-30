@@ -136,8 +136,9 @@ avant : son désinstalleur efface tout ce répertoire. Celui de 1.2.6 n'y retire
 
 **Setup Windows silencieux : nommer les clients IA.** 1.2.5 mettait à jour, sans qu'on le demande, un client déjà configuré dont
 l'entrée était périmée. 1.2.6 ne modifie que les clients nommés par `/MORPHEUSMCPCLIENTS`. Un déploiement qui comptait sur
-cette mise à jour doit les nommer ; `%LOCALAPPDATA%\MORPHEUS\install.log` liste ceux qui restent à réparer. Copilot CLI,
-Claude Code et Codex gardent leur entrée même nommés : [MCP_CLIENTS.md](MCP_CLIENTS.md#1-installation-windows-recommandée).
+cette mise à jour doit les nommer ; `%LOCALAPPDATA%\MORPHEUS\install.log` liste ceux qui restent à réparer. Nommés, Copilot CLI
+et Claude Code sont mis à jour, ce que 1.2.5 annonçait sans le faire ; Codex garde son entrée, comme toute entrée modifiée à la
+main : [MCP_CLIENTS.md](MCP_CLIENTS.md#1-installation-windows-recommandée).
 
 **Setup Windows : le terminal suit les répertoires choisis.** Après une installation Avancée, les commandes `morpheus` du terminal
 ouvraient encore la base par défaut, alors que les clients IA utilisaient les répertoires choisis. 1.2.6 écrit

@@ -13,6 +13,10 @@ param(
     [switch] $Codex,
     [switch] $Strict,
 
+    # Install: return what each selected client holds once the run is over. 'current': the requested values; 'kept': another
+    # entry, which was read; 'absent': no entry. A client that is not returned, or 'unverified', could not be examined.
+    [switch] $PassThru,
+
     [ValidateRange(1, 300)]
     [int] $NativeCommandTimeoutSeconds = 20,
 
@@ -329,9 +333,13 @@ function Save-ManagedState {
     Write-JsonObject -Path $StatePath -Value $State
 }
 
+# The registry outlives a run: what it says of a client proves nothing of what this run found there.
+$Outcomes = [ordered]@{}
+
 function Upsert-ManagedEntry([object] $Entry) {
     $script:ManagedEntries = @($script:ManagedEntries | Where-Object { $_.id -ne $Entry.id }) + @($Entry)
     Save-ManagedState
+    $script:Outcomes[[string]$Entry.id] = 'current'
 }
 
 function Remove-ManagedEntry([string] $Id) {
@@ -403,6 +411,7 @@ function Install-JsonClient(
         $Managed = Get-ManagedEntry -Id $Id
 
         if ($null -ne $Existing) {
+            $script:Outcomes[$Id] = 'kept'
             if (Test-DesiredJsonEntryMatches -Current $Existing) {
                 $Ownership = if ($null -eq $Managed) { 'preexisting' } else { Get-EntryOwnership -Entry $Managed }
                 $BackupPath = if ($null -ne $Managed -and $Managed.PSObject.Properties['backupPath']) { [string]$Managed.backupPath } else { '' }
@@ -537,20 +546,28 @@ function Stop-NativeProcessTree([System.Diagnostics.Process] $Process) {
     try { if (-not $Process.HasExited) { $Process.Kill() } } catch { }
 }
 
+# ExitCode is the one of the command, or negative when the command gave none: not started, or stopped at the time limit.
+# Output joins both streams for a message; StandardOutput alone is what an answer is read from.
+function New-NativeResult([int] $ExitCode, [string] $Output, [string] $StandardOutput = '') {
+    return [pscustomobject]@{ ExitCode = $ExitCode; Output = $Output; StandardOutput = $StandardOutput }
+}
+
 function Invoke-NativeCapture([string] $File, [string[]] $Arguments) {
     $PowerShellHost = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
     if ([System.IO.Path]::GetExtension($File).Equals('.ps1', [StringComparison]::OrdinalIgnoreCase)) {
         $PowerShellHost = Resolve-CommandPath -Name 'pwsh'
         if ([string]::IsNullOrWhiteSpace($PowerShellHost)) {
-            return [pscustomobject]@{ ExitCode = -2; Output = "PowerShell 6+ (pwsh.exe) is required to invoke '$File'." }
+            return New-NativeResult -2 "PowerShell 6+ (pwsh.exe) is required to invoke '$File'."
         }
     }
 
     $Payload = [pscustomobject][ordered]@{ file = $File; arguments = @($Arguments) } | ConvertTo-Json -Depth 4 -Compress
     $PayloadBase64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($Payload))
+    # The clients answer in UTF-8, whatever the code page of the console: an accent read otherwise is another path.
     $ChildScript = @'
 $ErrorActionPreference = 'Continue'
 try {
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
     $PayloadJson = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:MORPHEUS_MCP_NATIVE_INVOCATION))
     $Request = $PayloadJson | ConvertFrom-Json
     $InvocationArguments = @($Request.arguments | ForEach-Object { [string]$_ })
@@ -569,10 +586,15 @@ catch {
     $StartInfo.FileName = $PowerShellHost
     $StartInfo.Arguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand $EncodedCommand"
     $StartInfo.UseShellExecute = $false
+    # A client reads the configuration of the directory it starts in, and can start the servers of a directory its user
+    # trusts: the answer must not depend on where the setup was opened.
+    $StartInfo.WorkingDirectory = [Environment]::SystemDirectory
     $StartInfo.CreateNoWindow = $true
     $StartInfo.RedirectStandardInput = $true
     $StartInfo.RedirectStandardOutput = $true
     $StartInfo.RedirectStandardError = $true
+    $StartInfo.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $StartInfo.StandardErrorEncoding = [System.Text.UTF8Encoding]::new($false)
     $StartInfo.EnvironmentVariables['MORPHEUS_MCP_NATIVE_INVOCATION'] = $PayloadBase64
     $Process = New-Object System.Diagnostics.Process
     $Process.StartInfo = $StartInfo
@@ -585,35 +607,218 @@ catch {
         if (-not $Process.WaitForExit($TimeoutMilliseconds)) {
             Stop-NativeProcessTree -Process $Process
             [void]$Process.WaitForExit(5000)
-            return [pscustomobject]@{ ExitCode = -3; Output = "Command '$File' timed out after $NativeCommandTimeoutSeconds seconds." }
+            return New-NativeResult -3 "Command '$File' timed out after $NativeCommandTimeoutSeconds seconds."
         }
         $Process.WaitForExit()
         $OutputParts = @()
         if (-not [string]::IsNullOrWhiteSpace($StandardOutput.Result)) { $OutputParts += $StandardOutput.Result.Trim() }
         if (-not [string]::IsNullOrWhiteSpace($StandardError.Result)) { $OutputParts += $StandardError.Result.Trim() }
-        return [pscustomobject]@{ ExitCode = $Process.ExitCode; Output = ($OutputParts -join [Environment]::NewLine).Trim() }
+        return New-NativeResult $Process.ExitCode ($OutputParts -join [Environment]::NewLine).Trim() $StandardOutput.Result
     }
     catch {
         Stop-NativeProcessTree -Process $Process
-        return [pscustomobject]@{ ExitCode = -1; Output = $_.Exception.Message }
+        return New-NativeResult -1 $_.Exception.Message
     }
     finally { $Process.Dispose() }
 }
 
-function Test-ManagedCliProbeMatches([object] $Entry, [object] $Probe) {
-    if ($Probe.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace([string]$Probe.Output)) { return $false }
-    $Normalized = ([string]$Probe.Output).Replace('\\', '\')
-    $ExpectedData = if ($Entry.PSObject.Properties['dataRoot']) { [string]$Entry.dataRoot } else { $DataRoot }
-    $ExpectedConfig = if ($Entry.PSObject.Properties['configRoot']) { [string]$Entry.configRoot } else { $ConfigRoot }
-    return $Normalized.IndexOf([string]$Entry.command, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and
-            $Normalized.IndexOf($ExpectedData, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and
-            $Normalized.IndexOf($ExpectedConfig, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and
-            $Normalized.IndexOf('--stdio', [StringComparison]::OrdinalIgnoreCase) -ge 0
+# What 'mcp get' prints was observed on these clients (docs/developer/specifications/installer-mcp-client-repair.md). An
+# entry is replaced only for them: for any other client, nothing proves what a removal or an addition does.
+function Test-ObservedClient([string] $Id) { return $Id -in @('copilot-cli', 'claude-code') }
+
+function New-CliEntryContent([string] $Command, [string] $Arguments, [string[]] $Variables) {
+    return [pscustomobject]@{ Command = $Command; Arguments = $Arguments; Variables = @($Variables) }
 }
 
-function Test-DesiredCliProbeMatches([object] $Probe) {
-    $Expected = [pscustomobject]@{ command = $MorpheusExe; dataRoot = $DataRoot; configRoot = $ConfigRoot }
-    return Test-ManagedCliProbeMatches -Entry $Expected -Probe $Probe
+# Every line is accounted for: a line this form does not know is something the user, or a new version of the client, added.
+# The health of the server (Status, Issue) says nothing of the entry. Claude Code joins the arguments with spaces.
+function ConvertFrom-ClaudeCodeEntry([string] $Text) {
+    $Form = '\Amorpheus:\n  Scope: User config[^\n]*\n  Status: [^\n]*\n(?:  Issue: [^\n]*\n(?:(?!  Type: )[^\n]*\n)*)?' +
+        '  Type: stdio\n  Command: (?<command>[^\n]+)\n  Args: (?<arguments>[^\n]*)\n' +
+        '(?:  Environment:\n(?<variables>(?:    [^\n]+\n)*))?\n?To remove this server, run: [^\n]*\s*\z'
+    $Match = [regex]::Match($Text.Replace("`r`n", "`n"), $Form)
+    if (-not $Match.Success) { return $null }
+    $Variables = @($Match.Groups['variables'].Value -split "`n" | Where-Object { $_ -ne '' } | ForEach-Object { $_.Substring(4) })
+    return New-CliEntryContent $Match.Groups['command'].Value $Match.Groups['arguments'].Value $Variables
+}
+
+function ConvertFrom-CopilotEntry([string] $Text) {
+    try { $Root = $Text | ConvertFrom-Json } catch { return $null }
+    $Server = Get-ObjectPropertyValue -Root $Root -Name 'morpheus'
+    if ($null -eq $Server) { return $null }
+    $Known = @('tools', 'type', 'command', 'args', 'env', 'source', 'enabled')
+    if (@($Server.PSObject.Properties | Where-Object { $_.Name -cnotin $Known }).Count -gt 0) { return $null }
+    if ((Get-ObjectPropertyValue -Root $Server -Name 'type') -cne 'local' -or
+            (Get-ObjectPropertyValue -Root $Server -Name 'source') -cne 'user' -or
+            (Get-ObjectPropertyValue -Root $Server -Name 'enabled') -ne $true -or
+            (@(Get-ObjectPropertyValue -Root $Server -Name 'tools') -join ',') -cne '*') {
+        return $null
+    }
+    # An argument that holds a space is not two arguments.
+    $Arguments = @(Get-ObjectPropertyValue -Root $Server -Name 'args' | ForEach-Object { if ("$_" -match '\s') { "'$_'" } else { "$_" } }) -join ' '
+    $Environment = Get-ObjectPropertyValue -Root $Server -Name 'env'
+    $Variables = if ($null -eq $Environment) { @() } else { @($Environment.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value)" }) }
+    return New-CliEntryContent ([string](Get-ObjectPropertyValue -Root $Server -Name 'command')) $Arguments $Variables
+}
+
+# State: 'read', 'unreadable' (an answer in a form this manager does not know), 'absent' (the client says so), 'unanswered'.
+function Read-CliEntry([string] $Id, [string] $ToolPath, [string[]] $GetArguments) {
+    $Probe = Invoke-NativeCapture -File $ToolPath -Arguments $GetArguments
+    $Content = $null
+    $State = 'unanswered'
+    if ($Probe.ExitCode -eq 0) {
+        if ($Id -eq 'claude-code') { $Content = ConvertFrom-ClaudeCodeEntry -Text $Probe.StandardOutput }
+        elseif ($Id -eq 'copilot-cli') { $Content = ConvertFrom-CopilotEntry -Text $Probe.StandardOutput }
+        $State = if ($null -eq $Content) { 'unreadable' } else { 'read' }
+    }
+    elseif ($Probe.ExitCode -gt 0 -and (-not (Test-ObservedClient $Id) -or
+            $Probe.Output -match 'No MCP server|Server "morpheus" not found')) { $State = 'absent' }
+    return [pscustomobject]@{ Id = $Id; State = $State; Content = $Content; ExitCode = $Probe.ExitCode; Text = $Probe.StandardOutput }
+}
+
+function New-EntryValues([string] $Command, [string] $Data, [string] $Config) {
+    return [pscustomobject]@{ Command = $Command; DataRoot = $Data; ConfigRoot = $Config }
+}
+
+function Get-RecordedValues([object] $Entry) {
+    $Data = if ($Entry.PSObject.Properties['dataRoot']) { [string]$Entry.dataRoot } else { $DataRoot }
+    $Config = if ($Entry.PSObject.Properties['configRoot']) { [string]$Entry.configRoot } else { $ConfigRoot }
+    return New-EntryValues ([string]$Entry.command) $Data $Config
+}
+
+# OpenAI Codex, as its public source prints an entry (codex-rs/cli/src/mcp_cmd.rs), not as a trial showed it: one 'name: value'
+# line per field, and the variables on one line in the order of their names, with '*****' for each value. 0.40 gave the values.
+# 'same', 'different' (it shows something else than what MORPHEUS writes), 'hidden' (what it shows does not settle it).
+function Compare-UnobservedEntry([string] $Text, [object] $Values) {
+    $Lines = @($Text -split '\r?\n' | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
+    $Expected = [ordered]@{
+        command = $Values.Command; args = 'mcp --stdio'
+        env = "MORPHEUS_CONFIG_DIR=$($Values.ConfigRoot), MORPHEUS_DATA_DIR=$($Values.DataRoot)"
+    }
+    $Known = @('morpheus', '  enabled: true', '  transport: stdio', '  cwd: -', '  remove: codex mcp remove morpheus')
+    $Verdict = 'same'
+    foreach ($Field in $Expected.Keys) {
+        $Line = @($Lines | Where-Object { $_.StartsWith("  ${Field}: ", [StringComparison]::Ordinal) })
+        if ($Line.Count -ne 1) { $Verdict = 'hidden'; continue }
+        $Known += $Line[0]
+        $Shown = $Line[0].Substring($Field.Length + 4)
+        if ($Field -eq 'env' -and $Shown -ceq 'MORPHEUS_CONFIG_DIR=*****, MORPHEUS_DATA_DIR=*****') { $Verdict = 'hidden' }
+        elseif ($Shown -ne $Expected[$Field] -or ($Field -eq 'args' -and $Shown -cne $Expected[$Field])) { return 'different' }
+    }
+    if (@($Lines | Where-Object { $_ -cnotin $Known }).Count -gt 0) { return 'hidden' }
+    return $Verdict
+}
+
+# The client holds an entry and does not show enough of it to be compared, without showing anything MORPHEUS did not write.
+function Test-CliEntryHidden([object] $Read, [object] $Values) {
+    return $Read.State -eq 'unreadable' -and -not (Test-ObservedClient $Read.Id) -and
+        (Compare-UnobservedEntry ([string]$Read.Text) $Values) -eq 'hidden'
+}
+
+# The one judgement of the detection, the installation and the uninstallation: does the client hold exactly what MORPHEUS
+# writes for these values? Windows ignores the case of a path, and of nothing else here.
+function Test-CliEntryCarries([object] $Read, [object] $Values) {
+    $Expected = @("MORPHEUS_DATA_DIR=$($Values.DataRoot)", "MORPHEUS_CONFIG_DIR=$($Values.ConfigRoot)")
+    if ($Read.State -eq 'read') {
+        $Content = $Read.Content
+        if (-not $Content.Command.Equals($Values.Command, [StringComparison]::OrdinalIgnoreCase) -or
+                $Content.Arguments -cne 'mcp --stdio' -or $Content.Variables.Count -ne 2) { return $false }
+        foreach ($Variable in $Expected) {
+            $Name = $Variable.Substring(0, $Variable.IndexOf('=') + 1)
+            if (@($Content.Variables | Where-Object { $_.StartsWith($Name, [StringComparison]::Ordinal) -and
+                    $_.Equals($Variable, [StringComparison]::OrdinalIgnoreCase) }).Count -ne 1) { return $false }
+        }
+        return $true
+    }
+    if ($Read.State -ne 'unreadable' -or (Test-ObservedClient $Read.Id)) { return $false }
+    return (Compare-UnobservedEntry ([string]$Read.Text) $Values) -eq 'same'
+}
+
+function New-CliAddArguments([string] $Id, [object] $Values) {
+    $Scope = if ($Id -eq 'claude-code') { @('--scope', 'user') } else { @() }
+    return @('mcp', 'add', 'morpheus') + $Scope + @('--env', "MORPHEUS_DATA_DIR=$($Values.DataRoot)",
+        '--env', "MORPHEUS_CONFIG_DIR=$($Values.ConfigRoot)", '--', $Values.Command, 'mcp', '--stdio')
+}
+
+# The command interpreter reads these characters again in the arguments of a .cmd file.
+function Test-ArgumentsReachTool([string] $ToolPath, [string[]] $Arguments) {
+    return [System.IO.Path]::GetExtension($ToolPath) -notin @('.cmd', '.bat') -or
+        @($Arguments | Where-Object { $_ -match '[%&|<>^]' }).Count -eq 0
+}
+
+# PowerShell also ends a string on the typographic apostrophes, which a directory can hold: it is asked which ones to double.
+function Format-Quoted([string] $Text) {
+    return "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Text) + "'"
+}
+
+# A command the user can paste in PowerShell. When the client is a script, as npm installs it, PowerShell keeps an unquoted
+# '--' for itself: the client would then take '--stdio' for one of its own options, and write an entry without it.
+function Format-CliCommand([string] $Call, [string[]] $Arguments) {
+    $Shown = @($Arguments | ForEach-Object { if ($_ -match '^[A-Za-z0-9_-]+$' -and $_ -ne '--') { $_ } else { Format-Quoted $_ } })
+    return "$Call $($Shown -join ' ')"
+}
+
+# How the user can call the client with these arguments: by its name when the name leads to it, by its path when PATH gives
+# something else first, by the path of a program or script that receives them whole when it is a .cmd file, or not at all ('').
+function Get-ManualCall([string] $ToolName, [string] $ToolPath, [string[]] $Arguments) {
+    if (Test-ArgumentsReachTool $ToolPath $Arguments) {
+        if ((Resolve-CommandPath -Name $ToolName) -eq $ToolPath) { return $ToolName }
+        return "& $(Format-Quoted $ToolPath)"
+    }
+    $Whole = Get-Command $ToolName -All -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandType -in @('Application', 'ExternalScript') -and -not (Test-VsCodeShimPath -Path $_.Source) -and
+            [System.IO.Path]::GetExtension($_.Source) -in @('.ps1', '.exe') } | Select-Object -First 1
+    if ($null -eq $Whole) { return '' }
+    return "& $(Format-Quoted $Whole.Source)"
+}
+
+function Format-CliAdd([string] $ToolName, [string] $ToolPath, [string[]] $AddArguments) {
+    $Call = Get-ManualCall $ToolName $ToolPath $AddArguments
+    if ($Call -eq '') { return '' }
+    return Format-CliCommand $Call $AddArguments
+}
+
+# The command that updates an entry. For a client that was not observed, only its removal: MORPHEUS could not read the entry
+# written by hand, and its registry would go on describing the previous one. The setup writes the new one.
+function Format-CliUpdate([string] $Id, [string] $ToolName, [string] $ToolPath, [string[]] $RemoveArguments, [string[]] $AddArguments) {
+    if (-not (Test-ObservedClient $Id)) { return Format-CliCommand (Get-ManualCall $ToolName $ToolPath $RemoveArguments) $RemoveArguments }
+    $Call = Get-ManualCall $ToolName $ToolPath $AddArguments
+    if ($Call -eq '') { return '' }
+    return "$(Format-CliCommand $Call $RemoveArguments); $(Format-CliCommand $Call $AddArguments)"
+}
+
+# The command comes last in a message, whole. No command is given when none would write the entry the user asked for.
+function Get-CommandAdvice([string] $Purpose, [string] $Command) {
+    if ($Command -eq '') {
+        return 'No command can be given for these directories: run the MORPHEUS setup again and choose others, without any of the characters % & | < > ^'
+    }
+    return "$Purpose, run in PowerShell: $Command"
+}
+
+function Get-UpdateAdvice([string] $Id, [string] $Purpose, [string] $Command) {
+    if (Test-ObservedClient $Id) { return Get-CommandAdvice $Purpose $Command }
+    return "$Purpose, remove it, then run the MORPHEUS setup again and select this client. $(Get-CommandAdvice 'To remove it' $Command)"
+}
+
+# An entry pasted by hand is one MORPHEUS did not write: the setup is the way back to an entry it updates and removes.
+function Get-MissingEntryAdvice([string] $Command) {
+    if ($Command -eq '') { return Get-CommandAdvice '' '' }
+    return 'Run the MORPHEUS setup again and select this client. An entry added by hand is neither updated nor removed by ' +
+        "MORPHEUS; $(Get-CommandAdvice 'to add it anyway' $Command)"
+}
+
+# The answer of a client can carry a variable of the user: a message keeps its first line only.
+function Get-FirstLine([string] $Text) { return @($Text -split '\r?\n')[0] }
+
+# What a client that gave no entry did. Its own words stay out of the log: they can hold a value of the user.
+function Get-UnansweredText([object] $Read) {
+    if ($Read.ExitCode -gt 0) { return "refused to give its MCP configuration (exit=$($Read.ExitCode)): it" }
+    return 'did not answer: its MCP configuration'
+}
+
+function Get-KeptEntryReason([object] $Read) {
+    if ($Read.State -eq 'unreadable' -and (Test-ObservedClient $Read.Id)) { return 'entry-not-readable' }
+    return 'managed-entry-modified'
 }
 
 function New-CliStateEntry(
@@ -636,20 +841,103 @@ function New-CliStateEntry(
     }
 }
 
+# Replaces an entry that carries exactly the values of the registry. No client replaces an entry in one step, so the entry is
+# removed, added and read again; what is read decides, not an exit code: a command stopped at the time limit may have acted.
+# When the new entry is not in place, the previous one is written again. The registry changes last, and only to say what
+# is there: a run stopped before that leaves either no entry, or the requested one, and the next run settles both.
+function Repair-CliClient(
+    [string] $Id, [string] $DisplayName, [string] $ToolName, [string] $ToolPath, [object] $Managed,
+    [string[]] $GetArguments, [string[]] $RemoveArguments
+) {
+    $Requested = New-EntryValues $MorpheusExe $DataRoot $ConfigRoot
+    $Previous = Get-RecordedValues $Managed
+    $AddRequested = New-CliAddArguments $Id $Requested
+    $AddPrevious = New-CliAddArguments $Id $Previous
+    $AddCommand = Format-CliAdd $ToolName $ToolPath $AddRequested
+    $UpdateCommand = Format-CliUpdate $Id $ToolName $ToolPath $RemoveArguments $AddRequested
+    $UpdateAdvice = Get-CommandAdvice 'To update it' $UpdateCommand
+    $Cause = Get-RepairCause -Entry $Managed
+
+    if (-not (Test-ArgumentsReachTool $ToolPath ($AddRequested + $AddPrevious))) {
+        Write-IntegrationLog "PRESERVE client=$Id reason=arguments-not-passable tool='$ToolPath' update=$UpdateCommand"
+        Fail-Or-Warn ("$DisplayName keeps its outdated MORPHEUS entry: one of its directories holds a character that cannot be given to " +
+            "'$ToolPath'. $UpdateAdvice")
+        return
+    }
+
+    $script:Outcomes[$Id] = 'unverified'
+    Write-IntegrationLog "BEGIN-REPAIR client=$Id changed=$Cause tool='$ToolPath'"
+    $Remove = Invoke-NativeCapture -File $ToolPath -Arguments $RemoveArguments
+    if ($Remove.ExitCode -ne 0) {
+        $Read = Read-CliEntry -Id $Id -ToolPath $ToolPath -GetArguments $GetArguments
+        if ($Read.State -ne 'absent') {
+            $Unchanged = Test-CliEntryCarries $Read $Previous
+            if ($Unchanged) { $script:Outcomes[$Id] = 'kept' }
+            $Result = if ($Unchanged) { 'its entry is unchanged' } else { 'its entry could not be verified' }
+            Write-IntegrationLog "FAILED client=$Id step=remove exit=$($Remove.ExitCode) entry=$(if ($Unchanged) { 'unchanged' } else { $Read.State })"
+            Fail-Or-Warn "$DisplayName could not be updated, $Result (exit=$($Remove.ExitCode)): $(Get-FirstLine $Remove.Output) $UpdateAdvice"
+            return
+        }
+    }
+
+    $Add = Invoke-NativeCapture -File $ToolPath -Arguments $AddRequested
+    $Read = Read-CliEntry -Id $Id -ToolPath $ToolPath -GetArguments $GetArguments
+    if ($Read.State -in @('read', 'absent') -and -not (Test-CliEntryCarries $Read $Requested) -and -not (Test-CliEntryCarries $Read $Previous)) {
+        # The client held nothing after the removal: another entry comes from the addition that has just failed. An entry that
+        # cannot be read may be the requested one, or one the user added in another scope: it is left where it is.
+        if ($Read.State -eq 'read') { [void](Invoke-NativeCapture -File $ToolPath -Arguments $RemoveArguments) }
+        [void](Invoke-NativeCapture -File $ToolPath -Arguments $AddPrevious)
+        $Read = Read-CliEntry -Id $Id -ToolPath $ToolPath -GetArguments $GetArguments
+    }
+
+    if (Test-CliEntryCarries $Read $Requested) {
+        Upsert-ManagedEntry (New-CliStateEntry -Id $Id -DisplayName $DisplayName -ToolName $ToolName `
+            -ToolPath $ToolPath -GetArguments $GetArguments -RemoveArguments $RemoveArguments -Ownership 'managed')
+        Write-IntegrationLog "REPAIR client=$Id changed=$Cause tool='$ToolPath'"
+        Write-Host "MORPHEUS MCP updated for $DisplayName" -ForegroundColor Green
+        return
+    }
+    $Refusal = "$DisplayName could not be updated (exit=$($Add.ExitCode)): $(Get-FirstLine $Add.Output)"
+    if (Test-CliEntryCarries $Read $Previous) {
+        $script:Outcomes[$Id] = 'kept'
+        Write-IntegrationLog "RESTORE client=$Id command='$($Previous.Command)' dataRoot='$($Previous.DataRoot)' configRoot='$($Previous.ConfigRoot)'"
+        Fail-Or-Warn "$Refusal Its previous entry was put back. $UpdateAdvice"
+    }
+    elseif ($Read.State -eq 'absent') {
+        $script:Outcomes[$Id] = 'absent'
+        Remove-ManagedEntry -Id $Id
+        Write-IntegrationLog "LOST client=$Id reason=previous-entry-not-restored"
+        Fail-Or-Warn "$Refusal $DisplayName no longer has a 'morpheus' entry. $(Get-MissingEntryAdvice $AddCommand)"
+    }
+    else {
+        Write-IntegrationLog "UNVERIFIED client=$Id entry=$($Read.State)"
+        Fail-Or-Warn "$Refusal Its entry could not be verified. Look at it with: $(Format-CliCommand (Get-ManualCall $ToolName $ToolPath $GetArguments) $GetArguments) $(Get-CommandAdvice 'To write it again' $UpdateCommand)"
+    }
+}
+
 function Install-CliClient(
     [string] $Id, [string] $DisplayName, [string] $ToolName,
-    [string[]] $GetArguments, [string[]] $AddArguments, [string[]] $RemoveArguments
+    [string[]] $GetArguments, [string[]] $RemoveArguments
 ) {
     try {
+        $Requested = New-EntryValues $MorpheusExe $DataRoot $ConfigRoot
+        $AddArguments = New-CliAddArguments $Id $Requested
         $ToolPath = Resolve-CliCandidate -Name $ToolName
         if ([string]::IsNullOrWhiteSpace($ToolPath)) {
             Fail-Or-Warn "$DisplayName was selected, but no working '$ToolName' executable was found on PATH."
             return
         }
+        $UpdateCommand = Format-CliUpdate $Id $ToolName $ToolPath $RemoveArguments $AddArguments
         $Managed = Get-ManagedEntry -Id $Id
-        $Probe = Invoke-NativeCapture -File $ToolPath -Arguments $GetArguments
-        if ($Probe.ExitCode -eq 0) {
-            if (Test-DesiredCliProbeMatches -Probe $Probe) {
+        $Read = Read-CliEntry -Id $Id -ToolPath $ToolPath -GetArguments $GetArguments
+        if ($Read.State -eq 'unanswered') {
+            Write-IntegrationLog "PRESERVE client=$Id reason=entry-not-answered exit=$($Read.ExitCode) tool='$ToolPath'"
+            Fail-Or-Warn "$DisplayName $(Get-UnansweredText $Read) could not be read, and nothing was changed."
+            return
+        }
+        if ($Read.State -ne 'absent') {
+            $script:Outcomes[$Id] = 'kept'
+            if (Test-CliEntryCarries $Read $Requested) {
                 $Ownership = if ($null -eq $Managed) { 'preexisting' } else { Get-EntryOwnership -Entry $Managed }
                 Upsert-ManagedEntry (New-CliStateEntry -Id $Id -DisplayName $DisplayName -ToolName $ToolName `
                     -ToolPath $ToolPath -GetArguments $GetArguments -RemoveArguments $RemoveArguments -Ownership $Ownership)
@@ -662,26 +950,72 @@ function Install-CliClient(
                 Fail-Or-Warn "$DisplayName already contains a different unmanaged MCP server named 'morpheus'; MORPHEUS did not overwrite it."
                 return
             }
+            $Hidden = Test-CliEntryHidden $Read (Get-RecordedValues $Managed)
+            if ($Hidden -and (Get-RepairCause -Entry $Managed) -eq '') {
+                $script:Outcomes[$Id] = 'hidden'
+                Write-IntegrationLog "PRESERVE client=$Id reason=entry-values-hidden remove=$UpdateCommand"
+                Write-Host "$DisplayName keeps its MORPHEUS entry, which cannot be read back: the client does not show its values."
+                return
+            }
             if ((Get-EntryOwnership -Entry $Managed) -eq 'preexisting') {
                 Fail-Or-Warn "$DisplayName had a pre-existing MORPHEUS MCP entry and it no longer matches; preserving it."
                 return
             }
-            if (-not (Test-ManagedCliProbeMatches -Entry $Managed -Probe $Probe)) {
-                Fail-Or-Warn "$DisplayName MCP entry 'morpheus' was modified after MORPHEUS configured it; preserving it."
+            if (-not $Hidden) {
+                if (-not (Test-CliEntryCarries $Read (Get-RecordedValues $Managed))) {
+                    Write-IntegrationLog "PRESERVE client=$Id reason=$(Get-KeptEntryReason $Read) update=$UpdateCommand"
+                    $Finding = if ((Get-KeptEntryReason $Read) -eq 'entry-not-readable') { 'could not be read' } else { 'was modified after MORPHEUS configured it' }
+                    Fail-Or-Warn "$DisplayName MCP entry 'morpheus' $Finding; preserving it. $(Get-UpdateAdvice $Id 'To replace it, without what was added to it' $UpdateCommand)"
+                    return
+                }
+            }
+            if (Test-ObservedClient $Id) {
+                Repair-CliClient -Id $Id -DisplayName $DisplayName -ToolName $ToolName -ToolPath $ToolPath -Managed $Managed `
+                    -GetArguments $GetArguments -RemoveArguments $RemoveArguments
                 return
             }
-            # Outdated, and written by MORPHEUS: this manager updates the entries of JSON clients only (RepairSupported).
             Write-IntegrationLog ("PRESERVE client=$Id reason=outdated-entry-not-updated changed=$(Get-RepairCause -Entry $Managed)" +
-                " command='$($Managed.command)' dataRoot='$($Managed.dataRoot)' configRoot='$($Managed.configRoot)'")
+                " command='$($Managed.command)' dataRoot='$($Managed.dataRoot)' configRoot='$($Managed.configRoot)' update=$UpdateCommand")
             Fail-Or-Warn ("$DisplayName keeps its outdated MORPHEUS entry, with data '$($Managed.dataRoot)' and configuration " +
-                "'$($Managed.configRoot)'. To update it, run '$ToolName $($RemoveArguments -join ' ')', then configure this client again.")
+                "'$($Managed.configRoot)'. $(Get-UpdateAdvice $Id 'To update it' $UpdateCommand)")
             return
         }
-        if ($Probe.ExitCode -eq -2) { throw $Probe.Output }
+        # An observed client said that the entry is absent: the registry forgets it before the addition, which can fail. Any
+        # refusal of another client reads the same, a damaged configuration included: what MORPHEUS wrote there stays its own.
+        $script:Outcomes[$Id] = if (Test-ObservedClient $Id) { 'absent' } else { 'unverified' }
+        if ($null -ne $Managed -and (Test-ObservedClient $Id)) { Remove-ManagedEntry -Id $Id }
+        $MissingAdvice = Get-MissingEntryAdvice (Format-CliAdd $ToolName $ToolPath $AddArguments)
+        if (-not (Test-ArgumentsReachTool $ToolPath $AddArguments)) {
+            throw "one of the directories holds a character that cannot be given to '$ToolPath'. $MissingAdvice"
+        }
+        # The exit code proves nothing: a command stopped at the time limit may have acted, and one that succeeded may have
+        # written something else. The entry read again decides.
         $Add = Invoke-NativeCapture -File $ToolPath -Arguments $AddArguments
-        if ($Add.ExitCode -ne 0) { throw "add command failed (exit=$($Add.ExitCode)): $($Add.Output)" }
+        $Read = Read-CliEntry -Id $Id -ToolPath $ToolPath -GetArguments $GetArguments
+        $Carries = Test-CliEntryCarries $Read $Requested
+        # What is there now was not there before: it is recorded as written by MORPHEUS, or nothing would ever remove it. For a
+        # client that was not observed, no answer says that the entry is absent: the success of the addition is all there is.
+        $Written = $Carries -or ($Add.ExitCode -le 0 -and $Read.State -ne 'absent') -or
+            ($Add.ExitCode -eq 0 -and -not (Test-ObservedClient $Id))
+        if (-not $Written) {
+            if ($Read.State -ne 'absent') { $script:Outcomes[$Id] = 'unverified' }
+            throw "the entry was not added (exit=$($Add.ExitCode)): $(Get-FirstLine $Add.Output) $MissingAdvice"
+        }
         Upsert-ManagedEntry (New-CliStateEntry -Id $Id -DisplayName $DisplayName -ToolName $ToolName `
             -ToolPath $ToolPath -GetArguments $GetArguments -RemoveArguments $RemoveArguments -Ownership 'managed')
+        if ($Add.ExitCode -eq 0 -and (Test-CliEntryHidden $Read $Requested)) {
+            $script:Outcomes[$Id] = 'hidden'
+            Write-IntegrationLog "ACCEPTED client=$Id entry=values-hidden tool='$ToolPath' remove=$UpdateCommand"
+            Write-Host "$DisplayName accepted the MORPHEUS entry, which cannot be read back: the client does not show its values."
+            return
+        }
+        if (-not $Carries) {
+            $script:Outcomes[$Id] = 'unverified'
+            Write-IntegrationLog "UNVERIFIED client=$Id entry=$($Read.State) exit=$($Add.ExitCode) tool='$ToolPath'"
+            Fail-Or-Warn ("$DisplayName received its entry, which could not be verified. Look at it with: " +
+                "$(Format-CliCommand (Get-ManualCall $ToolName $ToolPath $GetArguments) $GetArguments) $(Get-UpdateAdvice $Id 'To write it again' $UpdateCommand)")
+            return
+        }
         Write-IntegrationLog "INSTALL client=$Id kind=cli tool='$ToolPath'"
         Write-Host "MORPHEUS MCP configured for $DisplayName" -ForegroundColor Green
     }
@@ -699,14 +1033,31 @@ function Uninstall-CliClient([object] $Entry) {
             Fail-Or-Warn "Cannot remove MORPHEUS from $($Entry.displayName): '$($Entry.toolName)' is no longer available in PATH."
             return
         }
-        $Probe = Invoke-NativeCapture -File $ToolPath -Arguments @($Entry.getArguments)
-        if ($Probe.ExitCode -ne 0) { Remove-ManagedEntry -Id ([string]$Entry.id); return }
-        if (-not (Test-ManagedCliProbeMatches -Entry $Entry -Probe $Probe)) {
+        $Read = Read-CliEntry -Id ([string]$Entry.id) -ToolPath $ToolPath -GetArguments @($Entry.getArguments)
+        if ($Read.State -eq 'absent') { Remove-ManagedEntry -Id ([string]$Entry.id); return }
+        if ($Read.State -eq 'unanswered') {
+            Write-IntegrationLog "PRESERVE client=$($Entry.id) reason=entry-not-answered exit=$($Read.ExitCode) tool='$ToolPath'"
+            Fail-Or-Warn "$($Entry.displayName) $(Get-UnansweredText $Read) could not be read, and nothing was changed."
+            return
+        }
+        if (Test-CliEntryHidden $Read (Get-RecordedValues $Entry)) {
+            $Command = Format-CliCommand (Get-ManualCall ([string]$Entry.toolName) $ToolPath @($Entry.removeArguments)) @($Entry.removeArguments)
+            Write-IntegrationLog "PRESERVE client=$($Entry.id) reason=entry-values-hidden remove=$Command"
+            Fail-Or-Warn ("$($Entry.displayName) does not show the values of its MCP entry 'morpheus': MORPHEUS cannot tell that it is still its own, " +
+                "and did not remove it. $(Get-CommandAdvice 'To remove it' $Command)")
+            return
+        }
+        if (-not (Test-CliEntryCarries $Read (Get-RecordedValues $Entry))) {
+            Write-IntegrationLog "PRESERVE client=$($Entry.id) reason=$(Get-KeptEntryReason $Read)"
             Fail-Or-Warn "$($Entry.displayName) MCP entry 'morpheus' no longer matches the entry managed by MORPHEUS; it was preserved."
             return
         }
         $Remove = Invoke-NativeCapture -File $ToolPath -Arguments @($Entry.removeArguments)
-        if ($Remove.ExitCode -ne 0) { throw "remove command failed (exit=$($Remove.ExitCode)): $($Remove.Output)" }
+        if ($Remove.ExitCode -ne 0) {
+            # Stopped at the time limit, the command may have acted.
+            $Read = Read-CliEntry -Id ([string]$Entry.id) -ToolPath $ToolPath -GetArguments @($Entry.getArguments)
+            if ($Read.State -ne 'absent') { throw "remove command failed (exit=$($Remove.ExitCode)): $(Get-FirstLine $Remove.Output)" }
+        }
         Write-IntegrationLog "UNINSTALL client=$($Entry.id) kind=cli tool='$ToolPath'"
         Remove-ManagedEntry -Id ([string]$Entry.id)
     }
@@ -778,14 +1129,16 @@ function Get-JsonClientState(
     return New-ManagedState -Entry $Managed -DisplayName $DisplayName -RepairSupported $true
 }
 
-function Get-CliClientState([string] $Id, [string] $DisplayName, [string] $ToolName, [string[]] $GetArguments) {
+function Get-CliClientState(
+    [string] $Id, [string] $DisplayName, [string] $ToolName, [string[]] $GetArguments, [string[]] $RemoveArguments
+) {
     $ToolPath = Resolve-CliCandidate -Name $ToolName
     if ([string]::IsNullOrWhiteSpace($ToolPath)) {
         return New-ClientState $false $false $false $false "$DisplayName is not detected (no working '$ToolName' executable found on PATH)."
     }
     $Managed = Get-ManagedEntry -Id $Id
-    $Probe = Invoke-NativeCapture -File $ToolPath -Arguments $GetArguments
-    if ($Probe.ExitCode -ne 0) {
+    $Read = Read-CliEntry -Id $Id -ToolPath $ToolPath -GetArguments $GetArguments
+    if ($Read.ExitCode -ne 0) {
         return New-ClientState $true $false $false $false "$DisplayName detected - available for configuration."
     }
     if ($null -eq $Managed) {
@@ -794,10 +1147,24 @@ function Get-CliClientState([string] $Id, [string] $DisplayName, [string] $ToolN
     if ((Get-EntryOwnership -Entry $Managed) -eq 'preexisting') {
         return New-ClientState $false $true $false $false "$DisplayName - already configured."
     }
-    if (-not (Test-ManagedCliProbeMatches -Entry $Managed -Probe $Probe)) {
-        return New-ClientState $false $false $false $true "$DisplayName - the 'morpheus' MCP entry was modified manually; left as-is."
+    # The requested entry is in place although the registry says otherwise: a repair was stopped before it wrote the registry.
+    # The installation, which runs for a client already configured, corrects it.
+    $Requested = New-EntryValues $MorpheusExe $DataRoot $ConfigRoot
+    if (Test-CliEntryCarries $Read $Requested) {
+        return New-ClientState $false $true $false $false "$DisplayName - already configured."
     }
-    return New-ManagedState -Entry $Managed -DisplayName $DisplayName -RepairSupported $false
+    $Hidden = Test-CliEntryHidden $Read (Get-RecordedValues $Managed)
+    if ($Hidden -and (Get-RepairCause -Entry $Managed) -eq '') {
+        Write-IntegrationLog "PRESERVE client=$Id reason=entry-values-hidden"
+        return New-ClientState $false $false $false $true "$DisplayName - the client does not show the values of its MORPHEUS entry, which cannot be read back; left as-is."
+    }
+    if (-not $Hidden -and -not (Test-CliEntryCarries $Read (Get-RecordedValues $Managed))) {
+        $KeptReason = Get-KeptEntryReason $Read
+        Write-IntegrationLog "PRESERVE client=$Id reason=$KeptReason update=$(Format-CliUpdate $Id $ToolName $ToolPath $RemoveArguments (New-CliAddArguments $Id $Requested))"
+        $Finding = if ($KeptReason -eq 'entry-not-readable') { 'could not be read' } else { 'was modified manually' }
+        return New-ClientState $false $false $false $true "$DisplayName - the 'morpheus' MCP entry $Finding; left as-is. See $LogPath"
+    }
+    return New-ManagedState -Entry $Managed -DisplayName $DisplayName -RepairSupported (Test-ObservedClient $Id)
 }
 
 function Write-IniValue([System.Text.StringBuilder] $Builder, [string] $Key, [object] $Value) {
@@ -837,11 +1204,11 @@ function Write-DetectReport {
             -ConfigPath $ClaudeDesktopConfigPath -ContainerName 'mcpServers' `
             -ClientPresent (Test-ClaudeDesktopPresent -ConfigPath $ClaudeDesktopConfigPath)
         'copilot-cli' = Get-CliClientState -Id 'copilot-cli' -DisplayName 'GitHub Copilot CLI' -ToolName 'copilot' `
-            -GetArguments @('mcp', 'get', 'morpheus', '--json')
+            -GetArguments @('mcp', 'get', 'morpheus', '--json') -RemoveArguments @('mcp', 'remove', 'morpheus')
         'claude-code' = Get-CliClientState -Id 'claude-code' -DisplayName 'Claude Code' -ToolName 'claude' `
-            -GetArguments @('mcp', 'get', 'morpheus')
+            -GetArguments @('mcp', 'get', 'morpheus') -RemoveArguments @('mcp', 'remove', 'morpheus')
         'codex' = Get-CliClientState -Id 'codex' -DisplayName 'OpenAI Codex' -ToolName 'codex' `
-            -GetArguments @('mcp', 'get', 'morpheus')
+            -GetArguments @('mcp', 'get', 'morpheus') -RemoveArguments @('mcp', 'remove', 'morpheus')
     }
 
     $Builder = New-Object System.Text.StringBuilder
@@ -891,26 +1258,21 @@ if ($Action -eq 'Install') {
     }
     if ($CopilotCli) {
         Install-CliClient -Id 'copilot-cli' -DisplayName 'GitHub Copilot CLI' -ToolName 'copilot' `
-            -GetArguments @('mcp', 'get', 'morpheus', '--json') `
-            -AddArguments @('mcp', 'add', 'morpheus', '--env', "MORPHEUS_DATA_DIR=$DataRoot", '--env', "MORPHEUS_CONFIG_DIR=$ConfigRoot", '--', $MorpheusExe, 'mcp', '--stdio') `
-            -RemoveArguments @('mcp', 'remove', 'morpheus')
+            -GetArguments @('mcp', 'get', 'morpheus', '--json') -RemoveArguments @('mcp', 'remove', 'morpheus')
     }
     if ($ClaudeCode) {
         Install-CliClient -Id 'claude-code' -DisplayName 'Claude Code' -ToolName 'claude' `
-            -GetArguments @('mcp', 'get', 'morpheus') `
-            -AddArguments @('mcp', 'add', 'morpheus', '--scope', 'user', '--env', "MORPHEUS_DATA_DIR=$DataRoot", '--env', "MORPHEUS_CONFIG_DIR=$ConfigRoot", '--', $MorpheusExe, 'mcp', '--stdio') `
-            -RemoveArguments @('mcp', 'remove', 'morpheus')
+            -GetArguments @('mcp', 'get', 'morpheus') -RemoveArguments @('mcp', 'remove', 'morpheus')
     }
     if ($Codex) {
         Install-CliClient -Id 'codex' -DisplayName 'OpenAI Codex' -ToolName 'codex' `
-            -GetArguments @('mcp', 'get', 'morpheus') `
-            -AddArguments @('mcp', 'add', 'morpheus', '--env', "MORPHEUS_DATA_DIR=$DataRoot", '--env', "MORPHEUS_CONFIG_DIR=$ConfigRoot", '--', $MorpheusExe, 'mcp', '--stdio') `
-            -RemoveArguments @('mcp', 'remove', 'morpheus')
+            -GetArguments @('mcp', 'get', 'morpheus') -RemoveArguments @('mcp', 'remove', 'morpheus')
     }
     Save-ManagedState
     Write-IntegrationLog "END action=Install managed=$($ManagedEntries.Count)"
     Write-Host "MORPHEUS native MCP client integration complete. Managed clients: $($ManagedEntries.Count)"
     Write-Host "Log: $LogPath"
+    if ($PassThru) { foreach ($Id in $Outcomes.Keys) { [pscustomobject]@{ Id = $Id; Outcome = $Outcomes[$Id] } } }
     return
 }
 

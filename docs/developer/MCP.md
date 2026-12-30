@@ -235,7 +235,13 @@ Chaque invocation :
 - possède un timeout borné ;
 - capture stdout et stderr ;
 - termine l’arbre de processus en cas de timeout ;
+- lit la réponse en UTF-8, quelle que soit la page de codes de la console ;
 - route un launcher `.ps1` via `pwsh` pour éviter les incompatibilités Windows PowerShell 5.1.
+
+Une entrée périmée de Copilot CLI ou de Claude Code est retirée, ajoutée, puis relue ; un échec rétablit la précédente. Codex, dont
+le comportement réel n'est pas relevé, garde la sienne. D'après son code public, il masque les valeurs des variables : son entrée est
+alors dite acceptée, non relisible, et la désinstallation la laisse. Détail :
+[réparation des clients en ligne de commande](specifications/installer-mcp-client-repair.md).
 
 ## 9. Propriété des entrées
 
@@ -276,7 +282,9 @@ entrée absente                    création + ownership=managed
 entrée compatible préexistante   suivi ownership=preexisting
 entrée étrangère incompatible    aucune écriture
 entrée managed inchangée         idempotence
+entrée managed périmée           réparation (Codex : conservée et signalée)
 entrée managed modifiée          conservation utilisateur
+réponse inconnue ou absente      conservation
 JSON invalide                    échec avant écriture
 client CLI absent                warning ou échec strict
 ```
@@ -291,6 +299,8 @@ La désinstallation est exclusivement pilotée par le registre :
 ownership=preexisting        jamais supprimé
 managed + forme identique    supprimé
 managed + forme modifiée     préservé
+managed + valeurs masquées   préservé (Codex : `codex mcp remove morpheus`)
+client qui ne répond pas     préservé
 entrée déjà absente          état nettoyé
 client CLI indisponible      aucune suppression aveugle
 ```
@@ -312,12 +322,13 @@ parseur JSON. Chaque client est classé dans l’un de cinq états (`NotDetected
 correspond à une entrée gérée par MORPHEUS mais dont le chemin d’installation ou les répertoires
 données/config trackés ne correspondent plus aux valeurs courantes. `RepairCause` dit ce qui a changé : `command`, `roots`
 ou `command,roots` ; `CurrentDataRoot` et `CurrentConfigRoot` sont les racines de l'entrée ; `RepairSupported` dit si le
-gestionnaire sait la mettre à jour, ce qui n'est pas le cas de Copilot CLI, Claude Code et Codex. L'assistant coche une
+gestionnaire sait la mettre à jour, ce qui n'est pas le cas de Codex. L'assistant coche une
 réparation de cause `command` et laisse décochée celle qui change une racine, donc de base. La sélectionner et relancer
-`Install` répare l'entrée : `Install-JsonClient` la réécrit dès qu'elle ne correspond plus à la configuration courante. Une
+`Install` répare l'entrée : `Install-JsonClient` la réécrit dès qu'elle ne correspond plus à la configuration courante, et
+`Repair-CliClient` la remplace par les commandes du client. Une
 entrée non réparable (`RepairSupported=0`) a une case inactive : `Install-CliClient` la laisse, écrit
 `PRESERVE … reason=outdated-entry-not-updated` dans son journal et avertit, ou échoue avec `-Strict`. `Conflict` (entrée
-étrangère ou JSON invalide) reste toujours décoché et désactivé.
+étrangère, modifiée, illisible ou aux valeurs masquées, ou JSON invalide) reste toujours décoché et désactivé.
 
 Une page `TInputOptionWizardPage` Standard/Advanced précède le choix du répertoire d’installation ; Avancé
 expose les répertoires données/config (les seuls réglages runtime réels, pas d’option théorique). Une page
@@ -383,11 +394,13 @@ s'exécute. `/NOICONS` exige `AllowNoIcons=yes` dans `[Setup]` pour avoir un eff
 Après activation des fichiers, `configure-mcp-clients-setup.ps1` :
 
 1. appelle le gestionnaire avec les clients effectivement sélectionnés ;
-2. relit le registre ;
-3. vérifie que chaque intégration sélectionnée est présente ;
-4. échoue explicitement si une sélection n’a pas été configurée.
+2. reçoit ce que chaque client porte à la fin de l'exécution (`-PassThru`), et relit le registre ;
+3. compare les deux aux valeurs demandées, pour chaque client sélectionné, et écrit le verdict par client
+   (`-ResultPath`) ;
+4. échoue explicitement si l'un d'eux ne les porte pas, en le nommant.
 
-Un échec de câblage n’altère pas le binaire MORPHEUS : la CLI et le serveur MCP natif restent lançables directement.
+Un échec de câblage n’altère pas le binaire MORPHEUS : la CLI et le serveur MCP natif restent lançables directement. La page de
+fin et `install.log` nomment les clients qui ne portent pas les valeurs demandées ; l'installation réussit.
 
 Le vrai `Setup.exe` produit est testé de bout en bout (pas seulement les scripts en isolation) par
 `scripts/verify-windows-setup-lifecycle.ps1` : installation silencieuse dans un répertoire sandboxé,
@@ -474,6 +487,7 @@ idempotence
 backups
 protection entrée étrangère
 protection entrée modifiée
+réparation, rétablissement et interruption des clients CLI
 uninstall state-driven
 JSON invalide
 portable Windows

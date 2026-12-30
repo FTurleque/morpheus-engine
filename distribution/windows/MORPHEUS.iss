@@ -153,6 +153,10 @@ var
   Roots: array[0..1] of TPersistentRoot;
   VariablesApplied: Boolean;
   VariableFailure: String;
+  // Names of the selected clients, after the configuration: those that carry the requested values, and the others.
+  ConfiguredClients: String;
+  OutdatedClients: String;
+  HiddenClients: String;
 
 const
   ClientCount = 5;
@@ -1231,15 +1235,35 @@ begin
     end;
 end;
 
+// What the client carries instead of the requested values, from the reason given by configure-mcp-clients-setup.ps1.
+function DescribeClientGap(Reason: String): String;
+begin
+  if (Pos('command', Reason) > 0) or (Pos('roots', Reason) > 0) then
+    Result := 'garde une entrée périmée'
+  else if Reason = 'absent' then
+    Result := 'n''a pas d''entrée gérée par MORPHEUS'
+  else if Reason = 'modified' then
+    Result := 'garde une entrée modifiée à la main'
+  else
+    Result := 'n''a pas pu être vérifié';
+end;
+
+// A client that could not be configured never undoes the installation: the finish page and install.log name it. A silent
+// install opens no message, which nobody would close.
 procedure ConfigureNativeMcpClients;
 var
+  I: Integer;
   ResultCode: Integer;
   Parameters: String;
   PowerShell: String;
+  ReportPath: String;
+  Reason: String;
 begin
   if not NativeMcpClientSelected() then
     exit;
 
+  ReportPath := ExpandConstant('{tmp}\morpheus-mcp-result.ini');
+  DeleteFile(ReportPath);
   PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
   Parameters :=
     '-NoProfile -ExecutionPolicy Bypass -File "' +
@@ -1247,6 +1271,7 @@ begin
     '" -InstallRoot "' + ExpandConstant('{app}') + '"' +
     ' -DataRoot "' + AsDirectoryArgument(GetDataRoot()) + '"' +
     ' -ConfigRoot "' + AsDirectoryArgument(GetConfigRoot()) + '"' +
+    ' -ResultPath "' + ReportPath + '"' +
     BuildSmokeOverrideParameters();
 
   if ClientCheckBoxes[0].Checked then Parameters := Parameters + ' -CopilotJetBrains';
@@ -1255,16 +1280,33 @@ begin
   if ClientCheckBoxes[3].Checked then Parameters := Parameters + ' -ClaudeCode';
   if ClientCheckBoxes[4].Checked then Parameters := Parameters + ' -Codex';
 
-  if (not Exec(PowerShell, Parameters, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or
-     (ResultCode <> 0) then
-  begin
-    MsgBox(
-      'MORPHEUS est installé, mais une ou plusieurs intégrations MCP natives n''ont pas pu être configurées.' + #13#10 + #13#10 +
-      'La CLI et le serveur MCP natif restent utilisables directement.' + #13#10 +
-      'Diagnostic : %LOCALAPPDATA%\MORPHEUS\mcp-clients.log',
-      mbError,
-      MB_OK);
-  end;
+  if not Exec(PowerShell, Parameters, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    WriteInstallLog('the AI clients could not be configured: PowerShell did not start');
+  // The report decides, client by client. One it does not name is not said to be configured.
+  for I := 0 to ClientCount - 1 do
+    if ClientCheckBoxes[I].Checked then
+    begin
+      if GetIniString(ClientRows[I].Id, 'Configured', '0', ReportPath) <> '1' then
+      begin
+        Reason := GetIniString(ClientRows[I].Id, 'Reason', 'unknown', ReportPath);
+        if Reason = 'hidden' then
+        begin
+          HiddenClients := HiddenClients + #13#10 + '  - ' + ClientRows[I].DisplayName;
+          WriteInstallLog('client entry accepted, its values cannot be read back: ' + ClientRows[I].Id);
+        end
+        else
+        begin
+          OutdatedClients := OutdatedClients + #13#10 + '  - ' + ClientRows[I].DisplayName + ' : ' + DescribeClientGap(Reason);
+          WriteInstallLog('client without the requested values: ' + ClientRows[I].Id + ' (' + Reason + ')');
+        end;
+      end
+      else if ClientCheckBoxes[I].Enabled then
+      begin
+        if ConfiguredClients <> '' then
+          ConfiguredClients := ConfiguredClients + ', ';
+        ConfiguredClients := ConfiguredClients + ClientRows[I].DisplayName;
+      end;
+    end;
 end;
 
 procedure ApplyVariable(Index: Integer);
@@ -1369,8 +1411,6 @@ end;
 procedure ShowFinishedNotice;
 var
   Notice: String;
-  I: Integer;
-  ClientConfigured: Boolean;
 begin
   Notice := '';
   if WizardIsTaskSelected('addtopath') then
@@ -1378,13 +1418,17 @@ begin
       'La commande morpheus est reconnue dans les terminaux ouverts après cette installation. ' +
       'Un terminal déjà ouvert, ou l''application qui l''héberge (éditeur, client IA), garde l''ancien PATH : ' +
       'ouvrez un terminal depuis le menu Démarrer, ou fermez puis relancez cette application.';
-  ClientConfigured := False;
-  for I := 0 to ClientCount - 1 do
-    if ClientCheckBoxes[I].Enabled and ClientCheckBoxes[I].Checked then
-      ClientConfigured := True;
-  if ClientConfigured then
+  if OutdatedClients <> '' then
     Notice := Notice + #13#10#13#10 +
-      'Les clients IA configurés chargent le serveur MCP MORPHEUS à leur prochain démarrage : ' +
+      'MORPHEUS est installé, mais ces clients IA ne portent pas les valeurs demandées :' + OutdatedClients + #13#10 +
+      'La raison et la marche à suivre sont dans %LOCALAPPDATA%\MORPHEUS\mcp-clients.log.';
+  if HiddenClients <> '' then
+    Notice := Notice + #13#10#13#10 +
+      'Ces clients IA ont accepté l''entrée MORPHEUS, mais n''en montrent pas les valeurs : MORPHEUS n''a pas pu les relire.' +
+      HiddenClients + #13#10 + 'Fermez-les complètement, relancez-les, puis vérifiez qu''ils proposent le serveur morpheus.';
+  if ConfiguredClients <> '' then
+    Notice := Notice + #13#10#13#10 +
+      'Clients IA configurés : ' + ConfiguredClients + '. Ils chargent le serveur MCP MORPHEUS à leur prochain démarrage : ' +
       'fermez-les complètement, puis relancez-les.';
   if VariableFailure <> '' then
     Notice := Notice + #13#10#13#10 +

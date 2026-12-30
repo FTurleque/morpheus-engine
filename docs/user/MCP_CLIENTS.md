@@ -40,12 +40,28 @@ Règles d'affichage par état :
 - **répertoires changés** (l'entrée utilise d'autres répertoires de données ou de configuration que ceux choisis) → case
   décochée, activée. La ligne et le résumé nomment l'ancien et le nouveau répertoire. Cocher la case fait passer ce client
   sur l'autre base ; la laisser décochée le garde sur la sienne ;
-- **entrée périmée que l'installeur ne sait pas mettre à jour** (Copilot CLI, Claude Code, OpenAI Codex, quand le programme
-  ou les répertoires ont changé) → case décochée et désactivée. Le client garde son programme et ses répertoires, que la
-  ligne nomme s'ils diffèrent. Pour le faire suivre : retirer son entrée `morpheus` (`copilot mcp remove morpheus`, `claude
-  mcp remove morpheus` ou `codex mcp remove morpheus`), puis relancer le setup et cocher le client ;
-- **conflit** (une entrée `morpheus` existe et n'appartient pas à MORPHEUS, ou le fichier JSON est invalide)
-  → case décochée et désactivée, jamais écrasée automatiquement.
+- **entrée périmée que l'installeur ne sait pas mettre à jour** (OpenAI Codex, quand le programme ou les répertoires ont
+  changé) → case décochée et désactivée. Le client garde son programme et ses répertoires, que la ligne nomme s'ils
+  diffèrent. Pour le faire suivre : retirer son entrée (`codex mcp remove morpheus`), puis relancer le setup et cocher le
+  client ;
+- **entrée non relisible** (OpenAI Codex) → case décochée et désactivée, entrée laissée en place. Codex n'affiche pas la valeur des
+  variables d'une entrée : MORPHEUS ne peut pas vérifier la sienne, et ne la dit ni configurée ni modifiée ;
+- **conflit** (une entrée `morpheus` n'appartient pas à MORPHEUS, a été modifiée à la main ou ne peut pas être lue, ou le
+  fichier JSON est invalide) → case décochée et désactivée, jamais écrasée automatiquement. Pour Copilot CLI et
+  Claude Code, la commande qui remplace une entrée modifiée est dans `%LOCALAPPDATA%\MORPHEUS\mcp-clients.log` ; elle ne reprend pas
+  ce que vous aviez ajouté. Pour Codex, retirer l'entrée, puis relancer le setup et cocher le client.
+
+Copilot CLI et Claude Code sont mis à jour par leurs propres commandes : l'entrée est retirée, ajoutée, puis relue. Si
+l'ajout échoue, l'entrée précédente est rétablie. À la fin de l'installation, la page nomme les clients configurés et ceux qui ne
+portent pas les valeurs demandées ; `mcp-clients.log` donne la raison et la marche à suivre. Si l'entrée manque, relancer le setup et
+cocher le client : une entrée ajoutée à la main n'est ensuite ni mise à jour ni retirée par MORPHEUS.
+
+Codex accepte l'entrée sans montrer les valeurs de ses variables. La page de fin et `install.log` le disent à part. Pour vérifier :
+relancer Codex et contrôler qu'il propose le serveur `morpheus`. **La désinstallation de MORPHEUS ne retire pas cette entrée**, faute de
+pouvoir la lire ; la retirer avec `codex mcp remove morpheus`. Ce comportement est tiré du code public de Codex, pas d'un essai.
+
+Pour connaître l'état d'un client, le setup lance ses commandes (`copilot mcp get`, `claude mcp get`, `codex mcp get`). Le client peut
+alors démarrer le serveur déclaré, MORPHEUS ou un autre, le temps de répondre.
 
 Une page **Standard / Avancé** précède le choix des répertoires (Avancé permet de personnaliser les
 répertoires de données et de configuration) et une page **Résumé** en lecture seule précède l'installation
@@ -98,9 +114,8 @@ projet. Votre client peut demander votre accord, car l'outil s'annonce comme une
 Si le projet n'apparaît pas dans `list_projects`, il n'est pas enregistré, ou le client utilise un autre répertoire de
 données que le terminal. Sous Windows, cela arrive quand `MORPHEUS_DATA_DIR` a été posée à la main, ou quand la case d'un
 client dont les répertoires changent est restée décochée. `morpheus paths` affiche la base du terminal ; l'entrée du client
-porte la sienne dans `MORPHEUS_DATA_DIR`. Relancer le setup et cocher le client les réunit (pour Copilot CLI,
-Claude Code et Codex, retirer d'abord l'entrée : section 1), sauf si la variable posée à la
-main nomme un autre répertoire : la corriger ou la retirer.
+porte la sienne dans `MORPHEUS_DATA_DIR`. Relancer le setup et cocher le client les réunit (pour Codex, retirer d'abord
+l'entrée : section 1), sauf si la variable posée à la main nomme un autre répertoire : la corriger ou la retirer.
 
 ## 3. Configuration commune Windows
 
@@ -152,8 +167,9 @@ Pour un client configuré en ligne de commande, l'option se place à la fin : `�
   comme celui d'un outil inconnu, et la session continue.
 - Ce choix réduit ce qui est proposé à l'assistant ; **ce n'est pas un contrôle d'accès**. Le droit d'écrire reste contrôlé
   par MORPHEUS (section 12).
-- L'installation n'ajoute jamais l'option d'elle-même, et une mise à jour au même emplacement garde celle que vous avez
-  ajoutée. À la désinstallation, l'entrée ainsi modifiée d'un fichier JSON est conservée : retirez-la vous-même.
+- L'installation n'ajoute jamais l'option d'elle-même, et une mise à jour garde celle que vous avez ajoutée, dans un fichier
+  JSON comme en ligne de commande. L'entrée ainsi modifiée n'est plus mise à jour quand le programme ou les répertoires
+  changent, et la désinstallation la conserve : corrigez-la ou retirez-la vous-même.
 - Relancez le client après la modification.
 
 ## 4. GitHub Copilot dans IntelliJ / JetBrains
@@ -185,7 +201,8 @@ Dans Copilot Chat, utiliser le mode **Agent**, ouvrir les outils MCP et vérifie
 
 ## 5. GitHub Copilot CLI
 
-Enregistrement manuel équivalent :
+Enregistrement manuel équivalent. Garder les apostrophes autour de `'--'` : npm installe Copilot CLI comme un script, et
+PowerShell retire un `--` sans apostrophes avant de le lancer. L'entrée serait alors écrite sans `--stdio`.
 
 ```powershell
 $MorpheusExe = "$env:LOCALAPPDATA\Programs\MORPHEUS\morpheus.exe"
@@ -195,7 +212,7 @@ $ConfigRoot = "$env:LOCALAPPDATA\MORPHEUS\config"
 copilot mcp add morpheus `
   --env "MORPHEUS_DATA_DIR=$DataRoot" `
   --env "MORPHEUS_CONFIG_DIR=$ConfigRoot" `
-  -- "$MorpheusExe" mcp --stdio
+  '--' "$MorpheusExe" mcp --stdio
 ```
 
 Contrôle :
@@ -226,7 +243,7 @@ claude mcp add morpheus `
   --scope user `
   --env "MORPHEUS_DATA_DIR=$DataRoot" `
   --env "MORPHEUS_CONFIG_DIR=$ConfigRoot" `
-  -- "$MorpheusExe" mcp --stdio
+  '--' "$MorpheusExe" mcp --stdio
 ```
 
 Contrôle :
@@ -290,7 +307,7 @@ $ConfigRoot = "$env:LOCALAPPDATA\MORPHEUS\config"
 codex mcp add morpheus `
   --env "MORPHEUS_DATA_DIR=$DataRoot" `
   --env "MORPHEUS_CONFIG_DIR=$ConfigRoot" `
-  -- "$MorpheusExe" mcp --stdio
+  '--' "$MorpheusExe" mcp --stdio
 ```
 
 Contrôle :

@@ -83,10 +83,10 @@ l'emplacement du programme reste cochée. Il NE DOIT PAS proposer de réparer un
 - **THEN** la case est cochée et le texte dit que l'emplacement du programme a changé
 
 #### Scenario: Entrée que le gestionnaire ne sait pas mettre à jour
-- **GIVEN** Claude Code géré sur `D:\donnees`, dont le gestionnaire ne sait pas mettre l'entrée à jour
+- **GIVEN** Codex géré sur `D:\donnees`, dont le gestionnaire ne sait pas mettre l'entrée à jour
 - **WHEN** l'utilisateur choisit `E:\donnees`, passe la page des clients et installe
 - **THEN** la case est inactive et décochée, et la page comme le résumé disent que le client garde son entrée sur `D:\donnees`
-- **AND** l'entrée est inchangée, et `install.log` nomme `claude-code`
+- **AND** l'entrée est inchangée, et `install.log` nomme `codex`
 
 ### Requirement: Les racines personnalisées valent aussi pour le terminal
 

@@ -348,8 +348,8 @@ class McpClientIntegrationArchitectureTest {
     }
 
     /**
-     * An outdated entry of a command line client is not updated by the manager. The wizard reads that in the report and offers
-     * nothing; a list of client ids in the installer would lie as soon as the manager learns to repair one.
+     * The manager does not update an outdated entry of a client whose behaviour was not observed. The wizard reads that in the
+     * report and offers nothing; a list of client ids in the installer would lie as soon as the manager learns to repair one.
      */
     @Test
     void theInstallerPromisesOnlyTheRepairsTheManagerMakes() throws IOException {
@@ -366,6 +366,71 @@ class McpClientIntegrationArchitectureTest {
         assertTrue(installer.contains("this version cannot update the entry of this client, even named"), "install.log says so");
         assertTrue(between(manager, "function Install-CliClient(", "function Uninstall-CliClient(")
                         .contains("reason=outdated-entry-not-updated"), "the manager never leaves an outdated entry without a word");
+    }
+
+    /**
+     * An outdated entry is replaced only for a client whose behaviour was observed, only when the client holds exactly what the
+     * registry says, and the entry read afterwards decides. The scenarios of verify-m28-mcp-client-integration.ps1 run it;
+     * they need Windows, this contract does not.
+     */
+    @Test
+    void theManagerRepairsOnlyAnEntryItReadsWholeAndReadsItAgain() throws IOException {
+        String manager = Files.readString(RepositoryRoot.locate().resolve("integration/configure-mcp-clients.ps1"))
+                .replace("\r\n", "\n");
+        String where = "configure-mcp-clients.ps1";
+        String install = between(manager, "function Install-CliClient(", "\n}\n");
+        String repair = between(manager, "function Repair-CliClient(", "\n}\n");
+
+        assertTrue(manager.contains("function Test-ObservedClient([string] $Id) { return $Id -in @('copilot-cli', 'claude-code') }"),
+                "Codex was not observed: its entry is kept");
+        assertTrue(install.replaceAll("\\s+", " ").contains("if (Test-ObservedClient $Id) { Repair-CliClient "),
+                "an outdated entry of an observed client is repaired");
+        TextOrder.assertBefore(where, install, "if (-not (Test-CliEntryCarries $Read (Get-RecordedValues $Managed))) {",
+                "Repair-CliClient ", "an entry its user completed is kept before any repair");
+        for (String judge : List.of("function Get-CliClientState(", "function Install-CliClient(", "function Uninstall-CliClient(")) {
+            assertTrue(between(manager, judge, "\n}\n").contains("Test-CliEntryCarries $Read (Get-RecordedValues "),
+                    "one comparison serves the detection, the installation and the uninstallation: " + judge);
+        }
+        assertFalse(manager.contains(".IndexOf([string]$Entry.command"), "a search for a part of the text takes a completed entry for an intact one");
+
+        TextOrder.assertBefore(where, repair, "$Remove = Invoke-NativeCapture", "$Add = Invoke-NativeCapture",
+                "a client refuses a second entry of the same name");
+        TextOrder.assertBefore(where, repair, "$Add = Invoke-NativeCapture", "if (Test-CliEntryCarries $Read $Requested) {",
+                "the entry is read again after the addition");
+        TextOrder.assertBefore(where, repair, "if (Test-CliEntryCarries $Read $Requested) {", "Upsert-ManagedEntry ",
+                "the registry changes only once the requested entry was read");
+        assertTrue(repair.contains("-Arguments $AddPrevious"), "a failed repair writes the previous entry again");
+        assertTrue(between(repair, "elseif ($Read.State -eq 'absent') {", "}").contains("Remove-ManagedEntry -Id $Id"),
+                "the registry forgets an entry that is no longer there");
+    }
+
+    /** Being in the registry is not being current: the setup compares the values, and the finish page repeats its answer. */
+    @Test
+    void theInstallerNamesTheClientsThatDoNotCarryTheRequestedValues() throws IOException {
+        String installer = installerOnOneLine();
+        String setup = Files.readString(RepositoryRoot.locate().resolve("integration/configure-mcp-clients-setup.ps1"))
+                .replace("\r\n", "\n");
+        String gap = between(setup, "function Get-ClientGap(", "\n}\n");
+
+        for (String value : List.of("$RequestedCommand", "$RequestedData", "$RequestedConfig")) {
+            assertTrue(gap.contains(".Equals(" + value + ", "), "the setup compares " + value);
+        }
+        assertTrue(installer.contains("' -ResultPath \"' + ReportPath + '\"'") && setup.contains("$ResultPath, $Report.ToString(), [System.Text.Encoding]::Unicode"),
+                "the setup writes and the installer reads one report");
+        assertTrue(setup.contains("& $Manager @Parameters -PassThru") && gap.contains("if ($Outcome -notin @('current', 'kept')) { return $Outcome }"),
+                "the registry outlives a run: the setup asks what this run found in each client");
+        String configuration = between(installer, "procedure ConfigureNativeMcpClients;", "procedure ApplyVariable(");
+        assertTrue(configuration.contains("if GetIniString(ClientRows[I].Id, 'Configured', '0', ReportPath) <> '1' then"),
+                "a client the report does not name is not configured");
+        assertTrue(configuration.contains("WriteInstallLog('client without the requested values: '"), "install.log names it");
+        TextOrder.assertBefore("MORPHEUS.iss", configuration, "if Reason = 'hidden' then", "OutdatedClients := ",
+                "a client that hides the values of its entry is not said to be outdated");
+        assertTrue(configuration.contains("WriteInstallLog('client entry accepted, its values cannot be read back: '"), "install.log says it");
+        assertFalse(configuration.contains("MsgBox("), "a silent installation would wait for an answer nobody gives");
+        String notice = between(installer, "procedure ShowFinishedNotice;", "procedure CurPageChanged(");
+        assertTrue(notice.contains("ces clients IA ne portent pas les valeurs demandées :' + OutdatedClients"), "the finish page names the others");
+        assertTrue(notice.contains("'Clients IA configurés : ' + ConfiguredClients"), "the finish page names the configured ones");
+        assertTrue(notice.contains("MORPHEUS n''a pas pu les relire.' + HiddenClients"), "the finish page names those it could not read back");
     }
 
     /** The user environment belongs to the user: a value goes, or changes, only when it is the one the installer wrote. */
@@ -522,6 +587,8 @@ class McpClientIntegrationArchitectureTest {
         assertTrue(smokeTest.contains("foreign"));
         assertTrue(smokeTest.contains("Idempotent"));
         assertTrue(smokeTest.contains("manually modified") || smokeTest.contains("modified managed entry"));
+        assertTrue(smokeTest.contains("client without the requested values: "),
+                "the smoke test must see a client left outdated named by the installer");
         assertTrue(smokeTest.contains("RealClaudeDesktopConfig"),
                 "the smoke test must assert the real machine's Claude Desktop configuration was never touched");
         assertTrue(smokeTest.contains("$env:Path = \"$env:SystemRoot\\System32;$env:SystemRoot\""),

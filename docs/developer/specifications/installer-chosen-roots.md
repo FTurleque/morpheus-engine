@@ -47,8 +47,8 @@ client IA que si son utilisateur le demande.
   `command` est cochée ; celle qui change une racine est décochée, et la page comme le résumé nomment l'ancien et le nouveau
   répertoire. Les rapports sont en UTF-16 : en UTF-8, les fonctions INI de Windows ne lisent ni la première section ni un
   accent.
-- **Client que le gestionnaire ne sait pas réparer** (`RepairSupported=0` : Copilot CLI, Claude Code, Codex) : il garde son
-  entrée. La page rend sa case inactive et décochée ; elle, le résumé et `install.log` disent qu'il garde son entrée et sur
+- **Client que le gestionnaire ne sait pas réparer** (`RepairSupported=0` : Codex ;
+  [réparation des clients en ligne de commande](installer-mcp-client-repair.md)) : il garde son entrée. La page rend sa case inactive et décochée ; elle, le résumé et `install.log` disent qu'il garde son entrée et sur
   quelles racines. Appelé directement, le gestionnaire l'écrit dans son journal (`outdated-entry-not-updated`) et avertit ;
   `-Strict` en fait un échec.
 - **Silencieux** (`ApplyCommandLineClientSelection`) : toutes les cases sont décochées, puis celles que nomme
@@ -217,11 +217,12 @@ Deux chemins mènent à la même base. Un client laissé décoché ou une variab
 - `[EXISTANT VÉRIFIÉ]` Les variables de la machine ne sont pas lues. Une valeur de l'utilisateur passe avant elles ; sans
   valeur de l'utilisateur, le terminal suit celle de la machine, que le résumé ne nomme pas.
 - `[EXISTANT VÉRIFIÉ]` Une variable de l'utilisateur vaut pour tout MORPHEUS qu'il lance, archive portable comprise.
-- `[EXISTANT VÉRIFIÉ]` Copilot CLI, Claude Code et Codex gardent une entrée périmée. La retirer par la commande du client, puis
-  relancer l'installeur et cocher le client, la recrée.
+- `[EXISTANT VÉRIFIÉ]` Codex garde une entrée périmée. La retirer par la commande du client, puis relancer l'installeur et
+  cocher le client, la recrée.
 - `[EXISTANT VÉRIFIÉ]` Un client en ligne de commande qui met plus de 5 s à répondre est classé disponible à la détection, même si
-  son entrée est périmée. Choisi ou nommé, il a 20 s pour répondre à l'installation : le gestionnaire laisse alors l'entrée et
-  l'écrit dans `mcp-clients.log` ; `install.log` ne le nomme pas.
+  son entrée est périmée. Choisi ou nommé, il a 20 s pour répondre à l'installation, qui répare alors son entrée. S'il ne répond
+  toujours pas, le gestionnaire la laisse et l'écrit dans `mcp-clients.log` ; `install.log` le nomme parmi les clients qui ne portent
+  pas les valeurs demandées.
 - `[EXISTANT VÉRIFIÉ]` Variables orphelines : une coupure entre l'écriture des variables et celle de la mémoire, ou un retour
   à 1.2.5, dont l'installeur efface la mémoire, laisse des variables que l'installeur ne reconnaît plus. Il les garde comme
   des valeurs de l'utilisateur ; les retirer à la main dans les variables d'environnement de Windows.
