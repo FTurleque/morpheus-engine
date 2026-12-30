@@ -44,10 +44,11 @@ class PersistentIdentityOpenSpecIntegrationTest {
             Path database,
             ProjectSpecificationId projectId) {
         try (var store = new SqliteEntityIdentityStore(database)) {
-            return reader.read(
-                    RepositoryRoot.fixture("openspec-basic"),
-                    projectId,
-                    new PersistentEntityIdentityResolver(store));
+            return PersistentEntityIdentityResolver.readAndRecord(
+                store, resolver -> reader.read(
+                        RepositoryRoot.fixture("openspec-basic"),
+                        projectId,
+                        resolver));
         }
     }
 }

@@ -508,9 +508,10 @@ class PublicPayloadConvergenceTest {
              var content = new SqliteSnapshotBusinessContentStore(database);
              var traceability = new SqliteTraceabilityStore(database);
              var identities = new SqliteEntityIdentityStore(database)) {
-            NormalizedProjectContent normalized = new ProjectContentIngestion(new SyntheticSpecificationContentReader())
-                    .read(RepositoryRoot.fixture("synthetic-basic"),
-                            projectId, new PersistentEntityIdentityResolver(identities));
+            NormalizedProjectContent normalized = PersistentEntityIdentityResolver.readAndRecord(
+                identities, resolver -> new ProjectContentIngestion(new SyntheticSpecificationContentReader())
+                        .read(RepositoryRoot.fixture("synthetic-basic"),
+                                projectId, resolver));
             new ProjectSnapshotImportService(snapshots, requirements, content, traceability)
                     .publishFull(normalized, Optional.of("payload-convergence"), Instant.parse("2026-10-27T00:00:00Z"),
                             SnapshotPublicationSteps.none());

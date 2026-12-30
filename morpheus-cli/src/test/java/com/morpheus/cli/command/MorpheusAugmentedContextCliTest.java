@@ -261,12 +261,13 @@ class MorpheusAugmentedContextCliTest {
     private Seed seed(Path data) {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         try (CliRuntime runtime = CliRuntime.recovering(databasePath(data), OperationalRecorder.noop())) {
-            var normalized = new SyntheticSpecificationContentReader()
-                    .read(
-                            ProviderReadRequest.all(RepositoryRoot.fixture("synthetic-basic"), projectId),
-                            new PersistentEntityIdentityResolver(runtime.identities()))
-                    .content()
-                    .orElseThrow();
+            var normalized = PersistentEntityIdentityResolver.readAndRecord(
+                runtime.identities(), resolver -> new SyntheticSpecificationContentReader()
+                        .read(
+                                ProviderReadRequest.all(RepositoryRoot.fixture("synthetic-basic"), projectId),
+                                resolver)
+                        .content()
+                        .orElseThrow());
             new ProjectSnapshotImportService(
                     runtime.snapshots(),
                     runtime.requirements(),

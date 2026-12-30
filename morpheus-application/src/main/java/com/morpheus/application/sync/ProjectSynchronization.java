@@ -177,8 +177,9 @@ public final class ProjectSynchronization {
             Optional<String> sourceRevision,
             SnapshotPublicationSteps steps) {
         SourceInventory inventory = scan.inventory().orElseThrow(() -> new IncompleteSourceScanException(scan));
-        var read = new ProjectContentIngestion(provider.reader())
-                .read(workspace, plan.projectId(), new PersistentEntityIdentityResolver(identities));
+        ProjectContentIngestion ingestion = new ProjectContentIngestion(provider.reader());
+        var read = PersistentEntityIdentityResolver.readAndRecord(
+                identities, resolver -> ingestion.read(workspace, plan.projectId(), resolver));
         ProjectSnapshotImportResult imported = new ObservedProjectSnapshotPublisher(
                 new ProjectSnapshotImportService(snapshots, requirements, content, traceability), recorder)
                 .publishFull(read, sourceRevision, clock.instant(), steps);

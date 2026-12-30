@@ -142,12 +142,13 @@ class MorpheusControlledLifecycleApiContractTest {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         Path fixture = RepositoryRoot.fixture("synthetic-basic");
         try (ApiRuntime runtime = new ApiRuntime(database, OperationalRecorder.noop())) {
-            var normalized = new SyntheticSpecificationContentReader()
-                    .read(
-                            ProviderReadRequest.all(fixture, projectId),
-                            new PersistentEntityIdentityResolver(runtime.identities()))
-                    .content()
-                    .orElseThrow();
+            var normalized = PersistentEntityIdentityResolver.readAndRecord(
+                runtime.identities(), resolver -> new SyntheticSpecificationContentReader()
+                        .read(
+                                ProviderReadRequest.all(fixture, projectId),
+                                resolver)
+                        .content()
+                        .orElseThrow());
             new ProjectSnapshotImportService(
                     runtime.snapshots(),
                     runtime.requirements(),

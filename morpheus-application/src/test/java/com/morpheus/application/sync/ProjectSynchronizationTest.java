@@ -1,5 +1,7 @@
 package com.morpheus.application.sync;
 
+import com.morpheus.application.identity.EntityIdentityKey;
+import com.morpheus.application.identity.IdentityCollisionException;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
 import com.morpheus.application.operability.OperationalEventSink;
 import com.morpheus.application.operability.OperationalMetrics;
@@ -15,6 +17,7 @@ import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.diagnostic.Diagnostic;
 import com.morpheus.domain.diagnostic.DiagnosticCode;
+import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -723,5 +726,103 @@ class ProjectSynchronizationTest {
 
     private long counter(String name) {
         return metrics.snapshot().counters().getOrDefault(name, 0L);
+    }
+
+    // The identities of the read ---------------------------------------------------------------------------------
+
+    @Test
+    void theIdentitiesOfAReadAreRecordedInOneBatchBeforeThePublication() {
+        RecordedIdentities identities = new RecordedIdentities();
+        reader.asks = List.of("first", "second", "first");
+        List<Integer> batchesBeforeThePublication = new ArrayList<>();
+        ProjectSynchronization recording = recording(identities, observed(VersionedRequirementStore.class, call -> {
+            if (call.equals("putRequirementVersions")) {
+                batchesBeforeThePublication.add(identities.batches.size());
+            }
+        }));
+
+        recording.synchronize(projectId, provider(), workspace, NO_REVISION, FORCED);
+
+        assertEquals(List.of(List.of("first", "second")), identities.batches);
+        assertEquals(List.of(1), batchesBeforeThePublication);
+    }
+
+    @Test
+    void aRefusedReadRecordsNoIdentity() {
+        RecordedIdentities identities = new RecordedIdentities();
+        reader.asks = List.of("first");
+        reader.status = ReadCategoryStatus.FAILED;
+        ProjectSynchronization recording = recording(identities, stores);
+
+        assertThrows(IncompleteProjectReadException.class,
+                () -> recording.synchronize(projectId, provider(), workspace, NO_REVISION, FORCED));
+
+        assertEquals(List.of(), identities.batches);
+    }
+
+    @Test
+    void aBatchThatCannotBeRecordedPublishesNothingAndClosesThePlanInFailure() {
+        KnowledgeSnapshotId active = synchronize(FORCED).snapshotId();
+        RecordedIdentities identities = new RecordedIdentities();
+        KnowledgeStoreException unwritable = new KnowledgeStoreException("the identities cannot be written");
+        identities.beforeBatch = () -> {
+            throw unwritable;
+        };
+        reader.asks = List.of("first");
+        List<String> writes = new ArrayList<>();
+        ProjectSynchronization recording = recording(
+                identities, recorded(SpecificationKnowledgeStore.class, writes), stores);
+
+        assertSame(unwritable, assertThrows(KnowledgeStoreException.class,
+                () -> recording.synchronize(projectId, provider(), workspace, NO_REVISION, FORCED)));
+
+        assertFalse(writes.contains("putSnapshot"), writes.toString());
+        assertEquals(active, activeSnapshot());
+        assertTrue(state.current.pendingFullRebuildReason().isPresent());
+    }
+
+    @Test
+    void aRaceLostOncePublishesTheIdentityOfTheFirstWriter() {
+        RecordedIdentities identities = new RecordedIdentities();
+        EntityIdentityKey key = new EntityIdentityKey(new ProviderId("scripted"), "requirement", "R-1");
+        DomainIdentity winner = DomainIdentity.generate();
+        identities.beforeBatch = () -> identities.bindings.putIfAbsent(key, winner);
+        reader.requirementKey = Optional.of("R-1");
+
+        recording(identities, stores).synchronize(projectId, provider(), workspace, NO_REVISION, FORCED);
+
+        assertEquals(2, reader.reads);
+        assertEquals(1, stores.listCurrentRequirementVersions(activeSnapshot()).size());
+        assertTrue(stores.currentRequirement(activeSnapshot(), winner).isPresent());
+    }
+
+    @Test
+    void aRaceLostTwicePublishesNothing() {
+        RecordedIdentities identities = new RecordedIdentities();
+        identities.beforeBatch = () -> identities.bindings.put(
+                new EntityIdentityKey(new ProviderId("scripted"), "requirement", "first"), DomainIdentity.generate());
+        reader.asks = List.of("first");
+        reader.duringRead = identities.bindings::clear;
+        List<String> writes = new ArrayList<>();
+        ProjectSynchronization recording = recording(
+                identities, recorded(SpecificationKnowledgeStore.class, writes), stores);
+
+        assertThrows(IdentityCollisionException.class,
+                () -> recording.synchronize(projectId, provider(), workspace, NO_REVISION, FORCED));
+
+        assertEquals(2, reader.reads);
+        assertFalse(writes.contains("putSnapshot"), writes.toString());
+        assertEquals(Optional.empty(), stores.activeSnapshot(projectId));
+        assertTrue(state.current.pendingFullRebuildReason().isPresent());
+    }
+
+    private ProjectSynchronization recording(RecordedIdentities identities, VersionedRequirementStore requirements) {
+        return recording(identities, stores, requirements);
+    }
+
+    private ProjectSynchronization recording(RecordedIdentities identities, SpecificationKnowledgeStore snapshots,
+            VersionedRequirementStore requirements) {
+        return new ProjectSynchronization(snapshots, requirements, stores, stores, identities, compositions, state,
+                OperationalRecorder.noop(), Clock.fixed(AT, ZoneOffset.UTC));
     }
 }

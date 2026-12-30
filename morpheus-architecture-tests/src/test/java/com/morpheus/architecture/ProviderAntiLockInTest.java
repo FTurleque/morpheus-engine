@@ -76,8 +76,9 @@ class ProviderAntiLockInTest {
                         "openspec-basic"))) {
             var snapshots = new MemorySpecificationKnowledgeStore();
             ProjectSpecificationId projectId = ProjectSpecificationId.generate();
-            var content = new ProjectContentIngestion(provider.getKey()).read(
-                    RepositoryRoot.fixture(provider.getValue()), projectId, new PersistentEntityIdentityResolver(snapshots));
+            var content = PersistentEntityIdentityResolver.readAndRecord(
+                snapshots, resolver -> new ProjectContentIngestion(provider.getKey()).read(
+                        RepositoryRoot.fixture(provider.getValue()), projectId, resolver));
 
             ProjectSnapshotImportResult published = new ProjectSnapshotImportService(
                     snapshots,

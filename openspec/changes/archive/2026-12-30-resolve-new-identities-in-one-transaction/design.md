@@ -4,6 +4,8 @@
 
 ## Contexte
 
+État du code avant ce changement.
+
 - [EXISTANT VÉRIFIÉ] `PersistentEntityIdentityResolver#resolve` cherche la clé, génère une identité, l'écrit aussitôt ; sur
   collision, il relit et rend la liaison gagnante.
 - [EXISTANT VÉRIFIÉ] `SqliteEntityIdentityStore#put` cherche une seconde fois puis insère, en validation automatique.
@@ -23,15 +25,15 @@
 
 ## Composants et frontières
 
-- `PersistentEntityIdentityResolver` gagne une entrée qui exécute une lecture : elle remet au lecteur un résolveur qui retient les
-  identités neuves, enregistre le lot quand la lecture aboutit et refait la lecture une fois sur collision.
-- Le port `EntityIdentityStore` gagne `putAll`, tout ou rien, sans implémentation par défaut : une boucle de `put` mentirait sur
-  l'atomicité.
+- `PersistentEntityIdentityResolver` exécute une lecture (`readAndRecord`) : il remet au lecteur un résolveur qui retient les
+  identités neuves, enregistre le lot quand la lecture aboutit et refait la lecture une fois sur collision. C'est sa seule
+  entrée.
+- Le port `EntityIdentityStore` porte `find` et `putAll`, tout ou rien ; `put` disparaît avec l'écriture immédiate.
 - `morpheus-store-sqlite` l'écrit par `SqliteTransactionRunner` et un lot JDBC ; `morpheus-store-memory` contrôle tout le lot sous
   son moniteur avant d'écrire.
 - Modèle existant suivi : l'écriture par lot de `TraceabilityStore`, tout ou rien et sans implémentation par défaut, que
   `SqliteTraceabilityStore` exécute par le même `SqliteTransactionRunner`.
-- Consommateurs cherchés : `ProjectSynchronization` et `MorpheusCompositionCli` seuls en production ; les autres appels sont des
+- Consommateurs cherchés : `ProjectSynchronization` et `ProjectCompositionSynchronization` seuls en production ; les autres appels sont des
   tests. Aucune frontière ne bouge.
 
 ## Modèle de domaine et invariants
@@ -78,8 +80,8 @@ identifiants externes viennent d'une source non fiable et restent des paramètre
 
 ## Gestion des erreurs et reprise
 
-Le conflit d'identité est un refus nommé de l'application. Son code HTTP relève de `classify-named-synchronization-refusals-once` :
-la CLI et MCP le traduisent déjà, HTTP rend aujourd'hui 500.
+Le conflit d'identité est un refus nommé de l'application. Les trois surfaces le traduisent en refus d'état, HTTP en
+`409 STATE_CONFLICT` (changement archivé `2026-12-30-classify-named-synchronization-refusals-once`).
 
 ## Observabilité
 
@@ -107,7 +109,7 @@ recommence sans liaison, là où elle en gardait une partie : seul du travail es
 | Composants | flowchart (composants) | Qui retient et qui écrit les identités ? | Ingestion et publication, Providers et plugins, Persistance | `entity-identity-persistence` › Les identités neuves d'une lecture sont enregistrées en une transaction | page durable `entity-identity-persistence` |
 | Séquence nominale et refus | sequenceDiagram (UML) | Que se passe-t-il de la lecture à l'enregistrement, et sur une course perdue ? | cas d'usage, résolveur, provider, store | `entity-identity-persistence` › La liaison enregistrée la première fait autorité | page durable `entity-identity-persistence` |
 | Activité ou décision | flowchart (activité) | Non applicable : les branches sont celles de la séquence | | | |
-| Domaine et ports | classDiagram (UML) | Quelle opération le port gagne-t-il ? | Ingestion et publication, Persistance | `entity-identity-persistence` › Une lecture refusée n'enregistre aucune identité | page durable `entity-identity-persistence` |
+| Domaine et ports | classDiagram (UML) | Quelle opération le port porte-t-il ? | Ingestion et publication, Persistance | `entity-identity-persistence` › Une lecture refusée n'enregistre aucune identité | page durable `entity-identity-persistence` |
 | États | stateDiagram-v2 (UML) | Non applicable : une liaison n'a pas de cycle de vie | | | |
 | Persistance | erDiagram (entité-relation) | Non applicable : aucun schéma ne change | | | |
 | Paquets et modules | flowchart (paquets) | Non applicable : aucune dépendance n'est ajoutée | | | |
@@ -121,10 +123,11 @@ Type : flowchart (composants, adaptation UML) · Portée : existant et cible · 
 
 ```mermaid
 flowchart LR
-    uc["ProjectSynchronization et composition"] --> resolver["PersistentEntityIdentityResolver"]
-    resolver -->|"résolveur de la lecture"| provider["SpecificationContentReader du provider"]
-    resolver -->|"find, par clé"| port{{"port EntityIdentityStore"}}
-    resolver -.->|"putAll, une fois"| port
+    uc["ProjectSynchronization et ProjectCompositionSynchronization"] --> resolver["PersistentEntityIdentityResolver"]
+    resolver -->|"remet au provider"| reading["résolveur d'une lecture"]
+    provider["SpecificationContentReader du provider"] -->|"resolve, continueIdentity"| reading
+    reading -->|"find, par clé"| port{{"port EntityIdentityStore"}}
+    reading -.->|"putAll, une fois"| port
     port --> sqlite["SqliteEntityIdentityStore"]
     port --> memory["store mémoire"]
     sqlite -.-> runner["SqliteTransactionRunner"]
@@ -143,24 +146,26 @@ sequenceDiagram
     participant I as EntityIdentityStore
     S->>R: exécuter la lecture
     loop une lecture, puis une relecture au plus
-        R->>P: lecture avec un résolveur neuf
+        R->>P: lecture, avec le résolveur d'une lecture
         P->>R: résolution de chaque clé
         R->>I: find, puis identité retenue si absente
-        alt lecture refusée
-            P-->>S: refus nommé, rien d'enregistré
-        else lecture complète
-            R->>I: putAll du lot
-            alt lot accepté
-                R-->>S: contenu, puis publication
-            else clé déjà prise
-                I-->>R: IdentityCollisionException, lot annulé
-            end
+        break lecture refusée
+            P-->>R: refus nommé, rien d'enregistré
+            R-->>S: le même refus
         end
+        P-->>R: contenu lu
+        R->>I: putAll du lot
+        break lot accepté
+            R-->>S: contenu, puis publication
+        end
+        I-->>R: IdentityCollisionException, lot annulé
     end
-    R-->>S: seconde collision, conflit d'identité, rien publié
+    opt les deux lots refusés
+        R-->>S: conflit d'identité, rien publié
+    end
 ```
 
-### Quelle opération le port gagne-t-il ?
+### Quelle opération le port porte-t-il ?
 
 Type : classDiagram (UML) · Portée : existant et cible · Exigences : `entity-identity-persistence` › Une lecture refusée n'enregistre aucune identité
 
@@ -173,15 +178,15 @@ classDiagram
     class EntityIdentityStore {
         <<interface>>
         +find(EntityIdentityKey) Optional
-        +put(EntityIdentityBinding)
         +putAll(Collection)
     }
-    PersistentEntityIdentityResolver ..|> EntityIdentityResolver
-    PersistentEntityIdentityResolver --> EntityIdentityStore
+    PendingIdentities ..|> EntityIdentityResolver
+    PersistentEntityIdentityResolver ..> PendingIdentities
+    PendingIdentities --> EntityIdentityStore
     SqliteEntityIdentityStore ..|> EntityIdentityStore
 ```
 
-`putAll` est la seule opération ajoutée.
+`putAll` remplace `put`.
 
 ## Décisions
 
@@ -206,13 +211,15 @@ classDiagram
 - **Compromis :** une lecture de plus dans un cas rare.
 - **ADR :** aucun.
 
-### D3 — Garder l'écriture immédiate pour la continuité explicite
+### D3 — Retirer l'écriture immédiate
 
-- **Nature :** [PROPOSITION].
-- **Exigences servies :** aucune directement ; borne le changement.
-- **Choix :** `continueIdentity` et le constructeur actuel de `PersistentEntityIdentityResolver` restent tels quels.
-- **Alternatives écartées :** les retirer ici (une vingtaine de tests construisent ce résolveur ; sujet distinct).
-- **Compromis :** deux modes dans une classe ; un test tient que la production n'emploie que le lot.
+- **Nature :** [PROPOSITION], demandée à la relecture.
+- **Exigences servies :** Les identités neuves d'une lecture sont enregistrées en une transaction.
+- **Choix :** le constructeur public de `PersistentEntityIdentityResolver`, ses `resolve` et `continueIdentity` d'instance et
+  `EntityIdentityStore#put` sont retirés. La continuité n'est écrite qu'une fois, dans le résolveur d'une lecture ; les tests
+  passent par `readAndRecord` et `putAll`.
+- **Alternatives écartées :** les garder pour les seuls tests (code mort en production, logique de continuité en double).
+- **Compromis :** les tests qui construisaient ce résolveur sont portés.
 - **ADR :** aucun.
 
 ## Écarts constatés

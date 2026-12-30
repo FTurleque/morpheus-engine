@@ -42,6 +42,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -162,8 +163,9 @@ class WorkspaceChangeAnalysisTest {
     /** Publishes the workspace with the one proposed requirement {@code R-1}; answers the identity of its change. */
     private ChangeId publish() {
         reader.proposed = List.of("R-1");
-        NormalizedProjectContent content = new ProjectContentIngestion(reader)
-                .read(WORKSPACE, projectId, new PersistentEntityIdentityResolver(identities));
+        NormalizedProjectContent content = PersistentEntityIdentityResolver.readAndRecord(
+                identities, resolver -> new ProjectContentIngestion(reader)
+                    .read(WORKSPACE, projectId, resolver));
         new ProjectSnapshotImportService(stores, stores, stores, stores)
                 .publishFull(content, Optional.empty(), Instant.parse("2026-12-26T08:00:00Z"),
                         SnapshotPublicationSteps.none());
@@ -266,8 +268,8 @@ class WorkspaceChangeAnalysisTest {
         }
 
         @Override
-        public void put(EntityIdentityBinding binding) {
-            bindings.put(binding.key(), binding.identity());
+        public void putAll(Collection<EntityIdentityBinding> batch) {
+            batch.forEach(binding -> bindings.put(binding.key(), binding.identity()));
         }
     }
 }

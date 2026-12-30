@@ -36,6 +36,10 @@ final class ScriptedReader implements SpecificationContentReader {
     Runnable duringRead = () -> { };
     int reads;
     int archivedChangesLeftOut;
+    /** The external identifiers whose identity this reader asks for, before it answers. */
+    List<String> asks = List.of();
+    /** The external identifier whose identity the requirement takes; none gives it an identity of its own. */
+    Optional<String> requirementKey = Optional.empty();
 
     ScriptedReader(String providerId, ProjectSpecificationId projectId) {
         this.providerId = new ProviderId(providerId);
@@ -51,20 +55,24 @@ final class ScriptedReader implements SpecificationContentReader {
     public ProviderReadResult read(ProviderReadRequest request, EntityIdentityResolver identityResolver) {
         reads++;
         duringRead.run();
+        asks.forEach(externalId -> identityResolver.resolve(providerId, "requirement", externalId));
         List<ReadCategoryReport> reports = ProjectContentIngestion.PUBLISHED_CATEGORIES.stream()
                 .map(category -> new ReadCategoryReport(category, status, 0, codes, Optional.empty()))
                 .toList();
-        return new ProviderReadResult(providerId(), Optional.of(content()), reports, List.of());
+        RequirementId requirementId = requirementKey
+                .map(key -> new RequirementId(identityResolver.resolve(providerId, "requirement", key)))
+                .orElseGet(RequirementId::generate);
+        return new ProviderReadResult(providerId(), Optional.of(content(requirementId)), reports, List.of());
     }
 
-    private NormalizedProjectContent content() {
+    private NormalizedProjectContent content(RequirementId requirementId) {
         Evidence evidence = new Evidence(
                 EvidenceId.generate(), SourceLocator.file("sources/auth.md"), Optional.empty(), Optional.of("sha256:a"));
         Provenance provenance = new Provenance(providerId(), Optional.of("1"),
                 SourceLocator.file("sources/auth.md"), Optional.of("auth"), Optional.empty(), evidence.id());
         Specification specification = new Specification(
                 SpecificationId.generate(), projectId, "auth", "Authentication", Optional.empty(), provenance);
-        Requirement requirement = new Requirement(RequirementId.generate(), specification.id(), Optional.of("R-1"),
+        Requirement requirement = new Requirement(requirementId, specification.id(), Optional.of("R-1"),
                 "Session expiry", "Sessions expire.", provenance);
         return new NormalizedProjectContent(
                 new ProjectSpecification(projectId, "synchronized", SourceLocator.file("workspace")),

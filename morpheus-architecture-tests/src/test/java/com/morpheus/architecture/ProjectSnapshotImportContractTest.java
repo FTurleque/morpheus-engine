@@ -54,8 +54,8 @@ class ProjectSnapshotImportContractTest {
         var contentStore = new MemorySnapshotBusinessContentStore(snapshots, snapshots);
         var traceability = new MemoryTraceabilityStore(snapshots);
         var reader = new ProjectContentIngestion(new OpenSpecSpecificationContentReader());
-        var identities = new PersistentEntityIdentityResolver(snapshots);
-        NormalizedProjectContent content = reader.read(RepositoryRoot.fixture("openspec-basic"), projectId, identities);
+        NormalizedProjectContent content = PersistentEntityIdentityResolver.readAndRecord(
+                snapshots, resolver -> reader.read(RepositoryRoot.fixture("openspec-basic"), projectId, resolver));
         var service = new ProjectSnapshotImportService(snapshots, snapshots, contentStore, traceability);
 
         ProjectSnapshotImportResult first = service.publishFull(content, Optional.of("rev-1"), T0,
@@ -65,7 +65,8 @@ class ProjectSnapshotImportContractTest {
         assertEquals(16, first.traceabilityLinkCount());
         assertEquals(first.snapshot().id(), snapshots.activeSnapshot(projectId).orElseThrow().id());
 
-        NormalizedProjectContent secondRead = reader.read(RepositoryRoot.fixture("openspec-basic"), projectId, identities);
+        NormalizedProjectContent secondRead = PersistentEntityIdentityResolver.readAndRecord(
+                snapshots, resolver -> reader.read(RepositoryRoot.fixture("openspec-basic"), projectId, resolver));
         ProjectSnapshotImportResult second = service.publishFull(secondRead, Optional.of("rev-2"), T0.plusSeconds(60),
                 SnapshotPublicationSteps.none());
         assertNotEquals(first.snapshot().id(), second.snapshot().id());
@@ -77,12 +78,13 @@ class ProjectSnapshotImportContractTest {
 
     @Test
     void aPublicationKeepsTheProviderAProjectWasRegisteredWithAndNamesTheOneOfAProjectItRegisters() {
-        var identities = new PersistentEntityIdentityResolver(new MemorySpecificationKnowledgeStore());
+        var identities = new MemorySpecificationKnowledgeStore();
         ProjectSpecificationId registeredId = ProjectSpecificationId.generate();
         var snapshots = new MemorySpecificationKnowledgeStore();
         Path workspace = RepositoryRoot.fixture("openspec-basic");
-        NormalizedProjectContent registeredContent = new ProjectContentIngestion(new OpenSpecSpecificationContentReader())
-                .read(workspace, registeredId, new PersistentEntityIdentityResolver(snapshots));
+        NormalizedProjectContent registeredContent = PersistentEntityIdentityResolver.readAndRecord(
+                snapshots, resolver -> new ProjectContentIngestion(new OpenSpecSpecificationContentReader())
+                    .read(workspace, registeredId, resolver));
         ProviderId registeredWith = new ProviderId("structured-markdown");
         snapshots.putProject(new ProjectStoreEntry(registeredId, SourceLocator.file(workspace.toString()), registeredWith));
         var service = new ProjectSnapshotImportService(
@@ -95,8 +97,9 @@ class ProjectSnapshotImportContractTest {
                 "a publication never rewrites the provider a project was registered with");
 
         ProjectSpecificationId directId = ProjectSpecificationId.generate();
-        NormalizedProjectContent directContent = new ProjectContentIngestion(new OpenSpecSpecificationContentReader())
-                .read(workspace, directId, identities);
+        NormalizedProjectContent directContent = PersistentEntityIdentityResolver.readAndRecord(
+                identities, resolver -> new ProjectContentIngestion(new OpenSpecSpecificationContentReader())
+                        .read(workspace, directId, resolver));
         var direct = new MemorySpecificationKnowledgeStore();
         new ProjectSnapshotImportService(direct, direct, new MemorySnapshotBusinessContentStore(direct, direct),
                 new MemoryTraceabilityStore(direct)).publishFull(directContent, Optional.of("rev-1"), T0,
@@ -110,8 +113,9 @@ class ProjectSnapshotImportContractTest {
     void aPublicationOfAnUnregisteredProjectWhoseContentNamesNoProviderIsRefused() {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         var snapshots = new MemorySpecificationKnowledgeStore();
-        NormalizedProjectContent valid = new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
-                RepositoryRoot.fixture("openspec-basic"), projectId, new PersistentEntityIdentityResolver(snapshots));
+        NormalizedProjectContent valid = PersistentEntityIdentityResolver.readAndRecord(
+                snapshots, resolver -> new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
+                    RepositoryRoot.fixture("openspec-basic"), projectId, resolver));
         NormalizedProjectContent withoutSpecifications = NormalizedProjectContent.withoutAcceptanceCriteria(
                 valid.project(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                 List.of(), List.of(), List.of());
@@ -133,9 +137,9 @@ class ProjectSnapshotImportContractTest {
         var snapshots = new MemorySpecificationKnowledgeStore();
         var contentStore = new MemorySnapshotBusinessContentStore(snapshots, snapshots);
         var traceability = new MemoryTraceabilityStore(snapshots);
-        var identities = new PersistentEntityIdentityResolver(snapshots);
-        NormalizedProjectContent valid = new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
-                RepositoryRoot.fixture("openspec-basic"), projectId, identities);
+        NormalizedProjectContent valid = PersistentEntityIdentityResolver.readAndRecord(
+                snapshots, resolver -> new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
+                        RepositoryRoot.fixture("openspec-basic"), projectId, resolver));
         var service = new ProjectSnapshotImportService(snapshots, snapshots, contentStore, traceability);
         ProjectSnapshotImportResult baseline = service.publishFull(valid, Optional.of("rev-1"), T0,
                 SnapshotPublicationSteps.none());
@@ -174,10 +178,11 @@ class ProjectSnapshotImportContractTest {
                 snapshots,
                 new MemorySnapshotBusinessContentStore(snapshots, snapshots),
                 new MemoryTraceabilityStore(snapshots));
-        NormalizedProjectContent content = new OpenSpecSpecificationContentReader()
-                .read(ProviderReadRequest.all(workspace, projectId), new PersistentEntityIdentityResolver(snapshots))
-                .content()
-                .orElseThrow();
+        NormalizedProjectContent content = PersistentEntityIdentityResolver.readAndRecord(
+                snapshots, resolver -> new OpenSpecSpecificationContentReader()
+                    .read(ProviderReadRequest.all(workspace, projectId), resolver)
+                    .content()
+                    .orElseThrow());
 
         KnowledgeStoreException failure = assertThrows(KnowledgeStoreException.class, () ->
                 service.publishFull(content, Optional.of("rev-broken"), T0, SnapshotPublicationSteps.none()));
@@ -197,8 +202,9 @@ class ProjectSnapshotImportContractTest {
                 snapshots,
                 new MemorySnapshotBusinessContentStore(snapshots, snapshots),
                 new MemoryTraceabilityStore(snapshots));
-        NormalizedProjectContent valid = new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
-                RepositoryRoot.fixture("openspec-basic"), projectId, new PersistentEntityIdentityResolver(snapshots));
+        NormalizedProjectContent valid = PersistentEntityIdentityResolver.readAndRecord(
+                snapshots, resolver -> new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
+                    RepositoryRoot.fixture("openspec-basic"), projectId, resolver));
         String absolute = tempDir.resolve("secret/spec.md").toAbsolutePath().toString();
         NormalizedProjectContent invalid = NormalizedProjectContent.withoutAcceptanceCriteria(
                 valid.project(), valid.specifications(), valid.requirements(), valid.scenarios(), valid.changes(),
@@ -225,8 +231,9 @@ class ProjectSnapshotImportContractTest {
                 snapshots,
                 new MemorySnapshotBusinessContentStore(snapshots, snapshots),
                 new MemoryTraceabilityStore(snapshots));
-        NormalizedProjectContent valid = new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
-                RepositoryRoot.fixture("openspec-basic"), projectId, new PersistentEntityIdentityResolver(snapshots));
+        NormalizedProjectContent valid = PersistentEntityIdentityResolver.readAndRecord(
+                snapshots, resolver -> new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
+                    RepositoryRoot.fixture("openspec-basic"), projectId, resolver));
         List<Diagnostic> blocking = java.util.stream.IntStream.rangeClosed(1, 20)
                 .mapToObj(index -> Diagnostic.error(
                         DiagnosticCode.INVALID_SOURCE,
@@ -261,8 +268,9 @@ class ProjectSnapshotImportContractTest {
              var content = new SqliteSnapshotBusinessContentStore(database);
              var traceability = new SqliteTraceabilityStore(database);
              var identities = new SqliteEntityIdentityStore(database)) {
-            NormalizedProjectContent normalized = new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
-                    RepositoryRoot.fixture("openspec-basic"), projectId, new PersistentEntityIdentityResolver(identities));
+            NormalizedProjectContent normalized = PersistentEntityIdentityResolver.readAndRecord(
+                identities, resolver -> new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
+                        RepositoryRoot.fixture("openspec-basic"), projectId, resolver));
             ProjectSnapshotImportResult imported = new ProjectSnapshotImportService(
                     snapshots, requirements, content, traceability)
                     .publishFull(normalized, Optional.of("sqlite-rev"), T0, SnapshotPublicationSteps.none());

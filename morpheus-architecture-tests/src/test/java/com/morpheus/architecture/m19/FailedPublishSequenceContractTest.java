@@ -40,9 +40,9 @@ class FailedPublishSequenceContractTest {
         var snapshots = new MemorySpecificationKnowledgeStore();
         var business = new MemorySnapshotBusinessContentStore(snapshots, snapshots);
         var traceability = new MemoryTraceabilityStore(snapshots);
-        var identities = new PersistentEntityIdentityResolver(snapshots);
         var reader = new ProjectContentIngestion(new OpenSpecSpecificationContentReader());
-        NormalizedProjectContent content = reader.read(RepositoryRoot.fixture("openspec-basic"), projectId, identities);
+        NormalizedProjectContent content = PersistentEntityIdentityResolver.readAndRecord(
+                snapshots, resolver -> reader.read(RepositoryRoot.fixture("openspec-basic"), projectId, resolver));
 
         var publisher = new ProjectSnapshotImportService(snapshots, snapshots, business, traceability);
         var first = publisher.publishFull(content, Optional.of("rev-1"), T0, SnapshotPublicationSteps.none());

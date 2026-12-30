@@ -12,9 +12,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.AbstractCollection;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class EntityIdentityStoreContractTest {
@@ -30,8 +37,8 @@ class EntityIdentityStoreContractTest {
             DomainIdentity identity = DomainIdentity.generate();
             EntityIdentityBinding binding = new EntityIdentityBinding(key, identity);
 
-            store.put(binding);
-            store.put(binding);
+            store.putAll(List.of(binding));
+            store.putAll(List.of(binding));
 
             assertEquals(identity, store.find(key).orElseThrow());
         });
@@ -42,11 +49,11 @@ class EntityIdentityStoreContractTest {
         assertOnEachBackend("collision.db", store -> {
             EntityIdentityKey key = new EntityIdentityKey(
                     new ProviderId("openspec"), "requirement", "auth-session/session-expiration");
-            store.put(new EntityIdentityBinding(key, DomainIdentity.generate()));
+            store.putAll(List.of(new EntityIdentityBinding(key, DomainIdentity.generate())));
 
             assertThrows(
                     IdentityCollisionException.class,
-                    () -> store.put(new EntityIdentityBinding(key, DomainIdentity.generate())));
+                    () -> store.putAll(List.of(new EntityIdentityBinding(key, DomainIdentity.generate()))));
         });
     }
 
@@ -58,12 +65,81 @@ class EntityIdentityStoreContractTest {
             EntityIdentityKey oldKey = new EntityIdentityKey(provider, "requirement", "old-key");
             EntityIdentityKey newKey = new EntityIdentityKey(provider, "requirement", "new-key");
 
-            store.put(new EntityIdentityBinding(oldKey, identity));
-            store.put(new EntityIdentityBinding(newKey, identity));
+            store.putAll(List.of(new EntityIdentityBinding(oldKey, identity)));
+            store.putAll(List.of(new EntityIdentityBinding(newKey, identity)));
 
             assertEquals(identity, store.find(oldKey).orElseThrow());
             assertEquals(identity, store.find(newKey).orElseThrow());
         });
+    }
+
+    @Test
+    void anEmptyBatchAndAReplayedBatchAreAcceptedAcrossBackends() {
+        assertOnEachBackend("batch-replay.db", store -> {
+            List<EntityIdentityBinding> batch = List.of(binding("first"), binding("second"));
+
+            store.putAll(List.of());
+            store.putAll(batch);
+            store.putAll(batch);
+
+            batch.forEach(binding -> assertEquals(binding.identity(), store.find(binding.key()).orElseThrow()));
+        });
+    }
+
+    @Test
+    void aCollisionInTheMiddleOfABatchRecordsNoneOfItAcrossBackends() {
+        assertOnEachBackend("batch-collision.db", store -> {
+            store.putAll(List.of(binding("taken")));
+            EntityIdentityBinding first = binding("first");
+            EntityIdentityBinding last = binding("last");
+
+            assertThrows(IdentityCollisionException.class,
+                    () -> store.putAll(List.of(first, binding("taken"), last)));
+
+            assertEquals(Optional.empty(), store.find(first.key()));
+            assertEquals(Optional.empty(), store.find(last.key()));
+        });
+    }
+
+    /**
+     * The batch fails while it is read, which the SQLite store does before it opens its transaction. A failure inside
+     * that transaction is proved by {@code SqliteEntityIdentityStoreTest.aBatchThatFailsOnItsLastBindingLeavesNone}.
+     */
+    @Test
+    void aFailureInTheMiddleOfABatchRecordsNoneOfItAcrossBackends() {
+        assertOnEachBackend("batch-failure.db", store -> {
+            EntityIdentityBinding first = binding("first");
+            IllegalStateException failure = new IllegalStateException("the batch cannot be read further");
+
+            assertSame(failure, assertThrows(IllegalStateException.class,
+                    () -> store.putAll(failingAfter(first, failure))));
+
+            assertEquals(Optional.empty(), store.find(first.key()));
+        });
+    }
+
+    private static EntityIdentityBinding binding(String externalId) {
+        return new EntityIdentityBinding(
+                new EntityIdentityKey(new ProviderId("openspec"), "requirement", externalId),
+                DomainIdentity.generate());
+    }
+
+    /** A batch of two bindings whose second one cannot be read. */
+    private static Collection<EntityIdentityBinding> failingAfter(
+            EntityIdentityBinding first, IllegalStateException failure) {
+        return new AbstractCollection<>() {
+            @Override
+            public Iterator<EntityIdentityBinding> iterator() {
+                return Stream.concat(Stream.of(first), Stream.<EntityIdentityBinding>generate(() -> {
+                    throw failure;
+                }).limit(1)).iterator();
+            }
+
+            @Override
+            public int size() {
+                return 2;
+            }
+        };
     }
 
     private void assertOnEachBackend(String databaseName, Consumer<EntityIdentityStore> assertion) {

@@ -217,7 +217,7 @@ Relevé du 2026-12-30, tâche 3.4 du change. Serveur local compilé depuis la br
 | Corpus | Changement | Durée, `depth` 2 (6 requêtes) | Durée, `depth` 20 | Réponse |
 |---|---|---|---|---|
 | ce dépôt, 1 281 fichiers sous `openspec/` | `2026-12-30-serve-change-analysis-over-http`, 4 exigences ajoutées | 3,9 à 4,8 s | 3,2 à 3,7 s (6) | 45 786 octets |
-| ce dépôt | `resolve-new-identities-in-one-transaction`, 3 exigences ajoutées | 3,4 à 3,8 s | 3,3 à 7,7 s (6) | 32 651 octets |
+| ce dépôt | `2026-12-30-resolve-new-identities-in-one-transaction`, 3 exigences ajoutées | 3,4 à 3,8 s | 3,3 à 7,7 s (6) | 32 651 octets |
 | généré au profil M19 : 10 000 exigences, 15 000 scénarios, 51 changements, 93 508 lignes | un changement qui modifie 1 000 exigences | 66,8 à 106,4 s | 64,2 à 71,8 s (3) | 3 020 379 octets |
 
 - Les bornes de la façade sont 300 s et 16 Mio : le pire relevé en prend 35 % et 18 %.

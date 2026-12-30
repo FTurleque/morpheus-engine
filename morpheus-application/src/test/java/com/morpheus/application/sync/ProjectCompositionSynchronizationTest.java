@@ -3,6 +3,7 @@ package com.morpheus.application.sync;
 import com.morpheus.application.composition.CompositionProviderState;
 import com.morpheus.application.composition.CompositionSnapshotState;
 import com.morpheus.application.composition.CompositionStateView;
+import com.morpheus.application.identity.EntityIdentityKey;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
 import com.morpheus.application.operability.OperationalEventSink;
 import com.morpheus.application.operability.OperationalMetrics;
@@ -14,6 +15,8 @@ import com.morpheus.application.read.ReadCategoryStatus;
 import com.morpheus.application.store.InMemorySnapshotStores;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.domain.diagnostic.DiagnosticCode;
+import com.morpheus.domain.identity.DomainIdentity;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderProbeStatus;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -366,5 +369,53 @@ class ProjectCompositionSynchronizationTest {
 
     private SyncFreshness.State freshness() {
         return new SyncFreshnessService(state).assess(projectId, AT, Duration.ofHours(1)).state();
+    }
+
+    @Test
+    void theIdentitiesOfEveryProviderAreRecordedInOneBatch() {
+        RecordedIdentities identities = new RecordedIdentities();
+        first.asks = List.of("one");
+        second.asks = List.of("two");
+
+        recording(identities).synchronize(projectId, both(), workspace, Optional.empty());
+
+        assertEquals(List.of(List.of("one", "two")), identities.batches);
+    }
+
+    @Test
+    void aProviderThatRefusesTheCompositionLeavesNoIdentityOfAnyProvider() {
+        RecordedIdentities identities = new RecordedIdentities();
+        first.asks = List.of("one");
+        second.status = ReadCategoryStatus.FAILED;
+
+        assertThrows(IncompleteProjectReadException.class,
+                () -> recording(identities).synchronize(projectId, both(), workspace, Optional.empty()));
+
+        assertEquals(List.of(), identities.batches);
+    }
+
+    @Test
+    void aRaceLostOnceComposesWithTheIdentityOfTheFirstWriter() {
+        RecordedIdentities identities = new RecordedIdentities();
+        DomainIdentity winner = DomainIdentity.generate();
+        identities.beforeBatch = () -> identities.bindings.putIfAbsent(
+                new EntityIdentityKey(new ProviderId("first"), "requirement", "R-1"), winner);
+        first.requirementKey = Optional.of("R-1");
+
+        recording(identities).synchronize(projectId, both(), workspace, Optional.empty());
+
+        assertEquals(2, first.reads);
+        assertEquals(2, second.reads);
+        assertTrue(stores.currentRequirement(activeSnapshot(), winner).isPresent());
+    }
+
+    private ProjectCompositionSynchronization recording(RecordedIdentities identities) {
+        return new ProjectCompositionSynchronization(
+                stores, stores, stores, stores, identities, compositions, state, recorder, CLOCK);
+    }
+
+    private PublishableProviderCatalog both() {
+        return new PublishableProviderCatalog(List.of(
+                provider(first, 9, List.of(Path.of("first"))), provider(second, 1, List.of(Path.of("second")))));
     }
 }

@@ -216,12 +216,13 @@ class LifecycleApplyFailureParityTest {
                 Optional.empty(), Optional.empty(), Optional.of(database), Map.of(), properties());
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         try (CliRuntime runtime = CliRuntime.recovering(layout.databasePath(), OperationalRecorder.noop())) {
-            var normalized = new SyntheticSpecificationContentReader()
-                    .read(
-                            ProviderReadRequest.all(RepositoryRoot.fixture("synthetic-basic"), projectId),
-                            new PersistentEntityIdentityResolver(runtime.identities()))
-                    .content()
-                    .orElseThrow();
+            var normalized = PersistentEntityIdentityResolver.readAndRecord(
+                runtime.identities(), resolver -> new SyntheticSpecificationContentReader()
+                        .read(
+                                ProviderReadRequest.all(RepositoryRoot.fixture("synthetic-basic"), projectId),
+                                resolver)
+                        .content()
+                        .orElseThrow());
             new ProjectSnapshotImportService(
                     runtime.snapshots(), runtime.requirements(), runtime.content(), runtime.traceability())
                     .publishFull(normalized, Optional.of("parity-test"), Instant.parse("2026-09-09T15:00:00Z"),

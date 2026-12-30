@@ -27,6 +27,7 @@ import com.morpheus.domain.version.EntityVersionId;
 import com.morpheus.domain.version.SpecificationVersion;
 import com.morpheus.domain.version.SpecificationVersionId;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,16 +89,17 @@ public final class MemorySpecificationKnowledgeStore
     }
 
     @Override
-    public synchronized void put(EntityIdentityBinding binding) {
-        DomainIdentity existing = entityIdentities.get(binding.key());
-        if (existing != null) {
-            if (!existing.equals(binding.identity())) {
+    public synchronized void putAll(Collection<EntityIdentityBinding> bindings) {
+        Map<EntityIdentityKey, DomainIdentity> batch = new HashMap<>();
+        for (EntityIdentityBinding binding : bindings) {
+            DomainIdentity existing = batch.getOrDefault(binding.key(), entityIdentities.get(binding.key()));
+            if (existing != null && !existing.equals(binding.identity())) {
                 throw new IdentityCollisionException(
                         "external identity key already belongs to another MORPHEUS identity: " + binding.key());
             }
-            return;
+            batch.put(binding.key(), binding.identity());
         }
-        entityIdentities.put(binding.key(), binding.identity());
+        entityIdentities.putAll(batch);
     }
 
     @Override

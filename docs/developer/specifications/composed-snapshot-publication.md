@@ -45,8 +45,10 @@ s'écrivent, et ce qu'une interruption laisse.
 3. **Plan** forcé : une composition publie à chaque appel.
 4. **Lecture** de chaque provider, jugée par `ProjectContentIngestion#completeContentOf`, la règle d'une synchronisation simple. Une
    catégorie publiée qui n'est pas lue refuse toute la composition, et le refus nomme le provider et la catégorie.
-5. **Publication** du contenu fusionné, avec l'enregistrement de l'état de composition.
-6. **Clôture** du plan, qui enregistre l'inventaire de toutes les sources et la révision demandée.
+5. **Enregistrement** des identités neuves des lectures, en un seul lot
+   ([`entity-identity-persistence`](entity-identity-persistence.md)) ; une course perdue fait refaire les lectures.
+6. **Publication** du contenu fusionné, avec l'enregistrement de l'état de composition.
+7. **Clôture** du plan, qui enregistre l'inventaire de toutes les sources et la révision demandée.
 
 La CLI garde ses arguments, le choix du projet et de son répertoire, et la mise en forme. Un scan incomplet y sort comme celui de
 `sync` : code 4, `source scan is incomplete` et les échecs. `composition sync` n'est servi ni par MCP ni par HTTP.
@@ -54,7 +56,7 @@ La CLI garde ses arguments, le choix du projet et de son répertoire, et la mise
 ### Trois écritures, trois transactions (R2)
 
 `[EXISTANT VÉRIFIÉ]` L'état de composition s'écrit sur le candidat encore `BUILDING`, puis le candidat est validé et activé, puis
-l'état de synchronisation est clos. Chaque store ouvre sa propre transaction ; l'ordre rend vrai chaque état intermédiaire.
+l'état de synchronisation est clos. Le lot d'identités les précède, dans sa propre transaction. Chaque store ouvre la sienne ; l'ordre rend vrai chaque état intermédiaire.
 
 | Interruption | État laissé | Reprise |
 |---|---|---|

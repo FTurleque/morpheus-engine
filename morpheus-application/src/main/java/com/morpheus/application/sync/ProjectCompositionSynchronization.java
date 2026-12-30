@@ -117,7 +117,9 @@ public final class ProjectCompositionSynchronization {
             if (!scan.complete()) {
                 throw new IncompleteSourceScanException(scan);
             }
-            CompositionStateView published = publish(read(projectId, supporting, workspace), sourceRevision);
+            MultiProviderCompositionResult composed = PersistentEntityIdentityResolver.readAndRecord(
+                    identities, resolver -> read(projectId, supporting, workspace, resolver));
+            CompositionStateView published = publish(composed, sourceRevision);
             planner.complete(plan, clock.instant());
             return published;
         });
@@ -159,13 +161,16 @@ public final class ProjectCompositionSynchronization {
     }
 
     private MultiProviderCompositionResult read(
-            ProjectSpecificationId projectId, List<PublishableProvider> supporting, Path workspace) {
+            ProjectSpecificationId projectId,
+            List<PublishableProvider> supporting,
+            Path workspace,
+            EntityIdentityResolver identityResolver) {
         return new MultiProviderReadService(
                 supporting.stream().map(provider -> new PublishableContentReader(provider.reader())).toList(),
                 new MultiProviderCompositionService(),
                 new OperationalExecution(recorder))
                 .read(ProviderReadRequest.all(workspace, projectId),
-                        new PersistentEntityIdentityResolver(identities),
+                        identityResolver,
                         supporting.stream()
                                 .map(provider -> new ProviderCompositionSource(provider.id(), provider.priority(), true))
                                 .toList());

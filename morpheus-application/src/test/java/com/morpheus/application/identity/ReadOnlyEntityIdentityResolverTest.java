@@ -4,6 +4,7 @@ import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.provider.ProviderId;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collection;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,8 +22,8 @@ class ReadOnlyEntityIdentityResolverTest {
         }
 
         @Override
-        public void put(EntityIdentityBinding binding) {
-            throw new AssertionError("a read recorded " + binding);
+        public void putAll(Collection<EntityIdentityBinding> bindings) {
+            throw new AssertionError("a read recorded " + bindings);
         }
     };
 

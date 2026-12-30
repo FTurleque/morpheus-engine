@@ -22,7 +22,8 @@ surface qui la déclenche.
 - **Exclus** : ce qu'une lecture incomplète refuse ([`project-ingestion-port.md`](project-ingestion-port.md)) ; la
   frontière et le coût du scan ([`workspace-boundary-scan-cost.md`](workspace-boundary-scan-cost.md)) ; la publication de
   plusieurs providers par `composition sync`, un cas d'usage voisin
-  ([`composed-snapshot-publication.md`](composed-snapshot-publication.md)).
+  ([`composed-snapshot-publication.md`](composed-snapshot-publication.md)) ; l'enregistrement des identités attribuées par
+  la lecture, en un lot avant la publication ([`entity-identity-persistence.md`](entity-identity-persistence.md)).
 
 ## Exigences
 
@@ -151,8 +152,10 @@ message entier. Un échec que l'application ne nomme pas reste une erreur intern
 avant de relancer. Les autres précèdent la publication et laissent l'`ACTIVE` en place. Si le store ne peut pas non plus enregistrer
 l'incohérence, sa propre panne sort à la place, une `KnowledgeStoreException`, rendue par les mêmes codes.
 
-`[EXISTANT VÉRIFIÉ]` Une collision et une continuité non établie ne naissent que d'un provider qui demande la continuité d'une identité
-(`EntityIdentityResolver#continueIdentity`). Aucun provider embarqué ne le fait. Un refus d'identité né pendant la lecture d'un fichier OpenSpec garde son type et n'accuse pas ce fichier :
+`[EXISTANT VÉRIFIÉ]` Une continuité non établie ne naît que d'un provider qui demande la continuité d'une identité
+(`EntityIdentityResolver#continueIdentity`), ce qu'aucun provider embarqué ne fait. Une collision naît de la même demande, ou
+d'une course perdue deux fois contre un autre écrivain à l'enregistrement du lot
+([`entity-identity-persistence`](entity-identity-persistence.md), R3). Un refus d'identité né pendant la lecture d'un fichier OpenSpec garde son type et n'accuse pas ce fichier :
 `OpenSpecSourceAttribution` le laisse passer.
 
 `IncompleteSourceScanException` expose deux projections, `failures()` et `publicFailures()`, et n'en choisit aucune ; son
@@ -320,7 +323,7 @@ sequenceDiagram
     Client->>Surface: synchroniser P
     Surface->>UC: synchronize
     UC->>Ident: identités des entités lues
-    Ident->>Store: chercher ou enregistrer une clé
+    Ident->>Store: chercher chaque clé, puis enregistrer le lot des neuves
     alt clé déjà liée à une autre identité
         Ident-->>UC: IdentityCollisionException
         UC->>Store: plan clos en échec
@@ -333,7 +336,8 @@ sequenceDiagram
     end
 ```
 
-La vue suppose un provider qui demande la continuité d'une identité, ce que ne fait aucun provider embarqué. Une validation de snapshot en
+La vue suppose un provider qui demande la continuité d'une identité, ce que ne fait aucun provider embarqué, ou une course
+perdue deux fois. Une validation de snapshot en
 échec suit le même chemin, levée par la publication. En MCP, l'outil attrape la famille et
 `McpToolFailure` écrit le refus ; en HTTP et en CLI, la table et le cadre partagés la reconnaissent.
 
