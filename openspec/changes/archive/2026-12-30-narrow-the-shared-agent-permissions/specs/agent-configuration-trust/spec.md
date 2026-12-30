@@ -9,7 +9,7 @@ Borner ce que la configuration d'agent versionnée approuve sans question sur le
 ### Requirement: Une autorisation partagée nomme exactement la commande qu'elle approuve
 
 Dans `.claude/settings.json`, une règle `allow` d'un outil shell NE DOIT PAS (MUST NOT) porter de joker ailleurs qu'en dernier mot, après
-une espace. Une règle qui nomme un script DOIT (MUST) nommer un fichier présent dans le dépôt. Le build DOIT échouer et citer la règle
+une espace et le nom d'un script du dépôt. Une règle qui nomme un script DOIT (MUST) nommer un fichier présent dans le dépôt. Le build DOIT échouer et citer la règle
 fautive sinon.
 
 #### Scenario: Un joker placé avant le nom du script
@@ -19,6 +19,11 @@ fautive sinon.
 
 #### Scenario: Un joker collé au nom du script
 - **GIVEN** la règle `Bash(bash scripts/validate-m21.sh*)`, sans espace avant le joker
+- **WHEN** la suite d'architecture s'exécute
+- **THEN** elle échoue et cite cette règle
+
+#### Scenario: Un joker qui ne suit pas un script
+- **GIVEN** la règle `Bash(powershell -Command *)`, dont le joker est le dernier mot
 - **WHEN** la suite d'architecture s'exécute
 - **THEN** elle échoue et cite cette règle
 

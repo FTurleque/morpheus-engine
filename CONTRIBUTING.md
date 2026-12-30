@@ -106,8 +106,12 @@ Le gate durable exact-head utilisé par `MORPHEUS CI` est :
 ```
 
 ```bash
-bash ./scripts/validate-m21.sh 1.2.6
+bash scripts/validate-m21.sh 1.2.6
 ```
+
+Sans réglage local, selon la documentation de Claude Code, un agent lance un validateur sans confirmation sous la seule forme que `.claude/settings.json` autorise :
+`bash scripts/validate-m21.sh <version>`, ou `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate-m21.ps1 -Version <version>`.
+Toute autre écriture, `scripts\validate.cmd` compris, demande une confirmation.
 
 Sur les pull requests, la couverture différentielle impose **≥ 80 % des lignes exécutables changées** et **≥ 70 % des branches changées**. Le ratchet agrégé est **≥ 92,9 % lignes / ≥ 81,4 % branches**, le ratchet par module **≥ 91,4 % lignes / ≥ 78,3 % branches**, avec **≥ 3801 tests Surefire écrits**, **≥ 1872 tests Surefire générés** et **≥ 1141 tests d’architecture** (source normative : `config/m21-quality-ratchets.properties`). La mesure canonique de couverture est le rapport JaCoCo agrégé `morpheus-coverage-report/target/site/jacoco-aggregate/jacoco.xml`, qui fusionne aussi l’exécution cross-module des tests d’architecture sans compter leurs classes comme code produit ; l’échelle par module somme au contraire le rapport propre à chaque module et révèle donc un module qui cesse de se tester lui-même. Les deux échelles portent des seuils distincts et ne sont jamais comparées entre elles. Dependency hygiene, SBOM CycloneDX, provenance et smoke packaging font partie du gate durable.
 

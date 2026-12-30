@@ -78,7 +78,7 @@ ce paramétrage : elle reste entière.
 | Mémoire d'agent | `.claude/agent-memory/<agent>/` (`MEMORY.md` et une fiche par constat) | l'agent `archgate:developer` du plugin Archgate, qui lit son index à chaque invocation | ✅ | Pièges et procédures que l'agent a constatés sur ce dépôt ; une fiche ne porte ni règle ni chiffre périssable : une contrainte qui doit tenir pour tous va dans `.claude/rules/` ou un test |
 | Commandes | `.claude/commands/*.md` | Invocables (`/governance`, `/security-audit`, `/test-gate`, `/validate`, `/milestone`, `/health`, `/bug-fix`) | ✅ | Workflows pas-à-pas |
 | Hooks | `.claude/hooks/pre-bash.ps1`, `.claude/hooks/post-edit.ps1` | `PreToolUse`/`PostToolUse`, déclarés dans `.claude/settings.json` | ✅ | Garde-fous fail-open (avertir/bloquer sans jamais bloquer tous les outils par bug interne) |
-| Permissions | `.claude/settings.json` | Claude Code | ✅ | Allow/deny partagés (force-push protégé, `rm -rf` non borné) |
+| Permissions | `.claude/settings.json` | Claude Code | ✅ | Allow/deny partagés : Maven et des scripts nommés un par un autorisés ; force-push sur la branche principale et `rm -rf` de la racine ou du profil refusés |
 | Permissions locales | `.claude/settings.local.json` | Claude Code, machine du mainteneur | ❌ | Allow additionnel (commandes `rtk`) ; toute permission utile à tous va dans `settings.json` |
 | Superviseur de code | `.claude/supervisor.config.json` | plugin `code-supervisor`, installé dans le profil Claude Code de l'utilisateur, en fin de tour (`Stop`, `SubagentStop`) | ✅ | Surcharges de projet : dossier des rapports (`log_subdir`, sous `docs/project/rapport-supervisor/`, non versionné), relevés datés non relus (`quiet_paths`), fichiers de conventions du relecteur, et faux positifs acceptés, chacun avec la raison qui prouve le code correct (`accepted_findings`) |
 | Filtres RTK | `.rtk/filters.toml` | `rtk`, une fois la confiance accordée localement (`rtk trust`) | ❌ (ignoré par Git) | Filtre local de sortie des validateurs, avec ses propres tests inline ; non publié |
@@ -88,6 +88,17 @@ ce paramétrage : elle reste entière.
 `AiConfigurationLoadingTest` tient le chargement décrit ci-dessus. `ClaudeHooksContractTest` tient les hooks : le lanceur que
 nomme `.claude/settings.json`, la lecture de l'entrée là où Claude Code la place (`tool_input`), l'ASCII des scripts, et sous
 Windows leur verdict réel sur des commandes à bloquer et des commandes à laisser passer.
+
+`AgentConfigurationTrustTest` tient les règles `allow` partagées : un joker seulement en dernier mot, juste après le nom d'un
+script présent dans le dépôt. Il ne prouve pas ce que Claude Code en fait, et ces règles laissent ouvert ceci :
+
+- `Bash(./mvnw *)` approuve tout but Maven, y compris un plugin qui exécute un programme ;
+- un script autorisé exécute ce que contient l'arbre de travail, qu'un agent peut modifier ;
+- les réglages propres à un poste s'ajoutent à ceux du dépôt et peuvent les élargir ;
+- sur un poste où `rtk` réécrit les commandes, `./mvnw …` devient `rtk mvn …`, que ces règles ne nomment pas.
+
+La frontière reste la confirmation humaine et le bac à sable de l'outil. Détail :
+`docs/developer/specifications/agent-configuration-trust.md`.
 
 `GovernanceSurfaceCoherenceTest` scanne `AGENTS.md`, `CLAUDE.md`, ce document,
 `.claude/commands/`, `.claude/agents/`, `.claude/rules/` et `.claude/skills/` à la recherche

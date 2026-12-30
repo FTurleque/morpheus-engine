@@ -17,7 +17,8 @@ Exécute le script de validation du milestone spécifié.
    ```
    ./mvnw test -pl morpheus-architecture-tests -Dtest=*M<N>*
    ```
-   Et si le script existe : `scripts/validate-m<N>.ps1` (Windows) / `scripts/validate-m<N>.sh` (Linux)
+   Et si le script existe : `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate-m<N>.ps1` (Windows) /
+   `bash scripts/validate-m<N>.sh` (Linux)
 
 3. **Exécuter la validation** :
    - `./mvnw test -pl morpheus-architecture-tests -Dtest=*M<N>*`

@@ -10,6 +10,7 @@ paths:
   - ".github/workflows/**"
   - "distribution/**"
   - "SECURITY.md"
+  - ".claude/settings.json"
   - "**/ExternalJarIntegrity.java"
   - "**/PeerLaunchSettings*.java"
   - "**/UpdateDiscoveryService.java"
@@ -206,6 +207,14 @@ Supprimer une de ces chaînes casse le build.
 - La répétition signe avec une identité auto-signée créée pour l'exécution et retirée de **tous** les magasins
   (`New-SelfSignedCertificate` en dépose aussi une copie parmi les autorités intermédiaires) ; elle n'ajoute jamais de
   certificat à un magasin racine (`GateReachabilityArchitectureTest`).
+
+## Autorisations d'agent partagées
+
+- Une règle `allow` de `.claude/settings.json` vaut pour tout contributeur : elle nomme un script exact du dépôt, sans `..`, et son
+  seul joker est le dernier mot, juste après le nom de ce script (`AgentConfigurationTrustTest`).
+- **Jamais** un programme ou un interpréteur suivi d'un joker (`git *`, `bash *`, `powershell -Command *`) : le test le refuse aussi.
+- `./mvnw *` approuve tout but Maven, et un script autorisé exécute ce que contient l'arbre de travail : ces règles réduisent ce
+  qui évite la confirmation, elles ne sont pas un bac à sable. Limites : `docs/developer/specifications/agent-configuration-trust.md`.
 
 ## Chaîne d'approvisionnement CI
 

@@ -100,9 +100,9 @@ Toujours le wrapper `./mvnw`, jamais `mvn` nu.
 ./mvnw dependency:analyze                                 # 0 warning exigé
 ```
 
-Validation milestone : `scripts/validate-m<N>.ps1` (Windows) · `scripts/validate-m<N>.sh` (Linux), version courante passée
-en argument sauf pour `m19`. Dispatcher : `scripts/validate.cmd` → `scripts/validate.ps1`. Lire le relevé écrit dans
-`validation-output/<cible>/validation-summary.txt` plutôt que la sortie.
+Validation milestone : `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate-m<N>.ps1` (Windows) ·
+`bash scripts/validate-m<N>.sh` (Linux), version courante passée en argument sauf pour `m19`.
+Dispatcher : `scripts/validate.cmd` → `scripts/validate.ps1`. Lire le relevé écrit dans `validation-output/<cible>/validation-summary.txt` plutôt que la sortie.
 
 ## Milestones
 

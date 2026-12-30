@@ -144,6 +144,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `reactor-module-documentation` | [modules du reactor dans la documentation courante](reactor-module-documentation.md) | [spec](../../../openspec/specs/reactor-module-documentation/spec.md) |
 | `repository-root-location` | [localisation de la racine du dépôt par les tests](repository-root-location.md) | [spec](../../../openspec/specs/repository-root-location/spec.md) |
 | `repository-credential-hygiene` | [hygiène des fichiers d'identité et de clés](repository-credential-hygiene.md) | [spec](../../../openspec/specs/repository-credential-hygiene/spec.md) |
+| `agent-configuration-trust` | [autorisations d'agent partagées](agent-configuration-trust.md) | [spec](../../../openspec/specs/agent-configuration-trust/spec.md) |
 | `warning-suppression-justification` | [justification des avertissements supprimés](warning-suppression-justification.md) | [spec](../../../openspec/specs/warning-suppression-justification/spec.md) |
 | `dependency-line-currency` | [dépendance tenue sur une ligne de versions](dependency-line-currency.md) | [spec](../../../openspec/specs/dependency-line-currency/spec.md) |
 | `dependency-version-management` | [gestion des versions de dépendances et de plugins](dependency-version-management.md) | [spec](../../../openspec/specs/dependency-version-management/spec.md) |

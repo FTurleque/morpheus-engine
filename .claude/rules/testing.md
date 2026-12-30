@@ -89,8 +89,9 @@ Un milestone sans ses 4 artefacts est incomplet — `McpClientIntegrationArchite
 `M19TraceabilityPerformanceGate`, `M19FullPublishPerformanceGate`, `M19PortfolioPerformanceGate` sont des budgets **prédéclarés**
 sur fixtures larges déterministes (docs/developer/QUALITY_BUDGETS.md). Leurs noms ne correspondent à aucun motif Surefire : `clean verify` ne les
 exécute **pas**. Une régression de perf casse la lane nocturne `M19 performance budgets` de `nightly.yml` (Linux et Windows,
-via `validate-m19`), qui ne tourne seule qu'une fois ce workflow sur `main` — avant cela, `workflow_dispatch` ou
-`scripts\validate.cmd m19` (sans `-Version`). `GateReachabilityArchitectureTest` refuse une classe de test hors sélection
+via `validate-m19`), qui ne tourne seule qu'une fois ce workflow sur `main` — avant cela, `workflow_dispatch`, ou en
+local, sans argument, `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate-m19.ps1` (Windows)
+ou `bash scripts/validate-m19.sh` (Linux). `GateReachabilityArchitectureTest` refuse une classe de test hors sélection
 Surefire qu'aucun validateur lancé par un workflow ne nomme.
 
 ## Fixtures disponibles

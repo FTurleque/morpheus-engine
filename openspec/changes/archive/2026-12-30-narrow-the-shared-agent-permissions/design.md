@@ -116,7 +116,7 @@ flowchart TD
         exacte -->|"non"| question(["Confirmation demandée"])
     end
     subgraph build["AgentConfigurationTrustTest (cible)"]
-        regle["Règles allow"] --> joker{"Joker ailleurs qu'en dernier mot, ou script absent ?"}
+        regle["Règles allow"] --> joker{"Joker ailleurs qu'en dernier mot, joker sans script avant lui, ou script absent ?"}
         joker -->|"oui"| rouge(["Build rouge, règle citée"])
         joker -->|"non"| vert(["Vert"])
     end
@@ -130,7 +130,7 @@ Le hook ne remplace pas la confirmation : il laisse passer en cas de défaut int
 - **Nature** : [PROPOSITION], action de l'audit
 - **Exigences servies** : `agent-configuration-trust` › Une autorisation partagée nomme exactement la commande qu'elle approuve
 - **Choix** : les gates actifs qui n'écrivent rien hors de l'arbre de travail et du répertoire temporaire.
-- **Alternatives écartées** : le répartiteur seul (une règle au lieu de dix, mais il approuve aussi `m20`) ; retirer toute règle de script
+- **Alternatives écartées** : le répartiteur seul (une règle au lieu de dix-huit, mais il approuve aussi `m20`) ; retirer toute règle de script
   (chaque validateur demanderait une confirmation).
 - **Compromis** : une ligne à ajouter par nouveau validateur ; une forme voisine demande une confirmation.
 - **ADR** : non concerné.
@@ -149,14 +149,15 @@ Le hook ne remplace pas la confirmation : il laisse passer en cas de défaut int
 | Constat | Source A | Source B | Traitement proposé |
 |---|---|---|---|
 | `Bash(bash scripts/*.sh *)` approuve un chemin qui remonte hors de `scripts/` | `.claude/settings.json` | AUD-SEC-30, qui ne décrivait que PowerShell | D1 |
+| `ClaudeHooksContractTest` compte exactement deux `-ExecutionPolicy Bypass -File` dans tout le fichier ; les règles de validateurs en ajoutent neuf | `ClaudeHooksContractTest` | table des autorisations | l'assertion compare la liste complète des hooks aux deux lanceurs attendus |
 | Sur le poste du mainteneur, un réglage local non versionné approuve tout PowerShell précédé de `rtk` | `.claude/settings.local.json` | but de ce changement | hors dépôt : signalé au mainteneur |
 
 ## Stratégie de vérification
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Une autorisation partagée nomme exactement la commande qu'elle approuve | les trois refus du build | `AgentConfigurationTrustTest`, configurations fautives en chaîne et configuration réelle | à écrire |
-| idem | Une commande arbitraire qui cite un script autorisé ; Un validateur lancé sous sa forme documentée | essai manuel dans une session sans réglage local, résultat daté dans la pull request | à faire |
+| Une autorisation partagée nomme exactement la commande qu'elle approuve | les quatre refus du build | `AgentConfigurationTrustTest`, configurations fautives en chaîne et configuration réelle | écrit |
+| idem | Une commande arbitraire qui cite un script autorisé ; Un validateur lancé sous sa forme documentée | essai manuel dans une session sans réglage local, après la fusion, par le mainteneur | à faire |
 
 ## Documentation durable et diagrammes à mettre à jour
 
