@@ -39,6 +39,32 @@ class MorpheusRemoteRoutePolicyTest {
                 requiredRole("POST", "/api/v1/provider-plugins/probe"));
     }
 
+    /** It writes nothing, but it makes the server read a whole workspace, unpublished files included. */
+    @Test
+    void theAnalysisOfAChangeNeedsTheWriteRoleAndItsDeadlineAlthoughItIsAGet() {
+        MorpheusRemoteRoutePolicy.Authorization analysis = MorpheusRemoteRoutePolicy.authorize(
+                "GET", "/api/v1/projects/project-1/changes/change-1/analysis");
+
+        assertEquals(MorpheusRemoteRole.WRITE, analysis.role());
+        assertEquals(MorpheusRemoteProxyTransport.UpstreamDeadline.WRITE, analysis.upstreamDeadline());
+        assertEquals("GET", MorpheusRemoteRoutePolicy.allowedMethods(
+                "/api/v1/projects/project-1/changes/change-1/analysis"));
+    }
+
+    @Test
+    void anotherSpellingOfTheAnalysisPathIsTheSameRouteOrNone() {
+        String change = "/api/v1/projects/project-1/changes/change-1/";
+        for (String same : List.of("%61nalysis", "analysis/")) {
+            assertEquals(MorpheusRemoteRole.WRITE, requiredRole("GET", change + same), same);
+        }
+        for (String none : List.of("Analysis", "%2561nalysis", "/analysis", "analysis//")) {
+            assertEquals(404, assertThrows(MorpheusRemoteRoutePolicy.RoutePolicyException.class,
+                    () -> requiredRole("GET", change + none), none).status(), none);
+        }
+        assertEquals(405, assertThrows(MorpheusRemoteRoutePolicy.RoutePolicyException.class,
+                () -> requiredRole("HEAD", change + "analysis")).status());
+    }
+
     @Test
     void explicitRegistryPreservesReadOnlyPostExceptions() {
         assertEquals(MorpheusRemoteRole.READ,

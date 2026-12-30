@@ -9,7 +9,7 @@ Une lecture de workspace qui n'emploie pas l'archive la laisse de côté, sur de
 la seule à le demander ; une publication lit tout.
 
 - **Acteurs** : `ProviderReadRequest` et `ProjectContentIngestion` (`morpheus-application`) ; `WorkspaceChangeAnalysis`, que
-  servent la commande `analyze-change` et l'outil MCP `analyze_change` ; les providers, dont `OpenSpecSpecificationContentReader`.
+  servent la commande `analyze-change`, la route HTTP `analysis` et l'outil MCP `analyze_change` ; les providers, dont `OpenSpecSpecificationContentReader`.
 - **Inclus** : la demande et ses refus, ce que lit le provider OpenSpec, ce que rend l'analyse.
 - **Exclus** : la lecture d'un snapshot publié ([`snapshot-content-read-cost`](snapshot-content-read-cost.md)) ; ce qu'une
   publication fait de l'archive ([`historical-change-reading`](historical-change-reading.md)) ; le calcul de l'analyse
@@ -86,7 +86,7 @@ Type : sequenceDiagram (UML) · Existant vérifié dans `WorkspaceChangeAnalysis
 ```mermaid
 sequenceDiagram
     autonumber
-    actor A as Utilisateur CLI ou client MCP
+    actor A as Utilisateur CLI, client HTTP ou MCP
     participant W as WorkspaceChangeAnalysis
     participant I as ProjectContentIngestion
     participant P as Provider OpenSpec

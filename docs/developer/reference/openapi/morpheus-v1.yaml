@@ -358,6 +358,29 @@ paths:
       operationId: getChangeContext
       responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
+  /projects/{projectId}/changes/{changeId}/analysis:
+    parameters:
+      - {$ref: '#/components/parameters/ProjectId'}
+      - {$ref: '#/components/parameters/ChangeId'}
+      - {$ref: '#/components/parameters/Depth'}
+    get:
+      operationId: analyzeChange
+      description: >-
+        Compares one change, read in the registered workspace as it is now, with the ACTIVE snapshot. It writes
+        nothing, and no parameter designates a directory. An archived change is refused with 404, like an unknown one.
+        A change that writes one requirement under two sections is refused with 409.
+      responses:
+        '200':
+          description: The document of analyze-change --json and of the analyze_change MCP tool.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChangeAnalysisSuccessEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '429': {$ref: '#/components/responses/LocalServerBusy'}
+
   /projects/{projectId}/changes/{changeId}/status:
     parameters:
       - {$ref: '#/components/parameters/ProjectId'}
@@ -976,6 +999,271 @@ components:
       type: string
       enum: [INFO, WARNING, ERROR, FATAL]
 
+    ChangeAnalysisSuccessEnvelope:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, data]
+      properties:
+        apiVersion: {const: v1}
+        data: {$ref: '#/components/schemas/ChangeAnalysis'}
+
+    ChangeAnalysis:
+      type: object
+      additionalProperties: false
+      required: [metadata, baselineSnapshot, change, summary, requirementImpacts, constraints, designDecisions, implementationTasks, dependencyImpacts, acceptanceCoverageStatus, warnings]
+      properties:
+        metadata: {$ref: '#/components/schemas/AnalysisMetadata'}
+        baselineSnapshot: {$ref: '#/components/schemas/AnalysisBaseline'}
+        change: {$ref: '#/components/schemas/AnalyzedChange'}
+        summary: {$ref: '#/components/schemas/ChangeAnalysisSummary'}
+        requirementImpacts:
+          type: array
+          items: {$ref: '#/components/schemas/RequirementImpact'}
+        constraints:
+          type: array
+          items: {$ref: '#/components/schemas/AnalyzedConstraint'}
+        designDecisions:
+          type: array
+          items: {$ref: '#/components/schemas/AnalyzedDesignDecision'}
+        implementationTasks:
+          type: array
+          items: {$ref: '#/components/schemas/AnalyzedImplementationTask'}
+        dependencyImpacts:
+          type: array
+          items: {$ref: '#/components/schemas/DependencyImpact'}
+        acceptanceCoverageStatus: {type: string, enum: [EVALUATED, NO_CRITERIA, UNAVAILABLE_IN_PROPOSED_CHANGE_SET, UNAVAILABLE_IN_NORMALIZED_MODEL]}
+        warnings:
+          type: array
+          items: {$ref: '#/components/schemas/AnalysisWarning'}
+
+    AnalysisMetadata:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, operation]
+      properties:
+        schemaVersion: {type: integer, minimum: 1}
+        operation: {const: analyze_change}
+
+    AnalysisBaseline:
+      type: object
+      additionalProperties: false
+      required: [snapshotId, projectId, state, predecessorId, sourceRevision, createdAt]
+      properties:
+        snapshotId: {$ref: '#/components/schemas/Uuid'}
+        projectId: {$ref: '#/components/schemas/Uuid'}
+        state: {const: ACTIVE}
+        predecessorId: {type: [string, 'null'], format: uuid}
+        sourceRevision: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+
+    AnalyzedChange:
+      type: object
+      additionalProperties: false
+      required: [id, projectId, key, title, intent, scope, outOfScope, risks, archived, archivedOn, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        projectId: {$ref: '#/components/schemas/Uuid'}
+        key: {type: [string, 'null']}
+        title: {type: string}
+        intent: {type: string}
+        scope: {type: array, items: {type: string}}
+        outOfScope: {type: array, items: {type: string}}
+        risks: {type: array, items: {type: string}}
+        archived: {const: false}
+        archivedOn: {type: 'null'}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    ChangeAnalysisSummary:
+      type: object
+      additionalProperties: false
+      required: [addedRequirements, modifiedRequirements, removedRequirements, changedDocumentaryFields, currentScenarios, proposedScenarios, constraints, designDecisions, implementationTasks, dependencies, dependents, warnings]
+      properties:
+        addedRequirements: {type: integer, minimum: 0}
+        modifiedRequirements: {type: integer, minimum: 0}
+        removedRequirements: {type: integer, minimum: 0}
+        changedDocumentaryFields: {type: integer, minimum: 0}
+        currentScenarios: {type: integer, minimum: 0}
+        proposedScenarios: {type: integer, minimum: 0}
+        constraints: {type: integer, minimum: 0}
+        designDecisions: {type: integer, minimum: 0}
+        implementationTasks: {type: integer, minimum: 0}
+        dependencies: {type: integer, minimum: 0}
+        dependents: {type: integer, minimum: 0}
+        warnings: {type: integer, minimum: 0}
+
+    AnalysisProvenance:
+      type: object
+      additionalProperties: false
+      required: [providerId, providerVersion, source, externalId, sourceRevision, evidenceId]
+      properties:
+        providerId: {$ref: '#/components/schemas/ProviderIdentifier'}
+        providerVersion: {type: [string, 'null']}
+        source: {type: string, description: The file the fact was read from, relative to the workspace.}
+        externalId: {type: [string, 'null']}
+        sourceRevision: {type: [string, 'null']}
+        evidenceId: {$ref: '#/components/schemas/Uuid'}
+
+    RequirementImpact:
+      type: object
+      description: >-
+        One proposed delta. A requirement no synchronization published yet is given an identifier for this answer
+        alone; its key is what recognizes it.
+      additionalProperties: false
+      required: [deltaId, kind, requirementId, specificationKey, key, title, statement, provenance, currentRequirement, currentScenarios, proposedScenarios, changedFields, warnings]
+      properties:
+        deltaId: {$ref: '#/components/schemas/Uuid'}
+        kind: {type: string, enum: [ADDED, MODIFIED, REMOVED]}
+        requirementId: {$ref: '#/components/schemas/Uuid'}
+        specificationKey: {type: string}
+        key: {type: [string, 'null']}
+        title: {type: string}
+        statement: {type: [string, 'null']}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+        currentRequirement:
+          oneOf:
+            - {$ref: '#/components/schemas/CurrentRequirement'}
+            - {type: 'null'}
+        currentScenarios:
+          type: array
+          items: {$ref: '#/components/schemas/AnalyzedScenario'}
+        proposedScenarios:
+          type: array
+          items: {$ref: '#/components/schemas/AnalyzedScenario'}
+        changedFields: {type: array, uniqueItems: true, items: {type: string, enum: [PRESENCE, SPECIFICATION, KEY, TITLE, STATEMENT, SCENARIOS]}}
+        warnings:
+          type: array
+          items: {$ref: '#/components/schemas/AnalysisWarning'}
+
+    CurrentRequirement:
+      type: object
+      additionalProperties: false
+      required: [id, entityVersionId, specificationVersionId, temporalState, specificationId, key, title, statement, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        entityVersionId: {$ref: '#/components/schemas/Uuid'}
+        specificationVersionId: {$ref: '#/components/schemas/Uuid'}
+        temporalState: {type: string, enum: [CURRENT, PROPOSED, HISTORICAL]}
+        specificationId: {$ref: '#/components/schemas/Uuid'}
+        key: {type: [string, 'null']}
+        title: {type: string}
+        statement: {type: string}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    AnalyzedScenario:
+      type: object
+      additionalProperties: false
+      required: [id, requirementId, title, preconditions, action, expectedOutcome, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        requirementId: {type: [string, 'null'], format: uuid}
+        title: {type: string}
+        preconditions: {type: array, items: {type: string}}
+        action: {type: string}
+        expectedOutcome: {type: string}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    AnalyzedConstraint:
+      type: object
+      additionalProperties: false
+      required: [id, changeId, statement, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        changeId: {$ref: '#/components/schemas/Uuid'}
+        statement: {type: string}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    AnalyzedDesignDecision:
+      type: object
+      additionalProperties: false
+      required: [id, changeId, title, decision, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        changeId: {$ref: '#/components/schemas/Uuid'}
+        title: {type: string}
+        decision: {type: string}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    AnalyzedImplementationTask:
+      type: object
+      additionalProperties: false
+      required: [id, changeId, key, title, completed, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        changeId: {$ref: '#/components/schemas/Uuid'}
+        key: {type: [string, 'null']}
+        title: {type: string}
+        completed: {type: boolean}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    DependencyImpact:
+      type: object
+      additionalProperties: false
+      required: [originRequirementId, direction, impactedEntity, depth, path]
+      properties:
+        originRequirementId: {$ref: '#/components/schemas/Uuid'}
+        direction: {type: string, enum: [DEPENDENCY, DEPENDENT]}
+        impactedEntity: {$ref: '#/components/schemas/TraceNode'}
+        depth: {type: integer, minimum: 1, maximum: 20}
+        path:
+          type: array
+          items: {$ref: '#/components/schemas/TracePathStep'}
+
+    TracePathStep:
+      type: object
+      additionalProperties: false
+      required: [from, into, link]
+      properties:
+        from: {$ref: '#/components/schemas/TraceNode'}
+        into: {$ref: '#/components/schemas/TraceNode'}
+        link: {$ref: '#/components/schemas/TraceLink'}
+
+    TraceNode:
+      type: object
+      additionalProperties: false
+      required: [kind, identity]
+      properties:
+        kind: {type: string, enum: [PROJECT, SPECIFICATION, REQUIREMENT, SCENARIO, CHANGE, REQUIREMENT_DELTA, CONSTRAINT, DESIGN_DECISION, IMPLEMENTATION_TASK, ACCEPTANCE_CRITERION, EVIDENCE, EXTERNAL_REFERENCE]}
+        identity: {$ref: '#/components/schemas/Uuid'}
+
+    TraceLink:
+      type: object
+      additionalProperties: false
+      required: [id, source, relation, target, origin, resolution, evidenceIds]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        source: {$ref: '#/components/schemas/TraceNode'}
+        relation: {const: DEPENDS_ON}
+        target: {$ref: '#/components/schemas/TraceNode'}
+        origin: {type: string, enum: [EXPLICIT, DERIVED, HEURISTIC]}
+        resolution: {type: string, enum: [RESOLVED, PARTIALLY_RESOLVED, UNRESOLVED, HEURISTIC]}
+        evidenceIds: {type: array, items: {$ref: '#/components/schemas/Uuid'}}
+
+    AnalysisWarning:
+      type: object
+      additionalProperties: false
+      required: [code, severity, requirementId, message, details]
+      properties:
+        code: {type: string, enum: [ADDED_REQUIREMENT_ALREADY_CURRENT, MODIFIED_REQUIREMENT_BASELINE_MISSING, REMOVED_REQUIREMENT_BASELINE_MISSING, SPECIFICATION_KEY_UNRESOLVED, MODIFIED_WITHOUT_DOCUMENTARY_CHANGE, PROPOSED_ONLY_REQUIREMENT_TRACEABILITY_UNAVAILABLE, TRACEABILITY_PATH_PARTIALLY_RESOLVED, TRACEABILITY_TRAVERSAL_TRUNCATED, ACCEPTANCE_CRITERIA_UNAVAILABLE]}
+        severity: {$ref: '#/components/schemas/DiagnosticSeverity'}
+        requirementId: {type: [string, 'null'], format: uuid}
+        message: {type: string}
+        details: {type: object, additionalProperties: {type: string}}
+
+    LocalServerBusyEnvelope:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, error]
+      properties:
+        apiVersion: {const: v1}
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, details]
+          properties:
+            code: {const: LOCAL_SERVER_BUSY}
+            message: {type: string, maxLength: 128}
+            details: {type: object, additionalProperties: false, maxProperties: 0}
+
     AugmentedContextRequest:
       type: object
       additionalProperties: false
@@ -1055,6 +1343,11 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/SuccessEnvelope'}
+    LocalServerBusy:
+      description: Every database worker of the local server stayed taken for the admission wait; nothing was read or changed, retry.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/LocalServerBusyEnvelope'}
     BadRequest:
       description: Invalid path/query/body input.
       content:

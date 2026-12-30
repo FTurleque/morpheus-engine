@@ -34,6 +34,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `http-failure-status-mapping` | [statut et code de chaque échec HTTP](http-failure-status-mapping.md) | [spec](../../../openspec/specs/http-failure-status-mapping/spec.md) |
 | `named-entity-resolution` | [réponse à un projet, un changement ou une exigence absents](named-entity-resolution.md) | [spec](../../../openspec/specs/named-entity-resolution/spec.md) |
 | `registered-workspace-resolution` | [répertoire d'un projet enregistré](registered-workspace-resolution.md) | [spec](../../../openspec/specs/registered-workspace-resolution/spec.md) |
+| `http-change-analysis` | [analyse d'un changement servie en HTTP](http-change-analysis.md) | [spec](../../../openspec/specs/http-change-analysis/spec.md) |
 | `http-service-answer-types` | [réponses typées des services de l'adaptateur HTTP](http-service-answer-types.md) | [spec](../../../openspec/specs/http-service-answer-types/spec.md) |
 | `remote-access-journal` | [journal d'accès du serveur distant](remote-access-journal.md) | [spec](../../../openspec/specs/remote-access-journal/spec.md) |
 | `remote-proxy-upstream-bounds` | [bornes des appels du proxy distant](remote-proxy-upstream-bounds.md) | [spec](../../../openspec/specs/remote-proxy-upstream-bounds/spec.md) |

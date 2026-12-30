@@ -6,14 +6,12 @@ import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.decision.DesignDecision;
 import com.morpheus.domain.requirement.RequirementDelta;
-import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.task.ImplementationTask;
 
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Immutable proposed-change input extracted from one normalized provider read without mutating CURRENT state. */
 public record ProposedChangeSet(
@@ -30,14 +28,9 @@ public record ProposedChangeSet(
         designDecisions = canonical(designDecisions, decision -> decision.id().toString(), "designDecisions");
         implementationTasks = canonical(implementationTasks, task -> task.id().toString(), "implementationTasks");
 
-        Set<RequirementId> affectedRequirements = new HashSet<>();
-        for (RequirementDelta delta : requirementDeltas) {
-            requireOwnedByChange(delta.changeId(), change.id(), "requirement delta", delta.id());
-            if (!affectedRequirements.add(delta.requirementId())) {
-                throw new IllegalArgumentException(
-                        "multiple deltas for one logical requirement are ambiguous: " + delta.requirementId());
-            }
-        }
+        requirementDeltas.forEach(item ->
+                requireOwnedByChange(item.changeId(), change.id(), "requirement delta", item.id()));
+        requireOneDeltaPerRequirement(change.id(), requirementDeltas);
         constraints.forEach(item -> requireOwnedByChange(item.changeId(), change.id(), "constraint", item.id()));
         designDecisions.forEach(item -> requireOwnedByChange(item.changeId(), change.id(), "design decision", item.id()));
         implementationTasks.forEach(item -> requireOwnedByChange(item.changeId(), change.id(), "implementation task", item.id()));
@@ -68,6 +61,18 @@ public record ProposedChangeSet(
                 .peek(item -> Objects.requireNonNull(item, name + " item"))
                 .sorted(Comparator.comparing(identity))
                 .toList();
+    }
+
+    private static void requireOneDeltaPerRequirement(ChangeId changeId, List<RequirementDelta> deltas) {
+        deltas.stream()
+                .collect(Collectors.groupingBy(RequirementDelta::requirementId))
+                .values().stream()
+                .filter(ofOneRequirement -> ofOneRequirement.size() > 1)
+                .min(Comparator.comparing(ofOneRequirement ->
+                        AmbiguousChangeProposalException.nameOf(ofOneRequirement.getFirst())))
+                .ifPresent(ambiguous -> {
+                    throw new AmbiguousChangeProposalException(changeId, ambiguous);
+                });
     }
 
     private static void requireOwnedByChange(ChangeId actual, ChangeId expected, String kind, Object id) {

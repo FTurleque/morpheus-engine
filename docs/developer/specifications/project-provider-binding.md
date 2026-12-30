@@ -144,7 +144,7 @@ flowchart LR
   `analyze_change` lit, et le résolveur de `WRITE_CHANGE`.
 - Les deux chemins de l'écriture, la commande locale et les serveurs, finissent dans le même
   `RegisteredProjectWriteCapabilityResolver`.
-- Les commandes `sync` et `analyze-change`, la route HTTP de synchronisation et les outils MCP `sync_project` et
+- Les commandes `sync` et `analyze-change`, les routes HTTP de synchronisation et d'analyse, et les outils MCP `sync_project` et
   `analyze_change` lisent aussi le provider d'un projet dans le catalogue, par `providerOf` ; cette lecture est décrite
   par [`project-ingestion-port`](project-ingestion-port.md).
 

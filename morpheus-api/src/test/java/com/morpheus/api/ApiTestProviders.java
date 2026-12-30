@@ -1,7 +1,12 @@
 package com.morpheus.api;
 
+import com.morpheus.application.identity.EntityIdentityResolver;
 import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
+import com.morpheus.application.read.ProviderReadRequest;
+import com.morpheus.application.read.ProviderReadResult;
+import com.morpheus.application.read.SpecificationContentReader;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.provider.markdown.StructuredMarkdownSpecificationContentReader;
 import com.morpheus.provider.markdown.StructuredMarkdownSpecificationProvider;
 import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
@@ -12,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** The catalog the launcher hands the servers, rebuilt for tests: OpenSpec before Markdown, as the launcher ranks them. */
 public final class ApiTestProviders {
@@ -37,5 +43,24 @@ public final class ApiTestProviders {
                         new StructuredMarkdownSpecificationContentReader(),
                         StructuredMarkdownSpecificationProvider.SOURCE_DIRECTORIES,
                         50)));
+    }
+
+    /** The OpenSpec provider alone, which hands {@code beforeRead} each workspace it is asked to read, before it reads it. */
+    public static PublishableProviderCatalog openSpecCalling(Consumer<Path> beforeRead) {
+        SpecificationContentReader openSpec = new OpenSpecSpecificationContentReader();
+        SpecificationContentReader observed = new SpecificationContentReader() {
+            @Override
+            public ProviderId providerId() {
+                return openSpec.providerId();
+            }
+
+            @Override
+            public ProviderReadResult read(ProviderReadRequest request, EntityIdentityResolver identities) {
+                beforeRead.accept(request.workspaceRoot());
+                return openSpec.read(request, identities);
+            }
+        };
+        return new PublishableProviderCatalog(List.of(new PublishableProvider(new OpenSpecSpecificationProvider(),
+                observed, OpenSpecSpecificationProvider.SOURCE_DIRECTORIES, 0)));
     }
 }

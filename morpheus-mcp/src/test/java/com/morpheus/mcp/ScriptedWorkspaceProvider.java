@@ -48,6 +48,8 @@ import java.util.Optional;
 final class ScriptedWorkspaceProvider implements SpecificationProvider, SpecificationContentReader {
     static final Path SOURCE = Path.of("sources", "requirements.txt");
     static final Path CHANGE = Path.of("sources", "change.txt");
+    /** What a title of the change starts with when the change modifies the requirement instead of adding it. */
+    static final String MODIFIED = "MODIFIED ";
     private static final ProviderId ID =new ProviderId("scripted");
 
     List<Diagnostic> refusal = List.of();
@@ -65,7 +67,7 @@ final class ScriptedWorkspaceProvider implements SpecificationProvider, Specific
         Files.write(workspace.resolve(SOURCE), List.of(titles));
     }
 
-    /** The one change of the workspace, which adds a requirement per title. */
+    /** The one change of the workspace, which adds a requirement per title, or modifies it after {@link #MODIFIED}. */
     static void propose(Path workspace, String... titles) throws IOException {
         Files.write(workspace.resolve(CHANGE), List.of(titles));
     }
@@ -129,15 +131,20 @@ final class ScriptedWorkspaceProvider implements SpecificationProvider, Specific
         ChangeProposal change = ChangeProposal.notArchived(
                 new ChangeId(identities.resolve(ID, "change", "change:scripted")), request.projectId(),
                 Optional.of("scripted"), "Scripted change", "Add requirements", List.of(), List.of(), List.of(), provenance);
-        List<RequirementDelta> added = titles(request.workspaceRoot(), CHANGE).stream()
-                .map(title -> new RequirementDelta(
-                        new RequirementDeltaId(identities.resolve(ID, "requirement-delta", "requirement-delta:" + title)),
-                        change.id(), RequirementDeltaKind.ADDED, specification.key(),
-                        new RequirementId(identities.resolve(ID, "requirement", "requirement:" + title)),
-                        Optional.of(title), title, Optional.of("The system SHALL " + title + "."), List.of(), provenance))
+        List<RequirementDelta> proposed = titles(request.workspaceRoot(), CHANGE).stream()
+                .map(line -> {
+                    RequirementDeltaKind kind = line.startsWith(MODIFIED)
+                            ? RequirementDeltaKind.MODIFIED : RequirementDeltaKind.ADDED;
+                    String title = kind == RequirementDeltaKind.MODIFIED ? line.substring(MODIFIED.length()) : line;
+                    return new RequirementDelta(
+                            new RequirementDeltaId(identities.resolve(ID, "requirement-delta", "requirement-delta:" + line)),
+                            change.id(), kind, specification.key(),
+                            new RequirementId(identities.resolve(ID, "requirement", "requirement:" + title)),
+                            Optional.of(title), title, Optional.of("The system SHALL " + title + "."), List.of(), provenance);
+                })
                 .toList();
         return new NormalizedProjectContent(project, List.of(specification), requirements, List.of(), List.of(change),
-                added, List.of(), List.of(), List.of(), List.of(), List.of(evidence), warnings, 0);
+                proposed, List.of(), List.of(), List.of(), List.of(), List.of(evidence), warnings, 0);
     }
 
     private static List<String> titles(Path workspace, Path source) {

@@ -162,6 +162,7 @@ GET /api/v1/projects/{projectId}/changes/{changeId}/acceptance-criteria
 GET /api/v1/projects/{projectId}/changes/{changeId}/design-decisions
 GET /api/v1/projects/{projectId}/changes/{changeId}/implementation-tasks
 GET /api/v1/projects/{projectId}/changes/{changeId}/context
+GET /api/v1/projects/{projectId}/changes/{changeId}/analysis?depth=
 GET /api/v1/projects/{projectId}/changes/{changeId}/status
 GET /api/v1/projects/{projectId}/changes/{changeId}/blocking-conditions
 ```
@@ -173,7 +174,12 @@ changements archivés que le snapshot n'a pas parce que l'archive dépasse son b
 pas. Quand ce nombre n'est pas nul, le `404` d'un changement introuvable le dit dans son message.
 
 `status` et `blocking-conditions` n'évaluent que le travail en cours : un changement archivé y reçoit `409 STATE_CONFLICT` avec
-`change is archived: <id>; only changes in progress are assessed`. Les autres lectures de ce bloc rendent un changement archivé.
+`change is archived: <id>; only changes in progress are assessed`. Les autres lectures de ce bloc, sauf `analysis`, rendent un changement archivé.
+
+`analysis` compare un changement en cours, lu dans le workspace enregistré tel qu'il est, au snapshot `ACTIVE`. La réponse est celle
+de `analyze-change --json` et de l'outil MCP `analyze_change` ; rien n'est écrit. `depth` va de 1 à 20 et vaut 2 par défaut. Un changement absent
+du workspace ou archivé y reçoit `404 NOT_FOUND` avec `change not found in the workspace: <id>`. Sur le serveur distant, cette route demande le
+rôle `WRITE`. Refus, bornes et mesures : [`http-change-analysis`](specifications/http-change-analysis.md).
 
 Contexte NEXUS live :
 

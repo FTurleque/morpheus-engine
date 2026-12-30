@@ -588,6 +588,10 @@ Un projet enregistré dont le répertoire n'existe plus sort aussi en `4` sur `s
 `project workspace is no longer a directory` et la racine enregistrée. `projects add --workspace` avec un répertoire absent sort en `2` :
 c'est l'appel qui est faux.
 
+`analyze-change` sort en `4` quand le changement écrit la même exigence sous deux sections, par exemple `ADDED` et `MODIFIED` :
+`change <changeId> has more than one delta for the requirement <clé> (ADDED, MODIFIED); write one`. Garder une seule des deux sections, puis
+relancer.
+
 `policy evaluate` et `policy dry-run` sur un projet qui n'existe pas sortent en `3` sans rapport : sans politique active, la décision serait
 `PASS`, et une faute de frappe passerait pour un succès.
 

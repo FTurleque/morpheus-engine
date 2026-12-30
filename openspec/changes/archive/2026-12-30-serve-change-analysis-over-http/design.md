@@ -9,10 +9,10 @@
   `UnknownChangeException` pour un changement absent ou archivé.
 - [EXISTANT VÉRIFIÉ] Une identité que la base ne connaît pas est tirée pour la durée de l'appel. Un changement jamais synchronisé n'a donc aucune
   identité qu'un appelant puisse nommer : il s'analyse après une synchronisation, sur les trois surfaces.
-- [EXISTANT VÉRIFIÉ] `UnknownChangeException` étend `IllegalArgumentException` : la règle commune de l'adaptateur en ferait un `400`. La CLI la
-  traduit en `NOT_FOUND`.
-- [EXISTANT VÉRIFIÉ] `MorpheusProjectSyncApiService` contient déjà, en méthodes privées, la vérification du provider enregistré, des racines
-  autorisées et du répertoire.
+- [EXISTANT VÉRIFIÉ] `UnknownChangeException` étend `ProjectEntityNotFoundException` : la règle commune de l'adaptateur en fait un `404`, sans
+  traduction dans le service.
+- [EXISTANT VÉRIFIÉ] `PublishableProviderCatalog#providerOf` rend le provider enregistré. `ApiProjectWorkspace#of` vérifie les racines
+  autorisées et le répertoire ; c'est la seule classe d'`api` qui a le droit de le demander.
 - [EXISTANT VÉRIFIÉ] `MorpheusRemoteRoutePolicy` doit couvrir exactement `MorpheusHttpRouteTable`. `MorpheusRemoteHttpServer#usesPrivilegedConcurrency`
   compte toute requête de rôle WRITE, quelle que soit sa méthode.
 - [EXISTANT VÉRIFIÉ] `MorpheusRemoteProxyTransport` donne 60 s au rôle READ et 300 s aux rôles WRITE et ADMIN.
@@ -31,7 +31,7 @@
 
 - **API HTTP** : `MorpheusChangeAnalysisApiService` (à créer, `com.morpheus.api`), construit avec le catalogue de providers et les racines
   autorisées, comme le service de synchronisation. `MorpheusChangesHttpRoutes` gagne la sous-ressource `analysis`.
-- **Socle applicatif** : la résolution du workspace enregistré vient de `resolve-the-registered-workspace-once-in-the-application` ; le service lui remet la
+- **Socle applicatif** : la résolution du workspace enregistré est celle de `RegisteredWorkspace`, demandée par `ApiProjectWorkspace`, qui lui remet la
   politique `AllowedWorkspaceRoots`. Rien n'est recopié.
 - **Requêtes et analyse** : `WorkspaceChangeAnalysis` et `CompactChangeAnalysisViewService`, inchangés.
 - Le runtime vient d'`ApiRuntime` : aucune racine de composition nouvelle (ADR-0162). La liste des appelants de
@@ -44,7 +44,7 @@ Sans objet : aucun type du domaine ne change.
 ## Traitements et interactions
 
 1. Lire et valider les deux identités et `depth` ; refuser tout autre paramètre.
-2. Trouver le projet, son provider enregistré et son workspace autorisé.
+2. Trouver le projet, son provider enregistré, son snapshot `ACTIVE`, puis son workspace autorisé. Cet ordre est celui de la CLI et de MCP.
 3. Analyser, puis rendre la vue compacte dans l'enveloppe commune.
 
 Le travail tourne sur `DatabaseCallWorkers`, comme toute route qui touche la base : une analyse occupe un exécutant pendant la lecture du
@@ -63,7 +63,7 @@ Sans objet.
 | Succès | `200`, vue compacte d'`analyze_change` (version de schéma comprise) dans `data` |
 | Refus | voir Gestion des erreurs |
 | Manifeste | `change.analysis`, intention `READ`, colonne `http` renseignée, note sur le rôle distant |
-| OpenAPI | `morpheus-v1.yaml` : opération `analyzeChange`, schéma de réponse fermé, `400`, `401`, `404`, `409`, `429` |
+| OpenAPI | `morpheus-v1.yaml` : opération `analyzeChange`, schéma de réponse fermé, `400`, `401`, `404`, `409`, `429` ; `morpheus-v1-remote-m26.yaml` : `401`, `403`, `429`, `502`, `503`, `504` de la façade |
 
 ## Persistance et intégrité
 
@@ -95,8 +95,11 @@ nomme celui qui a servi. Un fichier modifié pendant la lecture produit une anal
 | workspace disparu | `409` | le projet, sans le répertoire |
 | lecture incomplète | `409` | catégories et fichiers relatifs |
 | workspace hors des racines autorisées | celui de `sync` pour ce refus | sans chemin |
-| serveur occupé, plafond privilégié | `429` | codes existants |
-| échéance du mandataire | celui du rôle WRITE | code existant |
+| exigence écrite sous deux sections | `409` | le changement, l'exigence et ses deltas |
+| serveur occupé, plafond privilégié, plafond de la façade | `429` | codes existants ; seul le plafond privilégié épargne les lectures, tant qu'un exécutant de base est libre |
+| échéance du mandataire, réponse ou créneau de réponse | celui du rôle WRITE | codes existants |
+| réponse au-delà de la borne du mandataire | `502` | code existant, réponse refusée entière |
+| journal d'accès indisponible | `503` | `ACCESS_JOURNAL_UNAVAILABLE` |
 
 Un refus se répète sans risque : rien n'a été écrit.
 
@@ -108,7 +111,7 @@ Le journal d'accès distant classe une requête de rôle WRITE parmi celles qui 
 ## Performance et stratégie de mesure
 
 Coût attendu : celui de la lecture d'un workspace, sans l'écriture. La synchronisation de ce dépôt a été relevée à environ 7 s à chaud le
-2026-12-26. À mesurer sur la route : durée à chaud et taille de réponse, sur ce dépôt et sur le plus gros corpus disponible, à comparer à l'échéance de
+2026-12-26. À mesurer sur la route : durée à chaud et taille de réponse, sur ce dépôt et sur un workspace OpenSpec généré au profil M19, à comparer à l'échéance de
 300 s et à la borne de réponse du mandataire. Aucun budget nouveau n'est fixé.
 
 ## Compatibilité, migration et retour arrière
@@ -142,10 +145,11 @@ flowchart LR
         facade["MorpheusRemoteHttpServer"]
         routes["MorpheusChangesHttpRoutes"]
         service["MorpheusChangeAnalysisApiService (cible)"]
+        workspace["ApiProjectWorkspace"]
         racines["AllowedWorkspaceRoots"]
     end
     subgraph socle["Socle applicatif"]
-        resolution["Résolution du workspace enregistré (autre change)"]
+        resolution["RegisteredWorkspace"]
         catalogue["PublishableProviderCatalog"]
     end
     subgraph analyse["Requêtes et analyse"]
@@ -155,8 +159,9 @@ flowchart LR
     autres["CLI et MCP"]
     facade -->|"rôle WRITE"| routes
     routes -.-> service
-    service -.-> resolution
-    resolution -.-> racines
+    service -.-> workspace
+    workspace --> resolution
+    workspace --> racines
     service -.-> catalogue
     service -.-> assembleur
     service -.-> vue
@@ -182,12 +187,14 @@ sequenceDiagram
     C->>F: GET …/changes/ID/analysis
     alt rôle READ
         F-->>C: 403
+    else ligne d'accès non écrite
+        F-->>C: 503
     else plafond privilégié atteint
         F-->>C: 429
     else rôle WRITE ou ADMIN
         F->>L: requête relayée, échéance de 300 s
         L->>S: identités et profondeur validées
-        S->>S: provider, racines autorisées, répertoire
+        S->>S: provider, snapshot ACTIVE, répertoire autorisé
         S->>W: analyze(projet, provider, workspace, changement, profondeur)
         W->>P: lecture du workspace, identités en lecture seule
         P-->>W: contenu normalisé
@@ -212,16 +219,18 @@ flowchart TD
     projet -->|"non"| e404a["404, projet"]
     projet -->|"oui"| provider{"Provider embarqué ?"}
     provider -->|"non"| e409a["409, provider"]
-    provider -->|"oui"| lieu{"Workspace autorisé et présent ?"}
+    provider -->|"oui"| actif{"Snapshot ACTIVE ?"}
+    actif -->|"non"| e409c["409, jamais synchronisé"]
+    actif -->|"oui"| lieu{"Workspace autorisé et présent ?"}
     lieu -->|"hors racines"| eRacine["Refus de sync, sans chemin"]
     lieu -->|"disparu"| e409b["409, workspace"]
-    lieu -->|"oui"| actif{"Snapshot ACTIVE ?"}
-    actif -->|"non"| e409c["409, jamais synchronisé"]
-    actif -->|"oui"| lecture{"Lecture complète ?"}
+    lieu -->|"oui"| lecture{"Lecture complète ?"}
     lecture -->|"non"| e409d["409, catégories non lues"]
     lecture -->|"oui"| change{"Changement en cours connu ?"}
     change -->|"non"| e404b["404, changement"]
-    change -->|"oui"| ok(["200, analyse"])
+    change -->|"oui"| delta{"Un seul delta par exigence ?"}
+    delta -->|"non"| e409e["409, exigence sous deux sections"]
+    delta -->|"oui"| ok(["200, analyse"])
 ```
 
 Une analyse n'est rendue qu'au bout du chemin : aucune branche ne rend un contenu partiel.
@@ -267,25 +276,26 @@ Le client READ garde toutes les lectures du snapshot publié.
 - Choix : WRITE, comme `sync` et `portfolio.traverse`, pour trois faits : la route lit des fichiers non publiés, elle coûte une lecture de workspace,
   et seul ce rôle a le plafond privilégié et une échéance de 300 s.
 - Alternatives écartées : READ, qui laisserait chaque lecteur saturer les exécutants et couperait à 60 s ; un rôle nouveau, hors de proportion.
-- Compromis : un lecteur doit demander l'analyse à un pair WRITE ; le message d'échéance invite à vérifier un effet qui n'existe pas. Passer à READ
+- Compromis : un lecteur doit demander l'analyse à un pair WRITE ; le message d'échéance invite à vérifier un effet qui n'existe pas. WRITE permet
+  aussi de saturer les exécutants de base : le plafond privilégié, 16 par défaut, dépasse leur nombre, 8, et les lectures sont alors refusées. Passer à READ
   plus tard ne casse aucun client, l'inverse si.
 - ADR : aucun.
 
-### D3 : attendre la résolution partagée du workspace
+### D3 : employer la résolution partagée du workspace
 
 - Nature : [PROPOSITION]
 - Exigences servies : La route d'analyse ne publie rien et ne divulgue aucun emplacement
-- Choix : dépendre de `resolve-the-registered-workspace-once-in-the-application`.
-- Alternatives écartées : extraire les méthodes privées du service de synchronisation dans l'adaptateur, défaites ensuite par l'autre change.
-- Compromis : un ordre d'application.
+- Choix : `ApiProjectWorkspace#of`, livré par `resolve-the-registered-workspace-once-in-the-application`.
+- Alternatives écartées : une résolution propre au service d'analyse, que `RegisteredWorkspaceHasOneResolverArchitectureTest` refuse.
+- Compromis : aucun.
 - ADR : aucun.
 
-### D4 : traduire le changement inconnu dans le service
+### D4 : laisser la règle commune répondre au changement inconnu
 
 - Nature : [PROPOSITION]
 - Exigences servies : Un refus d'analyse a un statut HTTP nommé, distinct d'une analyse vide
-- Choix : le service traduit `UnknownChangeException` en `404`, comme la CLI en `NOT_FOUND`.
-- Alternatives écartées : changer la règle commune des `IllegalArgumentException`, qui toucherait toutes les routes.
+- Choix : aucune traduction dans le service ; la règle commune rend `404` pour toute `ProjectEntityNotFoundException`.
+- Alternatives écartées : un `catch` dans le service, second propriétaire du même statut.
 - Compromis : aucun.
 - ADR : aucun.
 
@@ -306,15 +316,16 @@ Le client READ garde toutes les lectures du snapshot publié.
 | La route d'analyse ne publie rien et ne divulgue aucun emplacement | Aucune écriture ; Workspace hors des racines autorisées ; Sources rendues relatives | `MorpheusChangeAnalysisDisclosureTest`, lien symbolique compris | à écrire |
 | L'analyse distante demande le rôle WRITE et reste dans les bornes du mandataire | Rôles | `MorpheusRemoteRoutePolicyTest` et test de la façade distante | à compléter |
 | L'analyse distante demande le rôle WRITE et reste dans les bornes du mandataire | Plafond ; Échéance | tests de la façade distante avec un amont ralenti | à écrire |
-| Un refus d'analyse a un statut HTTP nommé, distinct d'une analyse vide | Les six scénarios | `MorpheusChangeAnalysisHttpRouteTest` | à écrire |
+| Un refus d'analyse a un statut HTTP nommé, distinct d'une analyse vide | Les sept scénarios | `MorpheusChangeAnalysisHttpRouteTest` | à écrire |
 
 ## Documentation durable et diagrammes à mettre à jour
 
 - `docs/developer/specifications/http-change-analysis.md` (à créer), avec les quatre vues.
 - `docs/developer/CHANGE_ANALYSIS.md`, `docs/developer/API.md`, `docs/developer/specifications/mcp-quality-and-analysis.md` (exclusion et renvoi),
-  `docs/developer/reference/PUBLIC_SURFACES.md`, `docs/user/TEAM_REMOTE_SERVER.md` (rôles), `docs/project/governance/ROADMAP.md`, notes de la
+  `docs/user/TEAM_REMOTE_SERVER.md` (rôles), `docs/project/governance/ROADMAP.md`, notes de la
   version qui le portera.
 
 ## Questions ouvertes
 
-Aucune.
+- Faut-il réserver des exécutants de base aux lectures ? Huit analyses ou synchronisations en cours les prennent tous. Les réserver modifierait
+  BE-0159 : décision du mainteneur, hors de ce change, qui ne l'attend pas.

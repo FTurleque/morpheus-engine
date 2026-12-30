@@ -41,7 +41,7 @@ borne est atteinte.
 | écriture répondue, créneau obtenu avant l'échéance comptée depuis l'envoi | réponse amont relayée avec son statut | créneau rendu après l'écriture |
 | écriture répondue, aucun créneau avant cette échéance | `504 RESPONSE_BUDGET_WRITE_TIMEOUT`, résultat inconnu ; corps amont fermé ; compté dans `throttledPrivilegedRequests` | aucun pris, aucun rendu |
 | réponse amont sans `Content-Length` borné ou au-delà de la taille | `502 UPSTREAM_LENGTH_REQUIRED` / `UPSTREAM_RESPONSE_TOO_LARGE` | créneau rendu |
-| interruption pendant l'attente d'un créneau | `503 UPSTREAM_INTERRUPTED`, corps amont fermé | aucun pris |
+| interruption pendant l'attente de la réponse amont ou d'un créneau | `503 UPSTREAM_INTERRUPTED` ; la requête a pu être relayée ; corps amont fermé s'il était reçu | celui d'une lecture est rendu ; une écriture n'en a pas pris |
 
 Le nombre de créneaux est `MorpheusRemoteHttpServer.MAX_PROXY_IN_FLIGHT_BYTES / MAX_PROXY_RESPONSE_BYTES`, et le
 sémaphore est équitable : l'attente d'une écriture, par `tryAcquire` avec le reste de l'échéance, garde l'ordre

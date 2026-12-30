@@ -184,9 +184,19 @@ faisait échouer toute l'évaluation. Les deux rendent maintenant `UNKNOWN` avec
 override explicite : [POLICY_PACKS.md](POLICY_PACKS.md#une-garde-dont-le-changement-est-absent-ou-archivé). Archiver un changement
 OpenSpec change son identifiant : retirer ses gardes au moment de l'archiver évite cet arrêt.
 
+**Nouveau : analyser un changement en HTTP.** `GET /api/v1/projects/{projectId}/changes/{changeId}/analysis?depth=` rend ce que rendent
+`analyze-change --json` et l'outil MCP `analyze_change` : ce que le changement en cours, lu dans le workspace tel qu'il est, touche dans la dernière
+publication. Rien n'est écrit. Un changement absent du workspace ou archivé reçoit `404`, un projet jamais synchronisé `409`. Sur le serveur distant,
+la route demande le rôle `WRITE` ([TEAM_REMOTE_SERVER.md](TEAM_REMOTE_SERVER.md#rôles-et-autorisation-distante)). Aucune réponse existante ne change.
+
 **Analyse d'un changement : l'archive n'est plus lue.** `analyze-change` et l'outil MCP `analyze_change` ne lisent pas les changements
 archivés du workspace. L'analyse d'un changement en cours rend le même résultat, et un document archivé mal formé ne la refuse plus ;
 `sync` le refuse toujours, en nommant le fichier.
+
+**Analyse d'un changement : une exigence écrite sous deux sections est un refus d'état.** Quand un changement écrit la même exigence sous deux
+sections, par exemple `ADDED` et `MODIFIED`, `analyze-change` sort en 4 et non plus en 2, avec `change <changeId> has more than one delta for the
+requirement <clé> (ADDED, MODIFIED); write one`. L'outil MCP `analyze_change` rend toujours une erreur ; son texte nomme maintenant le
+changement, l'exigence par sa clé et les sections. À faire : un script qui lisait 2 traite 4 ; garder une seule section, puis relancer.
 
 **Plugins provider : à reconstruire.** L'API du SDK passe à la version 2. Un plugin qui déclare `sdk.apiVersion=1` est refusé avant
 d'être chargé, avec `SDK_API_VERSION_MISMATCH` ; il reste visible dans la liste des plugins. Le reconstruire contre 1.2.6 et

@@ -71,6 +71,7 @@ public final class MorpheusHttpRouteTable {
             route("projects/{projectId}/changes/{changeId}/design-decisions", GET),
             route("projects/{projectId}/changes/{changeId}/implementation-tasks", GET),
             route("projects/{projectId}/changes/{changeId}/context", GET),
+            route("projects/{projectId}/changes/{changeId}/analysis", GET),
             route("projects/{projectId}/changes/{changeId}/status", GET),
             route("projects/{projectId}/changes/{changeId}/blocking-conditions", GET),
             route("projects/{projectId}/changes/{changeId}/orchestration", GET),

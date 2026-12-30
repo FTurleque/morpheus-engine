@@ -1,19 +1,12 @@
 package com.morpheus.api;
 
 import com.morpheus.api.local.MorpheusHttpServer;
-import com.morpheus.application.identity.EntityIdentityResolver;
 import com.morpheus.application.operability.OperationalRecorder;
-import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
-import com.morpheus.application.read.ProviderReadRequest;
-import com.morpheus.application.read.ProviderReadResult;
-import com.morpheus.application.read.SpecificationContentReader;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.source.SourceLocator;
-import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
-import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -149,7 +142,7 @@ class MorpheusProjectSyncDisclosureTest {
         Path outside = ApiTestProviders.openSpecWorkspace(tempDirectory.resolve("outside"));
         Path database = tempDirectory.resolve("morpheus.db");
         List<Path> read = new ArrayList<>();
-        MorpheusProjectSyncApiService confined = confinedTo(database, readingInto(read), root);
+        MorpheusProjectSyncApiService confined = confinedTo(database, ApiTestProviders.openSpecCalling(read::add), root);
 
         for (Path workspace : List.of(outside, tempDirectory.resolve("never-created"))) {
             String projectId = project(database, SourceLocator.file(workspace.toString())).toString();
@@ -186,7 +179,7 @@ class MorpheusProjectSyncDisclosureTest {
     private void assertLinkRefusedBySync(Path root) {
         Path database = tempDirectory.resolve("morpheus.db");
         List<Path> read = new ArrayList<>();
-        MorpheusProjectSyncApiService confined = confinedTo(database, readingInto(read), root);
+        MorpheusProjectSyncApiService confined = confinedTo(database, ApiTestProviders.openSpecCalling(read::add), root);
         for (String linked : List.of("linked", "linked/project", "linked/missing")) {
             String projectId = project(database, SourceLocator.file(root.resolve(linked).toString())).toString();
 
@@ -211,7 +204,7 @@ class MorpheusProjectSyncDisclosureTest {
         Path database = tempDirectory.resolve("morpheus.db");
         List<Path> read = new ArrayList<>();
         MorpheusProjectSyncApiService confined = new MorpheusProjectSyncApiService(
-                database, OperationalRecorder.noop(), Optional.of(roots), readingInto(read));
+                database, OperationalRecorder.noop(), Optional.of(roots), ApiTestProviders.openSpecCalling(read::add));
         String projectId = project(database, SourceLocator.file(workspace.toString())).toString();
         AllowedWorkspaceRootsTest.awaitFileSystemClockTickAfterCreationOf(outer, tempDirectory);
         Path replaced = tempDirectory.resolve("outer-original");
@@ -238,25 +231,6 @@ class MorpheusProjectSyncDisclosureTest {
                 () -> confinedTo(database, ApiTestProviders.catalog(), root).sync(gone, Optional.empty()));
 
         assertEquals("project workspace is no longer a directory: " + gone, refused.getMessage());
-    }
-
-    /** The OpenSpec provider, which writes down each workspace it is asked to read. */
-    private static PublishableProviderCatalog readingInto(List<Path> read) {
-        SpecificationContentReader openSpec = new OpenSpecSpecificationContentReader();
-        SpecificationContentReader recording = new SpecificationContentReader() {
-            @Override
-            public ProviderId providerId() {
-                return openSpec.providerId();
-            }
-
-            @Override
-            public ProviderReadResult read(ProviderReadRequest request, EntityIdentityResolver identities) {
-                read.add(request.workspaceRoot());
-                return openSpec.read(request, identities);
-            }
-        };
-        return new PublishableProviderCatalog(List.of(new PublishableProvider(new OpenSpecSpecificationProvider(),
-                recording, OpenSpecSpecificationProvider.SOURCE_DIRECTORIES, 0)));
     }
 
     private static MorpheusProjectSyncApiService confinedTo(

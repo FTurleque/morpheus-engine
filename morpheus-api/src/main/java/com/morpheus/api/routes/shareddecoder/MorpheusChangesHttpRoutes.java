@@ -4,6 +4,7 @@ import com.morpheus.api.AugmentedContextRequest;
 import com.morpheus.api.LifecycleMutationRequest;
 import com.morpheus.api.MorpheusApiService;
 import com.morpheus.api.MorpheusAugmentedContextApiService;
+import com.morpheus.api.MorpheusChangeAnalysisApiService;
 import com.morpheus.api.MorpheusChangeQueryApiService;
 import com.morpheus.api.MorpheusControlledLifecycleApiService;
 import com.morpheus.api.MorpheusDiagnosticsApiService;
@@ -28,6 +29,7 @@ public final class MorpheusChangesHttpRoutes {
     private static final String LIMIT = "limit";
 
     private final MorpheusChangeQueryApiService service;
+    private final MorpheusChangeAnalysisApiService analysisService;
     private final MorpheusDiagnosticsApiService diagnosticsService;
     private final MorpheusAugmentedContextApiService augmentedContextService;
     private final MorpheusJarvisOrchestrationApiService jarvisOrchestrationService;
@@ -42,6 +44,7 @@ public final class MorpheusChangesHttpRoutes {
             MorpheusHttpRequestDecoder requestDecoder) {
         this(
                 Objects.requireNonNull(facade, "facade").changeQueryService(),
+                facade.changeAnalysisService(),
                 facade.diagnosticsService(),
                 augmentedContextService,
                 jarvisOrchestrationService,
@@ -51,12 +54,14 @@ public final class MorpheusChangesHttpRoutes {
 
     MorpheusChangesHttpRoutes(
             MorpheusChangeQueryApiService service,
+            MorpheusChangeAnalysisApiService analysisService,
             MorpheusDiagnosticsApiService diagnosticsService,
             MorpheusAugmentedContextApiService augmentedContextService,
             MorpheusJarvisOrchestrationApiService jarvisOrchestrationService,
             MorpheusControlledLifecycleApiService controlledLifecycleService,
             MorpheusHttpRequestDecoder requestDecoder) {
         this.service = Objects.requireNonNull(service, "service");
+        this.analysisService = Objects.requireNonNull(analysisService, "analysisService");
         this.diagnosticsService = Objects.requireNonNull(diagnosticsService, "diagnosticsService");
         this.augmentedContextService = Objects.requireNonNull(augmentedContextService, "augmentedContextService");
         this.jarvisOrchestrationService = Objects.requireNonNull(jarvisOrchestrationService, "jarvisOrchestrationService");
@@ -115,11 +120,10 @@ public final class MorpheusChangesHttpRoutes {
             case "design-decisions" -> ok(service.designDecisions(projectId, changeId, page(query)));
             case "implementation-tasks" -> ok(service.implementationTasks(projectId, changeId, page(query)));
             case "context" -> {
-                query.rejectUnknown(Set.of("depth"));
-                int depth = query.intValue(
-                        "depth", MorpheusApiService.DEFAULT_DEPTH, 1, MorpheusApiService.MAX_DEPTH);
+                int depth = depthOf(query);
                 yield ok(service.changeContext(projectId, changeId, depth));
             }
+            case "analysis" -> ok(analysisService.analyze(projectId, changeId, depthOf(query)));
             case "status" -> {
                 query.rejectUnknown(Set.of());
                 yield ok(diagnosticsService.changeStatus(projectId, changeId));
@@ -138,6 +142,11 @@ public final class MorpheusChangesHttpRoutes {
             }
             default -> throw ApiFailure.notFound("unknown change subresource: " + child);
         };
+    }
+
+    private static int depthOf(MorpheusHttpQuery query) {
+        query.rejectUnknown(Set.of("depth"));
+        return query.intValue("depth", MorpheusApiService.DEFAULT_DEPTH, 1, MorpheusApiService.MAX_DEPTH);
     }
 
     private PageRequest page(MorpheusHttpQuery query) {

@@ -18,13 +18,16 @@ Le code est dans `com.morpheus.application.analysis` : `ChangeAnalysisService` p
 ## De la demande au résultat
 
 `WorkspaceChangeAnalysis` est le seul enchaînement : il lit le workspace enregistré par le provider du projet, en extrait le
-`ProposedChangeSet` et le confronte au snapshot `ACTIVE`. `analyze-change` (CLI) et `analyze_change` (MCP) l'appellent et
-rendent le même JSON ; aucun transport ne construit `ChangeAnalysisService`, et l'analyse n'a pas de route HTTP.
+`ProposedChangeSet` et le confronte au snapshot `ACTIVE`. `analyze-change` (CLI), `analyze_change` (MCP) et la route HTTP `analysis` l'appellent et
+rendent la même vue ; aucun transport ne construit `ChangeAnalysisService`.
 La lecture ne demande pas l'archive du workspace ([lecture courante](specifications/current-workspace-read.md)).
 
 La lecture résout les identités par `ReadOnlyEntityIdentityResolver` : une entité que la base connaît garde la sienne, une
 entité inconnue en reçoit une le temps de l'appel, jamais enregistrée. Dans le résultat, une exigence seulement proposée
 se reconnaît donc à sa clé, pas à son identifiant.
+
+Un changement qui écrit la même exigence sous deux sections n'a pas de proposition unique : `ProposedChangeSet` le refuse par
+`AmbiguousChangeProposalException`, un refus d'état (code 4, HTTP 409, erreur d'outil MCP) qui nomme l'exigence et ses deltas.
 
 ## Règles
 
@@ -115,6 +118,7 @@ Deux limites à connaître :
 ## Voir aussi
 
 - [L'analyse servie par MCP](specifications/mcp-quality-and-analysis.md) : arguments, refus, tailles, diagrammes.
+- [L'analyse servie en HTTP](specifications/http-change-analysis.md) : route, rôle distant, refus, mesures, diagrammes.
 - [Coût de la traversée de l'analyse](specifications/change-analysis-traversal-cost.md).
 - [ADR-0081](../architecture/adr/DATA-0081-first-class-acceptance-verification-evidence.md) (critères d'acceptation),
   [ADR-0118](../architecture/adr/ARCH-0118-tracabilite-typee-et-taxonomie-controlee.md) (taxonomie des relations),

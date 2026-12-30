@@ -154,7 +154,8 @@ La façade tient sa place pendant l'attente et relaie le refus avec son code et 
 
 - `[EXISTANT VÉRIFIÉ]` « A peak does not become contention failures » n'est vérifié par aucun test : le changement archivé n'en
   donne qu'une mesure. Preuve manquante.
-- `[EXISTANT VÉRIFIÉ]` Les documents OpenAPI du serveur local ne déclarent pas la réponse `429 LOCAL_SERVER_BUSY`.
+- `[EXISTANT VÉRIFIÉ]` Parmi les opérations des documents OpenAPI du serveur local, seule `analyzeChange` déclare la réponse
+  `429 LOCAL_SERVER_BUSY`, que toute route de la file commune peut rendre.
 - `[EXISTANT VÉRIFIÉ]` Les refus locaux ne sont comptés par aucune métrique, ce que `OPERABILITY.md` dit.
 - `[EXISTANT VÉRIFIÉ]` `LocalAdmissionTest` place ses propres gestionnaires derrière le serveur décoré. Que le serveur réel
   enregistre ses contextes à travers lui est tenu par les tests d'architecture.

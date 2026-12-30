@@ -1,11 +1,11 @@
 # Feuille de route — MORPHEUS
 
-Mise à jour : 29 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026) · Version en préparation : 1.2.6
+Mise à jour : 30 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026) · Version en préparation : 1.2.6
 
 ## En bref
 
 - **But** : suivre les exigences d'un projet, leurs changements et leurs preuves, sur le poste, et y répondre par ligne de commande, API ou assistant IA.
-- **Où on en est** : sept étapes sur neuf sont livrées. La 1.2.5 rend l'application utilisable dès la première heure.
+- **Où on en est** : huit étapes sur dix sont livrées. La 1.2.5 rend l'application utilisable dès la première heure.
 - **Prochaine étape** : relire les réponses enregistrées de MINOS et de NEXUS, puis fermer leur issue.
 - **Ce qui bloque** : rien n'empêche de travailler. La suite du produit attend un choix du propriétaire.
 
@@ -21,14 +21,16 @@ Mise à jour : 29 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026)
 | 6. Durcissement (1.2.1 et 1.2.4) | Dépôt, sécurité et documentation consolidés | Livré | |
 | 7. Premier contact (1.2.5) | Trouver, comprendre et être aidé sans connaître l'outil | Livré | 14 / 14 |
 | 8. Entretien des contrôles | Essais avec de vraies réponses | En cours | 0 / 1 |
-| 9. Prochain jalon | La suite du produit | À décider | |
+| 9. Analyser un changement par l'API HTTP (1.2.6) | La même analyse que par un assistant, pour un serveur d'équipe | Livré | 1 / 1 |
+| 10. Prochain jalon | La suite du produit | À décider | |
 
-L'avancement compte les changements OpenSpec archivés (étape 7) et les issues fermées (étape 8).
+L'avancement compte les changements OpenSpec archivés (étapes 7 et 9) et les issues fermées (étape 8).
 
 ```mermaid
 flowchart LR
     acquis["Étapes 1 à 7<br/>Livrées"] --> entretien["Étape 8 : entretien des contrôles<br/>En cours"]
-    acquis --> suite["Étape 9 : prochain jalon<br/>À décider"]
+    acquis --> analyse["Étape 9 : analyse par l'API HTTP<br/>Livrée"]
+    acquis --> suite["Étape 10 : prochain jalon<br/>À décider"]
     choix(["Décision n° 1"]) --> suite
     essais(["Relecture<br/>des enregistrements"]) --> entretien
 ```
@@ -37,9 +39,9 @@ flowchart LR
 
 | Ordre | Action | Qui | Étape |
 |---|---|---|---|
-| 1 | Choisir le sujet du prochain jalon | Propriétaire | 9 |
+| 1 | Choisir le sujet du prochain jalon | Propriétaire | 10 |
 | 2 | Relire les réponses enregistrées de MINOS et de NEXUS, puis fermer l'issue #419 | Propriétaire | 8 |
-| 3 | Trancher la signature de l'installateur Windows | Propriétaire | 9 |
+| 3 | Trancher la signature de l'installateur Windows | Propriétaire | 10 |
 
 ## Étapes en détail
 
@@ -170,7 +172,19 @@ Les tests relisent aussi de vraies réponses de MINOS et de NEXUS, prises sur un
 
 **Détail** : [risques](../../architecture/risks/register.md).
 
-### 9. Prochain jalon — À décider
+<details>
+<summary><strong>9. Analyser un changement par l'API HTTP (1.2.6) — Livré</strong></summary>
+
+**Pourquoi** : un client du serveur d'équipe ne pouvait pas demander l'impact d'un changement en cours.
+
+- L'API locale et le serveur d'équipe rendent la même analyse que la commande et que l'assistant.
+- Le serveur d'équipe la réserve aux droits d'écriture.
+
+**Détail** : [contrat](../../developer/specifications/http-change-analysis.md).
+
+</details>
+
+### 10. Prochain jalon — À décider
 
 **Pourquoi** : aucun jalon n'est ouvert, et plusieurs sujets relevés attendent leur tour.
 
@@ -189,7 +203,7 @@ Les tests relisent aussi de vraies réponses de MINOS et de NEXUS, prises sur un
 
 | N° | Décision du propriétaire | Ce qu'elle débloque | Sans réponse |
 |---|---|---|---|
-| 1 | Choisir le sujet du prochain jalon | L'étape 9 | L'application reste en entretien |
+| 1 | Choisir le sujet du prochain jalon | L'étape 10 | L'application reste en entretien |
 | 2 | Signer ou non l'installateur Windows, selon la licence ou le coût | Une installation sans avertissement | Windows continue d'afficher « éditeur inconnu » |
 
 ## Risques
@@ -236,7 +250,6 @@ Ce que l'application ne fait pas encore. Une idée retenue devient une étape.
 |---|---|---|---|
 | Relier une exigence au changement qui l'a créée | Savoir d'où vient une règle | Aucune : l'historique est livré | [Projet](../history/ROADMAP_2026-12-27.md) |
 | Donner un nom court à un projet | Ne plus manipuler d'identifiant | Utilité à confirmer | [Projet](../history/ROADMAP_2026-12-27.md) |
-| Analyser un changement par l'API HTTP | Même analyse que par MCP pour un serveur d'équipe | Choix du propriétaire | [Projet](../history/ROADMAP_2026-12-27.md) |
 | Connexion par annuaire d'entreprise | Réutiliser les comptes existants (RT-07) | Besoin réel d'une équipe | [Projet](../../architecture/risks/register.md) |
 | Bilan périodique des exigences | Voir ce qui a été ajouté, modifié ou laissé sans preuve | Accord du propriétaire | Proposition |
 

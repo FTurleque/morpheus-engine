@@ -158,6 +158,17 @@ class QualityAndChangeAnalysisMcpToolsTest {
     }
 
     @Test
+    void aChangeThatWritesOneRequirementUnderTwoSectionsIsRefusedByTheRequirementAndNothingIsWritten() throws IOException {
+        String changeId = changeId();
+        ScriptedWorkspaceProvider.propose(workspace, "revoke", ScriptedWorkspaceProvider.MODIFIED + "revoke");
+        Path before = Files.copy(database, temporaryDirectory.resolve("before.db"));
+
+        assertEquals("change " + changeId + " has more than one delta for the requirement revoke (ADDED, MODIFIED); write one",
+                refused("analyze_change", Map.of("projectId", projectId, "changeId", changeId)));
+        assertEquals(-1L, Files.mismatch(before, database), "the database file changed");
+    }
+
+    @Test
     void aDepthOrAPageOutOfBoundsIsRefusedBeforeTheDatabaseIsOpened() throws IOException {
         Files.delete(database);
         int reads = provider.reads;

@@ -12,7 +12,8 @@ CLI imprime.
 - **Acteurs** : client MCP et le modèle qu'il sert ; une personne ou un script qui lance `quality` ou `analyze-change`.
 - **Inclus** : les outils `get_quality_report` et `analyze_change` ; l'assembleur unique de chacune des deux lectures.
 - **Exclus** : le calcul du rapport ([`quality-report-traceability-cost.md`](quality-report-traceability-cost.md)) et
-  celui de l'analyse ([`../CHANGE_ANALYSIS.md`](../CHANGE_ANALYSIS.md)) ; une route HTTP pour l'analyse, qui n'existe pas.
+  celui de l'analyse ([`../CHANGE_ANALYSIS.md`](../CHANGE_ANALYSIS.md)) ; l'analyse servie en HTTP
+  ([`http-change-analysis`](http-change-analysis.md)).
 
 ## Exigences
 
@@ -68,6 +69,7 @@ Chacun est un résultat d'outil `isError: true`, sans effet persisté, et laisse
 | les deux | projet jamais synchronisé | `project has no ACTIVE snapshot:` et l'identifiant ; le workspace n'est pas lu |
 | les deux | argument hors bornes ou inconnu | l'argument ; la base n'est pas ouverte |
 | `analyze_change` | changement absent du workspace, ou archivé | l'identifiant du changement |
+| `analyze_change` | exigence écrite sous deux sections du changement | le changement, l'exigence et les sections qui l'écrivent |
 | `analyze_change` | provider que le lanceur n'embarque pas | le provider enregistré et ceux qui sont disponibles |
 | `analyze_change` | racine absente, ou qui n'est pas un répertoire local | le projet, sans son chemin |
 | `analyze_change` | lecture refusée par le provider | la raison et ses diagnostics d'erreur, sans chemin du serveur |

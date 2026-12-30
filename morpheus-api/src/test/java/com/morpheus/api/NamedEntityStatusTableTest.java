@@ -80,6 +80,8 @@ class NamedEntityStatusTableTest {
             get(CHANGE + "/design-decisions", NO_ACTIVE_SNAPSHOT).naming(UNKNOWN_CHANGE),
             get(CHANGE + "/implementation-tasks", NO_ACTIVE_SNAPSHOT).naming(UNKNOWN_CHANGE),
             get(CHANGE + "/context", NO_ACTIVE_SNAPSHOT).naming(UNKNOWN_CHANGE),
+            get(CHANGE + "/analysis", NO_ACTIVE_SNAPSHOT)
+                    .naming(new Expected(404, "change not found in the workspace: " + ABSENT)),
             get(CHANGE + "/status", NO_ACTIVE_SNAPSHOT).naming(UNKNOWN_CHANGE),
             get(CHANGE + "/blocking-conditions", NO_ACTIVE_SNAPSHOT).naming(UNKNOWN_CHANGE),
             get(CHANGE + "/orchestration", NO_ACTIVE_SNAPSHOT).naming(UNKNOWN_CHANGE),

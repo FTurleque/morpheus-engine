@@ -183,7 +183,7 @@ et le serveur n’accède pas au disque ; sous Windows, il ne contacte pas l’h
 d’un chemin UNC, et refuse de même un chemin qui a une racine sans être absolu
 (`Q:projet`, `\projet`), que le lecteur soit monté ou non. Sous une racine, le premier lien ou la première jonction est
 refusé par `symbolic workspace path is not allowed`. Pour `sync`, un répertoire
-disparu sous une racine est un état du serveur : `409 STATE_CONFLICT`, sans le chemin ([résolution du répertoire](specifications/registered-workspace-resolution.md)). Le mode local conserve son comportement
+disparu sous une racine est un état du serveur : `409 STATE_CONFLICT`, sans le chemin ([résolution du répertoire](specifications/registered-workspace-resolution.md)). L’analyse d’un changement suit les mêmes règles que `sync` ([`http-change-analysis`](specifications/http-change-analysis.md)). Le mode local conserve son comportement
 historique sans politique remote.
 
 Les lectures provider passent par `SafeWorkspaceFileResolver`, qui applique un décodage UTF-8 strict (`REPORT`) : un flux malformé est rejeté et n'est jamais normalisé silencieusement avec le caractère de remplacement Unicode. La même primitive expose une lecture binaire bornée qui revalide l’identité, les métadonnées et le contenu après lecture afin de détecter un remplacement concurrent.

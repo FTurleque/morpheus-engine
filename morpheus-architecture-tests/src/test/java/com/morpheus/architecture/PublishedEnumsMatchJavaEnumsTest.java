@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.morpheus.application.analysis.ChangeAnalysisWarningCode;
+import com.morpheus.application.analysis.DependencyImpactDirection;
+import com.morpheus.application.analysis.RequirementChangeField;
 import com.morpheus.application.composition.CompositionEntityType;
 import com.morpheus.application.composition.CompositionResolution;
 import com.morpheus.application.context.TechnicalContextOptions;
@@ -13,6 +16,7 @@ import com.morpheus.application.orchestration.ChangeTransitionEvaluationState;
 import com.morpheus.application.policy.PolicyConfiguration;
 import com.morpheus.application.policy.PolicyRule;
 import com.morpheus.application.portfolio.PortfolioTraversalDirection;
+import com.morpheus.application.quality.AcceptanceCoverageStatus;
 import com.morpheus.application.query.export.QueryExportFormat;
 import com.morpheus.application.reasoning.ReasoningContracts;
 import com.morpheus.domain.acceptance.VerificationStatus;
@@ -25,6 +29,11 @@ import com.morpheus.domain.constraint.ConstraintSatisfaction;
 import com.morpheus.domain.constraint.ConstraintSeverity;
 import com.morpheus.domain.diagnostic.DiagnosticCode;
 import com.morpheus.domain.diagnostic.DiagnosticSeverity;
+import com.morpheus.domain.requirement.RequirementDeltaKind;
+import com.morpheus.domain.temporal.TemporalState;
+import com.morpheus.domain.traceability.TraceabilityEntityKind;
+import com.morpheus.domain.traceability.TraceabilityLinkOrigin;
+import com.morpheus.domain.traceability.TraceabilityResolutionState;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -104,6 +113,15 @@ class PublishedEnumsMatchJavaEnumsTest {
             row(V1, "LifecycleMutationResultState", null, ChangeLifecycleMutationResultState.class),
             row(V1, "DiagnosticCode", null, DiagnosticCode.class),
             row(V1, "DiagnosticSeverity", null, DiagnosticSeverity.class),
+            row(V1, "ChangeAnalysis", "acceptanceCoverageStatus", AcceptanceCoverageStatus.class),
+            row(V1, "RequirementImpact", "kind", RequirementDeltaKind.class),
+            row(V1, "RequirementImpact", "changedFields", RequirementChangeField.class),
+            row(V1, "CurrentRequirement", "temporalState", TemporalState.class),
+            row(V1, "DependencyImpact", "direction", DependencyImpactDirection.class),
+            row(V1, "TraceNode", "kind", TraceabilityEntityKind.class),
+            row(V1, "TraceLink", "origin", TraceabilityLinkOrigin.class),
+            row(V1, "TraceLink", "resolution", TraceabilityResolutionState.class),
+            row(V1, "AnalysisWarning", "code", ChangeAnalysisWarningCode.class),
             new Row(new Locator(V1, "AugmentedContextRequest", "requestedSources"), TechnicalContextOptions.ALLOWED_SOURCES),
             row(M23, "TraversalRequest", "direction", PortfolioTraversalDirection.class),
             row(M24, "ExportFormat", null, QueryExportFormat.class),

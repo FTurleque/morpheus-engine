@@ -17,7 +17,13 @@ DOIT avoir le défaut et la borne des autres lectures de changement ; tout autre
 #### Scenario: Même analyse sur les trois surfaces
 - **GIVEN** un projet synchronisé et un changement en cours qui modifie une exigence publiée
 - **WHEN** l'analyse est demandée par HTTP, par MCP et par la CLI en JSON, à la même profondeur
-- **THEN** les trois contenus sont égaux, avertissements et raison de troncature compris
+- **THEN** les trois contenus sont égaux, avertissements et raison de troncature compris, aux identités près des entités que la base ne connaît
+  pas, `evidenceId` compris
+
+#### Scenario: Profondeur qui borne les dépendances
+- **GIVEN** une exigence modifiée au début d'une chaîne de dépendances publiée plus longue que la première profondeur demandée
+- **WHEN** l'analyse est demandée par HTTP à cette profondeur, puis à une profondeur qui couvre la chaîne
+- **THEN** la première dit sa troncature, la seconde rend toute la chaîne, et chacune égale celle de la CLI
 
 #### Scenario: Changement modifié depuis la dernière synchronisation
 - **GIVEN** un changement publié, dont un delta a été modifié dans le workspace sans nouvelle synchronisation
@@ -74,7 +80,8 @@ l'échéance NE DOIT PAS (MUST NOT) laisser d'effet dans la base.
 #### Scenario: Plafond des requêtes privilégiées atteint
 - **GIVEN** autant de requêtes privilégiées en cours que le plafond en admet
 - **WHEN** une analyse de plus est demandée
-- **THEN** elle reçoit `429` avec le code du plafond privilégié, et les lectures de rôle READ restent servies
+- **THEN** elle reçoit `429` avec le code du plafond privilégié, et une lecture de rôle READ est servie tant qu'un exécutant de base du
+  serveur local est libre
 
 #### Scenario: Échéance dépassée
 - **GIVEN** une analyse plus longue que l'échéance du mandataire
@@ -84,8 +91,9 @@ l'échéance NE DOIT PAS (MUST NOT) laisser d'effet dans la base.
 ### Requirement: Un refus d'analyse a un statut HTTP nommé, distinct d'une analyse vide
 
 La route DOIT (MUST) rendre `404` pour un projet ou un changement que l'analyse ne connaît pas, changement archivé compris, et `409`
-quand le projet n'a pas de snapshot `ACTIVE`, que son provider n'est pas embarqué, que son workspace a disparu ou que sa lecture est
-incomplète. Elle NE DOIT PAS (MUST NOT) rendre une analyse vide ou partielle à la place d'un refus.
+quand le projet n'a pas de snapshot `ACTIVE`, que son provider n'est pas embarqué, que son workspace a disparu, que sa lecture est
+incomplète ou que le changement écrit une même exigence sous deux sections. Elle NE DOIT PAS (MUST NOT) rendre une analyse vide ou
+partielle à la place d'un refus.
 
 #### Scenario: Changement inconnu ou archivé
 - **GIVEN** un projet synchronisé
@@ -106,6 +114,11 @@ incomplète. Elle NE DOIT PAS (MUST NOT) rendre une analyse vide ou partielle à
 - **GIVEN** un workspace dont un fichier de changement est illisible
 - **WHEN** l'analyse est demandée
 - **THEN** elle reçoit `409`, avec la catégorie non lue et le fichier relatif au workspace, et aucune analyse partielle
+
+#### Scenario: Exigence écrite sous deux sections
+- **GIVEN** un changement en cours qui écrit la même exigence sous `ADDED` et sous `MODIFIED`
+- **WHEN** l'analyse est demandée
+- **THEN** elle reçoit `409`, qui nomme le changement, l'exigence et les deux sections
 
 #### Scenario: Workspace disparu
 - **GIVEN** un projet enregistré dont le répertoire n'existe plus

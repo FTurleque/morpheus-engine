@@ -305,8 +305,8 @@ classDiagram
     IllegalStateException <|-- IncompleteSourceScanException
 ```
 
-`IncompleteSourceScanException` représente aussi `IncompleteProjectReadException`, `ProviderNotPackagedException` et
-`SyncBaselineInconsistentException`. Les entrées invalides, sans refus d'état, ne sont pas dessinées.
+`IncompleteSourceScanException` représente aussi `IncompleteProjectReadException`, `AmbiguousChangeProposalException`,
+`ProviderNotPackagedException` et `SyncBaselineInconsistentException`. Les entrées invalides, sans refus d'état, ne sont pas dessinées.
 
 ### Quand la suite d'architecture refuse-t-elle un gestionnaire ?
 

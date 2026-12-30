@@ -10,7 +10,8 @@ chaque surface répond quand elle ne le peut pas, et qui apprend le chemin.
 
 - **Acteurs** : l'utilisateur de la CLI, propriétaire du poste ; un client HTTP, local ou distant ; un agent MCP ; le contributeur qui
   ajoute une opération qui lit les sources d'un projet.
-- **Inclus** : `sync`, `analyze-change` et `composition sync` ; `POST /projects/{projectId}/sync` ; `sync_project` et `analyze_change`.
+- **Inclus** : `sync`, `analyze-change` et `composition sync` ; `POST /projects/{projectId}/sync` et
+  `GET /projects/{projectId}/changes/{changeId}/analysis` ; `sync_project` et `analyze_change`.
 - **Exclus** : le chemin que l'appelant fournit pour enregistrer un projet, dont le refus reste un refus d'appel ; le choix du projet
   depuis le répertoire courant ([`cli-project-resolution`](cli-project-resolution.md)) ; la capacité d'écriture sur un changement, qui
   rend « non autorisé » avec sa raison, sans le chemin, quand la racine n'est pas locale, n'est pas un chemin de cette plateforme ou

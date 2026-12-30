@@ -98,6 +98,26 @@ class AnalyzeChangeWritesNothingTest {
                         .findFirst().orElseThrow().getValue()), "the analysis does not use the persisted identity");
     }
 
+    @Test
+    void aRequirementWrittenUnderTwoSectionsIsRefusedAsAStateByItsKeyAndNothingIsWritten() throws Exception {
+        Path delta = tempDir.resolve("workspace/openspec/changes/add-remember-me/specs/auth-session/spec.md");
+        Files.writeString(delta, """
+
+                ### Requirement: Session expiration
+
+                The system SHALL expire a session after an hour.
+                """, StandardOpenOption.APPEND);
+        Path before = Files.copy(database(), tempDir.resolve("before.db"));
+
+        Answer refused = run("analyze-change", "--project", project, "--change", change);
+
+        assertEquals(4, refused.exitCode(), refused.error());
+        assertEquals("", refused.output());
+        assertTrue(refused.error().contains("change " + change + " has more than one delta for the requirement"
+                + " auth-session/session-expiration (ADDED, MODIFIED); write one"), refused.error());
+        assertEquals(-1L, Files.mismatch(before, database()), "the database file changed");
+    }
+
     private Map<String, String> identityBindings() throws SQLException {
         Map<String, String> bindings = new TreeMap<>();
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database());
@@ -116,6 +136,12 @@ class AnalyzeChangeWritesNothingTest {
     }
 
     private String answered(String... command) {
+        Answer answer = run(command);
+        assertEquals(0, answer.exitCode(), answer.error());
+        return answer.output();
+    }
+
+    private Answer run(String... command) {
         String[] args = new String[command.length + 2];
         args[0] = "--data-dir";
         args[1] = data.toString();
@@ -128,9 +154,11 @@ class AnalyzeChangeWritesNothingTest {
         try (PrintStream out = new PrintStream(output, true, StandardCharsets.UTF_8);
              PrintStream err = new PrintStream(error, true, StandardCharsets.UTF_8)) {
             int exit = MorpheusMain.run(OperationalRuntime.of(OperationalLogMode.OFF), args, out, err, Map.of(), properties);
-            assertEquals(0, exit, error.toString(StandardCharsets.UTF_8));
+            return new Answer(exit, output.toString(StandardCharsets.UTF_8), error.toString(StandardCharsets.UTF_8));
         }
-        return output.toString(StandardCharsets.UTF_8);
+    }
+
+    private record Answer(int exitCode, String output, String error) {
     }
 
     private static String lineValue(String text, String prefix) {

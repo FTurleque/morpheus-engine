@@ -11,4 +11,4 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 | resolve-the-registered-workspace-once-in-the-application | 9 | 13/13 | Intégré localement | security-reviewer, architect |
 | project-sync-and-change-status-once | 10 | 10/10 | Intégré localement | architect, contract-guardian |
 | say-that-a-named-change-is-archived | 11 | 13/13 | Intégré localement | contract-guardian, architect |
-| serve-change-analysis-over-http | 12 | 0/14 | Prêt | — |
+| serve-change-analysis-over-http | 12 | 14/14 | Intégré localement | contract-guardian, security-reviewer |

@@ -35,7 +35,7 @@ CLI, HTTP et MCP répondent dans chaque cas, et qui en décide.
 | l'exigence | idem | 3 | 404 `NOT_FOUND` | `isError: true` | `requirement not found: <id>` |
 | la référence externe | idem | 3 | 404 `NOT_FOUND` | `isError: true` | `external reference not found: <id>` |
 | rien : le changement est archivé, et la lecture n'évalue que le travail en cours | `ArchivedChangeException` | 4 | 409 `STATE_CONFLICT` | `isError: true` | `change is archived: <id>; only changes in progress are assessed` |
-| le changement, dans le workspace (`analyze-change`) | `UnknownChangeException` | 3 | — | `isError: true` | `change not found in the workspace: <id>` |
+| le changement, dans le workspace (`analyze-change`, `analysis`, `analyze_change`) | `UnknownChangeException` | 3 | 404 `NOT_FOUND` | `isError: true` | `change not found in the workspace: <id>` |
 
 - **Ordre** `[EXISTANT VÉRIFIÉ]` : arguments lus, projet vérifié, snapshot `ACTIVE` vérifié, entité vérifiée, lecture. Un
   argument malformé reste un refus d'usage (2, 400), même pour un projet absent : la CLI lit chaque valeur avant de chercher le projet. Un

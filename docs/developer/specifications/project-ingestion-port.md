@@ -13,7 +13,7 @@ publie telle quelle une lecture complète, et laisse au module du fournisseur le
 
 - **Acteurs** : la synchronisation (`ProjectSynchronization`, qu'appellent la route HTTP, la commande `sync` et l'outil
   MCP `sync_project` : [`project-synchronization.md`](project-synchronization.md)), l'analyse d'un changement
-  (`WorkspaceChangeAnalysis`, qu'appellent la commande `analyze-change` et l'outil MCP `analyze_change`), le catalogue
+  (`WorkspaceChangeAnalysis`, qu'appellent `analyze-change`, la route `analysis` et l'outil MCP `analyze_change`), le catalogue
   `PublishableProviderCatalog` que le câblage du processus construit, les fournisseurs OpenSpec, Markdown structuré et synthétique.
 - **Inclus** : `ProjectContentIngestion`, `IncompleteProjectReadException`, l'enregistrement de l'échec de synchronisation,
   les deux règles de la frontière des transports.
@@ -75,7 +75,7 @@ l'instantané actif est celui d'avant. Côté HTTP, les diagnostics relayés pas
 `StructuredMarkdownSpecificationProvider.SOURCE_DIRECTORIES`) ; le catalogue les remet avec le lecteur, et la
 synchronisation passe ceux du fournisseur du projet au scanneur. Un transport ne construit aucun fournisseur ni lecteur : le câblage
 du processus construit le catalogue une fois (`PackagedProviders`), et la règle sur le bytecode de R8 le tient.
-`WorkspaceChangeAnalysis`, pour la commande `analyze-change` comme pour l'outil MCP `analyze_change`, lit aussi par
+`WorkspaceChangeAnalysis`, pour la commande `analyze-change`, la route HTTP `analysis` et l'outil MCP `analyze_change`, lit aussi par
 l'ingestion, par le lecteur du fournisseur du projet, sans demander l'archive, et n'enregistre aucune synchronisation.
 
 `[EXISTANT VÉRIFIÉ]` Un projet dont le fournisseur n'est pas dans le catalogue du launcher est refusé par son nom avant
@@ -157,6 +157,7 @@ flowchart LR
     end
     subgraph api["API HTTP locale et distante"]
         sync["MorpheusProjectSyncApiService"]
+        analyzeApi["MorpheusChangeAnalysisApiService"]
     end
     subgraph mcp["Serveur MCP"]
         syncTool["MorpheusProjectMcpTools<br/>sync_project"]
@@ -180,6 +181,7 @@ flowchart LR
     packaged -->|"construit"| markdown
     project -->|"providerOf(projet)"| catalog
     sync -->|"providerOf(projet)"| catalog
+    analyzeApi -->|"providerOf(projet)"| catalog
     change -->|"providerOf(projet)"| catalog
     syncTool -->|"providerOf(projet)"| catalog
     analyzeTool -->|"providerOf(projet)"| catalog
@@ -188,6 +190,7 @@ flowchart LR
     syncTool --> synchronization
     change --> analysis
     analyzeTool --> analysis
+    analyzeApi --> analysis
     synchronization --> ingestion
     analysis --> ingestion
     ingestion -->|"read"| port
