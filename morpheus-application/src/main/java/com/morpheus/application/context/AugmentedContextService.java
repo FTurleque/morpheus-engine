@@ -2,9 +2,8 @@ package com.morpheus.application.context;
 
 import com.morpheus.application.query.ChangeContextQueryService;
 import com.morpheus.application.operability.OperationalExecution;
-import com.morpheus.application.store.AbsentChange;
 import com.morpheus.application.store.ExternalReferenceStore;
-import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
@@ -67,8 +66,7 @@ public final class AugmentedContextService {
 
         return snapshotStore.activeSnapshot(projectId).map(snapshot -> {
             Requirement requirement = requirementStore.currentRequirement(snapshot.id(), requirementId.value())
-                    .orElseThrow(() -> new KnowledgeStoreException(
-                            "requirement not found in ACTIVE snapshot: " + requirementId))
+                    .orElseThrow(() -> ProjectEntityNotFoundException.requirement(requirementId))
                     .entityVersion().content();
             MorpheusIntentContext intent = requirementIntent(requirement);
             TechnicalContextObservation technical = buildTechnicalContext(intent, options);
@@ -86,9 +84,8 @@ public final class AugmentedContextService {
 
         return changeContextService.active(projectId, changeId, 1, Set.of(TraceabilityRelationType.AFFECTS))
                 .map(context -> {
-                    ChangeProposal change = context.change().orElseThrow(() -> new KnowledgeStoreException(
-                            AbsentChange.refusal("change not found in ACTIVE snapshot: " + changeId,
-                                    contentStore, context.snapshot().id())));
+                    ChangeProposal change = context.change().orElseThrow(() -> ProjectEntityNotFoundException.change(
+                            changeId, contentStore, context.snapshot().id()));
                     List<String> requirements = context.affectedRequirements().stream()
                             .map(record -> requirementLine(record.entityVersion().content()))
                             .toList();

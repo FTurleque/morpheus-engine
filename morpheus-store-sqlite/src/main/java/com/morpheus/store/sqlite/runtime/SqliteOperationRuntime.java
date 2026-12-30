@@ -15,6 +15,7 @@ import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.policy.PolicyPackStore;
 import com.morpheus.application.store.PortfolioStore;
+import com.morpheus.application.store.RegisteredProjects;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.sync.SyncStateStore;
@@ -77,6 +78,7 @@ public final class SqliteOperationRuntime implements AutoCloseable {
     private SqlitePolicyPackStore policyPacks;
     private SqliteSavedViewStore savedViewDefinitions;
 
+    private RegisteredProjects projects;
     private QueryExecutionService queries;
     private SavedViewService views;
     private QueryExportService exports;
@@ -114,6 +116,12 @@ public final class SqliteOperationRuntime implements AutoCloseable {
     public SpecificationKnowledgeStore snapshots() {
         if (snapshots == null) snapshots = registered(() -> new SqliteSpecificationKnowledgeStore(databasePath));
         return snapshots;
+    }
+
+    /** Whether a project exists and published: every transport asks here, before it reads anything else of the project. */
+    public RegisteredProjects projects() {
+        if (projects == null) projects = new RegisteredProjects(snapshots());
+        return projects;
     }
 
     public VersionedRequirementStore requirements() {

@@ -33,8 +33,8 @@ description de PR ; sinon il ne fait que monter lui aussi. Aucun test ne disting
 réduction injustifiée — ce que le build garantit est qu'elle est refusée sous son propre nom. Ne jamais compter un
 ratchet de présence par `grep -c '@Test'` : une annotation n'est pas une exécution.
 
-**Une fabrique qui ne génère rien échoue.** Chaque `@TestFactory` passe son flux par `GeneratedCases.nonEmpty` (module
-`morpheus-cli`, qui seul en porte), et `TestFactoryAssertsItsSourceTest` refuse une fabrique qui ne le fait pas. Une
+**Une fabrique qui ne génère rien échoue.** Chaque `@TestFactory` passe son flux par `GeneratedCases.nonEmpty` (une
+copie dans `morpheus-cli`, une dans `morpheus-api`), et `TestFactoryAssertsItsSourceTest` refuse une fabrique qui ne le fait pas. Une
 fabrique ajoutée ailleurs porte sa propre assertion `assertFalse(…isEmpty())` : la règle la reconnaît.
 
 ## TOUJOURS

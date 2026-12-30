@@ -1,9 +1,12 @@
 package com.morpheus.application.query;
 
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.decision.DesignDecision;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -124,13 +127,13 @@ class BusinessContentQueryServiceTest {
         PageRequest page = PageRequest.first(10);
 
         assertEquals(List.of(firstConstraint, secondConstraint),
-                service.activeConstraints(world.projectId(), change.id(), page).orElseThrow().items());
+                service.activeConstraints(world.projectId(), change.id(), page).orElseThrow().requirePage().items());
         assertEquals(List.of(decision),
-                service.activeDesignDecisions(world.projectId(), change.id(), page).orElseThrow().items());
+                service.activeDesignDecisions(world.projectId(), change.id(), page).orElseThrow().requirePage().items());
         assertEquals(List.of(task),
-                service.activeImplementationTasks(world.projectId(), change.id(), page).orElseThrow().items());
+                service.activeImplementationTasks(world.projectId(), change.id(), page).orElseThrow().requirePage().items());
         SnapshotPage<Constraint> narrow =
-                service.activeConstraints(world.projectId(), change.id(), PageRequest.first(1)).orElseThrow();
+                service.activeConstraints(world.projectId(), change.id(), PageRequest.first(1)).orElseThrow().requirePage();
         assertEquals(List.of(firstConstraint), narrow.items());
         assertEquals(2, narrow.totalMatches());
         assertTrue(narrow.hasMore());
@@ -148,12 +151,62 @@ class BusinessContentQueryServiceTest {
         assertEquals(List.of(forChange, forRequirement, forBoth),
                 service.activeAcceptanceCriteria(world.projectId(), page).orElseThrow().items());
         assertEquals(List.of(forChange, forBoth),
-                service.activeAcceptanceCriteriaForChange(world.projectId(), change.id(), page).orElseThrow().items());
+                service.activeAcceptanceCriteriaForChange(world.projectId(), change.id(), page).orElseThrow().requirePage().items());
         assertEquals(List.of(forRequirement, forBoth),
                 service.activeAcceptanceCriteriaForRequirement(world.projectId(), requirement, page)
                         .orElseThrow().items());
         assertEquals(List.of(), service.activeAcceptanceCriteriaForRequirement(
                 world.projectId(), new RequirementId(world.next()), page).orElseThrow().items());
+    }
+
+    @Test
+    void aPageOfAnAbsentChangeSaysSoInItsResultAndIsRefusedByNameWhenItIsAskedFor() {
+        world.change("other");
+        ChangeId absent = new ChangeId(world.next());
+
+        for (NamedChangePage<?> read : readsOf(absent)) {
+            assertEquals(NamedChangeStanding.ABSENT, read.standing());
+            assertEquals(world.active(), read.snapshot());
+            assertEquals(0, read.pageWhateverTheStanding().totalMatches());
+            assertEquals("change not found: " + absent,
+                    assertThrows(ProjectEntityNotFoundException.class, read::requirePage).getMessage());
+        }
+    }
+
+    @Test
+    void theRefusalOfAnAbsentChangeSaysHowManyArchivedChangesTheSnapshotLacks() {
+        world.leaveOutArchivedChanges(3);
+        ChangeId absent = new ChangeId(world.next());
+
+        for (NamedChangePage<?> read : readsOf(absent)) {
+            assertEquals("change not found: " + absent + "; archived changes left out of this snapshot: 3",
+                    assertThrows(ProjectEntityNotFoundException.class, read::requirePage).getMessage());
+        }
+    }
+
+    @Test
+    void aChangeTheSnapshotHoldsHasAnEmptyPageWhenItOwnsNothingArchivedOrNot() {
+        ChangeId current = world.change("current").id();
+        ChangeId archived =
+                world.change("old", ChangeSourceFiling.archived(Optional.empty()), world.definition()).id();
+
+        for (NamedChangePage<?> read : readsOf(current)) {
+            assertEquals(NamedChangeStanding.UNARCHIVED, read.standing());
+            assertEquals(List.of(), read.requirePage().items());
+        }
+        for (NamedChangePage<?> read : readsOf(archived)) {
+            assertEquals(NamedChangeStanding.ARCHIVED, read.standing());
+            assertEquals(List.of(), read.requirePage().items());
+        }
+    }
+
+    private List<NamedChangePage<?>> readsOf(ChangeId changeId) {
+        PageRequest page = PageRequest.first(10);
+        return List.of(
+                service.activeConstraints(world.projectId(), changeId, page).orElseThrow(),
+                service.activeDesignDecisions(world.projectId(), changeId, page).orElseThrow(),
+                service.activeImplementationTasks(world.projectId(), changeId, page).orElseThrow(),
+                service.activeAcceptanceCriteriaForChange(world.projectId(), changeId, page).orElseThrow());
     }
 
     @Test

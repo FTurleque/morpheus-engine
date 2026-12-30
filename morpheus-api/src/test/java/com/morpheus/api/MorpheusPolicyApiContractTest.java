@@ -2,7 +2,6 @@ package com.morpheus.api;
 
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.domain.change.ChangeId;
-import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -84,7 +83,7 @@ class MorpheusPolicyApiContractTest {
             List<String> ids = uuids(versions.body());
             String versionId = ids.get(1);
             String ruleId = ids.get(2);
-            String projectId = ProjectSpecificationId.generate().toString();
+            String projectId = UnsynchronizedProject.in(temporaryDirectory.resolve("dry-run.db")).toString();
 
             HttpResponse<String> dryRun = postJson(URI.create(server.baseUri() + "/policies/dry-run"), """
                     {"scopeKind":"PROJECT","scopeId":"%s","id":"%s","versionId":"%s"}

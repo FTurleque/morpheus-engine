@@ -73,8 +73,7 @@ public final class MorpheusProjectRegistryApiService {
     public Map<String, Object> project(String projectIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            ProjectStoreEntry entry = runtime.snapshots().findProject(projectId)
-                    .orElseThrow(() -> ApiFailure.notFound("project not found: " + projectId));
+            ProjectStoreEntry entry = runtime.projects().requireProject(projectId);
             return project(runtime, entry);
         }
     }

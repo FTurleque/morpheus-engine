@@ -44,7 +44,21 @@ final class CliProjectSelection {
         return new CliProjectSelection(explicit, currentDirectory);
     }
 
+    /** The project, which must be registered. */
+    ProjectStoreEntry registeredIn(CliRuntime runtime) {
+        return runtime.projects().requireProject(selectedIn(runtime));
+    }
+
     ProjectSpecificationId in(CliRuntime runtime) {
+        return registeredIn(runtime).id();
+    }
+
+    /** The project, which must be registered and have an ACTIVE snapshot. */
+    ProjectSpecificationId publishedIn(CliRuntime runtime) {
+        return runtime.projects().requireActiveSnapshot(selectedIn(runtime)).projectId();
+    }
+
+    private ProjectSpecificationId selectedIn(CliRuntime runtime) {
         return explicit.orElseGet(() -> among(runtime.snapshots().listProjects()));
     }
 

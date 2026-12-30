@@ -3,7 +3,8 @@
 Spec de référence : [`openspec/specs/http-failure-status-mapping/spec.md`](../../../openspec/specs/http-failure-status-mapping/spec.md)
 · Relevé du 2026-12-17 sur `87bc7296` et le changement archivé `2026-12-24-map-every-http-failure-to-its-status-through-one-table`.
 
-Vues relevées le 2026-12-24 sur `9edf499a`.
+Vues relevées le 2026-12-24 sur `9edf499a`. L'entité de projet introuvable est relevée le 2026-12-30, avec le changement
+`2026-12-30-answer-an-absent-project-or-change-the-same-way-everywhere`.
 
 ## Objet et périmètre
 
@@ -25,7 +26,7 @@ rend pour chaque échec, la même sur chaque gestionnaire, et la tient à un seu
 
 | Alias | Exigence (titre exact) | En bref | Nature |
 |---|---|---|---|
-| R1 | Every handler of the local HTTP adapter SHALL answer a failure of the common family with the same status and code | refus nommé : son statut et son code (405 avec `Allow`) ; entrée invalide : 400 `BAD_REQUEST` ; conflit de stockage, d'historique publié ou d'état : 409 `STATE_CONFLICT` ; tout autre échec : 500 `INTERNAL_ERROR` sans texte de l'échec, compté une fois | `[EXIGENCE]` |
+| R1 | Every handler of the local HTTP adapter SHALL answer a failure of the common family with the same status and code | refus nommé : son statut et son code (405 avec `Allow`) ; entité de projet introuvable : 404 `NOT_FOUND` ; entrée invalide : 400 `BAD_REQUEST` ; conflit de stockage, d'historique publié ou d'état : 409 `STATE_CONFLICT` ; tout autre échec : 500 `INTERNAL_ERROR` sans texte de l'échec, compté une fois | `[EXIGENCE]` |
 | R2 | A router SHALL name its own failures before the common family, and only there | un routeur déclare ses correspondances propres (code, statut), examinées avant la famille commune ; une correspondance ne change pas la réponse d'un échec qu'elle ne nomme pas | `[EXIGENCE]` |
 | R3 | The build SHALL refuse a handler of the HTTP adapter that maps a failure to a status by itself | la suite d'architecture échoue, en nommant la classe, quand un gestionnaire attrape un échec de la famille commune ou trace un échec imprévu hors de la table ; l'exemption du serveur distant est nommée avec sa raison | `[EXIGENCE]` |
 
@@ -41,9 +42,16 @@ applique `Allow`.
 |---|---|---|---|---|
 | 1 | une correspondance propre du routeur (sous-type compris) | celui du routeur | celui du routeur | filtré par `BoundaryFailureMessage.safe` |
 | 2 | `ApiFailure` | le sien | le sien | le sien, détails compris |
-| 3 | `IllegalArgumentException` | 400 | `BAD_REQUEST` | filtré |
-| 4 | `KnowledgeStoreException`, `PublishedHistoryException`, `IllegalStateException` | 409 | `STATE_CONFLICT` | filtré |
-| 5 | tout autre `RuntimeException` | 500 | `INTERNAL_ERROR` | `internal MORPHEUS API error`, fixe |
+| 3 | `ProjectEntityNotFoundException` | 404 | `NOT_FOUND` | filtré ; il nomme la nature de l'entité et l'identifiant reçu |
+| 4 | `IllegalArgumentException` | 400 | `BAD_REQUEST` | filtré |
+| 5 | `KnowledgeStoreException`, `PublishedHistoryException`, `IllegalStateException` | 409 | `STATE_CONFLICT` | filtré |
+| 6 | tout autre `RuntimeException` | 500 | `INTERNAL_ERROR` | `internal MORPHEUS API error`, fixe |
+
+`ProjectEntityNotFoundException` `[EXISTANT VÉRIFIÉ]` étend `EntityNotFoundException`, qui est une `IllegalArgumentException` : elle est
+examinée avant elle. Seule une entité d'un projet (projet, changement, exigence, référence externe) est un 404. Un policy pack, un
+portefeuille ou une vue inconnus gardent le 400 que leur document OpenAPI déclare ; sous les mêmes routes, le projet absent d'une portée
+évaluée est un 404, et l'existence d'un portefeuille évalué n'est pas vérifiée. Quel manque lève quel refus :
+[`named-entity-resolution`](named-entity-resolution.md).
 
 Les correspondances propres `[EXISTANT VÉRIFIÉ]` : policy et policy management, `PolicyConflictException` → 409
 `REVISION_CONFLICT` ; query, `QueryValidationException` → 400 `QUERY_VALIDATION`, `QueryExportBudgetException` → 400
@@ -131,6 +139,8 @@ sequenceDiagram
             T-->>R: statut et code du routeur
         else ApiFailure
             T-->>R: statut de l'échec, Allow si 405
+        else ProjectEntityNotFoundException
+            T-->>R: 404 NOT_FOUND
         else IllegalArgumentException
             T-->>R: 400 BAD_REQUEST
         else KnowledgeStore / PublishedHistory / IllegalState
@@ -177,6 +187,9 @@ classDiagram
     class IllegalArgumentException {
         400 BAD_REQUEST
     }
+    class ProjectEntityNotFoundException {
+        404 NOT_FOUND
+    }
     class IllegalStateException {
         409 STATE_CONFLICT
     }
@@ -209,6 +222,7 @@ classDiagram
     RuntimeException <|-- PublishedHistoryException
     RuntimeException <|-- ApiFailure
     RuntimeException <|-- PolicyConflictException
+    IllegalArgumentException <|-- ProjectEntityNotFoundException : par EntityNotFoundException
     IllegalArgumentException <|-- QueryValidationException
     IllegalStateException <|-- QueryExportBudgetException
     IllegalStateException <|-- SavedViewConflictException
@@ -218,6 +232,7 @@ classDiagram
     Mapping ..> PolicyConflictException
 ```
 
+- `ProjectEntityNotFoundException` spécialise aussi un type de la famille commune : la table l'examine avant lui.
 - Trois échecs propres spécialisent un type de la famille commune : examinés après elle, ils recevraient `BAD_REQUEST` ou
   `STATE_CONFLICT`.
 - `PolicyConflictException` étend directement `RuntimeException` : sans sa correspondance, elle deviendrait un 500.
@@ -267,6 +282,8 @@ flowchart TD
 | R1 | Un conflit d'historique publié sous un routeur | D2 ; séquence, vue de classes | tâches 3.1, 3.2 | `MorpheusHttpFailureResponsesTest#aPublishedHistoryFailureIsAStateConflict` ; `OwnContextFailureMappingTest#everyRouterAnswersAConflictOfPublishedHistoryAsAStateConflict` |
 | R1 | Un échec imprévu | D3 ; séquence | tâches 2.1, 3.2 | `MorpheusHttpFailureResponsesTest#anUnforeseenFailureIsAnInternalErrorWithoutItsTextOrItsType`, `#anUnforeseenFailureIsCountedOnceAndNothingElseIs` ; [`UnforeseenFailureTraceTest`](../../../morpheus-api/src/test/java/com/morpheus/api/transport/UnforeseenFailureTraceTest.java) |
 | R1 | Une méthode refusée | D1 ; séquence | tâches 2.1, 3.2 | `MorpheusHttpFailureResponsesTest#aRefusedMethodAnnouncesTheMethodsOfTheRoute` ; [`ExtensionRoutesResponseWritingParityTest`](../../../morpheus-api/src/test/java/com/morpheus/api/routes/owncontext/ExtensionRoutesResponseWritingParityTest.java) |
+| R1 | Une entité de projet introuvable | séquence, vue de classes | `2026-12-30-answer-an-absent-project-or-change-the-same-way-everywhere`, tâches 4.1, 4.2 | `MorpheusHttpFailureResponsesTest#anAbsentEntityOfAProjectIsNotFoundWithItsIdentifier` ; sur chaque route : [`NamedEntityStatusTableTest`](../../../morpheus-api/src/test/java/com/morpheus/api/NamedEntityStatusTableTest.java) |
+| R1 | Un policy pack inconnu garde sa réponse | vue de classes | idem | `MorpheusHttpFailureResponsesTest#anAbsentPolicyPackKeepsItsBadRequest` ; [`MorpheusPolicyAuditPagingHttpTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusPolicyAuditPagingHttpTest.java)`#aPageOutsideTheBoundsAnUnknownParameterAndAnUnknownPackAreRefused` |
 | R2 | Un conflit de révision d'un policy pack | D1 ; séquence, vue de classes | tâche 3.2 | `ExtensionRoutesResponseWritingParityTest#policyRoutesKeepTheirResponses` |
 | R2 | Un dépassement du budget d'export, sous-type d'un conflit d'état | D1 ; séquence, vue de classes | tâche 2.1 | `MorpheusHttpFailureResponsesTest#aCorrespondenceOfTheRouterIsExaminedBeforeTheCommonFamily` |
 | R2 | Une entrée invalide de raisonnement | D2, D3 ; séquence, vue de classes | tâche 3.2 | `ExtensionRoutesResponseWritingParityTest#reasoningRoutesKeepTheirResponses` |

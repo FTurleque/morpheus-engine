@@ -1,25 +1,22 @@
 package com.morpheus.api;
 
-import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.quality.ChangeCompletenessAssessment;
+import com.morpheus.application.quality.ChangeCompletenessReport;
 import com.morpheus.application.quality.ChangeCompletenessService;
 import com.morpheus.application.quality.QualityFinding;
 import com.morpheus.application.quality.QualityReport;
 import com.morpheus.application.quality.QualityReportService;
 import com.morpheus.application.quality.compact.CompactQualityReportService;
 import com.morpheus.application.quality.compact.CompactQualityReportView;
-import com.morpheus.application.store.AbsentChange;
-import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.project.ProjectSpecificationId;
-import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 
 import java.lang.Object;
 import java.lang.String;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -37,9 +34,10 @@ public final class MorpheusDiagnosticsApiService {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            ChangeCompletenessAssessment assessment = completeness(runtime, projectId, changeId);
+            ChangeCompletenessReport report = activeReport(runtime, projectId);
+            ChangeCompletenessAssessment assessment = completeness(runtime, report, changeId);
             return PayloadMap.of(
-                    "snapshotId", activeSnapshot(runtime, projectId).id().toString(),
+                    "snapshotId", report.snapshot().id().toString(),
                     "changeId", changeId.toString(),
                     "status", "UNAVAILABLE_REQUIRES_EXPLICIT_LIFECYCLE_INPUT",
                     "lifecycleState", "UNAVAILABLE",
@@ -52,9 +50,10 @@ public final class MorpheusDiagnosticsApiService {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            ChangeCompletenessAssessment assessment = completeness(runtime, projectId, changeId);
+            ChangeCompletenessReport report = activeReport(runtime, projectId);
+            ChangeCompletenessAssessment assessment = completeness(runtime, report, changeId);
             return PayloadMap.of(
-                    "snapshotId", activeSnapshot(runtime, projectId).id().toString(),
+                    "snapshotId", report.snapshot().id().toString(),
                     "changeId", changeId.toString(),
                     "currentRequirementCount", assessment.currentRequirementCount(),
                     "constraintCount", assessment.constraintCount(),
@@ -69,41 +68,31 @@ public final class MorpheusDiagnosticsApiService {
     public CompactQualityReportView diagnostics(String projectIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            activeSnapshot(runtime, projectId);
+            runtime.projects().requireActiveSnapshot(projectId);
             QualityReport report = QualityReportService.fromStores(
                     runtime.snapshots(), runtime.requirements(), runtime.content(), runtime.traceability(),
                     runtime.externalReferences())
                     .assessActive(projectId)
-                    .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
             return new CompactQualityReportService().view(report);
         }
     }
 
-    private ProjectStoreEntry requireProject(ApiRuntime runtime, ProjectSpecificationId projectId) {
-        return runtime.snapshots().findProject(projectId)
-                .orElseThrow(() -> ApiFailure.notFound("project not found: " + projectId));
-    }
-
-    private KnowledgeSnapshotMetadata activeSnapshot(ApiRuntime runtime, ProjectSpecificationId projectId) {
-        requireProject(runtime, projectId);
-        return runtime.snapshots().activeSnapshot(projectId)
-                .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+    /** The changes assessed on the snapshot that is ACTIVE when they are read: the answer names that snapshot. */
+    private ChangeCompletenessReport activeReport(ApiRuntime runtime, ProjectSpecificationId projectId) {
+        runtime.projects().requireActiveSnapshot(projectId);
+        return new ChangeCompletenessService(
+                runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability())
+                .assessActive(projectId)
+                .orElseThrow();
     }
 
     private ChangeCompletenessAssessment completeness(
-            ApiRuntime runtime,
-            ProjectSpecificationId projectId,
-            ChangeId changeId) {
-        KnowledgeSnapshotMetadata active = activeSnapshot(runtime, projectId);
-        var report = new ChangeCompletenessService(
-                runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability())
-                .assessActive(projectId)
-                .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+            ApiRuntime runtime, ChangeCompletenessReport report, ChangeId changeId) {
         return report.changes().stream()
                 .filter(item -> item.change().id().equals(changeId))
                 .findFirst()
-                .orElseThrow(() -> ApiFailure.notFound(AbsentChange.refusal(
-                        "change not found: " + changeId, runtime.content(), active.id())));
+                .orElseThrow(() -> ProjectEntityNotFoundException.change(changeId, runtime.content(), report.snapshot().id()));
     }
 
     private Object lifecycleFacts(ChangeCompletenessAssessment assessment) {

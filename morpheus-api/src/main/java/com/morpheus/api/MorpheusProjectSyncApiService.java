@@ -55,7 +55,7 @@ public final class MorpheusProjectSyncApiService {
                 .map(String::trim)
                 .filter(value -> !value.isEmpty());
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            ProjectStoreEntry project = requireProject(runtime, projectId);
+            ProjectStoreEntry project = runtime.projects().requireProject(projectId);
             PublishableProvider provider = registeredProvider(project);
             Path workspace = projectWorkspace(project);
             ProjectSynchronizationReceipt receipt = new ProjectSynchronization(
@@ -83,7 +83,7 @@ public final class MorpheusProjectSyncApiService {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         requireRange("maxAgeMinutes", maxAgeMinutes, 1L, MorpheusApiService.MAX_MAX_AGE_MINUTES);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            requireProject(runtime, projectId);
+            runtime.projects().requireProject(projectId);
             SyncFreshness freshness = new SyncFreshnessService(runtime.syncState())
                     .assess(projectId, Instant.now(), Duration.ofMinutes(maxAgeMinutes));
             return PayloadMap.of(
@@ -97,11 +97,6 @@ public final class MorpheusProjectSyncApiService {
                     "pendingFullRebuildReason", freshness.pendingFullRebuildReason().map(Enum::name).orElse("none"),
                     "currentSourceCount", freshness.currentSourceCount());
         }
-    }
-
-    private ProjectStoreEntry requireProject(ApiRuntime runtime, ProjectSpecificationId projectId) {
-        return runtime.snapshots().findProject(projectId)
-                .orElseThrow(() -> ApiFailure.notFound("project not found: " + projectId));
     }
 
     /** The provider the project was registered with; one this launcher does not package is refused before any scan. */

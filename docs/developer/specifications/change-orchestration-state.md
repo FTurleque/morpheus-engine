@@ -3,6 +3,7 @@
 Spec de référence : [`openspec/specs/change-orchestration-state/spec.md`](../../../openspec/specs/change-orchestration-state/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
 · Vues relevées le 2026-12-24 sur `9edf499a`.
+· Refus d'un changement absent : relevé du 2026-12-30, changement `2026-12-30-answer-an-absent-project-or-change-the-same-way-everywhere`.
 
 ## Objet et périmètre
 
@@ -34,7 +35,8 @@ snapshot publié : un fait inconnu reste distinct d'une absence réelle, et rien
 `[EXISTANT VÉRIFIÉ]` (`ChangeOrchestrationStateService.active`, `ChangeOrchestrationState`) :
 
 - **R1** : `active(projectId, changeId, lifecycle)` rend `Optional.empty()` sans snapshot actif. Un changement absent du
-  snapshot actif lève `KnowledgeStoreException("change not found in ACTIVE snapshot: <id>")`. Le constructeur compact
+  snapshot actif lève `ProjectEntityNotFoundException`, `change not found: <id>`, que les surfaces rendent en 3, 404 ou erreur
+  d'outil ([`named-entity-resolution`](named-entity-resolution.md)). Le constructeur compact
   de l'enregistrement refuse `persisted=true`, et le service passe toujours `false`.
 - **R2** : le record porte exactement `snapshot`, `change`, `lifecycle`, `observableFacts`, `missingArtifacts`,
   `unavailableFacts`, `acceptanceCriteria`, `applicableConstraints`, `blockingConstraints`, `unresolvedLinks`,
@@ -63,7 +65,7 @@ snapshot publié : un fait inconnu reste distinct d'une absence réelle, et rien
   contrôle d'une seule transition (`evaluateActive`) lit de même le snapshot et son contenu une fois puis délègue à
   `evaluate`. Les lectures qui restent par appel d'état sont celles de `unresolvedLinks` : les liens sortants du
   changement et ses références externes (coût hors de ce relevé, `AUD-PRF-24` et `AUD-PRF-26`).
-- **Hors spec, vérifié** : un snapshot publié sans projection de contenu métier est un échec de store ; une
+- **Hors spec, vérifié** : un changement archivé est refusé comme un changement absent ; un snapshot publié sans projection de contenu métier est un échec de store ; une
   observation `ABANDONED` exige une raison ; les adaptateurs transforment l'absence de snapshot actif en
   `project has no ACTIVE snapshot: <projet>` (API, CLI, MCP).
 
@@ -108,7 +110,7 @@ sequenceDiagram
         T->>Q: assessDerived(snapshot, complétude, ...)
     end
     alt changement absent du contenu
-        C-->>O: vide, refus « change not found in ACTIVE snapshot »
+        C-->>O: vide, refus « change not found »
     end
 ```
 
@@ -247,7 +249,7 @@ Le service ne dépend d'aucun résolveur de référence externe : l'état d'une 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
 |---|---|---|---|---|
 | R1 | No active snapshot | classes, composants | jalon M14, pas de changement archivé | [`ChangeOrchestrationStateServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/orchestration/ChangeOrchestrationStateServiceTest.java)`#withoutAnActiveSnapshotThereIsNoStateAndAnUnknownChangeIsRefusedByName` |
-| R1 | A change absent from the active snapshot | séquence | idem | même test (préfixe du message `change not found in ACTIVE snapshot`) |
+| R1 | A change absent from the active snapshot | séquence | idem | même test (type du refus et message `change not found`) |
 | R1 | A persisted orchestration state is refused | classes | idem | Preuve manquante ; `persisted=false` asserté par `ChangeOrchestrationStateServiceTest#aChangeWithoutConstraintsHasNothingBlockingAndNoTransitionWithoutAnObservedState` |
 | R2 | Every lifecycle fact is reported | classes | idem | [`JarvisOrchestrationContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/JarvisOrchestrationContractTest.java)`#stateNeverInfersLifecycleAndKeepsUnknownConstraintSemanticsExplicit` (preuve partielle) |
 | R3 | An established absence | organigramme des faits | idem | `JarvisOrchestrationContractTest#stateNeverInfersLifecycleAndKeepsUnknownConstraintSemanticsExplicit` pour `acceptanceCriteria` ; `requirements` : preuve manquante |

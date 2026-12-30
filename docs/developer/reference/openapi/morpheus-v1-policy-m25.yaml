@@ -134,7 +134,9 @@ paths:
   /policies/evaluate:
     post:
       operationId: evaluatePolicies
-      description: Read-only deterministic evaluation of active policy versions.
+      description: >-
+        Read-only deterministic evaluation of active policy versions. An unknown project is refused with 404. A project
+        without an ACTIVE snapshot is evaluated: the rules that read it answer UNKNOWN.
       requestBody:
         required: true
         content:
@@ -143,11 +145,14 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Success' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
   /policies/dry-run:
     post:
       operationId: dryRunPolicyPack
-      description: Read-only evaluation of one immutable version without activation or lifecycle mutation.
+      description: >-
+        Read-only evaluation of one immutable version without activation or lifecycle mutation. An unknown project is
+        refused with 404, as by evaluatePolicies.
       requestBody:
         required: true
         content:
@@ -156,6 +161,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Success' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
   /policy-packs/{policyPackId}/audit:
     parameters:
@@ -405,6 +411,11 @@ components:
               data: {}
     BadRequest:
       description: Invalid or unsupported policy request.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotFound:
+      description: No project carries the identifier of the scope.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorEnvelope' }

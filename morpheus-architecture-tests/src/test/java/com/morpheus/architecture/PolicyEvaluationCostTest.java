@@ -26,6 +26,7 @@ import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.dsl.QueryExecutionService;
 import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.application.store.RegisteredProjects;
 import com.morpheus.application.store.RequirementPage;
 import com.morpheus.application.store.RequirementPageCriteria;
 import com.morpheus.application.store.RequirementPageOrder;
@@ -107,6 +108,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * each lifecycle guard turns {@link #lifecycleGuardsOnOneAbsentChangeReadItsStandingOnce} red.</p>
  */
 class PolicyEvaluationCostTest {
+    /** Registered in every world, and never synchronized. */
+    private static final ProjectSpecificationId UNPUBLISHED = ProjectSpecificationId.generate();
     private static final Instant T0 = Instant.parse("2026-12-17T08:00:00Z");
     private static final String ACTOR = "operator";
     private static final String BECAUSE = "accepted risk";
@@ -290,7 +293,7 @@ class PolicyEvaluationCostTest {
 
     @Test
     void aProjectWithoutAnActiveSnapshotStaysUnknownForQualityAndLifecycleRules() {
-        PolicyScope unpublished = new PolicyScope.Project(ProjectSpecificationId.generate());
+        PolicyScope unpublished = new PolicyScope.Project(UNPUBLISHED);
         List<PolicyRule> rules = new ArrayList<>(qualityRules(4));
         rules.add(guard(ChangeId.generate(), ChangeLifecycleState.SPECIFIED));
         rules.add(guard(ChangeId.generate(), ChangeLifecycleState.DESIGNED));
@@ -430,6 +433,7 @@ class PolicyEvaluationCostTest {
                     Optional.of("PRF-22"), Optional.of("revision-1"), evidenceId);
 
             core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-prf-22"), new ProviderId("openspec")));
+            core.putProject(new ProjectStoreEntry(UNPUBLISHED, SourceLocator.file("workspace-unpublished"), new ProviderId("openspec")));
             core.putSpecificationVersion(new SpecificationVersion(
                     versionId, projectId, Optional.of(1L), Optional.of("provider-v1"), Optional.of("revision-1"), T0,
                     Optional.empty()));
@@ -493,7 +497,7 @@ class PolicyEvaluationCostTest {
                     new CompositionQueryService(core, content, compositions));
             return new World(
                     projectId, changeA, changeB, new PolicyPackService(memoryPolicies),
-                    new PolicyEvaluationService(policies, resolver),
+                    new PolicyEvaluationService(policies, resolver, new RegisteredProjects(core)),
                     content, requirements, traceability, compositions, policies);
         }
 

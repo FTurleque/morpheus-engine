@@ -3,6 +3,7 @@ package com.morpheus.api;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.PageRequest;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -22,8 +23,6 @@ class MorpheusHistoryApiServiceContractTest {
 
     @TempDir
     Path tempDirectory;
-
-    private final ApiTestSupport http = new ApiTestSupport();
 
     @Test
     void preservesPublishedLineagePaginationComparisonAndProjectIsolation() throws Exception {
@@ -119,10 +118,11 @@ class MorpheusHistoryApiServiceContractTest {
             String sourceSnapshotId,
             String missingSnapshotId,
             String secondProjectId) {
-        ApiFailure missingProject = assertThrows(
-                ApiFailure.class,
-                () -> service.versions(ProjectSpecificationId.generate().toString(), PageRequest.first(1)));
-        assertEquals(404, missingProject.status());
+        String missingProjectId = ProjectSpecificationId.generate().toString();
+        ProjectEntityNotFoundException missingProject = assertThrows(
+                ProjectEntityNotFoundException.class,
+                () -> service.versions(missingProjectId, PageRequest.first(1)));
+        assertEquals("project not found: " + missingProjectId, missingProject.getMessage());
 
         PageRequest firstOfOne = PageRequest.first(1);
         ApiFailure missingSnapshot = assertThrows(

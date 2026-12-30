@@ -48,7 +48,9 @@ ce qui refuse une sous-commande qui en garde sa propre copie.
   Un démarrage refusé d'un lanceur s'écrit `MORPHEUS error [10]: MCP startup failed: …` (de même `API`, `remote API`).
 - **Codes de sortie** (`CliExitCode`) : `SUCCESS` 0, `USAGE` 2, `NOT_FOUND` 3, `STATE_ERROR` 4, `IO_ERROR` 5,
   `INTERNAL_ERROR` 10.
-- **Cadre d'exécution** (`CliCommandRun`) : `CliFailure` → son propre code ; `IllegalArgumentException` → `USAGE` ;
+- **Cadre d'exécution** (`CliCommandRun`) : `CliFailure` → son propre code ; `EntityNotFoundException` → `NOT_FOUND` et
+  `EntityStateException` → `STATE_ERROR`, examinées avant l'`IllegalArgumentException` qu'elles étendent ;
+  `IllegalArgumentException` → `USAGE` ;
   `KnowledgeStoreException`, `IllegalStateException` ou l'un des six refus de l'application qui ne sont ni l'un ni
   l'autre (`PolicyConflictException`, `SyncStateConflictException`, `PublishedHistoryException`,
   `IdentityCollisionException`, `IdentityContinuityException`, `SnapshotValidationException`) → `STATE_ERROR` ; autre `RuntimeException` → `INTERNAL_ERROR`,
@@ -164,7 +166,11 @@ Type : activité (organigramme, adaptation UML) · Existant vérifié (`CliComma
 flowchart TD
     A["échec d'une commande"] --> B{"CliFailure ?"}
     B -- oui --> B1["son propre code"]
-    B -- non --> C{"IllegalArgumentException ?"}
+    B -- non --> N{"EntityNotFoundException ?"}
+    N -- oui --> N1["NOT_FOUND"]
+    N -- non --> S{"EntityStateException ?"}
+    S -- oui --> S1["STATE_ERROR"]
+    S -- non --> C{"IllegalArgumentException ?"}
     C -- oui --> C1["USAGE"]
     C -- non --> D{"IncompleteProjectReadException ?"}
     D -- oui --> D1["STATE_ERROR<br/>et diagnostics du provider"]
@@ -172,6 +178,8 @@ flowchart TD
     F -- oui --> F1["STATE_ERROR"]
     F -- non --> G["INTERNAL_ERROR,<br/>compté cli-internal-error"]
     B1 --> E["CliErrorLine : une ligne ou un objet JSON"]
+    N1 --> E
+    S1 --> E
     C1 --> E
     D1 --> E
     F1 --> E

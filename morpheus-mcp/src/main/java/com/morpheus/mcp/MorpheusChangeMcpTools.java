@@ -4,11 +4,13 @@ import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.payload.PublicPayloads;
 import com.morpheus.application.quality.ChangeCompletenessAssessment;
+import com.morpheus.application.quality.ChangeCompletenessReport;
 import com.morpheus.application.quality.ChangeCompletenessService;
 import com.morpheus.application.query.ChangeContextQueryService;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.SnapshotPage;
 import com.morpheus.application.query.compact.CompactQueryViewService;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.constraint.Constraint;
@@ -28,8 +30,6 @@ import java.util.Set;
  * and the lifecycle facts observable on it.
  */
 public final class MorpheusChangeMcpTools {
-    private static final String NO_ACTIVE_SNAPSHOT = "project has no ACTIVE snapshot: ";
-
     private final Path databasePath;
     private final OperationalRecorder recorder;
 
@@ -64,9 +64,12 @@ public final class MorpheusChangeMcpTools {
     private static Object getChange(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         ChangeId changeId = changeId(arguments);
-        var result = McpCatalogTool.requireChange(runtime, projectId, changeId);
+        runtime.projects().requireActiveSnapshot(projectId);
+        var result = McpCatalogTool.business(runtime).activeChange(projectId, changeId).orElseThrow();
+        ChangeProposal change = result.item().orElseThrow(() ->
+                ProjectEntityNotFoundException.change(changeId, runtime.content(), result.snapshot().id()));
         return PayloadMap.of("snapshotId", result.snapshot().id().toString(),
-                "change", PublicPayloads.change(result.item().orElseThrow()));
+                "change", PublicPayloads.change(change));
     }
 
     private static McpCatalogTool.Answer listChanges(Map<String, Object> arguments) {
@@ -74,9 +77,10 @@ public final class MorpheusChangeMcpTools {
         boolean archived = McpArguments.optionalBoolean(arguments, "archived", false);
         PageRequest page = McpCatalogTool.page(arguments);
         return (runtime, ignored) -> {
+            runtime.projects().requireActiveSnapshot(projectId);
             SnapshotPage<ChangeProposal> result = McpCatalogTool.business(runtime)
                     .listActiveChanges(projectId, archived, page)
-                    .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId));
+                    .orElseThrow();
             List<?> items = result.items().stream().map(PublicPayloads::change).toList();
             return archived
                     ? McpContentPayloads.archivePage(
@@ -88,30 +92,33 @@ public final class MorpheusChangeMcpTools {
     private static Object constraints(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         ChangeId changeId = changeId(arguments);
-        McpCatalogTool.requireChange(runtime, projectId, changeId);
+        runtime.projects().requireActiveSnapshot(projectId);
         SnapshotPage<Constraint> result = McpCatalogTool.business(runtime)
                 .activeConstraints(projectId, changeId, McpCatalogTool.page(arguments))
-                .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId));
+                .orElseThrow()
+                .requirePage();
         return McpContentPayloads.page(result, result.items().stream().map(PublicPayloads::constraint).toList());
     }
 
     private static Object decisions(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         ChangeId changeId = changeId(arguments);
-        McpCatalogTool.requireChange(runtime, projectId, changeId);
+        runtime.projects().requireActiveSnapshot(projectId);
         SnapshotPage<DesignDecision> result = McpCatalogTool.business(runtime)
                 .activeDesignDecisions(projectId, changeId, McpCatalogTool.page(arguments))
-                .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId));
+                .orElseThrow()
+                .requirePage();
         return McpContentPayloads.page(result, result.items().stream().map(PublicPayloads::decision).toList());
     }
 
     private static Object tasks(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         ChangeId changeId = changeId(arguments);
-        McpCatalogTool.requireChange(runtime, projectId, changeId);
+        runtime.projects().requireActiveSnapshot(projectId);
         SnapshotPage<ImplementationTask> result = McpCatalogTool.business(runtime)
                 .activeImplementationTasks(projectId, changeId, McpCatalogTool.page(arguments))
-                .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId));
+                .orElseThrow()
+                .requirePage();
         return McpContentPayloads.page(result, result.items().stream().map(PublicPayloads::task).toList());
     }
 
@@ -120,12 +127,13 @@ public final class MorpheusChangeMcpTools {
         ChangeId changeId = changeId(arguments);
         int depth = McpArguments.optionalInt(
                 arguments, "depth", MorpheusMcpToolCatalog.DEFAULT_DEPTH, 1, MorpheusMcpToolCatalog.MAX_DEPTH);
+        runtime.projects().requireActiveSnapshot(projectId);
         var result = new ChangeContextQueryService(
                 runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability(), runtime.externalReferences())
                 .active(projectId, changeId, depth, Set.of())
-                .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId));
+                .orElseThrow();
         if (result.change().isEmpty()) {
-            throw McpCatalogTool.changeNotFound(runtime, changeId, result.snapshot().id());
+            throw ProjectEntityNotFoundException.change(changeId, runtime.content(), result.snapshot().id());
         }
         return McpCatalogTool.json(new CompactQueryViewService(runtime.content()).changeContext(result));
     }
@@ -133,9 +141,10 @@ public final class MorpheusChangeMcpTools {
     private static Object changeStatus(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         ChangeId changeId = changeId(arguments);
-        ChangeCompletenessAssessment assessment = completeness(runtime, projectId, changeId);
+        ChangeCompletenessReport report = activeReport(runtime, projectId);
+        ChangeCompletenessAssessment assessment = completeness(runtime, report, changeId);
         return PayloadMap.of(
-                "snapshotId", activeSnapshotId(runtime, projectId),
+                "snapshotId", report.snapshot().id().toString(),
                 "changeId", changeId.toString(),
                 "status", "UNAVAILABLE_REQUIRES_EXPLICIT_LIFECYCLE_INPUT",
                 "lifecycleState", "UNAVAILABLE",
@@ -146,9 +155,10 @@ public final class MorpheusChangeMcpTools {
     private static Object blockingConditions(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         ChangeId changeId = changeId(arguments);
-        ChangeCompletenessAssessment assessment = completeness(runtime, projectId, changeId);
+        ChangeCompletenessReport report = activeReport(runtime, projectId);
+        ChangeCompletenessAssessment assessment = completeness(runtime, report, changeId);
         return PayloadMap.of(
-                "snapshotId", activeSnapshotId(runtime, projectId),
+                "snapshotId", report.snapshot().id().toString(),
                 "changeId", changeId.toString(),
                 "currentRequirementCount", assessment.currentRequirementCount(),
                 "constraintCount", assessment.constraintCount(),
@@ -163,21 +173,20 @@ public final class MorpheusChangeMcpTools {
         return ChangeId.parse(McpArguments.requiredString(arguments, "changeId"));
     }
 
-    private static ChangeCompletenessAssessment completeness(
-            MorpheusMcpRuntime runtime, ProjectSpecificationId projectId, ChangeId changeId) {
-        var report = new ChangeCompletenessService(
+    /** The changes assessed on the snapshot that is ACTIVE when they are read: the answer names that snapshot. */
+    private static ChangeCompletenessReport activeReport(MorpheusMcpRuntime runtime, ProjectSpecificationId projectId) {
+        runtime.projects().requireActiveSnapshot(projectId);
+        return new ChangeCompletenessService(
                 runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability())
                 .assessActive(projectId)
-                .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId));
+                .orElseThrow();
+    }
+
+    private static ChangeCompletenessAssessment completeness(
+            MorpheusMcpRuntime runtime, ChangeCompletenessReport report, ChangeId changeId) {
         return report.changes().stream()
                 .filter(item -> item.change().id().equals(changeId))
                 .findFirst()
-                .orElseThrow(() -> McpCatalogTool.changeNotFound(runtime, changeId, report.snapshot().id()));
-    }
-
-    private static String activeSnapshotId(MorpheusMcpRuntime runtime, ProjectSpecificationId projectId) {
-        return runtime.snapshots().activeSnapshot(projectId)
-                .orElseThrow(() -> McpCatalogTool.notFound(NO_ACTIVE_SNAPSHOT + projectId))
-                .id().toString();
+                .orElseThrow(() -> ProjectEntityNotFoundException.change(changeId, runtime.content(), report.snapshot().id()));
     }
 }

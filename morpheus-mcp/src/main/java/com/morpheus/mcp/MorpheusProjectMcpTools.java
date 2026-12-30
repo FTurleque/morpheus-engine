@@ -117,7 +117,7 @@ public final class MorpheusProjectMcpTools implements McpToolFamily {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         Optional<String> revision = McpArguments.optionalString(arguments, "revision");
         return (runtime, ignored) -> {
-            ProjectStoreEntry project = McpProjectWorkspace.requireProject(runtime, projectId);
+            ProjectStoreEntry project = runtime.projects().requireProject(projectId);
             PublishableProvider provider = providers.providerOf(project);
             Path workspace = McpProjectWorkspace.of(project);
             SyncPlan.Trigger trigger = runtime.snapshots().activeSnapshot(projectId).isEmpty()

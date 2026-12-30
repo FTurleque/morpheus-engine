@@ -1,7 +1,7 @@
 package com.morpheus.application.orchestration;
 
 import com.morpheus.application.store.ExternalReferenceStore;
-import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotBusinessContent;
@@ -79,16 +79,16 @@ class ChangeOrchestrationStateServiceTest {
         assertTrue(service.active(projectId, changeId, ChangeLifecycleObservation.unavailable()).isEmpty());
 
         snapshots.active = true;
-        KnowledgeStoreException unknown = assertThrows(KnowledgeStoreException.class,
-                () -> service.active(projectId, ChangeId.generate(), ChangeLifecycleObservation.unavailable()));
-        assertTrue(unknown.getMessage().startsWith("change not found in ACTIVE snapshot"), unknown::getMessage);
+        ChangeId absent = ChangeId.generate();
+        ProjectEntityNotFoundException unknown = assertThrows(ProjectEntityNotFoundException.class,
+                () -> service.active(projectId, absent, ChangeLifecycleObservation.unavailable()));
+        assertEquals("change not found: " + absent, unknown.getMessage());
 
-        KnowledgeStoreException refusedWithAnObservedState = assertThrows(KnowledgeStoreException.class,
-                () -> service.active(projectId, ChangeId.generate(),
+        ProjectEntityNotFoundException refusedWithAnObservedState = assertThrows(ProjectEntityNotFoundException.class,
+                () -> service.active(projectId, absent,
                         ChangeLifecycleObservation.callerSupplied(ChangeLifecycleState.PROPOSED, Optional.empty())));
-        assertTrue(refusedWithAnObservedState.getMessage().startsWith("change not found in ACTIVE snapshot"),
-                "an unknown change is refused by name before any transition is evaluated: "
-                        + refusedWithAnObservedState.getMessage());
+        assertEquals("change not found: " + absent, refusedWithAnObservedState.getMessage(),
+                "an unknown change is refused by name before any transition is evaluated");
     }
 
     @Test
@@ -97,10 +97,10 @@ class ChangeOrchestrationStateServiceTest {
         content.archivedChangesLeftOut = 3;
         ChangeId unknown = ChangeId.generate();
 
-        KnowledgeStoreException refused = assertThrows(KnowledgeStoreException.class,
+        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
                 () -> service.active(projectId, unknown, ChangeLifecycleObservation.unavailable()));
 
-        assertEquals("change not found in ACTIVE snapshot: " + unknown
+        assertEquals("change not found: " + unknown
                 + "; archived changes left out of this snapshot: 3", refused.getMessage());
     }
 
@@ -112,7 +112,8 @@ class ChangeOrchestrationStateServiceTest {
         ChangeTransitionEvaluationService transitions =
                 new ChangeTransitionEvaluationService(snapshots, content, new NoRequirements(), links);
 
-        KnowledgeStoreException refused = assertThrows(KnowledgeStoreException.class, () -> transitions.evaluateActive(
+        ProjectEntityNotFoundException refused = assertThrows(
+                ProjectEntityNotFoundException.class, () -> transitions.evaluateActive(
                 projectId, ChangeLifecycle.of(unknown, ChangeLifecycleState.DRAFT), ChangeLifecycleState.PROPOSED,
                 ChangeLifecyclePolicy.forwardOnly(), Optional.empty()));
 

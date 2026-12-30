@@ -7,7 +7,6 @@ import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.orchestration.ChangeLifecycleObservation;
 import com.morpheus.application.orchestration.ChangeOrchestrationStateService;
 import com.morpheus.application.orchestration.ChangeTransitionEvaluationService;
-import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.lifecycle.ChangeAbandonmentReason;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycle;
@@ -38,6 +37,7 @@ public final class MorpheusJarvisOrchestrationApiService {
         ChangeId changeId = ChangeId.parse(changeIdValue);
         ChangeLifecycleObservation lifecycle = lifecycle(lifecycleState, abandonmentReason);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
+            runtime.projects().requireActiveSnapshot(projectId);
             return new ChangeOrchestrationStateService(
                             runtime.snapshots(),
                             runtime.content(),
@@ -45,8 +45,7 @@ public final class MorpheusJarvisOrchestrationApiService {
                             runtime.traceability(),
                             runtime.externalReferences())
                     .active(projectId, changeId, lifecycle)
-                    .orElseThrow(() -> new KnowledgeStoreException(
-                            "project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
         }
     }
 
@@ -70,17 +69,14 @@ public final class MorpheusJarvisOrchestrationApiService {
                 Boolean.TRUE.equals(request.allowCompletedReopen()));
 
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                throw new KnowledgeStoreException("project not found: " + projectId);
-            }
+            runtime.projects().requireActiveSnapshot(projectId);
             return new ChangeTransitionEvaluationService(
                             runtime.snapshots(),
                             runtime.content(),
                             runtime.requirements(),
                             runtime.traceability())
                     .evaluateActive(projectId, source, target, policy, targetReason)
-                    .orElseThrow(() -> new KnowledgeStoreException(
-                            "project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
         }
     }
 

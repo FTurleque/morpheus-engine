@@ -2,9 +2,9 @@ package com.morpheus.application.orchestration;
 
 import com.morpheus.application.quality.ChangeCompletenessAssessment;
 import com.morpheus.application.quality.ChangeCompletenessService;
-import com.morpheus.application.store.AbsentChange;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.NamedChangeStanding;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.domain.change.ChangeId;
@@ -92,9 +92,8 @@ public final class SnapshotTransitionEvaluations {
         }
         ChangeCompletenessAssessment assessment = completeness
                 .assessChange(snapshot, snapshotContent, changeId, this::currentRequirements)
-                .orElseThrow(() -> new KnowledgeStoreException(AbsentChange.refusal(
-                        "change lifecycle references a change absent from snapshot " + snapshot.id() + ": " + changeId,
-                        contentStore, snapshot.id())));
+                .orElseThrow(() -> ProjectEntityNotFoundException.change(
+                        changeId, snapshotContent.archivedChangesLeftOut()));
         assessed.put(changeId, assessment);
         return assessment;
     }

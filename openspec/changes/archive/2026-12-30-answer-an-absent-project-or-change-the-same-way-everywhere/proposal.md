@@ -30,6 +30,8 @@ de snapshot `ACTIVE` → **4 / 409 / erreur d'outil qui le dit**.
   projet aussi. Les lectures qui disaient « no ACTIVE snapshot » pour un projet absent disent « project not found ».
 - Une politique `QUERY_ASSERTION` rend `UNKNOWN`, et non un décompte de zéro, sur un projet sans snapshot `ACTIVE` ;
   `policy evaluate` n'est donc pas refusée dans ce cas.
+- **BREAKING (politiques, projet absent)** : `policy evaluate` et `policy dry-run` à portée projet rendaient une décision, `PASS`
+  sans politique active. Un projet absent est refusé : 3, 404 ou erreur d'outil. Un projet enregistré garde son rapport.
 - La résolution est écrite une fois dans `morpheus-application` ; les contrôles recopiés disparaissent.
 
 `sync-status`, `get_sync_status` et la route `sync-status` gardent `UNKNOWN` en succès pour un projet **enregistré** jamais
@@ -62,7 +64,7 @@ MCP ; API HTTP locale et distante ; Gates et preuves.
   `resolve-the-registered-workspace-once-in-the-application` (AUD-ARC-40) ;
 - un policy pack, un portefeuille ou une vue inconnus en HTTP : ils gardent le 400 que leur OpenAPI déclare et que
   `MorpheusPolicyAuditPagingHttpTest` fixe ;
-- une portée seulement déclarée (`policy`, `portfolio`, définition d'une vue) : elle désigne un projet sans le lire, et le
+- une portée seulement déclarée (activation, override et leurs listes, `portfolio`, définition d'une vue) : elle désigne un projet sans le lire, et le
   registre des portefeuilles est distinct de celui des projets ;
 - une requête à portée portefeuille, qui continue d'ignorer un membre sans snapshot ;
 - `external-references list --owner` : l'identité donnée n'a pas de type, son absence ne se constate pas.

@@ -7,7 +7,7 @@ import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.reference.ExternalIntegrationStatus;
 import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.InMemorySnapshotStores;
-import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.domain.change.ChangeId;
@@ -119,10 +119,10 @@ class AugmentedContextServiceTest {
         RequirementId missing = RequirementId.generate();
         TechnicalContextOptions options = TechnicalContextOptions.defaults("engine-project");
 
-        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
+        ProjectEntityNotFoundException refusal = assertThrows(ProjectEntityNotFoundException.class,
                 () -> service.requirement(projectId, missing, options));
 
-        assertEquals("requirement not found in ACTIVE snapshot: " + missing, refusal.getMessage());
+        assertEquals("requirement not found: " + missing, refusal.getMessage());
     }
 
     @Test
@@ -196,10 +196,10 @@ class AugmentedContextServiceTest {
         ChangeId missing = ChangeId.generate();
         TechnicalContextOptions options = TechnicalContextOptions.defaults("engine-project");
 
-        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
+        ProjectEntityNotFoundException refusal = assertThrows(ProjectEntityNotFoundException.class,
                 () -> service.change(projectId, missing, options));
 
-        assertEquals("change not found in ACTIVE snapshot: " + missing, refusal.getMessage());
+        assertEquals("change not found: " + missing, refusal.getMessage());
     }
 
     @Test
@@ -211,10 +211,10 @@ class AugmentedContextServiceTest {
         ChangeId missing = ChangeId.generate();
         TechnicalContextOptions options = TechnicalContextOptions.defaults("engine-project");
 
-        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
+        ProjectEntityNotFoundException refusal = assertThrows(ProjectEntityNotFoundException.class,
                 () -> service.change(projectId, missing, options));
 
-        assertEquals("change not found in ACTIVE snapshot: " + missing
+        assertEquals("change not found: " + missing
                 + "; archived changes left out of this snapshot: 3", refusal.getMessage());
     }
 

@@ -1,4 +1,4 @@
-# Spec delta : named-entity-resolution
+# named-entity-resolution Specification
 
 ## Purpose
 
@@ -6,7 +6,7 @@ Définir ce que la CLI, MCP et HTTP répondent quand un identifiant donné par l
 qu'il désigne n'a rien publié, et qui en décide. Page durable, à créer :
 `/docs/developer/specifications/named-entity-resolution.md`.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Un projet absent reçoit la même réponse sur chaque surface
 
@@ -34,12 +34,21 @@ répondre par un succès, vide ou `UNKNOWN`.
 - **WHEN** chacun est exécuté sur les trois surfaces
 - **THEN** chacun est refusé comme projet introuvable, au lieu de rendre zéro ligne
 
+#### Scenario: Évaluation de politiques d'un projet absent
+- **GIVEN** un identifiant de projet que rien ne porte et aucune politique active
+- **WHEN** `policy evaluate` et `policy dry-run` sont demandés pour cette portée par la CLI, HTTP et MCP
+- **THEN** la CLI sort en 3, HTTP répond 404 et l'outil rend une erreur, chacun nommant l'identifiant, au lieu de rendre `PASS`
+
+#### Scenario: Valeur malformée et projet absent
+- **WHEN** une commande de la CLI reçoit un projet absent et une option malformée ou sans valeur
+- **THEN** elle sort en 2 et parle de l'option
+
 ### Requirement: Un projet enregistré sans snapshot ACTIVE est un refus d'état
 
-Une opération qui lit le snapshot `ACTIVE` d'un projet enregistré qui n'en a pas DOIT (MUST) être refusée comme état : code 4
-`STATE_ERROR` par la CLI, 409 `STATE_CONFLICT` par HTTP, résultat d'outil en erreur par MCP, avec un message qui dit
-l'absence de snapshot `ACTIVE`. Une lecture de l'état de synchronisation DOIT garder son succès et l'état `UNKNOWN`, et une
-évaluation de politiques NE DOIT PAS être refusée : chaque règle qui aurait lu ce snapshot DOIT rendre `UNKNOWN`.
+Une opération qui lit le snapshot `ACTIVE` d'un projet enregistré qui n'en a pas DOIT (MUST) être refusée comme état, en disant
+cette absence : code 4 `STATE_ERROR` par la CLI, 409 `STATE_CONFLICT` par HTTP, erreur d'outil par MCP. Trois opérations DOIVENT
+garder leur réponse : l'état de synchronisation réussit avec `UNKNOWN` ; une évaluation de politiques rend `UNKNOWN` pour chaque
+règle qui lit ce snapshot ; une mutation de cycle de vie rend son propre état de résultat.
 
 #### Scenario: Lectures de la CLI sur un projet jamais synchronisé
 - **GIVEN** un projet enregistré jamais synchronisé
@@ -55,6 +64,11 @@ l'absence de snapshot `ACTIVE`. Une lecture de l'état de synchronisation DOIT g
 - **GIVEN** un portefeuille dont un membre est synchronisé et l'autre ne l'a jamais été
 - **WHEN** une requête à portée portefeuille est exécutée
 - **THEN** elle réussit et rend les lignes du membre synchronisé, comme avant ce changement
+
+#### Scenario: Mutation de cycle de vie sur un projet jamais synchronisé
+- **GIVEN** un projet enregistré jamais synchronisé, sans fournisseur qui expose `WRITE_CHANGE`
+- **WHEN** une transition est demandée par `lifecycle apply` et par la route `lifecycle-transitions`
+- **THEN** la commande sort en 4 et la route répond 200, chacune avec l'état de résultat `NOT_AUTHORIZED`, sans rien persister
 
 #### Scenario: Assertion de politique sur un projet jamais synchronisé
 - **GIVEN** une règle `QUERY_ASSERTION` active qui attend zéro ligne, sur un projet sans snapshot `ACTIVE`

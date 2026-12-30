@@ -6,7 +6,10 @@ import com.morpheus.application.operability.SuppressedFailureFamily;
 import com.morpheus.application.query.dsl.QueryDiagnostic;
 import com.morpheus.application.query.dsl.QueryValidationException;
 import com.morpheus.application.query.export.QueryExportBudgetException;
+import com.morpheus.application.store.EntityNotFoundException;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
+import com.morpheus.domain.change.ChangeId;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -66,6 +69,28 @@ class MorpheusHttpFailureResponsesTest {
         assertEquals(400, answer.status());
         assertEquals(new ApiErrorEnvelope("v1", new ApiError("BAD_REQUEST", "name must not be blank", Map.of())), answer.body());
         assertEquals(Optional.empty(), answer.allow());
+    }
+
+    @Test
+    void anAbsentEntityOfAProjectIsNotFoundWithItsIdentifier() {
+        ChangeId absent = ChangeId.generate();
+
+        MorpheusHttpFailureResponses.Answer answer =
+                common.answer(ProjectEntityNotFoundException.change(absent, 0), ROUTABLE_PATH);
+
+        assertEquals(404, answer.status());
+        assertEquals(new ApiErrorEnvelope("v1", new ApiError("NOT_FOUND", "change not found: " + absent, Map.of())),
+                answer.body());
+        assertEquals(Optional.empty(), answer.allow());
+    }
+
+    @Test
+    void anAbsentPolicyPackKeepsItsBadRequest() {
+        MorpheusHttpFailureResponses.Answer answer =
+                common.answer(new EntityNotFoundException("policy pack not found: p"), ROUTABLE_PATH);
+
+        assertEquals(400, answer.status());
+        assertEquals("BAD_REQUEST", answer.body().error().code());
     }
 
     @Test

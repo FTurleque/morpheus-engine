@@ -644,7 +644,8 @@ class MorpheusCliTest {
         Invocation missing = invokeWithData(
                 data, "changes", "list", "--project", "01900000-0000-7000-8000-000000000001");
         assertEquals(CliExitCode.NOT_FOUND.code(), missing.exitCode());
-        assertTrue(missing.stderr().contains("ACTIVE snapshot"));
+        assertTrue(missing.stderr().contains(
+                "project not found: 01900000-0000-7000-8000-000000000001"), missing.stderr());
 
         Invocation badDepth = invokeWithData(
                 data, "trace-requirement", "--project", "x", "--requirement", "y", "--depth", "0");

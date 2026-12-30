@@ -12,10 +12,15 @@ import com.morpheus.application.quality.RequirementQualityService;
 import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.query.ConstraintEvaluationQueryService;
 import com.morpheus.application.query.PublishedSnapshotWorld;
+import com.morpheus.application.query.dsl.ProjectQueryScope;
+import com.morpheus.application.query.dsl.QueryDefinition;
+import com.morpheus.application.query.dsl.QueryEntityType;
 import com.morpheus.application.query.dsl.QueryExecutionService;
+import com.morpheus.application.query.dsl.QueryPage;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.PortfolioStore;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.domain.change.ChangeId;
@@ -74,6 +79,40 @@ class DefaultPolicyFactResolverEvaluationTest {
 
         assertEquals(PolicyEvaluation.FactState.UNKNOWN, fact.state());
         assertEquals("no ACTIVE snapshot is available for lifecycle evaluation", fact.reason());
+    }
+
+    /** Zero rows of a project never read are not an observation: the assertion that expects them must not hold. */
+    @Test
+    void aQueryAssertionOnAProjectWithoutAnActiveSnapshotIsUnknownAndLeavesTheOtherRulesTheirDecision() {
+        ProjectSpecificationId unpublished = ProjectSpecificationId.generate();
+        PolicyScope unpublishedScope = new PolicyScope.Project(unpublished);
+        PolicyRule noRow = noChangeIn(unpublished);
+
+        assertUnknown("no ACTIVE snapshot is available for query evaluation", resolver.resolve(unpublishedScope, noRow));
+
+        HandWrittenPolicyPackStore store = new HandWrittenPolicyPackStore();
+        PolicyRule elsewhere = noChangeIn(world.projectId());
+        PolicyPack.Version version = new PolicyPack.Version(PolicyIds.PackId.generate(), PolicyIds.VersionId.generate(),
+                1, "pack", List.of(noRow, elsewhere), PublishedSnapshotWorld.CREATED_AT);
+        store.putVersion(version);
+        store.putActivation(new PolicyConfiguration.Activation(unpublishedScope, version.packId(), version.versionId(), 1,
+                "operator", PublishedSnapshotWorld.CREATED_AT));
+        PolicyEvaluation.GovernanceReport report =
+                new PolicyEvaluationService(store, resolver, RegisteredProjectsOf.these(unpublished))
+                        .evaluate(unpublishedScope);
+
+        assertEquals(PolicyEvaluation.Decision.UNKNOWN, decision(report, noRow));
+        assertEquals(PolicyEvaluation.Decision.PASS, decision(report, elsewhere));
+        assertEquals(PolicyEvaluation.Decision.UNKNOWN, report.decision());
+    }
+
+    @Test
+    void aQueryAssertionOnAPublishedProjectStillConcludesFromTheRowsItCounts() {
+        assertEquals(PolicyEvaluation.FactState.PASS, resolver.resolve(scope, noChangeIn(world.projectId())).state());
+
+        world.change("one");
+
+        assertEquals(PolicyEvaluation.FactState.FAIL, resolver.resolve(scope, noChangeIn(world.projectId())).state());
     }
 
     @Test
@@ -185,7 +224,8 @@ class DefaultPolicyFactResolverEvaluationTest {
                 PolicyConfiguration.OverrideMode.FORCE_BLOCK, "accepted risk", "operator", 1,
                 PublishedSnapshotWorld.CREATED_AT));
 
-        PolicyEvaluation.GovernanceReport report = new PolicyEvaluationService(store, resolver).evaluate(scope);
+        PolicyEvaluation.GovernanceReport report =
+                new PolicyEvaluationService(store, resolver, RegisteredProjectsOf.these(world.projectId())).evaluate(scope);
 
         PolicyEvaluation.RuleResult forced = report.packs().getFirst().rules().getFirst();
         assertEquals(PolicyEvaluation.Decision.UNKNOWN, forced.originalDecision());
@@ -201,11 +241,12 @@ class DefaultPolicyFactResolverEvaluationTest {
                 world.snapshots(), world.contentStore(), world.requirementStore(), world.traceabilityStore())
                 .onSnapshot(world.active());
 
-        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class, () -> evaluations.evaluate(
+        ProjectEntityNotFoundException refusal = assertThrows(
+                ProjectEntityNotFoundException.class, () -> evaluations.evaluate(
                 ChangeLifecycle.of(absent, ChangeLifecycleState.PROPOSED), ChangeLifecycleState.SPECIFIED,
                 ChangeLifecyclePolicy.forwardOnly(), Optional.empty()));
 
-        assertEquals("change lifecycle references a change absent from snapshot " + world.active().id() + ": " + absent,
+        assertEquals("change not found: " + absent,
                 refusal.getMessage());
     }
 
@@ -221,7 +262,8 @@ class DefaultPolicyFactResolverEvaluationTest {
         activate(store, missing, held, violated);
         activate(store, heldInTheOtherPack);
 
-        PolicyEvaluation.GovernanceReport report = new PolicyEvaluationService(store, resolver).evaluate(scope);
+        PolicyEvaluation.GovernanceReport report =
+                new PolicyEvaluationService(store, resolver, RegisteredProjectsOf.these(world.projectId())).evaluate(scope);
 
         assertEquals(List.of(1, 3), report.packs().stream().map(pack -> pack.rules().size()).sorted().toList());
         assertEquals(PolicyEvaluation.Decision.UNKNOWN, decision(report, missing));
@@ -269,6 +311,13 @@ class DefaultPolicyFactResolverEvaluationTest {
                 PolicyRule.Severity.BLOCKER, new PolicyRule.ConstraintGuard(changeId, TARGET));
     }
 
+    private static PolicyRule noChangeIn(ProjectSpecificationId projectId) {
+        return new PolicyRule(PolicyIds.RuleId.generate(), "no change in " + projectId, PolicyRule.Kind.QUERY_ASSERTION,
+                PolicyRule.Severity.BLOCKER, new PolicyRule.QueryAssertion(
+                        QueryDefinition.all(new ProjectQueryScope(projectId), QueryEntityType.CHANGE, QueryPage.first(1)),
+                        PolicyRule.Comparison.EQ, 0));
+    }
+
     private ChangeId archived(String key) {
         return world.change(key, ChangeSourceFiling.archived(Optional.empty()), world.definition()).id();
     }
@@ -281,7 +330,7 @@ class DefaultPolicyFactResolverEvaluationTest {
     private PolicyEvaluation.GovernanceReport governance(PolicyRule... rules) {
         HandWrittenPolicyPackStore store = new HandWrittenPolicyPackStore();
         activate(store, rules);
-        return new PolicyEvaluationService(store, resolver).evaluate(scope);
+        return new PolicyEvaluationService(store, resolver, RegisteredProjectsOf.these(world.projectId())).evaluate(scope);
     }
 
     private PolicyPack.Version activate(HandWrittenPolicyPackStore store, PolicyRule... rules) {

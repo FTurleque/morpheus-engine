@@ -43,6 +43,9 @@ project   -> ProjectSpecificationId
 portfolio -> PortfolioId
 ```
 
+Un projet absent est refusé (code de sortie `3`), un projet jamais synchronisé aussi (code `4` : lancer `sync`). Un résultat vide veut donc
+dire que le projet a été lu et que rien ne correspond. Un membre de portfolio jamais synchronisé n’apporte aucune ligne, sans refus.
+
 Une ligne issue d’un portfolio conserve son `ProjectSpecificationId`, afin que l’origine projet reste observable.
 
 ## Filtres

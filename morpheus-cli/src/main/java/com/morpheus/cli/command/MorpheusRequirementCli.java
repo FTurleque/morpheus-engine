@@ -7,6 +7,7 @@ import com.morpheus.application.query.RequirementSearchPage;
 import com.morpheus.application.query.RequirementSearchQuery;
 import com.morpheus.application.query.TraceRequirementQueryService;
 import com.morpheus.application.query.compact.CompactQueryViewService;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.requirement.RequirementId;
@@ -61,10 +62,10 @@ public final class MorpheusRequirementCli {
         PageRequest pageRequest = options.page();
         RequirementSearchQuery query = new RequirementSearchQuery(options.optional("query").orElse(""));
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
-            ProjectSpecificationId projectId = project.in(runtime);
+            ProjectSpecificationId projectId = project.publishedIn(runtime);
             RequirementSearchPage result = new RequirementQueryService(runtime.snapshots(), runtime.requirements())
                     .findActive(projectId, query, pageRequest)
-                    .orElseThrow(() -> CliFailure.notFound("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
             List<RequirementView> items = result.items().stream().map(MorpheusRequirementCli::requirementView).toList();
             RequirementSearchView view = new RequirementSearchView(
                     result.snapshot().id().toString(),
@@ -84,11 +85,11 @@ public final class MorpheusRequirementCli {
         RequirementId requirementId = RequirementId.parse(options.required("requirement"));
         int depth = options.intValue("depth", 2, 1, 20);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
-            ProjectSpecificationId projectId = project.in(runtime);
+            ProjectSpecificationId projectId = project.publishedIn(runtime);
             var result = new TraceRequirementQueryService(
                     runtime.snapshots(), runtime.requirements(), runtime.traceability(), runtime.externalReferences())
                     .active(projectId, requirementId, depth, Set.of())
-                    .orElseThrow(() -> CliFailure.notFound("requirement or ACTIVE snapshot not found: " + requirementId));
+                    .orElseThrow(() -> ProjectEntityNotFoundException.requirement(requirementId));
             var compact = new CompactQueryViewService(runtime.content()).traceRequirement(result);
             if (run.json()) {
                 run.printJson(compact);

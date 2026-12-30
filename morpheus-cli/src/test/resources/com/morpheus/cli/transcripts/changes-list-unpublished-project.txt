@@ -1,0 +1,6 @@
+args: changes list --project <project>
+exit: 4
+stdout:
+
+stderr:
+MORPHEUS error [4]: project has no ACTIVE snapshot: <project>

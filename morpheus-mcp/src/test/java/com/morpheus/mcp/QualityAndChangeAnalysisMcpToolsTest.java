@@ -113,6 +113,11 @@ class QualityAndChangeAnalysisMcpToolsTest {
         assertEquals("project has no ACTIVE snapshot: " + unsynchronized,
                 refused("analyze_change", Map.of("projectId", unsynchronized, "changeId", McpToolCall.ABSENT_PROJECT_ID)));
         assertEquals(reads, provider.reads, "a workspace was read with no baseline to compare it with");
+
+        Files.delete(empty);
+        assertEquals("project has no ACTIVE snapshot: " + unsynchronized,
+                refused("analyze_change", Map.of("projectId", unsynchronized, "changeId", McpToolCall.ABSENT_PROJECT_ID)),
+                "the missing baseline is said before the missing directory, as the CLI does");
     }
 
     @Test

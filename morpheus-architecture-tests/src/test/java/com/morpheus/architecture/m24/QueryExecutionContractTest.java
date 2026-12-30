@@ -14,6 +14,8 @@ import com.morpheus.application.query.dsl.QueryProjection;
 import com.morpheus.application.query.dsl.QuerySort;
 import com.morpheus.application.query.dsl.QuerySortDirection;
 import com.morpheus.application.query.dsl.QueryValidationException;
+import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
@@ -96,6 +98,54 @@ class QueryExecutionContractTest {
         assertEquals(1, result.totalMatches());
         assertEquals(PROJECT_A.toString(), result.items().getFirst().projectId());
         assertEquals("Alpha", result.items().getFirst().cell("title").orElseThrow().render());
+    }
+
+    @Test
+    void aProjectScopeOnAnAbsentProjectIsRefusedByNameInsteadOfAnsweringNoRow() {
+        Fixture fixture = fixture();
+
+        for (QueryEntityType type : List.of(QueryEntityType.CHANGE, QueryEntityType.REQUIREMENT)) {
+            QueryDefinition query = QueryDefinition.all(new ProjectQueryScope(PROJECT_A), type, QueryPage.first(10));
+
+            assertEquals("project not found: " + PROJECT_A, assertThrows(ProjectEntityNotFoundException.class,
+                    () -> fixture.queries().execute(query)).getMessage());
+            assertEquals("project not found: " + PROJECT_A, assertThrows(ProjectEntityNotFoundException.class,
+                    () -> fixture.queries().materializeComplete(query, 10)).getMessage());
+        }
+    }
+
+    @Test
+    void aProjectScopeOnAProjectThatPublishedNothingIsAStateRefusal() {
+        Fixture fixture = fixture();
+        registerWithoutPublishing(fixture, PROJECT_A);
+        QueryDefinition query = QueryDefinition.all(
+                new ProjectQueryScope(PROJECT_A), QueryEntityType.CHANGE, QueryPage.first(10));
+
+        assertEquals("project has no ACTIVE snapshot: " + PROJECT_A, assertThrows(KnowledgeStoreException.class,
+                () -> fixture.queries().execute(query)).getMessage());
+        assertEquals("project has no ACTIVE snapshot: " + PROJECT_A, assertThrows(KnowledgeStoreException.class,
+                () -> fixture.queries().materializeComplete(query, 10)).getMessage());
+    }
+
+    @Test
+    void aPortfolioScopeReadsItsPublishedMembersWhateverTheOthersPublished() {
+        Fixture fixture = fixture();
+        seedProject(fixture, PROJECT_A, "Alpha Project", List.of(
+                change(PROJECT_A, "01890f7a-36d4-7c1e-8000-000000000041", "CHG-A", "Alpha", "A")));
+        registerWithoutPublishing(fixture, PROJECT_B);
+        fixture.registry().registerProject(fixture.portfolioId(), PROJECT_B, "Beta Project",
+                Optional.empty(), Optional.empty(), Set.of(new ProviderId("test-provider")));
+
+        var result = fixture.queries().execute(QueryDefinition.all(
+                new PortfolioQueryScope(fixture.portfolioId()), QueryEntityType.CHANGE, QueryPage.first(10)));
+
+        assertEquals(1, result.totalMatches());
+        assertEquals(PROJECT_A.toString(), result.items().getFirst().projectId());
+    }
+
+    private static void registerWithoutPublishing(Fixture fixture, ProjectSpecificationId projectId) {
+        fixture.core().putProject(new ProjectStoreEntry(
+                projectId, SourceLocator.file("workspace/" + projectId), new ProviderId("openspec")));
     }
 
     @Test

@@ -12,8 +12,6 @@ import com.morpheus.application.query.dsl.QueryScope;
 import com.morpheus.application.query.export.QueryExportFormat;
 import com.morpheus.application.query.saved.SavedViewId;
 import com.morpheus.application.query.saved.SavedViewStatus;
-import com.morpheus.application.store.EntityNotFoundException;
-import com.morpheus.application.store.EntityStateException;
 import com.morpheus.domain.portfolio.PortfolioId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 
@@ -105,12 +103,6 @@ public final class MorpheusQueryCli {
                     default -> throw new IllegalStateException("M24 command accepted without a handler: " + parsed.command());
                 };
             }
-        } catch (EntityNotFoundException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.NOT_FOUND, failure);
-        } catch (EntityStateException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.STATE_ERROR, failure);
-        } catch (IllegalArgumentException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
             return CliCommandRun.refuse(args, err, recorder, failure);
         }

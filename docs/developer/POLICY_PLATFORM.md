@@ -158,6 +158,12 @@ Une garde (`CONSTRAINT_GUARD`, `LIFECYCLE_GUARD`) dont le changement est absent 
 fait manquant : `Fact.UNKNOWN`, sans preuve, avec la raison. Les autres règles sont évaluées ; seule une panne d'un store termine
 l'évaluation. Détail : [`historical-change-reading`](specifications/historical-change-reading.md#une-garde-qui-nomme-un-changement-absent-ou-archivé-r6-r7).
 
+Une règle qui lit le snapshot `ACTIVE` d'un projet qui n'en a pas est un fait manquant de même, `QUERY_ASSERTION` à portée projet comprise :
+zéro ligne d'un projet jamais lu n'est pas une assertion tenue ([`named-entity-resolution`](specifications/named-entity-resolution.md)).
+
+Un projet absent n'est pas un fait manquant : `PolicyEvaluationService` le refuse par `project not found` avant de lire les activations, pour
+une évaluation comme pour un dry-run. Une portée portefeuille n'est pas vérifiée.
+
 Aucun severity ne transforme UNKNOWN en BLOCK.
 
 Un `FORCE_BLOCK` peut explicitement produire `effectiveDecision=BLOCK`, mais le résultat conserve :

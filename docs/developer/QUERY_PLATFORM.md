@@ -124,7 +124,8 @@ L’absence/null reste distincte de chaîne vide. `EXISTS` teste la présence, s
 
 - valide la requête avant tout accès store ;
 - lit l’état publié CURRENT ;
-- supporte scope projet et scope portfolio ;
+- supporte scope projet et scope portfolio ; un scope projet absent, ou sans snapshot `ACTIVE`, est refusé avant de lire une ligne
+  ([`named-entity-resolution`](specifications/named-entity-resolution.md)) ; un membre de portfolio sans snapshot n'apporte aucune ligne ;
 - préserve `ProjectSpecificationId` dans les résultats portfolio ;
 - applique les filtres booléens ;
 - applique un tri stable ;

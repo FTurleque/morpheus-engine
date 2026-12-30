@@ -38,10 +38,11 @@ public final class MorpheusAcceptanceCriteriaMcpTools {
     private static Object acceptanceCriteria(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         ChangeId changeId = ChangeId.parse(McpArguments.requiredString(arguments, "changeId"));
-        McpCatalogTool.requireChange(runtime, projectId, changeId);
+        runtime.projects().requireActiveSnapshot(projectId);
         SnapshotPage<AcceptanceCriterion> result = McpCatalogTool.business(runtime)
                 .activeAcceptanceCriteriaForChange(projectId, changeId, McpCatalogTool.page(arguments))
-                .orElseThrow(() -> McpCatalogTool.notFound("project has no ACTIVE snapshot: " + projectId));
+                .orElseThrow()
+                .requirePage();
         return McpContentPayloads.page(result, result.items().stream().map(PublicPayloads::acceptanceCriterion).toList());
     }
 }

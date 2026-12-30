@@ -40,19 +40,69 @@ ancienne ne lisait pas l'archive. Si la dernière synchronisation d'un projet da
 aux mêmes bornes que le contenu courant. Quand l'archive le dépasse, la synchronisation publie le contenu courant en entier et
 les changements archivés les plus récents qui tiennent, et dit combien elle en a laissé de côté. La limite décrite dans
 [UPGRADE_1_2_5.md](UPGRADE_1_2_5.md) est levée. Restent les limites du relevé des fichiers, archive comprise : au-delà de 50 000
-fichiers ou répertoires, de 64 Mio pour un fichier ou de 2 Gio en tout, la synchronisation est toujours refusée. Quatre choses à savoir :
+fichiers ou répertoires, de 64 Mio pour un fichier ou de 2 Gio en tout, la synchronisation est toujours refusée. Trois choses à savoir :
 
 - le reçu de `sync`, sur la CLI, MCP et HTTP, porte un champ de plus, `archivedChangesLeftOut`, toujours présent. La liste
   demandée avec le filtre `archived`, `composition sync` et l'état de composition le portent aussi, et le refus d'un changement
   introuvable le dit quand il n'est pas nul ;
-- quand il n'est pas nul, les commandes `constraints list`, `decisions list`, `tasks list`, `acceptance-criteria list` et
-  `constraints evaluate` refusent un changement introuvable avec le code de sortie 3. Elles rendaient une page vide et le code 0 :
-  un script qui les appelle doit admettre ce code ;
 - **un client HTTP qui valide les réponses contre les schémas `SyncResult` ou `CompositionStatus` de 1.2.5 refuse ce champ**, car
   ces schémas n'admettent aucun champ inconnu : le mettre à jour avec le contrat de 1.2.6. L'énumération des codes de diagnostic gagne de même
   `INGESTION_BUDGET_HALF_USED` ;
 - ce code est un avertissement : une lecture a pris plus de la moitié d'une borne. Il revient à chaque publication d'un projet
   qui reste au-dessus, et n'empêche rien ([CLI.md, § 6](CLI.md#6-synchronisation-publiée)).
+
+**Projet, changement ou exigence introuvable : même réponse partout (rupture).** En 1.2.5, un identifiant faux donnait selon la
+commande une erreur, une page vide ou un succès, et un projet jamais synchronisé passait pour un projet absent. La règle est
+maintenant la même sur la CLI, HTTP et MCP :
+
+- **ce qui est nommé n'existe pas** : code de sortie 3, HTTP `404 NOT_FOUND`, outil MCP en erreur. Corriger l'identifiant ;
+- **le projet existe et n'a pas de snapshot `ACTIVE`** : code de sortie 4, HTTP `409 STATE_CONFLICT`, outil MCP en erreur. Lancer
+  `morpheus sync --project <projectId>`.
+
+Trois opérations gardent leur réponse sur un projet sans snapshot `ACTIVE` : `sync-status` rend `UNKNOWN` en succès, `policy evaluate` et
+`policy dry-run` rendent leur rapport, où une règle `QUERY_ASSERTION` vaut désormais `UNKNOWN`, et une transition de cycle de vie appliquée rend son propre état de résultat (`NOT_AUTHORIZED` par
+exemple ; code 4, HTTP 200). Une option malformée sort toujours en 2, même si le projet n'existe pas.
+
+Une page vide veut donc dire que ce qui est nommé existe et ne porte rien. Les codes de la CLI qui changent :
+
+| Commande | Projet absent | Sans snapshot `ACTIVE` | Changement, exigence ou référence absents |
+|---|---|---|---|
+| `sync-status` | 0 → 3 | 0, `UNKNOWN`, inchangé | — |
+| `requirements find`, `changes list`, `quality` | 3, inchangé | 3 → 4 | — |
+| `trace-requirement`, `changes get`, `change-context`, `analyze-change` | 3, inchangé | 3 → 4 | 3, inchangé |
+| `constraints list`, `decisions list`, `tasks list` | 3, inchangé | 3 → 4 | 0 → 3 |
+| `constraints evaluate`, `acceptance-criteria list` | 4 → 3 | 4, inchangé | 0 → 3 |
+| `change-orchestration state` et `transition-check`, `lifecycle apply`, `augmented-context requirement` et `change`, `external-references resolve` | 4 → 3 | 4, inchangé | 4 → 3 |
+| `external-references list`, `composition status` et `conflicts` | 4 → 3 | 4, inchangé | — |
+| `composition sync` | 4 → 3 | publie, inchangé | — |
+| `query execute`, `views execute`, `export query`, `export view`, portée projet | 0 → 3 | 0 → 4 | — |
+| `policy evaluate`, `policy dry-run`, portée projet | 0 ou 4 selon la décision → 3 | code de la décision ; 0 → 4 si une règle `QUERY_ASSERTION` lit ce projet | — |
+
+Les statuts HTTP qui changent :
+
+| Route | Avant | Maintenant |
+|---|---|---|
+| `composition`, `composition/conflicts`, `orchestration`, `transition-check`, `lifecycle-transitions`, projet absent | 409 | 404 |
+| `orchestration`, `transition-check`, `augmented-context`, `external-references/{referenceId}/resolution`, entité absente | 409 | 404 |
+| `lifecycle-transitions`, changement absent | 409, ou 200 `NOT_AUTHORIZED` | 404 |
+| `queries/execute`, `exports`, `saved-views/{id}/execute` et `export`, portée projet | 200 sans ligne | 404 si le projet est absent, 409 sans snapshot `ACTIVE` |
+| `policies/evaluate`, `policies/dry-run`, portée projet, projet absent | 200 avec une décision | 404 |
+
+Avec MCP, `get_sync_status` rend une erreur pour un projet absent, et non plus `UNKNOWN`. Les requêtes, les vues et les exports à portée
+projet rendent une erreur au lieu d'un résultat vide. `evaluate_policies` et `dry_run_policy_pack` rendent une erreur pour un projet absent, au
+lieu d'une décision. `apply_change_lifecycle_transition` répond « change not found » pour un
+changement absent, et non plus `NOT_AUTHORIZED`. Les autres outils étaient déjà en erreur ; leur texte dit maintenant `project not found`
+pour un projet absent, et `requirement not found` pour une exigence absente.
+
+À faire, dans un script, un client HTTP ou un client généré :
+
+- séparer 3 (identifiant à corriger) de 4 (projet à synchroniser). Un script qui lançait `sync` après un 3 doit le faire après un 4 ;
+- admettre 404 et 409 là où une réponse vide arrivait. L'OpenAPI de 1.2.6 les déclare sur chaque route concernée ;
+- **vérifier les identifiants de projet passés à `policy evaluate`** : un identifiant faux rendait `PASS` quand aucune politique n'y était
+  active. Il sort en 3 ;
+- **évaluer les projets jamais synchronisés qui ont des politiques** : une règle `QUERY_ASSERTION` y comptait zéro ligne et pouvait
+  rendre `PASS`. Elle rend `UNKNOWN`, donc `policy evaluate` et `policy dry-run` sortent en 4 au lieu de 0. La première `sync`
+  règle le cas.
 
 **Une révision n'est enregistrée qu'avec un snapshot publié.** `sync --revision B` sans fichier modifié ne publie rien ; 1.2.5
 enregistrait pourtant B, et `sync-status` annonçait une révision que le snapshot lu ne portait pas. 1.2.6 garde la révision du

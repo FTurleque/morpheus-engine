@@ -47,7 +47,8 @@ class ProjectRegistryApiServiceArchitectureTest {
         assertTrue(registry.contains("AllowedWorkspaceRoots"));
         assertTrue(registry.contains("policy.requireAllowedDirectory(workspace)"));
         assertTrue(registry.contains("workspace is not a directory: "));
-        assertTrue(registry.contains("project not found: "));
+        assertTrue(registry.contains("runtime.projects().requireProject(projectId)"),
+                "the registry service leaves the lookup and its refusal to RegisteredProjects");
         assertFalse(registry.contains("MorpheusHttp"),
                 "the registry service names no MorpheusHttp* type: it serves the application, and every transport"
                         + " type of the adapter, local server included, carries that prefix");

@@ -14,7 +14,17 @@ import com.morpheus.application.query.saved.SavedViewDefinition;
 import com.morpheus.application.query.saved.SavedViewId;
 import com.morpheus.application.query.saved.SavedViewService;
 import com.morpheus.application.query.saved.SavedViewStatus;
+import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.application.store.SnapshotBusinessContent;
+import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
+import com.morpheus.domain.source.SourceLocator;
+import com.morpheus.domain.version.SpecificationVersion;
+import com.morpheus.domain.version.SpecificationVersionId;
 import com.morpheus.store.memory.MemoryPortfolioStore;
 import com.morpheus.store.memory.MemorySavedViewStore;
 import com.morpheus.store.memory.MemorySnapshotBusinessContentStore;
@@ -107,6 +117,7 @@ class SavedViewContractTest {
     @Test
     void savedViewExecutesStoredDefinitionNotMaterializedResults() {
         Fixture fixture = fixture();
+        publishNothing(fixture);
         QueryDefinition query = QueryDefinition.all(
                 new ProjectQueryScope(PROJECT), QueryEntityType.CHANGE, QueryPage.first(10));
         var view = fixture.views().create("Live definition", query);
@@ -159,6 +170,22 @@ class SavedViewContractTest {
         assertEquals("updatedAt must not precede createdAt", failure.getMessage());
     }
 
+    /** The project exists and its ACTIVE snapshot holds nothing: a view over it runs and matches no row. */
+    private static void publishNothing(Fixture fixture) {
+        KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
+        SpecificationVersionId versionId = SpecificationVersionId.generate();
+        fixture.core().putProject(new ProjectStoreEntry(
+                PROJECT, SourceLocator.file("workspace"), new ProviderId("openspec")));
+        fixture.core().putSnapshot(new KnowledgeSnapshotMetadata(
+                snapshotId, PROJECT, Optional.empty(), KnowledgeSnapshotState.READY, Optional.empty(), CLOCK.instant()));
+        fixture.core().putSpecificationVersion(new SpecificationVersion(
+                versionId, PROJECT, Optional.of(1L), Optional.empty(), Optional.empty(), CLOCK.instant(), Optional.empty()));
+        fixture.core().bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
+        fixture.content().putSnapshotContent(new SnapshotBusinessContent(
+                snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 0));
+        fixture.core().activateSnapshot(snapshotId, Optional.empty());
+    }
+
     private Fixture fixture() {
         return fixture(CLOCK);
     }
@@ -170,10 +197,14 @@ class SavedViewContractTest {
         MemorySavedViewStore store = new MemorySavedViewStore();
         SavedViewService views = new SavedViewService(
                 store, execution, new com.morpheus.application.query.dsl.QueryValidator(), clock);
-        return new Fixture(views, store);
+        return new Fixture(views, store, core, content);
     }
 
-    private record Fixture(SavedViewService views, MemorySavedViewStore store) {
+    private record Fixture(
+            SavedViewService views,
+            MemorySavedViewStore store,
+            MemorySpecificationKnowledgeStore core,
+            MemorySnapshotBusinessContentStore content) {
     }
 
     private static final class SteppableClock extends Clock {

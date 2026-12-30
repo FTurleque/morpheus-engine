@@ -323,7 +323,9 @@ public final class PublishedSnapshotWorld {
 
         @Override
         public Optional<ProjectStoreEntry> findProject(ProjectSpecificationId requested) {
-            throw new UnsupportedOperationException("not read by a query");
+            return requested.equals(projectId)
+                    ? Optional.of(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("world-provider")))
+                    : Optional.empty();
         }
 
         @Override

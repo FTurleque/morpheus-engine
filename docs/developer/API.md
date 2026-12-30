@@ -362,13 +362,21 @@ MORPHEUS validates state invariants and may apply an explicit authorized command
 | Catégorie | Interprétation |
 |---|---|
 | argument/body invalide | corriger la requête |
-| `NOT_FOUND` | identité inexistante dans la base/snapshot ciblé |
-| erreur HTTP `STATE_CONFLICT` | précondition de lecture/runtime non satisfaisable ; conflit de stockage, d'historique publié ou d'état, rendu de même sur toutes les routes |
+| `NOT_FOUND` (404) | le projet, le changement, l'exigence ou la référence nommés n'existent pas ; le message nomme l'identifiant : le corriger |
+| erreur HTTP `STATE_CONFLICT` (409) | projet enregistré sans snapshot `ACTIVE` : lancer `sync` ; conflit de stockage, d'historique publié ou d'état, rendu de même sur toutes les routes |
 | `data.state=CONFLICT` | conflit métier/CAS/idempotency d’une commande valide |
 | `data.state=NOT_AUTHORIZED` | aucun provider n’expose explicitement `WRITE_CHANGE` |
 | `data.state=REQUIRES_CONFIRMATION` | confirmer explicitement avant retry |
 | intégration/provider optionnel indisponible | capacité optionnelle absente, pas panne globale |
 | erreur interne | conserver réponse + logs pour diagnostic |
+
+Une réponse vide veut dire que ce que la route nomme existe et ne porte rien. `sync-status` rend l'état `UNKNOWN` en 200 pour un projet
+enregistré, et un 404 pour un projet absent. Une requête, une vue ou un export à portée projet suit la même règle ; à portée portefeuille, un
+membre sans snapshot ne compte aucune ligne. `policies/evaluate` et `policies/dry-run` rendent un 404 pour un projet absent, et leur rapport
+pour un projet enregistré sans snapshot. `lifecycle-transitions` ne rend pas de 409 faute de snapshot : elle répond 200 avec son propre
+`data.state`. Un policy pack, un portefeuille ou une vue inconnus restent un 400 `BAD_REQUEST`, sauf pour
+`policies/evaluate` et `policies/dry-run`, qui ne vérifient pas qu'un portefeuille existe. Détail :
+[`named-entity-resolution`](specifications/named-entity-resolution.md).
 
 Ne pas convertir `UNAVAILABLE` ou `UNKNOWN` en `false`, ni `ALLOWED` en mutation implicite.
 

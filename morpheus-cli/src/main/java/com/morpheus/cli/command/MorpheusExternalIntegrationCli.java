@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.TreeMap;
+import java.util.function.ToIntBiFunction;
 
 /** Additive M12 CLI surface. Business resolution remains in application services. */
 public final class MorpheusExternalIntegrationCli {
@@ -53,8 +54,6 @@ public final class MorpheusExternalIntegrationCli {
                 case "external-references" -> externalReferences(parsed, properties, out);
                 default -> throw new IllegalArgumentException("unsupported external integration command: " + parsed.command());
             };
-        } catch (IllegalArgumentException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
             return CliCommandRun.refuse(args, err, recorder, failure);
         }
@@ -90,30 +89,33 @@ public final class MorpheusExternalIntegrationCli {
             default -> throw new IllegalArgumentException("unknown external-references subcommand: " + subcommand);
         });
         CliProjectSelection project = CliProjectSelection.of(options, properties);
-        try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
-            ProjectSpecificationId projectId = project.in(runtime);
-            if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                throw new IllegalStateException("project not found: " + projectId);
+        ToIntBiFunction<LiveExternalReferenceResolutionService, ProjectSpecificationId> command = switch (subcommand) {
+            case "list" -> {
+                DomainIdentity ownerId = DomainIdentity.parse(options.required("owner"));
+                yield (service, projectId) -> list(service, projectId, ownerId, parsed.json(), out);
             }
+            case "resolve" -> {
+                ExternalReferenceId referenceId = ExternalReferenceId.parse(options.required("reference"));
+                yield (service, projectId) -> resolve(service, projectId, referenceId, parsed.json(), out);
+            }
+            default -> throw new IllegalArgumentException("unknown external-references subcommand: " + subcommand);
+        };
+        try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
+            ProjectSpecificationId projectId = project.publishedIn(runtime);
             LiveExternalReferenceResolutionService service = new LiveExternalReferenceResolutionService(
                     runtime.snapshots(), runtime.externalReferences(), resolverRegistry, Clock.systemUTC(), recorder);
-            return switch (subcommand) {
-                case "list" -> list(service, projectId, options, parsed.json(), out);
-                case "resolve" -> resolve(service, projectId, options, parsed.json(), out);
-                default -> throw new IllegalArgumentException("unknown external-references subcommand: " + subcommand);
-            };
+            return command.applyAsInt(service, projectId);
         }
     }
 
     private int list(
             LiveExternalReferenceResolutionService service,
             ProjectSpecificationId projectId,
-            CommandOptions options,
+            DomainIdentity ownerId,
             boolean jsonOutput,
             PrintStream out) {
-        DomainIdentity ownerId = DomainIdentity.parse(options.required("owner"));
         List<ExternalReference> references = service.listActive(projectId, ownerId)
-                .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId));
+                .orElseThrow();
         List<Map<String, Object>> items = references.stream().map(this::reference).toList();
         if (jsonOutput) {
             out.println(json.toJson(Map.of("projectId", projectId.toString(), "ownerId", ownerId.toString(), "items", items)));
@@ -129,12 +131,11 @@ public final class MorpheusExternalIntegrationCli {
     private int resolve(
             LiveExternalReferenceResolutionService service,
             ProjectSpecificationId projectId,
-            CommandOptions options,
+            ExternalReferenceId referenceId,
             boolean jsonOutput,
             PrintStream out) {
-        ExternalReferenceId referenceId = ExternalReferenceId.parse(options.required("reference"));
         var result = service.resolveActive(projectId, referenceId)
-                .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId));
+                .orElseThrow();
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("snapshotId", result.snapshot().id().toString());
         view.put("stored", reference(result.storedReference()));

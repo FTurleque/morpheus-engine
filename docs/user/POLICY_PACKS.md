@@ -40,7 +40,7 @@ M25 accepte quatre types fermés :
 | `CONSTRAINT_GUARD` | évaluations de contraintes M16 | observe blocking/unknown, sans lire le texte comme code ; au-delà de 1 024 contraintes observées sans blocage, le fait est `UNKNOWN` (`EVALUATION_BUDGET_REACHED:1024`), jamais `PASS` (ADR-0093) ; `UNKNOWN` si le changement nommé est absent ou archivé |
 | `LIFECYCLE_GUARD` | transition-check read-only | observe ALLOWED/BLOCKED/UNKNOWN/REQUIRES_INPUT ; `UNKNOWN` si le changement nommé est absent ou archivé |
 | `QUALITY_THRESHOLD` | métriques qualité | compare une métrique déclarée à un seuil ; un ratio de couverture sur une population vide (aucune exigence, aucune tâche) est `UNKNOWN`, un comptage reste mesuré (ADR-0124) |
-| `QUERY_ASSERTION` | Query DSL M24 | compare `totalMatches` à un seuil |
+| `QUERY_ASSERTION` | Query DSL M24 | compare `totalMatches` à un seuil ; `UNKNOWN` si le projet n’a jamais été synchronisé |
 
 Il n’existe pas de règle JavaScript, Groovy, SQL, nom de classe ou script arbitraire.
 
@@ -209,7 +209,9 @@ morpheus --json policy evaluate --project <projectId>
 morpheus --json policy evaluate --project <projectId> --id <policyPackId>
 ```
 
-Le code de sortie porte la décision de `evaluate` et de `dry-run` : `PASS` et `WARN` rendent `0`, `BLOCK` et `UNKNOWN` rendent `4` (`STATE_ERROR`). Le JSON est imprimé dans tous les cas. `UNKNOWN` n'est jamais un succès : la règle n'a pas pu être évaluée.
+Le code de sortie porte la décision de `evaluate` et de `dry-run` : `PASS` et `WARN` rendent `0`, `BLOCK` et `UNKNOWN` rendent `4` (`STATE_ERROR`). Le JSON est imprimé avec chaque décision. `UNKNOWN` n'est jamais un succès : la règle n'a pas pu être évaluée.
+
+Un projet qui n'existe pas est refusé, sans décision ni JSON : code `3`, `project not found: <projectId>`, HTTP 404, erreur d'outil MCP. Un projet enregistré jamais synchronisé est évalué. `policy activate` et les overrides ne vérifient pas que le projet existe : `policy evaluate` le refuse ensuite.
 
 Dry-run :
 

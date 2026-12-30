@@ -19,7 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * <p>The store answers only that no activation exists; any other call fails the test.</p>
  */
 class PolicyInactivePackRefusalTest {
-    private final PolicyScope scope = new PolicyScope.Project(ProjectSpecificationId.generate());
+    private final ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+    private final PolicyScope scope = new PolicyScope.Project(projectId);
     private final PolicyIds.PackId packId = PolicyIds.PackId.generate();
     private final PolicyPackStore store = noActivation();
 
@@ -27,7 +28,7 @@ class PolicyInactivePackRefusalTest {
     void evaluatingAPackThatIsNotActiveIsAStateRefusal() {
         PolicyEvaluationService evaluation = new PolicyEvaluationService(store, (ignoredScope, rule) -> {
             throw new AssertionError("no rule is evaluated for an inactive pack");
-        });
+        }, RegisteredProjectsOf.these(projectId));
 
         EntityStateException refused = assertThrows(EntityStateException.class,
                 () -> evaluation.evaluatePack(scope, packId));

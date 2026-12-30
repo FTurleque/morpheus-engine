@@ -22,7 +22,7 @@ persisted as business state: it SHALL always report `persisted=false`, and build
 #### Scenario: A change absent from the active snapshot
 
 - **WHEN** the orchestration state is requested for a change that the `ACTIVE` snapshot does not contain
-- **THEN** the request is refused as a store failure that names the change
+- **THEN** the request is refused as an entity not found, in a message that names the change
 
 #### Scenario: A persisted orchestration state is refused
 
@@ -182,4 +182,4 @@ target states evaluated. The number of store reads of one state MUST NOT grow wi
 
 - **GIVEN** a published snapshot that does not contain the requested change
 - **WHEN** its orchestration state is requested
-- **THEN** the request is refused as a store failure that names the change, and no transition is evaluated
+- **THEN** the request is refused as an entity not found, in a message that names the change, and no transition is evaluated

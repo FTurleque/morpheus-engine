@@ -66,8 +66,6 @@ public final class MorpheusCompositionCli {
                 case "conflicts" -> status(CliProjectSelection.of(options, properties), parsed, out, true);
                 default -> throw new IllegalArgumentException("unknown composition action: " + action);
             };
-        } catch (IllegalArgumentException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
             return CliCommandRun.refuse(args, err, recorder, failure);
         }
@@ -79,8 +77,7 @@ public final class MorpheusCompositionCli {
             CommandOptions options,
             PrintStream out) {
         try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
-            var project = runtime.snapshots().findProject(projectId)
-                    .orElseThrow(() -> new IllegalStateException("project not found: " + projectId));
+            var project = runtime.projects().requireProject(projectId);
             Path workspace = Path.of(project.rootLocator().value()).toAbsolutePath().normalize();
             List<ProviderCompositionSource> sources = new ArrayList<>();
             for (PublishableProvider candidate : providers.providers()) {

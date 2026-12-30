@@ -10,8 +10,6 @@ import com.morpheus.application.policy.PolicyScope;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
 import com.morpheus.application.query.dsl.QueryDefinitionCodec;
-import com.morpheus.application.store.EntityNotFoundException;
-import com.morpheus.application.store.EntityStateException;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.portfolio.PortfolioId;
@@ -99,12 +97,6 @@ public final class MorpheusPolicyCli {
                 }
                 return exitCode.code();
             }
-        } catch (EntityNotFoundException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.NOT_FOUND, failure);
-        } catch (EntityStateException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.STATE_ERROR, failure);
-        } catch (IllegalArgumentException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
             return CliCommandRun.refuse(args, err, recorder, failure);
         }

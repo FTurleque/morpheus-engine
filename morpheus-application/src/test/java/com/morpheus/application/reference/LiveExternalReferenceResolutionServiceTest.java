@@ -2,7 +2,7 @@ package com.morpheus.application.reference;
 
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.PublishedSnapshotWorld;
-import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.reference.ExternalReference;
@@ -65,11 +65,11 @@ class LiveExternalReferenceResolutionServiceTest {
 
         LiveExternalReferenceResolutionResult result =
                 service.resolveActive(world.projectId(), stored.id()).orElseThrow();
-        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
+        ProjectEntityNotFoundException refusal = assertThrows(ProjectEntityNotFoundException.class,
                 () -> service.resolveActive(world.projectId(), unknown));
 
         assertEquals(ExternalReferenceResolutionReason.NO_RESOLVER, result.observedReference().resolutionReason());
-        assertEquals("external reference not found in snapshot " + world.active().id() + ": " + unknown,
+        assertEquals("external reference not found: " + unknown,
                 refusal.getMessage());
         assertTrue(service.resolveActive(new ProjectSpecificationId(world.next()), stored.id()).isEmpty());
     }

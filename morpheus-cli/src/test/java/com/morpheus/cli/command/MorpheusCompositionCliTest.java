@@ -72,8 +72,8 @@ class MorpheusCompositionCliTest {
         assertEquals(2, misspelledAction.exitCode(), misspelledAction.stderr());
         assertTrue(misspelledAction.stderr().contains("unknown command: composition statsu"), misspelledAction.stderr());
         Invocation withoutIt = invokeWithData(data, "composition", "status", "--project", projectId);
-        assertEquals(4, withoutIt.exitCode(), withoutIt.stderr());
-        assertTrue(withoutIt.stderr().contains("project has no ACTIVE snapshot"), withoutIt.stderr());
+        assertEquals(3, withoutIt.exitCode(), withoutIt.stderr());
+        assertTrue(withoutIt.stderr().contains("project not found: " + projectId), withoutIt.stderr());
     }
 
     /**

@@ -59,6 +59,8 @@ public final class ControlledChangeLifecycleMutationService {
             return alreadyApplied(audit);
         }
 
+        transitionEvaluation.requireChangeOfActiveSnapshot(command.projectId(), command.changeId());
+
         ChangeWriteCapabilityObservation authorization = writeCapability.resolve(command.projectId());
         if (!authorization.writeAllowed()) {
             return ChangeLifecycleMutationResult.simple(

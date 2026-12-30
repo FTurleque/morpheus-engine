@@ -137,6 +137,7 @@ class CliCommandTranscriptTest {
                 new Case("sync-status-json", State.SYNCED, "--json", "sync-status", "--project", "<project>"),
                 new Case("sync-status-refusal", State.EMPTY, "sync-status", "--project", ABSENT,
                         "--max-age-minutes", "0"),
+                new Case("sync-status-unpublished-project", State.REGISTERED, "sync-status", "--project", "<project>"),
                 new Case("sync-status-absent-project", State.EMPTY, "--json", "sync-status", "--project", ABSENT));
     }
 
@@ -148,6 +149,8 @@ class CliCommandTranscriptTest {
                         "<project>", "--query", "session"),
                 new Case("requirements-find-refusal", State.SYNCED, "requirements", "find", "--project", "<project>",
                         "--bogus", "x"),
+                new Case("requirements-find-unpublished-project", State.REGISTERED, "requirements", "find",
+                        "--project", "<project>"),
                 new Case("requirements-find-absent-project", State.EMPTY, "--json", "requirements", "find",
                         "--project", ABSENT),
                 new Case("trace-requirement-text", State.SYNCED, "trace-requirement", "--project", "<project>",
@@ -156,6 +159,8 @@ class CliCommandTranscriptTest {
                         "<project>", "--requirement", "<requirement>"),
                 new Case("trace-requirement-refusal", State.SYNCED, "trace-requirement", "--project", "<project>",
                         "--requirement", "<requirement>", "--depth", "0"),
+                new Case("trace-requirement-unpublished-project", State.REGISTERED, "trace-requirement", "--project",
+                        "<project>", "--requirement", ABSENT),
                 new Case("trace-requirement-absent-requirement", State.SYNCED, "trace-requirement", "--project",
                         "<project>", "--requirement", ABSENT),
                 new Case("trace-requirement-absent-project", State.EMPTY, "trace-requirement", "--project", ABSENT,
@@ -181,6 +186,10 @@ class CliCommandTranscriptTest {
                 new Case("changes-get-refusal", State.SYNCED, "changes", "get", "--project", "<project>",
                         "--change", "<change>", "--offset", "1"),
                 new Case("changes-refusal", State.SYNCED, "changes", "list", "--project", "<project>", "--bogus", "x"),
+                new Case("changes-list-unpublished-project", State.REGISTERED, "changes", "list", "--project",
+                        "<project>"),
+                new Case("changes-get-unpublished-project", State.REGISTERED, "changes", "get", "--project",
+                        "<project>", "--change", ABSENT),
                 new Case("changes-absent-project", State.EMPTY, "changes", "list", "--project", ABSENT),
                 new Case("changes-unknown-subcommand", State.EMPTY, "changes", "remove", "--project", ABSENT));
     }
@@ -196,6 +205,8 @@ class CliCommandTranscriptTest {
                     "--change", "<change>", "--bogus", "x"));
             cases.add(new Case(command + "-list-absent-project", State.EMPTY, command, "list", "--project", ABSENT,
                     "--change", ABSENT));
+            cases.add(new Case(command + "-list-unpublished-project", State.REGISTERED, command, "list", "--project",
+                    "<project>", "--change", ABSENT));
             cases.add(new Case(command + "-list-absent-change", State.SYNCED, "--json", command, "list", "--project",
                     "<project>", "--change", ABSENT));
         }
@@ -210,6 +221,8 @@ class CliCommandTranscriptTest {
                         "--change", "<change>"),
                 new Case("change-context-refusal", State.SYNCED, "change-context", "--project", "<project>",
                         "--change", "<change>", "--bogus", "x"),
+                new Case("change-context-unpublished-project", State.REGISTERED, "change-context", "--project",
+                        "<project>", "--change", ABSENT),
                 new Case("change-context-absent-change", State.SYNCED, "change-context", "--project", "<project>",
                         "--change", ABSENT),
                 new Case("analyze-change-text", State.SYNCED, "analyze-change", "--project", "<project>",
@@ -218,6 +231,8 @@ class CliCommandTranscriptTest {
                         "--change", "<change>"),
                 new Case("analyze-change-refusal", State.SYNCED, "analyze-change", "--project", "<project>",
                         "--change", "<change>", "--depth", "21"),
+                new Case("analyze-change-unpublished-project", State.REGISTERED, "analyze-change", "--project",
+                        "<project>", "--change", ABSENT),
                 new Case("analyze-change-absent-change", State.SYNCED, "analyze-change", "--project", "<project>",
                         "--change", ABSENT),
                 new Case("analyze-change-absent-project", State.EMPTY, "analyze-change", "--project", ABSENT,
@@ -225,6 +240,7 @@ class CliCommandTranscriptTest {
                 new Case("quality-text", State.SYNCED, "quality", "--project", "<project>"),
                 new Case("quality-json", State.SYNCED, "--json", "quality", "--project", "<project>"),
                 new Case("quality-refusal", State.SYNCED, "quality", "--project", "<project>", "--bogus", "x"),
+                new Case("quality-unpublished-project", State.REGISTERED, "quality", "--project", "<project>"),
                 new Case("quality-absent-project", State.EMPTY, "--json", "quality", "--project", ABSENT));
     }
 

@@ -43,12 +43,12 @@ public final class MorpheusQualityCli {
         CommandOptions options = CommandOptions.parse(tokens, CommandOptions.Declared.values(OPT_PROJECT));
         CliProjectSelection project = run.project(options);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
-            ProjectSpecificationId projectId = project.in(runtime);
+            ProjectSpecificationId projectId = project.publishedIn(runtime);
             QualityReport report = QualityReportService.fromStores(
                     runtime.snapshots(), runtime.requirements(), runtime.content(), runtime.traceability(),
                     runtime.externalReferences())
                     .assessActive(projectId)
-                    .orElseThrow(() -> CliFailure.notFound("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
             if (run.json()) {
                 run.printLine(new CompactQualityReportService().toJson(report));
             } else {

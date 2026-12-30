@@ -12,6 +12,7 @@ import com.morpheus.application.quality.LifecycleFactSource;
 import com.morpheus.application.quality.QualityFactValue;
 import com.morpheus.application.quality.QualityFindingCode;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotBusinessContent;
@@ -245,12 +246,15 @@ class ChangeLifecycleQualityContractTest {
         assertFalse(result.findings().stream().anyMatch(finding ->
                 "MISSING_PLAN".equals(finding.details().get("blocker"))));
 
-        assertThrows(KnowledgeStoreException.class, () -> service.assessDerivedActive(
+        ChangeId absent = ChangeId.generate();
+        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
+                () -> service.assessDerivedActive(
                 fixture.projectId(),
-                ChangeLifecycle.of(ChangeId.generate(), ChangeLifecycleState.DRAFT),
+                ChangeLifecycle.of(absent, ChangeLifecycleState.DRAFT),
                 ChangeLifecycleState.PROPOSED,
                 ChangeLifecyclePolicy.forwardOnly(),
-                Optional.empty()).orElseThrow());
+                Optional.empty()));
+        assertEquals("change not found: " + absent, refused.getMessage());
     }
 
     @Test

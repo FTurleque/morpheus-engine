@@ -1,0 +1,5 @@
+tool: trace_requirement
+arguments: {"projectId":"01920000-0000-7000-8000-00000000010c","requirementId":"01920000-0000-7000-8000-000000000103"}
+isError: true
+text:
+project has no ACTIVE snapshot: 01920000-0000-7000-8000-00000000010c

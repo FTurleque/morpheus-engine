@@ -7,7 +7,6 @@ import com.morpheus.application.lifecycle.mutation.ChangeWriteCapabilityResolver
 import com.morpheus.application.lifecycle.mutation.ControlledChangeLifecycleMutationService;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.orchestration.ChangeTransitionEvaluationService;
-import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.lifecycle.ChangeAbandonmentReason;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleIdempotencyKey;
@@ -57,9 +56,7 @@ public final class MorpheusControlledLifecycleApiService {
                 .orElseGet(ChangeLifecycleMutationId::generate);
 
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                throw new KnowledgeStoreException("project not found: " + projectId);
-            }
+            runtime.projects().requireProject(projectId);
             ControlledChangeLifecycleMutationService service = new ControlledChangeLifecycleMutationService(
                     new ChangeTransitionEvaluationService(
                             runtime.snapshots(),

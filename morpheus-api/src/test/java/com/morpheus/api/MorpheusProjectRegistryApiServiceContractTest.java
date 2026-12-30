@@ -2,6 +2,7 @@ package com.morpheus.api;
 
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.source.SourceLocator;
 import org.junit.jupiter.api.Test;
@@ -56,11 +57,11 @@ class MorpheusProjectRegistryApiServiceContractTest {
         assertEquals(List.of(readView), service.listProjects());
         assertEquals(readView, service.project(createdProject.get("projectId").toString()));
 
-        ApiFailure missing = assertThrows(
-                ApiFailure.class,
-                () -> service.project(ProjectSpecificationId.generate().toString()));
-        assertEquals(404, missing.status());
-        assertTrue(missing.getMessage().startsWith("project not found: "));
+        String missingProjectId = ProjectSpecificationId.generate().toString();
+        ProjectEntityNotFoundException missing = assertThrows(
+                ProjectEntityNotFoundException.class,
+                () -> service.project(missingProjectId));
+        assertEquals("project not found: " + missingProjectId, missing.getMessage());
 
         ApiFailure blank = assertThrows(ApiFailure.class, () -> service.registerProject("  "));
         assertEquals(400, blank.status());

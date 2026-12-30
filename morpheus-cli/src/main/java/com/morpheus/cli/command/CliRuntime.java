@@ -13,6 +13,7 @@ import com.morpheus.application.query.saved.SavedViewService;
 import com.morpheus.application.snapshot.RuntimeSnapshotRecovery;
 import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.PortfolioStore;
+import com.morpheus.application.store.RegisteredProjects;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.sync.SyncStateStore;
@@ -58,6 +59,10 @@ public final class CliRuntime implements AutoCloseable {
             owned.transferred();
             return runtime;
         }
+    }
+
+    RegisteredProjects projects() {
+        return operation.projects();
     }
 
     public SpecificationKnowledgeStore snapshots() {

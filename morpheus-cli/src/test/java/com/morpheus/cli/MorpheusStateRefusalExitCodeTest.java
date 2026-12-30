@@ -3,6 +3,7 @@ package com.morpheus.cli;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.cli.command.CliExitCode;
+import com.morpheus.cli.command.UnsynchronizedProject;
 import com.morpheus.domain.identity.DomainIdentity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -45,7 +46,7 @@ class MorpheusStateRefusalExitCodeTest {
     void anUnknownPolicyPackOrVersionIsNotFound() {
         String pack = id();
         String version = id();
-        String project = id();
+        String project = registeredProject();
 
         assertRefused(CliExitCode.NOT_FOUND, NOT_FOUND + "unknown policy pack: " + pack,
                 run("policy", "pack", "get", "--id", pack));
@@ -70,7 +71,7 @@ class MorpheusStateRefusalExitCodeTest {
     @Test
     void aPolicyPackThatIsNotActiveInTheScopeIsAStateRefusal() {
         String pack = id();
-        String project = id();
+        String project = registeredProject();
 
         assertRefused(CliExitCode.STATE_ERROR, STATE + "policy pack is not active in scope: " + pack,
                 run("policy", "evaluate", "--id", pack, "--project", project));
@@ -172,6 +173,10 @@ class MorpheusStateRefusalExitCodeTest {
     private static void assertRefused(CliExitCode expectedCode, String expectedError, Result result) {
         assertEquals(expectedCode.code(), result.exitCode(), result.err());
         assertEquals(expectedError, result.err().strip());
+    }
+
+    private String registeredProject() {
+        return UnsynchronizedProject.in(temp.resolve("data/morpheus.db")).toString();
     }
 
     private static String id() {

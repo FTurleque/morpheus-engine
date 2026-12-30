@@ -3,7 +3,7 @@ package com.morpheus.architecture;
 import com.morpheus.application.orchestration.ChangeLifecycleObservation;
 import com.morpheus.application.orchestration.ChangeOrchestrationState;
 import com.morpheus.application.orchestration.ChangeOrchestrationStateService;
-import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.RequirementPage;
 import com.morpheus.application.store.RequirementPageCriteria;
@@ -145,10 +145,11 @@ class ChangeOrchestrationStateCostTest {
     void aChangeAbsentFromTheSnapshotIsRefusedBeforeAnyTransitionIsEvaluated() {
         Built built = build(OTHER_CHANGES);
 
-        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
-                () -> built.service().active(built.projectId(), ChangeId.generate(), PROPOSED));
+        ChangeId absent = ChangeId.generate();
+        ProjectEntityNotFoundException refusal = assertThrows(ProjectEntityNotFoundException.class,
+                () -> built.service().active(built.projectId(), absent, PROPOSED));
 
-        assertTrue(refusal.getMessage().startsWith("change not found in ACTIVE snapshot: "), refusal::getMessage);
+        assertEquals("change not found: " + absent, refusal.getMessage());
         assertEquals(0, built.counts().requirementReads(),
                 "no transition is evaluated for a change the snapshot does not hold: " + built.counts());
     }

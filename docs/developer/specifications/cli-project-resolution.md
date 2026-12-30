@@ -27,6 +27,8 @@ Comment une commande de la CLI trouve son projet quand `--project` est absent, e
 
 - **Ordre** : les options sont lues et validées, puis la base est ouverte, puis le projet est résolu. Une autre option
   obligatoire absente est donc refusée la première.
+- **`--project` donné** : l'identifiant est vérifié de même ; un projet absent est refusé en 3 avant toute autre lecture
+  ([`named-entity-resolution`](named-entity-resolution.md)).
 - **Répertoire courant** : la propriété `user.dir` du processus ; absente, la commande est refusée avant d'ouvrir la base.
 - **Comparaison** : le chemin réel du répertoire et celui de chaque racine, liens et jonctions suivis, dans la casse que
   le système de fichiers donne aux noms. Elle se fait nom par nom : `/work/app-two` n'est pas sous `/work/app`.

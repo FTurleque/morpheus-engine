@@ -480,7 +480,10 @@ class QuerySourceBudgetTest {
         }
 
         @Override public void putProject(ProjectStoreEntry project) { }
-        @Override public Optional<ProjectStoreEntry> findProject(ProjectSpecificationId projectId) { return Optional.empty(); }
+        @Override public Optional<ProjectStoreEntry> findProject(ProjectSpecificationId projectId) {
+            return activeSnapshot(projectId).map(snapshot -> new ProjectStoreEntry(
+                    snapshot.projectId(), SourceLocator.file("workspace"), new ProviderId("openspec")));
+        }
         @Override public Optional<ProjectStoreEntry> findProjectByRoot(SourceLocator rootLocator) { return Optional.empty(); }
         @Override public List<ProjectStoreEntry> listProjects() { return List.of(); }
         @Override public void putSnapshot(KnowledgeSnapshotMetadata snapshot) { throw new UnsupportedOperationException(); }

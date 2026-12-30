@@ -33,12 +33,13 @@ contrôles recopiés dans trois adaptateurs.
 | `constraints evaluate` | 4 → **3** | 4 | 0 → **3** |
 | `acceptance-criteria list` | 4 → **3** | 4 | 0 → **3** |
 | `change-orchestration state`, `transition-check` | 4 → **3** | 4 | 4 → **3** |
-| `lifecycle apply` | 4 → **3** | 4, refus JSON | 4 → **3** |
+| `lifecycle apply` | 4 → **3** | 4, refus JSON inchangé | 4 → **3** |
 | `augmented-context requirement`, `change` | 4 → **3** | 4 | 4 → **3** |
 | `external-references list`, `resolve` | 4 → **3** | 4 | `resolve` : 4 → **3** |
 | `composition sync` | 4 → **3** | publie | — |
 | `composition status`, `conflicts` | 4 → **3** | 4 | — |
 | `query execute`, `views execute`, `export query`, `export view`, portée projet | 0 → **3** | 0 → **4** | — |
+| `policy evaluate`, `policy dry-run`, portée projet | 0 ou 4 selon la décision → **3** | rapport, règles du snapshot `UNKNOWN` | — |
 
 « Message faux » : la commande dit « no ACTIVE snapshot » pour un projet qui n'existe pas.
 
@@ -47,12 +48,17 @@ contrôles recopiés dans trois adaptateurs.
 | Surface | Écart | Cible |
 |---|---|---|
 | `composition`, `composition/conflicts`, `orchestration`, `transition-check`, `lifecycle-transitions` | projet absent : 409 | 404 |
-| `orchestration`, `transition-check`, `lifecycle-transitions`, `augmented-context` | changement ou exigence absents : 409 | 404 |
+| `orchestration`, `transition-check`, `augmented-context` | changement ou exigence absents : 409 | 404 |
+| `lifecycle-transitions` | changement absent : 409, ou 200 `NOT_AUTHORIZED` sans fournisseur qui expose `WRITE_CHANGE` | 404 |
+| `lifecycle-transitions` | sans `ACTIVE`, sans fournisseur qui expose `WRITE_CHANGE` : 200 `NOT_AUTHORIZED` | inchangé |
 | `external-references/{referenceId}/resolution` | référence absente : 409 | 404 |
 | `queries/execute`, `saved-views/{id}/execute`, `exports`, `saved-views/{id}/export`, portée projet | projet absent ou sans `ACTIVE` : 200 vide | 404 ou 409 |
 | `get_sync_status` | projet absent : `UNKNOWN`, `isError=false` | erreur « project not found » |
 | `find_requirements`, `trace_requirement`, `get_current_specification`, `get_specification_context`, `list_changes`, `get_change`, `get_constraints`, `get_design_decisions`, `get_implementation_tasks`, `get_change_context`, `get_change_status`, `get_blocking_conditions`, `get_acceptance_criteria`, `get_composition_status`, `list_composition_conflicts` | projet absent : erreur « no ACTIVE snapshot » | erreur « project not found » |
 | `execute_query`, `execute_saved_view`, `export_query`, `export_saved_view`, portée projet | résultat vide | erreur nommée |
+| `policies/evaluate`, `policies/dry-run`, portée projet | projet absent : 200 avec une décision | 404 |
+| `evaluate_policies`, `dry_run_policy_pack`, portée projet | projet absent : une décision | erreur « project not found » |
+| `apply_change_lifecycle_transition` | changement absent : `NOT_AUTHORIZED` sans fournisseur qui expose `WRITE_CHANGE` | erreur « change not found » |
 
 Les autres routes et outils répondent déjà la cible.
 
@@ -86,14 +92,17 @@ Les autres routes et outils répondent déjà la cible.
 - **Socle applicatif**, paquet `com.morpheus.application.store` : `RegisteredProjects` (à créer) porte `requireProject` et
   `requireActiveSnapshot` sur le port `SpecificationKnowledgeStore` ; `ProjectEntityNotFoundException` (à créer) étend
   `EntityNotFoundException`, qui cesse d'être `final`.
+- **Requêtes et analyse**, paquet `com.morpheus.application.query` : `NamedChangePage` (à créer) est le résultat d'une lecture
+  filtrée par changement. Il porte le snapshot, la position du changement et le nombre de changements archivés laissés de côté ;
+  `requirePage()` rend la page ou lève l'absence.
 - **Persistance** : `SqliteOperationRuntime` expose un `RegisteredProjects`. Les runtimes des trois transports en héritent : un
   seul point d'accès, sans racine de composition nouvelle (ADR-0162).
 - **CLI** : `CliProjectSelection#in` rend un projet vérifié ; `lifecycle apply` et `composition sync`, qui lisent `--project`
   eux-mêmes, passent par le même `RegisteredProjects`. `CliCommandRun#refuse` classe les deux exceptions d'entité.
 - **HTTP** : les méthodes privées `requireProject` et `activeSnapshot` des services disparaissent ;
   `MorpheusHttpFailureResponses` reconnaît `ProjectEntityNotFoundException`.
-- **MCP** : `McpCatalogTool#requireChange` et `McpProjectWorkspace#requireProject` délèguent ; les cinq contrôles recopiés des
-  classes d'outils disparaissent.
+- **MCP** : `McpCatalogTool#requireChange`, `McpProjectWorkspace#requireProject` et les cinq contrôles recopiés des classes
+  d'outils disparaissent : chaque outil appelle le `RegisteredProjects` de son runtime.
 
 Cherché avant de créer un type : `com.morpheus.application.foundation` (textes et empreintes), `SqliteOperationRuntime` (stores
 seuls), `ProjectRegistration` (enregistrement), `BusinessContentQueryService` (rend `Optional` sans dire lequel des deux manque).
@@ -102,17 +111,30 @@ Aucun ne porte la question « ce projet existe-t-il, et a-t-il publié ? ».
 ## Modèle de domaine et invariants
 
 `ProjectEntityNotFoundException` désigne une entité **d'un projet** : projet, changement, exigence, référence externe. Elle porte un
-message `<nature> not found: <id>` et rien d'autre. `UnknownChangeException` l'étend, pour que l'analyse d'un changement absent du
+message `<nature> not found: <id>` et, pour un changement, le nombre de changements archivés laissés de côté. `UnknownChangeException` l'étend, pour que l'analyse d'un changement absent du
 workspace suive la même classification sur chaque surface. L'absence de snapshot `ACTIVE` reste une `KnowledgeStoreException`, que
 les trois transports classent déjà comme état.
 
 ## Traitements et interactions
 
 Ordre d'un traitement : arguments lus, base ouverte, projet vérifié, snapshot `ACTIVE` vérifié, entité nommée vérifiée, lecture.
-Les lectures filtrées par changement de `BusinessContentQueryService` cherchent le changement dans le contenu qu'elles ont déjà
-chargé, archives comprises. `constraints evaluate` lit la valeur `ABSENT` de `NamedChangeStanding`, que le change
-`answer-unknown-when-a-guarded-change-is-absent-or-archived` joint à la page. `acceptance-criteria list --requirement` vérifie
-l'exigence par le port `VersionedRequirementStore`.
+
+- **Lecture filtrée par changement** : `BusinessContentQueryService` cherche le changement dans le contenu qu'il a déjà chargé,
+  archives comprises, et rend un `NamedChangePage` qui dit sa position. Conformément à ADR-0192, l'absence se lit dans le
+  résultat : la page d'un changement absent est vide, avec `totalMatches` à zéro, et la lecture ne lève pas. La surface appelle
+  `requirePage()`, qui lève `ProjectEntityNotFoundException` ; l'accès sans contrôle porte un autre nom,
+  `pageWhateverTheStanding()`, interdit aux transports (D6).
+- **`constraints evaluate`** lit la valeur `ABSENT` de `NamedChangeStanding`, que le change
+  `answer-unknown-when-a-guarded-change-is-absent-or-archived` joint à la page.
+- **`acceptance-criteria list --requirement`** vérifie l'exigence par le port `VersionedRequirementStore`.
+- **Évaluation, mutation, observation externe** : `ChangeOrchestrationStateService`, `SnapshotTransitionEvaluations`,
+  `ChangeLifecycleQualityService`, `AugmentedContextService` et `LiveExternalReferenceResolutionService` lèvent directement. Ils
+  calculent un verdict, écrivent, ou interrogent un pair : aucun ne rend une page qui se confondrait avec un résultat vide.
+- **Mutation de cycle de vie** : le changement est vérifié après le rejeu idempotent et avant l'autorisation. Un appelant sans
+  `WRITE_CHANGE` reçoit donc « change not found » pour un changement absent ; un rejeu garde sa réponse enregistrée. Un changement
+  archivé existe : il rencontre les gardes, puis l'évaluation, qui ne porte que sur le travail en cours, dit « change not found ».
+  Sans snapshot `ACTIVE`, la mutation rend son propre état de résultat, qui dit déjà pourquoi rien n'est appliqué.
+- **Valeur malformée** : chaque valeur est lue avant la recherche du projet.
 
 ## États et transitions
 
@@ -123,7 +145,8 @@ Sans objet : aucune machine à états ne change.
 - Codes de `CliExitCode` : valeurs inchangées ; seule la classe d'un refus change.
 - OpenAPI : `morpheus-v1.yaml` déclare 404 et 409 sur les routes de projet qui ne les déclarent pas (dont `sync` et
   `sync-status`, qui rendent déjà 404) ; `morpheus-v1-query-m24.yaml` déclare 404 sur les quatre exécutions. `sync-status` ne
-  déclare pas 409.
+  déclare pas 409. Les trois opérations `versions` déclarent 409 : un snapshot publié sans version de spécification est un conflit.
+  `morpheus-v1-policy-m25.yaml` déclare 404 sur `policies/evaluate` et `policies/dry-run`.
 - `contracts/public-surfaces.tsv` : aucune ligne ne change.
 - Messages : `project not found: <id>`, `project has no ACTIVE snapshot: <id>`, `change not found: <id>`,
   `requirement not found: <id>`, `external reference not found: <id>`.
@@ -195,6 +218,7 @@ flowchart LR
     api["morpheus-api : services HTTP"]
     mcp["morpheus-mcp : classes d'outils"]
     reg["RegisteredProjects (à créer)"]
+    app["morpheus-application : QueryExecutionService,<br/>PolicyEvaluationService (portée projet)"]
     port{{"port SpecificationKnowledgeStore"}}
     cli -->|"findProject recopié"| port
     api -->|"requireProject par service"| port
@@ -203,6 +227,7 @@ flowchart LR
     sel -.-> reg
     api -.-> reg
     mcp -.-> reg
+    app -.-> reg
     reg -.->|"findProject, activeSnapshot"| port
 ```
 
@@ -232,13 +257,14 @@ sequenceDiagram
         Surface-->>Appelant: 4, 409 ou erreur d'outil, no ACTIVE snapshot
     else snapshot en vigueur
         Surface->>Lecture: activeConstraints(P, C, page)
-        Lecture->>Store: findSnapshotContent
+        Lecture->>Store: findSnapshotContent, archives comprises
+        Lecture-->>Surface: NamedChangePage, avec la position de C
+        Surface->>Surface: requirePage()
         alt C absent du contenu
-            Lecture-->>Surface: ProjectEntityNotFoundException
+            Note over Surface: ProjectEntityNotFoundException
             Surface-->>Appelant: 3, 404 ou erreur d'outil, change not found
-        else C présent
-            Lecture-->>Surface: page, vide si C ne porte rien
-            Surface-->>Appelant: succès
+        else C présent, archivé ou non
+            Surface-->>Appelant: succès, page vide si C ne porte rien
         end
     end
 ```
@@ -258,6 +284,7 @@ flowchart TD
     kind -->|"oui"| a{"un snapshot ACTIVE existe ?"}
     a -->|"non"| st["refus d'état : 4, 409, erreur nommée"]
     a -->|"non, règle de politique"| unk["fait UNKNOWN"]
+    a -->|"non, mutation de cycle de vie"| own["état de résultat de la mutation"]
     a -->|"oui"| e{"l'entité nommée est dans le snapshot ?"}
     e -->|"non"| nf
     e -->|"oui, ou aucune entité nommée"| done
@@ -285,6 +312,13 @@ classDiagram
         +requireProject(ProjectSpecificationId) ProjectStoreEntry
         +requireActiveSnapshot(ProjectSpecificationId) KnowledgeSnapshotMetadata
     }
+    class NamedChangePage {
+        <<à créer>>
+        +snapshot() KnowledgeSnapshotMetadata
+        +standing() NamedChangeStanding
+        +requirePage() SnapshotPage
+        +pageWhateverTheStanding() SnapshotPage
+    }
     class SpecificationKnowledgeStore {
         <<interface>>
     }
@@ -296,6 +330,7 @@ classDiagram
     RegisteredProjects --> SpecificationKnowledgeStore
     RegisteredProjects ..> ProjectEntityNotFoundException : projet absent
     RegisteredProjects ..> KnowledgeStoreException : pas de snapshot ACTIVE
+    NamedChangePage ..> ProjectEntityNotFoundException : requirePage, changement absent
 ```
 
 Un transport qui ne distingue pas l'absence, comme les routes de policy packs, continue de lire une `IllegalArgumentException`.
@@ -321,15 +356,18 @@ Un transport qui ne distingue pas l'absence, comme les routes de policy packs, c
 - **Compromis** : un pack inconnu reste un 400 en HTTP et un 3 en CLI.
 - **ADR** : non concerné.
 
-### D3 : l'absence d'une entité nommée est levée par le service qui la cherche
+### D3 : l'absence d'une entité nommée est dite par le service qui la cherche
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : `named-entity-resolution` › Un changement, une exigence ou une référence absents ne se lisent jamais comme une page vide ; les deux exigences de `change-orchestration-state`
-- **Choix** : les services lèvent `ProjectEntityNotFoundException` au lieu de `KnowledgeStoreException` ou d'une page vide.
-  `ConstraintEvaluationQueryService` ne lève pas : les gardes de politique l'appellent, et une exception y arrêterait
-  l'évaluation des autres règles.
-- **Alternatives écartées** : contrôle dans chaque transport (oubliable, c'est le défaut constaté).
+- **Choix** : une lecture filtrée par changement rend `NamedChangePage`, qui dit la position du changement, et `requirePage()`
+  lève l'absence : le résultat distingue « changement absent » de « pas d'`ACTIVE` », comme ADR-0192 le demande d'une lecture
+  métier. Une évaluation, une mutation ou une observation externe lève `ProjectEntityNotFoundException` au lieu de
+  `KnowledgeStoreException`. `ConstraintEvaluationQueryService` ne lève pas : les gardes de politique l'appellent, et une exception
+  y arrêterait l'évaluation des autres règles.
+- **Alternatives écartées** : contrôle dans chaque transport (oubliable, c'est le défaut constaté) ; exception levée par la lecture
+  filtrée (contraire à ADR-0192) ; page publique à côté de la position (un appelant l'imprimerait sans regarder la position).
 - **Compromis** : un appelant qui attrapait `KnowledgeStoreException` pour ce cas doit changer ; aucun n'existe hors transports.
-- **ADR** : non concerné.
+- **ADR** : ADR-0192, appliqué.
 
 ### D4 : l'absence de snapshot ACTIVE est un état
 - **Nature** : [DÉCISION] mainteneur, 2026-12-27
@@ -343,18 +381,26 @@ Un transport qui ne distingue pas l'absence, comme les routes de policy packs, c
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : `named-entity-resolution` › Un projet enregistré sans snapshot ACTIVE est un refus d'état
 - **Choix** : `QueryExecutionService` vérifie le projet et son snapshot pour une portée projet ; `DefaultPolicyFactResolver`
-  constate l'absence de snapshot avant d'exécuter la requête et rend `UNKNOWN`.
+  constate l'absence de snapshot avant d'exécuter la requête et rend `UNKNOWN`. `QueryExecutionService` lève au lieu de le dire dans
+  son résultat : ADR-0092 veut une absence distincte du vide, une page de lignes n'a pas de place pour cette position, et la portée
+  portefeuille levait déjà pour un portefeuille inconnu. `PolicyEvaluationService` vérifie qu'un projet nommé existe avant de lire
+  les activations, pour `evaluate`, l'évaluation d'un pack et `dryRun`. Ni ADR-0093, qui vise une information absente, ni ADR-0186,
+  point 5, ne demandent d'évaluer une portée qui ne désigne rien.
 - **Alternatives écartées** : laisser zéro ligne (une assertion « zéro ligne attendue » rend `PASS` sur un projet jamais lu,
-  contraire à ADR-0093) ; refuser aussi un membre non synchronisé d'un portefeuille (un seul membre bloquerait la vue).
+  contraire à ADR-0093) ; refuser aussi un membre non synchronisé d'un portefeuille (un seul membre bloquerait la vue) ; évaluer
+  les politiques d'un projet absent (sans activation, une faute de frappe rend `PASS`).
 - **Compromis** : une vue exécutée avant la première synchronisation échoue au lieu de rendre un tableau vide.
-- **ADR** : ADR-0093, appliqué.
+- **ADR** : ADR-0092 et ADR-0093, appliqués.
 
 ### D6 : règle ArchUnit et table d'inventaire
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : `named-entity-resolution` › L'existence d'un projet est vérifiée par un seul point de l'application
 - **Choix** : règle de dépendance (ArchUnit) : aucune classe de `com.morpheus.cli..`, `com.morpheus.api..`, `com.morpheus.mcp..`
-  n'appelle `SpecificationKnowledgeStore#findProject`. Intention : un appel compilé, pas une mention. La table de la CLI est
-  comparée à `CliCommandPaths`, avec ses exclusions nommées.
+  n'appelle `SpecificationKnowledgeStore#findProject`. Intention : un accès compilé, appel ou référence de méthode, sur le port ou
+  sur un store qui l'implémente ; pas une mention. La table de la CLI est
+  comparée à `CliCommandPaths`, avec ses exclusions nommées ; celles de HTTP et de MCP le sont aux contrats OpenAPI et au
+  catalogue servi. Une seconde règle interdit aux mêmes classes
+  `NamedChangePage#pageWhateverTheStanding`, qui rend la page d'un changement absent sans le dire.
 - **Alternatives écartées** : assertion textuelle sur « project not found » (`ProjectRegistryApiServiceArchitectureTest` en a une,
   à remplacer).
 - **Compromis** : la règle ne voit pas une lecture directe d'`activeSnapshot` ; la table la couvre par le comportement.
@@ -375,22 +421,25 @@ Un transport qui ne distingue pas l'absence, comme les routes de policy packs, c
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Un projet absent reçoit la même réponse sur chaque surface | Chaque commande de la CLI | `NamedEntityExitCodeTableTest` (`morpheus-cli`) | à écrire |
-| idem | Routes HTTP qui répondaient 409 | `NamedEntityStatusTableTest` (`morpheus-api`) | à écrire |
-| idem | Fraîcheur d'un projet absent | les deux tables ; transcription `get_sync_status-absent-project` | à écrire |
-| idem | Requête à portée projet | `QueryExecutionContractTest` et les tables | à écrire |
-| Un projet enregistré sans snapshot ACTIVE est un refus d'état | Lectures de la CLI ; Première synchronisation et fraîcheur | `NamedEntityExitCodeTableTest` | à écrire |
-| idem | Portée portefeuille | `QueryExecutionContractTest` | à écrire |
-| idem | Assertion de politique sur un projet jamais synchronisé | `DefaultPolicyFactResolverEvaluationTest` | à écrire |
-| Un changement, une exigence ou une référence absents ne se lisent jamais comme une page vide | Lectures filtrées ; Critères d'une exigence absente ; Trace | transcriptions de `CliCommandTranscriptTest` et la table | à écrire |
-| idem | Changement présent sans contrainte | `NamedEntityExitCodeTableTest` | à écrire |
-| idem | Orchestration, contexte et transition | les deux tables ; `McpToolTranscriptTest` | à écrire |
-| L'existence d'un projet est vérifiée par un seul point de l'application | Un transport recopie le contrôle | `ProjectExistenceHasOneResolverArchitectureTest`, violation plantée | à écrire |
-| idem | Une commande ajoutée échappe à la table | `NamedEntityExitCodeTableTest`, comparée à `CliCommandPaths` | à écrire |
-| Every handler of the local HTTP adapter … | Une entité de projet introuvable | `MorpheusHttpFailureResponsesTest` | à écrire |
+| Un projet absent reçoit la même réponse sur chaque surface | Chaque commande de la CLI | `NamedEntityExitCodeTableTest` (`morpheus-cli`) | existant |
+| idem | Routes HTTP qui répondaient 409 | `NamedEntityStatusTableTest` (`morpheus-api`) | existant |
+| idem | Fraîcheur d'un projet absent | les deux tables ; transcription `get_sync_status-absent-project` | existant |
+| idem | Requête à portée projet | `QueryExecutionContractTest` et les tables | existant |
+| idem | Évaluation de politiques d'un projet absent | `PolicyEvaluationServiceTest` et les trois tables | existant |
+| idem | Valeur malformée et projet absent | `NamedEntityExitCodeTableTest` | existant |
+| Un projet enregistré sans snapshot ACTIVE est un refus d'état | Lectures de la CLI ; Première synchronisation et fraîcheur | `NamedEntityExitCodeTableTest` | existant |
+| idem | Portée portefeuille | `QueryExecutionContractTest` | existant |
+| idem | Mutation de cycle de vie sur un projet jamais synchronisé | les tables de la CLI et de HTTP | existant |
+| idem | Assertion de politique sur un projet jamais synchronisé | `DefaultPolicyFactResolverEvaluationTest` | existant |
+| Un changement, une exigence ou une référence absents ne se lisent jamais comme une page vide | Lectures filtrées ; Critères d'une exigence absente ; Trace | transcriptions de `CliCommandTranscriptTest` et la table | existant |
+| idem | Changement présent sans contrainte | `NamedEntityExitCodeTableTest` | existant |
+| idem | Orchestration, contexte et transition | les deux tables ; `McpToolTranscriptTest` | existant |
+| L'existence d'un projet est vérifiée par un seul point de l'application | Un transport recopie le contrôle | `ProjectExistenceHasOneResolverArchitectureTest`, violation plantée | existant |
+| idem | Une commande ajoutée échappe à la table | `NamedEntityExitCodeTableTest`, comparée à `CliCommandPaths` | existant |
+| Every handler of the local HTTP adapter … | Une entité de projet introuvable | `MorpheusHttpFailureResponsesTest` | existant |
 | idem | Un policy pack inconnu garde sa réponse | `MorpheusPolicyAuditPagingHttpTest` | existant |
-| The orchestration state is a read-only observation of the active snapshot | A change absent from the active snapshot | `ChangeOrchestrationStateServiceTest` | à écrire (type du refus) |
-| Building the orchestration state SHALL read … | A change absent from the snapshot is still refused | `ChangeOrchestrationStateCostTest` | à écrire (type du refus) |
+| The orchestration state is a read-only observation of the active snapshot | A change absent from the active snapshot | `ChangeOrchestrationStateServiceTest` | existant |
+| Building the orchestration state SHALL read … | A change absent from the snapshot is still refused | `ChangeOrchestrationStateCostTest` | existant |
 
 ## Documentation durable et diagrammes à mettre à jour
 

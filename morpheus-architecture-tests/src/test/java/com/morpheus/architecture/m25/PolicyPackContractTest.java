@@ -10,10 +10,16 @@ import com.morpheus.application.policy.PolicyPackService;
 import com.morpheus.application.policy.PolicyRule;
 import com.morpheus.application.policy.PolicyScope;
 import com.morpheus.application.query.PageRequest;
+import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.application.store.RegisteredProjects;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.store.memory.MemoryPolicyPackStore;
+import com.morpheus.store.memory.MemorySpecificationKnowledgeStore;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -28,6 +34,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PolicyPackContractTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-07-29T10:00:00Z"), ZoneOffset.UTC);
+
+    private final ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+    private final MemorySpecificationKnowledgeStore projects = new MemorySpecificationKnowledgeStore();
+
+    @BeforeEach
+    void registerTheProject() {
+        projects.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("openspec")));
+    }
 
     @Test
     void versionsAreImmutableAndStaleCasIsRejected() {
@@ -52,12 +66,13 @@ class PolicyPackContractTest {
         PolicyPackService service = new PolicyPackService(store, CLOCK);
         var definition = service.create("Governance", List.of(rule()), "alice", "initial policy");
         var version = service.versions(definition.id()).getFirst();
-        PolicyScope scope = new PolicyScope.Project(ProjectSpecificationId.generate());
+        PolicyScope scope = new PolicyScope.Project(projectId);
         service.activate(scope, definition.id(), version.versionId(), 0, "alice", "enable policy");
 
         PolicyEvaluationService evaluation = new PolicyEvaluationService(
                 store,
-                (ignoredScope, ignoredRule) -> PolicyEvaluation.Fact.unknown("missing evidence", List.of("evidence:missing")));
+                (ignoredScope, ignoredRule) -> PolicyEvaluation.Fact.unknown("missing evidence", List.of("evidence:missing")),
+                new RegisteredProjects(projects));
 
         var before = evaluation.evaluatePack(scope, definition.id());
         assertEquals(PolicyEvaluation.Decision.UNKNOWN, before.decision());
@@ -86,12 +101,13 @@ class PolicyPackContractTest {
         PolicyPackService service = new PolicyPackService(store, CLOCK);
         var definition = service.create("Governance", List.of(rule()), "alice", "initial policy");
         var version = service.versions(definition.id()).getFirst();
-        PolicyScope scope = new PolicyScope.Project(ProjectSpecificationId.generate());
+        PolicyScope scope = new PolicyScope.Project(projectId);
         int auditBefore = service.audit(definition.id(), PageRequest.first(PageRequest.MAX_LIMIT)).totalMatches();
 
         PolicyEvaluationService evaluation = new PolicyEvaluationService(
                 store,
-                (ignoredScope, ignoredRule) -> PolicyEvaluation.Fact.pass("observed", List.of("fact:1")));
+                (ignoredScope, ignoredRule) -> PolicyEvaluation.Fact.pass("observed", List.of("fact:1")),
+                new RegisteredProjects(projects));
         var report = evaluation.dryRun(scope, definition.id(), version.versionId());
 
         assertTrue(report.dryRun());

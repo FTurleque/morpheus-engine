@@ -37,7 +37,8 @@ public enum NamedChangeStanding {
         return standing;
     }
 
-    static Optional<NamedChangeStanding> heldBy(SnapshotBusinessContent content, ChangeId changeId) {
+    /** What a content says of the change by itself: empty when it lacks the change, which only the whole content makes absent. */
+    public static Optional<NamedChangeStanding> heldBy(SnapshotBusinessContent content, ChangeId changeId) {
         Objects.requireNonNull(changeId, "changeId");
         return content.changes().stream()
                 .filter(change -> change.id().equals(changeId))

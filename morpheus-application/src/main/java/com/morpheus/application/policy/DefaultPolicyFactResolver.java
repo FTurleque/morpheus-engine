@@ -75,24 +75,6 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
                 List.of());
     }
 
-    private PolicyEvaluation.Fact query(PolicyScope scope, PolicyRule.QueryAssertion config) {
-        QueryScope expected = switch (scope) {
-            case PolicyScope.Project project -> new ProjectQueryScope(project.projectId());
-            case PolicyScope.Portfolio portfolio -> new PortfolioQueryScope(portfolio.portfolioId());
-        };
-        if (!config.query().scope().equals(expected)) {
-            return PolicyEvaluation.Fact.notApplicable("query assertion scope does not match policy evaluation scope");
-        }
-        var result = queries.execute(config.query());
-        double actual = result.totalMatches();
-        boolean pass = config.comparison().test(actual, config.expectedCount());
-        return PolicyEvaluation.Fact.measured(
-                pass,
-                actual,
-                "query totalMatches=" + result.totalMatches() + " " + config.comparison() + " " + config.expectedCount(),
-                List.of("query:" + config.query().entityType().name()));
-    }
-
     /**
      * What one evaluation reads of the ACTIVE snapshot of a project, once: the snapshot, the quality report, the
      * composition state and the transition evaluations of its changes. The quality, lifecycle and constraint rules of an
@@ -109,7 +91,7 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
                 case CONSTRAINT_GUARD -> constraintFact(scope, (PolicyRule.ConstraintGuard) rule.config());
                 case LIFECYCLE_GUARD -> lifecycleFact(scope, (PolicyRule.LifecycleGuard) rule.config());
                 case QUALITY_THRESHOLD -> qualityFact(scope, (PolicyRule.QualityThreshold) rule.config());
-                case QUERY_ASSERTION -> query(scope, (PolicyRule.QueryAssertion) rule.config());
+                case QUERY_ASSERTION -> queryFact(scope, (PolicyRule.QueryAssertion) rule.config());
             };
         }
 
@@ -121,6 +103,27 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
         private Optional<ActiveSnapshot> activeSnapshot(ProjectSpecificationId projectId) {
             return activeSnapshots.computeIfAbsent(
                     projectId, id -> lifecycle.activeSnapshot(id).map(ActiveSnapshot::new));
+        }
+
+        private PolicyEvaluation.Fact queryFact(PolicyScope scope, PolicyRule.QueryAssertion config) {
+            QueryScope expected = switch (scope) {
+                case PolicyScope.Project project -> new ProjectQueryScope(project.projectId());
+                case PolicyScope.Portfolio portfolio -> new PortfolioQueryScope(portfolio.portfolioId());
+            };
+            if (!config.query().scope().equals(expected)) {
+                return PolicyEvaluation.Fact.notApplicable("query assertion scope does not match policy evaluation scope");
+            }
+            if (scope instanceof PolicyScope.Project project && activeSnapshot(project.projectId()).isEmpty()) {
+                return PolicyEvaluation.Fact.unknown("no ACTIVE snapshot is available for query evaluation", List.of());
+            }
+            var result = queries.execute(config.query());
+            double actual = result.totalMatches();
+            boolean pass = config.comparison().test(actual, config.expectedCount());
+            return PolicyEvaluation.Fact.measured(
+                    pass,
+                    actual,
+                    "query totalMatches=" + result.totalMatches() + " " + config.comparison() + " " + config.expectedCount(),
+                    List.of("query:" + config.query().entityType().name()));
         }
 
         private PolicyEvaluation.Fact constraintFact(PolicyScope scope, PolicyRule.ConstraintGuard config) {

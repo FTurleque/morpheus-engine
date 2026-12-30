@@ -7,8 +7,6 @@ import com.morpheus.application.portfolio.PortfolioRegistryService;
 import com.morpheus.application.portfolio.PortfolioTraversalDirection;
 import com.morpheus.application.portfolio.PortfolioTraversalService;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
-import com.morpheus.application.store.EntityNotFoundException;
-import com.morpheus.application.store.EntityStateException;
 import com.morpheus.application.store.PortfolioStore;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
@@ -141,12 +139,6 @@ public final class MorpheusPortfolioCli {
                 write(result, parsed.json(), out);
                 return CliExitCode.SUCCESS.code();
             }
-        } catch (EntityNotFoundException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.NOT_FOUND, failure);
-        } catch (EntityStateException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.STATE_ERROR, failure);
-        } catch (IllegalArgumentException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
             return CliCommandRun.refuse(args, err, recorder, failure);
         }

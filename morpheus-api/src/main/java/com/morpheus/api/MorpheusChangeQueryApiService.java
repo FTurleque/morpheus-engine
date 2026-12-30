@@ -11,14 +11,13 @@ import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.SnapshotPage;
 import com.morpheus.application.query.compact.CompactChangeContextView;
 import com.morpheus.application.query.compact.CompactQueryViewService;
-import com.morpheus.application.store.AbsentChange;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.decision.DesignDecision;
 import com.morpheus.domain.project.ProjectSpecificationId;
-import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.task.ImplementationTask;
 
 import java.lang.Object;
@@ -43,9 +42,9 @@ public final class MorpheusChangeQueryApiService {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            requireProject(runtime, projectId);
+            runtime.projects().requireActiveSnapshot(projectId);
             SnapshotPage<ChangeProposal> result = business(runtime).listActiveChanges(projectId, archived, pageRequest)
-                    .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
             List<?> items = result.items().stream().map(PublicPayloads::change).toList();
             return archived ? archivePage(runtime, result, items) : page(result, items);
         }
@@ -55,8 +54,11 @@ public final class MorpheusChangeQueryApiService {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ChangeId changeId = ChangeId.parse(changeIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            var result = requireChange(runtime, projectId, changeId);
-            return PayloadMap.of("snapshotId", result.snapshot().id().toString(), "change", PublicPayloads.change(result.item().orElseThrow()));
+            runtime.projects().requireActiveSnapshot(projectId);
+            var result = business(runtime).activeChange(projectId, changeId).orElseThrow();
+            ChangeProposal change = result.item().orElseThrow(() ->
+                    ProjectEntityNotFoundException.change(changeId, runtime.content(), result.snapshot().id()));
+            return PayloadMap.of("snapshotId", result.snapshot().id().toString(), "change", PublicPayloads.change(change));
         }
     }
 
@@ -65,9 +67,10 @@ public final class MorpheusChangeQueryApiService {
         ChangeId changeId = ChangeId.parse(changeIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            requireChange(runtime, projectId, changeId);
+            runtime.projects().requireActiveSnapshot(projectId);
             SnapshotPage<Constraint> result = business(runtime).activeConstraints(projectId, changeId, pageRequest)
-                    .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow()
+                    .requirePage();
             return page(result, result.items().stream().map(PublicPayloads::constraint).toList());
         }
     }
@@ -81,10 +84,11 @@ public final class MorpheusChangeQueryApiService {
         ChangeId changeId = ChangeId.parse(changeIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            requireChange(runtime, projectId, changeId);
+            runtime.projects().requireActiveSnapshot(projectId);
             SnapshotPage<AcceptanceCriterion> result = business(runtime)
                     .activeAcceptanceCriteriaForChange(projectId, changeId, pageRequest)
-                    .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow()
+                    .requirePage();
             return page(result, result.items().stream().map(PublicPayloads::acceptanceCriterion).toList());
         }
     }
@@ -94,9 +98,10 @@ public final class MorpheusChangeQueryApiService {
         ChangeId changeId = ChangeId.parse(changeIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            requireChange(runtime, projectId, changeId);
+            runtime.projects().requireActiveSnapshot(projectId);
             SnapshotPage<DesignDecision> result = business(runtime).activeDesignDecisions(projectId, changeId, pageRequest)
-                    .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow()
+                    .requirePage();
             return page(result, result.items().stream().map(PublicPayloads::decision).toList());
         }
     }
@@ -106,9 +111,10 @@ public final class MorpheusChangeQueryApiService {
         ChangeId changeId = ChangeId.parse(changeIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            requireChange(runtime, projectId, changeId);
+            runtime.projects().requireActiveSnapshot(projectId);
             SnapshotPage<ImplementationTask> result = business(runtime).activeImplementationTasks(projectId, changeId, pageRequest)
-                    .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow()
+                    .requirePage();
             return page(result, result.items().stream().map(PublicPayloads::task).toList());
         }
     }
@@ -118,47 +124,20 @@ public final class MorpheusChangeQueryApiService {
         ChangeId changeId = ChangeId.parse(changeIdValue);
         requireRange("depth", depth, 1, MorpheusApiService.MAX_DEPTH);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            activeSnapshot(runtime, projectId);
+            runtime.projects().requireActiveSnapshot(projectId);
             var result = new ChangeContextQueryService(
                     runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability(), runtime.externalReferences())
                     .active(projectId, changeId, depth, Set.of())
-                    .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
             if (result.change().isEmpty()) {
-                throw ApiFailure.notFound(AbsentChange.refusal(
-                        "change not found: " + changeId, runtime.content(), result.snapshot().id()));
+                throw ProjectEntityNotFoundException.change(changeId, runtime.content(), result.snapshot().id());
             }
             return new CompactQueryViewService(runtime.content()).changeContext(result);
         }
     }
 
-    private void requireProject(ApiRuntime runtime, ProjectSpecificationId projectId) {
-        if (runtime.snapshots().findProject(projectId).isEmpty()) {
-            throw ApiFailure.notFound("project not found: " + projectId);
-        }
-    }
-
-    private KnowledgeSnapshotMetadata activeSnapshot(ApiRuntime runtime, ProjectSpecificationId projectId) {
-        requireProject(runtime, projectId);
-        return runtime.snapshots().activeSnapshot(projectId)
-                .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
-    }
-
     private BusinessContentQueryService business(ApiRuntime runtime) {
         return new BusinessContentQueryService(runtime.snapshots(), runtime.content());
-    }
-
-    private com.morpheus.application.query.SnapshotItemResult<ChangeProposal> requireChange(
-            ApiRuntime runtime,
-            ProjectSpecificationId projectId,
-            ChangeId changeId) {
-        requireProject(runtime, projectId);
-        var result = business(runtime).activeChange(projectId, changeId)
-                .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
-        if (result.item().isEmpty()) {
-            throw ApiFailure.notFound(AbsentChange.refusal(
-                    "change not found: " + changeId, runtime.content(), result.snapshot().id()));
-        }
-        return result;
     }
 
     private Map<String, Object> page(SnapshotPage<?> page, List<?> items) {

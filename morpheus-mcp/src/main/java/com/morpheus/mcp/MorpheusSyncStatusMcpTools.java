@@ -40,6 +40,7 @@ public final class MorpheusSyncStatusMcpTools {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         long maxAgeMinutes = McpArguments.optionalInteger(arguments, "maxAgeMinutes", MorpheusMcpToolCatalog.DEFAULT_MAX_AGE_MINUTES,
                 1L, MorpheusMcpToolCatalog.MAX_MAX_AGE_MINUTES);
+        runtime.projects().requireProject(projectId);
         SyncFreshness freshness = new SyncFreshnessService(runtime.syncState())
                 .assess(projectId, Instant.now(), Duration.ofMinutes(maxAgeMinutes));
         return PayloadMap.of(

@@ -6,6 +6,7 @@ import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.product.ProductMetadata;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
+import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.acceptance.AcceptanceCriterionId;
 import com.morpheus.domain.acceptance.VerificationStatus;
@@ -93,6 +94,7 @@ class McpToolTranscriptTest {
     private static final String TASK = "01920000-0000-7000-8000-000000000109";
     private static final String CRITERION = "01920000-0000-7000-8000-00000000010a";
     private static final String EVIDENCE = "01920000-0000-7000-8000-00000000010b";
+    private static final String UNPUBLISHED = "01920000-0000-7000-8000-00000000010c";
     private static final String ABSENT = McpToolCall.ABSENT_PROJECT_ID;
     private static final String FIXED_PREFIX = "01920000-0000-7000-8000-";
     private static final Pattern UUID = Pattern.compile(
@@ -139,6 +141,7 @@ class McpToolTranscriptTest {
         answeredArguments().forEach((tool, arguments) -> {
             cases.add(new Case(tool, "answer", arguments));
             cases.add(new Case(tool, "absent-project", withValue(arguments, "projectId", ABSENT)));
+            cases.add(new Case(tool, "unpublished-project", withValue(arguments, "projectId", UNPUBLISHED)));
             cases.add(new Case(tool, "malformed-project", withValue(arguments, "projectId", "not-an-id")));
             if (arguments.containsKey("changeId")) {
                 cases.add(new Case(tool, "absent-change", withValue(arguments, "changeId", ABSENT)));
@@ -257,6 +260,9 @@ class McpToolTranscriptTest {
              SqliteVersionedRequirementStore requirements = new SqliteVersionedRequirementStore(database);
              SqliteSnapshotBusinessContentStore businessContent = new SqliteSnapshotBusinessContentStore(database);
              SqliteTraceabilityStore traceability = new SqliteTraceabilityStore(database)) {
+            snapshots.putProject(new ProjectStoreEntry(
+                    ProjectSpecificationId.parse(UNPUBLISHED), SourceLocator.file("never-synchronized"),
+                    new ProviderId("mcp-transcript")));
             new ProjectSnapshotImportService(snapshots, requirements, businessContent, traceability)
                     .publishFull(fixtureContent(), Optional.of("mcp-transcript"), Instant.parse("2026-10-25T10:00:00Z"));
         }

@@ -157,7 +157,7 @@ class MorpheusPolicyCliTest {
         List<String> identities = uuids(versions.out());
         String versionId = identities.get(1);
         String ruleId = identities.get(2);
-        String projectId = ProjectSpecificationId.generate().toString();
+        String projectId = unsynchronizedProject();
 
         Result dryRun = run(
                 "--json", "policy", "dry-run", "--id", packId, "--version", versionId,
@@ -280,7 +280,7 @@ class MorpheusPolicyCliTest {
         String unknownProject = pack.activate();
         String blockedProject = pack.activateWith("FORCE_BLOCK");
         String passedProject = pack.activateWith("DISABLE");
-        String emptyProject = ProjectSpecificationId.generate().toString();
+        String emptyProject = unsynchronizedProject();
 
         Result unknown = run("--json", "policy", "evaluate", "--project", unknownProject);
         Result blocked = run("--json", "policy", "evaluate", "--project", blockedProject);
@@ -300,7 +300,7 @@ class MorpheusPolicyCliTest {
         Scope pack = createPack();
 
         Result dryRun = run("--json", "policy", "dry-run", "--id", pack.packId(), "--version", pack.versionId(),
-                "--project", ProjectSpecificationId.generate().toString());
+                "--project", unsynchronizedProject());
 
         assertEquals(CliExitCode.STATE_ERROR.code(), dryRun.exitCode(), dryRun.err());
         assertTrue(dryRun.out().contains("\"decision\":\"UNKNOWN\""), dryRun.out());
@@ -330,6 +330,10 @@ class MorpheusPolicyCliTest {
             assertEquals(letsThrough ? CliExitCode.SUCCESS : CliExitCode.STATE_ERROR,
                     MorpheusPolicyCli.exitCodeOf(decision), decision.name());
         }
+    }
+
+    private String unsynchronizedProject() {
+        return UnsynchronizedProject.in(tempDirectory.resolve("morpheus.db")).toString();
     }
 
     private Scope createPack() {
@@ -362,7 +366,7 @@ class MorpheusPolicyCliTest {
         }
 
         String activate() {
-            String project = ProjectSpecificationId.generate().toString();
+            String project = unsynchronizedProject();
             Result activation = run("--json", "policy", "activate", "--id", packId, "--version", versionId,
                     "--project", project, "--expected-revision", "0", "--actor", "alice", "--reason", "enable");
             assertEquals(CliExitCode.SUCCESS.code(), activation.exitCode(), activation.err());

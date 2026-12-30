@@ -1,6 +1,7 @@
 package com.morpheus.application.quality;
 
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
@@ -105,6 +106,11 @@ public final class ChangeCompletenessService {
                     return assessChange(
                             snapshot, ChangeOwnedContent.of(content), change, affectedBy(snapshot, change, current));
                 });
+    }
+
+    /** The refusal of a change the snapshot does not hold, for a caller that looked for it in the whole report. */
+    ProjectEntityNotFoundException absent(KnowledgeSnapshotId snapshotId, ChangeId changeId) {
+        return ProjectEntityNotFoundException.change(changeId, contentStore, snapshotId);
     }
 
     private ChangeCompletenessReport assessPublished(KnowledgeSnapshotMetadata snapshot) {

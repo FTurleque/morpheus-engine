@@ -11,13 +11,12 @@ import com.morpheus.application.query.RequirementSearchQuery;
 import com.morpheus.application.query.TraceRequirementQueryService;
 import com.morpheus.application.query.compact.CompactQueryViewService;
 import com.morpheus.application.query.compact.CompactTraceRequirementView;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 
-import java.lang.Object;
-import java.lang.String;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Objects;
@@ -39,10 +38,10 @@ public final class MorpheusRequirementQueryApiService {
         RequirementSearchQuery search = new RequirementSearchQuery(queryText);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            requireProject(runtime, projectId);
+            runtime.projects().requireActiveSnapshot(projectId);
             var result = new RequirementQueryService(runtime.snapshots(), runtime.requirements())
                     .findActive(projectId, search, pageRequest)
-                    .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
             return PagedEnvelope.following(
                     PayloadMap.of("snapshotId", result.snapshot().id().toString(), "query", queryText),
                     PagedEnvelope.page(result.pageRequest(), result.totalMatches(), result.hasMore(),
@@ -54,9 +53,9 @@ public final class MorpheusRequirementQueryApiService {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         RequirementId requirementId = RequirementId.parse(requirementIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            KnowledgeSnapshotMetadata snapshot = activeSnapshot(runtime, projectId);
+            KnowledgeSnapshotMetadata snapshot = runtime.projects().requireActiveSnapshot(projectId);
             RequirementVersionRecord record = runtime.requirements().currentRequirement(snapshot.id(), requirementId.value())
-                    .orElseThrow(() -> ApiFailure.notFound("requirement not found: " + requirementId));
+                    .orElseThrow(() -> ProjectEntityNotFoundException.requirement(requirementId));
             return PayloadMap.of("snapshotId", snapshot.id().toString(), "requirement", PublicPayloads.requirementVersion(record.entityVersion()));
         }
     }
@@ -66,25 +65,13 @@ public final class MorpheusRequirementQueryApiService {
         RequirementId requirementId = RequirementId.parse(requirementIdValue);
         requireRange("depth", depth, 1, MorpheusApiService.MAX_DEPTH);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            activeSnapshot(runtime, projectId);
+            runtime.projects().requireActiveSnapshot(projectId);
             var result = new TraceRequirementQueryService(
                     runtime.snapshots(), runtime.requirements(), runtime.traceability(), runtime.externalReferences())
                     .active(projectId, requirementId, depth, Set.of())
-                    .orElseThrow(() -> ApiFailure.notFound("requirement not found: " + requirementId));
+                    .orElseThrow(() -> ProjectEntityNotFoundException.requirement(requirementId));
             return new CompactQueryViewService(runtime.content()).traceRequirement(result);
         }
-    }
-
-    private void requireProject(ApiRuntime runtime, ProjectSpecificationId projectId) {
-        if (runtime.snapshots().findProject(projectId).isEmpty()) {
-            throw ApiFailure.notFound("project not found: " + projectId);
-        }
-    }
-
-    private KnowledgeSnapshotMetadata activeSnapshot(ApiRuntime runtime, ProjectSpecificationId projectId) {
-        requireProject(runtime, projectId);
-        return runtime.snapshots().activeSnapshot(projectId)
-                .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
     }
 
     private void requireRange(String name, long value, long minimum, long maximum) {

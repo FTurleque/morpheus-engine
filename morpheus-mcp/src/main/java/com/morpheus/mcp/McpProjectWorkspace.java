@@ -1,7 +1,6 @@
 package com.morpheus.mcp;
 
 import com.morpheus.application.store.ProjectStoreEntry;
-import com.morpheus.domain.project.ProjectSpecificationId;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,11 +11,6 @@ import java.nio.file.Path;
  */
 final class McpProjectWorkspace {
     private McpProjectWorkspace() {
-    }
-
-    static ProjectStoreEntry requireProject(MorpheusMcpRuntime runtime, ProjectSpecificationId projectId) {
-        return runtime.snapshots().findProject(projectId)
-                .orElseThrow(() -> McpCatalogTool.notFound("project not found: " + projectId));
     }
 
     static Path of(ProjectStoreEntry project) {

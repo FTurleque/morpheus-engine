@@ -16,6 +16,7 @@ import com.morpheus.application.reference.ExternalIntegrationStatusProvider;
 import com.morpheus.cli.MorpheusMain;
 import com.morpheus.cli.RepositoryRoot;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.provider.synthetic.SyntheticSpecificationContentReader;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -76,6 +77,7 @@ class MorpheusAugmentedContextCliTest {
         refusals.put(List.of("requirement", "--requirement", "r", "--project", " "),
                 "--project requires a non-blank value");
         refusals.put(List.of("requirement", "--requirement", "r", "--project", project), "--nexus-project is required");
+        refusals.put(with("requirement", valid), "Invalid UUID string: r");
         refusals.put(with("requirement", valid, "--budget", "ten"), "--budget must be an integer");
         refusals.put(with("requirement", valid, "--budget", "0"), "tokenBudget must be between 1 and 100000");
         refusals.put(with("requirement", valid, "--source", "nope"), "unsupported technical context sources: [NOPE]");
@@ -166,13 +168,13 @@ class MorpheusAugmentedContextCliTest {
     }
 
     @Test
-    void anUnknownProjectIsAStateErrorRatherThanAUsageError() {
+    void anUnknownProjectIsNotFoundRatherThanAUsageError() {
         String project = ProjectSpecificationId.generate().toString();
         Invocation invocation = invokeMain(tempDirectory.resolve("empty"),
-                "augmented-context", "requirement", "--project", project, "--requirement", "r",
+                "augmented-context", "requirement", "--project", project, "--requirement", RequirementId.generate().toString(),
                 "--nexus-project", "nexus");
 
-        assertEquals(CliExitCode.STATE_ERROR.code(), invocation.exitCode(), invocation.stderr());
+        assertEquals(CliExitCode.NOT_FOUND.code(), invocation.exitCode(), invocation.stderr());
         assertTrue(invocation.stderr().contains("project not found: " + project), invocation.stderr());
     }
 
@@ -192,14 +194,14 @@ class MorpheusAugmentedContextCliTest {
     }
 
     @Test
-    void anIdentityThatIsNotARequirementOfTheActiveSnapshotIsAStateError() {
+    void anIdentityThatIsNotARequirementOfTheActiveSnapshotIsNotFound() {
         Seed seed = seed(tempDirectory.resolve("not-a-requirement"));
         Invocation invocation = invokeMain(seed.data(),
                 "augmented-context", "requirement", "--project", seed.projectId(),
                 "--requirement", seed.changeId(), "--nexus-project", "nexus");
 
-        assertEquals(CliExitCode.STATE_ERROR.code(), invocation.exitCode(), invocation.stderr());
-        assertTrue(invocation.stderr().contains("requirement not found in ACTIVE snapshot"), invocation.stderr());
+        assertEquals(CliExitCode.NOT_FOUND.code(), invocation.exitCode(), invocation.stderr());
+        assertTrue(invocation.stderr().contains("requirement not found: " + seed.changeId()), invocation.stderr());
     }
 
     /** What the user typed is what the engine receives, normalized once: trimmed, sources upper-cased. */

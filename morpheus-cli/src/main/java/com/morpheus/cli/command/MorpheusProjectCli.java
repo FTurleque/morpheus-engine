@@ -119,9 +119,10 @@ public final class MorpheusProjectCli {
         boolean force = options.flag(OPT_FORCE);
 
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
-            ProjectSpecificationId projectId = project.in(runtime);
-            PublishableProvider provider = ProjectWorkspace.providerOf(runtime, providers, projectId);
-            Path workspace = ProjectWorkspace.of(runtime, projectId);
+            ProjectStoreEntry registered = project.registeredIn(runtime);
+            ProjectSpecificationId projectId = registered.id();
+            PublishableProvider provider = providers.providerOf(registered);
+            Path workspace = ProjectWorkspace.of(registered);
             SyncPlan.Trigger trigger = force || runtime.snapshots().activeSnapshot(projectId).isEmpty()
                     ? SyncPlan.Trigger.manual().forced()
                     : SyncPlan.Trigger.manual();

@@ -3,6 +3,8 @@ package com.morpheus.api;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.PageRequest;
+import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,8 +25,6 @@ class MorpheusSpecificationQueryApiServiceContractTest {
     @TempDir
     Path tempDirectory;
 
-    private final ApiTestSupport http = new ApiTestSupport();
-
     @Test
     void preservesListDetailContextPaginationAndActiveSnapshotContracts() throws Exception {
         Path database = tempDirectory.resolve("specification-query-service.db");
@@ -33,15 +33,16 @@ class MorpheusSpecificationQueryApiServiceContractTest {
         String projectId = ((Map<?, ?>) registry.registerProject(fixture.toString()).project()).get("projectId").toString();
         MorpheusSpecificationQueryApiService service = new MorpheusSpecificationQueryApiService(database, OperationalRecorder.noop());
 
-        ApiFailure noActiveSnapshot = assertThrows(
-                ApiFailure.class,
+        KnowledgeStoreException noActiveSnapshot = assertThrows(
+                KnowledgeStoreException.class,
                 () -> service.listSpecifications(projectId, PageRequest.first(1)));
-        assertEquals(409, noActiveSnapshot.status());
+        assertEquals("project has no ACTIVE snapshot: " + projectId, noActiveSnapshot.getMessage());
 
-        ApiFailure missingProject = assertThrows(
-                ApiFailure.class,
-                () -> service.listSpecifications(ProjectSpecificationId.generate().toString(), PageRequest.first(1)));
-        assertEquals(404, missingProject.status());
+        String missingProjectId = ProjectSpecificationId.generate().toString();
+        ProjectEntityNotFoundException missingProject = assertThrows(
+                ProjectEntityNotFoundException.class,
+                () -> service.listSpecifications(missingProjectId, PageRequest.first(1)));
+        assertEquals("project not found: " + missingProjectId, missingProject.getMessage());
 
         new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog()).sync(projectId, Optional.of("specifications-r1"));
 
@@ -91,9 +92,9 @@ class MorpheusSpecificationQueryApiServiceContractTest {
         Path unsyncedWorkspace = ApiTestProviders.openSpecWorkspace(Files.createDirectory(tempDirectory.resolve("unsynced-workspace")));
         String unsyncedProjectId = ((Map<?, ?>) registry.registerProject(unsyncedWorkspace.toString()).project())
                 .get("projectId").toString();
-        ApiFailure unsyncedDetail = assertThrows(
-                ApiFailure.class,
+        KnowledgeStoreException unsyncedDetail = assertThrows(
+                KnowledgeStoreException.class,
                 () -> service.specification(unsyncedProjectId, specificationId));
-        assertEquals(409, unsyncedDetail.status());
+        assertEquals("project has no ACTIVE snapshot: " + unsyncedProjectId, unsyncedDetail.getMessage());
     }
 }

@@ -1,7 +1,5 @@
 package com.morpheus.application.store;
 
-import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
-
 import java.util.Objects;
 
 /**
@@ -13,13 +11,7 @@ public final class AbsentChange {
     private AbsentChange() {
     }
 
-    /** {@code notFound} as it is, or followed by the count of the archived changes {@code snapshotId} lacks. */
-    public static String refusal(
-            String notFound, SnapshotBusinessContentStore contentStore, KnowledgeSnapshotId snapshotId) {
-        return refusal(notFound, contentStore.findArchivedChangesLeftOut(snapshotId));
-    }
-
-    /** The same sentence for a caller that has already read the count with the content of the snapshot. */
+    /** {@code notFound} as it is, or followed by the count of the archived changes the snapshot lacks. */
     public static String refusal(String notFound, int archivedChangesLeftOut) {
         Objects.requireNonNull(notFound, "notFound");
         return archivedChangesLeftOut == 0

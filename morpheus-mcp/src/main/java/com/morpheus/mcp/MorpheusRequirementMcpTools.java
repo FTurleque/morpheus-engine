@@ -8,6 +8,7 @@ import com.morpheus.application.query.RequirementQueryService;
 import com.morpheus.application.query.RequirementSearchQuery;
 import com.morpheus.application.query.TraceRequirementQueryService;
 import com.morpheus.application.query.compact.CompactQueryViewService;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.requirement.RequirementId;
 import io.modelcontextprotocol.server.McpServerFeatures;
@@ -64,9 +65,10 @@ public final class MorpheusRequirementMcpTools {
             String queryText,
             RequirementSearchQuery search,
             PageRequest pageRequest) {
+        runtime.projects().requireActiveSnapshot(projectId);
         var result = new RequirementQueryService(runtime.snapshots(), runtime.requirements())
                 .findActive(projectId, search, pageRequest)
-                .orElseThrow(() -> McpCatalogTool.notFound("project has no ACTIVE snapshot: " + projectId));
+                .orElseThrow();
         return PagedEnvelope.following(
                 PayloadMap.of("snapshotId", result.snapshot().id().toString(), "query", queryText),
                 PagedEnvelope.page(result.pageRequest(), result.totalMatches(), result.hasMore(),
@@ -80,10 +82,11 @@ public final class MorpheusRequirementMcpTools {
         RequirementId requirementId = RequirementId.parse(McpArguments.requiredString(arguments, "requirementId"));
         int depth = McpArguments.optionalInt(
                 arguments, "depth", MorpheusMcpToolCatalog.DEFAULT_DEPTH, 1, MorpheusMcpToolCatalog.MAX_DEPTH);
+        runtime.projects().requireActiveSnapshot(projectId);
         var result = new TraceRequirementQueryService(
                 runtime.snapshots(), runtime.requirements(), runtime.traceability(), runtime.externalReferences())
                 .active(projectId, requirementId, depth, Set.of())
-                .orElseThrow(() -> McpCatalogTool.notFound("requirement or ACTIVE snapshot not found: " + requirementId));
+                .orElseThrow(() -> ProjectEntityNotFoundException.requirement(requirementId));
         return McpCatalogTool.json(new CompactQueryViewService(runtime.content()).traceRequirement(result));
     }
 }

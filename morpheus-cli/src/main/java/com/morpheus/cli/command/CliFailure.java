@@ -15,10 +15,6 @@ public final class CliFailure extends RuntimeException {
         return new CliFailure(CliExitCode.USAGE, message);
     }
 
-    public static CliFailure notFound(String message) {
-        return new CliFailure(CliExitCode.NOT_FOUND, message);
-    }
-
     public static CliFailure state(String message) {
         return new CliFailure(CliExitCode.STATE_ERROR, message);
     }

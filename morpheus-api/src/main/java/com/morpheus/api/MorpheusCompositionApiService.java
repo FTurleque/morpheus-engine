@@ -48,6 +48,7 @@ public final class MorpheusCompositionApiService {
     private CompositionStateView state(String rawProjectId) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(rawProjectId);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
+            runtime.projects().requireProject(projectId);
             return new CompositionQueryService(
                         runtime.snapshots(), runtime.content(), runtime.compositions())
                     .findActive(projectId)

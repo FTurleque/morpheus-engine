@@ -64,7 +64,7 @@ demande. Il ne compte dans aucune mesure ni décision qui porte sur le travail e
 | état de composition, trois surfaces | la même clé, zéro compris, lue du snapshot (`CompositionQueryService`) |
 | liste avec le filtre `archived`, trois surfaces | la même clé à côté de `snapshotId` ; `totalMatches` ne compte que ce qui est publié |
 | liste sans filtre | rien : elle n'est pas tronquée |
-| changement introuvable, dont `constraints evaluate` et les quatre listes de la CLI | `; archived changes left out of this snapshot: <n>` après le message quand `n` n'est pas nul (`AbsentChange`) ; code de sortie 3, statut 404 et erreur MCP inchangés |
+| changement introuvable, partout où il est nommé | `; archived changes left out of this snapshot: <n>` après le message quand `n` n'est pas nul (`AbsentChange`) ; code de sortie 3, statut 404 et erreur MCP inchangés |
 
 - Un changement qui sort de la fenêtre garde sa liaison dans `entity_identity_bindings` : il revient sous la même identité,
   et les snapshots qui le portaient le rendent toujours. Pour une référence qui le vise, il se comporte comme un changement
@@ -507,9 +507,8 @@ erDiagram
 
 - Un snapshot publié par 1.2.4 ou avant, et encore `ACTIVE`, annonce zéro alors qu'aucun changement archivé n'y est (V030,
   ci-dessus).
-- Deux refus d'un changement introuvable ne disent pas que l'historique est tronqué : `UnknownChangeException`, levée par
-  `analyze-change`, parle du workspace et non d'un snapshot (« change not found in the workspace ») ;
-  `ChangeLifecycleQualityService` refuse sans le décompte, derrière un contrôle qui l'a déjà donné.
+- Un refus d'un changement introuvable ne dit pas que l'historique est tronqué : `UnknownChangeException`, levée par
+  `analyze-change`, parle du workspace et non d'un snapshot (« change not found in the workspace »).
 - Une règle `QUERY_ASSERTION` peut filtrer sur `changeId`, qui est un champ de requête. Elle ne lit que les changements en cours et ne
   dit pas où en est celui qu'elle nomme : « contraintes de X, total = 0 » rend `PASS` quand X est absent ou archivé.
 - La lecture partielle d'un changement ensuite laissé de côté peut avoir créé des liaisons d'identité sans contenu. Elles

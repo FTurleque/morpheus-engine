@@ -9,7 +9,7 @@ import com.morpheus.application.quality.QualityReportService;
 import com.morpheus.application.quality.RequirementQualityService;
 import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.read.NormalizedProjectContent;
-import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.ChangeSourceFiling;
@@ -133,11 +133,11 @@ class ArchivedChangesStayOutOfCurrentWorkTest {
         ChangeProposal old = populated(archived("old", Optional.empty()));
 
         assertEquals(Optional.of(old), service.activeChange(world.projectId(), old.id()).orElseThrow().item());
-        assertEquals(1, service.activeConstraints(world.projectId(), old.id(), PAGE).orElseThrow().totalMatches());
-        assertEquals(1, service.activeDesignDecisions(world.projectId(), old.id(), PAGE).orElseThrow().totalMatches());
-        assertEquals(1, service.activeImplementationTasks(world.projectId(), old.id(), PAGE).orElseThrow().totalMatches());
+        assertEquals(1, service.activeConstraints(world.projectId(), old.id(), PAGE).orElseThrow().requirePage().totalMatches());
+        assertEquals(1, service.activeDesignDecisions(world.projectId(), old.id(), PAGE).orElseThrow().requirePage().totalMatches());
+        assertEquals(1, service.activeImplementationTasks(world.projectId(), old.id(), PAGE).orElseThrow().requirePage().totalMatches());
         assertEquals(1, service.activeAcceptanceCriteriaForChange(world.projectId(), old.id(), PAGE)
-                .orElseThrow().totalMatches());
+                .orElseThrow().requirePage().totalMatches());
         ChangeContextResult context = new ChangeContextQueryService(world.snapshots(), world.contentStore(),
                 world.requirementStore(), world.traceabilityStore(), world.referenceStore())
                 .active(world.projectId(), old.id(), 2, Set.of()).orElseThrow();
@@ -165,11 +165,11 @@ class ArchivedChangesStayOutOfCurrentWorkTest {
         var evaluation = new ChangeTransitionEvaluationService(
                 world.snapshots(), world.contentStore(), world.requirementStore(), world.traceabilityStore());
 
-        KnowledgeStoreException refused = assertThrows(KnowledgeStoreException.class, () -> evaluation.evaluateActive(
+        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class, () -> evaluation.evaluateActive(
                 world.projectId(), ChangeLifecycle.of(old.id(), ChangeLifecycleState.DRAFT), ChangeLifecycleState.PROPOSED,
                 ChangeLifecyclePolicy.forwardOnly(), Optional.empty()));
 
-        assertEquals("change lifecycle references a change absent from snapshot " + world.active().id() + ": " + old.id(),
+        assertEquals("change not found: " + old.id(),
                 refused.getMessage());
     }
 

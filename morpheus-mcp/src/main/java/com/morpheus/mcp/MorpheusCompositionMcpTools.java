@@ -66,6 +66,7 @@ public final class MorpheusCompositionMcpTools implements McpToolFamily {
             Map<String, Object> arguments = McpArguments.orEmpty(rawArguments);
             ProjectSpecificationId projectId = ProjectSpecificationId.parse(McpArguments.requiredString(arguments, "projectId"));
             try (MorpheusMcpRuntime runtime = new MorpheusMcpRuntime(databasePath, recorder)) {
+                runtime.projects().requireProject(projectId);
                 CompositionStateView state = new CompositionQueryService(
                         runtime.snapshots(), runtime.content(), runtime.compositions())
                         .findActive(projectId)
