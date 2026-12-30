@@ -100,6 +100,7 @@ public final class PublishedSnapshotWorld {
     private final Evidence definition;
     private int sequence;
     private int archivedLeftOut;
+    private RequirementHistory history = RequirementHistory.none();
     private boolean contentPublished = true;
     private Optional<KnowledgeSnapshotId> contentSnapshotOverride = Optional.empty();
 
@@ -137,6 +138,10 @@ public final class PublishedSnapshotWorld {
     /** The publication kept no trace of that many archived changes but their count. */
     public void leaveOutArchivedChanges(int count) {
         archivedLeftOut = count;
+    }
+
+    public void history(RequirementHistory published) {
+        history = published;
     }
 
     public void withoutContent() {
@@ -283,7 +288,8 @@ public final class PublishedSnapshotWorld {
 
     public SnapshotBusinessContent content() {
         return new SnapshotBusinessContent(contentSnapshotOverride.orElse(active.id()), specificationVersionId,
-                specifications, scenarios, changes, constraints, decisions, tasks, criteria, evidence, archivedLeftOut, RequirementHistory.none());
+                specifications, scenarios, changes, constraints, decisions, tasks, criteria, evidence, archivedLeftOut,
+                history);
     }
 
     public SpecificationKnowledgeStore snapshots() {
