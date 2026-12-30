@@ -161,7 +161,9 @@ for artifact in \
   "$WORKDIR/assets/morpheus-$VERSION-sbom.cdx.json" \
   "$WORKDIR/assets/morpheus-$VERSION-windows-x64.zip" \
   "$WORKDIR/assets/MORPHEUS-$VERSION-windows-x64-setup.exe"; do
-  gh attestation verify "$artifact" --repo "$REPO_SLUG" >/dev/null \
+  gh attestation verify "$artifact" --repo "$REPO_SLUG" \
+    --signer-workflow "$REPO_SLUG/.github/workflows/release.yml" \
+    --source-ref "refs/tags/$TAG" --source-digest "$TAG_SHA" >/dev/null \
     || fail "provenance attestation did not verify for $(basename "$artifact")"
   ATTESTED=$((ATTESTED + 1))
 done

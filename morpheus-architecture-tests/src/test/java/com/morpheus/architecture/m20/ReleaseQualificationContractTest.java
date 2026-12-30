@@ -41,6 +41,33 @@ class ReleaseQualificationContractTest {
         }
     }
 
+    /**
+     * Intent: an attestation proves which workflow, tag and commit made a file only when the verification names them; with
+     * the repository alone, a file any of its workflows attested, from any branch, is accepted. The scripts read a published
+     * release and no test runs them, so the text of the one command is the only hold.
+     */
+    @Test
+    void bothVariantsBindTheAttestationToTheReleaseWorkflowTheTagAndItsCommit() throws IOException {
+        Map<String, String> commands = Map.of(
+                "scripts/verify-release-provenance.sh", """
+                        gh attestation verify "$artifact" --repo "$REPO_SLUG" \\
+                            --signer-workflow "$REPO_SLUG/.github/workflows/release.yml" \\
+                            --source-ref "refs/tags/$TAG" --source-digest "$TAG_SHA" >/dev/null \\
+                        """,
+                "scripts/verify-release-provenance.ps1", """
+                        & gh attestation verify (Join-Path $assets $name) --repo $slug `
+                                    --signer-workflow "$slug/.github/workflows/release.yml" `
+                                    --source-ref "refs/tags/$Tag" --source-digest $tagSha | Out-Null
+                        """);
+        for (Map.Entry<String, String> command : commands.entrySet()) {
+            String content = read(command.getKey()).replace("\r\n", "\n");
+            assertTrue(content.contains(command.getValue()),
+                    () -> command.getKey() + " must verify the attestation with: " + command.getValue());
+            assertEquals(1, content.split("gh attestation verify", -1).length - 1,
+                    () -> command.getKey() + " must verify attestations by one command");
+        }
+    }
+
     @Test
     void bothVariantsPerformTheSameVerifications() throws IOException {
         for (String script : QUALIFICATION_SCRIPTS) {

@@ -134,7 +134,7 @@ Les deux exécutent les mêmes huit contrôles et échouent fermé sur chacun :
 | 2 | Ensemble d'assets | un asset attendu manque, **ou** un asset inattendu est publié |
 | 3 | Checksums | un `.sha256` publié ne correspond pas à l'artefact publié à côté |
 | 4 | Manifestes de release | `version`, `tag`, `gitSha`, `product`, la taille d'un asset, ou la couverture des deux plateformes divergent |
-| 5 | Provenance | `gh attestation verify` échoue pour l'archive Linux, le SBOM, le ZIP Windows ou l'installeur |
+| 5 | Provenance | `gh attestation verify` échoue pour l'archive Linux, le SBOM, le ZIP Windows ou l'installeur, ou l'attestation ne vient pas de `release.yml` sur ce tag et sur son commit |
 | 6 | Bundles d'attestation | un `.attestation.jsonl` est absent ou vide |
 | 7 | Inventaire | le SBOM publié décrit une autre version que le tag, une archive n'embarque pas `THIRD-PARTY-NOTICES`, ou une archive attribue un composant que le SBOM ne liste pas |
 | 8 | Signature Authenticode | l'installeur ou un exécutable de l'archive Windows hors runtime porte une signature invalide, non approuvée, d'un autre éditeur que celui déclaré ou sans horodatage ; il n'est pas signé alors que sa version atteint la version de base déclarée ; ou le manifeste Windows déclare autre chose que ce que porte le binaire |
@@ -171,7 +171,8 @@ scripts\verify-release-provenance.ps1 -Tag vX.Y.Z
 ```
 
 Les deux scripts téléchargent les assets publiés et lancent `gh attestation verify <fichier> --repo <propriétaire>/<dépôt>`
-sur chacun des quatre artefacts attestés :
+sur chacun des quatre artefacts attestés, en exigeant que l'attestation vienne de `release.yml` (`--signer-workflow`), du tag
+(`--source-ref`) et du commit que ce tag désigne (`--source-digest`) :
 
 ```text
 morpheus-X.Y.Z-linux-x64.tar.gz
