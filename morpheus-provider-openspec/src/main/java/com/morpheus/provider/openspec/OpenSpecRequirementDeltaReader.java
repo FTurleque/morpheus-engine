@@ -21,6 +21,7 @@ import com.morpheus.domain.source.SourceLocator;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -90,7 +91,7 @@ public final class OpenSpecRequirementDeltaReader {
         Objects.requireNonNull(probe, "probe");
         Objects.requireNonNull(changeRoots, "changeRoots");
 
-        List<RequirementDelta> deltas = new ArrayList<>();
+        Map<RequirementDeltaId, RequirementDelta> deltas = new LinkedHashMap<>();
         List<Evidence> evidence = new ArrayList<>();
         List<Diagnostic> diagnostics = new ArrayList<>(probe.diagnostics());
         int skippedRequirements = 0;
@@ -121,11 +122,12 @@ public final class OpenSpecRequirementDeltaReader {
             }
         }
 
-        long scenarios = deltas.stream().mapToLong(delta -> delta.scenarios().size()).sum();
+        long scenarios = deltas.values().stream().mapToLong(delta -> delta.scenarios().size()).sum();
         budget.addBlocks(deltas.size() + scenarios, "openspec/requirement-deltas");
         budget.addEntities(deltas.size() + scenarios + evidence.size(), "openspec/requirement-deltas");
 
-        return new ReadResult(deltas, evidence, diagnostics, skippedRequirements, unclosedCodeFences);
+        return new ReadResult(
+                List.copyOf(deltas.values()), evidence, diagnostics, skippedRequirements, unclosedCodeFences);
     }
 
     /**
@@ -141,7 +143,7 @@ public final class OpenSpecRequirementDeltaReader {
             Path specsRoot,
             Path specificationFile,
             EntityIdentityResolver identities,
-            List<RequirementDelta> deltas,
+            Map<RequirementDeltaId, RequirementDelta> deltas,
             List<Evidence> evidence,
             List<Diagnostic> diagnostics,
             ProviderIngestionBudget.Session budget) {
@@ -239,7 +241,7 @@ public final class OpenSpecRequirementDeltaReader {
             String specificationKey,
             SourceLocator source,
             EntityIdentityResolver identities,
-            List<RequirementDelta> deltas,
+            Map<RequirementDeltaId, RequirementDelta> deltas,
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
         Matcher heading = REQUIREMENT_HEADING.matcher(lines.get(start));
@@ -263,7 +265,7 @@ public final class OpenSpecRequirementDeltaReader {
                 deltaExternalId));
         // Refused here, inside the file's attribution: the same refusal raised later by NormalizedProjectContent
         // escapes the reader and names no file.
-        if (deltas.stream().anyMatch(existing -> existing.id().equals(deltaId))) {
+        if (deltas.containsKey(deltaId)) {
             throw new IllegalArgumentException("OpenSpec delta declares the same requirement twice: " + title);
         }
 
@@ -288,7 +290,7 @@ public final class OpenSpecRequirementDeltaReader {
                 budget);
         evidence.add(deltaEvidence);
 
-        List<Scenario> deltaScenarios = new ArrayList<>();
+        Map<ScenarioId, Scenario> deltaScenarios = new LinkedHashMap<>();
         List<Integer> scenarioHeadings = new ArrayList<>();
         for (int index = firstScenario; index < endExclusive; index++) {
             if (!fences.isFenced(index) && SCENARIO_HEADING.matcher(lines.get(index)).matches()) {
@@ -313,15 +315,14 @@ public final class OpenSpecRequirementDeltaReader {
                     identities,
                     evidence,
                     budget);
-            if (deltaScenarios.stream().anyMatch(existing -> existing.id().equals(scenario.id()))) {
+            if (deltaScenarios.putIfAbsent(scenario.id(), scenario) != null) {
                 throw new IllegalArgumentException(
                         "OpenSpec delta declares the same scenario twice in requirement " + title + ": "
                                 + scenario.title());
             }
-            deltaScenarios.add(scenario);
         }
 
-        deltas.add(new RequirementDelta(
+        deltas.put(deltaId, new RequirementDelta(
                 deltaId,
                 changeId,
                 kind,
@@ -330,7 +331,7 @@ public final class OpenSpecRequirementDeltaReader {
                 Optional.of(requirementKey),
                 title,
                 statement,
-                deltaScenarios,
+                List.copyOf(deltaScenarios.values()),
                 OpenSpecEvidence.provenance(deltaExternalId, source, deltaEvidence.id())));
     }
 

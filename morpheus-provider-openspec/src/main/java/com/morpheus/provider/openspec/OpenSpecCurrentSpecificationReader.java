@@ -24,6 +24,7 @@ import com.morpheus.domain.specification.SpecificationId;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -97,8 +98,8 @@ public final class OpenSpecCurrentSpecificationReader {
         List<Path> specificationFiles = OpenSpecWorkspaceListing.specificationFiles(
                 root, specsRoot, budget, "openspec/current");
         List<Specification> specifications = new ArrayList<>();
-        List<Requirement> requirements = new ArrayList<>();
-        List<Scenario> scenarios = new ArrayList<>();
+        Map<RequirementId, Requirement> requirements = new LinkedHashMap<>();
+        Map<ScenarioId, Scenario> scenarios = new LinkedHashMap<>();
         List<Evidence> evidence = new ArrayList<>();
         List<Diagnostic> diagnostics = new ArrayList<>(probe.diagnostics());
 
@@ -131,8 +132,8 @@ public final class OpenSpecCurrentSpecificationReader {
         return NormalizedProjectContent.currentSpecificationsOnly(
                 project,
                 specifications,
-                requirements,
-                scenarios,
+                List.copyOf(requirements.values()),
+                List.copyOf(scenarios.values()),
                 evidence,
                 diagnostics);
     }
@@ -144,8 +145,8 @@ public final class OpenSpecCurrentSpecificationReader {
             ProjectSpecificationId projectId,
             EntityIdentityResolver identityResolver,
             List<Specification> specifications,
-            List<Requirement> requirements,
-            List<Scenario> scenarios,
+            Map<RequirementId, Requirement> requirements,
+            Map<ScenarioId, Scenario> scenarios,
             List<Evidence> evidence,
             List<Diagnostic> diagnostics,
             ProviderIngestionBudget.Session budget) {
@@ -238,8 +239,8 @@ public final class OpenSpecCurrentSpecificationReader {
             SpecificationId specificationId,
             SourceLocator source,
             EntityIdentityResolver identityResolver,
-            List<Requirement> requirements,
-            List<Scenario> scenarios,
+            Map<RequirementId, Requirement> requirements,
+            Map<ScenarioId, Scenario> scenarios,
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
         Matcher requirementMatcher = REQUIREMENT_HEADING.matcher(lines.get(start));
@@ -279,10 +280,10 @@ public final class OpenSpecCurrentSpecificationReader {
                 "requirement",
                 requirementExternalId));
         // Refused here, inside the file's attribution, rather than by NormalizedProjectContent, which names no file.
-        if (requirements.stream().anyMatch(existing -> existing.id().equals(requirementId))) {
+        if (requirements.containsKey(requirementId)) {
             throw new IllegalArgumentException("OpenSpec specification declares the same requirement twice: " + title);
         }
-        requirements.add(new Requirement(
+        requirements.put(requirementId, new Requirement(
                 requirementId,
                 specificationId,
                 Optional.of(requirementKey),
@@ -324,7 +325,7 @@ public final class OpenSpecCurrentSpecificationReader {
             RequirementId requirementId,
             SourceLocator source,
             EntityIdentityResolver identityResolver,
-            List<Scenario> scenarios,
+            Map<ScenarioId, Scenario> scenarios,
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
         Matcher heading = SCENARIO_HEADING.matcher(lines.get(start));
@@ -354,10 +355,10 @@ public final class OpenSpecCurrentSpecificationReader {
                 OpenSpecSpecificationProvider.ID,
                 "scenario",
                 scenarioExternalId));
-        if (scenarios.stream().anyMatch(existing -> existing.id().equals(scenarioId))) {
+        if (scenarios.containsKey(scenarioId)) {
             throw new IllegalArgumentException("OpenSpec specification declares the same scenario twice: " + title);
         }
-        scenarios.add(new Scenario(
+        scenarios.put(scenarioId, new Scenario(
                 scenarioId,
                 Optional.of(requirementId),
                 title,

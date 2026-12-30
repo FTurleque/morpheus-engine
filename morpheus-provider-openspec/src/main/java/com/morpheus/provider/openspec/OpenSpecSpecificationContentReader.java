@@ -300,9 +300,9 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
     }
 
     private void addRejected(List<RuntimeException> rejectedChanges, List<Diagnostic> diagnostics) {
-        for (RuntimeException rejected : rejectedChanges) {
-            addDistinct(diagnostics, List.of(invalidSource("changes", rejected)));
-        }
+        addDistinct(diagnostics, rejectedChanges.stream()
+                .map(rejected -> invalidSource("changes", rejected))
+                .toList());
     }
 
     private ReadCategoryReport report(ReadCategory category, ProviderProbeResult probe, ReadState state) {
@@ -553,8 +553,12 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
     }
 
     private void addDistinct(List<Diagnostic> target, List<Diagnostic> additions) {
+        if (additions.isEmpty()) {
+            return;
+        }
+        Set<Diagnostic> present = new HashSet<>(target);
         for (Diagnostic diagnostic : additions) {
-            if (!target.contains(diagnostic)) {
+            if (present.add(diagnostic)) {
                 target.add(diagnostic);
             }
         }
