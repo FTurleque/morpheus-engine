@@ -155,7 +155,7 @@ flowchart TD
 | R2 | Aucun scénario observé | activité | idem | `ScenarioQualityServiceTest#withoutAnObservedScenarioTheCoverageIsNotMeasuredAndNoRequirementIsBlamed` ; `MorpheusCliTest#aProjectWhoseSourceHasNoScenarioPrintsAStatusAndNoShare` ; [`QualityAndChangeAnalysisMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/QualityAndChangeAnalysisMcpToolsTest.java)`#withoutAnObservedScenarioTheReportGivesNoCoverageAndBlamesNoRequirement` |
 | R3 | Scénarios présents, aucun critère | composants | idem | `ScenarioQualityServiceTest#scenariosLeaveTheAcceptanceCoverageWithoutCriteria`, `#aCriterionKeepsItsOwnFindingWhetherItsRequirementHasAScenarioOrNot` |
 | — | statut lu avant le ratio | — | idem | [`CoverageRatioHasOneEmptyPopulationPredicateTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CoverageRatioHasOneEmptyPopulationPredicateTest.java) |
-| — | effet sur une règle de politique | — | idem | [`QualityThresholdFactTest`](../../../morpheus-application/src/test/java/com/morpheus/application/policy/QualityThresholdFactTest.java)`#aRequirementWithoutAScenarioCountsAmongTheFindingsAndInNoOtherMetric` |
+| — | effet sur une règle de politique | — | idem | [`QualityThresholdFactTest`](../../../morpheus-application/src/test/java/com/morpheus/application/policy/QualityThresholdFactTest.java)`#aRequirementWithoutAScenarioIsReportedAndCountsInNoMetric` |
 | — | coût | séquence | idem | [`QualityReportReadCostTest`](../../../morpheus-application/src/test/java/com/morpheus/application/quality/QualityReportReadCostTest.java)`#theScenarioCoverageOfManyRequirementsAddsNoRead` |
 
 ## Sources

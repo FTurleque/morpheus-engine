@@ -196,7 +196,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
   est signalé comme tel.
 - **Diagrammes** : Mermaid. Chaque diagramme suit la question à laquelle il répond, dit s'il montre l'existant ou une
   cible, et nomme les exigences concernées. Un `flowchart` est un organigramme, pas un diagramme UML.
-- **Preuve** : un test cité par chemin de fichier et nom de méthode. « Preuve manquante » est écrit en clair.
+- **Preuve** : un test cité par chemin de fichier et nom de méthode. « Preuve manquante » est écrit en clair. Le build refuse une classe, une méthode ou un changement cité en span de code que le dépôt ne déclare pas ([`stated-fact-currency`](stated-fact-currency.md)) : un nom qui n'est pas un test reçoit une mention et sa raison dans `SpecificationPageCitationTest.MENTIONS`.
 - **Changements** : un changement actif est cité par son nom en code, sans lien (l'archivage déplace son dossier) ;
   un changement archivé par son dossier daté sous `openspec/changes/archive/`.
 - **Chiffres** : une borne citée renvoie à la constante ou au fichier qui la porte.

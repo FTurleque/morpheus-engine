@@ -60,14 +60,8 @@ class AdrSourceCitationTest {
             "an entry the portable build requires inside the distributed JAR");
 
     private static final Pattern RECORD_IN_FORCE = Pattern.compile("^([A-Z]+-\\d{4})-.*\\.md$");
-    private static final Pattern FENCE = Pattern.compile("^\\s*+(?:```|~~~)");
-    private static final Pattern CODE_SPAN = Pattern.compile("(`++)([^`]++)\\1(?!`)");
     private static final Pattern PATH = Pattern.compile("\\.?+\\w[\\w.-]*+(?:/\\.?+\\w[\\w.-]*+)++/?");
     private static final Pattern EXTENSION = Pattern.compile("\\.[A-Za-z]\\w*+$");
-    private static final Pattern TEST = Pattern.compile("(?<![\\w*…])((?:[\\w.-]++/)*+)"
-            + "([A-Z]\\w*(?:Test|Gate|[a-z0-9]IT))(?![\\w*])(?:\\.java|\\.class)?+(?:[.#](\\w++))?");
-    private static final Set<String> NOT_A_TYPE =
-            Set.of("return", "new", "throw", "else", "case", "yield", "assert", "package", "import");
 
     @Test
     void everySourceARecordInForceCitesExistsOrIsAMentionWithItsReason() throws IOException {
@@ -232,7 +226,7 @@ class AdrSourceCitationTest {
 
         /** The tests a span names; the path of a Java file is judged as a path. */
         List<MatchResult> testsCitedBy(String span) {
-            return isPath(span) && span.endsWith(".java") ? List.of() : TEST.matcher(span).results().toList();
+            return isPath(span) && span.endsWith(".java") ? List.of() : CodeCitations.TEST.matcher(span).results().toList();
         }
 
         List<String> unresolvedTests(List<MatchResult> cited) throws IOException {
@@ -258,19 +252,8 @@ class AdrSourceCitationTest {
 
         boolean declares(List<String> testClasses, String member) throws IOException {
             for (String testClass : testClasses) {
-                if (declares(TestSourceText.code(Files.readString(root.resolve(testClass.substring(1)))), member)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private static boolean declares(String code, String member) {
-            Matcher declaration = Pattern.compile("(\\b\\w++|[>\\]])\\s++" + Pattern.quote(member)
-                    + "\\s*+(?:[(=;<{]|extends\\b|implements\\b)")
-                    .matcher(code);
-            while (declaration.find()) {
-                if (!NOT_A_TYPE.contains(declaration.group(1))) {
+                if (CodeCitations.declaredMembers(
+                        TestSourceText.code(Files.readString(root.resolve(testClass.substring(1))))).contains(member)) {
                     return true;
                 }
             }
@@ -287,7 +270,7 @@ class AdrSourceCitationTest {
             Matcher name = RECORD_IN_FORCE.matcher(adr.getKey());
             String id = name.matches() ? name.group(1) : adr.getKey();
             List<String> lines = adr.getValue().lines().toList();
-            for (Span span : spans(lines)) {
+            for (CodeCitations.Span span : CodeCitations.spans(lines)) {
                 List<MatchResult> cited = sources.testsCitedBy(span.text());
                 List<String> reasons = List.of();
                 if (!cited.isEmpty()) {
@@ -323,38 +306,6 @@ class AdrSourceCitationTest {
             }
         });
         return refusals;
-    }
-
-    private record Span(int line, String text) {
-    }
-
-    /** The code spans of a record, paragraph by paragraph: an unpaired backtick does not shift the spans after it. */
-    private static List<Span> spans(List<String> lines) {
-        List<Span> spans = new ArrayList<>();
-        StringBuilder paragraph = new StringBuilder();
-        int first = 1;
-        boolean fenced = false;
-        for (int index = 0; index <= lines.size(); index++) {
-            String line = index < lines.size() ? lines.get(index) : "";
-            boolean fence = FENCE.matcher(line).find();
-            if (fence || fenced || line.isBlank()) {
-                addSpans(paragraph.toString(), first, spans);
-                paragraph.setLength(0);
-                first = index + 2;
-                fenced ^= fence;
-            } else {
-                paragraph.append(line).append('\n');
-            }
-        }
-        return spans;
-    }
-
-    private static void addSpans(String paragraph, int first, List<Span> spans) {
-        Matcher span = CODE_SPAN.matcher(paragraph);
-        while (span.find()) {
-            int line = first + (int) paragraph.substring(0, span.start()).chars().filter(c -> c == '\n').count();
-            spans.add(new Span(line, span.group(2).strip()));
-        }
     }
 
     private static Map<String, String> recordsInForce(Path root) throws IOException {

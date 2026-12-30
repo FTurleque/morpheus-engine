@@ -19,6 +19,13 @@ DOIT figurer dans une liste, avec sa raison. Un contrôle qui ne lit rien DOIT �
 - **WHEN** le contrôle est exécuté
 - **THEN** il échoue en nommant la page, la ligne, la classe et la méthode
 
+#### Scenario: Une méthode est écrite après un alias
+
+- **GIVEN** une page qui écrit `` `K` = `KeptTest` `` puis `K#renamed`, et une classe `KeptTest` sans cette méthode
+- **WHEN** le contrôle est exécuté
+- **THEN** il échoue en nommant la page, la ligne et la citation
+- **AND** un alias que la page ne déclare pas fait échouer le contrôle
+
 #### Scenario: Une méthode citée seule n'existe nulle part
 
 - **GIVEN** une page qui cite `#gone` et aucun test Java ni Python qui déclare `gone`
@@ -56,6 +63,12 @@ Une cellule de la colonne du changement, dans une table de traçabilité de `doc
 changement actif DOIT (MUST) écrire son nom en code, et ce nom DOIT être celui d'un changement actif. Un nom daté cité dans une
 page DOIT être celui d'un dossier de `openspec/changes/archive/`. Un écart DOIT faire échouer le build en nommant la page, la
 ligne et la mention.
+
+#### Scenario: Aucune colonne du changement n'est lue
+
+- **GIVEN** un dossier de spécifications sans table qui ait une colonne du changement
+- **WHEN** le contrôle est exécuté
+- **THEN** il échoue parce qu'il n'a jugé aucune colonne
 
 #### Scenario: Un changement actif est nommé
 

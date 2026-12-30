@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code cli} column was only read for being non-blank, so three sentinels said "not exposed" about commands the CLI
  * serves and several served commands had no row. The CLI declares its command paths once
  * ({@link CliCommandPaths#paths()}), refuses a path it does not declare, and
- * {@code CliCommandPathsAreRoutedTest} in {@code morpheus-cli} runs every declared path to prove the declaration is what
+ * {@code CliCommandPathsTest} in {@code morpheus-cli} runs every declared path to prove the declaration is what
  * the CLI routes. This test compares that declaration with the column, in both directions.</p>
  *
  * <p><b>Two holds, kept together</b> ({@code .claude/rules/architecture.md}). The manifest side is textual: a

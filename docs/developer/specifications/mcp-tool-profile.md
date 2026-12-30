@@ -2,7 +2,7 @@
 
 Spec de référence : [`openspec/specs/mcp-tool-profile/spec.md`](../../../openspec/specs/mcp-tool-profile/spec.md)
 · Changement archivé `2026-12-26-serve-a-declared-mcp-tool-profile`
-· Changement actif `2026-12-30-say-what-the-core-tool-profile-leaves-out` (R4, R5)
+· Changement archivé `2026-12-30-say-what-the-core-tool-profile-leaves-out` (R4, R5)
 · Relevé du 2026-12-26.
 
 ## Objet et périmètre

@@ -204,8 +204,6 @@ Le refus vient du SDK : aucun code de MORPHEUS ne garde l'ancien nom.
   locale de chaque route de la table, le classement d'un chemin non routé, le refus d'une cellule vide ou d'un
   sentinelle inventé, la colonne `mcp`.
 - `[EXISTANT VÉRIFIÉ]` Deux scénarios sont rédigés au passé : « on the corrected manifest », « as before this change ».
-- La javadoc de `PublicSurfaceManifestCoversEveryServedCliCommandTest` cite `CliCommandPathsAreRoutedTest`, qui
-  n'existe pas : le test réel est `CliCommandPathsTest`.
 
 ## Traçabilité
 

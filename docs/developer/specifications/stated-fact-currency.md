@@ -3,19 +3,20 @@
 Spec de référence : [`openspec/specs/stated-fact-currency/spec.md`](../../../openspec/specs/stated-fact-currency/spec.md)
 · Changements : archive `2026-11-06-compare-every-document-that-states-a-fact-to-its-source` (R1 à R4) ;
   `2026-12-26-keep-the-installer-names-of-user-guides-current` (R5) ;
-  `2026-12-29-keep-query-guide-examples-executable` (R6) ; `2026-12-30-point-agent-instructions-at-what-they-verify` (R7, R8).
+  `2026-12-29-keep-query-guide-examples-executable` (R6) ; `2026-12-30-point-agent-instructions-at-what-they-verify` (R7, R8) ;
+  `2026-12-30-check-the-tests-specification-pages-cite` (R9, R10).
 · Relevé du 2026-11-06 sur `8c038add`.
-· Vues relevées le 2026-12-24 sur `9edf499a` ; celles de R6 le 2026-12-29 et celles de R7 et R8 le 2026-12-30, sur
+· Vues relevées le 2026-12-24 sur `9edf499a` ; celles de R6 le 2026-12-29 et celles de R7 à R10 le 2026-12-30, sur
   le changement qui les porte.
 
 ## Objet et périmètre
 
 Un document vivant qui recopie un fait dont la source est lisible par un test est comparé à cette source par le build.
-Sept faits sont couverts : une valeur de cliquet recopiée dans `.claude/rules/`, la version produit courante énoncée
+Neuf faits sont couverts : une valeur de cliquet recopiée dans `.claude/rules/`, la version produit courante énoncée
 par une page de gouvernance IA, un nom de paquet `com.morpheus` cité par un changement OpenSpec actif, la version que
 porte un nom d'installeur ou d'archive cité par un guide utilisateur, les champs qu'un exemple de requête d'un guide
-utilisateur emploie, le numéro d'un ADR cité par une page de gouvernance IA, et le fichier où la commande d'audit de
-sécurité attend une chaîne.
+utilisateur emploie, le numéro d'un ADR cité par une page de gouvernance IA, le fichier où la commande d'audit de
+sécurité attend une chaîne, le test qu'une page de spécification donne pour preuve, et le changement qu'elle nomme.
 
 - **Acteurs** : agent qui lit `AGENTS.md` à chaque session et `.claude/rules/` selon les fichiers touchés ; contributeur qui reprend un changement OpenSpec
   actif ; mainteneur qui relève un cliquet ou monte la version ; utilisateur qui cherche le fichier à télécharger
@@ -25,8 +26,10 @@ sécurité attend une chaîne.
   `.github/AI_GOVERNANCE.md`, règles, commandes, agents, skills) pour la version produit courante et les numéros d'ADR ; les tables de
   `.claude/commands/security-audit.md` ; les fichiers Markdown de `openspec/changes/` hors
   `archive/` ; les pages actives de `docs/user/` pour les noms d'installeur et d'archive, et pour les exemples de
-  requête de leurs blocs de code.
-- **Exclus** : les guides `UPGRADE_*.md`, les notes `release-notes/RELEASE_NOTES_*.md` et toute version écrite en prose
+  requête de leurs blocs de code ; les spans de code des pages de `docs/developer/specifications/`, hors blocs
+  clôturés.
+- **Exclus** : les chemins de fichiers qu'une page de spécification écrit en code ; la justesse d'une preuve citée ;
+  les ADR, tenus par [`decision-record-source-citations`](decision-record-source-citations.md) ; les guides `UPGRADE_*.md`, les notes `release-notes/RELEASE_NOTES_*.md` et toute version écrite en prose
   dans `docs/user/` ; les options d'une commande étrangères au DSL de requête, tenues par
   [`cli-command-help`](cli-command-help.md) ; les paragraphes datés d'une page de règles et les relevés de requalification de
   `docs/project/history/REQUALIFICATIONS_COUVERTURE.md` ; les releases datées
@@ -46,6 +49,8 @@ sécurité attend une chaîne.
 | R6 | Un exemple de requête d'un guide utilisateur actif DOIT être accepté par l'analyseur du DSL | entité, filtre, tri et champs passés à `QueryDslParser#parse` ; exemple sans entité refusé ; mêmes exemptions que R5 ; scan vide refusé | `[EXIGENCE]` |
 | R7 | Un numéro d'ADR cité par une page de gouvernance IA DOIT désigner un ADR du registre en vigueur | `ADR-NNNN`, préfixe et numéro, ou numéro nu d'une colonne « ADR », comparé aux fichiers de `docs/architecture/adr/` ; l'archivé est distingué de l'inconnu ; scan vide refusé | `[EXIGENCE]` |
 | R8 | Une chaîne que l'audit de sécurité attend d'un fichier DOIT se lire dans ce fichier | une ligne de table par chaîne attendue ou interdite, comparée au fichier qu'elle nomme ; fichier absent ou ambigu, table absente ou vide refusés | `[EXIGENCE]` |
+| R9 | Un test cité par une page de spécification DOIT exister avec la méthode nommée | classes et méthodes des tests Java et Python ; méthode accolée jugée dans sa classe, méthode seule dans tout le dépôt ; mention avec sa raison pour un nom qui n'est pas un test ; scan vide refusé | `[EXIGENCE]` |
+| R10 | Une page de spécification DOIT nommer un changement qui existe | « actif » de la colonne du changement suivi du nom d'un dossier de `openspec/changes/` ; nom daté comparé à `openspec/changes/archive/` | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -101,6 +106,19 @@ sécurité attend une chaîne.
   chaîne, donc un interdit sur un fichier disparu est refusé. Une ligne ou un bloc d'une autre forme, même une ligne isolée par
   une ligne vide, est refusé, jamais sauté ; chacune des sections 1 à 5 garde au moins une ligne en table. Un refus nomme la
   ligne, le fichier et la chaîne ; il faut au moins une chaîne attendue et une interdite.
+- **R9** `[EXISTANT VÉRIFIÉ]` ([`SpecificationPageCitationTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SpecificationPageCitationTest.java)`#everyCitationOfASpecificationPageExistsOrIsAMentionWithItsReason`) :
+  un span cite une classe de test quand il porte un nom terminé par `Test`, `Gate` ou `IT`, avec le membre écrit après
+  `#` ou `.`, que cette classe déclare. Un membre écrit seul (`#méthode`) contre un lien vers un test, au plus après des
+  espaces, est jugé dans ce test ; ailleurs, il est déclaré par un test quelconque du dépôt, comme un nom `test_…`
+  de Python. Un alias de une à quatre capitales (`N#méthode`) est jugé dans la classe que la page lui donne par `` `N` = `…Test` ``, lien compris ; un alias que la page ne déclare pas est refusé. Un fichier `test_….py` cité existe sous `scripts/tests/`. Les tests sont lus une fois et leurs
+  déclarations indexées, commentaires et chaînes Java ôtés. La lecture des spans et la règle de déclaration sont celles
+  d'`AdrSourceCitationTest`, dans `CodeCitations`. `MENTIONS` associe une page et une citation à une raison ; une entrée
+  périmée ou sans raison est refusée. Un refus nomme la page, la ligne et la citation, et le test qui déclare la méthode
+  quand un autre la porte. Le corpus doit fournir une classe, une méthode accolée, une méthode seule, un nom daté et une colonne « Changement ».
+- **R10** `[EXISTANT VÉRIFIÉ]` (même classe) : dans une table dont l'en-tête d'une colonne commence par « Changement »,
+  chaque « actif » ou « actifs » d'une cellule est suivi du nom en code d'un dossier de `openspec/changes/`, ou d'une
+  liste de noms séparés par des virgules ou « et ». Un nom daté cité en span de code, où qu'il soit dans la page, est un
+  dossier de `openspec/changes/archive/`.
 
 ## Diagrammes
 
@@ -114,6 +132,8 @@ sécurité attend une chaîne.
 | Activité | flowchart (activité, adaptation UML) | Quand un exemple est-il refusé ? | Gates et preuves | R6 | [ci-dessous](#quand-un-exemple-est-il-refusé-) |
 | Composants | flowchart (composants, adaptation UML) | Quelle consigne est confrontée à quelle source ? | Gates et preuves | R7, R8 | [ci-dessous](#quelle-consigne-est-confrontée-à-quelle-source-) |
 | Activité | flowchart (activité, adaptation UML) | Quand une consigne est-elle refusée ? | Gates et preuves | R7, R8 | [ci-dessous](#quand-une-consigne-est-elle-refusée-) |
+| Composants | flowchart (composants, adaptation UML) | Quels éléments jugent une citation ? | Gates et preuves | R9, R10 | [ci-dessous](#quels-éléments-jugent-une-citation-) |
+| Activité | flowchart (activité, adaptation UML) | Quand une citation est-elle refusée ? | Gates et preuves | R9, R10 | [ci-dessous](#quand-une-citation-est-elle-refusée-) |
 
 Non applicables : séquence (gates statiques, remplacée par les vues d'activité) ; classes (aucun type de production) ; états (la vie d'une marque « (à créer) » tient en deux branches de la dernière vue) ; persistance (aucune table) ; paquets (la règle lit des noms, elle ne pose aucune arête ; voir [`module-package-correspondence`](module-package-correspondence.md)) ; cas d'utilisation (aucune surface publique) ; déploiement (aucun processus) ; contexte (aucun système externe).
 
@@ -303,6 +323,69 @@ flowchart TD
 
 Le fichier est cherché avant la chaîne : sans cela, une chaîne interdite passerait à vide le jour où son fichier disparaît.
 
+### Quels éléments jugent une citation ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R9, R10.
+
+```mermaid
+flowchart LR
+    subgraph docs["Documentation"]
+        adr["docs/architecture/adr"]
+        spec["docs/developer/specifications"]
+    end
+    subgraph gates["Gates et preuves"]
+        a["AdrSourceCitationTest"]
+        s["SpecificationPageCitationTest"]
+        l["CodeCitations"]
+    end
+    subgraph src["Sources"]
+        j["src/test/java des modules"]
+        p["scripts/tests"]
+        o["openspec/changes et son archive"]
+    end
+    a -->|"lit"| adr
+    a --> l
+    s -->|"lit"| spec
+    s --> l
+    a -->|"cherche"| j
+    s -->|"indexe"| j
+    s -->|"indexe"| p
+    s -->|"liste"| o
+```
+
+`CodeCitations` porte les spans de code, la forme d'un nom de test et la règle de déclaration d'un membre. Chaque test
+garde son périmètre et sa liste de mentions.
+
+### Quand une citation est-elle refusée ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`SpecificationPageCitationTest`) · Exigences R9, R10.
+
+```mermaid
+flowchart TD
+    a(["Span de code hors bloc clôturé"]) --> b{"Quelle forme ?"}
+    b -->|"classe ou fichier de test,<br/>avec ou sans méthode"| c{"Test connu ?"}
+    c -->|"non"| ko["Refus : page, ligne, citation"]
+    c -->|"oui"| d{"Méthode accolée déclarée<br/>par ce test ?"}
+    d -->|"oui, ou aucune méthode"| ok["Admise"]
+    d -->|"non"| ko
+    b -->|"méthode contre un lien<br/>vers un test"| c
+    b -->|"méthode seule"| e{"Déclarée par un test<br/>du dépôt ?"}
+    e -->|"oui"| ok
+    e -->|"non"| ko
+    b -->|"nom daté"| f{"Dossier de l'archive ?"}
+    f -->|"oui"| ok
+    f -->|"non"| ko
+    g(["« actif » dans la colonne<br/>du changement"]) --> h{"Suivi du nom d'un<br/>changement actif ?"}
+    h -->|"oui"| ok
+    h -->|"non"| ko
+    ko --> m{"Mention de la page<br/>avec sa raison ?"}
+    m -->|"oui"| ok
+    m -->|"non"| x["Échec du build"]
+```
+
+Une méthode seule est admise dès qu'un test la déclare : une suite de preuves change de classe par un alias, et la
+comparer à la classe écrite au-dessus refuserait des pages justes.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` **Version courante sans emphase** : une phrase qui énoncerait la version courante sans gras ni
@@ -341,6 +424,12 @@ Le fichier est cherché avant la chaîne : sans cela, une chaîne interdite pass
 - `[EXISTANT VÉRIFIÉ]` **Chaîne présente dans un commentaire** : R8 cherche un texte, donc une chaîne qui ne vit plus que
   dans un commentaire passe. Les commandes `grep`, les phrases hors table et les sections sur la CI de la commande d'audit
   ne sont pas jugées.
+
+- `[EXISTANT VÉRIFIÉ]` **Méthode seule qui change de classe** : R9 l'admet tant qu'un test porte ce nom. Un champ ou une
+  variable d'un test qui porte ce nom l'admet aussi.
+- `[EXISTANT VÉRIFIÉ]` **Changement actif écrit en prose** : R10 ne juge « actif » que dans la colonne du changement.
+  Un nom daté dit actif hors d'une table passe, parce que son dossier d'archive existe ; la revue le lit.
+- `[EXISTANT VÉRIFIÉ]` **Changement cité sans date ni « actif »** : il n'est pas jugé.
 
 ## Traçabilité
 
@@ -382,6 +471,16 @@ Le fichier est cherché avant la chaîne : sans cela, une chaîne interdite pass
 | R8 | Une chaîne interdite apparaît | idem | idem | `SecurityAuditCommandAnchorsTest#aBannedStringThatAppearsIsRefusedWithItsLineItsFileAndTheString` |
 | R8 | Le fichier nommé a disparu | idem | idem | `SecurityAuditCommandAnchorsTest#aFileThatIsGoneIsRefusedForAnExpectedAndForABannedString` ; `#aNameTwoMainSourcesCarryIsRefusedWhileATestSourceOfThatNameIsNotRead` |
 | R8 | La table a été retirée | idem | idem | `SecurityAuditCommandAnchorsTest#anAuditedSectionThatLostItsTableIsRefusedWhileTheOthersKeepTheirs` ; `#aCommandThatExpectsOrBansNothingFailsInsteadOfPassing` ; `#aRowCutFromItsTableByABlankLineIsRefusedInsteadOfReadAsAHeader` ; `#aRowOrATableOfAnotherShapeIsRefusedInsteadOfSkipped` |
+| R9 | Les pages de la révision courante citent des tests qui existent | « Quels éléments… », « Quand une citation… » | `2026-12-30-check-the-tests-specification-pages-cite` | `SpecificationPageCitationTest#everyCitationOfASpecificationPageExistsOrIsAMentionWithItsReason` |
+| R9 | Une méthode accolée à sa classe a été renommée | « Quand une citation… » | idem | `SpecificationPageCitationTest#aRenamedMemberIsRefusedAfterItsClassAndAfterALinkToIt` |
+| R9 | Une méthode est écrite après un alias | « Quand une citation… » | idem | `SpecificationPageCitationTest#aMemberWrittenAfterAnAliasIsJudgedInTheClassThePageNamesForIt` |
+| R9 | Une méthode citée seule n'existe nulle part | idem | idem | `SpecificationPageCitationTest#aMemberWrittenAloneIsDeclaredBySomeJavaOrPythonTest` |
+| R9 | Une classe de test citée a disparu ; Un bloc de code n'est pas une citation | idem | idem | `SpecificationPageCitationTest#aTestClassThatIsGoneIsRefusedWhileAFencedBlockAndAPathAreNotRead` |
+| R9 | Une page raconte un test supprimé | idem | idem | `SpecificationPageCitationTest#aMentionIsAdmittedForItsOwnPageAndRefusedWhenItIsStaleOrHasNoReason` |
+| R9 | Rien n'est lu | idem | idem | `SpecificationPageCitationTest#pagesThatCiteNoTestAreRefusedAsAnEmptyScan` |
+| R10 | Un changement actif est nommé ; Un changement actif est anonyme ; Le changement a été archivé depuis | « Quand une citation… » | idem | `SpecificationPageCitationTest#aChangeCalledActiveIsNamedAndIsInFolderOfActiveChanges` |
+| R10 | Un changement archivé n'existe pas | idem | idem | `SpecificationPageCitationTest#aDatedChangeThatTheArchiveDoesNotHoldIsRefused` |
+| R10 | Aucune colonne du changement n'est lue | « Quand une citation… » | idem | `SpecificationPageCitationTest#pagesThatCiteNoTestAreRefusedAsAnEmptyScan` |
 
 ## Sources
 

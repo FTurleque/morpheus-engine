@@ -155,6 +155,7 @@ class ProductionClassListsArchitectureTest {
             Map.entry("SharedDomainProjectionArchitectureTest.SHARED_TYPES", Kind.TABLE_OF_FACTS),
             Map.entry("ShippedRequirementStoresPageThemselvesArchitectureTest.SHIPPED_STORES", Kind.TABLE_OF_FACTS),
             Map.entry("SilentCatchArchitectureTest.EXPLAINED", Kind.TABLE_OF_FACTS),
+            Map.entry("SpecificationPageCitationTest.MENTIONS", Kind.TABLE_OF_FACTS),
             Map.entry("SqliteConnectionScopeUseArchitectureTest.ONE_STORE_PER_OPERATION",
                     Kind.tableOfFactsUnder("ARCH-0162")),
             Map.entry("SqliteConnectionScopeUseArchitectureTest.SCOPE_OWNERS", Kind.TABLE_OF_FACTS),
