@@ -1,5 +1,6 @@
 package com.morpheus.provider.openspec;
 
+import com.morpheus.application.analysis.ProposedChangeSet;
 import com.morpheus.application.identity.EntityIdentityResolver;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
 import com.morpheus.application.ingestion.ProjectContentIngestion;
@@ -167,6 +168,114 @@ class OpenSpecArchivedChangesTest {
                 readEverything().report(ReadCategory.ARCHIVES).orElseThrow().status());
     }
 
+    /**
+     * A reader that admits no archived directory refuses an archive as soon as it enumerates it, and an identity is
+     * resolved for each change it reads: neither happens for a request without archived changes.
+     */
+    @Test
+    void aRequestWithoutArchivedChangesNeitherEnumeratesNorReadsTheArchive() throws IOException {
+        activeChange("add-audit");
+        archivedChange(DATED);
+        write("openspec/changes/archive/2026-02-02-broken/proposal.md", "# Proposal: Broken\n");
+        OpenSpecSpecificationContentReader refusesAnyArchive = new OpenSpecSpecificationContentReader(0);
+        ProviderReadRequest request = new ProviderReadRequest(
+                workspace, ProjectSpecificationId.generate(), ProjectContentIngestion.PUBLISHED_CATEGORIES);
+        StableTestIdentityResolver resolver = new StableTestIdentityResolver();
+
+        ProviderReadResult whole = refusesAnyArchive.read(request, new StableTestIdentityResolver());
+        ProviderReadResult current = refusesAnyArchive.read(request.withoutArchivedChanges(), resolver);
+
+        assertEquals(Optional.empty(), whole.content());
+        assertEquals(List.of("add-audit"), current.content().orElseThrow().changes().stream()
+                .map(change -> change.key().orElseThrow()).toList());
+        assertEquals(1, current.content().orElseThrow().requirementDeltas().size());
+        assertEquals(List.of(), current.diagnostics());
+        assertEquals(Set.of(), resolver.identities.keySet().stream()
+                .filter(key -> key.contains(DATED) || key.contains("broken")).collect(Collectors.toSet()));
+    }
+
+    /** Without its archive, a source whose changes are all archived holds none to report, and the report says why. */
+    @Test
+    void aReportWithoutArchivedChangesSaysTheArchiveWasNotRead() throws IOException {
+        archivedChange(DATED);
+        ProviderReadRequest request = new ProviderReadRequest(
+                workspace, ProjectSpecificationId.generate(), Set.of(ReadCategory.CHANGES));
+
+        ReadCategoryReport report = new OpenSpecSpecificationContentReader()
+                .read(request.withoutArchivedChanges(), new StableTestIdentityResolver())
+                .report(ReadCategory.CHANGES).orElseThrow();
+
+        assertEquals(ReadCategoryStatus.ABSENT, report.status());
+        assertEquals(Optional.of("the request excludes the archived changes, which were not read"), report.detail());
+        assertEquals(ReadCategoryReport.of(ReadCategory.CHANGES, ReadCategoryStatus.READ, 1),
+                read(Set.of(ReadCategory.CHANGES)).report(ReadCategory.CHANGES).orElseThrow());
+    }
+
+    /** The delta, the decision and the task of the change, with their evidence, are the same ones. */
+    @Test
+    void theProposalOfACurrentChangeIsTheSameWithAndWithoutTheArchive() throws IOException {
+        activeChange("add-audit");
+        archivedChange(DATED);
+        archivedChange("add-login");
+        ProjectSpecificationId project = ProjectSpecificationId.generate();
+        StableTestIdentityResolver resolver = new StableTestIdentityResolver();
+        ProjectContentIngestion ingestion = new ProjectContentIngestion(new OpenSpecSpecificationContentReader());
+
+        NormalizedProjectContent whole = ingestion.read(workspace, project, resolver);
+        NormalizedProjectContent current = ingestion.readWithoutArchivedChanges(workspace, project, resolver);
+
+        assertEquals(3, whole.changes().size());
+        assertEquals(1, current.changes().size());
+        ProposedChangeSet proposal = ProposedChangeSet.from(current, change(current, "add-audit").id());
+        assertEquals(1, proposal.requirementDeltas().size());
+        assertEquals(1, proposal.designDecisions().size());
+        assertEquals(1, proposal.implementationTasks().size());
+        assertEquals(ProposedChangeSet.from(whole, change(whole, "add-audit").id()), proposal);
+    }
+
+    @Test
+    void aLinkedArchiveRefusesThePublicationAndIsNotFollowedForTheAnalysisOfACurrentChange(@TempDir Path outside)
+            throws Exception {
+        activeChange("add-audit");
+        changeIn(outside.resolve("2026-02-02-outside"), "2026-02-02-outside");
+        try (TestLinks links = new TestLinks()) {
+            links.link(workspace.resolve("openspec/changes/archive"), outside);
+
+            assertOnlyTheAnalysisIsServed("openspec/changes/archive");
+        }
+    }
+
+    @Test
+    void aLinkedArchivedChangeRefusesThePublicationAndIsNotFollowedForTheAnalysisOfACurrentChange(
+            @TempDir Path outside) throws Exception {
+        activeChange("add-audit");
+        archivedChange(DATED);
+        changeIn(outside.resolve("target"), "2026-02-02-outside");
+        try (TestLinks links = new TestLinks()) {
+            links.link(workspace.resolve("openspec/changes/archive/2026-02-02-outside"), outside.resolve("target"));
+
+            assertOnlyTheAnalysisIsServed("openspec/changes/archive/2026-02-02-outside");
+        }
+    }
+
+    private void assertOnlyTheAnalysisIsServed(String link) {
+        ProjectSpecificationId project = ProjectSpecificationId.generate();
+        ProjectContentIngestion ingestion = new ProjectContentIngestion(new OpenSpecSpecificationContentReader());
+        StableTestIdentityResolver resolver = new StableTestIdentityResolver();
+
+        NormalizedProjectContent current = ingestion.readWithoutArchivedChanges(workspace, project, resolver);
+        IncompleteProjectReadException refused = assertThrows(IncompleteProjectReadException.class,
+                () -> ingestion.read(workspace, project, new StableTestIdentityResolver()));
+
+        assertEquals(1, ProposedChangeSet.from(current, change(current, "add-audit").id()).requirementDeltas().size());
+        assertEquals(1, current.changes().size());
+        assertTrue(current.evidence().stream().noneMatch(item -> item.source().value().contains("archive")),
+                current.evidence().toString());
+        assertEquals(List.of(), current.diagnostics());
+        assertEquals(List.of(), resolver.identities.keySet().stream().filter(key -> key.contains("outside")).toList());
+        assertTrue(refused.getMessage().contains(link), refused.getMessage());
+    }
+
     private ProviderReadResult readEverything() {
         return read(EnumSet.allOf(ReadCategory.class));
     }
@@ -191,11 +300,16 @@ class OpenSpecArchivedChangesTest {
     }
 
     private void change(String parent, String name) throws IOException {
-        write("openspec/config.yaml", "schema: spec-driven\n");
-        write(parent + name + "/proposal.md", "# Proposal: Title of " + name + "\n\n## Intent\n\nIntent of " + name + "\n");
-        write(parent + name + "/design.md", "## Decisions\n\n### Decision of " + name + "\n\nBecause.\n");
-        write(parent + name + "/tasks.md", "- [x] 1.1 Do it\n");
-        write(parent + name + "/specs/audit/spec.md", """
+        write(workspace.resolve("openspec/config.yaml"), "schema: spec-driven\n");
+        changeIn(workspace.resolve(parent + name), name);
+    }
+
+    private static void changeIn(Path directory, String name) throws IOException {
+        write(directory.resolve("proposal.md"),
+                "# Proposal: Title of " + name + "\n\n## Intent\n\nIntent of " + name + "\n");
+        write(directory.resolve("design.md"), "## Decisions\n\n### Decision of " + name + "\n\nBecause.\n");
+        write(directory.resolve("tasks.md"), "- [x] 1.1 Do it\n");
+        write(directory.resolve("specs/audit/spec.md"), """
                 ## ADDED Requirements
 
                 ### Requirement: Audit
@@ -208,7 +322,10 @@ class OpenSpecArchivedChangesTest {
     }
 
     private void write(String path, String text) throws IOException {
-        Path file = workspace.resolve(path);
+        write(workspace.resolve(path), text);
+    }
+
+    private static void write(Path file, String text) throws IOException {
         Files.createDirectories(file.getParent());
         Files.writeString(file, text);
     }

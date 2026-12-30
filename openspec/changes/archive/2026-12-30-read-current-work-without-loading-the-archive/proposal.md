@@ -62,7 +62,8 @@ auteur de plugin (requête de lecture étendue). Aucune réponse ne change de fo
 - Modules : `morpheus-application`, `morpheus-provider-openspec`, `morpheus-store-sqlite`, `morpheus-store-memory`,
   `morpheus-provider-testkit`, `morpheus-architecture-tests`.
 - Contrats publics : aucun changement de manifeste ni d'OpenAPI. SDK : `ProviderReadRequest` gagne une donnée ; son constructeur
-  actuel reste et un plugin existant continue de fonctionner sans modification.
+  actuel et ses accesseurs restent, mais ce n'est plus un record. Un plugin de la 1.2.5 déclare l'API 1 : la 1.2.6 le refuse déjà, et il se
+  reconstruit contre l'API 2, qui couvre aussi ce changement.
 - Persistance : aucun schéma ne change, aucune migration.
 - ADR : aucun. BE-0028 et ADR-0192 restent vrais ; `docs/developer/PROVIDER_SDK.md` documente l'option.
 - Ordre : après `give-the-archive-its-own-ingestion-budget`, qui réécrit la même lecture d'archive.

@@ -2,7 +2,6 @@ package com.morpheus.architecture;
 
 import com.morpheus.application.query.BusinessContentQueryService;
 import com.morpheus.application.query.ChangeContextQueryService;
-import com.morpheus.application.query.compact.CompactQueryViewService;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -33,9 +32,7 @@ class ArchivedChangesReaderArchitectureTest {
             BusinessContentQueryService.class,
             "serves the archived filter and the content of a change the caller names",
             ChangeContextQueryService.class,
-            "gives the context of a change the caller names",
-            CompactQueryViewService.class,
-            "resolves the evidence of an answer that may be about an archived change");
+            "gives the context of a change the caller names");
 
     private final JavaClasses classes = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)

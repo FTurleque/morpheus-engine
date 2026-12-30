@@ -74,8 +74,10 @@ L'analyse ouvre moins de fichiers non fiables ; les contrôles de chemin restent
 
 ## Gestion des erreurs et reprise
 
-Une archive illisible ne fait plus échouer une analyse. Une base dont le contenu est incohérent échoue comme aujourd'hui, à la
-construction du contenu.
+Une archive illisible ne fait plus échouer une analyse. Une base dont le contenu en cours est incohérent échoue à la construction du
+contenu. Deux détections changent : une corruption limitée à l'archive n'est vue que par une lecture complète, puisque la lecture du
+contenu en cours ne lit pas ces lignes ; une vue compacte ne valide plus tout le contenu, et une preuve citée qui manque donne
+l'avertissement `EVIDENCE_NOT_FOUND`.
 
 ## Observabilité
 
@@ -190,7 +192,9 @@ classDiagram
     SpecificationContentReader ..> ProviderReadRequest
 ```
 
-`findEvidence` et `includesArchivedChanges` sont ajoutés ; `findUnarchivedContent` est redéfinie en SQLite.
+`findEvidence` et `includesArchivedChanges` sont ajoutés ; `findUnarchivedContent` est redéfinie en SQLite. `findEvidence` est vide pour
+un snapshot sans contenu, que la vue compacte refuse ; `ProviderReadRequest` est une classe à un constructeur public, car un record ne
+garderait pas celui à trois arguments à côté de son constructeur canonique.
 
 ## Décisions
 
@@ -236,12 +240,12 @@ classDiagram
 
 | Exigence | Scénario | Preuve (test, validateur, relecture, mesure) | État |
 |---|---|---|---|
-| A read of the current content SHALL NOT read the archived changes | l'archive grandit | `SqliteSnapshotBusinessContentReadCostTest` | existant, à compléter |
-| A read of the current content SHALL NOT read the archived changes | preuve partagée, sans archive | `SnapshotBusinessContentPersistenceTest` | existant, à compléter |
-| A compact view SHALL read only the evidence its answer cites | les trois | `CompactQueryViewContractTest` | existant, à compléter |
-| L'analyse d'un changement ne lit pas l'archive du workspace | les trois | `WorkspaceChangeAnalysisTest`, `OpenSpecArchivedChangesTest` | existant, à compléter |
-| Une lecture sans archive est une demande explicite | publication | `OpenSpecArchivedChangesTest` | existant |
-| Une lecture sans archive est une demande explicite | provider qui ignore, contradiction | `WorkspaceChangeAnalysisTest`, nouveau test `ProviderReadRequestTest` | à écrire |
+| A read of the current content SHALL NOT read the archived changes | l'archive grandit | `SqliteSnapshotBusinessContentReadCostTest` | fait |
+| A read of the current content SHALL NOT read the archived changes | preuve partagée, sans archive | `SnapshotBusinessContentPersistenceTest` | fait |
+| A compact view SHALL read only the evidence its answer cites | les trois | `CompactQueryViewContractTest` | fait |
+| L'analyse d'un changement ne lit pas l'archive du workspace | les trois | `WorkspaceChangeAnalysisTest`, `OpenSpecArchivedChangesTest`, `AnalysisLeavesTheArchiveUnreadTest` | fait |
+| Une lecture sans archive est une demande explicite | publication | `OpenSpecArchivedChangesTest` | fait |
+| Une lecture sans archive est une demande explicite | provider qui ignore, contradiction | `WorkspaceChangeAnalysisTest`, `ProviderReadRequestTest` | fait |
 
 ## Documentation durable et diagrammes à mettre à jour
 

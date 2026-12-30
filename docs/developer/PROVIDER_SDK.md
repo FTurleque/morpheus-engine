@@ -153,7 +153,9 @@ La comparaison respecte l’ordre SemVer utile au contrat, y compris l’ordre n
 
 Un plugin incompatible reste visible avec ses diagnostics mais n’est pas activé.
 
-`sdk.apiVersion` vaut `2` depuis 1.2.6, où `NormalizedProjectContent` gagne le composant `archivedChangesLeftOut`. Elle vaut `1`
+`sdk.apiVersion` vaut `2` depuis 1.2.6, où `NormalizedProjectContent` gagne le composant `archivedChangesLeftOut` et où
+`ProviderReadRequest` est une classe finale et non un record : son constructeur à trois arguments et ses accesseurs restent, mais un motif de
+record sur ce type ne compile pas et `Class.getRecordComponents` ne rend rien. Elle vaut `1`
 de M22 à 1.2.5, bien que 1.2.1 retire des constructeurs publics de `Constraint` et de `NormalizedProjectContent` et que 1.2.5
 ajoute un composant à `ChangeProposal` : l’API 1 ne garantit donc pas qu’un plugin trouve les constructeurs qu’il appelle.
 
@@ -218,6 +220,12 @@ probe != read
 ```
 
 Le reader doit respecter les catégories explicitement demandées, retourner des `ReadCategoryReport` complets et produire du `NormalizedProjectContent` provider-neutral.
+
+`ProviderReadRequest` comprend les changements archivés, sauf si `includesArchivedChanges()` rend `false` : le reader peut alors ne pas
+les lire. Ignorer cette valeur ne fausse pas l'analyse, tant que chaque changement archivé est marqué par `ChangeSourceFiling` : l'appelant
+les écarte. Mais un reader qui l'ignore et rencontre une archive illisible rapporte une catégorie non lue, et l'analyse d'un changement en
+cours est alors refusée. Une demande sans archive ne porte jamais la catégorie `ARCHIVES`. Le host construit la demande ; un plugin ne fait
+que la lire.
 
 ### Construire le contenu normalisé
 

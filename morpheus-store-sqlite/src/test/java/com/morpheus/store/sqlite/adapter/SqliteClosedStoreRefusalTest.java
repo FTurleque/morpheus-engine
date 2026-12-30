@@ -72,6 +72,7 @@ class SqliteClosedStoreRefusalTest {
                 () -> store.putSnapshotContent(null),
                 () -> store.findSnapshotContent(null),
                 () -> store.findUnarchivedContent(null),
+                () -> store.findEvidence(null, null),
                 () -> store.findArchivedChangesLeftOut(null),
                 () -> store.standingOf(null, null)));
     }

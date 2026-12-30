@@ -1,6 +1,8 @@
 package com.morpheus.store.sqlite.adapter;
 
 import com.morpheus.application.store.RequirementPageOrder;
+import com.morpheus.application.store.SnapshotBusinessContent;
+import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -14,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -51,6 +54,10 @@ class SqliteQueryPlanGuardTest {
         }
     }
 
+    private static final Pattern COMMON_TABLE = Pattern.compile(
+            "(?i)(?:\\bWITH\\s+(?:RECURSIVE\\s+)?|,\\s*)(\\w+)\\s*(?:\\([^()]*\\)\\s*)?AS\\s+(?:(?:NOT\\s+)?MATERIALIZED\\s*)?\\(");
+    private static final Pattern SUBQUERY_ALIAS = Pattern.compile("(?i)\\)\\s+AS\\s+(\\w+)");
+    private static final Pattern SOURCE_ALIAS = Pattern.compile("(?i)\\b(?:FROM|JOIN)\\s+(\\w+)\\s+(?:AS\\s+)?(\\w+)");
     private static final String ENDPOINT_GROUPED_BY_TYPE =
             "the endpoint index returns links grouped by relation type, so the order by link id sorts the links of one "
                     + "endpoint kept by the filter";
@@ -210,6 +217,31 @@ class SqliteQueryPlanGuardTest {
         }
     }
 
+    /** Every statement of a read of the current content, and the one of a read by identity, as the store prepares them. */
+    @Test
+    void everyStatementOfAReadThatLeavesTheArchiveOutSearchesTheSnapshotByItsKey() throws Exception {
+        Path database = tempDir.resolve("current-content.db");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        SnapshotBusinessContent stored = SqliteSnapshotBusinessContentReadCostTest.withArchive(
+                SqliteSnapshotBusinessContentReadCostTest.content(projectId, 2), 2);
+        SqliteSnapshotBusinessContentReadCostTest.store(database, projectId, stored);
+
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath())) {
+            var meter = new SqliteSnapshotBusinessContentReadCostTest.Meter();
+            var store = new SqliteSnapshotBusinessContentStore(
+                    SqliteSnapshotBusinessContentReadCostTest.metered(connection, meter));
+            store.findUnarchivedContent(stored.snapshotId());
+            store.findEvidence(stored.snapshotId(), Set.of(stored.evidence().getFirst().id()));
+
+            List<String> problems = new ArrayList<>();
+            for (String sql : meter.prepared) {
+                problems.addAll(problems(connection, Guarded.searching(sql, sql, "snapshot_id=?")));
+            }
+            assertEquals(List.of(), problems);
+            assertTrue(meter.prepared.size() > 10, () -> "statements judged: " + meter.prepared);
+        }
+    }
+
     @Test
     void aStatementThatScansATableIsReportedWithItsPlanLine() throws Exception {
         try (Connection connection = scratch()) {
@@ -218,6 +250,32 @@ class SqliteQueryPlanGuardTest {
 
             assertEquals(1, problems.size(), problems.toString());
             assertTrue(problems.getFirst().startsWith("items.by-owner: SCAN items"), problems.getFirst());
+        }
+    }
+
+    /** SQLite names the alias in the plan, not the table: a scan must not hide behind one. */
+    @Test
+    void aStatementThatScansATableUnderAnAliasIsReportedWithItsPlanLine() throws Exception {
+        try (Connection connection = scratch()) {
+            for (String planted : List.of(
+                    "SELECT cited.id FROM items cited WHERE cited.label = ?",
+                    "SELECT cited.id FROM unrelated AS other JOIN items AS cited ON cited.owner = other.owner",
+                    "SELECT 1 WHERE ? IN (SELECT cited.id FROM items cited WHERE cited.label = 'x')")) {
+                List<String> problems = problems(connection, Guarded.served("items.planted", planted));
+
+                assertEquals(1, problems.size(), planted + " -> " + problems);
+                assertTrue(problems.getFirst().matches("items.planted: SCAN (cited|other)\\b.*"), problems.getFirst());
+            }
+        }
+    }
+
+    /** A walk over rows the statement itself has already selected reads no table whole. */
+    @Test
+    void aWalkOverADerivedTableIsNotReported() throws Exception {
+        try (Connection connection = scratch()) {
+            assertEquals(List.of(), problems(connection, Guarded.served("items.derived",
+                    "WITH kept AS MATERIALIZED (SELECT id, label FROM items WHERE owner = ?) "
+                            + "SELECT k.id FROM kept AS k")));
         }
     }
 
@@ -280,13 +338,14 @@ class SqliteQueryPlanGuardTest {
 
     static List<String> problems(Connection connection, Guarded guarded) throws SQLException {
         Set<String> tables = tables(connection);
+        Set<String> derived = derivedNames(guarded.sql());
         List<String> flagged = new ArrayList<>();
         boolean searchTermSeen = guarded.searchTerm() == null;
         try (Statement statement = connection.createStatement();
              ResultSet plan = statement.executeQuery("EXPLAIN QUERY PLAN " + guarded.sql())) {
             while (plan.next()) {
                 String detail = plan.getString("detail");
-                if (scansATable(detail, tables) || detail.contains("USE TEMP B-TREE")) {
+                if (scansATable(detail, tables, derived) || detail.contains("USE TEMP B-TREE")) {
                     flagged.add(detail);
                 }
                 searchTermSeen |= guarded.searchTerm() != null
@@ -304,12 +363,30 @@ class SqliteQueryPlanGuardTest {
                 : List.of();
     }
 
-    private static boolean scansATable(String detail, Set<String> tables) {
+    /**
+     * Whether the line walks something the statement did not select itself: a table, or an alias of one, which the plan
+     * names in its place. An unknown name counts as a table. The catalogue of SQLite has no index to be searched by.
+     */
+    private static boolean scansATable(String detail, Set<String> tables, Set<String> derived) {
         if (!detail.startsWith("SCAN ")) {
             return false;
         }
         String target = detail.substring("SCAN ".length()).split("[ (]")[0];
-        return tables.contains(target);
+        boolean noTableOfTheSchema = target.isEmpty() || target.equals("CONSTANT") || target.equals("sqlite_master");
+        return !noTableOfTheSchema && (tables.contains(target) || !derived.contains(target));
+    }
+
+    /** The common tables and the aliased subqueries of the statement, and the aliases of the former; no alias of a table. */
+    private static Set<String> derivedNames(String sql) {
+        Set<String> selected = new HashSet<>();
+        COMMON_TABLE.matcher(sql).results().forEach(match -> selected.add(match.group(1)));
+        Set<String> names = new HashSet<>(selected);
+        SUBQUERY_ALIAS.matcher(sql).results().forEach(match -> names.add(match.group(1)));
+        SOURCE_ALIAS.matcher(sql).results().filter(match -> selected.contains(match.group(1)))
+                .forEach(match -> names.add(match.group(2)));
+        SOURCE_ALIAS.matcher(sql).results().filter(match -> !selected.contains(match.group(1)))
+                .forEach(match -> names.remove(match.group(2)));
+        return names;
     }
 
     private static Set<String> tables(Connection connection) throws SQLException {

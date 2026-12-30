@@ -20,6 +20,7 @@ Le code est dans `com.morpheus.application.analysis` : `ChangeAnalysisService` p
 `WorkspaceChangeAnalysis` est le seul enchaînement : il lit le workspace enregistré par le provider du projet, en extrait le
 `ProposedChangeSet` et le confronte au snapshot `ACTIVE`. `analyze-change` (CLI) et `analyze_change` (MCP) l'appellent et
 rendent le même JSON ; aucun transport ne construit `ChangeAnalysisService`, et l'analyse n'a pas de route HTTP.
+La lecture ne demande pas l'archive du workspace ([lecture courante](specifications/current-workspace-read.md)).
 
 La lecture résout les identités par `ReadOnlyEntityIdentityResolver` : une entité que la base connaît garde la sienne, une
 entité inconnue en reçoit une le temps de l'appel, jamais enregistrée. Dans le résultat, une exigence seulement proposée

@@ -97,6 +97,10 @@ faisait échouer toute l'évaluation. Les deux rendent maintenant `UNKNOWN` avec
 override explicite : [POLICY_PACKS.md](POLICY_PACKS.md#une-garde-dont-le-changement-est-absent-ou-archivé). Archiver un changement
 OpenSpec change son identifiant : retirer ses gardes au moment de l'archiver évite cet arrêt.
 
+**Analyse d'un changement : l'archive n'est plus lue.** `analyze-change` et l'outil MCP `analyze_change` ne lisent pas les changements
+archivés du workspace. L'analyse d'un changement en cours rend le même résultat, et un document archivé mal formé ne la refuse plus ;
+`sync` le refuse toujours, en nommant le fichier.
+
 **Plugins provider : à reconstruire.** L'API du SDK passe à la version 2. Un plugin qui déclare `sdk.apiVersion=1` est refusé avant
 d'être chargé, avec `SDK_API_VERSION_MISMATCH` ; il reste visible dans la liste des plugins. Le reconstruire contre 1.2.6 et
 déclarer `sdk.apiVersion=2` ([PROVIDER_SDK.md](../developer/PROVIDER_SDK.md)). Le nouveau JAR a une autre empreinte SHA-256 : mettre

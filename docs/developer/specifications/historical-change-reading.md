@@ -72,7 +72,7 @@ demande. Il ne compte dans aucune mesure ni décision qui porte sur le travail e
 
 ### Ce qu'une lecture rend (R2, R3)
 
-`findUnarchivedContent` est le seul endroit où l'historique est écarté : les changements archivés, leurs contraintes,
+`findUnarchivedContent` est la seule lecture qui écarte l'historique, en SQL dans le store SQLite : les changements archivés, leurs contraintes,
 décisions, tâches et critères, et les preuves qu'eux seuls citent. `ArchivedChangesReaderArchitectureTest` refuse tout autre
 lecteur du contenu complet que ceux-ci :
 
@@ -80,7 +80,8 @@ lecteur du contenu complet que ceux-ci :
 |---|---|
 | `BusinessContentQueryService` | le filtre `archived`, et le contenu d'un changement que l'appelant désigne |
 | `ChangeContextQueryService` | le contexte d'un changement que l'appelant désigne |
-| `CompactQueryViewService` | les preuves d'une réponse qui peut porter sur un changement archivé |
+
+`CompactQueryViewService` lit par identifiant (`findEvidence`) les preuves que cite sa réponse, celles d'un changement archivé comprises.
 
 | Surface | Sans filtre | Avec le filtre | Valeur refusée avant toute lecture |
 |---|---|---|---|

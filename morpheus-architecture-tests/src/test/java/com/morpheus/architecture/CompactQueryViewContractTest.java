@@ -6,6 +6,7 @@ import com.morpheus.application.query.RequirementSearchPage;
 import com.morpheus.application.query.RequirementSearchQuery;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
 import com.morpheus.application.query.compact.CompactChangeContextView;
+import com.morpheus.application.query.compact.CompactQueryTypes;
 import com.morpheus.application.query.compact.CompactQueryViewService;
 import com.morpheus.application.query.compact.CompactRequirementSearchView;
 import com.morpheus.application.query.compact.CompactTraceRequirementView;
@@ -24,6 +25,7 @@ import com.morpheus.application.traceability.TraceRequirementResult;
 import com.morpheus.application.traceability.TraceabilitySubgraph;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintId;
 import com.morpheus.domain.decision.DesignDecision;
@@ -78,6 +80,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -369,6 +372,90 @@ class CompactQueryViewContractTest {
         assertTrue(view.warnings().isEmpty());
     }
 
+    /** Three evidences are cited, in a snapshot whose archive holds a hundred others: only those three are asked for. */
+    @Test
+    void aTraceAsksTheStoreForTheEvidenceItCitesAndNeverForTheContentOfTheSnapshot() {
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
+        SpecificationVersionId versionId = SpecificationVersionId.generate();
+        List<Evidence> cited = List.of(
+                evidence("specs/a.md", 1, 2, "sha256:a"),
+                evidence("specs/b.md", 3, 4, "sha256:b"),
+                evidence("specs/c.md", 5, 6, "sha256:c"));
+        List<Evidence> every = new ArrayList<>(cited);
+        for (int index = 1; index <= 100; index++) {
+            every.add(evidence("archive/" + index + ".md", index, index, "sha256:" + index));
+        }
+        RequirementVersionRecord requirement = requirement(
+                snapshotId, versionId, SpecificationId.generate(), RequirementId.generate(), EntityVersionId.generate(),
+                cited.get(0).id(), "REQ-TRACE", "Trace requirement", "Trace reads what it cites");
+        TraceabilityEntityRef root = ref(
+                TraceabilityEntityKind.REQUIREMENT, requirement.entityVersion().content().id().value());
+        TraceabilityEntityRef first = ref(TraceabilityEntityKind.SCENARIO, DomainIdentity.generate());
+        TraceabilityEntityRef second = ref(TraceabilityEntityKind.SCENARIO, DomainIdentity.generate());
+        TraceRequirementResult result = new TraceRequirementResult(
+                activeSnapshot(snapshotId, projectId),
+                requirement,
+                new TraceabilitySubgraph(root, List.of(root, first, second), List.of(
+                        link(first, TraceabilityRelationType.REFINES, root,
+                                TraceabilityResolutionState.RESOLVED, cited.get(1).id()),
+                        link(second, TraceabilityRelationType.REFINES, root,
+                                TraceabilityResolutionState.RESOLVED, cited.get(2).id())), Optional.empty()),
+                List.of());
+        SnapshotBusinessContent content = content(snapshotId, versionId, every);
+        EvidenceOnlyStore store = new EvidenceOnlyStore(new FixedContentStore(content));
+
+        CompactTraceRequirementView view = new CompactQueryViewService(store).traceRequirement(result);
+
+        assertEquals(List.of(cited.stream().map(Evidence::id).collect(Collectors.toSet())), store.asked);
+        assertEquals(cited.stream().map(item -> item.id().toString()).sorted().toList(),
+                view.evidence().stream().map(CompactQueryTypes.EvidenceView::id).toList());
+        assertTrue(view.warnings().isEmpty());
+    }
+
+    @Test
+    void theContextOfAnArchivedChangeCarriesItsEvidenceFromBothStores() {
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
+        SpecificationVersionId versionId = SpecificationVersionId.generate();
+        Evidence ofChange = evidence("archive/proposal.md", 1, 2, "sha256:proposal");
+        Evidence ofDecision = evidence("archive/design.md", 3, 4, "sha256:design");
+        Evidence ofTask = evidence("archive/tasks.md", 5, 6, "sha256:tasks");
+        ChangeId changeId = ChangeId.generate();
+        ChangeProposal change = new ChangeProposal(
+                changeId, projectId, Optional.of("2026-01-01-old"), "Archived change", "Done", List.of(), List.of(),
+                List.of(), ChangeSourceFiling.archived(Optional.empty()), provenance(ofChange.id(), "OLD"));
+        DesignDecision decision = new DesignDecision(
+                DesignDecisionId.generate(), changeId, "Decision", "Because", provenance(ofDecision.id(), "OLD-D"));
+        ImplementationTask task = new ImplementationTask(
+                TaskId.generate(), changeId, Optional.of("1.1"), "Task", true, provenance(ofTask.id(), "OLD-T"));
+        SnapshotBusinessContent content = new SnapshotBusinessContent(
+                snapshotId, versionId, List.of(), List.of(), List.of(change), List.of(), List.of(decision), List.of(task),
+                List.of(), List.of(ofChange, ofDecision, ofTask), 0);
+        TraceabilityEntityRef root = ref(TraceabilityEntityKind.CHANGE, changeId.value());
+        ChangeContextResult result = new ChangeContextResult(
+                activeSnapshot(snapshotId, projectId), changeId, Optional.of(change), List.of(), List.of(), List.of(),
+                List.of(decision), List.of(task),
+                new TraceabilitySubgraph(root, List.of(root), List.of(), Optional.empty()), List.of());
+
+        MemorySpecificationKnowledgeStore memoryCore = new MemorySpecificationKnowledgeStore();
+        MemorySnapshotBusinessContentStore memoryContent = new MemorySnapshotBusinessContentStore(memoryCore, memoryCore);
+        seed(memoryCore, memoryCore, memoryContent, projectId, snapshotId, versionId, content);
+        CompactChangeContextView fromMemory = new CompactQueryViewService(memoryContent).changeContext(result);
+        Path database = tempDir.resolve("archived-context.db");
+        try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
+             var versions = new SqliteVersionedRequirementStore(database);
+             var sqliteContent = new SqliteSnapshotBusinessContentStore(database)) {
+            seed(snapshots, versions, sqliteContent, projectId, snapshotId, versionId, content);
+            assertEquals(fromMemory, new CompactQueryViewService(sqliteContent).changeContext(result));
+        }
+
+        assertEquals(
+                content.evidence().stream().map(item -> item.id().toString()).toList(),
+                fromMemory.evidence().stream().map(CompactQueryTypes.EvidenceView::id).toList());
+        assertTrue(fromMemory.warnings().isEmpty());
+    }
+
     @Test
     void compactProjectionRejectsPublishedResultWithoutBusinessContentProjection() {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
@@ -587,6 +674,32 @@ class CompactQueryViewContractTest {
         return warnings.stream()
                 .map(com.morpheus.application.query.compact.CompactQueryTypes.WarningView::code)
                 .toList();
+    }
+
+    /** Records each set of evidence it is asked for, and refuses to give the content. */
+    private static final class EvidenceOnlyStore implements SnapshotBusinessContentStore {
+        private final SnapshotBusinessContentStore held;
+        private final List<Set<EvidenceId>> asked = new ArrayList<>();
+
+        private EvidenceOnlyStore(SnapshotBusinessContentStore held) {
+            this.held = held;
+        }
+
+        @Override
+        public void putSnapshotContent(SnapshotBusinessContent content) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId snapshotId) {
+            throw new AssertionError("a compact view reads the evidence it cites, not the content");
+        }
+
+        @Override
+        public Optional<List<Evidence>> findEvidence(KnowledgeSnapshotId snapshotId, Set<EvidenceId> evidenceIds) {
+            asked.add(Set.copyOf(evidenceIds));
+            return held.findEvidence(snapshotId, evidenceIds);
+        }
     }
 
     private static final class FixedContentStore implements SnapshotBusinessContentStore {

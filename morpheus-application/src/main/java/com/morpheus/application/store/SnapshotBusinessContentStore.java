@@ -1,9 +1,14 @@
 package com.morpheus.application.store;
 
 import com.morpheus.domain.change.ChangeId;
+import com.morpheus.domain.evidence.Evidence;
+import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /** Technology-neutral persistence port for snapshot-owned non-Requirement business content. */
 public interface SnapshotBusinessContentStore {
@@ -15,9 +20,32 @@ public interface SnapshotBusinessContentStore {
      */
     Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId snapshotId);
 
-    /** The same content without its archived changes and what they carry. */
+    /**
+     * The same content without its archived changes and what they carry, as
+     * {@link SnapshotBusinessContent#withoutArchivedChanges} defines it. A store may leave them unread.
+     */
     default Optional<SnapshotBusinessContent> findUnarchivedContent(KnowledgeSnapshotId snapshotId) {
         return findSnapshotContent(snapshotId).map(SnapshotBusinessContent::withoutArchivedChanges);
+    }
+
+    /**
+     * The evidence of the snapshot among {@code evidenceIds}, ordered by identity, whichever change cites it, archived
+     * ones included. An identity the snapshot does not hold is left out of the list; the answer is empty for a snapshot
+     * without business content. A store may answer without reading the content.
+     *
+     * @throws KnowledgeStoreException when the store gives the content of another snapshot
+     */
+    default Optional<List<Evidence>> findEvidence(KnowledgeSnapshotId snapshotId, Set<EvidenceId> evidenceIds) {
+        Objects.requireNonNull(evidenceIds, "evidenceIds");
+        return findSnapshotContent(snapshotId).map(content -> {
+            if (!content.snapshotId().equals(snapshotId)) {
+                throw new KnowledgeStoreException(
+                        "business-content projection belongs to another snapshot: " + content.snapshotId());
+            }
+            return content.evidence().stream()
+                    .filter(evidence -> evidenceIds.contains(evidence.id()))
+                    .toList();
+        });
     }
 
     /**

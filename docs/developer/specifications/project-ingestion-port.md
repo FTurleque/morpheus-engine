@@ -76,7 +76,7 @@ l'instantané actif est celui d'avant. Côté HTTP, les diagnostics relayés pas
 synchronisation passe ceux du fournisseur du projet au scanneur. Un transport ne construit aucun fournisseur ni lecteur : le câblage
 du processus construit le catalogue une fois (`PackagedProviders`), et la règle sur le bytecode de R8 le tient.
 `WorkspaceChangeAnalysis`, pour la commande `analyze-change` comme pour l'outil MCP `analyze_change`, lit aussi par
-l'ingestion, par le lecteur du fournisseur du projet, mais n'enregistre aucune synchronisation.
+l'ingestion, par le lecteur du fournisseur du projet, sans demander l'archive, et n'enregistre aucune synchronisation.
 
 `[EXISTANT VÉRIFIÉ]` Un projet dont le fournisseur n'est pas dans le catalogue du launcher est refusé par son nom avant
 toute lecture : HTTP `409`, CLI `STATE_ERROR`, résultat d'outil MCP `isError: true`. Le refus ne passe pas par la clôture d'un plan, qui exige l'inventaire

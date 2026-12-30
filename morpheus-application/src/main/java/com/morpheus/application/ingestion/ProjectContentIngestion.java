@@ -60,9 +60,27 @@ public final class ProjectContentIngestion {
             Path workspaceRoot,
             ProjectSpecificationId projectId,
             EntityIdentityResolver identityResolver) {
+        return read(new ProviderReadRequest(workspaceRoot, projectId, PUBLISHED_CATEGORIES), identityResolver);
+    }
+
+    /**
+     * The same content, asked for without the archived changes of the source, for a use that ignores them. It is not
+     * publishable: it does not count the changes it lacks. A provider may return archived changes all the same.
+     *
+     * @throws IncompleteProjectReadException when the provider returned no content, or a category was not read
+     */
+    public NormalizedProjectContent readWithoutArchivedChanges(
+            Path workspaceRoot,
+            ProjectSpecificationId projectId,
+            EntityIdentityResolver identityResolver) {
+        return read(
+                new ProviderReadRequest(workspaceRoot, projectId, PUBLISHED_CATEGORIES).withoutArchivedChanges(),
+                identityResolver);
+    }
+
+    private NormalizedProjectContent read(ProviderReadRequest request, EntityIdentityResolver identityResolver) {
         Objects.requireNonNull(identityResolver, "identityResolver");
-        ProviderReadResult result = reader.read(
-                new ProviderReadRequest(workspaceRoot, projectId, PUBLISHED_CATEGORIES), identityResolver);
+        ProviderReadResult result = reader.read(request, identityResolver);
         List<IncompleteProjectReadException.UnreadCategory> unread = new ArrayList<>();
         List<ReadCategory> unsupported = new ArrayList<>();
         for (ReadCategory category : ReadCategory.values()) {

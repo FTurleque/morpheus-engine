@@ -1,19 +1,21 @@
 # Coût de la lecture du contenu d'un snapshot (`snapshot-content-read-cost`)
 
-Spec de référence : [`spec.md`](../../../openspec/specs/snapshot-content-read-cost/spec.md) · Relevé du 2026-12-24 sur `9edf499a` · Vues relevées le 2026-12-24 sur `9edf499a`.
+Spec de référence : [`spec.md`](../../../openspec/specs/snapshot-content-read-cost/spec.md) · R3 et R4 ajoutées par le changement
+`2026-12-30-read-current-work-without-loading-the-archive` · Relevé du 2026-12-24 sur `9edf499a`, complété le 2026-12-30.
 
 ## Objet et périmètre
 
 Lire le contenu métier d'un snapshot (`SnapshotBusinessContentStore.findSnapshotContent`) coûte un nombre d'énoncés SQL qui
 ne dépend pas de sa taille, et retourne le contenu enregistré : mêmes éléments, même ordre, mêmes valeurs sous le même
-propriétaire, sur les deux stores.
+propriétaire, sur les deux stores. Une lecture du contenu en cours laisse l'archive dans la base, et une vue compacte ne lit que les
+preuves qu'elle cite.
 
 - **Acteurs** : les services qui lisent un snapshot publié (requêtes de contenu et de contexte, contraintes, état
   d'orchestration, transitions, analyse de changement, qualité) ; le store `SqliteSnapshotBusinessContentStore` et son
   lecteur `SqliteSnapshotBusinessContentReader`.
-- **Inclus** : la lecture complète du contenu par le store SQLite, ses valeurs ordonnées, la parité avec le store mémoire,
-  le budget de temps de cette lecture.
-- **Exclus** : l'écriture du contenu ; une lecture partielle ou un cache ; les exigences versionnées, lues par un autre port ;
+- **Inclus** : la lecture complète du contenu par le store SQLite, celle du contenu en cours, celle de preuves par identifiant, les
+  valeurs ordonnées, la parité avec le store mémoire, le budget de temps de la lecture complète.
+- **Exclus** : l'écriture du contenu ; une lecture par sorte d'élément ou un cache ; les exigences versionnées, lues par un autre port ;
   la lecture des liens ([`traceability-link-read-cost`](traceability-link-read-cost.md)).
 
 ## Exigences
@@ -22,6 +24,8 @@ propriétaire, sur les deux stores.
 |---|---|---|---|
 | R1 | Reading a snapshot's content SHALL cost a number of statements that does not depend on its size | un énoncé par table, jamais un par élément ; le temps est tenu par un budget M19 | `[EXIGENCE]` |
 | R2 | The content read SHALL be the value that was stored | éléments et valeurs dans l'ordre, liste vide pour un propriétaire sans valeur, contenu absent rendu absent, stores égaux | `[EXIGENCE]` |
+| R3 | A read of the current content SHALL NOT read the archived changes | l'archive est filtrée dans les requêtes ; même valeur que `withoutArchivedChanges` | `[EXIGENCE]` |
+| R4 | A compact view SHALL read only the evidence its answer cites | preuves lues par identifiant, celles d'un changement archivé comprises | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -46,6 +50,15 @@ propriétaire, sur les deux stores.
   Le contenu d'un snapshot ne change plus une fois écrit : une seconde écriture identique est sans effet, une écriture
   différente est refusée (« snapshot business content collision »).
 
+- **Contenu en cours** (R3) `[EXISTANT VÉRIFIÉ]` : `findUnarchivedContent` prépare les mêmes énoncés que la lecture complète, chacun avec
+  son filtre. Un changement archivé, ce qu'il possède (contraintes, décisions, tâches, critères, valeurs ordonnées) et les preuves qu'eux
+  seuls citent restent dans la base ; un critère sans changement et une preuve que rien ne cite sont rendus. Le décompte des changements
+  archivés laissés de côté est rendu tel quel. `SnapshotBusinessContent.withoutArchivedChanges` définit la règle, et sert le store mémoire.
+- **Preuves par identifiant** (R4) `[EXISTANT VÉRIFIÉ]` : `findEvidence` rend, triées, les preuves demandées que le snapshot porte ; une
+  absente manque à la liste. SQLite les lit par lots d'identifiants (`LOOKUP_SLICE`), chacun à partir de l'en-tête du contenu : sans en-tête,
+  la réponse est vide même si des lignes de preuve subsistent, et
+  la vue compacte refuse alors. Une preuve citée et absente donne l'avertissement `EVIDENCE_NOT_FOUND`.
+
 ## Diagrammes
 
 | Vue | Type réel | Question | Parties | Exigences | Emplacement |
@@ -53,8 +66,10 @@ propriétaire, sur les deux stores.
 | Composants | flowchart | Qui lit le contenu d'un snapshot, et par quel port ? | Requêtes et analyse ; Socle applicatif ; Persistance | R1, R2 | ci-dessous |
 | Séquence | sequenceDiagram | Combien d'énoncés prépare la lecture d'un contenu ? | Persistance | R1, R2 | ci-dessous |
 | Classes | classDiagram | Quelle valeur la lecture rend-elle ? | Socle applicatif | R2 | ci-dessous |
+| Classes | classDiagram | Que gagnent les lecteurs des deux ports ? | Persistance ; Providers et plugins | R3, R4 | ci-dessous |
 | Persistance | erDiagram | Quelles tables portent les valeurs ordonnées ? | Persistance | R1, R2 | ci-dessous |
 | Activité | flowchart | Quelles gardes refusent le retour d'une lecture par élément ? | Gates et preuves ; Distribution et CI | R1 | ci-dessous |
+| Activité | flowchart | Quelle preuve une lecture courante garde-t-elle ? | Persistance | R3 | ci-dessous |
 
 Non applicables : états (le contenu est écrit une fois et ne change plus) ; paquets (aucune frontière de module n'est en
 jeu) ; cas d'utilisation, contexte et déploiement (la lecture est interne au processus, sans acteur externe ni nœud).
@@ -91,8 +106,8 @@ flowchart LR
     reader --> db
 ```
 
-Chaque lecteur charge le contenu entier par la même méthode : le coût d'une lecture se paie donc à chacun de ces appels,
-ce qui justifie de le borner dans le store. La liste des services est représentative, non exhaustive.
+Un lecteur du travail en cours appelle `findUnarchivedContent` ; seuls ceux que nomme `ArchivedChangesReaderArchitectureTest` chargent le
+contenu entier. La liste des services est représentative, non exhaustive.
 
 ### Combien d'énoncés prépare la lecture d'un contenu ?
 
@@ -160,6 +175,35 @@ classDiagram
 Le record trie ses listes par identité et refuse un doublon ou une preuve inconnue à sa construction. Deux stores qui
 rendent le même contenu rendent donc des valeurs égales, quel que soit l'ordre des lignes lues.
 
+### Que gagnent les lecteurs des deux ports ?
+
+Type : classDiagram (UML) · Existant vérifié dans les deux ports ; membres utiles seulement · Exigences R3, R4.
+
+```mermaid
+classDiagram
+    class SnapshotBusinessContentStore {
+        <<interface>>
+        +findSnapshotContent(KnowledgeSnapshotId) Optional
+        +findUnarchivedContent(KnowledgeSnapshotId) Optional
+        +findEvidence(KnowledgeSnapshotId, Set) Optional
+    }
+    class ProviderReadRequest {
+        +workspaceRoot() Path
+        +requestedCategories() Set
+        +includesArchivedChanges() boolean
+        +withoutArchivedChanges() ProviderReadRequest
+    }
+    class SpecificationContentReader {
+        <<interface>>
+        +read(ProviderReadRequest, EntityIdentityResolver) ProviderReadResult
+    }
+    SqliteSnapshotBusinessContentStore ..|> SnapshotBusinessContentStore
+    SpecificationContentReader ..> ProviderReadRequest
+```
+
+Le store SQLite redéfinit les deux lectures partielles ; le store mémoire garde celles du port. La demande faite au provider est décrite
+dans [`current-workspace-read`](current-workspace-read.md).
+
 ### Quelles tables portent les valeurs ordonnées ?
 
 Type : diagramme entité-association · Existant vérifié dans les migrations V007, V009 et V010 ; seules les tables qui ont des
@@ -212,6 +256,22 @@ flowchart TD
 Le compte est une preuve stable, jouée à chaque build ; le temps dépend de la machine et reste à la lane nocturne. Les deux
 sont complémentaires : un compte constant ne dit rien d'un énoncé devenu lent.
 
+### Quelle preuve une lecture courante garde-t-elle ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié dans `withoutArchivedChanges` et `SqliteSnapshotBusinessContentReader` ·
+Exigence R3.
+
+```mermaid
+flowchart TD
+    e(["Une preuve du snapshot"]) --> a{"Citée par un changement archivé ou ce qu'il possède ?"}
+    a -->|non| keep(["Gardée"])
+    a -->|oui| c{"Citée aussi par un changement en cours ou ce qu'il possède ?"}
+    c -->|oui| keep
+    c -->|non| drop(["Écartée"])
+```
+
+La règle est écrite en Java et en SQL. Un test d'égalité les tient l'une à l'autre, sur un contenu qui exerce chaque branche.
+
 ## Écarts et questions ouvertes
 
 - `[ÉCART]` Le premier scénario de R1 compare un élément de chaque sorte à cent ; le test compare deux propriétaires à
@@ -223,8 +283,16 @@ sont complémentaires : un compte constant ne dit rien d'un énoncé devenu lent
   le test de lecture dédié ne couvre que le changement. Preuve partielle.
 - `[EXISTANT VÉRIFIÉ]` La lecture ne se fait pas dans une transaction de lecture ; l'immutabilité du contenu écrit la rend
   cohérente.
-- `[QUESTION OUVERTE]` Les services chargent le contenu entier, même quand ils n'emploient qu'une sorte d'élément. Une
-  lecture partielle a été écartée du changement d'origine ; rien ne la décide depuis.
+- `[ÉCART]` La règle ne regarde que ce que cite un changement. Une preuve citée à la fois par un changement archivé et par une
+  spécification, un scénario ou un critère sans changement serait écartée, et la construction du contenu refuserait, dans les deux stores.
+  Partagée avec une exigence, elle disparaîtrait du contenu en cours **sans refus** : les exigences sont lues par un autre port, et le
+  contenu ne contrôle pas leurs preuves. Le cas n'est pas atteignable avec les providers livrés : seul OpenSpec rend des changements
+  archivés, et il tire l'identité d'une preuve de la clé du seul élément qu'elle justifie, donc deux éléments n'en partagent pas.
+- `[EXISTANT VÉRIFIÉ]` Une corruption de la base limitée à l'archive n'est vue que par une lecture complète : la lecture du contenu en cours
+  ne lit pas ces lignes. Une vue compacte ne construit pas le contenu, donc n'en valide pas la cohérence : une preuve citée qui manque
+  donne l'avertissement `EVIDENCE_NOT_FOUND`, pas un refus.
+- `[QUESTION OUVERTE]` Un service charge toutes les sortes d'élément du travail en cours, même quand il n'en emploie qu'une. Rien ne décide
+  d'une lecture par sorte.
 - Pas d'ADR : forme de requête interne au store, retour arrière sans coût (`.claude/rules/adr.md`).
 
 ## Traçabilité
@@ -237,6 +305,12 @@ sont complémentaires : un compte constant ne dit rien d'un énoncé devenu lent
 | R2 | Ordered values keep their order and their owner | persistance, classes | idem | [`SnapshotBusinessContentPersistenceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SnapshotBusinessContentPersistenceTest.java)`#orderedListsScenarioRequirementAndVerificationEvidenceArePreserved` et `#memoryAndSqliteProduceSameCanonicalProjection` ; [`SqliteSnapshotOrderedValuePersistenceTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteSnapshotOrderedValuePersistenceTest.java)`#orderedChangeAndScenarioListsSurviveARoundTripInWrittenOrder` ; valeur orpheline : `SqliteSnapshotBusinessContentReadCostTest#aChildRowWithoutAParentIsReadAndNeverUsed` |
 | R2 | An owner without values gets an empty list | séquence | idem | `SqliteSnapshotBusinessContentReadCostTest#anOwnerWithoutChildValuesReadsBackEmptyBetweenTwoThatHaveSome` (changement seul) |
 | R2 | A snapshot without content is still absent | séquence | idem | [`SqliteSnapshotBusinessContentProjectionTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteSnapshotBusinessContentProjectionTest.java)`#completeProjectionRoundTripsThroughExtractedReaderAndWriter` (vide avant l'écriture) ; `SnapshotBusinessContentPersistenceTest#sqliteReopenPreservesExactProjection` (snapshot inconnu) ; absence de lecture des tables filles : **preuve manquante** |
+| R3 | The archive grows and the current content does not | séquence | `2026-12-30-read-current-work-without-loading-the-archive` | `SqliteSnapshotBusinessContentReadCostTest#aReadOfTheCurrentContentCostsTheSameWithOneArchivedChangeAndWithAHundred` ; plans : [`SqliteQueryPlanGuardTest`](../../../morpheus-store-sqlite/src/test/java/com/morpheus/store/sqlite/adapter/SqliteQueryPlanGuardTest.java)`#everyStatementOfAReadThatLeavesTheArchiveOutSearchesTheSnapshotByItsKey` |
+| R3 | Evidence shared with a current element | activité | idem | `SnapshotBusinessContentPersistenceTest#theCurrentContentOfBothStoresIsTheWholeOneWithoutItsArchivedChanges` |
+| R3 | A snapshot without archive | — | idem | `SqliteSnapshotBusinessContentReadCostTest#aSnapshotWithoutArchiveReadsItsCurrentContentAsItsWholeOne` |
+| R4 | A trace in a snapshot with a large archive | classes | idem | [`CompactQueryViewContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CompactQueryViewContractTest.java)`#aTraceAsksTheStoreForTheEvidenceItCitesAndNeverForTheContentOfTheSnapshot` ; lignes lues : `SqliteSnapshotBusinessContentReadCostTest#theEvidenceAskedForByIdentityIsTheOnlyOneRead` |
+| R4 | The context of an archived change | classes | idem | `CompactQueryViewContractTest#theContextOfAnArchivedChangeCarriesItsEvidenceFromBothStores` |
+| R4 | A cited evidence the snapshot does not hold | classes | idem | `CompactQueryViewContractTest`, avertissement `EVIDENCE_NOT_FOUND` ; `SnapshotBusinessContentPersistenceTest#theEvidenceOfASnapshotIsReadByIdentityAlikeFromBothStores` |
 
 ## Sources
 

@@ -10,6 +10,7 @@ import com.morpheus.domain.acceptance.AcceptanceCriterionId;
 import com.morpheus.domain.acceptance.VerificationStatus;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
@@ -18,6 +19,8 @@ import com.morpheus.domain.constraint.ConstraintBlockingPolicy;
 import com.morpheus.domain.constraint.ConstraintId;
 import com.morpheus.domain.constraint.ConstraintSatisfaction;
 import com.morpheus.domain.constraint.ConstraintSeverity;
+import com.morpheus.domain.decision.DesignDecision;
+import com.morpheus.domain.decision.DesignDecisionId;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -30,6 +33,8 @@ import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
 import com.morpheus.domain.source.SourceLocator;
+import com.morpheus.domain.task.ImplementationTask;
+import com.morpheus.domain.task.TaskId;
 import com.morpheus.domain.version.SpecificationVersion;
 import com.morpheus.domain.version.SpecificationVersionId;
 import org.junit.jupiter.api.Test;
@@ -40,11 +45,15 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -180,16 +189,16 @@ class SqliteSnapshotBusinessContentReadCostTest {
         store(database, projectId, stored);
 
         try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath())) {
-            List<String> prepared = new ArrayList<>();
+            Meter meter = new Meter();
             SqliteSnapshotBusinessContentReader reader =
-                    new SqliteSnapshotBusinessContentReader(recording(real, prepared));
+                    new SqliteSnapshotBusinessContentReader(metered(real, meter));
 
             assertEquals(NamedChangeStanding.UNARCHIVED,
                     reader.standingOf(stored.snapshotId(), stored.changes().get(20).id()));
-            assertEquals(1, prepared.size(), () -> "statements of one read: " + prepared);
+            assertEquals(1, meter.prepared.size(), () -> "statements of one read: " + meter.prepared);
             assertEquals(NamedChangeStanding.ABSENT, reader.standingOf(stored.snapshotId(), ChangeId.generate()));
-            assertEquals(3, prepared.size(), () -> "statements of two reads: " + prepared);
-            String plan = plan(real, prepared.getFirst());
+            assertEquals(3, meter.prepared.size(), () -> "statements of two reads: " + meter.prepared);
+            String plan = plan(real, meter.prepared.getFirst());
             assertTrue(plan.startsWith("SEARCH snapshot_changes USING")
                     && plan.contains("(snapshot_id=? AND change_id=?)"), plan);
         }
@@ -219,6 +228,93 @@ class SqliteSnapshotBusinessContentReadCostTest {
         }
     }
 
+    /** A read of the current content fetches what it returns, whatever the archive of the snapshot holds. */
+    @Test
+    void aReadOfTheCurrentContentCostsTheSameWithOneArchivedChangeAndWithAHundred() throws Exception {
+        Path database = tempDir.resolve("archive.db");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        SnapshotBusinessContent current = content(projectId, 3);
+        SnapshotBusinessContent small = withArchive(current, 1);
+        SnapshotBusinessContent large = withArchive(current, 100);
+        store(database, projectId, small);
+        store(database, projectId, large);
+
+        Meter ofSmall = new Meter();
+        Meter ofLarge = new Meter();
+        assertEquals(small.withoutArchivedChanges(), unarchived(database, small.snapshotId(), ofSmall));
+        assertEquals(large.withoutArchivedChanges(), unarchived(database, large.snapshotId(), ofLarge));
+
+        assertEquals(ofSmall.rows, ofLarge.rows, "rows fetched with one archived change and with a hundred");
+        assertEquals(ofSmall.executed, ofLarge.executed, "queries run with one archived change and with a hundred");
+        assertEquals(ofSmall.prepared, ofLarge.prepared);
+    }
+
+    /** Without archive, the current content is the whole one, read at the same cost. */
+    @Test
+    void aSnapshotWithoutArchiveReadsItsCurrentContentAsItsWholeOne() throws Exception {
+        Path database = tempDir.resolve("no-archive.db");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        SnapshotBusinessContent stored = content(projectId, 3);
+        store(database, projectId, stored);
+        Meter whole = new Meter();
+        Meter current = new Meter();
+
+        assertEquals(stored, unarchived(database, stored.snapshotId(), current));
+        try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath())) {
+            assertEquals(stored, new SqliteSnapshotBusinessContentStore(metered(real, whole))
+                    .findSnapshotContent(stored.snapshotId()).orElseThrow());
+        }
+        assertEquals(whole.rows, current.rows);
+        assertEquals(whole.executed, current.executed);
+    }
+
+    /** The evidence of an answer costs its own rows, and a statement per slice of identities, whatever the archive holds. */
+    @Test
+    void theEvidenceAskedForByIdentityIsTheOnlyOneRead() throws Exception {
+        Path database = tempDir.resolve("evidence.db");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        SnapshotBusinessContent stored = withArchive(content(projectId, 3), 300);
+        store(database, projectId, stored);
+        List<EvidenceId> held = stored.evidence().stream().map(Evidence::id).toList();
+
+        Meter ofThree = new Meter();
+        Meter ofMoreThanASlice = new Meter();
+        try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath())) {
+            assertEquals(3, new SqliteSnapshotBusinessContentStore(metered(real, ofThree))
+                    .findEvidence(stored.snapshotId(), Set.copyOf(held.subList(100, 103))).orElseThrow().size());
+            int asked = SqliteSnapshotBusinessContentReader.LOOKUP_SLICE + 1;
+            assertEquals(stored.evidence().subList(0, asked),
+                    new SqliteSnapshotBusinessContentStore(metered(real, ofMoreThanASlice))
+                            .findEvidence(stored.snapshotId(), Set.copyOf(held.subList(0, asked))).orElseThrow());
+        }
+
+        assertEquals(3, ofThree.rows);
+        assertEquals(1, ofThree.executed);
+        assertEquals(2, ofMoreThanASlice.executed);
+    }
+
+    /** Evidence rows left behind by a content whose header is gone are not the evidence of a published content. */
+    @Test
+    void evidenceWithoutTheHeaderOfItsContentIsNotAnswered() throws Exception {
+        Path database = tempDir.resolve("headless.db");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        SnapshotBusinessContent stored = content(projectId, 2);
+        store(database, projectId, stored);
+        Set<EvidenceId> held = Set.of(stored.evidence().getFirst().id());
+
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath())) {
+            var content = new SqliteSnapshotBusinessContentStore(connection);
+            assertEquals(1, content.findEvidence(stored.snapshotId(), held).orElseThrow().size());
+            try (var statement = connection.createStatement()) {
+                statement.execute("PRAGMA foreign_keys = OFF");
+                assertEquals(1, statement.executeUpdate("DELETE FROM snapshot_business_content"));
+            }
+
+            assertEquals(Optional.empty(), content.findEvidence(stored.snapshotId(), held));
+            assertEquals(Optional.empty(), content.findUnarchivedContent(stored.snapshotId()));
+        }
+    }
+
     private static String plan(Connection connection, String sql) throws Exception {
         StringBuilder plan = new StringBuilder();
         try (var statement = connection.prepareStatement("EXPLAIN QUERY PLAN " + sql)) {
@@ -232,33 +328,67 @@ class SqliteSnapshotBusinessContentReadCostTest {
         return plan.toString();
     }
 
-    /** The given connection, which also records the text of each statement it prepares. */
-    private static Connection recording(Connection real, List<String> prepared) {
-        return (Connection) Proxy.newProxyInstance(
-                Connection.class.getClassLoader(),
-                new Class<?>[] {Connection.class},
-                (proxy, method, arguments) -> {
-                    if (method.getName().equals("prepareStatement")) {
-                        prepared.add((String) arguments[0]);
+    /** What a connection was asked: the text of each statement prepared, the queries run and the rows they returned. */
+    static final class Meter {
+        final List<String> prepared = new ArrayList<>();
+        int executed;
+        int rows;
+    }
+
+    static Connection metered(Connection real, Meter meter) {
+        return observed(Connection.class, real, (call, arguments, result) -> {
+            if (!call.equals("prepareStatement")) {
+                return result;
+            }
+            meter.prepared.add((String) arguments[0]);
+            return observed(PreparedStatement.class, (PreparedStatement) result, (query, none, rows) -> {
+                if (!query.equals("executeQuery")) {
+                    return rows;
+                }
+                meter.executed++;
+                return observed(ResultSet.class, (ResultSet) rows, (read, column, value) -> {
+                    if (read.equals("next") && Boolean.TRUE.equals(value)) {
+                        meter.rows++;
                     }
+                    return value;
+                });
+            });
+        });
+    }
+
+    private interface Observer {
+        Object after(String method, Object[] arguments, Object result);
+    }
+
+    private static <T> T observed(Class<T> type, T real, Observer observer) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+                (proxy, method, arguments) -> {
                     try {
-                        return method.invoke(real, arguments);
+                        return observer.after(method.getName(), arguments, method.invoke(real, arguments));
                     } catch (InvocationTargetException failure) {
                         throw failure.getCause();
                     }
-                });
+                }));
     }
 
-    private static Read read(Path database, KnowledgeSnapshotId snapshotId) throws Exception {
-        List<String> prepared = new ArrayList<>();
+    private static SnapshotBusinessContent unarchived(Path database, KnowledgeSnapshotId snapshotId, Meter meter)
+            throws Exception {
         try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath())) {
-            SnapshotBusinessContent content =
-                    new SqliteSnapshotBusinessContentReader(recording(real, prepared)).find(snapshotId).orElseThrow();
-            return new Read(content, prepared.size());
+            return new SqliteSnapshotBusinessContentStore(metered(real, meter))
+                    .findUnarchivedContent(snapshotId).orElseThrow();
         }
     }
 
-    private static void store(Path database, ProjectSpecificationId projectId, SnapshotBusinessContent content) {
+    private static Read read(Path database, KnowledgeSnapshotId snapshotId) throws Exception {
+        Meter meter = new Meter();
+        try (Connection real = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath())) {
+            SnapshotBusinessContent content =
+                    new SqliteSnapshotBusinessContentReader(metered(real, meter)).find(snapshotId).orElseThrow();
+            return new Read(content, meter.prepared.size());
+        }
+    }
+
+    static void store(Path database, ProjectSpecificationId projectId, SnapshotBusinessContent content) {
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var versions = new SqliteVersionedRequirementStore(database);
              var store = new SqliteSnapshotBusinessContentStore(database)) {
@@ -277,7 +407,7 @@ class SqliteSnapshotBusinessContentReadCostTest {
     }
 
     /** A snapshot of {@code owners} scenarios, changes, constraints and criteria, each with several child values. */
-    private static SnapshotBusinessContent content(ProjectSpecificationId projectId, int owners) {
+    static SnapshotBusinessContent content(ProjectSpecificationId projectId, int owners) {
         Evidence evidence = new Evidence(
                 EvidenceId.generate(), SourceLocator.file("specs/content.md"), Optional.empty(), Optional.empty());
         Evidence second = new Evidence(
@@ -325,6 +455,50 @@ class SqliteSnapshotBusinessContentReadCostTest {
                 List.of(),
                 sortedLikeTheStore(criteria, criterion -> criterion.id().toString()),
                 sortedLikeTheStore(List.of(evidence, second), item -> item.id().toString()), 0);
+    }
+
+    /**
+     * Another snapshot with the elements of {@code current} and {@code archived} archived changes, each owning one
+     * element of every kind, citing an evidence of its own and one the current changes cite too.
+     */
+    static SnapshotBusinessContent withArchive(SnapshotBusinessContent current, int archived) {
+        List<ChangeProposal> changes = new ArrayList<>(current.changes());
+        List<Constraint> constraints = new ArrayList<>(current.constraints());
+        List<DesignDecision> decisions = new ArrayList<>(current.designDecisions());
+        List<ImplementationTask> tasks = new ArrayList<>(current.tasks());
+        List<AcceptanceCriterion> criteria = new ArrayList<>(current.acceptanceCriteria());
+        List<Evidence> evidence = new ArrayList<>(current.evidence());
+        ProjectSpecificationId projectId = current.changes().getFirst().projectId();
+        EvidenceId shared = current.evidence().getFirst().id();
+        for (int index = 0; index < archived; index++) {
+            Evidence own = new Evidence(EvidenceId.generate(), SourceLocator.file("archive/" + index + ".md"),
+                    Optional.empty(), Optional.empty());
+            evidence.add(own);
+            Provenance provenance = new Provenance(
+                    new ProviderId("test-provider"), Optional.of("1.0"), own.source(),
+                    Optional.of("ARCHIVED-" + index), Optional.of("revision"), own.id());
+            ChangeProposal change = new ChangeProposal(
+                    ChangeId.generate(), projectId, Optional.of("OLD-" + index), "Archived " + index, "Intent",
+                    List.of("scope"), List.of("out of scope"), List.of("risk"),
+                    ChangeSourceFiling.archived(Optional.of(LocalDate.of(2026, 1, 1))), provenance);
+            changes.add(change);
+            constraints.add(new Constraint(
+                    ConstraintId.generate(), change.id(), "Constraint",
+                    ConstraintApplicability.APPLICABLE, ConstraintSeverity.ERROR, ConstraintSatisfaction.UNKNOWN,
+                    new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED,
+                            List.of(ChangeLifecycleState.SPECIFIED)),
+                    List.of(own.id(), shared), provenance));
+            decisions.add(new DesignDecision(
+                    DesignDecisionId.generate(), change.id(), "Decision", "Because", provenance));
+            tasks.add(new ImplementationTask(
+                    TaskId.generate(), change.id(), Optional.of("TASK"), "Task", true, provenance));
+            criteria.add(new AcceptanceCriterion(
+                    AcceptanceCriterionId.generate(), Optional.empty(), Optional.of(change.id()),
+                    "Criterion", "condition", VerificationStatus.VERIFIED, List.of(own.id(), shared), provenance));
+        }
+        return new SnapshotBusinessContent(
+                KnowledgeSnapshotId.generate(), SpecificationVersionId.generate(), current.specifications(),
+                current.scenarios(), changes, constraints, decisions, tasks, criteria, evidence, 0);
     }
 
     /** The store returns each list in the order of its identifiers; the expected value is built in that order. */

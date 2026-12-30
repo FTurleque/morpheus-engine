@@ -45,6 +45,7 @@ import java.util.Set;
 /** Unified M2 OpenSpec read adapter with explicit per-category outcomes. */
 public final class OpenSpecSpecificationContentReader implements SpecificationContentReader {
     private static final String ARCHIVE_LEFT_OUT = "at least one archived change exceeds the budget of the archive";
+    private static final String ARCHIVE_EXCLUDED = "the request excludes the archived changes, which were not read";
 
     private final OpenSpecSpecificationProvider provider;
     private final OpenSpecCurrentSpecificationReader currentReader;
@@ -206,7 +207,9 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         addRejected(active.refusals(), diagnostics);
         state.refusedActiveChanges = active.refusals().size();
         int rejectedActive = readActiveChanges(active.roots(), request, identityResolver, probe, diagnostics, budget, state);
-        if ((needChangeMetadata || requested.contains(ReadCategory.ARCHIVES))
+        state.archiveExcluded = !request.includesArchivedChanges();
+        if (!state.archiveExcluded
+                && (needChangeMetadata || requested.contains(ReadCategory.ARCHIVES))
                 && probe.capabilities().contains(ProviderCapability.READ_ARCHIVES)) {
             readArchive(request, identityResolver, probe, diagnostics, archiveBudget, state);
         }
@@ -413,10 +416,12 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         if (state.archivesLeftOut > 0) {
             return partialByTheArchiveBudget(category, count);
         }
-        return ReadCategoryReport.of(
+        return new ReadCategoryReport(
                 category,
                 count == 0 ? ReadCategoryStatus.ABSENT : ReadCategoryStatus.READ,
-                count);
+                count,
+                List.of(),
+                state.archiveExcluded ? Optional.of(ARCHIVE_EXCLUDED) : Optional.empty());
     }
 
     private ReadCategoryReport deltaReport(
@@ -583,6 +588,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         private int refusedActiveChanges;
         private int rejectedChanges;
         private int rejectedArchives;
+        private boolean archiveExcluded;
         private int archivesLeftOut;
         private int droppedRequirementDeltas;
         private int skippedRequirementDeltas;

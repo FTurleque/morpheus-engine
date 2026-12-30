@@ -101,7 +101,9 @@ flowchart TD
 - `OpenSpecArchiveReader` lit les archivés du plus récent au plus ancien, sous une session de budget à eux : au-delà d'une borne,
   les plus anciens sont laissés de côté, comptés et annoncés, sans refuser le contenu courant
   ([budget d'un provider](specifications/provider-ingestion-budget.md#une-session-pour-larchive-r4)).
-- L'archive est lue quand `ARCHIVES` ou une catégorie du groupe `changes` est demandée.
+- L'archive est lue quand `ARCHIVES` ou une catégorie du groupe `changes` est demandée, sauf par une requête qui exclut les
+  changements archivés : elle n'est alors ni listée ni ouverte, et le détail des rapports `READ` et `ABSENT` du groupe le dit
+  ([lecture courante](specifications/current-workspace-read.md)).
 
 Ce que l'historique devient dans un snapshot est décrit dans
 [lecture des changements historiques](specifications/historical-change-reading.md).
@@ -233,7 +235,7 @@ aucun diagnostic ; leur sortie est figée par un test.
   (défaut, magasin d'identités) ne décrit aucune catégorie : il quitte la lecture tel quel.
 - **Deltas d'un changement rejeté** : ils sont retirés avec leurs preuves, puisqu'ils désigneraient un changement non
   publié, et `REQUIREMENT_DELTAS` passe `PARTIAL` (`[PARTIAL_INGESTION, INVALID_SOURCE]`) quand il en retire.
-- **Publication** : `sync` et `analyze-change` lisent par ce lecteur au travers de `ProjectContentIngestion`
+- **Publication** : `sync`, et `analyze-change` sans l'archive, lisent par ce lecteur au travers de `ProjectContentIngestion`
   (`morpheus-application`), qui refuse une lecture sans contenu, une catégorie `FAILED` ou une catégorie `PARTIAL` dont
   le rapport porte `INVALID_SOURCE`. Une catégorie `PARTIAL` pour une autre raison (exigence non normalisée, bloc de
   code jamais fermé, exigence sans scénario) est publiée avec ses diagnostics. Le refus est un échec d'état : il nomme

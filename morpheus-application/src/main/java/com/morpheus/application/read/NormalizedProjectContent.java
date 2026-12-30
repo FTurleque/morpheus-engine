@@ -30,7 +30,8 @@ import java.util.Set;
 /**
  * Coherent provider-neutral content produced by one normalization pass. {@code archivedChangesLeftOut} counts the
  * archived changes the source holds and this content does not, because they exceed the budget of the archive: zero for a
- * source without archive or whose archive was read whole.
+ * source without archive or whose archive was read whole. For a request without archived changes it says nothing of the
+ * archive, which was not read.
  */
 public record NormalizedProjectContent(
         ProjectSpecification project,
