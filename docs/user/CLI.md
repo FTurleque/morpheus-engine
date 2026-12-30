@@ -65,7 +65,7 @@ MORPHEUS_CONFIG_DIR
 MORPHEUS_DB
 ```
 
-Les options globales doivent précéder la commande.
+Une option globale s’écrit avant ou après la commande. Les serveurs `api` et `mcp` refusent `--json`.
 
 ## 3. Utilitaires
 

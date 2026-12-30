@@ -5,7 +5,7 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 
 | Change | Vague | Tâches | État | Relecteur |
 |---|---:|---:|---|---|
-| keep-command-help-equal-to-its-options | 16 | 0/10 | Prêt | — |
+| keep-command-help-equal-to-its-options | 16 | 10/10 | Intégré localement | contract-guardian |
 | separate-framing-drafts-from-the-model-reference | 16 | 9/9 | Intégré localement | fury:reviewer |
 | describe-the-delivered-code-in-active-pages | 13 | 12/12 | Intégré localement | fury:reviewer |
 | keep-query-guide-examples-executable | 6 | 8/8 | Intégré localement | fury:reviewer |

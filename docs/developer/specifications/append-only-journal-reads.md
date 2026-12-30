@@ -246,9 +246,6 @@ tel quel. L'audit des mutations se trie par révision puis par identité de muta
 
 - `[EXISTANT VÉRIFIÉ]` L'interdit R3 est lu dans les sources de `morpheus-store-sqlite/src/main` (fichiers `.java` et `.sql`),
   pas dans tous les modules de production ; la spec dit « the product's sources ». Les stores mémoire n'ont pas de SQL.
-- `[EXISTANT VÉRIFIÉ]` Le guide d'aide de la CLI imprime `policy audit --id ID` sans `[--offset N] [--limit N]`
-  (`MorpheusMain`, bloc d'aide M25), alors que `MorpheusPolicyCli` accepte `id`, `offset` et `limit` pour `audit` et que
-  [`docs/user/POLICY_PACKS.md`](../../user/POLICY_PACKS.md) les documente. Écart d'aide embarquée.
 - `[EXISTANT VÉRIFIÉ]` Un pack inconnu est refusé de façon différente selon le transport : HTTP 400, CLI `NOT_FOUND`
   (les deux tests le fixent). La spec dit seulement « the refusal it was before ».
 - Preuve manquante : R2 « The three transports agree » : aucun test ne demande la même page par HTTP, CLI et MCP et ne

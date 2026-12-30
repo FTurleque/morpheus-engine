@@ -114,7 +114,7 @@ public final class MorpheusCli {
                   morpheus [--json] policy override list (--project ID | --portfolio ID)
                   morpheus [--json] policy evaluate (--project ID | --portfolio ID) [--id ID]
                   morpheus [--json] policy dry-run --id ID --version ID (--project ID | --portfolio ID)
-                  morpheus [--json] policy audit --id ID
+                  morpheus [--json] policy audit --id ID [--offset N] [--limit N]
                   Rule grammar: id-or-new|description|KIND|SEVERITY|fields ; multiple rules separated by ';;'.
                   Policy evaluation and dry-run are read-only; lifecycle mutations remain a distinct controlled operation.
 

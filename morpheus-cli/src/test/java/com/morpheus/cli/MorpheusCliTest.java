@@ -212,6 +212,25 @@ class MorpheusCliTest {
     }
 
     @Test
+    void theHelpOfThePolicyAuditShowsItsPagination() {
+        Invocation help = invoke("help", "policy", "audit");
+
+        assertEquals(0, help.exitCode(), help.stderr());
+        assertEquals("  morpheus [--json] policy audit --id ID [--offset N] [--limit N]\n", help.stdout());
+    }
+
+    @Test
+    void aGlobalOptionIsReadAfterTheCommandAsBeforeIt() {
+        String data = tempDir.resolve("data").toString();
+
+        Invocation before = invoke("--json", "--data-dir", data, "paths");
+
+        assertEquals(0, before.exitCode(), before.stderr());
+        assertTrue(before.stdout().startsWith("{"), before.stdout());
+        assertEquals(before, invoke("paths", "--data-dir", data, "--json"));
+    }
+
+    @Test
     void theHelpOfACommandIsTheSameTextUnderTheJsonOption() {
         assertEquals(invoke("help", "sync"), invoke("--json", "help", "sync"));
         assertEquals(invoke("help", "sync"), invoke("sync", "--help", "--json"));
