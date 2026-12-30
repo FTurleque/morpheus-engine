@@ -1,5 +1,6 @@
 package com.morpheus.application.sync;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Assumptions;
@@ -124,7 +125,8 @@ class LocalSourceInventorySecurityTest {
         Path source = workspace.resolve("source.md");
         byte[] content = "unchanged-content".getBytes(StandardCharsets.UTF_8);
         Files.write(source, content);
-        SourceFingerprint unchangedFingerprint = SourceFingerprint.ofBytes(content);
+        SourceFingerprint unchangedFingerprint =
+                new SourceFingerprint(TextDigest.sha256(new String(content, StandardCharsets.UTF_8)));
 
         LocalSourceInventoryScanner scanner = mutationScanner((path, maxBytes) -> {
             Files.setLastModifiedTime(path, FileTime.fromMillis(1_600_000_000_000L));
@@ -222,7 +224,8 @@ class LocalSourceInventorySecurityTest {
         var entries = result.inventory().orElseThrow().entries();
         assertEquals(1, entries.size());
         assertEquals("source.md", entries.getFirst().path().toString());
-        assertEquals(SourceFingerprint.ofBytes(content), entries.getFirst().fingerprint());
+        assertEquals(new SourceFingerprint(TextDigest.sha256(new String(content, StandardCharsets.UTF_8))),
+                entries.getFirst().fingerprint());
         assertEquals(content.length, entries.getFirst().sizeBytes());
     }
 

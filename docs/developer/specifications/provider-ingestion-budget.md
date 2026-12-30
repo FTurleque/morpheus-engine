@@ -122,7 +122,7 @@ plusieurs fois.
   autant que la borne de fichiers : date du nom décroissante, nom croissant à date égale, puis les répertoires sans date.
   L'ordre du système de fichiers n'y change rien. Au-delà du nombre de répertoires qu'un scan de sources admet
   (`SourceScanPolicy`, 50 000), le décompte serait inconnu : c'est la seule borne de l'archive qui refuse toute la lecture.
-  Une synchronisation ne l'atteint pas, son scan refusant d'abord ; `composition sync`, qui ne scanne pas, l'atteint.
+  Une synchronisation, simple ou composée, ne l'atteint pas, son scan refusant d'abord.
 - `[DÉCISION]` `OpenSpecArchiveReader` lit chaque changement dans un tampon à lui. Une borne **cumulative** arrête la lecture :
   ce changement et tous les plus anciens sont laissés de côté, car essayer les suivants rendrait un historique troué dont le
   trou dépendrait des tailles. Un changement qui dépasse une borne **à lui seul** n'écarte que lui, car aucun ordre de

@@ -108,8 +108,12 @@ GET  /api/v1/projects/{projectId}/sync-status
 ```
 
 La synchronisation publie des snapshots. Un candidat ne devient `ACTIVE` qu’après validation et activation atomique.
-La révision facultative du corps est attachée au snapshot publié. Cette route publie à chaque appel, donc le champ
+La révision facultative du corps est attachée au snapshot publié. Cette route publie à chaque appel qu'elle accepte, donc le champ
 `unattachedRevision` de son reçu, qui nomme une révision demandée mais non attachée, y vaut toujours `none`.
+
+Elle refuse un projet dont l'`ACTIVE` est composé avec un autre provider que le sien : `409 STATE_CONFLICT`. Ne pas relancer : le
+refus reste le même, et aucun champ de requête ne le lève
+([`project-synchronization`, R6](specifications/project-synchronization.md#une-composition-nest-pas-remplacée-r6)).
 
 ```mermaid
 sequenceDiagram
@@ -120,6 +124,9 @@ sequenceDiagram
     participant Store
 
     Client->>API: POST /projects/{id}/sync
+    opt ACTIVE composé avec un autre provider
+        API-->>Client: 409 STATE_CONFLICT, ne pas relancer
+    end
     API->>Provider: lire workspace
     Provider-->>App: contenu normalisé
     App->>Store: BUILDING -> VALIDATING
@@ -372,7 +379,7 @@ MORPHEUS validates state invariants and may apply an explicit authorized command
 |---|---|
 | argument/body invalide | corriger la requête |
 | `NOT_FOUND` (404) | le projet, le changement, l'exigence ou la référence nommés n'existent pas ; le message nomme l'identifiant : le corriger |
-| erreur HTTP `STATE_CONFLICT` (409) | projet enregistré sans snapshot `ACTIVE` : lancer `sync` ; synchronisation refusée : lire le message ; validation du snapshot en échec : relancer, puis consulter le journal opérationnel si le refus revient ; état déplacé par une autre synchronisation : relire l'état, puis relancer ; refus d'identité : corriger la source ; tout autre conflit de stockage, d'historique publié ou d'état, rendu de même sur toutes les routes |
+| erreur HTTP `STATE_CONFLICT` (409) | projet enregistré sans snapshot `ACTIVE` : lancer `sync` ; projet composé de plusieurs providers : ne pas relancer, l'utilisateur lance `morpheus composition sync` sur la machine qui tient la base ; autre synchronisation refusée : lire le message ; validation du snapshot en échec : relancer, puis consulter le journal opérationnel si le refus revient ; état déplacé par une autre synchronisation : relire l'état, puis relancer ; refus d'identité : corriger la source ; tout autre conflit de stockage, d'historique publié ou d'état, rendu de même sur toutes les routes |
 | `data.state=CONFLICT` | conflit métier/CAS/idempotency d’une commande valide |
 | `data.state=NOT_AUTHORIZED` | aucun provider n’expose explicitement `WRITE_CHANGE` |
 | `data.state=REQUIRES_CONFIRMATION` | confirmer explicitement avant retry |

@@ -26,8 +26,6 @@ import java.util.stream.Collectors;
  * already registered answers its project and its recorded provider, which a later registration never changes.</p>
  */
 public final class ProjectRegistration {
-    private static final int MAX_REFUSAL_DIAGNOSTICS = 8;
-
     private final SpecificationKnowledgeStore projects;
     private final PublishableProviderCatalog catalog;
 
@@ -51,7 +49,7 @@ public final class ProjectRegistration {
         if (supporting.isEmpty()) {
             throw new ProviderRegistrationRefusedException(DiagnosticCode.NO_PROVIDER_FOUND,
                     "no packaged provider supports this workspace; packaged providers: " + catalog.packagedNames()
-                            + probeRefusals(probes));
+                            + ProbeRefusals.of(probes));
         }
         int highest = supporting.stream().mapToInt(PublishableProvider::priority).max().orElseThrow();
         List<PublishableProvider> top = supporting.stream()
@@ -73,18 +71,6 @@ public final class ProjectRegistration {
                 .filter(candidate -> !candidate.equals(retained))
                 .sorted(Comparator.naturalOrder())
                 .toList();
-    }
-
-    /**
-     * Why each provider that recognized something in the workspace still refused it: the messages of its probe, which
-     * name sources relative to the workspace and which providers write for callers outside the machine.
-     */
-    private static String probeRefusals(List<ProviderProbeResult> probes) {
-        return probes.stream()
-                .flatMap(probe -> probe.diagnostics().stream()
-                        .map(diagnostic -> "; " + probe.providerId().value() + ": " + diagnostic.message()))
-                .limit(MAX_REFUSAL_DIAGNOSTICS)
-                .collect(Collectors.joining());
     }
 
     private static String names(List<PublishableProvider> candidates) {

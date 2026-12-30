@@ -43,6 +43,11 @@ forcée, rien n'est publié et le reçu décrit le snapshot actif. La CLI force 
 force toujours, donc publie toujours
 ([`project-synchronization`](../../developer/specifications/project-synchronization.md)).
 
+La même séquence publie le contenu réuni de plusieurs providers, par `composition sync` seulement : le scan couvre leurs sources à tous,
+chacun est lu, et l'état de composition est persisté avec le candidat, avant l'activation. Une demande ordinaire est refusée quand un
+autre provider que celui du projet a contribué au snapshot actif ; seule la CLI le remplace, par `sync --replace-composition`
+([`composed-snapshot-publication`](../../developer/specifications/composed-snapshot-publication.md)).
+
 Garanties :
 
 - Une source lue ne devient un fait publié qu'après validation.

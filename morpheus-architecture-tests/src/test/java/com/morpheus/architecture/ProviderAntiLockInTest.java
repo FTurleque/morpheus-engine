@@ -5,6 +5,7 @@ import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.ingestion.ProjectSnapshotImportResult;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.read.ProviderReadRequest;
 import com.morpheus.application.read.ReadCategory;
 import com.morpheus.application.read.SpecificationContentReader;
@@ -83,7 +84,8 @@ class ProviderAntiLockInTest {
                     snapshots,
                     new MemorySnapshotBusinessContentStore(snapshots, snapshots),
                     new MemoryTraceabilityStore(snapshots))
-                    .publishFull(content, Optional.empty(), Instant.parse("2026-10-25T00:00:00Z"));
+                    .publishFull(content, Optional.empty(), Instant.parse("2026-10-25T00:00:00Z"),
+                            SnapshotPublicationSteps.none());
 
             String name = provider.getKey().providerId().value();
             assertEquals(KnowledgeSnapshotState.ACTIVE, published.snapshot().state(), name);

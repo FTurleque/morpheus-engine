@@ -1,5 +1,6 @@
 package com.morpheus.architecture.m19;
 
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.ingestion.ProjectSnapshotImportResult;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
@@ -61,7 +62,8 @@ class FailedPublishRecoveryContractTest {
 
         try (Stores stores = Stores.open(database)) {
             NormalizedProjectContent first = content(projectId, "v1");
-            ProjectSnapshotImportResult published = stores.publisher().publishFull(first, Optional.of("revision-v1"), T0);
+            ProjectSnapshotImportResult published = stores.publisher().publishFull(first, Optional.of("revision-v1"), T0,
+                    SnapshotPublicationSteps.none());
             firstActive = published.snapshot().id();
             assertEquals(firstActive, stores.snapshots().activeSnapshot(projectId).orElseThrow().id());
             assertEquals(List.of(1L), specificationSequences(database, projectId));
@@ -69,7 +71,8 @@ class FailedPublishRecoveryContractTest {
             NormalizedProjectContent interrupted = content(projectId, "persistence-failure");
             assertThrows(KnowledgeStoreException.class,
                     () -> stores.failingPublisher().publishFull(
-                            interrupted, Optional.of("revision-failed"), T0.plusSeconds(1)));
+                            interrupted, Optional.of("revision-failed"), T0.plusSeconds(1),
+                            SnapshotPublicationSteps.none()));
 
             assertEquals(firstActive, stores.snapshots().activeSnapshot(projectId).orElseThrow().id(),
                     "a failed candidate must never replace the last valid ACTIVE snapshot");
@@ -86,7 +89,7 @@ class FailedPublishRecoveryContractTest {
             ProjectSnapshotImportResult rebuiltResult = stores.publisher().publishFull(
                     rebuilt,
                     Optional.of("revision-v2"),
-                    T0.plusSeconds(2));
+                    T0.plusSeconds(2), SnapshotPublicationSteps.none());
             rebuiltActive = rebuiltResult.snapshot().id();
 
             assertNotEquals(firstActive, rebuiltActive);

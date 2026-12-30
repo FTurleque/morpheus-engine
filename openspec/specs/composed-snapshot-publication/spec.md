@@ -1,9 +1,11 @@
+# composed-snapshot-publication Specification
+
 ## Purpose
 
 Définir qui publie un snapshot composé de plusieurs providers, l'ordre dans lequel ses états sont écrits et ce qui est refusé
 avant toute publication. Page durable : `/docs/developer/specifications/composed-snapshot-publication.md`.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Une publication composée est exécutée par un seul cas d'usage applicatif
 
@@ -39,6 +41,40 @@ DOIT laisser le snapshot précédent `ACTIVE`, le candidat en échec et le plan 
 - **WHEN** le projet est lu
 - **THEN** `composition status` rend l'état du snapshot `ACTIVE` et `sync-status` rend `REBUILD_REQUIRED`
 - **AND** un nouveau `composition sync` rétablit un état complet
+
+### Requirement: Un provider ne quitte pas une composition tant que ses sources sont là
+
+Une sonde `INVALID`, `AMBIGUOUS`, ou `UNSUPPORTED` avec un diagnostic d'erreur DOIT (MUST) faire refuser la composition avant toute
+écriture. Il en va de même d'un provider qui a contribué à l'`ACTIVE` composé, ne prend plus en charge le workspace et dont un
+répertoire de sources existe encore. Le refus DOIT nommer le provider et la raison.
+
+#### Scenario: Configuration d'un provider cassée après une composition
+- **GIVEN** un projet composé d'OpenSpec et de Structured Markdown, dont `openspec/config.yaml` ne déclare plus de schéma
+- **WHEN** `composition sync` est appelé
+- **THEN** la commande est refusée, et le refus nomme `openspec`, le statut `INVALID` et le diagnostic
+- **AND** le snapshot `ACTIVE`, son état de composition et l'état de synchronisation sont inchangés
+
+#### Scenario: Schéma non pris en charge
+- **GIVEN** le même projet, dont `openspec/config.yaml` déclare un schéma non pris en charge
+- **WHEN** `composition sync` est appelé
+- **THEN** la commande est refusée, et le refus nomme `openspec`, le statut `UNSUPPORTED` et le diagnostic
+
+#### Scenario: Configuration supprimée, sources restées
+- **GIVEN** le même projet, dont `openspec/config.yaml` est supprimé et dont le répertoire `openspec` existe encore
+- **WHEN** `composition sync` est appelé
+- **THEN** la commande est refusée, et le refus nomme `openspec` et son répertoire
+- **AND** le snapshot `ACTIVE`, son état de composition et l'état de synchronisation sont inchangés
+
+#### Scenario: Provider qui n'a jamais contribué
+- **GIVEN** un projet dont l'`ACTIVE` composé ne tient rien d'un provider, et un répertoire au nom de ses sources
+- **WHEN** `composition sync` est appelé et que la sonde de ce provider est `UNSUPPORTED` sans diagnostic
+- **THEN** la composition est publiée sans ce provider
+
+#### Scenario: Sources d'un provider retirées
+- **GIVEN** un projet composé de deux providers, dont le répertoire de sources de l'un est supprimé
+- **WHEN** `composition sync` est appelé
+- **THEN** la composition est publiée sans ce provider
+- **AND** la sortie liste les seuls providers publiés
 
 ### Requirement: Une composition ne publie que des lectures complètes
 

@@ -39,7 +39,7 @@ public final class MorpheusCli {
               paths
               projects list
               projects add --workspace PATH
-              sync [--project ID] [--revision REV] [--force]
+              sync [--project ID] [--revision REV] [--force] [--replace-composition]
               sync-status [--project ID] [--max-age-minutes N]
               requirements find [--project ID] [--query TEXT] [--offset N] [--limit N]
               changes list [--project ID] [--archived] [--offset N] [--limit N]

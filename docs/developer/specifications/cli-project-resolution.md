@@ -103,7 +103,7 @@ enregistré comme seul projet ; sous Linux, dans un clone en fins de ligne LF. L
 
 | Commande | Windows | Linux |
 |---|---|---|
-| `sync --help` | code `0`, la seule ligne `sync [--project ID] [--revision REV] [--force]`, aucun dossier de données créé | code `0`, même ligne, aucun dossier de données créé |
+| `sync --help` | code `0`, la seule ligne `sync [--project ID] [--revision REV] [--force] [--replace-composition]`, aucun dossier de données créé | code `0`, même ligne, aucun dossier de données créé |
 | `sync` | code `0`, `published=true`, projet du dépôt | code `0`, `published=true`, projet du dépôt |
 | `requirements find --query session` | code `0`, `total=3` | code `0`, `total=3` |
 | `sync-status` | code `0`, `state=FRESH` | code `0`, `state=FRESH` |

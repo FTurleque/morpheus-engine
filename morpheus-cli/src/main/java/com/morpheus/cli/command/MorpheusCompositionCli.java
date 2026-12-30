@@ -1,27 +1,17 @@
 package com.morpheus.cli.command;
 
 import com.morpheus.application.composition.CompositionQueryService;
-import com.morpheus.application.composition.CompositionSnapshotState;
 import com.morpheus.application.composition.CompositionStateView;
-import com.morpheus.application.composition.MultiProviderCompositionService;
-import com.morpheus.application.composition.MultiProviderReadService;
-import com.morpheus.application.composition.ProviderCompositionSource;
-import com.morpheus.application.identity.PersistentEntityIdentityResolver;
-import com.morpheus.application.ingestion.ObservedProjectSnapshotPublisher;
-import com.morpheus.application.ingestion.ProjectSnapshotImportService;
-import com.morpheus.application.operability.OperationalExecution;
 import com.morpheus.application.operability.OperationalRecorder;
-import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
-import com.morpheus.application.read.ProviderReadRequest;
+import com.morpheus.application.sync.IncompleteSourceScanException;
+import com.morpheus.application.sync.ProjectCompositionSynchronization;
 import com.morpheus.domain.project.ProjectSpecificationId;
-import com.morpheus.domain.provider.ProviderProbeStatus;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
-import java.time.Instant;
-import java.util.ArrayList;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -77,38 +67,22 @@ public final class MorpheusCompositionCli {
             CommandOptions options,
             PrintStream out) {
         try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
-            var project = runtime.projects().requireProject(projectId);
-            Path workspace = ProjectWorkspace.of(project);
-            List<ProviderCompositionSource> sources = new ArrayList<>();
-            for (PublishableProvider candidate : providers.providers()) {
-                if (candidate.provider().probe(workspace).status() == ProviderProbeStatus.SUPPORTED) {
-                    sources.add(new ProviderCompositionSource(candidate.id(), candidate.priority(), true));
-                }
-            }
-            if (sources.isEmpty()) {
-                throw new IllegalStateException("no supported real provider detected in workspace: " + workspace);
-            }
-
-            var identityResolver = new PersistentEntityIdentityResolver(runtime.identities());
-            var result = new MultiProviderReadService(
-                    providers.providers().stream().map(PublishableProvider::reader).toList(),
-                    new MultiProviderCompositionService(),
-                    new OperationalExecution(recorder))
-                    .read(ProviderReadRequest.all(workspace, projectId), identityResolver, sources);
-
-            var imported = new ObservedProjectSnapshotPublisher(
-                    new ProjectSnapshotImportService(
-                            runtime.snapshots(),
-                            runtime.requirements(),
-                            runtime.content(),
-                            runtime.traceability()),
-                    recorder)
-                    .publishFull(result.content(), options.optional("revision"), Instant.now());
-            CompositionSnapshotState state = CompositionSnapshotState.from(imported.snapshot().id(), result);
-            runtime.compositions().save(state);
-            CompositionStateView view = CompositionStateView.from(state, result.content().archivedChangesLeftOut());
+            Path workspace = ProjectWorkspace.of(runtime.projects().requireProject(projectId));
+            CompositionStateView view = new ProjectCompositionSynchronization(
+                    runtime.snapshots(),
+                    runtime.requirements(),
+                    runtime.content(),
+                    runtime.traceability(),
+                    runtime.identities(),
+                    runtime.compositions(),
+                    runtime.syncState(),
+                    recorder,
+                    Clock.systemUTC())
+                    .synchronize(projectId, providers, workspace, options.optional("revision"));
             write(view, parsed.json(), out, false);
             return CliExitCode.SUCCESS.code();
+        } catch (IncompleteSourceScanException incomplete) {
+            throw CliFailure.state("source scan is incomplete: " + incomplete.failures());
         }
     }
 

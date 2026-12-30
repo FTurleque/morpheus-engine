@@ -4,7 +4,8 @@ Spec de référence : [`openspec/specs/project-synchronization/spec.md`](../../.
 · Changement archivé `2026-12-26-synchronize-a-project-through-one-application-use-case`
 · R4 ajoutée par le changement `2026-12-29-attach-a-source-revision-only-to-a-published-snapshot`
 · R5 ajoutée par le changement `2026-12-30-classify-named-synchronization-refusals-once`
-· Relevé du 2026-12-26 sur `2e8f0ffca` ; R4 et ses deux vues : relevé du 2026-12-29 ; R5, sa vue et le tableau des refus :
+· R6 ajoutée par le changement `2026-12-30-publish-a-composed-snapshot-through-an-application-use-case`
+· Relevé du 2026-12-26 sur `2e8f0ffca` ; R4 et ses deux vues : relevé du 2026-12-29 ; R5, R6, leurs vues et le tableau des refus :
 relevé du 2026-12-30.
 
 ## Objet et périmètre
@@ -17,10 +18,11 @@ surface qui la déclenche.
   [`mcp-project-bootstrap.md`](mcp-project-bootstrap.md)), qui appellent
   `com.morpheus.application.sync.ProjectSynchronization`.
 - **Inclus** : l'enchaînement scan, plan, lecture, publication, clôture ; le reçu ; le refus d'un scan incomplet ; la
-  règle qui réserve cet enchaînement au cas d'usage ; la révision que l'état enregistre.
+  règle qui réserve cet enchaînement au cas d'usage ; la révision que l'état enregistre ; le refus de remplacer une composition.
 - **Exclus** : ce qu'une lecture incomplète refuse ([`project-ingestion-port.md`](project-ingestion-port.md)) ; la
-  frontière et le coût du scan ([`workspace-boundary-scan-cost.md`](workspace-boundary-scan-cost.md)) ; la composition de
-  plusieurs providers (`composition sync`), qui n'emploie ni ce planificateur ni ce scan.
+  frontière et le coût du scan ([`workspace-boundary-scan-cost.md`](workspace-boundary-scan-cost.md)) ; la publication de
+  plusieurs providers par `composition sync`, un cas d'usage voisin
+  ([`composed-snapshot-publication.md`](composed-snapshot-publication.md)).
 
 ## Exigences
 
@@ -31,6 +33,7 @@ surface qui la déclenche.
 | R3 | Le reçu d'une synchronisation qui ne publie rien décrit le snapshot en vigueur | `published=false`, identifiant et décomptes du snapshot `ACTIVE` | `[EXIGENCE]` |
 | R4 | Une révision de source n'est attachée qu'à un snapshot publié | l'état porte la révision de l'`ACTIVE` ; le reçu nomme la révision demandée qui en diffère | `[EXIGENCE]` |
 | R5 | Un refus nommé d'une synchronisation est un refus d'état sur chaque surface | code 4 par la CLI, `409 STATE_CONFLICT` par HTTP, échec d'outil par MCP, avec le message du refus ; jamais compté comme erreur interne ; avant la publication il laisse l'`ACTIVE` en place, après elle il ne la défait pas | `[EXIGENCE]` |
+| R6 | Une synchronisation simple ne remplace pas une composition sans demande explicite | refus sur toute surface quand un autre provider a contribué à l'`ACTIVE` ; seule la CLI remplace, par `--replace-composition` | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -67,8 +70,8 @@ décompte des liens n'a pas de lecture propre : il charge les liens du snapshot 
 ### La révision enregistrée (R4)
 
 `[EXISTANT VÉRIFIÉ]` Une révision est opaque : MORPHEUS ne vérifie pas qu'elle correspond au workspace. Un snapshot reçoit la
-sienne quand il est publié, et n'en change plus. Après une synchronisation réussie, l'état porte celle du snapshot
-`ACTIVE`, sauf si une composition publie pendant qu'elle se clôt (voir plus bas). Quand rien n'est publié,
+sienne quand il est publié, et n'en change plus. Après une synchronisation réussie, simple ou composée, l'état porte celle du
+snapshot `ACTIVE`. Quand rien n'est publié,
 `ProjectSynchronization` lit l'`ACTIVE` avant de clore le plan, et `SyncPlan#withoutPublication` donne à l'inventaire enregistré la
 révision de ce snapshot. `sync-status` rend alors la révision du snapshot que les autres commandes lisent.
 
@@ -88,22 +91,38 @@ révision de ce snapshot. `sync-status` rend alors la révision du snapshot que 
 
 - L'écart « B / A » vient d'une base écrite par 1.2.5 ou avant, qui enregistrait toute révision demandée. Aucune migration ne le
   répare : la première synchronisation le résorbe.
-- Les trois lignes où l'`ACTIVE` porte C viennent de `composition sync --revision C`, qui publie sans écrire l'état de
-  synchronisation. Une publication par `sync` remplace alors le snapshot composé.
+- Les trois lignes où l'`ACTIVE` porte C viennent d'une base où 1.2.5 ou avant a exécuté `composition sync --revision C`, sans écrire
+  l'état de synchronisation. Elles ne valent que pour une composition du seul provider du projet : quand un autre a contribué,
+  `sync` refuse (R6). `composition sync` écrit maintenant l'état avec sa révision, et la première ligne s'applique.
 - Une révision seule ne déclenche aucune publication. Pour attacher B sans changement : `sync --force --revision B`. HTTP publie à
   chaque appel, donc attache toujours la sienne.
 - Après B demandée sans effet, une source modifiée puis synchronisée avec A donne `REVISION_INCONSISTENCY` : les octets ont changé
   sous une même révision.
 - Le réessai de la clôture, la reconnaissance d'un succès déjà écrit et la clôture en échec lisent le même plan, donc la révision de
   l'`ACTIVE`. Une autre `sync` qui déplace l'état entre la lecture de l'`ACTIVE` et la clôture fait refuser celle-ci.
-- Exception : `composition sync` publie sans toucher `SyncStateStore`, donc sans provoquer ce refus. Si elle active son snapshot
-  entre cette lecture et la clôture, l'état garde la révision du snapshot précédent et le reçu décrit ce dernier. L'écart dure
-  jusqu'à la `sync` suivante, qui le traite selon la table.
 
 La CLI écrit `unattachedRevision=none` quand il n'y a rien à dire, et `null` en JSON ; HTTP et MCP écrivent `none`. Limite
 acceptée : une révision nommée littéralement `none` ne se distingue pas de l'absence, sauf dans le JSON de la CLI.
 
-### Refus et état laissé (R2, R5)
+### Une composition n'est pas remplacée (R6)
+
+`[EXISTANT VÉRIFIÉ]` `ComposedSnapshotGuard` protège l'`ACTIVE` quand son état de composition nomme un provider disponible autre que
+celui du projet : une synchronisation simple en retirerait le contenu. Une composition du seul provider du projet n'est pas protégée.
+
+- **Avant le scan** : `sync`, `sync --force`, `sync_project` et la route HTTP refusent, même quand aucune source n'a changé. Le refus
+  coûte la lecture de l'`ACTIVE` et de son état ; rien n'est écrit, pas même une tentative.
+- **Sur l'`ACTIVE` du moment** : la garde est relue avant de décrire un snapshot sans publier, et juste avant l'activation. Une
+  composition activée pendant la synchronisation reste `ACTIVE`. Entre cette relecture et l'activation, celle-ci exige encore
+  l'`ACTIVE` que la publication a lu. Le plan est clos en échec, et le candidat écarté par la garde reste `READY`, jamais actif.
+- **Remplacer** : `sync --replace-composition`, sur la CLI seule, publie le contenu du seul provider du projet, même sans source
+  modifiée. Le snapshot composé reste dans l'historique avec son état. Sur un `ACTIVE` non protégé, l'option force seulement la
+  publication. `--force` ne suffit pas.
+
+Le message nomme les providers et `morpheus composition sync --project <id>`, dit de lancer cette commande sur la machine qui tient la
+base, et que réessayer donne le même refus. Il est le même
+en HTTP et en MCP, sans chemin ni option de remplacement ; la CLI y ajoute `--replace-composition`.
+
+### Refus et état laissé (R2, R5, R6)
 
 `[EXISTANT VÉRIFIÉ]` Toute exception levée après la préparation du plan le clôt en échec, puis est relancée. Si la clôture
 échoue à son tour, l'appelant reçoit toujours l'échec d'origine, qui porte l'autre en exception supprimée.
@@ -117,6 +136,7 @@ acceptée : une révision nommée littéralement `none` ne se distingue pas de l
 | continuité demandée depuis une clé inconnue | `IdentityContinuityException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | `BASELINE_INCONSISTENT` |
 | validation du snapshot qui échoue | `SnapshotValidationException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | `BASELINE_INCONSISTENT` |
 | snapshot peut-être publié, état non écrit | `SyncBaselineInconsistentException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | `BASELINE_INCONSISTENT` |
+| `ACTIVE` composé avec un autre provider | `ComposedSnapshotException` | `STATE_ERROR`, avec l'option de remplacement | `409 STATE_CONFLICT` | échec d'outil | aucun : refusé avant le plan ; `BASELINE_INCONSISTENT` si la composition apparaît pendant l'appel |
 | provider du projet non embarqué | `ProviderNotPackagedException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | aucun : refusé avant le plan |
 | répertoire du projet disparu, ou racine non locale ([`registered-workspace-resolution`](registered-workspace-resolution.md)) | `RegisteredWorkspaceUnavailableException` | `STATE_ERROR`, avec la racine | `409 STATE_CONFLICT` | échec d'outil | aucun : refusé avant le plan |
 
@@ -145,8 +165,9 @@ surface.
 ### La règle (R1)
 
 `[EXISTANT VÉRIFIÉ]` Aucune classe de `com.morpheus.cli..`, `com.morpheus.api..` ou `com.morpheus.mcp..` ne dépend
-d'`IncrementalSyncService`. La règle n'a aucune exception : `MorpheusCompositionCli` publie une composition sans ce
-planificateur, donc aucune liste nommée n'existe.
+d'`IncrementalSyncService`, ni des services de publication `ProjectSnapshotImportService` et `ObservedProjectSnapshotPublisher`. La
+règle n'a aucune exception : `MorpheusCompositionCli` appelle lui aussi un cas d'usage. Seul `MorpheusProjectCli` appelle
+`replaceComposition`.
 
 ## Diagrammes
 
@@ -157,10 +178,12 @@ planificateur, donc aucune liste nommée n'existe.
 | Composants | flowchart (composants, adaptation UML) | Qui décide de la révision enregistrée ? | surfaces, Ingestion et publication | R4 | [ci-dessous](#qui-décide-de-la-révision-enregistrée-) |
 | Séquence nominale et refus | sequenceDiagram (UML) | Que devient la révision demandée quand rien n'a changé ? | appelant, cas d'usage, planificateur, stores | R4 | [ci-dessous](#que-devient-la-révision-demandée-quand-rien-na-changé-) |
 | Séquence nominale et refus | sequenceDiagram (UML) | Que devient une collision d'identité pendant une synchronisation ? | surface, cas d'usage, identités, classement du refus | R5 | [ci-dessous](#que-devient-une-collision-didentité-pendant-une-synchronisation-) |
+| Activité | flowchart (activité, adaptation UML) | Une synchronisation simple peut-elle s'exécuter ? | Ingestion et publication | R6 | [ci-dessous](#une-synchronisation-simple-peut-elle-sexécuter-) |
+| Cas d'utilisation | flowchart (cas d'utilisation, adaptation UML) | Qui peut rafraîchir ou remplacer une composition ? | acteurs, CLI, MCP, HTTP | R6 | [ci-dessous](#qui-peut-rafraîchir-ou-remplacer-une-composition-) |
 
-Non applicables : activité (la seule décision, publier ou non, est l'`alt` de la séquence) ; classes (un record de reçu sans
-relation) ; états et persistance (ceux du plan, que cette capacité ne définit pas) ; paquets (aucune dépendance de module
-propre) ; cas d'utilisation (une seule intention) ; déploiement et contexte (aucun processus ni système externe).
+Non applicables : classes (un record de reçu sans relation) ; états et persistance (ceux du plan, que cette capacité ne définit
+pas) ; paquets (montrés par [`composed-snapshot-publication`](composed-snapshot-publication.md)) ; déploiement et contexte (aucun
+processus ni système externe).
 
 ### Qui enchaîne la synchronisation ?
 
@@ -314,6 +337,37 @@ La vue suppose un provider qui demande la continuité d'une identité, ce que ne
 échec suit le même chemin, levée par la publication. En MCP, l'outil attrape la famille et
 `McpToolFailure` écrit le refus ; en HTTP et en CLI, la table et le cadre partagés la reconnaissent.
 
+### Une synchronisation simple peut-elle s'exécuter ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié · Exigence R6.
+
+```mermaid
+flowchart TD
+    a(["sync demandé"]) --> b{"L'ACTIVE a un état de composition ?"}
+    b -->|non| ok(["Synchronisation du provider du projet"])
+    b -->|oui| c{"Un autre provider que celui du projet y a contribué ?"}
+    c -->|non| ok
+    c -->|oui| d{"Option --replace-composition ?"}
+    d -->|non| r(["Refus nommé : composition sync"])
+    d -->|oui| f(["Publication forcée du seul provider du projet"])
+```
+
+La même question est posée de nouveau sur l'`ACTIVE` du moment, avant de le décrire ou de le remplacer.
+
+### Qui peut rafraîchir ou remplacer une composition ?
+
+Type : flowchart (cas d'utilisation, adaptation UML) · Existant vérifié · Exigence R6.
+
+```mermaid
+flowchart LR
+    user(["Utilisateur de la CLI"]) --> refresh(["composition sync : rafraîchir"])
+    user --> replace(["sync --replace-composition : remplacer"])
+    agent(["Client MCP"]) --> refused(["Refus qui renvoie à la CLI"])
+    http(["Client HTTP local ou distant"]) --> refused
+```
+
+Retirer le contenu d'un provider est le choix d'une personne : aucun argument MCP ni champ HTTP ne lève le refus (ADR-0194).
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` Le décompte des liens d'un reçu sans changement charge tous les liens du snapshot `ACTIVE`, le port
@@ -321,9 +375,10 @@ La vue suppose un provider qui demande la continuité d'une identité, ce que ne
   `VersionedRequirementStore.countCurrentRequirementVersions`. Aucun budget de performance ne porte la synchronisation.
 - `[EXISTANT VÉRIFIÉ]` Un échec après la publication, ou une lecture refusée, s'enregistre `BASELINE_INCONSISTENT` : sans
   preuve que la publication n'a pas eu lieu, le planificateur ne conclut pas à un simple échec d'exécution.
-- `[EXISTANT VÉRIFIÉ]` Écart à R4 : une `composition sync` qui active son snapshot pendant la clôture d'une synchronisation
-  sans publication laisse l'état à l'ancienne révision, jusqu'à la `sync` suivante. `[PROPOSITION]` Le changement
-  `publish-a-composed-snapshot-through-an-application-use-case` ferme cet écart.
+- `[EXISTANT VÉRIFIÉ]` Écart à R4 : l'activation et l'état de synchronisation sont deux transactions. Une publication, simple ou
+  composée, peut activer son snapshot entre la lecture de l'`ACTIVE` et la clôture d'une autre synchronisation, sans publication,
+  dont la tentative est plus récente. La publication est alors refusée comme conflit d'état, son snapshot reste `ACTIVE`, et l'état
+  garde la révision du précédent jusqu'à la publication suivante.
 - `[EXISTANT VÉRIFIÉ]` `SnapshotLifecycleService#validate` range tout échec de la validation, un défaut du code compris, sous
   `SnapshotValidationException` : il est rendu comme un refus d'état et n'est pas compté. L'événement `SNAPSHOT_PUBLISH_FAILED` du
   journal opérationnel en dit la cause par son type, `causeType` ([`OPERABILITY.md`](../OPERABILITY.md)).
@@ -348,6 +403,10 @@ La vue suppose un provider qui demande la continuité d'une identité, ce que ne
 | R5 | Chaque refus sur les trois surfaces | tableau des refus, séquence de la collision | idem | [`SynchronizationRefusalOnEverySurfaceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/SynchronizationRefusalOnEverySurfaceTest.java)`#everyNamedRefusalOfASynchronizationIsARefusalOfStateOnTheThreeSurfaces` ; refus d'identité sans fichier accusé : [`OpenSpecSpecificationContentReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSpecificationContentReaderTest.java)`#aRefusalOfTheIdentityStoreAccusesNoFileOfTheWorkspace` |
 | R5 | Refus après la publication | tableau des refus | idem | `SynchronizationRefusalOnEverySurfaceTest#aRefusalThatComesAfterThePublicationDoesNotUndoIt` |
 | R5 | Échec imprévu | tableau des refus | idem | `SynchronizationRefusalOnEverySurfaceTest#aFailureTheApplicationDoesNotNameStaysAnInternalError` |
+| R6 | Refus sur les trois surfaces ; aucune source modifiée | activité, cas d'utilisation | `2026-12-30-publish-a-composed-snapshot-through-an-application-use-case` | [`ComposedSnapshotRefusalOnEverySurfaceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/ComposedSnapshotRefusalOnEverySurfaceTest.java)`#everySurfaceRefusesToReplaceTheCompositionAndWritesNothing` ; serveur distant : `RemoteSynchronizationOfAComposedProjectTest#theRemoteServerRefusesToReplaceACompositionAndWritesNothing` ; coût et écritures : `ProjectSynchronizationTest#aCompositionOfAnotherProviderIsRefusedBeforeAnythingIsScannedReadOrWritten` |
+| R6 | Remplacement volontaire | activité | idem | `ComposedSnapshotRefusalOnEverySurfaceTest#theOptionReplacesTheCompositionByTheContentOfTheProjectProviderAndTheHistoryKeepsIt`, `#theOptionOnASnapshotThatIsNotComposedOnlyForcesThePublication` ; réservé à la CLI : `SynchronizationHasOneUseCaseArchitectureTest#onlyTheCommandLineReplacesAComposition` (violation plantée vue rouge, puis retirée) |
+| R6 | Composition du seul provider du projet | activité | idem | `ComposedSnapshotRefusalOnEverySurfaceTest#aCompositionOfTheProjectProviderAloneIsSynchronizedOnEverySurface` ; révision reprise : `ProjectCompositionSynchronizationTest#theRevisionOfACompositionOfOneProviderIsKnownToTheNextSynchronization` |
+| R6 | Composition activée pendant une synchronisation simple | activité | idem | `ProjectSynchronizationTest#aCompositionActivatedDuringTheReadIsKept`, `#aCompositionActivatedDuringThePublicationIsKept`, `#aCompositionActivatedAfterTheGuardIsKeptByTheActivation`, `#aCompositionActivatedWhileNothingChangedIsNotDescribed` |
 
 Chaque issue du cas d'usage a son test unitaire dans
 [`ProjectSynchronizationTest`](../../../morpheus-application/src/test/java/com/morpheus/application/sync/ProjectSynchronizationTest.java).

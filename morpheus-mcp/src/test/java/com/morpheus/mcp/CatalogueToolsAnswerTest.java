@@ -1,5 +1,6 @@
 package com.morpheus.mcp;
 
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.application.operability.OperationalRecorder;
@@ -231,7 +232,8 @@ class CatalogueToolsAnswerTest {
              SqliteSnapshotBusinessContentStore businessContent = new SqliteSnapshotBusinessContentStore(database);
              SqliteTraceabilityStore traceability = new SqliteTraceabilityStore(database)) {
             new ProjectSnapshotImportService(snapshots, requirements, businessContent, traceability)
-                    .publishFull(content, Optional.of("m15-test"), Instant.parse("2026-07-26T10:00:00Z"));
+                    .publishFull(content, Optional.of("m15-test"), Instant.parse("2026-07-26T10:00:00Z"),
+                            SnapshotPublicationSteps.none());
         }
         return new Fixture(project, List.copyOf(specifications), specification, requirement, scenario, change, constraint, decision, task);
     }

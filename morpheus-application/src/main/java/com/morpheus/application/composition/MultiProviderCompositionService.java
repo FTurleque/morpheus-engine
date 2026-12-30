@@ -1,5 +1,6 @@
 package com.morpheus.application.composition;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.provenance.Provenance;
@@ -199,9 +200,7 @@ public final class MultiProviderCompositionService {
         addRaw(target, contribution, "project", "project:" + key, CompositionEntityType.PROJECT, key, "displayName",
                 project.displayName());
         addRaw(target, contribution, "project", "project:" + key, CompositionEntityType.PROJECT, key, "rootLocator",
-                "sha256:" + com.morpheus.application.sync.SourceFingerprint
-                        .ofBytes(project.rootLocator().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))
-                        .sha256());
+                "sha256:" + TextDigest.sha256(project.rootLocator().toString()));
     }
 
     private void observeScenario(

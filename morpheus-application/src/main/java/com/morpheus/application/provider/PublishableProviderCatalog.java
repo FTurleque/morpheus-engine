@@ -1,6 +1,7 @@
 package com.morpheus.application.provider;
 
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.domain.diagnostic.DiagnosticSeverity;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.provider.ProviderProbeResult;
 
@@ -71,11 +72,33 @@ public final class PublishableProviderCatalog {
         return registry.probeAll(workspace);
     }
 
-    /** The packaged providers that support {@code workspace}, in the order of their identifiers. */
+    /**
+     * The packaged providers that support {@code workspace}, in the order of their identifiers, for a caller that
+     * publishes the content of them all. A provider that does not support it and reports no error is left out.
+     *
+     * @throws UndecidedProviderException when a probe answers INVALID or AMBIGUOUS, or UNSUPPORTED with an error: that
+     *         provider recognizes sources it cannot read, and leaving it out would drop its content without a word
+     */
     public List<PublishableProvider> supporting(Path workspace) {
-        return probeAll(workspace).stream()
+        List<ProviderProbeResult> probes = probeAll(workspace);
+        List<ProviderProbeResult> undecided = probes.stream()
+                .filter(PublishableProviderCatalog::isUndecided)
+                .toList();
+        if (!undecided.isEmpty()) {
+            throw new UndecidedProviderException(undecided);
+        }
+        return probes.stream()
                 .filter(ProviderProbeResult::supported)
                 .map(probe -> find(probe.providerId()).orElseThrow())
                 .toList();
+    }
+
+    private static boolean isUndecided(ProviderProbeResult probe) {
+        return switch (probe.status()) {
+            case INVALID, AMBIGUOUS -> true;
+            case UNSUPPORTED -> probe.diagnostics().stream()
+                    .anyMatch(diagnostic -> diagnostic.severity() == DiagnosticSeverity.ERROR);
+            case SUPPORTED -> false;
+        };
     }
 }

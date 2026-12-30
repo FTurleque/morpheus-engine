@@ -119,7 +119,8 @@ export != mutation
 Le tool `sync_project` écrit dans la base de MORPHEUS, jamais dans le workspace : il publie un snapshot du projet désigné
 par `projectId`, sans chemin, sans forçage et sans confirmation (ADR-0194). Son reçu dit combien de changements archivés le
 snapshot n'a pas (`archivedChangesLeftOut`), et quelle révision demandée n'a pas été attachée faute de publication
-(`unattachedRevision`). Aucun tool n'enregistre un projet. Détail et
+(`unattachedRevision`). Un projet dont le snapshot `ACTIVE` est composé avec un autre provider est refusé : l'utilisateur le
+rafraîchit par `morpheus composition sync`. Aucun tool n'enregistre un projet. Détail et
 refus : [`mcp-project-bootstrap`](specifications/mcp-project-bootstrap.md).
 
 Le tool `get_quality_report` rend le rapport de la commande `quality`, constats par page. Le tool `analyze_change` relit le

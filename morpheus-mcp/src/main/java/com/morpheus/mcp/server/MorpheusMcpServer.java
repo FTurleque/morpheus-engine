@@ -82,29 +82,30 @@ public final class MorpheusMcpServer {
             must do and why, not to read its source code.
 
             Getting a projectId: start with list_projects. It returns the identifier (UUID) most tools take, with the \
-            workspace of each project. A project that is not listed is not registered, and no tool registers one: ask \
-            the user to run `morpheus projects add --workspace <directory>`. Never guess an identifier: take it from a \
-            previous answer or from the user.
+            workspace of each project. A project not listed is not registered; no tool registers one: ask the user to \
+            run `morpheus projects add --workspace <directory>`. Never guess an identifier: take it from a previous \
+            answer or from the user.
 
             Reading: continue with get_current_specification, find_requirements or list_changes, then follow the \
             identifiers they return. Reads describe the ACTIVE snapshot, the last one published by a \
             synchronization, not the files as they are now. get_sync_status tells how fresh it is; when it is not \
-            FRESH, or when the specification files changed since, sync_project reads the registered workspace again \
-            and publishes a new snapshot. A list is a page: use offset and limit, and read on while hasMore is true. \
-            UNKNOWN means that the information is missing; it is neither a pass nor a failure.
+            FRESH, or when the specification files changed, sync_project reads the registered workspace again \
+            and publishes a new snapshot. It refuses a project composed of several providers: do not retry, ask the \
+            user to run `morpheus composition sync --project <projectId>`. A list is a page: use offset and limit, and \
+            read on while hasMore is true. UNKNOWN means missing information, neither a pass nor a failure.
 
             """;
     private static final String CORE_INSTRUCTIONS = """
             Writing: sync_project is the only tool here that writes (its readOnlyHint is false). It writes to the \
-            MORPHEUS database only and may be called whenever the data is out of date. evaluate_change_transition \
-            tells whether a transition is allowed; it applies nothing.
+            MORPHEUS database only and may be called whenever the data is out of date, except for a composed project. \
+            evaluate_change_transition tells whether a transition is allowed; it applies nothing.
 
             Profile: this server serves the short catalogue, core. Portfolios, saved views, policy packs, reasoning \
             and applying a transition are not in it: the user gets them by launching it with `--tools all`.""";
     private static final String ALL_INSTRUCTIONS = """
             Writing: some tools write; their readOnlyHint is false. sync_project writes to the MORPHEUS database only \
-            and may be called whenever the data is out of date. Call another one, such as those that create a \
-            portfolio, a saved view or a policy pack, only when the user asked for it. \
+            and may be called whenever the data is out of date, except for a composed project. Call another one, such \
+            as those that create a portfolio, a saved view or a policy pack, only when the user asked for it. \
             apply_change_lifecycle_transition also needs the user's explicit confirmation and the expected revision; \
             evaluate_change_transition tells whether a transition is allowed without applying it.
 

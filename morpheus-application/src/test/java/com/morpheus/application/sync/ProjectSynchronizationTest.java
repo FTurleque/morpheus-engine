@@ -1,48 +1,31 @@
 package com.morpheus.application.sync;
 
-import com.morpheus.application.identity.EntityIdentityBinding;
-import com.morpheus.application.identity.EntityIdentityKey;
-import com.morpheus.application.identity.EntityIdentityResolver;
-import com.morpheus.application.identity.EntityIdentityStore;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
-import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.operability.OperationalEventSink;
 import com.morpheus.application.operability.OperationalMetrics;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.provider.FixedPublishableProvider;
 import com.morpheus.application.provider.PublishableProvider;
-import com.morpheus.application.query.PageRequest;
-import com.morpheus.application.read.NormalizedProjectContent;
-import com.morpheus.application.read.ProviderReadRequest;
-import com.morpheus.application.read.ProviderReadResult;
-import com.morpheus.application.read.ReadCategoryReport;
 import com.morpheus.application.read.ReadCategoryStatus;
-import com.morpheus.application.read.SpecificationContentReader;
 import com.morpheus.application.store.InMemorySnapshotStores;
+import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.diagnostic.Diagnostic;
 import com.morpheus.domain.diagnostic.DiagnosticCode;
-import com.morpheus.domain.evidence.Evidence;
-import com.morpheus.domain.evidence.EvidenceId;
-import com.morpheus.domain.identity.DomainIdentity;
-import com.morpheus.domain.project.ProjectSpecification;
 import com.morpheus.domain.project.ProjectSpecificationId;
-import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
-import com.morpheus.domain.requirement.Requirement;
-import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
-import com.morpheus.domain.source.SourceLocator;
-import com.morpheus.domain.specification.Specification;
-import com.morpheus.domain.specification.SpecificationId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -68,16 +51,17 @@ class ProjectSynchronizationTest {
     private static final Optional<String> NO_REVISION = Optional.empty();
     private static final SyncPlan.Trigger FORCED = SyncPlan.Trigger.manual().forced();
     private static final SyncPlan.Trigger ON_CHANGE = SyncPlan.Trigger.manual();
-    private static final Diagnostic WARNING =
+    static final Diagnostic WARNING =
             Diagnostic.warning(DiagnosticCode.PARTIAL_INGESTION, "one heading was skipped", Map.of());
 
     private final ProjectSpecificationId projectId = ProjectSpecificationId.generate();
     private final InMemorySnapshotStores stores = new InMemorySnapshotStores();
-    private final RevisionedSyncState state = new RevisionedSyncState();
+    private final RevisionedSyncState state = new RevisionedSyncState(projectId);
+    private final ComposedSnapshots compositions = new ComposedSnapshots();
     private final OperationalMetrics metrics = new OperationalMetrics();
-    private final ScriptedReader reader = new ScriptedReader();
+    private final ScriptedReader reader = new ScriptedReader("scripted", projectId);
     private final ProjectSynchronization synchronization = new ProjectSynchronization(
-            stores, stores, stores, stores, new NoIdentities(), state,
+            stores, stores, stores, stores, new NoIdentities(), compositions, state,
             new OperationalRecorder(OperationalEventSink.noop(), metrics), Clock.fixed(AT, ZoneOffset.UTC));
 
     @TempDir
@@ -126,7 +110,7 @@ class ProjectSynchronizationTest {
         ProjectSynchronization counted = new ProjectSynchronization(
                 recorded(SpecificationKnowledgeStore.class, calls), recorded(VersionedRequirementStore.class, calls),
                 recorded(SnapshotBusinessContentStore.class, calls), recorded(TraceabilityStore.class, calls),
-                new NoIdentities(), state, OperationalRecorder.noop(), Clock.fixed(AT, ZoneOffset.UTC));
+                new NoIdentities(), compositions, state, OperationalRecorder.noop(), Clock.fixed(AT, ZoneOffset.UTC));
 
         counted.synchronize(projectId, provider(), workspace, NO_REVISION, ON_CHANGE);
 
@@ -142,7 +126,11 @@ class ProjectSynchronizationTest {
     private <T> T observed(Class<T> port, Consumer<String> beforeCall) {
         return port.cast(Proxy.newProxyInstance(port.getClassLoader(), new Class<?>[] {port}, (proxy, method, arguments) -> {
             beforeCall.accept(method.getName());
-            return method.invoke(stores, arguments);
+            try {
+                return method.invoke(stores, arguments);
+            } catch (InvocationTargetException refused) {
+                throw refused.getCause();
+            }
         }));
     }
 
@@ -270,7 +258,7 @@ class ProjectSynchronizationTest {
         assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.empty());
     }
 
-    /** {@code composition sync} publishes its revision and never writes the state, which names it at the next sync. */
+    /** A database {@code composition sync} of a version up to 1.2.5 wrote: the snapshot names C, the state nothing. */
     @Test
     void aRevisionThatAnotherPublicationAttachedIsTakenByTheStateThenPublishedAwayOnceItIsOmittedAgain() {
         synchronize("C", FORCED);
@@ -285,7 +273,7 @@ class ProjectSynchronizationTest {
                 synchronize(ON_CHANGE).fullRebuildReason());
     }
 
-    /** {@code composition sync} leaves a project without any recorded inventory: nothing says its sources are unchanged. */
+    /** A project only {@code composition sync} of a version up to 1.2.5 published: it recorded no inventory. */
     @Test
     void aProjectThatOnlyACompositionPublishedIsPublishedByItsFirstSynchronizationWhateverTheRevision() {
         for (Optional<String> requested : List.of(Optional.of("C"), NO_REVISION)) {
@@ -414,7 +402,7 @@ class ProjectSynchronizationTest {
     }
 
     private ProjectSynchronization over(SpecificationKnowledgeStore snapshots, VersionedRequirementStore requirements) {
-        return new ProjectSynchronization(snapshots, requirements, stores, stores, new NoIdentities(), state,
+        return new ProjectSynchronization(snapshots, requirements, stores, stores, new NoIdentities(), compositions, state,
                 OperationalRecorder.noop(), Clock.fixed(AT, ZoneOffset.UTC));
     }
 
@@ -554,6 +542,160 @@ class ProjectSynchronizationTest {
                 projectId, snapshotId, mode, reason, Optional.empty(), 1, 1, 1, 0, diagnostics, published)).getMessage();
     }
 
+    // An ACTIVE snapshot composed of several providers -----------------------------------------------------------
+
+    /** Nothing is read but what the refusal needs, whatever the trigger and the revision, and nothing is written. */
+    @Test
+    void aCompositionOfAnotherProviderIsRefusedBeforeAnythingIsScannedReadOrWritten() {
+        KnowledgeSnapshotId composed = synchronize("C", FORCED).snapshotId();
+        compositions.composedOf(composed, "scripted", "other");
+        ProjectSyncState before = state.current;
+        List<String> calls = new ArrayList<>();
+        ProjectSynchronization counted = new ProjectSynchronization(
+                recorded(SpecificationKnowledgeStore.class, calls), recorded(VersionedRequirementStore.class, calls),
+                recorded(SnapshotBusinessContentStore.class, calls), recorded(TraceabilityStore.class, calls),
+                new NoIdentities(), compositions, state, OperationalRecorder.noop(), Clock.fixed(AT, ZoneOffset.UTC));
+
+        for (SyncPlan.Trigger trigger : List.of(ON_CHANGE, FORCED)) {
+            for (Optional<String> revision : List.of(NO_REVISION, Optional.of("C"), Optional.of("D"))) {
+                calls.clear();
+
+                ComposedSnapshotException refused = assertThrows(ComposedSnapshotException.class,
+                        () -> counted.synchronize(projectId, provider(), workspace, revision, trigger));
+
+                assertEquals(new ProviderId("scripted"), refused.projectProvider());
+                assertTrue(refused.getMessage().contains("other"), refused.getMessage());
+                assertTrue(refused.getMessage().contains("morpheus composition sync --project " + projectId),
+                        refused.getMessage());
+                assertFalse(refused.getMessage().contains(workspace.toString()), refused.getMessage());
+                assertEquals(List.of("activeSnapshot"), calls);
+            }
+        }
+        assertSame(before, state.current);
+        assertEquals(1, reader.reads);
+        assertEquals(composed, activeSnapshot());
+        assertEquals(1, compositions.saved);
+    }
+
+    @Test
+    void aCompositionOfTheProjectProviderAloneIsSynchronizedLikeAnyOtherSnapshot() {
+        KnowledgeSnapshotId composed = synchronize(FORCED).snapshotId();
+        compositions.composedOf(composed, "scripted");
+
+        ProjectSynchronizationReceipt unchanged = synchronize(ON_CHANGE);
+        ProjectSynchronizationReceipt forced = synchronize(FORCED);
+
+        assertFalse(unchanged.published());
+        assertEquals(composed, unchanged.snapshotId());
+        assertTrue(forced.published());
+        assertEquals(Optional.empty(), compositions.find(forced.snapshotId()));
+    }
+
+    /** A provider that contributed nothing has nothing to lose. */
+    @Test
+    void aCompositionWhoseOtherProviderWasAbsentIsReplaced() {
+        KnowledgeSnapshotId composed = synchronize(FORCED).snapshotId();
+        compositions.composedWithAnAbsent(composed, "scripted", "other");
+
+        assertTrue(synchronize(FORCED).published());
+    }
+
+    @Test
+    void aCompositionIsReplacedOnlyByTheOperationThatSaysSo() {
+        KnowledgeSnapshotId composed = synchronize("C", FORCED).snapshotId();
+        compositions.composedOf(composed, "scripted", "other");
+
+        ProjectSynchronizationReceipt replaced = synchronization.replaceComposition(
+                projectId, provider(), workspace, Optional.of("D"));
+
+        assertTrue(replaced.published());
+        assertEquals(Optional.of(SyncPlan.FullRebuildReason.FORCED), replaced.fullRebuildReason());
+        assertEquals(replaced.snapshotId(), activeSnapshot());
+        assertEquals(Optional.empty(), compositions.find(replaced.snapshotId()));
+        assertTrue(compositions.find(composed).isPresent());
+        assertEquals(KnowledgeSnapshotState.RETIRED, stores.findSnapshot(composed).orElseThrow().state());
+        assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("D"));
+        assertFalse(synchronize("D", ON_CHANGE).published());
+    }
+
+    /** The composition is activated while the provider reads: it is the ACTIVE snapshot this publication would retire. */
+    @Test
+    void aCompositionActivatedDuringTheReadIsKept() {
+        synchronize(FORCED);
+        List<KnowledgeSnapshotId> composed = new ArrayList<>();
+        reader.duringRead = () -> composed.add(activateComposition());
+
+        assertThrows(ComposedSnapshotException.class, () -> synchronize(FORCED));
+
+        assertEquals(composed, List.of(activeSnapshot()));
+        assertTrue(compositions.find(activeSnapshot()).isPresent());
+        assertTrue(state.current.pendingFullRebuildReason().isPresent());
+    }
+
+    /** The composition is activated once the publication has begun, before its candidate is activated. */
+    @Test
+    void aCompositionActivatedDuringThePublicationIsKept() {
+        synchronize(FORCED);
+        List<KnowledgeSnapshotId> composed = new ArrayList<>();
+        ProjectSynchronization overtaken = over(stores, observed(VersionedRequirementStore.class, call -> {
+            if (call.equals("putRequirementVersions")) {
+                composed.add(activateComposition());
+            }
+        }));
+
+        assertThrows(ComposedSnapshotException.class,
+                () -> overtaken.synchronize(projectId, provider(), workspace, NO_REVISION, FORCED));
+
+        assertEquals(composed, List.of(activeSnapshot()));
+    }
+
+    /** What remains after the guard is the activation itself, which only replaces the snapshot it was prepared from. */
+    @Test
+    void aCompositionActivatedAfterTheGuardIsKeptByTheActivation() {
+        synchronize(FORCED);
+        List<KnowledgeSnapshotId> composed = new ArrayList<>();
+        ProjectSynchronization overtaken = over(observed(SpecificationKnowledgeStore.class, call -> {
+            if (call.equals("activateSnapshot")) {
+                composed.add(activateComposition());
+            }
+        }), stores);
+
+        assertThrows(KnowledgeStoreException.class,
+                () -> overtaken.synchronize(projectId, provider(), workspace, NO_REVISION, FORCED));
+
+        assertEquals(composed, List.of(activeSnapshot()));
+    }
+
+    /** No receipt describes a composition as the result of this synchronization, even one that arrived meanwhile. */
+    @Test
+    void aCompositionActivatedWhileNothingChangedIsNotDescribed() {
+        synchronize(FORCED);
+        List<String> reads = new ArrayList<>();
+        ProjectSynchronization overtaken = over(observed(SpecificationKnowledgeStore.class, call -> {
+            reads.add(call);
+            if (reads.size() == 2) {
+                activateComposition();
+            }
+        }), stores);
+
+        assertThrows(ComposedSnapshotException.class,
+                () -> overtaken.synchronize(projectId, provider(), workspace, NO_REVISION, ON_CHANGE));
+
+        assertTrue(compositions.find(activeSnapshot()).isPresent());
+        assertEquals(1, reader.reads);
+    }
+
+    private KnowledgeSnapshotId activateComposition() {
+        KnowledgeSnapshotId composed = KnowledgeSnapshotId.generate();
+        Optional<KnowledgeSnapshotId> previous = Optional.of(activeSnapshot());
+        stores.putSnapshot(new KnowledgeSnapshotMetadata(
+                composed, projectId, previous, KnowledgeSnapshotState.READY, NO_REVISION, AT));
+        compositions.composedOf(composed, "scripted", "other");
+        stores.activateSnapshot(composed, previous);
+        return composed;
+    }
+
+
     private ProjectSynchronizationReceipt synchronize(SyncPlan.Trigger trigger) {
         return synchronization.synchronize(projectId, provider(), workspace, NO_REVISION, trigger);
     }
@@ -581,129 +723,5 @@ class ProjectSynchronizationTest {
 
     private long counter(String name) {
         return metrics.snapshot().counters().getOrDefault(name, 0L);
-    }
-
-    /** Answers one requirement; {@code status} fails the read, {@code duringRead} runs while the plan is open. */
-    private final class ScriptedReader implements SpecificationContentReader {
-        private ReadCategoryStatus status = ReadCategoryStatus.READ;
-        private Runnable duringRead = () -> { };
-        private int reads;
-        private int archivedChangesLeftOut;
-
-        @Override
-        public ProviderId providerId() {
-            return new ProviderId("scripted");
-        }
-
-        @Override
-        public ProviderReadResult read(ProviderReadRequest request, EntityIdentityResolver identityResolver) {
-            reads++;
-            duringRead.run();
-            List<ReadCategoryReport> reports = ProjectContentIngestion.PUBLISHED_CATEGORIES.stream()
-                    .map(category -> new ReadCategoryReport(category, status, 0, List.of(), Optional.empty()))
-                    .toList();
-            return new ProviderReadResult(providerId(), Optional.of(content()), reports, List.of());
-        }
-
-        private NormalizedProjectContent content() {
-            Evidence evidence = new Evidence(
-                    EvidenceId.generate(), SourceLocator.file("sources/auth.md"), Optional.empty(), Optional.of("sha256:a"));
-            Provenance provenance = new Provenance(providerId(), Optional.of("1"),
-                    SourceLocator.file("sources/auth.md"), Optional.of("auth"), Optional.empty(), evidence.id());
-            Specification specification = new Specification(
-                    SpecificationId.generate(), projectId, "auth", "Authentication", Optional.empty(), provenance);
-            Requirement requirement = new Requirement(RequirementId.generate(), specification.id(), Optional.of("R-1"),
-                    "Session expiry", "Sessions expire.", provenance);
-            return new NormalizedProjectContent(
-                    new ProjectSpecification(projectId, "synchronized", SourceLocator.file("workspace")),
-                    List.of(specification), List.of(requirement), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(), List.of(), List.of(evidence), List.of(WARNING), archivedChangesLeftOut);
-        }
-    }
-
-    private static final class NoIdentities implements EntityIdentityStore {
-        @Override
-        public Optional<DomainIdentity> find(EntityIdentityKey key) {
-            return Optional.empty();
-        }
-
-        @Override
-        public void put(EntityIdentityBinding binding) {
-            throw new UnsupportedOperationException("the scripted reader resolves no identity");
-        }
-    }
-
-    /** The revision rule of the port, and one attempt that can be refused. */
-    private final class RevisionedSyncState implements SyncStateStore {
-        private final RuntimeException refusal = new IllegalStateException("the sync state cannot be written");
-        private ProjectSyncState current = ProjectSyncState.empty(projectId);
-        private Optional<SourceInventory> inventory = Optional.empty();
-        private int attempts;
-        private int refusedAttempt;
-        private int commits;
-        private int commitRefusedBeforeWriting;
-        private int commitRefusedOnceWritten;
-
-        /** What a version that recorded any requested revision left: the same sources under {@code revision}. */
-        private void nameRevision(Optional<String> revision) {
-            SourceInventory recorded = inventory.orElseThrow();
-            inventory = Optional.of(new SourceInventory(
-                    projectId, revision, recorded.capturedAt(), recorded.entries()));
-            current = new ProjectSyncState(projectId, current.lastAttemptAt(), current.lastSuccessfulSyncAt(),
-                    current.lastObservedChangeAt(), revision, current.lastSuccessfulMode(),
-                    current.pendingFullRebuildReason(), current.currentSourceCount(), current.revision());
-        }
-
-        @Override
-        public Optional<ProjectSyncState> findSyncState(ProjectSpecificationId id) {
-            return Optional.of(current);
-        }
-
-        @Override
-        public Optional<SourceInventory> findCurrentInventory(ProjectSpecificationId id) {
-            return inventory;
-        }
-
-        @Override
-        public SourceArchivePage listArchives(ProjectSpecificationId id, PageRequest pageRequest) {
-            return SourceArchivePage.of(List.of(), pageRequest);
-        }
-
-        @Override
-        public long recordAttempt(ProjectSpecificationId id, long expectedRevision, Instant attemptedAt,
-                Optional<SyncPlan.FullRebuildReason> pending) {
-            if (++attempts == refusedAttempt) {
-                throw refusal;
-            }
-            requireRevision(expectedRevision);
-            current = new ProjectSyncState(id, Optional.of(attemptedAt), current.lastSuccessfulSyncAt(),
-                    current.lastObservedChangeAt(), current.sourceRevision(), current.lastSuccessfulMode(), pending,
-                    current.currentSourceCount(), expectedRevision + 1);
-            return current.revision();
-        }
-
-        @Override
-        public long commitSuccessfulSync(SourceInventory committed, long expectedRevision, SyncPlan.SyncMode mode,
-                Instant attemptedAt, Instant completedAt, Optional<Instant> lastObservedChangeAt,
-                List<SourceArchiveRecord> newArchives) {
-            if (++commits == commitRefusedBeforeWriting) {
-                throw refusal;
-            }
-            requireRevision(expectedRevision);
-            inventory = Optional.of(committed);
-            current = new ProjectSyncState(committed.projectId(), Optional.of(attemptedAt), Optional.of(completedAt),
-                    lastObservedChangeAt, committed.sourceRevision(), Optional.of(mode), Optional.empty(),
-                    committed.entries().size(), expectedRevision + 1);
-            if (commits == commitRefusedOnceWritten) {
-                throw refusal;
-            }
-            return current.revision();
-        }
-
-        private void requireRevision(long expectedRevision) {
-            if (current.revision() != expectedRevision) {
-                throw new SyncStateConflictException(projectId.toString(), expectedRevision, current.revision());
-            }
-        }
     }
 }

@@ -137,6 +137,12 @@ paths:
     parameters: [{$ref: '#/components/parameters/ProjectId'}]
     post:
       operationId: syncProject
+      description: >-
+        Reads the workspace through the provider the project was registered with and always publishes a new snapshot.
+        When a provider other than the project's contributed to the ACTIVE snapshot, which `morpheus composition sync`
+        published, the request is refused with 409 STATE_CONFLICT before the workspace is read. A composition published
+        while the request runs is kept the same way, and the attempt is recorded as failed. The message names the
+        providers and that command; retrying gives the same refusal, and no request replaces a composition.
       requestBody:
         required: false
         content:

@@ -4,6 +4,7 @@ import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.application.context.DisabledTechnicalContextProvider;
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
@@ -155,7 +156,7 @@ class MorpheusControlledLifecycleApiContractTest {
                     .publishFull(
                             normalized,
                             Optional.of("m17-api-test"),
-                            Instant.parse("2026-07-26T14:30:00Z"));
+                            Instant.parse("2026-07-26T14:30:00Z"), SnapshotPublicationSteps.none());
             return new Seed(projectId.toString(), normalized.changes().getFirst().id().toString());
         }
     }

@@ -1,5 +1,6 @@
 package com.morpheus.cli;
 
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.cli.launch.PackagedProviders;
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
@@ -223,7 +224,8 @@ class LifecycleApplyFailureParityTest {
                     .orElseThrow();
             new ProjectSnapshotImportService(
                     runtime.snapshots(), runtime.requirements(), runtime.content(), runtime.traceability())
-                    .publishFull(normalized, Optional.of("parity-test"), Instant.parse("2026-09-09T15:00:00Z"));
+                    .publishFull(normalized, Optional.of("parity-test"), Instant.parse("2026-09-09T15:00:00Z"),
+                            SnapshotPublicationSteps.none());
             return new Seed(projectId.toString(), normalized.changes().getFirst().id().toString());
         }
     }

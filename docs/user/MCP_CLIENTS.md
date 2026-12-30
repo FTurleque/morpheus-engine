@@ -117,6 +117,9 @@ Après une modification des spécifications, lui demander de resynchroniser : `s
 Sans changement, il ne publie rien et répond `published: false`. Il n'écrit que dans la base de MORPHEUS, jamais dans le
 projet. Votre client peut demander votre accord, car l'outil s'annonce comme une écriture.
 
+Si le projet a été composé de plusieurs providers par `morpheus composition sync`, `sync_project` refuse et le dit : relancer cette
+commande dans un terminal, puis poursuivre avec l'assistant.
+
 Si le projet n'apparaît pas dans `list_projects`, il n'est pas enregistré, ou le client utilise un autre répertoire de
 données que le terminal. Sous Windows, cela arrive quand `MORPHEUS_DATA_DIR` a été posée à la main, ou quand la case d'un
 client dont les répertoires changent est restée décochée. `morpheus paths` affiche la base du terminal ; l'entrée du client

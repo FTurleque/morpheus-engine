@@ -40,7 +40,9 @@ projet sans son chemin : le dernier nom du répertoire (`workspaceName`) et le s
 
 `[EXISTANT VÉRIFIÉ]` L'outil relit le workspace enregistré par le provider enregistré. Il force la publication dans un seul
 cas, un projet sans snapshot `ACTIVE` ; sinon un appel sans changement rend `published=false` et les décomptes du snapshot
-en vigueur. Un client ne peut pas forcer : c'est un geste de la CLI (`sync --force`).
+en vigueur. Un client ne peut pas forcer : c'est un geste de la CLI (`sync --force`). Il ne peut pas non plus remplacer un snapshot
+composé avec un autre provider : l'outil refuse, et sa description comme les instructions du serveur disent de ne pas réessayer et de
+demander à l'utilisateur `morpheus composition sync` ([`project-synchronization`](project-synchronization.md), R6).
 
 Le reçu a les clés de HTTP, écrites une fois par `ProjectSynchronizationPublicView` : `projectId`, `snapshotId`, `mode`,
 `fullRebuildReason`, `unattachedRevision`, `sourceCount`, `requirementCount`, `traceabilityLinkCount`, `archivedChangesLeftOut`, `diagnosticCount`, `published`,
@@ -56,6 +58,7 @@ un client du même poste (ADR-0179).
 | provider que le lanceur n'embarque pas | le provider enregistré et ceux qui sont disponibles |
 | racine qui n'est pas un répertoire local | le projet et le schéma de sa racine |
 | répertoire absent ou déplacé | le projet, et que `list_projects` rend son chemin |
+| snapshot `ACTIVE` composé avec un autre provider | les providers, `morpheus composition sync --project <id>`, et que réessayer donne le même refus |
 | scan incomplet | les échecs, sans chemin du serveur |
 | lecture refusée par le provider | la raison et ses diagnostics d'erreur, sans chemin du serveur |
 | état déplacé par une autre synchronisation, contenu ou identités refusés | la raison |
@@ -173,7 +176,7 @@ sequenceDiagram
         Frame-->>Client: échec d'outil, base non ouverte
     else projet, provider ou répertoire introuvable
         Tools-->>Client: échec d'outil qui le nomme
-    else scan incomplet ou lecture refusée
+    else ACTIVE composé, scan incomplet ou lecture refusée
         Tools->>UC: synchronize
         UC-->>Tools: refus avec ses raisons
         Tools-->>Client: échec d'outil, ACTIVE inchangé

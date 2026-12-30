@@ -117,6 +117,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `historical-change-reading` | [lecture des changements historiques](historical-change-reading.md) | [spec](../../../openspec/specs/historical-change-reading/spec.md) |
 | `current-workspace-read` | [lecture courante d'un workspace](current-workspace-read.md) | [spec](../../../openspec/specs/current-workspace-read/spec.md) |
 | `project-synchronization` | [synchronisation d'un projet par un seul cas d'usage](project-synchronization.md) | [spec](../../../openspec/specs/project-synchronization/spec.md) |
+| `composed-snapshot-publication` | [publication d'un snapshot composé](composed-snapshot-publication.md) | [spec](../../../openspec/specs/composed-snapshot-publication/spec.md) |
 | `text-digest-and-key-derivation` | [empreinte d'un texte et clé stable d'un titre](text-digest-and-key-derivation.md) | [spec](../../../openspec/specs/text-digest-and-key-derivation/spec.md) |
 | `dead-code-refusal` | [refus du code mort et des branches inatteignables](dead-code-refusal.md) | [spec](../../../openspec/specs/dead-code-refusal/spec.md) |
 

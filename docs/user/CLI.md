@@ -145,10 +145,21 @@ Le reçu dit ce qui a été fait. `published=true` : un snapshot vient d’être
 n’est publié, `mode=INCREMENTAL`. Dans les deux cas, `snapshotId`, `requirements` et `traceLinks` décrivent le snapshot
 `ACTIVE`, donc ce que les autres commandes rendent. `--force` publie même quand rien n’a changé.
 
+`sync` lit le projet par le seul provider avec lequel il est enregistré. Quand un autre provider a contribué au snapshot `ACTIVE`
+(§ 7), la commande est refusée avant toute lecture, même avec `--force` : code de sortie 4, `STATE_ERROR`. Deux remèdes :
+
+```bash
+morpheus composition sync --project <projectId>            # rafraîchir la composition
+morpheus sync --project <projectId> --replace-composition  # ne garder que le provider du projet
+```
+
+`--replace-composition` publie toujours. Le contenu des autres providers quitte le projet ; le snapshot composé reste dans
+l’historique.
+
 `--revision` nomme l’état des sources, par exemple un commit Git ; MORPHEUS ne la vérifie pas. Elle est enregistrée avec le
 snapshot que la commande publie. Quand rien n’est publié, le snapshot `ACTIVE` garde la sienne, `sync-status` continue de la
 rendre, et `unattachedRevision` nomme la révision demandée si elle en diffère (`none` sinon, `null` en JSON). Pour l’attacher sans
-changement de source : `sync --force --revision <revision>`. Un projet synchronisé avec une révision, puis sans, est publié une
+changement de source : `sync --force --revision <revision>`, ou `composition sync --project <projectId> --revision <revision>` pour un projet composé. Un projet synchronisé avec une révision, puis sans, est publié une
 fois de plus (`REVISION_SIGNAL_LOST`).
 
 `archivedChangesLeftOut` est le nombre de changements archivés que ce snapshot n’a pas, parce que l’archive dépasse son budget
@@ -214,6 +225,17 @@ morpheus --json composition conflicts --project <projectId>
 ```
 
 `composition sync` construit la vue à partir des providers réels compatibles. **OpenSpec** et **Structured Markdown** peuvent être composés dans un même projet.
+
+La commande publie à chaque appel et met à jour `sync-status` : la révision, et le nombre de sources de tous les providers. Elle est
+refusée en entier, code de sortie 4, et le snapshot `ACTIVE` reste en service, dans trois cas :
+
+- un provider ne prend plus en charge le répertoire alors que ses sources sont là : `openspec/config.yaml` sans schéma, au schéma non
+  pris en charge, ou supprimé après une composition. Le message donne le provider et la raison, rien n’est écrit ;
+- une source ne peut pas être relevée : le message donne la source et la raison ;
+- un provider ne lit pas une catégorie : le message donne le provider, les catégories et l’erreur.
+
+Corriger la source, puis relancer. Pour retirer un provider de la composition, supprimer son répertoire (`openspec/` ou `morpheus/`) : la
+commande publie alors sans lui, et la sortie liste les providers publiés. Ensuite, `sync` ne remplace pas la composition sans `--replace-composition` (§ 6).
 
 La composition conserve toutes les observations nécessaires et rend explicites :
 

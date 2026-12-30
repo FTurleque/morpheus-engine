@@ -25,13 +25,13 @@ class SourceFingerprintValueTest {
     Path tempDir;
 
     @Test
-    void theFingerprintOfNoBytesIsTheKnownSha256OfTheEmptyInput() {
-        assertEquals(EMPTY_SHA256, SourceFingerprint.ofBytes(new byte[0]).sha256());
+    void theFingerprintOfNoBytesIsTheKnownSha256OfTheEmptyInput() throws IOException {
+        assertEquals(EMPTY_SHA256, SourceFingerprint.ofFile(Files.createFile(tempDir.resolve("empty.md"))).sha256());
     }
 
     @Test
-    void theFingerprintOfAbcIsTheKnownSha256() {
-        assertEquals(ABC_SHA256, SourceFingerprint.ofBytes("abc".getBytes(StandardCharsets.UTF_8)).sha256());
+    void theFingerprintOfAbcIsTheKnownSha256() throws IOException {
+        assertEquals(ABC_SHA256, SourceFingerprint.ofFile(Files.writeString(tempDir.resolve("abc.md"), "abc")).sha256());
     }
 
     @Test
@@ -59,9 +59,8 @@ class SourceFingerprintValueTest {
     }
 
     @Test
-    void aNullDigestAndNullContentAreRefusedByName() {
+    void aNullDigestIsRefusedByName() {
         assertEquals("sha256", assertThrows(NullPointerException.class, () -> new SourceFingerprint(null)).getMessage());
-        assertEquals("content", assertThrows(NullPointerException.class, () -> SourceFingerprint.ofBytes(null)).getMessage());
     }
 
     @Test

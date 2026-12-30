@@ -1,6 +1,7 @@
 package com.morpheus.architecture;
 
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.ingestion.ProjectSnapshotImportResult;
@@ -57,14 +58,16 @@ class ProjectSnapshotImportContractTest {
         NormalizedProjectContent content = reader.read(RepositoryRoot.fixture("openspec-basic"), projectId, identities);
         var service = new ProjectSnapshotImportService(snapshots, snapshots, contentStore, traceability);
 
-        ProjectSnapshotImportResult first = service.publishFull(content, Optional.of("rev-1"), T0);
+        ProjectSnapshotImportResult first = service.publishFull(content, Optional.of("rev-1"), T0,
+                SnapshotPublicationSteps.none());
         assertEquals(KnowledgeSnapshotState.ACTIVE, first.snapshot().state());
         assertEquals(2, first.requirementCount());
         assertEquals(16, first.traceabilityLinkCount());
         assertEquals(first.snapshot().id(), snapshots.activeSnapshot(projectId).orElseThrow().id());
 
         NormalizedProjectContent secondRead = reader.read(RepositoryRoot.fixture("openspec-basic"), projectId, identities);
-        ProjectSnapshotImportResult second = service.publishFull(secondRead, Optional.of("rev-2"), T0.plusSeconds(60));
+        ProjectSnapshotImportResult second = service.publishFull(secondRead, Optional.of("rev-2"), T0.plusSeconds(60),
+                SnapshotPublicationSteps.none());
         assertNotEquals(first.snapshot().id(), second.snapshot().id());
         assertEquals(KnowledgeSnapshotState.RETIRED, snapshots.findSnapshot(first.snapshot().id()).orElseThrow().state());
         assertEquals(KnowledgeSnapshotState.ACTIVE, snapshots.findSnapshot(second.snapshot().id()).orElseThrow().state());
@@ -86,7 +89,7 @@ class ProjectSnapshotImportContractTest {
                 snapshots, snapshots, new MemorySnapshotBusinessContentStore(snapshots, snapshots),
                 new MemoryTraceabilityStore(snapshots));
 
-        service.publishFull(registeredContent, Optional.of("rev-1"), T0);
+        service.publishFull(registeredContent, Optional.of("rev-1"), T0, SnapshotPublicationSteps.none());
 
         assertEquals(registeredWith, snapshots.findProject(registeredId).orElseThrow().providerId(),
                 "a publication never rewrites the provider a project was registered with");
@@ -96,7 +99,8 @@ class ProjectSnapshotImportContractTest {
                 .read(workspace, directId, identities);
         var direct = new MemorySpecificationKnowledgeStore();
         new ProjectSnapshotImportService(direct, direct, new MemorySnapshotBusinessContentStore(direct, direct),
-                new MemoryTraceabilityStore(direct)).publishFull(directContent, Optional.of("rev-1"), T0);
+                new MemoryTraceabilityStore(direct)).publishFull(directContent, Optional.of("rev-1"), T0,
+                        SnapshotPublicationSteps.none());
 
         assertEquals(new ProviderId("openspec"), direct.findProject(directId).orElseThrow().providerId(),
                 "a project published without a registration is entered with the provider its content names");
@@ -116,7 +120,8 @@ class ProjectSnapshotImportContractTest {
                 new MemoryTraceabilityStore(snapshots));
 
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-                () -> service.publishFull(withoutSpecifications, Optional.of("rev-1"), T0));
+                () -> service.publishFull(withoutSpecifications, Optional.of("rev-1"), T0,
+                        SnapshotPublicationSteps.none()));
 
         assertTrue(refused.getMessage().contains("needs a specification to name its provider"), refused.getMessage());
         assertTrue(snapshots.findProject(projectId).isEmpty(), "nothing is registered by a refused publication");
@@ -132,7 +137,8 @@ class ProjectSnapshotImportContractTest {
         NormalizedProjectContent valid = new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
                 RepositoryRoot.fixture("openspec-basic"), projectId, identities);
         var service = new ProjectSnapshotImportService(snapshots, snapshots, contentStore, traceability);
-        ProjectSnapshotImportResult baseline = service.publishFull(valid, Optional.of("rev-1"), T0);
+        ProjectSnapshotImportResult baseline = service.publishFull(valid, Optional.of("rev-1"), T0,
+                SnapshotPublicationSteps.none());
 
         NormalizedProjectContent invalid = NormalizedProjectContent.withoutAcceptanceCriteria(
                 valid.project(), valid.specifications(), valid.requirements(), valid.scenarios(), valid.changes(),
@@ -143,7 +149,8 @@ class ProjectSnapshotImportContractTest {
                         Map.of("test", "m9"))));
 
         assertThrows(KnowledgeStoreException.class, () ->
-                service.publishFull(invalid, Optional.of("rev-bad"), T0.plusSeconds(30)));
+                service.publishFull(invalid, Optional.of("rev-bad"), T0.plusSeconds(30),
+                        SnapshotPublicationSteps.none()));
         assertEquals(baseline.snapshot().id(), snapshots.activeSnapshot(projectId).orElseThrow().id());
     }
 
@@ -173,7 +180,7 @@ class ProjectSnapshotImportContractTest {
                 .orElseThrow();
 
         KnowledgeStoreException failure = assertThrows(KnowledgeStoreException.class, () ->
-                service.publishFull(content, Optional.of("rev-broken"), T0));
+                service.publishFull(content, Optional.of("rev-broken"), T0, SnapshotPublicationSteps.none()));
 
         assertTrue(failure.getMessage().contains("openspec/specs/broken/spec.md"), failure.getMessage());
         assertTrue(failure.getMessage().contains("has no title"), failure.getMessage());
@@ -201,7 +208,7 @@ class ProjectSnapshotImportContractTest {
                         Diagnostic.error(DiagnosticCode.INVALID_SOURCE, "specs/relayable/spec.md: no title", Map.of())));
 
         KnowledgeStoreException failure = assertThrows(KnowledgeStoreException.class, () ->
-                service.publishFull(invalid, Optional.of("rev-bad"), T0));
+                service.publishFull(invalid, Optional.of("rev-bad"), T0, SnapshotPublicationSteps.none()));
 
         assertFalse(failure.getMessage().contains(absolute), failure.getMessage());
         assertTrue(failure.getMessage().contains("specs/relayable/spec.md: no title"), failure.getMessage());
@@ -232,7 +239,7 @@ class ProjectSnapshotImportContractTest {
                 blocking);
 
         KnowledgeStoreException failure = assertThrows(KnowledgeStoreException.class, () ->
-                service.publishFull(invalid, Optional.of("rev-many"), T0));
+                service.publishFull(invalid, Optional.of("rev-many"), T0, SnapshotPublicationSteps.none()));
 
         String message = failure.getMessage();
         assertTrue(message.length() <= ServerLocationDisclosure.MAX_RELAYED_LENGTH, message.length() + ": " + message);
@@ -258,7 +265,7 @@ class ProjectSnapshotImportContractTest {
                     RepositoryRoot.fixture("openspec-basic"), projectId, new PersistentEntityIdentityResolver(identities));
             ProjectSnapshotImportResult imported = new ProjectSnapshotImportService(
                     snapshots, requirements, content, traceability)
-                    .publishFull(normalized, Optional.of("sqlite-rev"), T0);
+                    .publishFull(normalized, Optional.of("sqlite-rev"), T0, SnapshotPublicationSteps.none());
             snapshotId = imported.snapshot().id().toString();
             assertEquals(2, requirements.listRequirementVersions(imported.snapshot().id()).size());
         }

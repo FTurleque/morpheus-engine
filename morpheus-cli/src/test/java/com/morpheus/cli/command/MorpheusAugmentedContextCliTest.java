@@ -7,6 +7,7 @@ import com.morpheus.application.context.TechnicalContextProvider;
 import com.morpheus.application.context.TechnicalContextRequest;
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
@@ -272,7 +273,7 @@ class MorpheusAugmentedContextCliTest {
                     runtime.content(),
                     runtime.traceability())
                     .publishFull(normalized, Optional.of("augmented-context-cli-test"),
-                            Instant.parse("2026-09-11T00:00:00Z"));
+                            Instant.parse("2026-09-11T00:00:00Z"), SnapshotPublicationSteps.none());
             return new Seed(
                     data,
                     projectId.toString(),

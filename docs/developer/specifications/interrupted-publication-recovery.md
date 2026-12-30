@@ -207,8 +207,9 @@ que le test de parité exige.
   comme lacune reconnue. La lecture ajoutée est alignée sur le store mémoire.
 - Question ouverte : cet écart d'ordre de `listSnapshots` mérite-t-il son propre changement ? Il n'affecte ni les
   exigences ni les tâches de celui-ci.
-- `[EXISTANT VÉRIFIÉ]` Un snapshot `READY` laissé par un arrêt entre la validation et l'activation n'est pas repris : la
-  spec ne vise que `BUILDING` et `VALIDATING`, et ne dit pas ce qu'il devient.
+- `[EXISTANT VÉRIFIÉ]` Un snapshot `READY` n'est pas repris : la spec ne vise que `BUILDING` et `VALIDATING`, et ne dit pas ce
+  qu'il devient. Il vient d'un arrêt entre la validation et l'activation, d'une activation refusée, ou de la garde qui écarte une
+  synchronisation simple devant une composition ([`project-synchronization`](project-synchronization.md), R6). Il n'est jamais lu.
 - Preuve manquante : aucun budget M19 ne fixe le coût de la reprise (`docs/project/roadmap/M19_PERFORMANCE_BUDGETS.md`) ;
   la preuve est structurelle (garde de plan, double de store qui refuse l'historique).
 

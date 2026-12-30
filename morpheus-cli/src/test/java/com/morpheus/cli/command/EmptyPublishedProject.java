@@ -1,6 +1,7 @@
 package com.morpheus.cli.command;
 
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.store.ProjectStoreEntry;
@@ -29,7 +30,8 @@ final class EmptyPublishedProject {
                     projectId, nothing.project().rootLocator(), new ProviderId("openspec")));
             new ProjectSnapshotImportService(
                     runtime.snapshots(), runtime.requirements(), runtime.content(), runtime.traceability())
-                    .publishFull(nothing, Optional.empty(), Instant.parse("2026-12-30T10:00:00Z"));
+                    .publishFull(nothing, Optional.empty(), Instant.parse("2026-12-30T10:00:00Z"),
+                            SnapshotPublicationSteps.none());
         }
         return projectId;
     }

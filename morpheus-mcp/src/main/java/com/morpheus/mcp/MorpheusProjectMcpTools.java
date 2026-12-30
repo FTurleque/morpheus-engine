@@ -64,7 +64,9 @@ public final class MorpheusProjectMcpTools implements McpToolFamily {
                 "Read again the workspace a project was registered with and publish a new ACTIVE snapshot "
                         + "if its sources changed; published is false when nothing changed. It writes to "
                         + "the MORPHEUS database only, never to the workspace. A refusal leaves the "
-                        + "previous ACTIVE snapshot in place.",
+                        + "previous ACTIVE snapshot in place. A project whose ACTIVE snapshot was composed of other "
+                        + "providers than its own is always refused: do not call again, ask the user to run "
+                        + "`morpheus composition sync --project <projectId>`.",
                 List.of(
                         SharedToolProperties.projectId(),
                         McpToolProperty.nonEmptyText("revision",
@@ -124,6 +126,7 @@ public final class MorpheusProjectMcpTools implements McpToolFamily {
                     runtime.content(),
                     runtime.traceability(),
                     runtime.identities(),
+                    runtime.compositions(),
                     runtime.syncState(),
                     recorder,
                     Clock.systemUTC())

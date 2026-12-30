@@ -1,5 +1,6 @@
 package com.morpheus.mcp;
 
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.domain.change.ChangeId;
@@ -179,7 +180,7 @@ final class McpToolCall {
              SqliteTraceabilityStore traceability = new SqliteTraceabilityStore(database)) {
             new ProjectSnapshotImportService(snapshots, requirements, businessContent, traceability)
                     .publishFull(content, Optional.of("mcp-failure-contract"),
-                            Instant.parse("2026-09-09T10:00:00Z"));
+                            Instant.parse("2026-09-09T10:00:00Z"), SnapshotPublicationSteps.none());
         }
         return new PublishedProject(
                 projectId.toString(),

@@ -1,5 +1,6 @@
 package com.morpheus.architecture;
 
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.cli.launch.PackagedProviders;
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
@@ -511,7 +512,8 @@ class PublicPayloadConvergenceTest {
                     .read(RepositoryRoot.fixture("synthetic-basic"),
                             projectId, new PersistentEntityIdentityResolver(identities));
             new ProjectSnapshotImportService(snapshots, requirements, content, traceability)
-                    .publishFull(normalized, Optional.of("payload-convergence"), Instant.parse("2026-10-27T00:00:00Z"));
+                    .publishFull(normalized, Optional.of("payload-convergence"), Instant.parse("2026-10-27T00:00:00Z"),
+                            SnapshotPublicationSteps.none());
         }
         return projectId.toString();
     }

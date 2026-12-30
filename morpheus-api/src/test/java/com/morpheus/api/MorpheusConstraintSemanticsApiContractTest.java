@@ -3,6 +3,7 @@ package com.morpheus.api;
 import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.read.ProviderReadRequest;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -76,7 +77,7 @@ class MorpheusConstraintSemanticsApiContractTest {
                     .publishFull(
                             normalized,
                             Optional.of("m16-api-test"),
-                            Instant.parse("2026-07-26T12:30:00Z"));
+                            Instant.parse("2026-07-26T12:30:00Z"), SnapshotPublicationSteps.none());
             return new Seed(projectId.toString(), normalized.changes().getFirst().id().toString());
         }
     }

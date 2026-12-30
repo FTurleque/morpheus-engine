@@ -179,20 +179,26 @@ retirer `--replace-composition` les scripts qui remplacent une composition.
 - `SyncReceiptSaysWhatRanOnEverySurfaceTest` (`morpheus-architecture-tests`) : CLI et HTTP sur une même base.
 - `MorpheusApiProjectSyncIntegrationTest` (`morpheus-api`) : enregistrement idempotent, `ACTIVE` gardé après un échec.
 - `SynchronizationHasOneUseCaseArchitectureTest` (`morpheus-architecture-tests`) : aucun transport n'appelle le
-  planificateur de synchronisation.
+  planificateur de synchronisation ni ne publie un snapshot ; seule la CLI remplace une composition.
+- `ProjectCompositionSynchronizationTest` (`morpheus-application`) : ordre des écritures d'une publication composée,
+  chaque interruption, règle de publication appliquée à chaque provider, provider indécis ou perdu, scan incomplet.
+- `ProjectSynchronizationTest` (`morpheus-application`) : garde avant le scan sans aucune écriture, puis avant
+  l'activation, composition concurrente comprise.
+- `ComposedSnapshotRefusalOnEverySurfaceTest` (`morpheus-architecture-tests`) : même refus par CLI, MCP et HTTP, et
+  remplacement par la CLI. `RemoteSynchronizationOfAComposedProjectTest` (`morpheus-api`) : le refus du serveur distant.
+- `MorpheusCompositionCliTest` (`morpheus-cli`) : état de synchronisation après une composition, refus d'une lecture
+  incomplète.
 - `contracts/public-surfaces.tsv`, lignes `project.sync` et `project.register` : surfaces servies et sentinelles.
 
 ### Manual Enforcement
 
 - La revue vérifie qu'aucune reprojection technique n'appelle `publishFull`.
-- La publication composée, son ordre d'écriture et la garde sont livrés et prouvés par le changement OpenSpec
-  `publish-a-composed-snapshot-through-an-application-use-case`.
 
 ## References
 
 - Changements OpenSpec : `synchronize-a-project-through-one-application-use-case`,
   `let-an-mcp-client-list-projects-and-synchronize-one`,
-  `publish-a-composed-snapshot-through-an-application-use-case`.
+  `2026-12-30-publish-a-composed-snapshot-through-an-application-use-case`.
 - Vues arc42 : [section 6.1, synchronisation d'un projet](../arc42/06-vue-execution.md).
 - Étude ou PR : [VALIDATION_M9](../../project/validation/VALIDATION_M9.md),
   [VALIDATION_M11](../../project/validation/VALIDATION_M11.md).

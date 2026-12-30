@@ -1,5 +1,6 @@
 package com.morpheus.application.sync;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
@@ -105,9 +106,9 @@ class ScanWorkspaceBoundaryTest {
 
         List<SourceInventory.Entry> expected = new ArrayList<>();
         for (Path file : files) {
-            byte[] bytes = Files.readAllBytes(file);
             expected.add(new SourceInventory.Entry(
-                    new SourcePath(workspace.relativize(file).toString()), SourceFingerprint.ofBytes(bytes), bytes.length));
+                    new SourcePath(workspace.relativize(file).toString()),
+                    new SourceFingerprint(TextDigest.sha256(Files.readString(file))), Files.size(file)));
         }
         expected.sort(Comparator.comparing(SourceInventory.Entry::path));
         assertTrue(result.complete(), () -> "scan failures: " + result.failures());

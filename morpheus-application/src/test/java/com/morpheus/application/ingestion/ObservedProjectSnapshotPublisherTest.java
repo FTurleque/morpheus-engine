@@ -54,7 +54,8 @@ class ObservedProjectSnapshotPublisherTest {
 
     @Test
     void aPublicationIsTimedAndCountedAndReturnsTheDelegatesReceipt() {
-        ProjectSnapshotImportResult result = publisher.publishFull(content(List.of()), Optional.of("rev-1"), AT);
+        ProjectSnapshotImportResult result =
+                publisher.publishFull(content(List.of()), Optional.of("rev-1"), AT, SnapshotPublicationSteps.none());
 
         assertEquals(KnowledgeSnapshotState.ACTIVE, result.snapshot().state());
         assertEquals(1, result.requirementCount());
@@ -79,7 +80,7 @@ class ObservedProjectSnapshotPublisherTest {
         Optional<String> revision = Optional.of("rev-2");
 
         KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
-                () -> publisher.publishFull(content, revision, AT));
+                () -> publisher.publishFull(content, revision, AT, SnapshotPublicationSteps.none()));
 
         assertTrue(refusal.getMessage().startsWith("normalized content contains blocking diagnostics"),
                 refusal.getMessage());
@@ -104,7 +105,7 @@ class ObservedProjectSnapshotPublisherTest {
         Optional<String> revision = Optional.of("rev-3");
 
         SnapshotValidationException refusal = assertThrows(SnapshotValidationException.class,
-                () -> failing.publishFull(content, revision, AT));
+                () -> failing.publishFull(content, revision, AT, SnapshotPublicationSteps.none()));
 
         assertSame(broken, refusal.getCause());
         OperationalEvent failed = events.getLast();
@@ -116,7 +117,7 @@ class ObservedProjectSnapshotPublisherTest {
 
     @Test
     void aReceiptRefusesNegativeCounts() {
-        ProjectSnapshotImportResult published = publisher.publishFull(content(List.of()), Optional.empty(), AT);
+        ProjectSnapshotImportResult published = publisher.publishFull(content(List.of()), Optional.empty(), AT, SnapshotPublicationSteps.none());
 
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
                 () -> new ProjectSnapshotImportResult(

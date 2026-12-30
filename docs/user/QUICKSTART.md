@@ -235,6 +235,8 @@ morpheus --json composition status
 morpheus --json composition conflicts
 ```
 
+Un projet composé se rafraîchit par `composition sync` : `sync` refuse de le remplacer ([CLI.md, § 6](CLI.md#6-synchronisation-publiée)).
+
 La composition conserve ownership, identité provider-scoped, precedence, provenance, candidats non sélectionnés et conflits explicites.
 
 ```text

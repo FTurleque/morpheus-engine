@@ -2,6 +2,7 @@ package com.morpheus.cli.command;
 
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
@@ -103,7 +104,8 @@ class MorpheusConstraintSemanticsCliTest {
                     runtime.requirements(),
                     runtime.content(),
                     runtime.traceability())
-                    .publishFull(normalized, Optional.of("m16-cli-test"), Instant.parse("2026-07-26T03:00:00Z"));
+                    .publishFull(normalized, Optional.of("m16-cli-test"), Instant.parse("2026-07-26T03:00:00Z"),
+                            SnapshotPublicationSteps.none());
             return new Seed(data, projectId.toString(), normalized.changes().getFirst().id().toString());
         }
     }

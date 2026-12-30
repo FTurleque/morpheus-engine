@@ -39,15 +39,12 @@ import java.util.function.Supplier;
  * {@code file:openspec/specs/a/b/spec.md}, and the refusal names {@code openspec/specs/a\b/spec.md}.
  * That difference is intended and is the reason this class builds no text from a locator (ADR-0028).</p>
  *
- * <p>A backslash also makes {@link ServerLocationDisclosure} take a text for a possible server location, and the
- * surfaces differ in whether they ask. The CLI {@code sync} relays the message as written, so it names the exact file
- * and the cause. The HTTP {@code sync}, local and remote, answers through a filter that replaces the whole message
- * by the failure's type: {@code InvalidOpenSpecSource}, neither file nor cause. The content reader, hence
- * {@code composition sync}, reports the failure by its type alone too
- * ({@code OpenSpec content reader failed for group current: InvalidOpenSpecSource}), and the publication refusal
- * then counts that text as shown, not as withheld, because it no longer holds a backslash. The exact path stays in the
- * diagnostic's {@code source}: the CLI prints it, and the projection for callers outside the machine relays it unless
- * {@link ServerLocationDisclosure} refuses it, as it does for a backslash. ADR-0028 records why this
+ * <p>A backslash also makes {@link ServerLocationDisclosure} take a text for a possible server location. The content
+ * reader, which every synchronization reads through, simple or composed, then reports the failure by its type alone
+ * ({@code OpenSpec content reader failed for group current: InvalidOpenSpecSource}). The exact path stays in the
+ * diagnostic's {@code source}: the CLI prints it for {@code sync} and for {@code composition sync} alike, and the
+ * projection for callers outside the machine relays it unless {@link ServerLocationDisclosure} refuses it, as it does
+ * for a backslash. ADR-0028 records why this
  * is kept and names the broader finding, a withheld refusal that becomes a bare type without saying so.</p>
  */
 final class OpenSpecSourceAttribution {

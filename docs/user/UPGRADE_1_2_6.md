@@ -32,7 +32,8 @@ V030  archived changes left out
 V030 ajoute à chaque snapshot un nombre : combien de changements archivés sa publication a laissés de côté. Il vaut zéro pour
 les snapshots existants, dont le contenu ne change pas. Ce zéro n'est exact que pour un snapshot publié par 1.2.5 : une version plus
 ancienne ne lisait pas l'archive. Si la dernière synchronisation d'un projet date de 1.2.4 ou avant, lancer une fois
-`morpheus sync --project <projectId> --force` pour publier l'archive et un nombre exact. **Une base migrée ne se rouvre pas avec 1.2.5.**
+`morpheus sync --project <projectId> --force`, ou `morpheus composition sync --project <projectId>` pour un projet composé, pour
+publier l'archive et un nombre exact. **Une base migrée ne se rouvre pas avec 1.2.5.**
 
 ## Changements à connaître
 
@@ -146,20 +147,39 @@ enregistrait pourtant B, et `sync-status` annonçait une révision que le snapsh
 snapshot en service. Quatre choses à savoir :
 
 - un script qui lit dans `sync-status` la révision qu'il vient de demander y trouve celle du snapshot. Pour attacher une révision
-  sans changement de source : `morpheus sync --force --revision <revision>` ;
+  sans changement de source : `morpheus sync --force --revision <revision>`, ou, pour un projet composé,
+  `morpheus composition sync --project <projectId> --revision <revision>` ;
 - le reçu de `sync`, sur la CLI, MCP et HTTP, porte un champ de plus, `unattachedRevision` : la révision demandée quand elle n'a pas
   été attachée, `none` sinon (`null` dans le JSON de la CLI). **Un client HTTP qui valide les réponses contre le schéma `SyncResult`
   de 1.2.5 refuse ce champ aussi.** HTTP publie à chaque appel : il y vaut toujours `none` ;
 - une base où l'état et le snapshot ne disent pas la même révision est corrigée par la première synchronisation sans changement. Si
   cette `sync` ne donne pas de `--revision`, elle publie une fois, et le nouveau snapshot n'a plus de révision ;
-- `composition sync --revision C` publie sans mettre à jour l'état de synchronisation. Ce que fait la `sync` suivante, sans
-  changement de source, dépend du projet :
-  - déjà synchronisé, sans révision : elle ne publie rien et reprend C dans l'état. La `sync` d'après, sans `--revision`, publie
-    une fois et remplace le snapshot composé ; redonner la révision C évite cette publication ;
-  - déjà synchronisé avec une révision A : sans `--revision`, elle publie tout de suite et remplace le snapshot composé, comme en
-    1.2.5 ; avec `--revision C`, elle ne publie rien ;
-  - jamais synchronisé, publié seulement par `composition sync` : elle publie tout de suite et remplace le snapshot composé, même
-    avec `--revision C`, comme en 1.2.5.
+- `composition sync --revision C` met à jour l'état de synchronisation : `sync-status` rend C et `FRESH`. En 1.2.5, il restait à
+  l'ancienne révision, ou à `UNKNOWN` pour un projet jamais synchronisé autrement.
+
+**`sync` ne remplace plus un projet composé (rupture).** En 1.2.5, un `sync` lancé après `composition sync` publiait le contenu du seul
+provider du projet : celui des autres disparaissait sans avertissement. `sync`, `sync --force`, l'outil MCP `sync_project` et
+`POST /api/v1/projects/{projectId}/sync` refusent maintenant, sans rien écrire, dès qu'un autre provider que celui du projet a contribué
+au snapshot en service : code 4, outil en erreur, `409 STATE_CONFLICT`. Le message nomme les providers et la commande à lancer. Un projet
+composé avant la mise à niveau est protégé dès l'ouverture de la base. Si la composition est publiée pendant l'appel, le refus est le
+même et la tentative reste inscrite en échec. À faire :
+
+- un script qui appelle `sync` sur un projet composé appelle `morpheus composition sync --project <projectId>` ;
+- pour revenir au seul provider du projet : `morpheus sync --project <projectId> --replace-composition`. `--force` ne suffit pas, et ni
+  HTTP ni MCP n'offrent ce remplacement ;
+- un client HTTP ou un assistant ne relance pas : le refus reste le même tant que la composition est en service. La commande se lance
+  sur la machine qui tient la base MORPHEUS.
+
+**`composition sync` refuse deux cas qu'elle publiait (rupture).** Dans les deux, code 4 et le snapshot en service reste en place :
+
+- un provider ne prend plus en charge le répertoire alors que ses sources sont là : `openspec/config.yaml` sans schéma, au schéma non
+  pris en charge, ou supprimé après une composition. En 1.2.5, il était écarté sans avertissement et son contenu quittait le projet. Le
+  message nomme le provider et la raison. À faire : corriger la source, ou supprimer le répertoire du provider (`openspec/` ou
+  `morpheus/`) pour le retirer de la composition ;
+- une source ne peut pas être relevée, par exemple un fichier de plus de 64 Mio : `source scan is incomplete`, comme pour `sync`.
+
+Une source rejetée à la lecture, par exemple un changement OpenSpec mal formé, était déjà refusée avec le code 4. Le message nomme
+maintenant le provider et les catégories non lues, aucun candidat en échec n'est créé, et `sync-status` porte l'échec.
 
 **MCP : un outil retiré.** `check_product_update` n'est plus servi. Seul le profil complet (`--tools all`, ou aucune option) le
 servait : un client lancé avec `--tools core` ne voit aucun changement. L'outil ne rendait qu'un refus : aucune réponse utile n'est

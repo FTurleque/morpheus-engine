@@ -604,11 +604,11 @@ erDiagram
 
 - `V029__change_source_filing.sql` ajoute les deux colonnes par `ALTER TABLE` : aucune table n'est reconstruite, et une
   ligne écrite avant elle se lit comme non archivée. Un projet dont les sources n'ont pas changé ne publie son archive
-  qu'à la prochaine publication ; `sync --force` la provoque.
+  qu'à la prochaine publication ; `sync --force` la provoque, ou `composition sync` pour un projet composé.
 - `V030__archived_changes_left_out.sql` ajoute le décompte de la même façon. Les lignes existantes reçoivent
   zéro. Il est exact pour un snapshot publié par 1.2.5, où une archive au-delà d'une borne empêchait la publication. Une version
   antérieure ne lisait pas l'archive : pour un snapshot qu'elle a publié, zéro ne dit pas que l'historique est complet.
-  `sync --force` publie un snapshot dont le décompte est exact.
+  `sync --force`, ou `composition sync` pour un projet composé, publie un snapshot dont le décompte est exact.
 
 ## Écarts connus
 

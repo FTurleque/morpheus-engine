@@ -2,6 +2,7 @@ package com.morpheus.cli;
 
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.read.ProviderReadRequest;
 import com.morpheus.cli.command.CliLayout;
@@ -78,7 +79,7 @@ class MorpheusM16McpStdioIntegrationTest {
                     .publishFull(
                             normalized,
                             Optional.of("m16-mcp-test"),
-                            Instant.parse("2026-07-26T13:00:00Z"));
+                            Instant.parse("2026-07-26T13:00:00Z"), SnapshotPublicationSteps.none());
             return new Seed(projectId.toString(), normalized.changes().getFirst().id().toString());
         }
     }

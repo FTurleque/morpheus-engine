@@ -8,6 +8,7 @@ import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
 import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.provider.FixedPublishableProvider;
 import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.read.NormalizedProjectContent;
@@ -164,7 +165,8 @@ class WorkspaceChangeAnalysisTest {
         NormalizedProjectContent content = new ProjectContentIngestion(reader)
                 .read(WORKSPACE, projectId, new PersistentEntityIdentityResolver(identities));
         new ProjectSnapshotImportService(stores, stores, stores, stores)
-                .publishFull(content, Optional.empty(), Instant.parse("2026-12-26T08:00:00Z"));
+                .publishFull(content, Optional.empty(), Instant.parse("2026-12-26T08:00:00Z"),
+                        SnapshotPublicationSteps.none());
         reader.reads = 0;
         return content.changes().getFirst().id();
     }

@@ -1,5 +1,6 @@
 package com.morpheus.mcp;
 
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.application.operability.OperationalRecorder;
@@ -272,7 +273,8 @@ class McpToolTranscriptTest {
                     ProjectSpecificationId.parse(UNPUBLISHED), SourceLocator.file("never-synchronized"),
                     new ProviderId("mcp-transcript")));
             new ProjectSnapshotImportService(snapshots, requirements, businessContent, traceability)
-                    .publishFull(fixtureContent(), Optional.of("mcp-transcript"), Instant.parse("2026-10-25T10:00:00Z"));
+                    .publishFull(fixtureContent(), Optional.of("mcp-transcript"), Instant.parse("2026-10-25T10:00:00Z"),
+                            SnapshotPublicationSteps.none());
         }
     }
 

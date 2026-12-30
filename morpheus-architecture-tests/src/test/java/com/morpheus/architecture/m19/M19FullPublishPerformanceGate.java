@@ -1,5 +1,6 @@
 package com.morpheus.architecture.m19;
 
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.orchestration.ChangeLifecycleObservation;
 import com.morpheus.application.orchestration.ChangeOrchestrationStateService;
 import com.morpheus.application.policy.PolicyBudgets;
@@ -94,7 +95,7 @@ class M19FullPublishPerformanceGate {
         Path warmupDatabase = tempDir.resolve("full-publish-warmup.db");
         try (Stores warmup = Stores.open(warmupDatabase)) {
             ProjectSnapshotImportResult result = warmup.publisher().publishFull(
-                    content, Optional.of("warmup"), T0.minusSeconds(1));
+                    content, Optional.of("warmup"), T0.minusSeconds(1), SnapshotPublicationSteps.none());
             assertCounts(result, warmup);
         }
 
@@ -109,7 +110,7 @@ class M19FullPublishPerformanceGate {
                 ProjectSnapshotImportResult result = stores.publisher().publishFull(
                         content,
                         Optional.of("revision-large-%d".formatted(index)),
-                        T0.plusSeconds(index));
+                        T0.plusSeconds(index), SnapshotPublicationSteps.none());
                 publishSamples.add(System.nanoTime() - started);
 
                 assertCounts(result, stores);
@@ -171,7 +172,7 @@ class M19FullPublishPerformanceGate {
 
         try (Stores stores = Stores.open(database)) {
             ProjectSnapshotImportResult published = stores.publisher().publishFull(
-                    content, Optional.of("revision-content-read"), T0);
+                    content, Optional.of("revision-content-read"), T0, SnapshotPublicationSteps.none());
 
             SnapshotBusinessContent warmUp =
                     stores.businessContent().findSnapshotContent(published.snapshot().id()).orElseThrow();
@@ -229,7 +230,7 @@ class M19FullPublishPerformanceGate {
              SqlitePortfolioStore portfolios = new SqlitePortfolioStore(database);
              SqlitePolicyPackStore policies = new SqlitePolicyPackStore(policyDatabase)) {
             ProjectSnapshotImportResult published = stores.publisher().publishFull(
-                    content, Optional.of("revision-profile-reads"), T0);
+                    content, Optional.of("revision-profile-reads"), T0, SnapshotPublicationSteps.none());
 
             SnapshotBusinessContent read =
                     stores.businessContent().findSnapshotContent(published.snapshot().id()).orElseThrow();

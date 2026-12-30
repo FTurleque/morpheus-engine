@@ -80,7 +80,17 @@ public final class ProjectContentIngestion {
 
     private NormalizedProjectContent read(ProviderReadRequest request, EntityIdentityResolver identityResolver) {
         Objects.requireNonNull(identityResolver, "identityResolver");
-        ProviderReadResult result = reader.read(request, identityResolver);
+        return completeContentOf(reader.read(request, identityResolver));
+    }
+
+    /**
+     * The content of {@code result} when every category a publication stores was read, whoever asked for the read and
+     * whatever other categories it asked for: those are not judged.
+     *
+     * @throws IncompleteProjectReadException when the provider returned no content, or a published category was not read
+     */
+    public static NormalizedProjectContent completeContentOf(ProviderReadResult result) {
+        Objects.requireNonNull(result, "result");
         List<IncompleteProjectReadException.UnreadCategory> unread = new ArrayList<>();
         List<ReadCategory> unsupported = new ArrayList<>();
         for (ReadCategory category : ReadCategory.values()) {

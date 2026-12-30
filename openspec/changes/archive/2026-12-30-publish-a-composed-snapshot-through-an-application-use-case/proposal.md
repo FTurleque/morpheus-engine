@@ -16,8 +16,10 @@ enregistré, sans un mot dans le reçu. L'audit l'a rejoué : deux exigences ava
 - **BREAKING** : `sync` (CLI), `sync_project` (MCP) et `POST /api/v1/projects/{projectId}/sync` refusent quand l'`ACTIVE` tient
   du contenu d'un autre provider que celui du projet. Le refus nomme `composition sync`. Rien n'est lu ni publié.
 - Nouvelle option CLI `sync --replace-composition`, seule façon de remplacer une composition ; `--force` ne suffit pas.
-- **BREAKING** : `composition sync` applique la règle de publication existante : une lecture incomplète est refusée, là où elle
-  pouvait être publiée en partie.
+- **BREAKING** : `composition sync` refuse quand un provider ne prend plus en charge le workspace alors que ses sources sont là, au
+  lieu de l'écarter en silence, et quand un scan est incomplet, là où aucun scan n'avait lieu.
+- `composition sync` applique la règle de publication existante. Une source rejetée était déjà refusée, au moment d'écrire le
+  snapshot : le refus vient maintenant avant tout candidat et nomme le provider et les catégories.
 - Une règle d'architecture interdit à un transport de dépendre du service de publication.
 
 ## Type et parties touchées

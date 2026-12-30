@@ -24,7 +24,8 @@ public final class ObservedProjectSnapshotPublisher {
     public ProjectSnapshotImportResult publishFull(
             NormalizedProjectContent content,
             Optional<String> sourceRevision,
-            Instant createdAt) {
+            Instant createdAt,
+            SnapshotPublicationSteps steps) {
         Objects.requireNonNull(content, "content");
         Objects.requireNonNull(sourceRevision, "sourceRevision");
         Objects.requireNonNull(createdAt, "createdAt");
@@ -33,7 +34,7 @@ public final class ObservedProjectSnapshotPublisher {
                 OperationalEventCode.SNAPSHOT_PUBLISH_STARTED,
                 Map.of("projectId", content.project().id().toString()));
         try {
-            ProjectSnapshotImportResult result = delegate.publishFull(content, sourceRevision, createdAt);
+            ProjectSnapshotImportResult result = delegate.publishFull(content, sourceRevision, createdAt, steps);
             recorder.metrics().add("snapshot.publish.requirement_count", result.requirementCount());
             recorder.metrics().add("snapshot.publish.traceability_link_count", result.traceabilityLinkCount());
             operation.success(

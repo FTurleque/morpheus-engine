@@ -1,6 +1,7 @@
 package com.morpheus.architecture.m19;
 
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
@@ -44,13 +45,14 @@ class FailedPublishSequenceContractTest {
         NormalizedProjectContent content = reader.read(RepositoryRoot.fixture("openspec-basic"), projectId, identities);
 
         var publisher = new ProjectSnapshotImportService(snapshots, snapshots, business, traceability);
-        var first = publisher.publishFull(content, Optional.of("rev-1"), T0);
+        var first = publisher.publishFull(content, Optional.of("rev-1"), T0, SnapshotPublicationSteps.none());
         assertEquals(Optional.of(1L), first.specificationVersion().sequence());
 
         var failingPublisher = new ProjectSnapshotImportService(
                 snapshots, snapshots, business, new FailingTraceabilityStore(traceability));
         assertThrows(KnowledgeStoreException.class, () ->
-                failingPublisher.publishFull(content, Optional.of("rev-failed"), T0.plusSeconds(1)));
+                failingPublisher.publishFull(content, Optional.of("rev-failed"), T0.plusSeconds(1),
+                        SnapshotPublicationSteps.none()));
 
         var failedSnapshot = snapshots.listSnapshots(projectId).stream()
                 .filter(snapshot -> snapshot.state() == KnowledgeSnapshotState.FAILED)
@@ -60,7 +62,8 @@ class FailedPublishSequenceContractTest {
         var failedVersion = snapshots.findSpecificationVersion(failedBinding.specificationVersionId()).orElseThrow();
         assertEquals(Optional.of(2L), failedVersion.sequence());
 
-        var retry = publisher.publishFull(content, Optional.of("rev-2"), T0.plusSeconds(2));
+        var retry = publisher.publishFull(content, Optional.of("rev-2"), T0.plusSeconds(2),
+                SnapshotPublicationSteps.none());
         assertEquals(Optional.of(3L), retry.specificationVersion().sequence());
         assertEquals(Optional.of(first.specificationVersion().id()), retry.specificationVersion().predecessor());
         assertEquals(retry.snapshot().id(), snapshots.activeSnapshot(projectId).orElseThrow().id());

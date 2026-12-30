@@ -8,6 +8,7 @@ import com.morpheus.application.provider.ProjectRegistration;
 import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.application.sync.ComposedSnapshotException;
 import com.morpheus.application.sync.IncompleteSourceScanException;
 import com.morpheus.application.sync.ProjectSynchronization;
 import com.morpheus.application.sync.ProjectSynchronizationReceipt;
@@ -33,6 +34,7 @@ import java.util.Set;
 public final class MorpheusProjectCli {
     private static final String OPT_PROJECT = "project";
     private static final String OPT_FORCE = "force";
+    private static final String OPT_REPLACE_COMPOSITION = "replace-composition";
     private static final Set<String> COMMANDS = Set.of("projects", "sync");
 
     private final OperationalRecorder recorder;
@@ -113,7 +115,7 @@ public final class MorpheusProjectCli {
 
     private int sync(List<String> tokens, CliCommandRun run) {
         CommandOptions options = CommandOptions.parse(tokens,
-                CommandOptions.Declared.values(OPT_PROJECT, "revision").andFlags(OPT_FORCE));
+                CommandOptions.Declared.values(OPT_PROJECT, "revision").andFlags(OPT_FORCE, OPT_REPLACE_COMPOSITION));
         CliProjectSelection project = run.project(options);
         Optional<String> revision = options.optional("revision");
         boolean force = options.flag(OPT_FORCE);
@@ -123,23 +125,46 @@ public final class MorpheusProjectCli {
             ProjectSpecificationId projectId = registered.id();
             PublishableProvider provider = providers.providerOf(registered);
             Path workspace = ProjectWorkspace.of(registered);
-            SyncPlan.Trigger trigger = force || runtime.snapshots().activeSnapshot(projectId).isEmpty()
-                    ? SyncPlan.Trigger.manual().forced()
-                    : SyncPlan.Trigger.manual();
-            ProjectSynchronizationReceipt receipt = new ProjectSynchronization(
+            ProjectSynchronization synchronization = new ProjectSynchronization(
                     runtime.snapshots(),
                     runtime.requirements(),
                     runtime.content(),
                     runtime.traceability(),
                     runtime.identities(),
+                    runtime.compositions(),
                     runtime.syncState(),
                     recorder,
-                    Clock.systemUTC())
-                    .synchronize(projectId, provider, workspace, revision, trigger);
+                    Clock.systemUTC());
+            ProjectSynchronizationReceipt receipt;
+            if (options.flag(OPT_REPLACE_COMPOSITION)) {
+                receipt = synchronization.replaceComposition(projectId, provider, workspace, revision);
+            } else {
+                SyncPlan.Trigger trigger = force || runtime.snapshots().activeSnapshot(projectId).isEmpty()
+                        ? SyncPlan.Trigger.manual().forced()
+                        : SyncPlan.Trigger.manual();
+                receipt = synchronize(synchronization, projectId, provider, workspace, revision, trigger);
+            }
             printSync(run, SyncView.of(receipt));
             return CliExitCode.SUCCESS.code();
         } catch (IncompleteSourceScanException incomplete) {
             throw CliFailure.state("source scan is incomplete: " + incomplete.failures());
+        }
+    }
+
+    /** A refusal to replace a composition also names the option that does, which only this surface has. */
+    private static ProjectSynchronizationReceipt synchronize(
+            ProjectSynchronization synchronization,
+            ProjectSpecificationId projectId,
+            PublishableProvider provider,
+            Path workspace,
+            Optional<String> revision,
+            SyncPlan.Trigger trigger) {
+        try {
+            return synchronization.synchronize(projectId, provider, workspace, revision, trigger);
+        } catch (ComposedSnapshotException composed) {
+            throw CliFailure.state(composed.getMessage() + "; to keep the content of "
+                    + composed.projectProvider().value() + " only: morpheus sync --project " + projectId
+                    + " --" + OPT_REPLACE_COMPOSITION);
         }
     }
 

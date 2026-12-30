@@ -12,7 +12,10 @@
   `MorpheusProjectSyncApiService`. Aucun ne regarde l'état de composition ; les trois runtimes l'exposent déjà.
 - [EXISTANT VÉRIFIÉ] `SynchronizationHasOneUseCaseArchitectureTest` n'interdit que `IncrementalSyncService`.
 - [EXISTANT VÉRIFIÉ] Le paquet `sync` de l'application dépend d'`ingestion`, `provider`, `store` ; `composition` dépend
-  d'`identity`, `operability`, `read`, `store`, et ne dépend pas de `sync`.
+  d'`foundation`, `operability`, `read`, `store`, et de `sync` par un seul appel : `MultiProviderCompositionService` y prend
+  `SourceFingerprint` pour une empreinte de texte. Il passe à `TextDigest` (`foundation`), qui rend la même valeur, sans quoi
+  l'arête `sync` → `composition` fermerait un cycle. `SourceFingerprint.ofBytes`, sans autre appelant de production,
+  est retirée ; les tests construisent l'empreinte par `TextDigest`.
 
 ## Exigences couvertes
 
@@ -21,6 +24,7 @@
 | `composed-snapshot-publication` | Une publication composée est exécutée par un seul cas d'usage applicatif | §Composants, D1 |
 | `composed-snapshot-publication` | Un snapshot composé n'est jamais ACTIVE sans son état de composition | §Transactions, D4 |
 | `composed-snapshot-publication` | Une composition ne publie que des lectures complètes | §Traitements, D5 |
+| `composed-snapshot-publication` | Un provider ne quitte pas une composition tant que ses sources sont là | §Traitements, D5 |
 | `project-synchronization` | Une synchronisation simple ne remplace pas une composition sans demande explicite | §Traitements, §Contrats, D2, D3 |
 
 ## Composants et frontières
@@ -30,6 +34,8 @@
 - `ComposedSnapshotGuard` (à créer, visibilité de paquet) : seul endroit qui dit si un `ACTIVE` est protégé.
 - `ProjectSnapshotImportService#publishFull` reçoit une étape facultative, exécutée sur le candidat encore `BUILDING`, après ses liens et avant sa validation ; une garde facultative est relue juste avant
   l'activation. Le paquet `ingestion` ne connaît pas ce qu'elle fait.
+- `SnapshotPublicationSteps` (à créer, paquet `ingestion`) porte ces deux étapes ; `SyncPlanClosure` (à créer, visibilité de
+  paquet) porte la clôture en échec, commune aux deux cas d'usage.
 - `MultiProviderReadService` et `MultiProviderCompositionService` restent les seuls à lire et à fusionner.
 - Frontière tenue par ArchUnit, seul mécanisme qui voit une dépendance compilée : aucun transport ne dépend de
   `ProjectSnapshotImportService` ni d'`ObservedProjectSnapshotPublisher`. Ces types n'ont pas de constante de compilation, donc
@@ -44,16 +50,20 @@
 
 ## Traitements et interactions
 
-**Publication composée** : providers qui supportent le workspace (aucun : refus existant) ; scan de l'union de leurs
+**Publication composée** : sonde de tous les providers. Refus qui les nomme, avant toute écriture, pour une sonde `INVALID` ou
+`AMBIGUOUS`, `UNSUPPORTED` avec un diagnostic d'erreur, ou `UNSUPPORTED` muette d'un contributeur de l'`ACTIVE` composé dont un
+répertoire de sources existe ; les autres `UNSUPPORTED` sont écartés. Ensuite : providers qui supportent le workspace (aucun : refus
+existant) ; scan de l'union de leurs
 `sourceDirectories` ; plan forcé, comme aujourd'hui où chaque appel publie ; lecture et contrôle de chaque provider ; fusion ;
 publication avec enregistrement de l'état avant la validation du candidat ; clôture du plan.
 
 **Synchronisation simple** : garde au début, avant tout scan ; puis, juste avant l'activation, même garde sur l'`ACTIVE` du
 moment. L'activation exige déjà que l'`ACTIVE` soit le prédécesseur lu par la publication ; la seconde garde couvre donc une
-composition apparue entre le début et la publication.
+composition apparue entre le début et la publication. La même garde est relue avant de décrire un `ACTIVE` sans publier. Un candidat
+qu'elle écarte au dernier moment reste `READY`, jamais actif : un candidat validé ne peut plus devenir `FAILED`.
 
-**Remplacement** : `--replace-composition` lève la garde et force la publication. Sur un `ACTIVE` non protégé, l'option n'a que
-l'effet de forcer.
+**Remplacement** : `--replace-composition` lève la garde et force la publication, par une méthode distincte du cas d'usage que seule
+la CLI appelle. Sur un `ACTIVE` non protégé, l'option n'a que l'effet de forcer.
 
 ## États et transitions
 
@@ -83,7 +93,8 @@ les fichiers existent : aucune surface ne lit cette archive aujourd'hui.
 | Interruption | État laissé | Reprise |
 |---|---|---|
 | avant l'état de composition | `ACTIVE` précédent, candidat inachevé | reprise existante des publications interrompues |
-| entre l'état et l'activation | idem ; un état sur un candidat jamais actif | idem |
+| entre l'état et la validation | idem ; un état sur un candidat jamais actif | idem |
+| entre la validation et l'activation | `ACTIVE` précédent ; un état sur un candidat `READY` | aucune : le candidat reste `READY`, jamais lu ; `composition sync` en crée un autre |
 | entre l'activation et la clôture | `ACTIVE` composé avec son état ; raison en attente dans l'état de synchronisation | `REBUILD_REQUIRED`, puis `composition sync` |
 
 Les trois écritures restent trois transactions : l'ordre rend chaque état intermédiaire vrai. La révision attendue de
@@ -168,7 +179,11 @@ sequenceDiagram
     participant K as CompositionStateStore
     U->>C: composition sync
     C->>S: projet, providers, workspace, révision
-    S->>S: sonde et scan de l'union des sources
+    S->>S: sonde des providers
+    opt un provider indécis, ou un contributeur perdu dont le répertoire existe
+        S-->>C: refus nommé, rien n'est écrit
+    end
+    S->>S: scan de l'union des sources
     S->>Y: tentative enregistrée
     alt scan ou lecture incomplète
         S->>Y: échec enregistré
@@ -218,7 +233,7 @@ flowchart TB
     ingestion --> store
 ```
 
-`composition` n'atteint pas `sync` : l'arête ajoutée ne ferme aucun cycle, ce que `application-package-cycles` contrôle.
+`composition` n'atteint plus `sync` : l'arête ajoutée ne ferme aucun cycle, ce que `application-package-cycles` contrôle.
 
 ### Qui peut rafraîchir ou remplacer une composition ?
 
@@ -281,14 +296,21 @@ flowchart LR
 - **Choix :** extraire de `ProjectContentIngestion` le jugement d'un résultat de lecture et l'appliquer à chaque provider. Les
   catégories demandées par une composition ne changent pas ; seules les catégories publiées sont jugées.
 - **Alternatives écartées :** publier avec un avertissement (contredit `project-ingestion-port`).
-- **Compromis :** une composition qui passait en perdant un changement mal formé est refusée.
+- **Provider indécis ou perdu :** [DÉCISION] pilote de la campagne, 2026-12-30 : un provider ne quitte pas la composition en silence
+  quand ses sources sont là. Une sonde qui dit pourquoi elle refuse suffit. Une sonde muette ne distingue pas « retiré » de
+  « configuration supprimée » : l'`ACTIVE` composé dit alors qui a contribué, et le répertoire déclaré s'il reste des sources. Ni la
+  sonde ni le port ne changent. Écarté : juger tout répertoire présent, qui refuserait un projet sans rapport avec ce provider.
+- **Compromis :** une composition qui passait en perdant un provider mal configuré est refusée. Un changement mal formé l'était
+  déjà, par le diagnostic `ERROR` que le service de publication refuse ; le refus est plus précoce et plus précis. Un
+  répertoire resté vide refuse aussi : le supprimer retire le provider.
 - **ADR :** aucun.
 
 ## Écarts constatés
 
 | Constat | Source A | Source B | Traitement proposé |
 |---|---|---|---|
-| Une composition n'applique pas « An incomplete read SHALL NOT be published » | `project-ingestion-port` | `MultiProviderReadService` | corrigé par D5 ; l'audit ne le relevait pas |
+| Une composition ne juge pas ses lectures avant de publier : seul un diagnostic `ERROR` l'arrête, sans nommer provider ni catégorie | `project-ingestion-port` | `MultiProviderReadService`, `ProjectSnapshotImportService` | corrigé par D5 ; l'audit ne le relevait pas |
+| Un provider qui ne prend plus en charge le workspace quitte une composition sans avertissement, ses sources encore là | ADR-0194 | `MorpheusCompositionCli#sync` | corrigé par D5 |
 | Après une composition, un `sync` sans changement depuis le `sync` précédent décrit l'`ACTIVE` composé sans le dire | AUD-ARC-36 (« autre effet ») | `ProjectSynchronization#describeActive` | couvert : le refus précède le scan |
 | La page durable justifie l'absence d'exception par « `MorpheusCompositionCli` publie sans ce planificateur » | `docs/developer/specifications/project-synchronization.md` | comportement cible | page à corriger |
 
@@ -296,12 +318,13 @@ flowchart LR
 
 | Exigence | Scénario | Preuve (test, validateur, relecture, mesure) | État |
 |---|---|---|---|
-| Une publication composée est exécutée par un seul cas d'usage applicatif | composition par la CLI | `MorpheusCompositionCliTest#syncsTwoRealProvidersAndQueriesPersistedConflicts`, complété de `sync-status` | existant, à compléter |
-| Une publication composée est exécutée par un seul cas d'usage applicatif | un transport publie lui-même | `SynchronizationHasOneUseCaseArchitectureTest`, violation plantée | existant, à compléter |
-| Un snapshot composé n'est jamais ACTIVE sans son état de composition | les deux | nouveau test `ProjectCompositionSynchronizationTest` | à écrire |
-| Une composition ne publie que des lectures complètes | les trois | `ProjectCompositionSynchronizationTest` | à écrire |
-| Une synchronisation simple ne remplace pas une composition sans demande explicite | trois surfaces, sans changement, remplacement | nouveau test `ComposedSnapshotRefusalOnEverySurfaceTest` | à écrire |
-| Une synchronisation simple ne remplace pas une composition sans demande explicite | seul provider, concurrence | `ProjectSynchronizationTest` | existant, à compléter |
+| Une publication composée est exécutée par un seul cas d'usage applicatif | composition par la CLI | `MorpheusCompositionCliTest#syncsTwoRealProvidersAndQueriesPersistedConflicts`, complété de `sync-status` | complété |
+| Une publication composée est exécutée par un seul cas d'usage applicatif | un transport publie lui-même | `SynchronizationHasOneUseCaseArchitectureTest`, violation plantée | complété |
+| Un snapshot composé n'est jamais ACTIVE sans son état de composition | les deux | nouveau test `ProjectCompositionSynchronizationTest` | écrit |
+| Une composition ne publie que des lectures complètes | les trois | `ProjectCompositionSynchronizationTest` | écrit |
+| Un provider ne quitte pas une composition tant que ses sources sont là | les cinq | `ProjectCompositionSynchronizationTest` ; vrais providers : `MorpheusCompositionCliTest` | écrit |
+| Une synchronisation simple ne remplace pas une composition sans demande explicite | trois surfaces, sans changement, remplacement | nouveau test `ComposedSnapshotRefusalOnEverySurfaceTest` ; serveur distant : `RemoteSynchronizationOfAComposedProjectTest` | écrit |
+| Une synchronisation simple ne remplace pas une composition sans demande explicite | seul provider, concurrence | `ProjectSynchronizationTest` | complété |
 
 ## Documentation durable et diagrammes à mettre à jour
 

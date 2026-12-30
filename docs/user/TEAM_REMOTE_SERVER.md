@@ -277,6 +277,8 @@ La propriété protégée équivalente est `morpheus.server.workspaceRoots`. Les
 
 Un rôle `WRITE` peut enregistrer, synchroniser ou analyser uniquement la racine exacte ou un descendant réel de cette allowlist. MORPHEUS refuse les traversals, sorties de racine et chemins utilisant un symlink/junction. La même politique est réappliquée aux workspaces déjà persistés avant chaque synchronisation et chaque analyse d’un changement. Les erreurs remote ne renvoient pas les chemins serveur refusés.
 
+Aucun rôle ne synchronise à distance un projet composé de plusieurs providers : `409 STATE_CONFLICT`. L’exploitant lance `morpheus composition sync --project <projectId>` sur la machine du serveur, avec la base du serveur ([CLI.md, § 7](CLI.md#7-composition-multi-provider)).
+
 Le scan de synchronisation est borné **avant** fingerprint SHA-256. Les valeurs par défaut sont :
 
 ```text

@@ -9,6 +9,7 @@ import com.morpheus.application.composition.CompositionResolution;
 import com.morpheus.application.composition.CompositionSnapshotState;
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.read.ProviderReadRequest;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -72,7 +73,7 @@ class MorpheusCompositionApiContractTest {
                     .publishFull(
                             normalized,
                             Optional.of("m18-api-test"),
-                            Instant.parse("2026-07-26T17:30:00Z"));
+                            Instant.parse("2026-07-26T17:30:00Z"), SnapshotPublicationSteps.none());
 
             ProviderId openspec = new ProviderId("openspec");
             ProviderId markdown = new ProviderId("structured-markdown");

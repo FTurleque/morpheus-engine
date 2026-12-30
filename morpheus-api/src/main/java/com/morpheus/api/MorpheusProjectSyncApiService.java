@@ -57,6 +57,7 @@ public final class MorpheusProjectSyncApiService {
                     runtime.content(),
                     runtime.traceability(),
                     runtime.identities(),
+                    runtime.compositions(),
                     runtime.syncState(),
                     recorder,
                     Clock.systemUTC())
