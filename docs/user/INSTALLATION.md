@@ -328,12 +328,14 @@ Pour une release non signée, l'origine d'un fichier se vérifie **avant de le l
    commit tagué de la version. Elle se vérifie avec la [GitHub CLI](https://cli.github.com/) :
 
 ```powershell
-gh attestation verify .\MORPHEUS-<version>-windows-x64-setup.exe --repo FTurleque/morpheus-engine
+gh attestation verify .\MORPHEUS-<version>-windows-x64-setup.exe --repo FTurleque/morpheus-engine --signer-workflow FTurleque/morpheus-engine/.github/workflows/release.yml --source-ref refs/tags/v<version>
 ```
 
-La commande échoue pour un fichier que le workflow de release n'a pas construit, même s'il porte le même nom. Le
-fichier `morpheus-<version>-windows-x64.attestation.jsonl` publié avec la release porte la même attestation, pour une
-vérification qui ne la redemande pas à GitHub (`--bundle`). La portée de cette preuve est décrite dans
+La commande refuse un fichier dont le contenu n'a pas été attesté, même s'il porte le bon nom, un fichier attesté par un
+autre workflow du dépôt que celui de release, et un fichier construit depuis une branche ou depuis le tag d'une autre
+version. Sans `--signer-workflow` ni `--source-ref`, les deux derniers seraient acceptés. Le fichier
+`morpheus-<version>-windows-x64.attestation.jsonl` publié avec la release porte la même attestation, pour une vérification
+qui ne la redemande pas à GitHub (`--bundle`). La portée de cette preuve est décrite dans
 [PRODUCT_INTEGRITY.md](PRODUCT_INTEGRITY.md).
 
 Aucune signature d'éditeur n'est prévue pour les releases de MORPHEUS. Si une release venait à être signée, ses
