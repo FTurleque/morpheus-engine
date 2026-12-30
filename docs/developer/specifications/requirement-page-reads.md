@@ -28,7 +28,7 @@ total, et de façon identique sur les deux stores livrés.
 | R3 | The order of a requirement page SHALL be declared and total | ordre nommé par l'appelant, départagé par une seconde clé unique | `[EXIGENCE]` |
 | R4 | Every shipped store SHALL answer a requirement page identically | chaque store implémente sa lecture ; parité ; repli par défaut refusé | `[EXIGENCE]` |
 | R5 | A page and its total SHALL describe the same state | éléments et total d'un même état ; refus nommé d'un snapshot non publié | `[EXIGENCE]` |
-| R6 | A reader of every CURRENT requirement SHALL be named with its reason | liste exacte des lecteurs de toute la population | `[EXIGENCE]` |
+| R6 | A reader of every CURRENT requirement SHALL be named with its reason | liste exacte des lecteurs de toute la population, qu'ils l'appellent ou la transmettent en référence de méthode | `[EXIGENCE]` |
 | R7 | The cost of a deep page SHALL be held by a performance budget that runs | première page, dernière page, requête sans résultat, budget non relevé | `[EXIGENCE]` |
 | R8 | The number of terms of a requirement search SHALL be bounded | 32 termes distincts au plus, un terme répété compte une fois, refus nommé `400` avant toute lecture | `[EXIGENCE]` |
 | R9 | The cost of matching a requirement SHALL NOT grow with each term beyond one corpus per row | un seul appel de fonction par ligne lue, tous les termes dans un paramètre | `[EXIGENCE]` |
@@ -376,7 +376,7 @@ clés d'ordre. Aucun autre tri n'existe dans l'énoncé.
   de vocabulaire de la spec, sans effet sur le code.
 - `[EXISTANT VÉRIFIÉ]` Aucun test ne vérifie directement que les trois services ne figurent pas dans la liste ; la garantie
   est indirecte : `WHOLE_CURRENT_READERS` ne contient que cinq autres classes et toute autre classe qui appelle la lecture
-  non bornée échoue.
+  non bornée, ou la référence, échoue.
 - `[EXISTANT VÉRIFIÉ]` La correspondance lexicale parcourt toutes les lignes CURRENT (fonction appelée une fois par ligne) : le
   coût d'une page profonde est borné en lignes retournées, pas en lignes examinées ; une recherche lit aussi tous les scénarios
   du snapshot. La requête vide est
@@ -415,6 +415,8 @@ Archives : `2026-10-30-page-requirement-reads-in-the-store`,
 | R5 | A snapshot that is not published | séquence de refus | — | `RequirementPageReadsCharacterisationTest#theSearchOfASnapshotThatIsNotPublishedKeepsItsNamedRefusal` |
 | R6 | A new unbounded reader is refused | composants | tâche 2.2 | [`CurrentRequirementReaderArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CurrentRequirementReaderArchitectureTest.java)`#onlyTheNamedReadersLoadEveryCurrentRequirementOfASnapshot`, `#everyNamedWholeCurrentReaderStillReadsTheWholePopulation` |
 | R6 | The paged services are not in the list | composants | tâche 2.2 | même classe, indirectement (voir Écarts) |
+| R6 | An unbounded read handed on as a method reference is refused | composants | changement `2026-12-30-see-method-references-in-snapshot-reader-rules`, tâche 1.2 | `CurrentRequirementReaderArchitectureTest#onlyTheNamedReadersLoadEveryCurrentRequirementOfASnapshot` (violation plantée, consignée dans sa Javadoc) |
+| R6 | A listed reader rewritten with a method reference stays listed | composants | même changement, tâche 1.3 | `CurrentRequirementReaderArchitectureTest#everyNamedWholeCurrentReaderStillReadsTheWholePopulation` (même prédicat d'accès que l'interdit) |
 | R7 | The last page is measured | persistance | tâche 3.6 | [`M19QueryPerformanceGate`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m19/M19QueryPerformanceGate.java)`#tenThousandRequirementSqliteQueryStaysWithinFrozenBudgetAndOrderingIsStable` (voie nocturne) |
 | R7 | The budget is not weakened | — | tâche 3.6 | **Preuve manquante** (revue) |
 | R8 | A search at the bound | séquence de refus | changement `bound-the-search-terms-of-a-requirement-page`, tâches 2.1 à 2.3 | [`RequirementQueryServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/query/RequirementQueryServiceTest.java)`#aSearchAtTheBoundIsAccepted` ; [`MorpheusRequirementSearchBoundIntegrationTest`](../../../morpheus-api/src/test/java/com/morpheus/api/MorpheusRequirementSearchBoundIntegrationTest.java)`#aSearchBeyondTheBoundIsRefusedWith400AndNamesTheBound` |

@@ -8,10 +8,6 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 
-import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.type;
-import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameStartingWith;
-import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -59,9 +55,11 @@ class LocalApiTrustBoundaryArchitectureTest {
     void onlyTheLocalBootstrapCreatesTheLocalCapabilityAndPublishesItsFile() {
         noClasses()
                 .that().doNotHaveFullyQualifiedName(BOOTSTRAP)
-                .should().callMethod("com.morpheus.api.local.MorpheusInternalCapability", "generateForLocalClients")
-                .orShould().callMethod("com.morpheus.api.local.LocalApiCapabilityFile", "publish",
-                        java.nio.file.Path.class.getName(), "com.morpheus.api.local.MorpheusInternalCapability")
+                .should().accessTargetWhere(AccessRules.method(
+                        "com.morpheus.api.local.MorpheusInternalCapability", "generateForLocalClients"))
+                .orShould().accessTargetWhere(AccessRules.methodWhere("LocalApiCapabilityFile.publish",
+                        access -> access.getTargetOwner().getName().equals(CAPABILITY_FILE)
+                                && access.getName().equals("publish")))
                 .because("the capability and its file are created, published and retired together")
                 .check(PRODUCTION);
     }
@@ -79,7 +77,9 @@ class LocalApiTrustBoundaryArchitectureTest {
     void theCapabilityFileIsCreatedOnlyByTheHardenerThatMakesItPrivateFromTheStart() {
         noClasses()
                 .that().haveFullyQualifiedName(CAPABILITY_FILE)
-                .should().callMethodWhere(target(owner(type(Files.class))).and(target(nameStartingWith("create"))))
+                .should().accessTargetWhere(AccessRules.methodWhere("a create* method of Files",
+                        access -> access.getTargetOwner().isEquivalentTo(Files.class)
+                                && access.getName().startsWith("create")))
                 .because("a file created first and restricted afterwards is open to another account in between")
                 .check(PRODUCTION);
     }

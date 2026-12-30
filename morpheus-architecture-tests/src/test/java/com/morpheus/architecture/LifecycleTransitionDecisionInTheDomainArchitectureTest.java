@@ -52,9 +52,9 @@ class LifecycleTransitionDecisionInTheDomainArchitectureTest {
     void onlyTheDomainBuildsALifecycleTransitionDecision() {
         noClasses()
                 .that().resideOutsideOfPackage("com.morpheus.domain..")
-                .should().callConstructorWhere(DescribedPredicate.describe(
+                .should().accessTargetWhere(AccessRules.constructorOf(
                         "a constructor of a ChangeLifecycleTransitionDecision",
-                        call -> call.getTargetOwner().isAssignableTo(ChangeLifecycleTransitionDecision.class)))
+                        owner -> owner.isAssignableTo(ChangeLifecycleTransitionDecision.class)))
                 .because("a lifecycle transition is allowed or blocked by the domain's rules only (ADR-0162)")
                 .check(PRODUCTION);
     }
@@ -74,10 +74,7 @@ class LifecycleTransitionDecisionInTheDomainArchitectureTest {
     void onlyTheDomainMovesTheResolutionStateOfAnExternalReference() {
         noClasses()
                 .that().resideOutsideOfPackage("com.morpheus.domain..")
-                .should().callMethodWhere(DescribedPredicate.describe(
-                        "a call to ExternalReference.transition",
-                        call -> call.getTargetOwner().isEquivalentTo(ExternalReference.class)
-                                && call.getName().equals("transition")))
+                .should().accessTargetWhere(AccessRules.methodOf(ExternalReference.class, "transition"))
                 .because("ExternalReference decides whether a lost target leaves it UNRESOLVED or STALE, and with "
                         + "which reason; a resolver reports what it found and the reference moves itself through "
                         + "resolvedAs, withoutResolver or notFound (ADR-0162)")

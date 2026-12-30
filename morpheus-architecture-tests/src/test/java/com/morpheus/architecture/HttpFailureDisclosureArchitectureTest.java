@@ -2,7 +2,7 @@ package com.morpheus.architecture;
 
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.domain.JavaCodeUnitAccess;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Two holds, because they do not see the same thing ({@code .claude/rules/architecture.md}). The rule reads the
  * bytecode: a class of the adapter
- * that calls {@code getMessage()} on anything but a failure MORPHEUS authors is refused, whatever the helper is called.
+ * that calls or references {@code getMessage} on anything but a failure MORPHEUS authors is refused, whatever the
+ * helper is called.
  * The text refuses the helper's name in the adapter's sources, which is what a reviewer greps for.</p>
  */
 class HttpFailureDisclosureArchitectureTest {
@@ -74,16 +75,16 @@ class HttpFailureDisclosureArchitectureTest {
                 continue;
             }
             adapterClasses++;
-            for (JavaMethodCall call : type.getMethodCallsFromSelf()) {
-                if (!MESSAGE_ACCESSORS.contains(call.getTarget().getName())
-                        || !call.getTargetOwner().isAssignableTo(Throwable.class)) {
+            for (JavaCodeUnitAccess<?> access : AccessRules.codeUnitAccessesFrom(type)) {
+                if (!MESSAGE_ACCESSORS.contains(access.getName())
+                        || !access.getTargetOwner().isAssignableTo(Throwable.class)) {
                     continue;
                 }
-                String failureType = call.getTargetOwner().getName();
+                String failureType = access.getTargetOwner().getName();
                 if (AUTHORED_FOR_THE_CALLER.containsKey(failureType)) {
                     authoredTypesRead.add(failureType);
                 } else if (!type.getName().equals(FILTER)) {
-                    offenders.add(call.getOrigin().getFullName() + " reads the message of " + failureType);
+                    offenders.add(access.getOrigin().getFullName() + " reads the message of " + failureType);
                 }
             }
         }

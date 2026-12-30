@@ -31,8 +31,12 @@
 | `RemoteAccessJournalArchitectureTest`, `RemoteIdentityDecompositionContractTest`, `RemoteServerArchitectureTest` | jeton, empreinte, attente sans délai | oui | converti |
 | `HttpFailureDisclosureArchitectureTest` | lecture du message d'un échec | oui (`Throwable::getMessage`) | converti |
 | `ReflectionAndClassLoadingBoundaryArchitectureTest`, `TechnologyFamily` | `Class.forName`, horloge, environnement | oui (`Instant::now`) | converti |
-| `SqliteConnectionScopeUseArchitectureTest`, `SqliteStoreAdapterHoldsNoMonitorArchitectureTest` | ouverture d'une portée, collection synchronisée | oui | converti |
-| `HttpFailureStatusMappingArchitectureTest`, `ProviderIngestionLimitCatchArchitectureTest`, `ProviderProjectRootArchitectureTest` | exigent la présence d'un appel, parfois à une ligne donnée | non : l'oubli refuse, il ne tait rien | exception nommée |
+| `SqliteStoreAdapterHoldsNoMonitorArchitectureTest` | collection synchronisée | oui | converti |
+| `HttpFailureStatusMappingArchitectureTest`, trace d'un échec imprévu | interdit à toute autre classe que la table et les façades nommées | oui (`UnforeseenFailureTrace::record`) | converti |
+| `SynchronizationHasOneUseCaseArchitectureTest#onlyTheCommandLineReplacesAComposition` | ensemble exact des classes qui remplacent une composition | oui | converti |
+| `SqliteConnectionScopeUseArchitectureTest`, `ProviderIngestionLimitCatchArchitectureTest`, `ProviderProjectRootArchitectureTest`, `StateFileCreationArchitectureTest`, `SuppressedFailureFamilyEmitterArchitectureTest` | exigent la présence d'un appel, parfois à une ligne donnée ; compter une référence affaiblirait l'obligation | non : l'oubli refuse, il ne tait rien | exception nommée |
+| `CliCommandDispatchIsExhaustiveTest`, `IdentityBatchArchitectureTest`, les constructions de `SqliteConnectionScopeUseArchitectureTest` | lisent appels et références | non | inchangé |
+| `DatabaseWorkArchitectureTest` (`runToItsEnd`), `SyncDiagnosticsContractTest` (relais de la projection publique) | obligations d'appeler (`classes()`) | non : l'oubli refuse | inchangé |
 
 ## Exigences couvertes
 
@@ -44,9 +48,9 @@
 
 ## Composants et frontières
 
-Tout vit dans `morpheus-architecture-tests`. Une aide de test partagée, `AccessRules` (à créer), porte les prédicats sur
+Tout vit dans `morpheus-architecture-tests`. Une aide de test partagée, `AccessRules`, porte les prédicats sur
 `JavaAccess<?>` que plusieurs règles répètent : cible par propriétaire et nom, constructeur d'un type, signature exacte. Le
-contrôle `CallBansSeeReferencesTest` (à écrire) lit les sources de la suite par `TestSourceText`, déjà employé par
+contrôle `CallBansSeeReferencesTest` lit les sources de la suite par `TestSourceText`, déjà employé par
 `OperatingSystemConditionLeavesACiPlatformTest`.
 
 ## Modèle de domaine et invariants
@@ -126,7 +130,7 @@ flowchart LR
         archived["ArchivedChangesReaderArchitectureTest"]
         current["CurrentRequirementReaderArchitectureTest"]
         others["Autres interdits d'appel"]
-        guard["CallBansSeeReferencesTest (à écrire)"]
+        guard["CallBansSeeReferencesTest"]
     end
     subgraph archunit["ArchUnit 1.5.1"]
         calls["callMethodWhere : appels seuls"]
@@ -152,7 +156,9 @@ Type : flowchart (activité, adaptation UML) · Portée : cible · Exigences : `
 
 ```mermaid
 flowchart TD
-    A["Source d'un test, commentaires et chaînes retirés"] --> B{"Énoncé noClasses jusqu'à check ?"}
+    A["Source d'un test, commentaires et chaînes retirés"] --> O{"Restriction onlyCall…That ?"}
+    O -- "oui" --> R
+    O -- "non" --> B{"Énoncé noClasses ou autre no*, ou argument de never ou not ?"}
     B -- "oui" --> C{"callMethod, callConstructor ou callCodeUnit ?"}
     C -- "oui" --> R["Refus : fichier, ligne, condition à employer"]
     C -- "non" --> P["Accepté"]
@@ -207,9 +213,9 @@ Une obligation d'appeler commence par `classes()` : elle passe par la branche «
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| A reader of every CURRENT requirement SHALL be named with its reason | tous | `CurrentRequirementReaderArchitectureTest`, violation plantée en référence | existante à étendre |
-| Un lecteur du contenu archivé est nommé avec sa raison | tous | `ArchivedChangesReaderArchitectureTest`, violation plantée en référence | existante à étendre |
-| Un interdit d'appel sur le bytecode refuse aussi la référence | tous | `CallBansSeeReferencesTest`, cas fabriqués et dépôt réel | à écrire |
+| A reader of every CURRENT requirement SHALL be named with its reason | tous | `CurrentRequirementReaderArchitectureTest`, violation plantée en référence | étendue |
+| Un lecteur du contenu archivé est nommé avec sa raison | tous | `ArchivedChangesReaderArchitectureTest`, violation plantée en référence | étendue |
+| Un interdit d'appel sur le bytecode refuse aussi la référence | tous | `CallBansSeeReferencesTest`, cas fabriqués et dépôt réel | écrite |
 
 ## Documentation durable et diagrammes à mettre à jour
 

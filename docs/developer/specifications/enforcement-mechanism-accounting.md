@@ -3,6 +3,7 @@
 Spec de référence : [`openspec/specs/enforcement-mechanism-accounting/spec.md`](../../../openspec/specs/enforcement-mechanism-accounting/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
 · Vues relevées le 2026-12-24 sur `9edf499a`.
+· R12 ajoutée par le changement `2026-12-30-see-method-references-in-snapshot-reader-rules`, relevée le 2026-12-30.
 
 ## Objet et périmètre
 
@@ -10,9 +11,10 @@ La suite d'architecture mesure de quoi son propre enforcement est fait : règles
 interdits textuels de type. Une seule population est plafonnée et ne fait que rétrécir (les interdits textuels de type qui
 n'énoncent pas leur intention) ; le reste est publié sans jamais faire échouer la suite. Une classe de test qui ne lit que des
 documents est distinguée d'une classe qui juge du code. Une seconde population plafonnée, tenue par une classe à part,
-compte les interdits textuels de type qui attendent une règle sur le bytecode.
+compte les interdits textuels de type qui attendent une règle sur le bytecode. Un contrôle tient enfin qu'un interdit
+d'appel sur le bytecode refuse aussi la référence de méthode ou de constructeur.
 
-- **Acteurs** : `EnforcementMechanismAccountingTest`, `TypeBansAwaitingABytecodeRuleTest`, `CoherenceCheckMarkerTest`, le marqueur `@CoherenceCheck`
+- **Acteurs** : `EnforcementMechanismAccountingTest`, `TypeBansAwaitingABytecodeRuleTest`, `CoherenceCheckMarkerTest`, `CallBansSeeReferencesTest`, le marqueur `@CoherenceCheck`
   (étiquette JUnit `coherence`), l'écouteur `EnforcementVerdictListener`, la CI qui publie les fichiers de preuve.
 - **Inclus** : le plafond de la famille « sans intention », l'obligation d'un message pour tout nouvel interdit textuel de
   type, la publication de la composition, le marquage des contrôles de cohérence, le verdict qui sépare un échec de
@@ -35,6 +37,7 @@ compte les interdits textuels de type qui attendent une règle sur le bytecode.
 | R9 | Les interdits textuels de type qui attendent une règle sur le bytecode forment une population qui ne fait que rétrécir | interdits dont la cible permet une règle et qu'aucune classe de règles ne nomme ; compte égal à un plafond jamais relevé | `[EXIGENCE]` |
 | R10 | Une règle qui remplace ou double un interdit textuel est livrée avec sa violation plantée | violation, échec qui nomme la classe, retour arrière, consignés hors du build | `[EXIGENCE]` |
 | R11 | Chaque plafond d'une population d'interdits textuels égale une clé d'un fichier de cliquets | les deux plafonds égalent leur clé de `config/enforcement-ceiling-ratchets.properties` ; clé manquante ou orpheline refusée | `[EXIGENCE]` |
+| R12 | Un interdit d'appel sur le bytecode refuse aussi la référence | interdit sur les accès, ou échec qui nomme fichier et ligne ; une lecture écrite à la main des seuls appels est nommée avec sa raison | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -135,6 +138,31 @@ titre exact) ou un fichier de gouvernance que la seconde section ne nomme pas. I
 request : aucun fichier du dépôt ne la porte, et aucun workflow ne lit `github.event.pull_request.body`. Une section laissée
 vide passe le build ; la revue est le seul filet.
 
+### Un interdit d'appel voit aussi la référence (R12)
+
+`[EXISTANT VÉRIFIÉ]` `callMethod`, `callConstructor` et `callCodeUnit` d'ArchUnit n'examinent que les appels compilés ;
+`accessTargetWhere` et `getAccessesFromSelf` voient aussi les références (`Type::methode`, `Type::new`). Les interdits de
+la suite emploient les seconds, avec les prédicats de
+[`AccessRules`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/AccessRules.java) ; la liste de
+classes qui complète un interdit se vérifie avec le même prédicat, de sorte qu'un lecteur nommé qui passe à la référence
+reste lecteur.
+
+[`CallBansSeeReferencesTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CallBansSeeReferencesTest.java),
+marqué `@CoherenceCheck`, lit le code des sources de la suite, commentaires et littéraux blanchis :
+
+- un interdit est un énoncé `noClasses()` (ou `noMethods`, `noConstructors`, `noCodeUnits`, `noMembers`) jusqu'à son
+  point-virgule, ou l'argument de `never(...)` ou de `not(...)` ; une condition limitée aux appels y est refusée avec son
+  fichier et sa ligne, et une restriction `onlyCallMethodsThat`, `onlyCallConstructorsThat` ou `onlyCallCodeUnitsThat`
+  l'est partout ;
+- une obligation d'appeler (`classes().should().callMethod`) est acceptée : ne pas y voir une référence refuse le build,
+  cela ne tait rien ;
+- une condition écrite à la main qui lit `getMethodCallsFromSelf`, `getMethodCallsToSelf` ou l'une de leurs voisines lit,
+  dans le même membre, les
+  références correspondantes, ou le membre est nommé dans `CALLS_ONLY_READS` avec sa raison ; une exception qui ne lit
+  plus les seuls appels est refusée.
+
+Limite : une condition construite dans une variable, ou rendue par une méthode, puis passée à un interdit n'est pas vue.
+
 ## Diagrammes
 
 | Vue | Type réel | Question | Parties | Exigences | Emplacement |
@@ -145,6 +173,8 @@ vide passe le build ; la revue est le seul filet.
 | Phrase d'intention | composants (`flowchart`, adaptation UML) | Qui tient la phrase d'intention d'une assertion textuelle ? | Gates et preuves | R7, R8 | ci-dessous |
 | Attente d'une règle | activité (`flowchart`, adaptation UML) | Quand un interdit textuel de type attend-il une règle sur le bytecode ? | Gates et preuves | R1, R9 | ci-dessous |
 | Plafond et clé | activité (`flowchart`, adaptation UML) | Que se passe-t-il quand un plafond et sa clé diffèrent ? | Gates et preuves | R11 | ci-dessous |
+| Accès examinés | composants (`flowchart`, adaptation UML) | Quel ensemble d'accès chaque forme de règle examine-t-elle ? | Gates et preuves | R12 | ci-dessous |
+| Jugement d'une règle | activité (`flowchart`, adaptation UML) | Comment le contrôle juge-t-il une règle de la suite ? | Gates et preuves | R12 | ci-dessous |
 
 Non applicables : classes (les types sont des aides de test, sans modèle à montrer) ; états (une population ne fait que décroître, sans cycle) ; persistance (fichiers de preuve sous `target/`, aucune table) ; paquets (tout vit dans `morpheus-architecture-tests`) ; cas d'utilisation, déploiement et contexte (aucun acteur hors du build, de la CI et de la revue).
 
@@ -306,6 +336,52 @@ flowchart TD
 Le build tient l'égalité, pas le sens du mouvement : relever ensemble le plafond et sa clé passe, et la revue juge alors
 la modification du fichier de gouvernance.
 
+### Quel ensemble d'accès chaque forme de règle examine-t-elle ?
+
+Type : composants (`flowchart`, adaptation UML) · Existant vérifié, lu dans `AccessRules` et `CallBansSeeReferencesTest` · Exigence R12.
+
+```mermaid
+flowchart LR
+    subgraph suite["Gates et preuves : morpheus-architecture-tests"]
+        bans["interdits d'appel et leurs listes"]
+        required["obligations d'appeler"]
+        guard["CallBansSeeReferencesTest"]
+    end
+    subgraph archunit["ArchUnit"]
+        calls["callMethod : appels seuls"]
+        accesses["accessTargetWhere : appels et références"]
+    end
+    production["Classes de production importées"]
+    bans --> accesses
+    required --> calls
+    guard -->|"lit les sources de"| bans
+    calls --> production
+    accesses --> production
+```
+
+Le contrôle lit le texte des règles, pas le bytecode.
+
+### Comment le contrôle juge-t-il une règle de la suite ?
+
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `CallBansSeeReferencesTest` · Exigence R12.
+
+```mermaid
+flowchart TD
+    A["Source d'un test, commentaires et chaînes retirés"] --> O{"Restriction onlyCall…That ?"}
+    O -- "oui" --> R
+    O -- "non" --> B{"Énoncé noClasses ou autre no*, ou argument de never ou not ?"}
+    B -- "oui" --> C{"callMethod, callConstructor ou callCodeUnit ?"}
+    C -- "oui" --> R["Refus : fichier, ligne, condition à employer"]
+    C -- "non" --> P["Accepté"]
+    B -- "non" --> D{"Lecture directe des seuls appels ?"}
+    D -- "non" --> P
+    D -- "oui" --> E{"Références lues aussi, ou exception nommée ?"}
+    E -- "oui" --> P
+    E -- "non" --> R
+```
+
+Une obligation d'appeler commence par `classes()` : elle passe par la branche « non » et n'est pas refusée.
+
 ## Écarts et questions ouvertes
 
 1. **« No document of the repository restates the ceiling's value ».** `[EXISTANT VÉRIFIÉ]` La spec l'interdit, et
@@ -382,6 +458,10 @@ et [`CoherenceCheckMarkerTest`](../../../morpheus-architecture-tests/src/test/ja
 | R11 | Un relèvement qui touche le fichier de gouvernance | idem | tenu par la revue (gabarit, section de gouvernance) |
 | R11 | Un membre retiré, la clé laissée telle quelle | idem | fixture : `EnforcementMechanismAccountingTest#aCeilingThatDiffersFromItsKeyIsRefusedInBothDirectionsWithItsRemedy` (« lower the key ») |
 | R11 | Une clé manquante ou orpheline | idem | `EnforcementMechanismAccountingTest#theCeilingRatchetsDeclareTheKeyOfEachCeilingAndNoOther` ; fixture : `#aMissingKeyAnOrphanKeyAndAValueThatIsNotACountAreRefusedByName` |
+| R12 | Interdit écrit avec une condition limitée aux appels | activité « Jugement d'une règle » | `CallBansSeeReferencesTest#noBanOfTheSuiteIsWrittenWithAConditionThatSeesCallsOnly` ; fixture : `#aBanWrittenWithACallConditionIsRefusedWithItsFileAndLine`, `#aNegatedConditionOrARestrictionOfTheCallsIsRefused` ; prédicats : `AccessRulesTest` |
+| R12 | Obligation d'appeler | idem | `CallBansSeeReferencesTest#aRequirementToCallIsAccepted` |
+| R12 | Forme seulement citée | idem | `CallBansSeeReferencesTest#aConditionThatIsOnlyQuotedIsAccepted` |
+| R12 | Exception devenue inutile | idem | `CallBansSeeReferencesTest#anExceptionThatNoLongerReadsCallsOnlyIsReported`, `#everyHandWrittenReadOfTheCallsReadsTheReferencesOrIsNamed` ; lecture à la main : `#aReadOfTheCallsWithoutTheReferencesIsNamedByItsMember` |
 
 ## Sources
 

@@ -1,9 +1,9 @@
 package com.morpheus.architecture.m26;
 
+import com.morpheus.architecture.AccessRules;
 import com.morpheus.architecture.ClassesOfASource;
 import com.morpheus.architecture.ProductionSources;
 import com.morpheus.architecture.TextOrder;
-import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -91,8 +91,8 @@ class RemoteAccessJournalArchitectureTest {
         noClasses()
                 .that(ClassesOfASource.declaredIn("RemoteAccessJournal"))
                 .should().dependOnClassesThat(resideInAPackage("com.sun.net.httpserver..").or(type(URI.class)))
-                .orShould().callMethodWhere(DescribedPredicate.describe("reads a token or its verifier",
-                        call -> TOKEN_ACCESSORS.contains(call.getName())))
+                .orShould().accessTargetWhere(AccessRules.methodWhere("reads a token or its verifier",
+                        access -> TOKEN_ACCESSORS.contains(access.getName())))
                 .because("a record holds nothing the caller chose and no form of a token: the journal reads neither "
                         + "the exchange, nor a request URI, nor a token or its verifier")
                 .check(PRODUCTION);

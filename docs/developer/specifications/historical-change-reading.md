@@ -5,6 +5,7 @@ Spec de référence : [`openspec/specs/historical-change-reading/spec.md`](../..
 · R1 modifiée, R4 et R5 ajoutées par le changement `2026-12-29-give-the-archive-its-own-ingestion-budget`
 · R6 et R7 ajoutées par le changement `2026-12-30-answer-unknown-when-a-guarded-change-is-absent-or-archived`
 · R8 ajoutée par le changement `2026-12-30-say-that-a-named-change-is-archived`
+· R9 ajoutée par le changement `2026-12-30-see-method-references-in-snapshot-reader-rules`
 · Relevé du 2026-12-26, complété les 2026-12-29 et 2026-12-30.
 
 ## Objet et périmètre
@@ -36,6 +37,7 @@ demande. Il ne compte dans aucune mesure ni décision qui porte sur le travail e
 | R6 | Une garde de politique dont le changement est absent ou archivé rend UNKNOWN | ni `PASS` ni erreur ; la raison nomme le changement et dit lequel des deux cas | `[EXIGENCE]` |
 | R7 | Une garde dont le changement manque n'arrête pas l'évaluation des autres règles | un résultat par règle ; l'agrégat suit les priorités existantes | `[EXIGENCE]` |
 | R8 | Une lecture du travail en cours qui désigne un changement archivé dit qu'il est archivé | refus d'état : 4, 409 ou erreur d'outil ; ni page vide, ni « introuvable » | `[EXIGENCE]` |
+| R9 | Un lecteur du contenu archivé est nommé avec sa raison | appel ou référence de méthode ; liste exacte dans les deux sens | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -77,7 +79,8 @@ demande. Il ne compte dans aucune mesure ni décision qui porte sur le travail e
 
 `findUnarchivedContent` est la seule lecture qui écarte l'historique, en SQL dans le store SQLite : les changements archivés, leurs contraintes,
 décisions, tâches et critères, et les preuves qu'eux seuls citent. `ArchivedChangesReaderArchitectureTest` refuse tout autre
-lecteur du contenu complet que ceux-ci :
+lecteur du contenu complet que ceux-ci, qu'il appelle `findSnapshotContent` ou la transmette en référence de méthode, et
+refuse un lecteur nommé qui ne fait plus ni l'un ni l'autre (R9) :
 
 | Lecteur du contenu complet | Pourquoi |
 |---|---|
@@ -681,6 +684,10 @@ celles d'un poste partagé avec d'autres travaux : elles donnent un ordre de gra
 | R8 | Changement en cours sans contrainte | `ArchivedChangeRefusalCliTest#theEvaluationOfACurrentChangeWithoutConstraintIsAnEmptyPage` |
 | R8 | Descriptions des outils | `MorpheusMcpServerContractTest#theToolsThatAssessAChangeInProgressSayThatAnArchivedOneIsRefused` |
 | R8 | (coût de la lecture) | `ActiveChangeCompletenessTest#theStandingIsReadOnceAndOnlyForAChangeTheCurrentContentLacks` |
+| R9 | Lecture transmise en référence de méthode | `ArchivedChangesReaderArchitectureTest#onlyTheNamedReadersSeeTheArchivedChangesOfASnapshot` (violation plantée, consignée dans sa Javadoc) |
+| R9 | Lecture appelée directement | la même méthode |
+| R9 | Lecteur nommé qui emploie une référence | `ArchivedChangesReaderArchitectureTest#everyNamedReaderStillReadsTheWholeContent` (même prédicat d'accès que l'interdit) |
+| R9 | Lecteur nommé devenu inutile | la même méthode |
 
 Références : [`openspec-provider-reading`](openspec-provider-reading.md),
 [`policy-evaluation-cost`](policy-evaluation-cost.md), [`project-ingestion-port`](project-ingestion-port.md), [`released-schema-upgrade`](released-schema-upgrade.md) ; ADR-0121,

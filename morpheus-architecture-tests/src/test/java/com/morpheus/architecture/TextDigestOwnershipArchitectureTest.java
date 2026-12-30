@@ -1,7 +1,7 @@
 package com.morpheus.architecture;
 
 import com.tngtech.archunit.base.DescribedPredicate;
-import com.tngtech.archunit.core.domain.JavaCall;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -33,7 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * normalisation can change for some fingerprints and not for others.
  *
  * <p>Intent of the first rule: <em>no class outside the named list asks the platform for a message digest.</em> It is
- * a rule on the compiled call to {@code MessageDigest.getInstance}, so a copy under any method name is seen, and
+ * a rule on the compiled call or reference to {@code MessageDigest.getInstance}, so a copy under any method name is
+ * seen, and
  * {@code MessageDigest.isEqual} is not concerned. The algorithm name is a string argument the bytecode rule cannot
  * read, and {@code morpheus-provider-testkit} is outside the imported classpath, so a textual twin scans every
  * {@code src/main/java} of the repository for the literal call.</p>
@@ -63,6 +64,9 @@ class TextDigestOwnershipArchitectureTest {
             "hashes a presented token to bytes for a constant-time comparison; the token material stays in this "
                     + "class (RemoteIdentityDecompositionContractTest)"));
 
+    private static final DescribedPredicate<JavaAccess<?>> ASKS_FOR_A_MESSAGE_DIGEST =
+            AccessRules.methodOf(MessageDigest.class, "getInstance");
+
     private static final String DIGEST_CALL = "getInstance(\"SHA-256\")";
 
     /** A declaration, not a call: modifiers, a return type, then the name. Applied line by line. */
@@ -85,7 +89,7 @@ class TextDigestOwnershipArchitectureTest {
     void onlyTheNamedClassesAskThePlatformForAMessageDigest() {
         noClasses()
                 .that(DescribedPredicate.not(named(DIGEST_SITES.keySet())))
-                .should().callMethodWhere(asksForAMessageDigest())
+                .should().accessTargetWhere(ASKS_FOR_A_MESSAGE_DIGEST)
                 .because("the SHA-256 of a text is TextDigest.sha256; a class that obtains a digest itself is named "
                         + "in TextDigestOwnershipArchitectureTest with its reason, and that list only shrinks")
                 .check(classes);
@@ -95,7 +99,7 @@ class TextDigestOwnershipArchitectureTest {
     void everyNamedClassStillAsksThePlatformForAMessageDigest() {
         Set<String> asking = new TreeSet<>();
         for (JavaClass origin : classes) {
-            boolean asks = origin.getMethodCallsFromSelf().stream().anyMatch(asksForAMessageDigest());
+            boolean asks = origin.getAccessesFromSelf().stream().anyMatch(ASKS_FOR_A_MESSAGE_DIGEST);
             if (asks) asking.add(topLevelName(origin));
         }
         assertEquals(DIGEST_SITES.keySet(), asking,
@@ -158,12 +162,6 @@ class TextDigestOwnershipArchitectureTest {
         assertTrue(classes.contain(TEXT_DIGEST), "TextDigest was not imported: the digest rule would pass on nothing");
         assertTrue(classes.contain(OPENSPEC_SOURCE_TEXT),
                 "OpenSpecSourceText was not imported: the helper rule names an owner that does not exist");
-    }
-
-    private static DescribedPredicate<JavaCall<?>> asksForAMessageDigest() {
-        return DescribedPredicate.describe("MessageDigest.getInstance",
-                call -> call.getTargetOwner().isEquivalentTo(MessageDigest.class)
-                        && call.getName().equals("getInstance"));
     }
 
     private static DescribedPredicate<JavaClass> named(Set<String> names) {

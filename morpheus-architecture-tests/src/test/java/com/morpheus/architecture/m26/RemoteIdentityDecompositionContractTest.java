@@ -1,6 +1,7 @@
 package com.morpheus.architecture.m26;
 
 import com.morpheus.application.files.SafeWorkspaceFileResolver;
+import com.morpheus.architecture.AccessRules;
 import com.morpheus.architecture.ClassesOfASource;
 import com.morpheus.architecture.ProductionSources;
 import com.tngtech.archunit.base.DescribedPredicate;
@@ -219,8 +220,8 @@ class RemoteIdentityDecompositionContractTest {
         noClasses()
                 .that(ClassesOfASource.declaredIn(component))
                 .should().dependOnClassesThat(TOKEN_MATERIAL)
-                .orShould().callMethod(REMOTE_PACKAGE + ".RemoteIdentityCredentialService", "sha256Bytes",
-                        String.class.getName())
+                .orShould().accessTargetWhere(AccessRules.method(
+                        REMOTE_PACKAGE + ".RemoteIdentityCredentialService", "sha256Bytes", String.class))
                 .because("token material belongs to RemoteIdentityCredentialService alone; " + component
                         + " holding a digest or a random source puts every invariant back into one blast radius")
                 .check(PRODUCTION);

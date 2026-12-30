@@ -9,7 +9,7 @@ import com.morpheus.architecture.failuremapping.fixture.FailureMappingFixtures;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.TryCatchBlock;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -42,8 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       published-history failure or an illegal state, or a type that specializes one of them, to answer it by
  *       itself: a router names its own failures as {@link MorpheusHttpFailureResponses.Mapping}s, and the table, which
  *       the five handlers ask for the answer, owns the rest;</li>
- *   <li>no class of {@code com.morpheus.api} but the table and the classes of {@link #TRACING_FACADES} calls
- *       {@link UnforeseenFailureTrace#record}: the answer to an unforeseen failure, and the counter that goes with it,
+ *   <li>no class of {@code com.morpheus.api} but the table and the classes of {@link #TRACING_FACADES} calls or
+ *       references {@link UnforeseenFailureTrace#record}: the answer to an unforeseen failure, and the counter that goes with it,
  *       are the table's.</li>
  * </ul>
  *
@@ -211,9 +211,9 @@ class HttpFailureStatusMappingArchitectureTest {
         return new ArchCondition<>("not trace an unforeseen failure") {
             @Override
             public void check(JavaClass javaClass, ConditionEvents events) {
-                tracingCalls(javaClass).forEach(call -> events.add(SimpleConditionEvent.violated(call,
-                        call.getOrigin().getFullName() + " calls UnforeseenFailureTrace.record: only the table "
-                                + "traces an unforeseen failure " + call.getSourceCodeLocation())));
+                tracingAccesses(javaClass).forEach(access -> events.add(SimpleConditionEvent.violated(access,
+                        access.getOrigin().getFullName() + " calls or references UnforeseenFailureTrace.record: only "
+                                + "the table traces an unforeseen failure " + access.getSourceCodeLocation())));
             }
         };
     }
@@ -229,13 +229,14 @@ class HttpFailureStatusMappingArchitectureTest {
     }
 
     private static boolean tracesAnUnforeseenFailure(JavaClass javaClass) {
-        return !tracingCalls(javaClass).isEmpty();
+        return !tracingAccesses(javaClass).isEmpty();
     }
 
-    private static List<JavaMethodCall> tracingCalls(JavaClass javaClass) {
-        return javaClass.getMethodCallsFromSelf().stream()
-                .filter(call -> call.getTargetOwner().isEquivalentTo(UnforeseenFailureTrace.class)
-                        && call.getName().equals("record"))
+    /** The calls of {@code UnforeseenFailureTrace.record} and the references to it. */
+    private static List<JavaAccess<?>> tracingAccesses(JavaClass javaClass) {
+        return javaClass.getAccessesFromSelf().stream()
+                .filter(AccessRules.methodOf(UnforeseenFailureTrace.class, "record"))
+                .<JavaAccess<?>>map(access -> access)
                 .toList();
     }
 

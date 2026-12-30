@@ -240,10 +240,10 @@ class ReflectionAndClassLoadingBoundaryArchitectureTest {
             Stream<String> typeAccesses = origin.getDirectDependenciesFromSelf().stream()
                     .filter(dependency -> types.test(dependency.getTargetClass().getName()))
                     .map(dependency -> dependency.getDescription());
-            Stream<String> callAccesses = origin.getMethodCallsFromSelf().stream()
-                    .filter(call -> forName && call.getTargetOwner().getName().equals("java.lang.Class")
-                            && call.getName().equals("forName"))
-                    .map(call -> call.getDescription());
+            Stream<String> callAccesses = AccessRules.codeUnitAccessesFrom(origin).stream()
+                    .filter(access -> forName && access.getTargetOwner().getName().equals("java.lang.Class")
+                            && access.getName().equals("forName"))
+                    .map(access -> access.getDescription());
             return Stream.concat(typeAccesses, callAccesses).distinct().sorted().toList();
         }
     }

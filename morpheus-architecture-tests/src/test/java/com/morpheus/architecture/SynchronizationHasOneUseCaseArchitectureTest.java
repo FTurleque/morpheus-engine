@@ -73,9 +73,8 @@ class SynchronizationHasOneUseCaseArchitectureTest {
     @Test
     void onlyTheCommandLineReplacesAComposition() {
         Set<String> replacing = PRODUCTION.stream()
-                .filter(type -> type.getMethodCallsFromSelf().stream()
-                        .anyMatch(call -> call.getTargetOwner().isEquivalentTo(ProjectSynchronization.class)
-                                && call.getName().equals("replaceComposition")))
+                .filter(type -> type.getAccessesFromSelf().stream()
+                        .anyMatch(AccessRules.methodOf(ProjectSynchronization.class, "replaceComposition")))
                 .map(JavaClass::getName)
                 .collect(Collectors.toSet());
 
