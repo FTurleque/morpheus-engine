@@ -58,7 +58,7 @@ Agents IA et mainteneur qui lancent ces commandes. Aucune surface du produit (CL
 
 ## Impact
 
-Cinq pages sous `.claude/`, un test dans `morpheus-architecture-tests`, la page durable. Déplacer une chaîne surveillée ou retirer un ADR cité demandera de mettre la consigne à jour dans le même changement. La configuration IA étant de la gouvernance, la pull request le justifie. Aucune rupture, aucune migration, aucun ADR.
+Des pages sous `.claude/` et `.github/AI_GOVERNANCE.md`, deux tests et leur lecteur de tables dans `morpheus-architecture-tests`, deux pages durables. Déplacer une chaîne surveillée ou retirer un ADR cité demandera de mettre la consigne à jour dans le même changement. La configuration IA étant de la gouvernance, la pull request le justifie. Aucune rupture, aucune migration, aucun ADR.
 
 ## Questions ouvertes
 

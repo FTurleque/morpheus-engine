@@ -18,8 +18,9 @@ paths:
 
 # Règles — Sécurité (D2 + M22 + M26 + audit 2026-08-26)
 
-Toutes ces invariants sont **assertés textuellement** dans les sources par les tests d'architecture.
-Supprimer une de ces chaînes casse le build.
+Les chaînes des tables de `.claude/commands/security-audit.md` sont comparées aux sources par
+`SecurityAuditCommandAnchorsTest` : en supprimer une du code casse le build. Tout autre invariant de cette page est tenu par le
+test que sa ligne nomme ; sans test nommé, chercher le test avant de conclure qu'il est tenu par la revue.
 
 ## Secrets — règle absolue
 
@@ -45,7 +46,7 @@ Supprimer une de ces chaînes casse le build.
 
 ## Serveur local — loopback obligatoire
 
-- `MorpheusHttpServer` → `LoopbackHostPolicy.requireLoopbackAddress`
+- `MorpheusLocalHttpServerBootstrap` → `LoopbackHostPolicy.requireLoopbackAddress`
 - `ApiLaunchOptions` → `LoopbackHostPolicy.requireLoopback`
 - Toute exposition non-loopback **exige le mode remote explicite**
 - Toute réponse locale pose le même jeu d'en-têtes, déclaré une fois dans
@@ -177,8 +178,9 @@ Supprimer une de ces chaînes casse le build.
 ## Persistance SQLite
 
 - Schéma supporté : `SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION` — lire la constante, ne jamais recopier sa valeur ici (cf. `rules/meta.md`) ; `SqliteServerMaintenance` doit la consommer, jamais restituer un littéral
-- Backup : fichier créé privé, puis `VACUUM INTO` + `PRAGMA integrity_check` + `tryLock` + `ATOMIC_MOVE`
-- Restore : exige une **`explicit confirmation`**, et reste `EXPLICITLY_OFFLINE_ONLY`
+- Backup : fichier créé privé, puis `VACUUM INTO` + `PRAGMA integrity_check`
+- Restore : exige une **`explicit confirmation`**, reste `EXPLICITLY_OFFLINE_ONLY`, prend le bail du serveur (`tryLock`) et
+  met l'ancienne base et ses fichiers annexes en quarantaine par `ATOMIC_MOVE`
 - `SqliteTransactionRunner` doit gérer `catch (Error failure)` + `rollbackSuppressing(connection, failure)`
 - Ouvrir les connexions via `SqliteConnectionScope.open(databasePath, recorder)` — il n'y a pas d'ouverture sans recorder, et la portée y compte sa connexion et sa vérification de schéma (plus aucun compteur statique, ADR-0115) : depuis le 15/10/2026 une seule classe,
   `SqliteOperationRuntime`, construit les stores d'une opération et ouvre la portée avant eux, pour les trois transports — une connexion et une vérification de

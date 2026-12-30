@@ -3,23 +3,27 @@
 Spec de référence : [`openspec/specs/stated-fact-currency/spec.md`](../../../openspec/specs/stated-fact-currency/spec.md)
 · Changements : archive `2026-11-06-compare-every-document-that-states-a-fact-to-its-source` (R1 à R4) ;
   `2026-12-26-keep-the-installer-names-of-user-guides-current` (R5) ;
-  `2026-12-29-keep-query-guide-examples-executable` (R6).
+  `2026-12-29-keep-query-guide-examples-executable` (R6) ; `2026-12-30-point-agent-instructions-at-what-they-verify` (R7, R8).
 · Relevé du 2026-11-06 sur `8c038add`.
-· Vues relevées le 2026-12-24 sur `9edf499a` ; celles de R6 le 2026-12-29, sur le changement qui les porte.
+· Vues relevées le 2026-12-24 sur `9edf499a` ; celles de R6 le 2026-12-29 et celles de R7 et R8 le 2026-12-30, sur
+  le changement qui les porte.
 
 ## Objet et périmètre
 
 Un document vivant qui recopie un fait dont la source est lisible par un test est comparé à cette source par le build.
-Cinq faits sont couverts : une valeur de cliquet recopiée dans `.claude/rules/`, la version produit courante énoncée
+Sept faits sont couverts : une valeur de cliquet recopiée dans `.claude/rules/`, la version produit courante énoncée
 par une page de gouvernance IA, un nom de paquet `com.morpheus` cité par un changement OpenSpec actif, la version que
-porte un nom d'installeur ou d'archive cité par un guide utilisateur, et les champs qu'un exemple de requête d'un guide
-utilisateur emploie.
+porte un nom d'installeur ou d'archive cité par un guide utilisateur, les champs qu'un exemple de requête d'un guide
+utilisateur emploie, le numéro d'un ADR cité par une page de gouvernance IA, et le fichier où la commande d'audit de
+sécurité attend une chaîne.
 
 - **Acteurs** : agent qui lit `AGENTS.md` à chaque session et `.claude/rules/` selon les fichiers touchés ; contributeur qui reprend un changement OpenSpec
   actif ; mainteneur qui relève un cliquet ou monte la version ; utilisateur qui cherche le fichier à télécharger
-  ou recopie un exemple de requête ; mainteneur qui change le schéma de requête.
+  ou recopie un exemple de requête ; mainteneur qui change le schéma de requête, archive un ADR ou déplace une chaîne
+  de sécurité.
 - **Inclus** : les pages de `.claude/rules/` (lignes de table) ; les pages de gouvernance IA (`AGENTS.md`, `CLAUDE.md`,
-  `.github/AI_GOVERNANCE.md`, règles, commandes, agents, skills) pour la version produit courante ; les fichiers Markdown de `openspec/changes/` hors
+  `.github/AI_GOVERNANCE.md`, règles, commandes, agents, skills) pour la version produit courante et les numéros d'ADR ; les tables de
+  `.claude/commands/security-audit.md` ; les fichiers Markdown de `openspec/changes/` hors
   `archive/` ; les pages actives de `docs/user/` pour les noms d'installeur et d'archive, et pour les exemples de
   requête de leurs blocs de code.
 - **Exclus** : les guides `UPGRADE_*.md`, les notes `release-notes/RELEASE_NOTES_*.md` et toute version écrite en prose
@@ -40,6 +44,8 @@ utilisateur emploie.
 | R3 | Seule une mention marquée « (ancien nom) » ou « (à créer) » DOIT être admise pour un paquet absent des sources | la marque suit le nom sur la même ligne ; « (à créer) » sur un paquet qui existe est refusé | `[EXIGENCE]` |
 | R5 | Un nom d'installeur cité par un guide utilisateur actif DOIT porter la version du POM racine | noms `morpheus-<version>-` suivis de `windows-x64-setup.exe`, `windows-x64.zip` ou `linux-x64.tar.gz`, comparés à `pom.xml` ; guides de mise à niveau et notes de version exemptés par leur nom ; scan vide refusé | `[EXIGENCE]` |
 | R6 | Un exemple de requête d'un guide utilisateur actif DOIT être accepté par l'analyseur du DSL | entité, filtre, tri et champs passés à `QueryDslParser#parse` ; exemple sans entité refusé ; mêmes exemptions que R5 ; scan vide refusé | `[EXIGENCE]` |
+| R7 | Un numéro d'ADR cité par une page de gouvernance IA DOIT désigner un ADR du registre en vigueur | `ADR-NNNN`, préfixe et numéro, ou numéro nu d'une colonne « ADR », comparé aux fichiers de `docs/architecture/adr/` ; l'archivé est distingué de l'inconnu ; scan vide refusé | `[EXIGENCE]` |
+| R8 | Une chaîne que l'audit de sécurité attend d'un fichier DOIT se lire dans ce fichier | une ligne de table par chaîne attendue ou interdite, comparée au fichier qu'elle nomme ; fichier absent ou ambigu, table absente ou vide refusés | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -48,7 +54,7 @@ utilisateur emploie.
   span de code terminé par `Minimum` ou `Maximum`, et compare le premier nombre de la cellule suivante à la clé, en
   valeur décimale (`0.9260` égale `0.926`). Il échoue en nommant la page, la clé et les deux valeurs, ou la clé que le
   fichier ne déclare pas ; il échoue aussi quand il ne lit aucune ligne. La seule copie de `.claude/rules/` est la
-  table de `testing.md` ; `governance.md` renvoie à elle.
+  table de `coverage.md`.
 - **R2** `[EXISTANT VÉRIFIÉ]` ([`OpenSpecChangePackageCitationTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/OpenSpecChangePackageCitationTest.java)`#everyPackageAnActiveChangeCitesExistsInTheReactorSources`) :
   le nom cité est la plus longue suite de segments en minuscules après `com.morpheus.` (`com.morpheus.api..` donne
   `com.morpheus.api`, un nom de classe qualifié donne son paquet). L'arbre est parcouru par `RepositoryTree.files`. Un
@@ -83,6 +89,18 @@ utilisateur emploie.
   est refusé, et sa syntaxe s'écrit en prose. `--project` ou `scopeKind` donne la portée d'un projet ; sans elle, la portée est celle d'un portfolio,
   qui admet toutes les entités. Le test ne tient ni liste de champs ni grammaire. Un refus nomme la page, la ligne où
   l'exemple commence et chaque diagnostic de l'analyseur ; le guide des requêtes doit fournir au moins un exemple.
+- **R7** `[EXISTANT VÉRIFIÉ]` ([`GovernanceSurfaceCoherenceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/GovernanceSurfaceCoherenceTest.java)`#everyDecisionRecordAGovernancePageCitesIsInForce`) :
+  un numéro est lu sous la forme `ADR-NNNN`, sous le préfixe d'un ADR du registre ou de l'archive, ou nu dans une colonne
+  de table intitulée « ADR ». Les préfixes et les numéros viennent des noms de fichier, sans liste dans le test. Un ADR
+  archivé, un numéro que personne ne porte et un préfixe qui n'est pas celui de l'ADR sont refusés, chacun sous son nom.
+  Un ADR archivé se cite par son chemin sous `docs/project/history/adr/`. Un refus nomme la page, la ligne et le numéro ; un
+  scan qui ne lit aucun numéro échoue.
+- **R8** `[EXISTANT VÉRIFIÉ]` ([`SecurityAuditCommandAnchorsTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SecurityAuditCommandAnchorsTest.java)`#everyStringTheCommandStatesIsTrueOfItsFile`) :
+  chaque table de `.claude/commands/security-audit.md` a les colonnes « Fichier », « Attente » et « Chaîne ». Le fichier est
+  un nom, cherché parmi les `src/main/` des modules, ou un chemin depuis la racine du dépôt ; il est cherché avant la
+  chaîne, donc un interdit sur un fichier disparu est refusé. Une ligne ou un bloc d'une autre forme, même une ligne isolée par
+  une ligne vide, est refusé, jamais sauté ; chacune des sections 1 à 5 garde au moins une ligne en table. Un refus nomme la
+  ligne, le fichier et la chaîne ; il faut au moins une chaîne attendue et une interdite.
 
 ## Diagrammes
 
@@ -94,6 +112,8 @@ utilisateur emploie.
 | Activité | flowchart (activité, adaptation UML) | Comment le gate juge-t-il une page de `docs/user/` ? | Gates et preuves | R5 | [ci-dessous](#comment-le-gate-juge-t-il-une-page-de-docsuser-) |
 | Composants | flowchart (composants, adaptation UML) | Quels éléments jugent un exemple du guide ? | Gates et preuves ; Requêtes et analyse | R6 | [ci-dessous](#quels-éléments-jugent-un-exemple-du-guide-) |
 | Activité | flowchart (activité, adaptation UML) | Quand un exemple est-il refusé ? | Gates et preuves | R6 | [ci-dessous](#quand-un-exemple-est-il-refusé-) |
+| Composants | flowchart (composants, adaptation UML) | Quelle consigne est confrontée à quelle source ? | Gates et preuves | R7, R8 | [ci-dessous](#quelle-consigne-est-confrontée-à-quelle-source-) |
+| Activité | flowchart (activité, adaptation UML) | Quand une consigne est-elle refusée ? | Gates et preuves | R7, R8 | [ci-dessous](#quand-une-consigne-est-elle-refusée-) |
 
 Non applicables : séquence (gates statiques, remplacée par les vues d'activité) ; classes (aucun type de production) ; états (la vie d'une marque « (à créer) » tient en deux branches de la dernière vue) ; persistance (aucune table) ; paquets (la règle lit des noms, elle ne pose aucune arête ; voir [`module-package-correspondence`](module-package-correspondence.md)) ; cas d'utilisation (aucune surface publique) ; déploiement (aucun processus) ; contexte (aucun système externe).
 
@@ -228,6 +248,61 @@ flowchart TD
 Tous les exemples refusés d'une lecture sont rendus ensemble. Une continuation que le shell du bloc ne connaît pas laisse
 une option sans son entité : elle est refusée comme le shell la couperait.
 
+### Quelle consigne est confrontée à quelle source ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigences R7, R8.
+
+```mermaid
+flowchart LR
+    subgraph ia["Pages de gouvernance IA"]
+        regles["Règles, commandes, agents, skills"]
+        audit["commands/security-audit.md"]
+    end
+    subgraph gates["Gates et preuves"]
+        g["GovernanceSurfaceCoherenceTest"]
+        s["SecurityAuditCommandAnchorsTest"]
+    end
+    subgraph src["Sources"]
+        pom["pom.xml et ratchets"]
+        adr["Registre et archive des ADR"]
+        code["src/main des modules, fichiers nommés par chemin"]
+    end
+    g -->|"versions et cliquets"| regles
+    g --> pom
+    g -->|"numéros d'ADR"| regles
+    g --> adr
+    s -->|"tables des chaînes"| audit
+    s --> code
+```
+
+L'archive n'est lue que pour dire d'un numéro refusé qu'il est archivé, ou pour admettre le chemin d'un ADR retiré.
+
+### Quand une consigne est-elle refusée ?
+
+Type : flowchart (activité, adaptation UML) · Existant vérifié (`GovernanceSurfaceCoherenceTest`,
+`SecurityAuditCommandAnchorsTest`) · Exigences R7, R8.
+
+```mermaid
+flowchart TD
+    a(["Page de gouvernance IA"]) --> b{"Que lit-on ?"}
+    b -->|"numéro d'ADR"| c{"Au registre en vigueur ?"}
+    c -->|"oui"| ok["Conforme"]
+    c -->|"non"| d["Échec : page, ligne, numéro, archivé ou inconnu"]
+    b -->|"ligne d'une table d'audit"| m{"Fichier, attente, chaîne ?"}
+    m -->|"non"| n["Échec : ligne mal formée"]
+    m -->|"oui"| e{"Un seul fichier de ce nom ?"}
+    e -->|"non"| f["Échec : fichier absent ou ambigu"]
+    e -->|"oui"| h{"Chaîne présente ?"}
+    h -->|"oui, et attendue"| ok
+    h -->|"non, et interdite"| ok
+    h -->|"autre cas"| i["Échec : ligne, fichier, chaîne"]
+    ok --> j{"Au moins une valeur de chaque sorte,<br/>une table par section auditée ?"}
+    j -->|"non"| k["Échec : contrôle à vide"]
+    j -->|"oui"| l(["Passe"])
+```
+
+Le fichier est cherché avant la chaîne : sans cela, une chaîne interdite passerait à vide le jour où son fichier disparaît.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` **Version courante sans emphase** : une phrase qui énoncerait la version courante sans gras ni
@@ -255,6 +330,17 @@ une option sans son entité : elle est refusée comme le shell la couperait.
   écrire `\"`. PowerShell 7 transmet l'argument tel quel. Essai du 2026-12-29 avec un programme Java qui affiche ses
   arguments, sous 5.1.19041 et 7.6.11. Le contrôle lit un bloc comme PowerShell 7 ; les exemples actuels du guide sont
   dans des blocs `bash`.
+- `[EXISTANT VÉRIFIÉ]` **Numéro d'ADR sous une autre forme** : « ADR 0065 » avec une espace, un intervalle
+  (« ADR-0065 à 0070 ») ou un numéro nu hors d'une colonne « ADR » n'est pas lu. La convention des pages est `ADR-NNNN`. Le test
+  dit que l'ADR est en vigueur, pas qu'il porte le choix de la ligne : la revue le lit.
+- `[EXISTANT VÉRIFIÉ]` **ADR archivé sans préfixe** : un chemin d'archive comme `0027-native-distribution-without-container-image.md`
+  n'est pas lu, donc une page peut citer un chemin inexistant de cette forme. Une ligne coupée de sa table par une ligne
+  vide n'a plus de colonne « ADR » : son numéro nu n'est pas lu non plus.
+- `[EXISTANT VÉRIFIÉ]` **Table retirée d'une section qui en a plusieurs** : R8 exige une table par section, pas chacune des
+  siennes. La section 3 en a trois : la perte de l'une se lit à la revue.
+- `[EXISTANT VÉRIFIÉ]` **Chaîne présente dans un commentaire** : R8 cherche un texte, donc une chaîne qui ne vit plus que
+  dans un commentaire passe. Les commandes `grep`, les phrases hors table et les sections sur la CI de la commande d'audit
+  ne sont pas jugées.
 
 ## Traçabilité
 
@@ -286,6 +372,16 @@ une option sans son entité : elle est refusée comme le shell la couperait.
 | R6 | Un filtre est donné en exemple sans son entité | idem | idem | `UserGuideQueryExamplesTest#aFilterWrittenWithoutItsEntityIsRefusedAndTheEntityIsAskedFor` ; `#aCommandItsShellWouldBreakIsRefused` ; `#aQueryOptionGivenTwiceOrAValueCutByASpaceIsRefusedAsTheCommandLineRefusesIt` ; `#aSyntaxWrittenInACodeBlockIsSentBackToProse` |
 | R6 | Un relevé daté garde ses exemples d'époque | idem | idem | `UserGuideQueryExamplesTest#anUpgradeGuideAndAReleaseNoteKeepTheExamplesOfTheirRelease` |
 | R6 | Aucun exemple n'est lu | idem | idem | `UserGuideQueryExamplesTest#pagesThatGiveNoQueryExampleAreRefusedAsAnEmptyScan` |
+| R7 | Les pages de la révision courante citent des ADR en vigueur | « Quelle consigne… », « Quand une consigne… » | `2026-12-30-point-agent-instructions-at-what-they-verify` | `GovernanceSurfaceCoherenceTest#everyDecisionRecordAGovernancePageCitesIsInForce` |
+| R7 | Une règle cite un ADR archivé | « Quand une consigne… » | idem | `GovernanceSurfaceCoherenceTest#anArchivedRecordAndAnUnknownNumberAreRefusedWhileAnOrdinaryNumberIsNotRead` |
+| R7 | Une page cite un numéro jamais attribué | idem | idem | idem |
+| R7 | Un nombre de quatre chiffres n'est pas un ADR | idem | idem | idem |
+| R7 | Aucun numéro n'est lu | idem | idem | `GovernanceSurfaceCoherenceTest#pagesThatCiteNoDecisionRecordFailInsteadOfPassing` |
+| R8 | Les attentes de la révision courante sont vraies | « Quelle consigne… », « Quand une consigne… » | idem | `SecurityAuditCommandAnchorsTest#everyStringTheCommandStatesIsTrueOfItsFile` ; `#aPathFromTheRootAndAStringThatHoldsAPipeAreRead` |
+| R8 | Une chaîne a suivi une extraction | « Quand une consigne… » | idem | `SecurityAuditCommandAnchorsTest#aStringThatFollowedAnExtractionIsRefusedWithItsLineItsFileAndTheString` |
+| R8 | Une chaîne interdite apparaît | idem | idem | `SecurityAuditCommandAnchorsTest#aBannedStringThatAppearsIsRefusedWithItsLineItsFileAndTheString` |
+| R8 | Le fichier nommé a disparu | idem | idem | `SecurityAuditCommandAnchorsTest#aFileThatIsGoneIsRefusedForAnExpectedAndForABannedString` ; `#aNameTwoMainSourcesCarryIsRefusedWhileATestSourceOfThatNameIsNotRead` |
+| R8 | La table a été retirée | idem | idem | `SecurityAuditCommandAnchorsTest#anAuditedSectionThatLostItsTableIsRefusedWhileTheOthersKeepTheirs` ; `#aCommandThatExpectsOrBansNothingFailsInsteadOfPassing` ; `#aRowCutFromItsTableByABlankLineIsRefusedInsteadOfReadAsAHeader` ; `#aRowOrATableOfAnotherShapeIsRefusedInsteadOfSkipped` |
 
 ## Sources
 

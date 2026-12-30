@@ -24,9 +24,20 @@ Exécute le script de validation du milestone spécifié.
    - `./mvnw test -pl morpheus-architecture-tests -Dtest=*M<N>*`
    - Si un script spécifique existe pour ce milestone, l'exécuter aussi en passant la version courante
      lue dans `ProductMetadata` : les validateurs ont une version par défaut datée de leur milestone
-   - Le verdict et les écarts arrivent filtrés par le filtre RTK local `.rtk/filters.toml` (non versionné, s'il existe) ; le relevé complet reste
-     écrit dans `validation-output/m<N>/validation-summary.txt` et ses échecs dans
-     `failure-summary.txt`. Lire le relevé plutôt que de rejouer la commande sans filtre
+   - Le verdict et les écarts arrivent filtrés par le filtre RTK local `.rtk/filters.toml` (non versionné, s'il existe). Lire le
+     relevé `validation-output/<cible>/validation-summary.txt` plutôt que de rejouer la commande sans filtre ; la cible est
+     `m19-linux` ou `m20-linux` pour ces deux validateurs sous Linux :
+     - `validate-m19.ps1`, `validate-m19.sh` et `validate-m20.ps1` l'écrivent aussi en échec et n'effacent pas celui d'un run
+       précédent : le verdict est la ligne `Result:` (`PASS` ou `FAIL`), si `Timestamp:` et `SHA:` sont ceux du run lancé ;
+     - `validate-m20.sh` et tous les autres effacent l'ancien relevé au départ et n'en écrivent un qu'en réussite : présent, il
+       vaut réussite ; absent, échec
+   - Lire la cause d'un échec là où elle est écrite :
+     - `m19` et `m20`, `.ps1` comme `.sh`, écrivent `failure-summary.txt` à côté du relevé : étape, erreur et, selon le
+       script, fin du journal. Seul `validate-m20.sh` efface l'ancien : ailleurs, comparer aussi l'horodatage et le SHA ;
+     - tout autre validateur n'écrit aucun relevé d'échec : il sort en code non nul.
+       La cause est sur sa sortie, à garder dès le premier lancement. Le détail d'un test est dans
+       `<module>/target/surefire-reports/`, celui du produit lancé, quand le validateur le garde, dans les `*.stderr.log`
+       de `validation-output/<cible>/`
 
 4. **Analyser les résultats** :
    - Lister les tests passants et échouants

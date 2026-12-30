@@ -23,7 +23,7 @@
 
 ## Composants et frontières
 
-Des pages sous `.claude/` et un test de `morpheus-architecture-tests`. Aucun module de production ne change. Voir la vue de composants.
+Des pages sous `.claude/` et `.github/`, et des tests de `morpheus-architecture-tests`. `MarkdownTables` lit les tables d'une page pour les deux contrôles. Aucun module de production ne change. Voir la vue de composants.
 
 ## Modèle de domaine et invariants
 
@@ -125,13 +125,15 @@ flowchart TD
     b -->|"numéro d'ADR"| c{"Au registre en vigueur ?"}
     c -->|"oui"| ok["Conforme"]
     c -->|"non"| d["Échec : page, ligne, numéro, archivé ou inconnu"]
-    b -->|"ligne de la table d'audit"| e{"Un seul fichier de ce nom ?"}
+    b -->|"ligne d'une table d'audit"| m{"Fichier, attente, chaîne ?"}
+    m -->|"non"| n["Échec : ligne mal formée"]
+    m -->|"oui"| e{"Un seul fichier de ce nom ?"}
     e -->|"non"| f["Échec : fichier absent ou ambigu"]
     e -->|"oui"| h{"Chaîne présente ?"}
     h -->|"oui, et attendue"| ok
     h -->|"non, et interdite"| ok
     h -->|"autre cas"| i["Échec : ligne, fichier, chaîne"]
-    ok --> j{"Au moins une valeur lue de chaque sorte ?"}
+    ok --> j{"Au moins une valeur de chaque sorte,<br/>une table par section auditée ?"}
     j -->|"non"| k["Échec : contrôle à vide"]
     j -->|"oui"| l(["Passe"])
 ```
@@ -144,7 +146,7 @@ Le fichier est cherché avant la chaîne : sans cela, une chaîne interdite pass
 
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : Une chaîne que l'audit de sécurité attend d'un fichier DOIT se lire dans ce fichier
-- **Choix** : la commande écrit une ligne par chaîne : fichier, attendue ou interdite, chaîne. `SecurityAuditCommandAnchorsTest` lit cette table dans la commande et la confronte aux sources de production. C'est une assertion textuelle, car la cible est une page Markdown et des littéraux ; intention : un échec de l'audit désigne un vrai écart.
+- **Choix** : la commande écrit une ligne par chaîne : fichier, attendue ou interdite, chaîne, dans une table par section. Toute table de la commande a cette forme : une ligne ou un bloc d'une autre forme est refusé, pas sauté, et une section de 1 à 5 sans table est refusée. `SecurityAuditCommandAnchorsTest` lit ces tables dans la commande et les confronte aux sources de production. C'est une assertion textuelle, car la cible est une page Markdown et des littéraux ; intention : un échec de l'audit désigne un vrai écart.
 - **Alternatives écartées** : corriger les noms à la main sans contrôle (la prochaine extraction refait le défaut) ; remplacer les chaînes par la liste des tests à lancer (plusieurs chaînes ne sont tenues par aucun test).
 - **Compromis** : déplacer une chaîne surveillée impose de toucher la commande ; les contrôles sur les workflows et les commandes `grep` de la page restent hors de la table.
 - **ADR** : non concerné.
@@ -153,7 +155,7 @@ Le fichier est cherché avant la chaîne : sans cela, une chaîne interdite pass
 
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : Un numéro d'ADR cité par une page de gouvernance IA DOIT désigner un ADR du registre en vigueur
-- **Choix** : une méthode de plus dans `GovernanceSurfaceCoherenceTest`, qui possède déjà la liste des pages. Les cellules d'une colonne « ADR » sont lues, car c'est là qu'étaient les cinq numéros périmés. L'exemple de lien au libellé trompeur de `.claude/rules/documentation.md` est réécrit sans numéro réel.
+- **Choix** : une méthode de plus dans `GovernanceSurfaceCoherenceTest`, qui possède déjà la liste des pages. Les cellules d'une colonne « ADR » sont lues, car c'est là qu'étaient les cinq numéros périmés. Les préfixes admis viennent des noms de fichier du registre et de l'archive, donc `CVE-2026-…` n'est pas un ADR ; un préfixe qui n'est pas celui de l'ADR est refusé. L'exemple de lien au libellé trompeur de `.claude/rules/documentation.md` est réécrit sans numéro réel.
 - **Alternatives écartées** : étendre `AdrSourceCitationTest` (il lit les ADR, pas les pages IA) ; admettre un ADR archivé marqué (aucune page n'en a besoin).
 - **Compromis** : une page qui voudrait citer un ADR archivé devra donner son chemin sous `docs/project/history/adr/`.
 - **ADR** : non concerné.
@@ -179,19 +181,24 @@ Le fichier est cherché avant la chaîne : sans cela, une chaîne interdite pass
 | Deux chaînes attendues de `MorpheusHttpServer` : le refus « provider-plugin probe is remote-only » et la garde loopback | idem, sections 2 et 4 | `MorpheusProviderPluginHttpRoutes` ; `MorpheusLocalHttpServerBootstrap` | corrigé ici ; absent du constat d'audit |
 | « Tous sont assertés textuellement » | en-tête de la commande | aucun test d'architecture ne lit plusieurs de ces chaînes | phrase corrigée ; vraie pour la table une fois le contrôle livré |
 | ADR 0062, 0018, 0027, 0061, 0017 | `.claude/rules/build.md` | en vigueur : ADR-0179 (MCP), ADR-0182 (persistance), ADR-0185 (distribution), ADR-0133 (Java et Maven) | corrigé ici |
+| La même garde loopback attribuée à `MorpheusHttpServer` | `.claude/rules/security.md`, `.claude/agents/security-reviewer.md` | `MorpheusLocalHttpServerBootstrap` | corrigé ici ; absent du constat d'audit |
+| `sha256` attendu de `MorpheusRemoteIdentityFile` | `security-audit.md` | la façade n'en a que des délégations ; l'empreinte est calculée par `RemoteIdentityCredentialService` | corrigé ici |
+| Les interdits du proxy et du jeton ne visaient que les façades | `security-audit.md` | les en-têtes, l'appel amont et le format du fichier sont dans `MorpheusRemoteResponseWriter`, `MorpheusRemoteProxyTransport`, `RemoteIdentityCodec` et `RemoteIdentityCredentialService` | lignes ajoutées, celles des façades gardées |
+| JSON sans ADR | `.claude/rules/build.md` | ADR-0123, point 8, fixe Jackson 3 | corrigé ici |
+| R5 dite « tenue par la revue » pour `security-audit.md` | `docs/developer/specifications/provider-plugin-pinned-entry.md` | `SecurityAuditCommandAnchorsTest` tient les deux messages de la commande | corrigé ici |
 
 ## Stratégie de vérification
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Un numéro d'ADR cité par une page de gouvernance IA DOIT désigner un ADR du registre en vigueur | Les pages de la révision courante citent des ADR en vigueur | `GovernanceSurfaceCoherenceTest`, méthode nouvelle, sur le dépôt | à écrire |
-| Un numéro d'ADR cité par une page de gouvernance IA DOIT désigner un ADR du registre en vigueur | ADR archivé, numéro inconnu, nombre ordinaire, aucun numéro | même classe, arbres plantés | à écrire |
-| Une chaîne que l'audit de sécurité attend d'un fichier DOIT se lire dans ce fichier | Les attentes de la révision courante sont vraies | `SecurityAuditCommandAnchorsTest`, sur le dépôt | à écrire |
-| Une chaîne que l'audit de sécurité attend d'un fichier DOIT se lire dans ce fichier | chaîne déplacée, chaîne interdite, fichier disparu, table retirée | même classe, arbres plantés | à écrire |
+| Un numéro d'ADR cité par une page de gouvernance IA DOIT désigner un ADR du registre en vigueur | Les pages de la révision courante citent des ADR en vigueur | `GovernanceSurfaceCoherenceTest`, méthode nouvelle, sur le dépôt | écrite |
+| Un numéro d'ADR cité par une page de gouvernance IA DOIT désigner un ADR du registre en vigueur | ADR archivé, numéro inconnu, nombre ordinaire, aucun numéro | même classe, arbres plantés | écrite |
+| Une chaîne que l'audit de sécurité attend d'un fichier DOIT se lire dans ce fichier | Les attentes de la révision courante sont vraies | `SecurityAuditCommandAnchorsTest`, sur le dépôt | écrite |
+| Une chaîne que l'audit de sécurité attend d'un fichier DOIT se lire dans ce fichier | chaîne déplacée, chaîne interdite, fichier disparu, table retirée | même classe, arbres plantés | écrite |
 
 ## Documentation durable et diagrammes à mettre à jour
 
-`docs/developer/specifications/stated-fact-currency.md` (objet, deux exigences, deux vues, traçabilité) ; `.claude/commands/security-audit.md`, `governance.md` et `validate.md` ; `.claude/skills/coverage-ratchet/SKILL.md` ; `.claude/rules/build.md` et `documentation.md`.
+`docs/developer/specifications/stated-fact-currency.md` (objet, deux exigences, deux vues, traçabilité) ; `provider-plugin-pinned-entry.md` (preuve de R5) ; `.github/AI_GOVERNANCE.md` ; `.claude/commands/security-audit.md`, `governance.md` et `validate.md` ; `.claude/skills/coverage-ratchet/SKILL.md` ; `.claude/rules/build.md`, `documentation.md`, `security.md` et `adr.md` ; `.claude/agents/security-reviewer.md`.
 
 ## Questions ouvertes
 

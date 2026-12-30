@@ -30,17 +30,17 @@ jamais une liste mémorisée : elle évolue.
 
 ### 3. Coverage — seuils vivants
 ```bash
-./mvnw test -pl morpheus-architecture-tests -Dtest=CoverageQualityGateTest    # échelle par module
-./mvnw test -pl morpheus-coverage-report                                      # échelle agrégée
+./mvnw clean verify
+cat morpheus-architecture-tests/target/m21-aggregate-coverage-summary.txt     # échelle agrégée, mesure canonique
+cat morpheus-architecture-tests/target/m21-per-module-coverage-summary.txt    # échelle par module
 ```
-Chaque gate applique `max(plancher D2 fixe, ratchet qualifié vivant de son échelle)`. Lire les
+Les deux gates tournent dans `clean verify`. Aucune commande `test` ne lance l'agrégé : lié à la phase `verify`, il lit les rapports
+de tout le réacteur. Chacun applique `max(plancher D2 fixe, ratchet qualifié vivant de son échelle)`. Lire les
 ratchets actifs dans `config/m21-quality-ratchets.properties` (`aggregate*` pour la mesure
 canonique, `perModule*` pour la somme par module), jamais un pourcentage mémorisé, et toujours en
 nommant l'échelle du seuil cité.
-Lire les résumés générés, dont la première ligne déclare l'échelle mesurée :
-`morpheus-architecture-tests/target/m21-aggregate-coverage-summary.txt` (`coverageScope=aggregate`,
-mesure canonique) et `morpheus-architecture-tests/target/m21-per-module-coverage-summary.txt`
-(`coverageScope=per-module`).
+La première ligne de chaque relevé déclare l'échelle mesurée (`coverageScope=aggregate`, `coverageScope=per-module`).
+Un relevé absent, ou plus ancien que le build lancé, est un gate qui n'a pas conclu.
 
 ### 4. Convergence des contrats
 Vérifier la cohérence entre :

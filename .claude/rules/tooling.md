@@ -49,9 +49,10 @@ rtk trust -y                              # accorde la confiance, machine par ma
 La réécriture ne s'applique qu'aux formes que `rtk` sait reconnaître (`rtk rewrite "<commande>"` le dit) : `./mvnw …` devient
 `rtk mvn …` ; `powershell … -File scripts/validate-*.ps1` et `bash scripts/validate-*.sh` ne changent pas. Pour ces deux-là, ne
 pas chercher à filtrer la sortie : les validateurs écrivent déjà leur relevé dans
-`validation-output/<cible>/validation-summary.txt` ; un run refusé n'en laisse aucun (il retire celui du run
-précédent), et seuls `m19` et `m20` écrivent en plus leur échec dans `failure-summary.txt` et un relevé `Result: FAIL`.
-**Lire le relevé plutôt que la sortie.**
+`validation-output/<cible>/validation-summary.txt`. Un run refusé n'en laisse aucun et retire celui du run précédent, sauf
+`validate-m19.ps1`, `validate-m19.sh` et `validate-m20.ps1` : leur verdict est la ligne `Result:`, à rapprocher de l'horodatage
+et du SHA du run lancé. Seuls `m19` et `m20` écrivent leur échec dans `failure-summary.txt`. **Lire le relevé plutôt que la
+sortie.**
 
 ### Ne pas contourner
 

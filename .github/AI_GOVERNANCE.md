@@ -102,14 +102,16 @@ La frontière reste la confirmation humaine et le bac à sable de l'outil. Déta
 
 `GovernanceSurfaceCoherenceTest` scanne `AGENTS.md`, `CLAUDE.md`, ce document,
 `.claude/commands/`, `.claude/agents/`, `.claude/rules/` et `.claude/skills/` à la recherche
-de chiffres périssables (version de schéma SQLite, totaux d'ADR ou de modules). La liste de ces
+de chiffres périssables (version de schéma SQLite, totaux d'ADR ou de modules) et de numéros d'ADR absents du registre
+en vigueur. La liste de ces
 surfaces **refuse** une surface absente au lieu de scanner moins : une surface se retire en
 la retirant de la liste déclarée, dans le même changement. Les skills vivent un niveau plus
 bas que les autres répertoires (`<nom>/SKILL.md`), donc la collecte descend d'un cran — une
 skill posée hors de ce schéma ne serait pas scannée, ce qu'un test refuse explicitement.
 `D2RepositoryHardeningArchitectureTest` vérifie que la commande CVE documentée par
 `.claude/commands/security-audit.md`, `.claude/agents/security-reviewer.md` et
-`.claude/rules/build.md` est bien celle qui lance le scan.
+`.claude/rules/build.md` est bien celle qui lance le scan. `SecurityAuditCommandAnchorsTest` compare les tables de la
+première aux sources qu'elles nomment.
 
 ## RTK
 

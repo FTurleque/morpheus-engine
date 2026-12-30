@@ -111,12 +111,12 @@ Tout plugin qu'un workflow ou un validateur appelle par coordonnées (`groupe:ar
 
 | Domaine | Choix | ADR |
 |---|---|---|
-| HTTP | `jdk.httpserver` (JDK built-in) | 0065 |
-| MCP | `io.modelcontextprotocol.sdk` + `mcp-json-jackson3` | 0062 |
-| Persistance | SQLite (`sqlite-jdbc`) | 0018 |
-| JSON | Jackson 3 (`tools.jackson`) | — |
-| Distribution | `jpackage` natif + Inno Setup, **pas Docker** | 0027, 0061 |
-| Build | Maven multi-module | 0017 |
+| HTTP | `jdk.httpserver` (JDK built-in) | ADR-0065 |
+| MCP | `io.modelcontextprotocol.sdk` + `mcp-json-jackson3` | ADR-0179 |
+| Persistance | SQLite (`sqlite-jdbc`) | ADR-0182 |
+| JSON | Jackson 3 (`tools.jackson`) | ADR-0123 |
+| Distribution | `jpackage` natif + Inno Setup, **pas Docker** | ADR-0185 |
+| Build | Maven multi-module | ADR-0133 |
 
 ## Commandes
 

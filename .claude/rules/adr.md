@@ -99,6 +99,10 @@ Tenu par `AdrSourceCitationTest` : chaque chemin (deux segments au moins, abrég
 `docs/project/` n'est pas jugé. Une mention légitime qui ne désigne aucune source a sa ligne et sa raison dans
 `MENTIONS`, liste exacte ; une citation périmée se corrige dans l'ADR, sans toucher à sa décision.
 
+Tenu par `GovernanceSurfaceCoherenceTest` : chaque ADR cité par une page de gouvernance IA (`AGENTS.md`, `CLAUDE.md`,
+`.github/AI_GOVERNANCE.md`, règles, commandes, agents, skills) est au registre. Archiver un ADR met donc à jour, dans le même
+changement, les pages qui le citent ; un ADR archivé ne s'y cite que par son chemin sous `docs/project/history/adr/`.
+
 Tenus par la règle Archgate d'ADR-0190 (`archgate check`, hors CI) : fichier `{PRÉFIXE}-{NNNN}-{slug}.md` avec un
 en-tête YAML en ligne 1 et un `id` égal, préfixe conforme au domaine, titre `#` égal au `title` et à la ligne d'index,
 exactement les six sections du plan commun dans l'ordre, statut daté en tête de `Decision`, aucune section d'amendement, `.archgate/adrs/` réduit à `.gitkeep`.
