@@ -4,6 +4,7 @@ import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.abort;
 
 class MorpheusRemoteIdentityFileTest {
     @TempDir
@@ -198,8 +200,8 @@ class MorpheusRemoteIdentityFileTest {
         Path link = temp.resolve("linked-auth.txt");
         try {
             Files.createSymbolicLink(link, target.getFileName());
-        } catch (Exception unavailable) {
-            return;
+        } catch (UnsupportedOperationException | IOException | SecurityException unavailable) {
+            abort("symbolic links cannot be created in this environment");
         }
 
         IllegalArgumentException failure =

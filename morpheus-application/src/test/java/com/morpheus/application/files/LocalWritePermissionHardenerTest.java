@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.abort;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class LocalWritePermissionHardenerTest {
@@ -76,11 +77,13 @@ class LocalWritePermissionHardenerTest {
         Path link = tempDir.resolve("link.txt");
         try {
             Files.createSymbolicLink(link, target);
-        } catch (Exception unavailable) {
-            return;
+        } catch (UnsupportedOperationException | IOException | SecurityException unavailable) {
+            abort("symbolic links cannot be created in this environment");
         }
 
-        assertThrows(LocalWritePermissionHardener.LocalWritePermissionException.class, () -> hardener.hardenFile(link));
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class, () -> hardener.hardenFile(link));
+        assertEquals("Refusing to harden a symbolic-link path", refused.getMessage());
     }
 
     @Test
