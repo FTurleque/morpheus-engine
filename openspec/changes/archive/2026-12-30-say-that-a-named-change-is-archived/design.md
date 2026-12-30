@@ -20,13 +20,12 @@
 
 | Rangement lu | Qui définit la réponse |
 |---|---|
-| lecture de `NamedChangeStanding` (à créer) par `SnapshotBusinessContentStore#standingOf` (à créer) | `answer-unknown-when-a-guarded-change-is-absent-or-archived` |
+| lecture de `NamedChangeStanding` par `NamedChangeStanding#of`, qui interroge `SnapshotBusinessContentStore#standingOf` si besoin | `answer-unknown-when-a-guarded-change-is-absent-or-archived` |
 | `ABSENT` : introuvable | `answer-an-absent-project-or-change-the-same-way-everywhere` |
 | `ARCHIVED` : refus d'état | ce change |
 | `UNARCHIVED` : lecture | inchangé |
 
-Une seule lecture décide des trois cas : aucun contrôle d'existence n'est fait avant elle. Si le deuxième change n'est pas encore
-appliqué, `ABSENT` garde la réponse du moment.
+Une seule lecture décide des trois cas : aucun contrôle d'existence n'est fait avant elle.
 
 ## Exigences couvertes
 
@@ -37,9 +36,11 @@ appliqué, `ABSENT` garde la réponse du moment.
 ## Composants et frontières
 
 - **Socle applicatif**, paquet `com.morpheus.application.store` : `ArchivedChangeException` (à créer) étend
-  `KnowledgeStoreException` ; `NamedChangeStanding#requireUnarchived(ChangeId)` (à créer) traduit `ARCHIVED` et `ABSENT` en refus.
-- **Requêtes et analyse** : `ChangeCompletenessService#assessActiveChange`, créé par `project-sync-and-change-status-once`, l'appelle
-  quand le contenu non archivé ne porte pas le changement. HTTP et MCP en héritent sans code propre.
+  `KnowledgeStoreException` ; `NamedChangeStanding#requireUnarchived(ChangeId, int archivedChangesLeftOut)` (à créer) traduit `ARCHIVED` et `ABSENT` en
+  refus ; le décompte, lu avec le contenu, complète le refus d'un changement absent.
+- **Requêtes et analyse** : `ChangeCompletenessService#assessActiveChange` l'appelle sur le rangement que rend
+  `NamedChangeStanding#of`. HTTP et MCP en héritent sans code propre. `absent()`, que `ChangeLifecycleQualityService` emploie, ne
+  change pas : la transition et l'orchestration restent « introuvable ».
 - **CLI** : `MorpheusConstraintSemanticsCli` l'appelle sur le `change()` de `ChangeConstraintEvaluations`.
 
 Cherché avant de créer : `EntityStateException` (enfant d'`IllegalArgumentException`, rendue 400 par HTTP), `KnowledgeStoreException`
@@ -48,11 +49,12 @@ Cherché avant de créer : `EntityStateException` (enfant d'`IllegalArgumentExce
 ## Modèle de domaine et invariants
 
 `requireUnarchived` ne fait rien pour `UNARCHIVED`, lève `ArchivedChangeException` pour `ARCHIVED` et l'exception d'entité introuvable
-pour `ABSENT`. Message : `change is archived: <id>; only changes in progress are assessed`.
+pour `ABSENT`, avec le décompte des changements archivés laissés de côté. Message : `change is archived: <id>; only changes in progress are assessed`.
 
 ## Traitements et interactions
 
-`findUnarchivedContent` d'abord. Le changement trouvé est évalué sans lecture de plus. Sinon `standingOf`, puis `requireUnarchived`.
+`findUnarchivedContent` d'abord, puis `NamedChangeStanding#of` et `requireUnarchived`. Le changement trouvé dans ce contenu est évalué
+sans lecture de plus ; sinon `of` appelle `standingOf` sur le même snapshot.
 `ConstraintEvaluationQueryService` ne lève toujours pas : les gardes de politique lisent le même résultat et rendent `UNKNOWN`.
 
 ## États et transitions
@@ -174,17 +176,17 @@ Type : classDiagram (UML, classes) · Portée : cible · Exigences : `historical
 ```mermaid
 classDiagram
     class NamedChangeStanding {
-        <<enumeration, change dont celui-ci dépend>>
+        <<enumeration, existante>>
         UNARCHIVED
         ARCHIVED
         ABSENT
-        +requireUnarchived(ChangeId) void
+        +requireUnarchived(ChangeId, int archivedChangesLeftOut) void
     }
     class ArchivedChangeException {
         <<à créer>>
     }
     class ProjectEntityNotFoundException {
-        <<change dont celui-ci dépend>>
+        existant, introuvable
     }
     class KnowledgeStoreException {
         existant, refus d'état
@@ -232,23 +234,27 @@ classDiagram
 | L'audit ne cite que MCP pour l'état et les conditions bloquantes ; les deux routes HTTP ont le même défaut | AUD-ARC-37 | `MorpheusDiagnosticsApiService#completeness` | inclus |
 | L'état d'orchestration et la transition disent aussi « introuvable » pour un changement archivé | `ChangeOrchestrationStateService` | exigence en vigueur « Transition sur un historique » | conservé : l'exigence le demande |
 | L'identifiant d'avant l'archivage est introuvable, sans que rien ne dise que le changement a été archivé sous une autre identité | page `historical-change-reading` | règle proposée | documenté dans `CLI.md` §9 |
+| Une requête DSL, une vue enregistrée ou un export filtré par `changeId` rend une page vide pour un changement archivé, sans le dire | `QueryExecutionService#projectRows` | exigence de ce change | exclu : `changeId` y est une condition sur les lignes ; consigné dans les écarts de `historical-change-reading.md` |
 
 ## Stratégie de vérification
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Une lecture du travail en cours qui désigne un changement archivé dit qu'il est archivé | Évaluation des contraintes d'un changement archivé | `ArchivedChangeRefusalCliTest` (`morpheus-cli`) | à écrire |
-| idem | État et conditions bloquantes par MCP | transcriptions de `McpToolTranscriptTest` | à écrire |
-| idem | État et conditions bloquantes par HTTP | `ArchivedChangeRefusalHttpTest` (`morpheus-api`) | à écrire |
-| idem | Changement absent | les trois preuves ci-dessus | à écrire |
-| idem | Changement en cours sans contrainte | `ArchivedChangeRefusalCliTest` | à écrire |
-| idem | Descriptions des outils | `MorpheusMcpServerContractTest` | à écrire |
+| Une lecture du travail en cours qui désigne un changement archivé dit qu'il est archivé | Évaluation des contraintes d'un changement archivé | `ArchivedChangeRefusalCliTest` (`morpheus-cli`) | écrite |
+| idem | État et conditions bloquantes par MCP | transcriptions de `McpToolTranscriptTest` | écrite |
+| idem | État et conditions bloquantes par HTTP | `ArchivedChangeRefusalHttpTest` (`morpheus-api`) | écrite |
+| idem | Changement absent | les trois preuves ci-dessus | écrite |
+| idem | Changement en cours sans contrainte | `ArchivedChangeRefusalCliTest` | écrite |
+| idem | Orchestration et transition d'un changement archivé | les trois preuves ci-dessus ; `ArchivedChangesStayOutOfCurrentWorkTest` | écrite |
+| idem | Descriptions des outils | `MorpheusMcpServerContractTest` | écrite |
 
 ## Documentation durable et diagrammes à mettre à jour
 
 - `docs/developer/specifications/historical-change-reading.md` : exigence, trois vues, traçabilité.
 - `docs/user/CLI.md` §9 (ajouter `constraints evaluate`, le code 4 et l'identité nouvelle) et §19 ; `docs/developer/API.md` ;
-  `docs/developer/MCP.md` ; notes de version.
+  `docs/developer/MCP.md` ; `docs/user/UPGRADE_1_2_6.md`.
+- `named-entity-resolution.md` et `current-workspace-read.md` : ce qu'elles disent d'un changement archivé.
+- `docs/developer/reference/openapi/morpheus-v1.yaml` : description des deux routes.
 
 ## Questions ouvertes
 

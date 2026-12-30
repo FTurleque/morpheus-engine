@@ -72,8 +72,8 @@ appartient cette forme, et ce qui prouve que deux transports montrent la même.
 - **Une vue à côté de son type** : `PublicPayloads` ne connaît que le domaine ; un résultat de l'application a sa classe
   `…PublicView` dans son propre paquet, comme `ProjectSynchronizationPublicView`.
 - **Un seul snapshot** : `ChangeCompletenessService.assessActiveChange` lit le snapshot `ACTIVE` une fois, évalue le seul
-  changement demandé sur son contenu en cours et rend l'identifiant avec la complétude. Projet, snapshot ou changement
-  absents suivent [`named-entity-resolution`](named-entity-resolution.md).
+  changement demandé sur son contenu en cours et rend l'identifiant avec la complétude. Un projet ou un
+  snapshot absent, un changement absent ou archivé suivent [`named-entity-resolution`](named-entity-resolution.md).
 - **Interdit** : une méthode de `morpheus-api`, `morpheus-mcp` ou `morpheus-cli` qui lit une composante d'un type de
   `SharedDomainProjectionArchitectureTest.SHARED_RESULTS` est refusée, par appel ou par référence de méthode, dans une
   lambda comme dans un gestionnaire. La règle lit le type qui déclare l'accès compilé : elle ne voit ni un record remis tel quel à un
@@ -208,8 +208,10 @@ sequenceDiagram
         Surface-->>Appelant: réponse de named-entity-resolution
     else S1 est ACTIVE
         Service->>Store: contenu en cours de S1
-        alt C absent de ce contenu
-            Service-->>Surface: refus nommé
+        alt C non trouvé dans ce contenu
+            Service->>Store: rangement de C dans S1
+            Store-->>Service: absent ou archivé
+            Service-->>Surface: refus nommé, qui dit lequel des deux
             Surface-->>Appelant: réponse de named-entity-resolution
         else C présent
             Service->>Store: exigences CURRENT et liens AFFECTS de C dans S1

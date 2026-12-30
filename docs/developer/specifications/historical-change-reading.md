@@ -4,7 +4,8 @@ Spec de référence : [`openspec/specs/historical-change-reading/spec.md`](../..
 · Changement archivé `2026-12-26-read-archived-openspec-changes-as-history`
 · R1 modifiée, R4 et R5 ajoutées par le changement `2026-12-29-give-the-archive-its-own-ingestion-budget`
 · R6 et R7 ajoutées par le changement `2026-12-30-answer-unknown-when-a-guarded-change-is-absent-or-archived`
-· Relevé du 2026-12-26, complété le 2026-12-29.
+· R8 ajoutée par le changement `2026-12-30-say-that-a-named-change-is-archived`
+· Relevé du 2026-12-26, complété les 2026-12-29 et 2026-12-30.
 
 ## Objet et périmètre
 
@@ -14,7 +15,7 @@ demande. Il ne compte dans aucune mesure ni décision qui porte sur le travail e
 - **Acteurs** : `ChangeSourceFiling` sur `ChangeProposal` (`morpheus-domain`) ; le provider OpenSpec, qui lit
   `openspec/changes/archive/` ; `SnapshotBusinessContentStore.findUnarchivedContent` et
   `SnapshotBusinessContent.withoutArchivedChanges` (`morpheus-application`) ; `NamedChangeStanding`, que lisent les gardes de
-  politique ; `BusinessContentQueryService` ; la CLI
+  politique, l'évaluation des contraintes, l'état et les conditions bloquantes d'un changement ; `BusinessContentQueryService` ; la CLI
   (`MorpheusChangeCli`), MCP (`MorpheusChangeMcpTools`) et HTTP (`MorpheusChangesHttpRoutes`).
 - **Inclus** : la lecture de l'archive, la persistance du rangement, l'exclusion par défaut, le filtre `archived`, le
   décompte des changements archivés laissés de côté et l'identité d'un changement qui sort de la fenêtre lue.
@@ -33,6 +34,7 @@ demande. Il ne compte dans aucune mesure ni décision qui porte sur le travail e
 | R5 | Un changement archivé garde son identité hors de la fenêtre lue | la liaison d'identité survit ; le changement qui revient est le même | `[EXIGENCE]` |
 | R6 | Une garde de politique dont le changement est absent ou archivé rend UNKNOWN | ni `PASS` ni erreur ; la raison nomme le changement et dit lequel des deux cas | `[EXIGENCE]` |
 | R7 | Une garde dont le changement manque n'arrête pas l'évaluation des autres règles | un résultat par règle ; l'agrégat suit les priorités existantes | `[EXIGENCE]` |
+| R8 | Une lecture du travail en cours qui désigne un changement archivé dit qu'il est archivé | refus d'état : 4, 409 ou erreur d'outil ; ni page vide, ni « introuvable » | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -127,6 +129,26 @@ snapshot: <n>` : le changement peut être l'un d'eux. Le décompte vient du cont
 La décision d'origine est `UNKNOWN`, sans preuve ; un override explicite change la décision effective et garde cette origine. La CLI
 sort en 4, HTTP répond `200` et l'outil MCP rend le rapport.
 
+### Une lecture du travail en cours qui désigne un changement archivé (R8)
+
+`NamedChangeStanding.requireUnarchived` traduit le rangement en refus pour un lecteur qui n'évalue que le travail en cours :
+
+| Rangement | Refus | Message | CLI, HTTP, MCP |
+|---|---|---|---|
+| `UNARCHIVED` | aucun | — | la lecture ; une page vide veut dire que le changement n'a pas de contrainte |
+| `ARCHIVED` | `ArchivedChangeException`, une `KnowledgeStoreException` | `change is archived: <id>; only changes in progress are assessed` | 4, 409 `STATE_CONFLICT`, `isError: true` |
+| `ABSENT` | `ProjectEntityNotFoundException` | `change not found: <id>`, suivi du décompte des archivés laissés de côté | 3, 404 `NOT_FOUND`, `isError: true` |
+
+| Lecture | Qui refuse |
+|---|---|
+| `constraints evaluate` | la commande, sur le rangement que rend `ConstraintEvaluationQueryService` ; le service ne lève pas, parce que les gardes de politique lisent le même résultat |
+| état et conditions bloquantes, HTTP et MCP | `ChangeCompletenessService.assessActiveChange` ; les adaptateurs n'ont rien à décider |
+
+- Un changement en cours ne coûte aucune lecture de plus : le contenu déjà lu répond. Le store n'est interrogé, sur le même snapshot,
+  que pour un changement que ce contenu ne porte pas.
+- L'état d'orchestration, l'évaluation d'une transition et la mutation qui a passé ses gardes répondent toujours « introuvable » (R3).
+- L'identifiant d'avant l'archivage reste introuvable : l'archivage donne une identité nouvelle.
+
 ## Diagrammes
 
 | Vue | Type réel | Question | Parties | Exigences | Emplacement |
@@ -140,6 +162,9 @@ sort en 4, HTTP répond `200` et l'outil MCP rend le rapport.
 | Séquence | sequenceDiagram | Que lit une garde, du pack au rapport ? | surfaces ; Gouvernance et portefeuille ; Requêtes et analyse ; Persistance | R6, R7 | [ci-dessous](#que-lit-une-garde-du-pack-au-rapport-) |
 | Activité | flowchart (activité, adaptation UML) | Comment une garde de contraintes conclut-elle ? | Gouvernance et portefeuille | R6 | [ci-dessous](#comment-une-garde-de-contraintes-conclut-elle-) |
 | Classes | classDiagram | Quel type porte le rangement d'un changement nommé, et avec quel invariant ? | Socle applicatif ; Requêtes et analyse ; Persistance | R6 | [ci-dessous](#quel-type-porte-le-rangement-dun-changement-nommé-et-avec-quel-invariant-) |
+| Composants | flowchart (composants, adaptation UML) | Qui traduit le rangement en réponse ? | CLI et câblage ; Serveur MCP ; API HTTP locale et distante ; Requêtes et analyse ; Socle applicatif | R8 | [ci-dessous](#qui-traduit-le-rangement-en-réponse-) |
+| Séquence | sequenceDiagram | Que reçoit l'appelant selon le rangement ? | surfaces ; Requêtes et analyse ; Persistance | R8 | [ci-dessous](#que-reçoit-lappelant-selon-le-rangement-) |
+| Classes | classDiagram | Quel refus naît de quel rangement ? | Socle applicatif | R8 | [ci-dessous](#quel-refus-naît-de-quel-rangement-) |
 | Persistance | erDiagram | Où le rangement et le décompte sont-ils enregistrés ? | Persistance | R1, R4 | [ci-dessous](#où-le-rangement-et-le-décompte-sont-ils-enregistrés-) |
 
 L'activité qui classe un répertoire à la lecture est dans la page du provider. Non applicables : états (chaque
@@ -474,6 +499,88 @@ classDiagram
 - Une page qui compte au moins une contrainte implique `UNARCHIVED` : le constructeur de `ChangeConstraintEvaluations` refuse
   le contraire.
 
+### Qui traduit le rangement en réponse ?
+
+Type : flowchart (composants, adaptation UML) · Existant vérifié · Exigence R8.
+
+```mermaid
+flowchart LR
+    cli["MorpheusConstraintSemanticsCli"]
+    http["MorpheusDiagnosticsApiService"]
+    mcp["MorpheusChangeMcpTools"]
+    cons["ConstraintEvaluationQueryService"]
+    comp["ChangeCompletenessService"]
+    rang["NamedChangeStanding"]
+    port{{"port SnapshotBusinessContentStore"}}
+    cli -->|"page et rangement"| cons
+    http -->|"assessActiveChange"| comp
+    mcp -->|"assessActiveChange"| comp
+    cons -->|"findUnarchivedContent"| port
+    comp -->|"findUnarchivedContent"| port
+    cons -->|"of"| rang
+    comp -->|"of, puis requireUnarchived"| rang
+    cli -->|"requireUnarchived"| rang
+    rang -.->|"standingOf, si non trouvé"| port
+```
+
+- HTTP et MCP n'ont aucune décision à prendre : le service refuse pour eux.
+
+### Que reçoit l'appelant selon le rangement ?
+
+Type : sequenceDiagram · Existant vérifié · Exigence R8.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Script, client HTTP ou agent
+    participant F as MorpheusConstraintSemanticsCli, MorpheusDiagnosticsApiService ou MorpheusChangeMcpTools
+    participant L as ConstraintEvaluationQueryService ou ChangeCompletenessService
+    participant S as SnapshotBusinessContentStore
+    A->>F: contraintes, état ou conditions bloquantes du changement C
+    F->>L: lire C dans le snapshot ACTIVE
+    L->>S: findUnarchivedContent(snapshot)
+    alt C présent
+        L-->>F: résultat, page vide permise
+        F-->>A: succès
+    else C non trouvé
+        L->>S: standingOf(même snapshot, C)
+        alt ARCHIVED
+            S-->>L: ARCHIVED
+            Note over F,L: requireUnarchived lève ArchivedChangeException
+            F-->>A: 4, 409 ou erreur d'outil, change is archived
+        else ABSENT
+            S-->>L: ABSENT
+            Note over F,L: requireUnarchived lève ProjectEntityNotFoundException
+            F-->>A: 3, 404 ou erreur d'outil, change not found
+        end
+    end
+```
+
+### Quel refus naît de quel rangement ?
+
+Type : classDiagram · Existant vérifié · Exigence R8.
+
+```mermaid
+classDiagram
+    class NamedChangeStanding {
+        <<enumeration>>
+        UNARCHIVED
+        ARCHIVED
+        ABSENT
+        +requireUnarchived(ChangeId, int archivedChangesLeftOut) void
+    }
+    class KnowledgeStoreException {
+        CLI 4, HTTP 409
+    }
+    class ArchivedChangeException
+    class ProjectEntityNotFoundException {
+        CLI 3, HTTP 404
+    }
+    KnowledgeStoreException <|-- ArchivedChangeException
+    NamedChangeStanding ..> ArchivedChangeException : ARCHIVED
+    NamedChangeStanding ..> ProjectEntityNotFoundException : ABSENT
+```
+
 ### Où le rangement et le décompte sont-ils enregistrés ?
 
 Type : erDiagram · Existant vérifié · Exigences R1, R4.
@@ -511,6 +618,8 @@ erDiagram
   `analyze-change`, parle du workspace et non d'un snapshot (« change not found in the workspace »).
 - Une règle `QUERY_ASSERTION` peut filtrer sur `changeId`, qui est un champ de requête. Elle ne lit que les changements en cours et ne
   dit pas où en est celui qu'elle nomme : « contraintes de X, total = 0 » rend `PASS` quand X est absent ou archivé.
+- De même, une requête DSL, une vue enregistrée ou un export filtré par `changeId` rend une page vide pour un changement archivé ou
+  absent, sans le dire (`QueryExecutionService`). Le filtre est une condition sur les lignes : il ne désigne pas un changement à lire.
 - La lecture partielle d'un changement ensuite laissé de côté peut avoir créé des liaisons d'identité sans contenu. Elles
   sont reprises telles quelles si le changement est lu plus tard.
 - Un changement qui passe à l'archive reçoit une identité nouvelle : son nom de répertoire change avec la date.
@@ -563,6 +672,14 @@ celles d'un poste partagé avec d'autres travaux : elles donnent un ordre de gra
 | R6 | (coût de la lecture) | `SqliteSnapshotBusinessContentReadCostTest#theStandingOfAChangeIsOneReadByPrimaryKey`, `PolicyEvaluationCostTest#lifecycleGuardsOnOneAbsentChangeReadItsStandingOnce` |
 | R7 | Pack mixte | `DefaultPolicyFactResolverEvaluationTest#aGuardWhoseChangeIsAbsentLeavesEveryOtherRuleOfEveryPackItsDecision` |
 | R7 | Garde inconnue et règles tenues | `DefaultPolicyFactResolverEvaluationTest#anUnknownGuardAmongRulesThatHoldMakesTheWholeUnknown` |
+| R8 | Évaluation des contraintes d'un changement archivé | `ArchivedChangeRefusalCliTest#theEvaluationOfAnArchivedChangeIsAStateRefusalThatWritesNoPage`, `NamedChangeStandingTest#anArchivedChangeIsAStateRefusalWhateverTheSnapshotLacks` |
+| R8 | État et conditions bloquantes par MCP | transcriptions `get_change_status-archived-change` et `get_blocking_conditions-archived-change` de `McpToolTranscriptTest` |
+| R8 | État et conditions bloquantes par HTTP | `ArchivedChangeRefusalHttpTest#theAssessmentOfAnArchivedChangeIsAStateConflictThatSaysItIsArchived`, `ActiveChangeCompletenessTest#anArchivedChangeIsRefusedAsArchivedAndNotAsAbsent` |
+| R8 | Changement absent | `ArchivedChangeRefusalCliTest#theEvaluationOfAnAbsentChangeIsStillNotFound`, `ArchivedChangeRefusalHttpTest#theAssessmentOfAnAbsentChangeIsStillNotFound`, transcriptions `…-absent-change` de `McpToolTranscriptTest`, `NamedChangeStandingTest#anAbsentChangeIsNotFoundAndTheRefusalSaysWhatTheSnapshotLacks` |
+| R8 | Orchestration et transition d'un changement archivé | `ArchivedChangeRefusalCliTest#theOrchestrationAndTheTransitionOfAnArchivedChangeAreStillNotFound`, `ArchivedChangeRefusalHttpTest#theOrchestrationAndTheTransitionOfAnArchivedChangeAreStillNotFound`, transcriptions `get_change_orchestration_state-archived-change` et `evaluate_change_transition-archived-change` |
+| R8 | Changement en cours sans contrainte | `ArchivedChangeRefusalCliTest#theEvaluationOfACurrentChangeWithoutConstraintIsAnEmptyPage` |
+| R8 | Descriptions des outils | `MorpheusMcpServerContractTest#theToolsThatAssessAChangeInProgressSayThatAnArchivedOneIsRefused` |
+| R8 | (coût de la lecture) | `ActiveChangeCompletenessTest#theStandingIsReadOnceAndOnlyForAChangeTheCurrentContentLacks` |
 
 Références : [`openspec-provider-reading`](openspec-provider-reading.md),
 [`policy-evaluation-cost`](policy-evaluation-cost.md), [`project-ingestion-port`](project-ingestion-port.md), [`released-schema-upgrade`](released-schema-upgrade.md) ; ADR-0121,

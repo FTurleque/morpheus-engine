@@ -76,10 +76,12 @@ public final class MorpheusMcpToolCatalog {
                             offset(),
                             limit()),
                     "projectId", "specificationId"),
-            tool("get_change_status", "Return observable lifecycle facts without inferring a lifecycle state that is not persisted.",
+            tool("get_change_status", "Return observable lifecycle facts of one change in progress without inferring a lifecycle "
+                            + "state that is not persisted. An archived change is refused.",
                     List.of(projectId(), changeId()),
                     "projectId", "changeId"),
-            tool("get_blocking_conditions", "Return deterministic completeness findings and observable blocker facts for one change.",
+            tool("get_blocking_conditions", "Return deterministic completeness findings and observable blocker facts for one "
+                            + "change in progress. An archived change is refused.",
                     List.of(projectId(), changeId()),
                     "projectId", "changeId"),
             tool("get_sync_status", "Return persisted synchronization freshness for one project.",

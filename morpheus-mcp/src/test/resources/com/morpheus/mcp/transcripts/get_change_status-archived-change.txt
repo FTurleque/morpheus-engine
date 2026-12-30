@@ -1,0 +1,5 @@
+tool: get_change_status
+arguments: {"changeId":"01920000-0000-7000-8000-00000000010d","projectId":"01920000-0000-7000-8000-000000000101"}
+isError: true
+text:
+change is archived: 01920000-0000-7000-8000-00000000010d; only changes in progress are assessed

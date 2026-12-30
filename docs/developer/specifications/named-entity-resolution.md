@@ -34,6 +34,7 @@ CLI, HTTP et MCP répondent dans chaque cas, et qui en décide.
 | le changement | `ProjectEntityNotFoundException` | 3 | 404 `NOT_FOUND` | `isError: true` | `change not found: <id>` |
 | l'exigence | idem | 3 | 404 `NOT_FOUND` | `isError: true` | `requirement not found: <id>` |
 | la référence externe | idem | 3 | 404 `NOT_FOUND` | `isError: true` | `external reference not found: <id>` |
+| rien : le changement est archivé, et la lecture n'évalue que le travail en cours | `ArchivedChangeException` | 4 | 409 `STATE_CONFLICT` | `isError: true` | `change is archived: <id>; only changes in progress are assessed` |
 | le changement, dans le workspace (`analyze-change`) | `UnknownChangeException` | 3 | — | `isError: true` | `change not found in the workspace: <id>` |
 
 - **Ordre** `[EXISTANT VÉRIFIÉ]` : arguments lus, projet vérifié, snapshot `ACTIVE` vérifié, entité vérifiée, lecture. Un
@@ -48,8 +49,10 @@ CLI, HTTP et MCP répondent dans chaque cas, et qui en décide.
   lèvent directement, parce qu'ils ne rendent pas de page.
 - **Requête (R1, R2)** : `QueryExecutionService` lève pour une portée projet, comme pour un portefeuille inconnu. ADR-0092 veut une
   absence distincte du vide, et une page de lignes ne dit pas laquelle des deux elle est.
-- **Changement archivé** : une surface qui lit l'archive l'admet, et la page n'est pas refusée. L'orchestration, l'évaluation d'une
-  transition et l'analyse ne portent que sur le travail en cours : elles le refusent comme un changement absent.
+- **Changement archivé** : une surface qui lit l'archive l'admet, et la page n'est pas refusée. Six lectures ne portent
+  que sur le travail en cours. L'orchestration, l'évaluation d'une transition et l'analyse le refusent comme un changement absent.
+  L'évaluation des contraintes, l'état et les conditions bloquantes disent qu'il est archivé
+  ([`historical-change-reading`](historical-change-reading.md#une-lecture-du-travail-en-cours-qui-désigne-un-changement-archivé-r8)).
 - **Historique tronqué** : le message d'un changement introuvable finit par `; archived changes left out of this snapshot: <n>` quand la
   publication a laissé des changements archivés de côté.
 - **Mutation de cycle de vie** : le changement est vérifié après le rejeu idempotent et avant l'autorisation. Sans fournisseur qui expose
@@ -186,6 +189,7 @@ flowchart TD
     a -->|"non, mutation de cycle de vie"| own["état de résultat de la mutation"]
     a -->|"oui"| e{"l'entité nommée est dans le snapshot ?"}
     e -->|"non"| nf
+    e -->|"changement archivé, lecture qui n'évalue que le travail en cours<br/>et le dit"| st
     e -->|"oui, ou aucune entité nommée"| done
 ```
 
@@ -211,6 +215,9 @@ classDiagram
     class KnowledgeStoreException {
         CLI 4, HTTP 409
     }
+    class ArchivedChangeException {
+        CLI 4, HTTP 409
+    }
     class RegisteredProjects {
         +requireProject(ProjectSpecificationId) ProjectStoreEntry
         +requireActiveSnapshot(ProjectSpecificationId) KnowledgeSnapshotMetadata
@@ -225,6 +232,7 @@ classDiagram
     IllegalArgumentException <|-- EntityStateException
     EntityNotFoundException <|-- ProjectEntityNotFoundException
     ProjectEntityNotFoundException <|-- UnknownChangeException
+    KnowledgeStoreException <|-- ArchivedChangeException
     RegisteredProjects ..> ProjectEntityNotFoundException : projet absent
     RegisteredProjects ..> KnowledgeStoreException : pas de snapshot ACTIVE
     NamedChangePage ..> ProjectEntityNotFoundException : requirePage, changement absent

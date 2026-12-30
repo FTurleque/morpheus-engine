@@ -285,6 +285,8 @@ morpheus changes list --project <projectId> --archived
 
 Avec `--archived`, l’en-tête de la page et sa forme JSON portent aussi `archivedChangesLeftOut`, le nombre de changements archivés que le snapshot n’a pas (§ 6) ; `total` ne les compte pas. Un changement introuvable est refusé (code de sortie 3) ; dans un tel snapshot, le message dit combien de changements archivés manquent : le changement demandé peut être l’un d’eux. Les listes `constraints`, `decisions`, `tasks` et `acceptance-criteria` d’un changement introuvable, et `constraints evaluate`, sont refusées de même : une page vide veut dire que le changement existe et ne porte rien.
 
+`constraints evaluate` ne porte que sur un changement en cours. Un changement archivé y est refusé avec le code `4` et `change is archived: <changeId>; only changes in progress are assessed`, sans page. Ses contraintes se lisent par `constraints list`. Archiver un changement OpenSpec lui donne un nouvel identifiant : l’ancien est introuvable (code `3`), et le nouveau se lit par `changes list --archived`.
+
 `--archived` est un drapeau : il ne prend pas de valeur. `changes get` et les listes `constraints`, `decisions`, `tasks` acceptent aussi l’identifiant d’un changement archivé. En JSON, chaque changement porte `archived` et `archivedOn` (`null` sans date). Le rapport `quality`, `policy evaluate`, `query execute` et `analyze-change` ne comptent jamais un changement archivé, et évaluer une transition de cycle de vie sur l’un d’eux est refusé comme sur un changement inconnu. `lifecycle apply` rend d’abord ses propres refus (`NOT_AUTHORIZED`, `REQUIRES_CONFIRMATION`, `CONFLICT`, code `4`), puis `change not found` (code `3`).
 
 `Scenario != AcceptanceCriterion`.
@@ -566,7 +568,7 @@ La requête suivante est servie normalement.
 | 0 | `SUCCESS` | commande réussie | consommer la sortie |
 | 2 | `USAGE` | option, identité ou argument invalide | corriger l’appel |
 | 3 | `NOT_FOUND` | projet ou entité absente : ce que l’appel nomme n’existe pas | corriger l’identifiant, vérifier la base |
-| 4 | `STATE_ERROR` | état incompatible, dont un projet sans snapshot `ACTIVE`, ou résultat métier non applicable | lancer `sync` si le message dit `no ACTIVE snapshot`, remettre le répertoire en place s'il dit `no longer a directory`, sinon inspecter le JSON |
+| 4 | `STATE_ERROR` | état incompatible, dont un projet sans snapshot `ACTIVE`, ou résultat métier non applicable | lancer `sync` si le message dit `no ACTIVE snapshot`, remettre le répertoire en place s'il dit `no longer a directory`, désigner un changement en cours s'il dit `change is archived`, sinon inspecter le JSON |
 | 5 | `IO_ERROR` | erreur d’I/O classifiée | vérifier chemins, droits, processus externe |
 | 10 | `INTERNAL_ERROR` | erreur inattendue | conserver stderr et contexte |
 

@@ -40,6 +40,7 @@ Aucune.
 - la transition de cycle de vie, son évaluation et l'état d'orchestration : `historical-change-reading` exige qu'elles soient refusées
   « comme changement introuvable », et ce change ne modifie pas cette exigence ;
 - `analyze-change`, qui lit le workspace et non le snapshot ;
+- les requêtes DSL, les vues enregistrées et les exports filtrés par `changeId`, qui rendent une page vide pour un changement archivé ;
 - le lien entre l'identité d'un changement avant et après son archivage : l'ancienne identité reste introuvable.
 
 ## Acteurs et surfaces concernés
@@ -53,16 +54,16 @@ Utilisateur de la CLI, scripts, client HTTP, agent MCP qui suit un identifiant r
 | `constraints evaluate` part du contenu non archivé et filtre | existant vérifié | `ConstraintEvaluationQueryService#activeEvaluations` |
 | L'état et les conditions bloquantes partent du même contenu | existant vérifié | `ChangeCompletenessService#assessActiveChange` |
 | L'exclusion de l'archive est voulue | exigence | `historical-change-reading`, « Un changement historique ne compte pas comme travail en cours » |
-| Le rangement se lit par `NamedChangeStanding` | décision du change dont celui-ci dépend | `answer-unknown-when-a-guarded-change-is-absent-or-archived`, design |
+| Le rangement se lit par `NamedChangeStanding` | existant vérifié | `NamedChangeStanding#of`, livré par `answer-unknown-when-a-guarded-change-is-absent-or-archived` |
 | Un refus d'état plutôt qu'une réponse vide annotée | proposition | `design.md`, D1 |
 
 ## Impact
 
 - `morpheus-application` (`store`, `quality`), `morpheus-cli`, `morpheus-mcp` (deux descriptions), tests des trois surfaces.
-- Contrats : aucune ligne du manifeste ; le 409 des deux routes est déclaré par
-  `answer-an-absent-project-or-change-the-same-way-everywhere`.
-- Documentation : `docs/user/CLI.md` §9 et §19, `docs/developer/API.md`, `docs/developer/MCP.md`, page durable
-  `historical-change-reading`, notes de version.
+- Contrats : aucune ligne du manifeste ; l'OpenAPI déclare déjà le 409 des deux routes, dont la description dit maintenant quand il
+  est rendu.
+- Documentation : `docs/user/CLI.md` §9 et §19, `docs/developer/API.md`, `docs/developer/MCP.md`, pages durables
+  `historical-change-reading`, `named-entity-resolution` et `current-workspace-read`, `docs/user/UPGRADE_1_2_6.md`.
 - ADR : aucun à proposer.
 - Ordre d'application et d'archivage : `answer-unknown-when-a-guarded-change-is-absent-or-archived`, puis
   `answer-an-absent-project-or-change-the-same-way-everywhere`, puis `project-sync-and-change-status-once`, puis celui-ci.

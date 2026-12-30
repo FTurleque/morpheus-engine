@@ -1,6 +1,8 @@
 package com.morpheus.application.quality;
 
+import com.morpheus.application.store.ArchivedChangeException;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.RegisteredProjects;
 import com.morpheus.application.store.SnapshotBusinessContent;
@@ -68,15 +70,19 @@ public final class ChangeCompletenessService {
      * Assesses one change of the current work on the snapshot that is ACTIVE when it is read, and names that snapshot:
      * one published meanwhile changes neither. No other change is assessed.
      *
-     * @throws ProjectEntityNotFoundException when the project does not exist, or the current work of its ACTIVE snapshot
-     *                                        does not hold the change
+     * @throws ProjectEntityNotFoundException when the project does not exist, or its ACTIVE snapshot does not hold the
+     *                                        change
+     * @throws ArchivedChangeException        when its ACTIVE snapshot holds the change as archived
      * @throws KnowledgeStoreException        when the project has no ACTIVE snapshot
      */
     public ActiveChangeCompleteness assessActiveChange(ProjectSpecificationId projectId, ChangeId changeId) {
         KnowledgeSnapshotMetadata snapshot = projects.requireActiveSnapshot(projectId);
-        return assessChange(snapshot, unarchivedContent(snapshot), changeId)
+        SnapshotBusinessContent content = unarchivedContent(snapshot);
+        NamedChangeStanding.of(changeId, content, contentStore)
+                .requireUnarchived(changeId, content.archivedChangesLeftOut());
+        return assessChange(snapshot, content, changeId)
                 .map(assessment -> new ActiveChangeCompleteness(snapshot.id(), assessment))
-                .orElseThrow(() -> absent(snapshot.id(), changeId));
+                .orElseThrow();
     }
 
     /**

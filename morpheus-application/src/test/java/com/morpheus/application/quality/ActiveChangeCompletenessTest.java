@@ -1,10 +1,14 @@
 package com.morpheus.application.quality;
 
 import com.morpheus.application.query.PublishedSnapshotWorld;
+import com.morpheus.application.store.ArchivedChangeException;
 import com.morpheus.application.store.InMemorySnapshotStores;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.application.store.SnapshotBusinessContent;
+import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
@@ -22,6 +26,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -109,17 +114,91 @@ class ActiveChangeCompletenessTest {
     }
 
     @Test
-    void aChangeTheCurrentWorkDoesNotHoldIsRefusedAsTheOtherReadsRefuseIt() {
+    void aChangeTheSnapshotDoesNotHoldIsRefusedAsTheOtherReadsRefuseIt() {
         ChangeId absent = ChangeId.generate();
+        world.leaveOutArchivedChanges(2);
+
+        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
+                () -> service().assessActiveChange(world.projectId(), absent));
+
+        assertEquals("change not found: " + absent + "; archived changes left out of this snapshot: 2",
+                refused.getMessage());
+    }
+
+    @Test
+    void anArchivedChangeIsRefusedAsArchivedAndNotAsAbsent() {
         ChangeId archived = world.change(
                 "old", ChangeSourceFiling.archived(Optional.empty()), world.definition()).id();
         world.leaveOutArchivedChanges(2);
 
-        for (ChangeId requested : List.of(absent, archived)) {
-            ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
-                    () -> service().assessActiveChange(world.projectId(), requested));
+        ArchivedChangeException refused = assertThrows(ArchivedChangeException.class,
+                () -> service().assessActiveChange(world.projectId(), archived));
 
-            assertEquals(ProjectEntityNotFoundException.change(requested, 2).getMessage(), refused.getMessage());
+        assertEquals("change is archived: " + archived + "; only changes in progress are assessed", refused.getMessage());
+    }
+
+    @Test
+    void theStandingIsReadOnceAndOnlyForAChangeTheCurrentContentLacks() {
+        ChangeId current = world.change("new").id();
+        ChangeId archived = world.change(
+                "old", ChangeSourceFiling.archived(Optional.empty()), world.definition()).id();
+        CountingContents contents = new CountingContents(world.contentStore());
+        ChangeCompletenessService service = new ChangeCompletenessService(
+                world.snapshots(), contents, world.requirementStore(), world.traceabilityStore());
+
+        service.assessActiveChange(world.projectId(), current);
+        assertEquals(List.of("findUnarchivedContent"), contents.reads);
+
+        contents.reads.clear();
+        ArchivedChangeException refused = assertThrows(ArchivedChangeException.class,
+                () -> service.assessActiveChange(world.projectId(), archived));
+        assertEquals("change is archived: " + archived + "; only changes in progress are assessed", refused.getMessage());
+        assertEquals(List.of("findUnarchivedContent", "standingOf"), contents.reads);
+
+        contents.reads.clear();
+        ChangeId absent = ChangeId.generate();
+        ProjectEntityNotFoundException unknown = assertThrows(ProjectEntityNotFoundException.class,
+                () -> service.assessActiveChange(world.projectId(), absent));
+        assertEquals("change not found: " + absent, unknown.getMessage());
+        assertEquals(List.of("findUnarchivedContent", "standingOf"), contents.reads);
+    }
+
+    /** Records each read a caller asks of the store, not the ones the store makes to answer it. */
+    private static final class CountingContents implements SnapshotBusinessContentStore {
+        private final SnapshotBusinessContentStore store;
+        private final List<String> reads = new ArrayList<>();
+
+        private CountingContents(SnapshotBusinessContentStore store) {
+            this.store = store;
+        }
+
+        @Override
+        public void putSnapshotContent(SnapshotBusinessContent content) {
+            throw new UnsupportedOperationException("an assessment only reads");
+        }
+
+        @Override
+        public Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId snapshotId) {
+            reads.add("findSnapshotContent");
+            return store.findSnapshotContent(snapshotId);
+        }
+
+        @Override
+        public Optional<SnapshotBusinessContent> findUnarchivedContent(KnowledgeSnapshotId snapshotId) {
+            reads.add("findUnarchivedContent");
+            return store.findUnarchivedContent(snapshotId);
+        }
+
+        @Override
+        public int findArchivedChangesLeftOut(KnowledgeSnapshotId snapshotId) {
+            reads.add("findArchivedChangesLeftOut");
+            return store.findArchivedChangesLeftOut(snapshotId);
+        }
+
+        @Override
+        public NamedChangeStanding standingOf(KnowledgeSnapshotId snapshotId, ChangeId changeId) {
+            reads.add("standingOf");
+            return store.standingOf(snapshotId, changeId);
         }
     }
 

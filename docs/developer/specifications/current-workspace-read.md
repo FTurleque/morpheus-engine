@@ -138,8 +138,10 @@ exigés par SEC-0157.
 
 ## Écarts et questions ouvertes
 
-- `[ÉCART]` Le refus d'un changement archivé dit qu'il n'est pas trouvé dans le workspace, alors qu'il y est archivé. Le changement
-  `say-that-a-named-change-is-archived` porte ce point.
+- `[ÉCART]` Le refus d'un changement archivé dit qu'il n'est pas trouvé dans le workspace, alors qu'il y est archivé.
+  L'analyse ne lit pas l'archive, donc ne peut pas les distinguer. Dans le snapshot, l'évaluation des contraintes, l'état et les conditions
+  bloquantes le disent
+  ([`historical-change-reading`](historical-change-reading.md#une-lecture-du-travail-en-cours-qui-désigne-un-changement-archivé-r8)).
 - `[EXISTANT VÉRIFIÉ]` L'hôte de plugin isolé ne fait que sonder un provider : aucune lecture n'y passe, donc aucune demande non plus.
 
 ## Traçabilité

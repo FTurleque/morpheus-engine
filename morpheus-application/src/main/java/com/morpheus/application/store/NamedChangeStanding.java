@@ -37,6 +37,25 @@ public enum NamedChangeStanding {
         return standing;
     }
 
+    /**
+     * Refuses the change unless it is current work, for a caller that assesses nothing else. The count, read with the
+     * content of the snapshot, completes the refusal of an absent change, which may be one of those left out.
+     *
+     * @throws ArchivedChangeException        when the snapshot holds the change as archived
+     * @throws ProjectEntityNotFoundException when the snapshot does not hold the change
+     */
+    public void requireUnarchived(ChangeId changeId, int archivedChangesLeftOut) {
+        Objects.requireNonNull(changeId, "changeId");
+        Optional<RuntimeException> refusal = switch (this) {
+            case UNARCHIVED -> Optional.empty();
+            case ARCHIVED -> Optional.of(new ArchivedChangeException(changeId));
+            case ABSENT -> Optional.of(ProjectEntityNotFoundException.change(changeId, archivedChangesLeftOut));
+        };
+        refusal.ifPresent(refused -> {
+            throw refused;
+        });
+    }
+
     /** What a content says of the change by itself: empty when it lacks the change, which only the whole content makes absent. */
     public static Optional<NamedChangeStanding> heldBy(SnapshotBusinessContent content, ChangeId changeId) {
         Objects.requireNonNull(changeId, "changeId");

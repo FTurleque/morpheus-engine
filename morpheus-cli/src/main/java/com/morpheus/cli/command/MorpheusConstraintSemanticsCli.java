@@ -6,8 +6,6 @@ import com.morpheus.application.query.ConstraintEvaluationQueryService;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.SnapshotPage;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
-import com.morpheus.application.store.NamedChangeStanding;
-import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.ConstraintEvaluation;
@@ -61,9 +59,7 @@ public final class MorpheusConstraintSemanticsCli {
                                 runtime.snapshots(), runtime.content())
                         .activeEvaluations(projectId, changeId, target, pageRequest)
                         .orElseThrow();
-                if (evaluations.change() == NamedChangeStanding.ABSENT) {
-                    throw ProjectEntityNotFoundException.change(changeId, evaluations.archivedChangesLeftOut());
-                }
+                evaluations.change().requireUnarchived(changeId, evaluations.archivedChangesLeftOut());
                 write(evaluations.page(), parsed.json(), out);
                 return CliExitCode.SUCCESS.code();
             }

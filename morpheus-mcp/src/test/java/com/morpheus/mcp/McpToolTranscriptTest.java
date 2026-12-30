@@ -12,6 +12,7 @@ import com.morpheus.domain.acceptance.AcceptanceCriterionId;
 import com.morpheus.domain.acceptance.VerificationStatus;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintId;
 import com.morpheus.domain.decision.DesignDecision;
@@ -95,6 +96,8 @@ class McpToolTranscriptTest {
     private static final String CRITERION = "01920000-0000-7000-8000-00000000010a";
     private static final String EVIDENCE = "01920000-0000-7000-8000-00000000010b";
     private static final String UNPUBLISHED = "01920000-0000-7000-8000-00000000010c";
+    private static final String ARCHIVED_CHANGE = "01920000-0000-7000-8000-00000000010d";
+    private static final String ARCHIVED_CONSTRAINT = "01920000-0000-7000-8000-00000000010e";
     private static final String ABSENT = McpToolCall.ABSENT_PROJECT_ID;
     private static final String FIXED_PREFIX = "01920000-0000-7000-8000-";
     private static final Pattern UUID = Pattern.compile(
@@ -153,6 +156,11 @@ class McpToolTranscriptTest {
                 Map.of("projectId", PROJECT, "requirementId", ABSENT)));
         cases.add(new Case("trace_requirement", "depth-out-of-bounds",
                 Map.of("projectId", PROJECT, "requirementId", REQUIREMENT, "depth", 21)));
+        for (String tool : List.of("get_change_status", "get_blocking_conditions", "get_change_orchestration_state")) {
+            cases.add(new Case(tool, "archived-change", Map.of("projectId", PROJECT, "changeId", ARCHIVED_CHANGE)));
+        }
+        cases.add(new Case("evaluate_change_transition", "archived-change",
+                Map.of("projectId", PROJECT, "changeId", ARCHIVED_CHANGE, "fromState", "DRAFT", "targetState", "PROPOSED")));
         cases.add(new Case("get_specification_context", "absent-specification",
                 Map.of("projectId", PROJECT, "specificationId", ABSENT)));
         cases.add(new Case("get_sync_status", "max-age-out-of-bounds", Map.of("projectId", PROJECT, "maxAgeMinutes", 0)));
@@ -268,7 +276,10 @@ class McpToolTranscriptTest {
         }
     }
 
-    /** One specification with two requirements and a scenario, and one change with one entity of each kind. */
+    /**
+     * One specification with two requirements and a scenario, one change with one entity of each kind, and one archived
+     * change with a constraint.
+     */
     private static NormalizedProjectContent fixtureContent() {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(PROJECT);
         SpecificationId specificationId = SpecificationId.parse(SPECIFICATION);
@@ -300,15 +311,21 @@ class McpToolTranscriptTest {
                 changeId, projectId, Optional.of("add-remember-me"), "Add remember-me sessions",
                 "Keep a trusted session longer on request.", List.of("Persistent sessions"),
                 List.of("Single sign-on"), List.of("Stolen device"), provenance);
+        ChangeProposal archived = new ChangeProposal(
+                ChangeId.parse(ARCHIVED_CHANGE), projectId, Optional.of("legacy-session-warning"), "Legacy session warning",
+                "Warn about the former session policy.", List.of(), List.of(), List.of(),
+                ChangeSourceFiling.archived(Optional.empty()), provenance);
         return new NormalizedProjectContent(
                 project,
                 List.of(specification),
                 List.of(requirement, other),
                 List.of(scenario),
-                List.of(change),
+                List.of(change, archived),
                 List.of(),
                 List.of(Constraint.withUnknownSemantics(ConstraintId.parse(CONSTRAINT), changeId,
-                        "The default session behaviour must not change.", provenance)),
+                        "The default session behaviour must not change.", provenance),
+                        Constraint.withUnknownSemantics(ConstraintId.parse(ARCHIVED_CONSTRAINT), archived.id(),
+                                "The former warning text must not change.", provenance)),
                 List.of(new DesignDecision(DesignDecisionId.parse(DECISION), changeId, "Use a separate credential",
                         "Issue a persistent credential distinct from the session.", provenance)),
                 List.of(new ImplementationTask(TaskId.parse(TASK), changeId, Optional.of("TASK-1"),

@@ -364,6 +364,8 @@ paths:
       - {$ref: '#/components/parameters/ChangeId'}
     get:
       operationId: getChangeStatus
+      description: >-
+        Assesses current work only: an archived change is refused with 409 and an unknown one with 404.
       responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/changes/{changeId}/blocking-conditions:
@@ -372,6 +374,8 @@ paths:
       - {$ref: '#/components/parameters/ChangeId'}
     get:
       operationId: getBlockingConditions
+      description: >-
+        Assesses current work only: an archived change is refused with 409 and an unknown one with 404.
       responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/changes/{changeId}/orchestration:

@@ -104,6 +104,20 @@ pour un projet absent, et `requirement not found` pour une exigence absente.
   rendre `PASS`. Elle rend `UNKNOWN`, donc `policy evaluate` et `policy dry-run` sortent en 4 au lieu de 0. La première `sync`
   règle le cas.
 
+**Changement archivé : la réponse le dit (rupture).** Trois lectures du travail en cours changent de réponse. En 1.2.5, elles rendaient pour un
+changement archivé une page vide, ou « change not found ». Elles répondent maintenant `change is archived: <changeId>; only changes in
+progress are assessed` :
+
+| Lecture | Avant | Maintenant |
+|---|---|---|
+| `constraints evaluate` | 0, page vide | 4 |
+| `GET /api/v1/projects/{projectId}/changes/{changeId}/status` et `/blocking-conditions` | 404 | `409 STATE_CONFLICT` |
+| outils MCP `get_change_status` et `get_blocking_conditions` | erreur `change not found` | erreur `change is archived` |
+
+À faire : un script qui prenait la page vide pour « aucune contrainte », ou un client qui lisait 404, traite 4 ou 409. Le changement se lit
+toujours par `changes get`, et ses contraintes par `constraints list`. Une transition de cycle de vie et `change-orchestration state` répondent
+toujours « change not found » pour un changement archivé.
+
 **Répertoire d'un projet disparu : même réponse partout.** Quand le répertoire d'un projet enregistré a été déplacé, supprimé ou démonté,
 la réponse est maintenant un refus d'état, qui nomme le projet et ne modifie rien :
 

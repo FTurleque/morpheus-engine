@@ -172,6 +172,9 @@ archives. Chaque changement porte `archived` et `archivedOn` (chaîne vide sans 
 changements archivés que le snapshot n'a pas parce que l'archive dépasse son budget de lecture ; `totalMatches` ne les compte
 pas. Quand ce nombre n'est pas nul, le `404` d'un changement introuvable le dit dans son message.
 
+`status` et `blocking-conditions` n'évaluent que le travail en cours : un changement archivé y reçoit `409 STATE_CONFLICT` avec
+`change is archived: <id>; only changes in progress are assessed`. Les autres lectures de ce bloc rendent un changement archivé.
+
 Contexte NEXUS live :
 
 ```text
