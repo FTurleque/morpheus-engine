@@ -114,8 +114,8 @@ Sans objet : profil court, aucun comportement exécutable ni aucune frontière n
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
 | aucune modifiée | chaque type et chaque port cité existe | `RepositoryDocumentationCoherenceTest`, par les liens | existant |
-| aucune modifiée | les listes de ports et de types principaux sont complètes au jour de l'écriture | comparaison avec les interfaces publiques de `morpheus-application` et les paquets de `morpheus-domain` | à faire |
-| aucune modifiée | aucune page active ne présente une ébauche comme la référence | recherche des quatre chemins hors `docs/project/` et de leurs intitulés | à faire |
+| aucune modifiée | les listes de ports et de types principaux sont complètes au jour de l'écriture | comparaison avec les interfaces publiques de `morpheus-application` et les paquets de `morpheus-domain` | fait |
+| aucune modifiée | aucune page active ne présente une ébauche comme la référence | recherche des quatre chemins hors `docs/project/` et de leurs intitulés | fait |
 
 ## Documentation durable et diagrammes à mettre à jour
 

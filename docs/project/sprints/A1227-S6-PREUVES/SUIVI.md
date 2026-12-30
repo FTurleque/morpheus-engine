@@ -6,12 +6,12 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 | Change | Vague | Tâches | État | Relecteur |
 |---|---:|---:|---|---|
 | keep-command-help-equal-to-its-options | 16 | 0/10 | Prêt | — |
-| separate-framing-drafts-from-the-model-reference | 16 | 0/9 | Prêt | — |
+| separate-framing-drafts-from-the-model-reference | 16 | 9/9 | Intégré localement | fury:reviewer |
 | describe-the-delivered-code-in-active-pages | 13 | 12/12 | Intégré localement | fury:reviewer |
 | keep-query-guide-examples-executable | 6 | 8/8 | Intégré localement | fury:reviewer |
 | narrow-the-shared-agent-permissions | 7 | 7/7 | Intégré localement | security-reviewer |
 | point-agent-instructions-at-what-they-verify | 8 | 12/12 | Intégré localement | security-reviewer |
-| see-method-references-in-snapshot-reader-rules | 17 | 0/15 | En attente | — |
+| see-method-references-in-snapshot-reader-rules | 17 | 0/15 | Prêt | — |
 | make-two-silent-tests-fail-or-skip-visibly | 9 | 14/14 | Intégré localement | architect |
 | check-the-tests-specification-pages-cite | 18 | 0/11 | En attente | — |
 | refuse-a-forgotten-presence-floor | 19 | 0/12 | En attente | — |

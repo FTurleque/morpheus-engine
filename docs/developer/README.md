@@ -258,7 +258,8 @@ Contrats machine — [`reference/`](reference/README.md) :
 
 - [Surfaces publiques](reference/PUBLIC_SURFACES.md) et [`contracts/public-surfaces.tsv`](../../contracts/public-surfaces.tsv)
 - [OpenAPI](reference/openapi/)
-- [Contrats de ports](reference/contracts/) — provider et knowledge store
-- [Modèle de domaine](reference/domain/MODEL.md) · [cycle de vie des changements](reference/domain/CHANGE_LIFECYCLE.md)
+- [Ports courants de l'application](reference/contracts/CURRENT_PORTS.md)
+- [Modèle de domaine courant](reference/domain/CURRENT_MODEL.md)
+- Cadrage C0 (historique) : [provider](reference/contracts/SPECIFICATION_PROVIDER.md) · [knowledge store](reference/contracts/SPECIFICATION_KNOWLEDGE_STORE.md) · [modèle](reference/domain/MODEL.md) · [cycle de vie des changements](reference/domain/CHANGE_LIFECYCLE.md)
 
 Les plans, preuves de validation et audits ne sont pas ici : voir le [suivi du projet](../project/README.md). La documentation d'usage est dans [`../user/`](../user/README.md).

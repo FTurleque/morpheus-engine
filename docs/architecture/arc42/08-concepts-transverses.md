@@ -56,8 +56,10 @@ classDiagram
 
 Chaque entité garde sa **provenance** : le provider, l'emplacement de la source et la preuve lue. L'état temporel
 (`CURRENT`, `PROPOSED`, `HISTORICAL`) dit de quand date une donnée ; l'état du cycle de vie dit où en est un changement.
-Ce sont deux axes distincts. Le détail est dans le
-[modèle de domaine](../../developer/reference/domain/MODEL.md), et les définitions dans le [glossaire](12-glossaire.md).
+Ce sont deux axes distincts. Les types sont dans le
+[modèle de domaine courant](../../developer/reference/domain/CURRENT_MODEL.md), les ports qui les lisent et les conservent
+dans les [ports courants](../../developer/reference/contracts/CURRENT_PORTS.md), et les définitions dans le
+[glossaire](12-glossaire.md).
 
 Quatre notions d'identification ne se confondent pas :
 

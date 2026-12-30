@@ -1,8 +1,7 @@
 # §3 — Contexte et périmètre
 
-> **Sources actives** : `docs/project/ECOSYSTEME.md`, `docs/developer/reference/openapi/`,
-> `docs/developer/MCP.md`, ADR-0180, ADR-0179, ADR-0094, ADR-0096 et code
-> du HEAD `main`.
+> **Sources actives** : `docs/developer/reference/openapi/`, `docs/developer/MCP.md`, ADR-0180, ADR-0179,
+> ADR-0094, ADR-0096 et code du HEAD `main`. `docs/project/ECOSYSTEME.md` est un cadrage C0 daté, pas une source active.
 
 ---
 

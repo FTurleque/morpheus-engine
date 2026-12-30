@@ -122,7 +122,8 @@ module ; la revue vérifie le reste.
 |---|---|
 | contexte, vue des blocs, vue d'exécution, déploiement | [dossier arc42](../architecture/README.md) |
 | identité, snapshots, erreurs, concurrence | [concepts transverses](../architecture/arc42/08-concepts-transverses.md) |
-| entités du modèle et leurs états | [modèle de domaine](reference/domain/MODEL.md) · [cycle de vie d'un changement](reference/domain/CHANGE_LIFECYCLE.md) |
+| entités du modèle et leurs états | [modèle de domaine courant](reference/domain/CURRENT_MODEL.md) · [ADR-0119, cycle de vie d'un changement](../architecture/adr/BE-0119-cycle-de-vie-des-changements-et-transition-tri-etat.md) |
+| ports de l'application et leurs implémentations | [ports courants](reference/contracts/CURRENT_PORTS.md) |
 | surfaces | [API](API.md) · [MCP](MCP.md) · [référence CLI](../user/CLI.md) |
 | MINOS, NEXUS, JARVIS et la composition de providers | [intégrations](INTEGRATIONS.md) |
 | écrire un provider | [Provider SDK](PROVIDER_SDK.md) |
