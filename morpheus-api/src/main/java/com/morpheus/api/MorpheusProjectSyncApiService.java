@@ -1,7 +1,6 @@
 package com.morpheus.api;
 
 import com.morpheus.api.transport.ApiFailure;
-import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
@@ -10,7 +9,7 @@ import com.morpheus.application.sync.IncompleteSourceScanException;
 import com.morpheus.application.sync.ProjectSynchronization;
 import com.morpheus.application.sync.ProjectSynchronizationPublicView;
 import com.morpheus.application.sync.ProjectSynchronizationReceipt;
-import com.morpheus.application.sync.SyncFreshness;
+import com.morpheus.application.sync.SyncFreshnessPublicView;
 import com.morpheus.application.sync.SyncFreshnessService;
 import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -27,8 +26,6 @@ import java.util.Optional;
 
 /** Authorizes the workspace of a project, asks the application to synchronize it, and owns the synchronization API views. */
 public final class MorpheusProjectSyncApiService {
-    private static final String UNKNOWN_VALUE = "unknown";
-
     private final Path databasePath;
     private final OperationalRecorder recorder;
     private final Optional<AllowedWorkspaceRoots> allowedWorkspaceRoots;
@@ -77,18 +74,8 @@ public final class MorpheusProjectSyncApiService {
         requireRange("maxAgeMinutes", maxAgeMinutes, 1L, MorpheusApiService.MAX_MAX_AGE_MINUTES);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             runtime.projects().requireProject(projectId);
-            SyncFreshness freshness = new SyncFreshnessService(runtime.syncState())
-                    .assess(projectId, Instant.now(), Duration.ofMinutes(maxAgeMinutes));
-            return PayloadMap.of(
-                    "projectId", projectId.toString(),
-                    "state", freshness.state().name(),
-                    "lastSuccessfulSyncAt", freshness.lastSuccessfulSyncAt().map(Instant::toString).orElse(UNKNOWN_VALUE),
-                    "ageSeconds", freshness.ageSinceSuccessfulSync().map(Duration::toSeconds).map(Object::toString).orElse(UNKNOWN_VALUE),
-                    "lastObservedChangeAt", freshness.lastObservedChangeAt().map(Instant::toString).orElse(UNKNOWN_VALUE),
-                    "sourceRevision", freshness.sourceRevision().orElse(UNKNOWN_VALUE),
-                    "lastSuccessfulMode", freshness.lastSuccessfulMode().map(Enum::name).orElse(UNKNOWN_VALUE),
-                    "pendingFullRebuildReason", freshness.pendingFullRebuildReason().map(Enum::name).orElse("none"),
-                    "currentSourceCount", freshness.currentSourceCount());
+            return SyncFreshnessPublicView.of(new SyncFreshnessService(runtime.syncState())
+                    .assess(projectId, Instant.now(), Duration.ofMinutes(maxAgeMinutes)));
         }
     }
 

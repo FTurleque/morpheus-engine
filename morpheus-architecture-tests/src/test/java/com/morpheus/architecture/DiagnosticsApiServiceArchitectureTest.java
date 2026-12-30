@@ -12,7 +12,6 @@ import java.nio.file.Files;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.belongToAnyOf;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.simpleNameEndingWith;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DiagnosticsApiServiceArchitectureTest {
@@ -30,16 +29,13 @@ class DiagnosticsApiServiceArchitectureTest {
         assertTrue(facade.contains("return diagnosticsService.changeStatus(projectIdValue, changeIdValue);"));
         assertTrue(facade.contains("return diagnosticsService.blockingConditions(projectIdValue, changeIdValue);"));
         assertTrue(facade.contains("return diagnosticsService.diagnostics(projectIdValue);"));
-        assertFalse(facade.contains("private ChangeCompletenessAssessment completeness("));
-        assertFalse(facade.contains("private Object lifecycleFacts("));
-        assertFalse(facade.contains("private Object finding(QualityFinding"));
 
         assertTrue(diagnostics.contains("final class MorpheusDiagnosticsApiService"));
         assertTrue(diagnostics.contains("QualityReportService.fromStores("));
         assertTrue(diagnostics.contains("new ChangeCompletenessService("));
-        assertTrue(diagnostics.contains("private ChangeCompletenessAssessment completeness("));
-        assertTrue(diagnostics.contains("private Object lifecycleFacts("));
-        assertTrue(diagnostics.contains("private Object finding(QualityFinding"));
+        assertTrue(diagnostics.contains(".assessActiveChange(projectId, changeId)"));
+        assertTrue(diagnostics.contains("ChangeCompletenessPublicView.status("));
+        assertTrue(diagnostics.contains("ChangeCompletenessPublicView.blockingConditions("));
     }
 
     /**

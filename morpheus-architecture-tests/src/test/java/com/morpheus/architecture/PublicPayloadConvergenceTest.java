@@ -9,7 +9,12 @@ import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
+import com.morpheus.application.quality.ActiveChangeCompleteness;
+import com.morpheus.application.quality.ChangeCompletenessAssessment;
+import com.morpheus.application.quality.ChangeLifecycleFactAssessment;
+import com.morpheus.application.quality.QualityFinding;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
+import com.morpheus.application.sync.SyncFreshness;
 import com.morpheus.architecture.SharedDomainProjectionArchitectureTest.Transport;
 import com.morpheus.cli.MorpheusMain;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
@@ -37,6 +42,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -59,13 +65,16 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The transports show a shared domain type with the same keys and the same values.
+ * The transports show a shared domain type, and a shared result of the application, with the same keys and the same
+ * values.
  *
  * <p>{@code openspec-basic} is registered and published through the CLI into a temporary database, and
  * {@code synthetic-basic}, the fixture that carries acceptance criteria, is published into the same database by the
@@ -79,6 +88,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@link SharedDomainProjectionArchitectureTest#ADAPTER_SHAPES_DIFFERING_FROM_THE_SHARED_ONE}. Its differences are not
  * equalised: {@link #CLI_OMITTED_KEYS} and {@link #CLI_ABSENT_AS_NULL_KEYS} name them, and the comparison holds the
  * CLI to those keys and no other.</p>
+ *
+ * <p>The results of {@link SharedDomainProjectionArchitectureTest#SHARED_RESULTS} are read over HTTP and MCP the same
+ * way, on the two published projects and, for the freshness, on a project that never synchronized. {@link
+ * #VALUES_OF_THE_INSTANT} names the one value two reads of the same state may write differently.</p>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PublicPayloadConvergenceTest {
@@ -95,10 +108,15 @@ class PublicPayloadConvergenceTest {
             ImplementationTask.class.getSimpleName(), Set.of("key"),
             AcceptanceCriterion.class.getSimpleName(), Set.of("requirementId", "changeId"));
 
+    /** Keys whose value is counted at the instant of the read, by type: both transports write a count, not the same. */
+    static final Map<String, Set<String>> VALUES_OF_THE_INSTANT = Map.of(
+            SyncFreshness.class.getSimpleName(), Set.of("ageSeconds"));
+
     private Path temp;
     private MorpheusHttpServer server;
     private List<McpServerFeatures.SyncToolSpecification> tools;
     private List<String> projectIds;
+    private String neverSynchronizedProjectId;
     private Path dataDirectory;
 
     @BeforeAll
@@ -111,6 +129,8 @@ class PublicPayloadConvergenceTest {
         assertTrue(sync.contains("published=true"), sync);
         Path database = dataDirectory.resolve("morpheus.db");
         projectIds = List.of(openSpecProject, publishSyntheticBasic(database));
+        neverSynchronizedProjectId = value(
+                cli("projects", "add", "--workspace", copyOfFixture("openspec-partial").toString()), "projectId");
         server = MorpheusHttpServer.start(database, "127.0.0.1", 0, PackagedProviders.catalog());
         tools = MorpheusMcpServer.toolSpecifications(database, new ExternalReferenceResolverRegistry(List.of()),
                 McpServerTestDefaults.unconfiguredTechnicalContext(), McpServerTestDefaults.deniedWriteCapability(),
@@ -145,6 +165,46 @@ class PublicPayloadConvergenceTest {
             }
         });
         assertEquals(shared, exercised, "every shared type is compared on at least one value of the fixture: " + compared);
+    }
+
+    @Test
+    void httpAndMcpShowEverySharedResultWithTheSameKeysAndValues() throws Exception {
+        Map<String, List<String>> differences = new TreeMap<>();
+        Set<String> exercised = new TreeSet<>();
+        for (ResultExposure exposure : resultExposures()) {
+            Map<String, JsonNode> http = by(exposure.identity(), exposure.http().shapes(), exposure.type());
+            Map<String, JsonNode> mcp = by(exposure.identity(), exposure.mcp().shapes(), exposure.type());
+            compare(new Exposure(exposure.type(), exposure.http(), exposure.mcp(), null),
+                    Transport.HTTP, http, Transport.MCP, mcp, Set.of(), Set.of(), differences);
+            if (!http.isEmpty()) {
+                exercised.add(exposure.type());
+            }
+        }
+
+        assertEquals(Map.of(), differences, "a shared result must have one public shape on every transport");
+        Set<String> shared = new TreeSet<>();
+        SharedDomainProjectionArchitectureTest.SHARED_RESULTS.forEach(type -> shared.add(type.getSimpleName()));
+        assertEquals(shared, exercised, "every shared result is compared on at least one value");
+    }
+
+    @Test
+    void theFreshnessIsComparedOnASynchronizedProjectAndOnOneThatNeverWas() throws Exception {
+        assertEquals("FRESH", freshness(projectIds.getFirst()).http().shapes().getFirst().get("state").asString());
+        JsonNode never = freshness(neverSynchronizedProjectId).http().shapes().getFirst();
+        assertEquals("UNKNOWN", never.get("state").asString());
+        assertEquals("unknown", never.get("ageSeconds").asString());
+    }
+
+    @Test
+    void anAgeIsComparedWithAnAgeAndNotWithItsAbsence() {
+        String type = SyncFreshness.class.getSimpleName();
+        Function<JsonNode, String> identity = shape -> "p";
+        Map<String, JsonNode> one = by(identity, List.of(JSON.readTree("{\"ageSeconds\":\"1\"}")), type);
+        Map<String, JsonNode> two = by(identity, List.of(JSON.readTree("{\"ageSeconds\":\"2\"}")), type);
+        Map<String, JsonNode> absent = by(identity, List.of(JSON.readTree("{\"ageSeconds\":\"unknown\"}")), type);
+
+        assertEquals(one, two);
+        assertNotEquals(one, absent);
     }
 
     @Test
@@ -255,6 +315,45 @@ class PublicPayloadConvergenceTest {
         return exposures;
     }
 
+    private List<ResultExposure> resultExposures() throws Exception {
+        List<ResultExposure> exposures = new ArrayList<>();
+        exposures.add(freshness(neverSynchronizedProjectId));
+        for (String projectId : projectIds) {
+            exposures.add(freshness(projectId));
+            String changes = "/api/v1/projects/" + projectId + "/changes";
+            for (String changeId : ids(http(changes + "?limit=100", "/data/items").shapes())) {
+                Map<String, Object> one = Map.of("projectId", projectId, "changeId", changeId);
+                String status = changes + "/" + changeId + "/status";
+                String blocking = changes + "/" + changeId + "/blocking-conditions";
+                Function<JsonNode, String> byChange = shape -> shape.get("changeId").asString();
+                Function<JsonNode, String> theChange = shape -> changeId;
+                Function<JsonNode, String> byCodeAndSubject =
+                        shape -> shape.get("code").asString() + " of " + shape.get("subjectId").asString();
+                String onASnapshot = ActiveChangeCompleteness.class.getSimpleName();
+                String facts = ChangeLifecycleFactAssessment.class.getSimpleName();
+                exposures.add(new ResultExposure(onASnapshot, byChange,
+                        http(status, "/data"), mcp("get_change_status", one, "")));
+                exposures.add(new ResultExposure(onASnapshot, byChange,
+                        http(blocking, "/data"), mcp("get_blocking_conditions", one, "")));
+                exposures.add(new ResultExposure(ChangeCompletenessAssessment.class.getSimpleName(), byChange,
+                        http(blocking, "/data"), mcp("get_blocking_conditions", one, "")));
+                exposures.add(new ResultExposure(facts, theChange,
+                        http(status, "/data/observableFacts"), mcp("get_change_status", one, "/observableFacts")));
+                exposures.add(new ResultExposure(facts, theChange,
+                        http(blocking, "/data/observableFacts"), mcp("get_blocking_conditions", one, "/observableFacts")));
+                exposures.add(new ResultExposure(QualityFinding.class.getSimpleName(), byCodeAndSubject,
+                        http(blocking, "/data/findings"), mcp("get_blocking_conditions", one, "/findings")));
+            }
+        }
+        return exposures;
+    }
+
+    private ResultExposure freshness(String projectId) throws Exception {
+        return new ResultExposure(SyncFreshness.class.getSimpleName(), shape -> shape.get("projectId").asString(),
+                http("/api/v1/projects/" + projectId + "/sync-status", "/data"),
+                mcp("get_sync_status", Map.of("projectId", projectId), ""));
+    }
+
     static void compare(
             Exposure exposure,
             Transport leftTransport,
@@ -306,6 +405,22 @@ class PublicPayloadConvergenceTest {
         Map<String, JsonNode> result = new LinkedHashMap<>();
         for (JsonNode shape : shapes) {
             result.put(shape.get("id").asString(), shape);
+        }
+        return result;
+    }
+
+    /** The shapes by what identifies them, a value of the instant being replaced when it is a count. */
+    private static Map<String, JsonNode> by(Function<JsonNode, String> identity, List<JsonNode> shapes, String type) {
+        Map<String, JsonNode> result = new LinkedHashMap<>();
+        for (JsonNode shape : shapes) {
+            ObjectNode comparable = ((ObjectNode) shape).deepCopy();
+            for (String key : VALUES_OF_THE_INSTANT.getOrDefault(type, Set.of())) {
+                JsonNode value = comparable.get(key);
+                if (value != null && value.isString() && value.asString().matches("[0-9]+")) {
+                    comparable.put(key, "a count at the instant of the read");
+                }
+            }
+            result.put(identity.apply(shape), comparable);
         }
         return result;
     }
@@ -425,5 +540,9 @@ class PublicPayloadConvergenceTest {
 
     /** One way the transports show a shared type: the same question asked of HTTP, MCP and, where it shows it, the CLI. */
     record Exposure(String type, Answer http, Answer mcp, Answer cli) {
+    }
+
+    /** One way HTTP and MCP show a shared result, and what tells two of its shapes apart, a result having no id. */
+    record ResultExposure(String type, Function<JsonNode, String> identity, Answer http, Answer mcp) {
     }
 }

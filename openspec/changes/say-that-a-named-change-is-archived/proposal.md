@@ -51,7 +51,7 @@ Utilisateur de la CLI, scripts, client HTTP, agent MCP qui suit un identifiant r
 | Affirmation | Nature | Source ou preuve |
 |---|---|---|
 | `constraints evaluate` part du contenu non archivé et filtre | existant vérifié | `ConstraintEvaluationQueryService#activeEvaluations` |
-| L'état et les conditions bloquantes partent du même contenu | existant vérifié | `ChangeCompletenessService#assessActive` |
+| L'état et les conditions bloquantes partent du même contenu | existant vérifié | `ChangeCompletenessService#assessActiveChange` |
 | L'exclusion de l'archive est voulue | exigence | `historical-change-reading`, « Un changement historique ne compte pas comme travail en cours » |
 | Le rangement se lit par `NamedChangeStanding` | décision du change dont celui-ci dépend | `answer-unknown-when-a-guarded-change-is-absent-or-archived`, design |
 | Un refus d'état plutôt qu'une réponse vide annotée | proposition | `design.md`, D1 |

@@ -77,9 +77,11 @@ Ce que les gates comparent réellement — des mécanismes à ne pas confondre :
   porteur de critères d'acceptation) dans une base temporaire, interroge les vraies surfaces HTTP, MCP et CLI, retire
   l'enveloppe que chacune nomme et compare clé par clé, par `id`, chaque type partagé de
   `SharedDomainProjectionArchitectureTest.SHARED_TYPES`. Ces formes sont écrites une fois, par `PublicPayloads`
-  (`com.morpheus.application.payload`), et une méthode d'adaptateur qui projette un type partagé est refusée. Hors
-  garde : les enveloppes elles-mêmes (page, membre de détail, contenu MCP), un type montré par un seul transport, une
-  forme construite dans une lambda que les fixtures n'atteignent pas. La CLI a ses propres formes de changement et de
+  (`com.morpheus.application.payload`), et une méthode d'adaptateur qui projette un type partagé est refusée. Un
+  résultat de l'application que HTTP et MCP montrent avec la même forme est dans `SHARED_RESULTS` : la `…PublicView`
+  voisine de son type le projette, et un adaptateur qui en lit une composante est refusé hors des formes nommées. Hors
+  garde : les enveloppes elles-mêmes (page, membre de détail, contenu MCP), un type montré par un seul transport, la
+  forme d'un type du domaine construite dans une lambda que les fixtures n'atteignent pas. La CLI a ses propres formes de changement et de
   critère d'acceptation : leurs écarts sont nommés (`CLI_OMITTED_KEYS`, `CLI_ABSENT_AS_NULL_KEYS`), pas égalisés.
 
 `MorpheusHttpRouteTable` est la seule liste des routes et de leurs méthodes : l'en-tête `Allow` local en est calculé,

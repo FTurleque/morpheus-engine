@@ -14,7 +14,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 
-/** The synchronisation-status family of the CLI: {@code sync-status}, the persisted freshness of one project. */
+/**
+ * The synchronisation-status family of the CLI: {@code sync-status}, the persisted freshness of one project. Its JSON has
+ * a shape of its own beside {@code SyncFreshnessPublicView}, which the servers answer with: an absent value is
+ * {@code null} and the age is a number.
+ */
 public final class MorpheusSyncStatusCli {
     private static final String COMMAND = "sync-status";
     private static final String OPT_PROJECT = "project";

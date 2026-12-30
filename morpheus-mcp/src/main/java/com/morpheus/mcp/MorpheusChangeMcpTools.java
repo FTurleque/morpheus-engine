@@ -3,8 +3,8 @@ package com.morpheus.mcp;
 import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.payload.PublicPayloads;
-import com.morpheus.application.quality.ChangeCompletenessAssessment;
-import com.morpheus.application.quality.ChangeCompletenessReport;
+import com.morpheus.application.quality.ActiveChangeCompleteness;
+import com.morpheus.application.quality.ChangeCompletenessPublicView;
 import com.morpheus.application.quality.ChangeCompletenessService;
 import com.morpheus.application.query.ChangeContextQueryService;
 import com.morpheus.application.query.PageRequest;
@@ -139,54 +139,22 @@ public final class MorpheusChangeMcpTools {
     }
 
     private static Object changeStatus(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
-        ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
-        ChangeId changeId = changeId(arguments);
-        ChangeCompletenessReport report = activeReport(runtime, projectId);
-        ChangeCompletenessAssessment assessment = completeness(runtime, report, changeId);
-        return PayloadMap.of(
-                "snapshotId", report.snapshot().id().toString(),
-                "changeId", changeId.toString(),
-                "status", "UNAVAILABLE_REQUIRES_EXPLICIT_LIFECYCLE_INPUT",
-                "lifecycleState", "UNAVAILABLE",
-                "observableFacts", McpContentPayloads.lifecycleFacts(assessment),
-                "reason", "Published snapshot content does not persist an explicit ChangeLifecycle state; MORPHEUS does not infer it.");
+        return ChangeCompletenessPublicView.status(completeness(runtime, arguments));
     }
 
     private static Object blockingConditions(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
+        return ChangeCompletenessPublicView.blockingConditions(completeness(runtime, arguments));
+    }
+
+    private static ActiveChangeCompleteness completeness(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         ChangeId changeId = changeId(arguments);
-        ChangeCompletenessReport report = activeReport(runtime, projectId);
-        ChangeCompletenessAssessment assessment = completeness(runtime, report, changeId);
-        return PayloadMap.of(
-                "snapshotId", report.snapshot().id().toString(),
-                "changeId", changeId.toString(),
-                "currentRequirementCount", assessment.currentRequirementCount(),
-                "constraintCount", assessment.constraintCount(),
-                "designDecisionCount", assessment.designDecisionCount(),
-                "implementationTaskCount", assessment.implementationTaskCount(),
-                "observableFacts", McpContentPayloads.lifecycleFacts(assessment),
-                "unavailableFacts", assessment.lifecycleFacts().unavailableFacts(),
-                "findings", assessment.findings().stream().map(McpContentPayloads::finding).toList());
+        return new ChangeCompletenessService(
+                runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability())
+                .assessActiveChange(projectId, changeId);
     }
 
     private static ChangeId changeId(Map<String, Object> arguments) {
         return ChangeId.parse(McpArguments.requiredString(arguments, "changeId"));
-    }
-
-    /** The changes assessed on the snapshot that is ACTIVE when they are read: the answer names that snapshot. */
-    private static ChangeCompletenessReport activeReport(MorpheusMcpRuntime runtime, ProjectSpecificationId projectId) {
-        runtime.projects().requireActiveSnapshot(projectId);
-        return new ChangeCompletenessService(
-                runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability())
-                .assessActive(projectId)
-                .orElseThrow();
-    }
-
-    private static ChangeCompletenessAssessment completeness(
-            MorpheusMcpRuntime runtime, ChangeCompletenessReport report, ChangeId changeId) {
-        return report.changes().stream()
-                .filter(item -> item.change().id().equals(changeId))
-                .findFirst()
-                .orElseThrow(() -> ProjectEntityNotFoundException.change(changeId, runtime.content(), report.snapshot().id()));
     }
 }

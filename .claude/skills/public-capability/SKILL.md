@@ -23,7 +23,9 @@ Un consommateur de port doit rester provider-neutre : il fonctionne avec les tro
 Une réponse qui montre un type du domaine déjà montré par un autre transport le projette par
 `PublicPayloads` (`com.morpheus.application.payload`), jamais par une méthode de l'adaptateur. Un type qui devient
 visible sur un second transport entre dans `SharedDomainProjectionArchitectureTest.SHARED_TYPES`, reçoit sa
-projection dans `PublicPayloads` et son exposition dans `PublicPayloadConvergenceTest`.
+projection dans `PublicPayloads` et son exposition dans `PublicPayloadConvergenceTest`. Un résultat calculé par
+l'application entre dans `SHARED_RESULTS` de la même classe : sa projection est une `…PublicView` à côté de son
+type, son exposition dans `PublicPayloadConvergenceTest`.
 
 ## 1 bis. Déclarer la commande CLI
 

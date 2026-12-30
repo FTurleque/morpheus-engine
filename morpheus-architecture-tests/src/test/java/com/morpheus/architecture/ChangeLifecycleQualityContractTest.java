@@ -92,8 +92,7 @@ class ChangeLifecycleQualityContractTest {
         var memoryTrace = new MemoryTraceabilityStore(memoryCore);
         seed(memoryCore, memoryCore, memoryContent, memoryTrace, fixture);
         ChangeCompletenessReport memory = completeness(memoryCore, memoryContent, memoryCore, memoryTrace)
-                .assessActive(fixture.projectId())
-                .orElseThrow();
+                .assessSnapshot(fixture.activeSnapshotId());
 
         Path database = tempDir.resolve("change-completeness-parity.db");
         ChangeCompletenessReport sqlite;
@@ -103,8 +102,7 @@ class ChangeLifecycleQualityContractTest {
              var traceability = new SqliteTraceabilityStore(database)) {
             seed(snapshots, versions, content, traceability, fixture);
             sqlite = completeness(snapshots, content, versions, traceability)
-                    .assessActive(fixture.projectId())
-                    .orElseThrow();
+                    .assessSnapshot(fixture.activeSnapshotId());
         }
 
         assertEquals(memory, sqlite);
@@ -268,7 +266,7 @@ class ChangeLifecycleQualityContractTest {
         ChangeLifecycleQualityService lifecycle = lifecycle(core, content, core, traceability);
 
         assertEquals(fixture.activeSnapshotId(),
-                completeness.assessActive(fixture.projectId()).orElseThrow().snapshot().id());
+                completeness.assessActiveChange(fixture.projectId(), fixture.observableChange().id()).snapshotId());
         assertEquals(KnowledgeSnapshotState.RETIRED,
                 completeness.assessSnapshot(fixture.retiredSnapshotId()).snapshot().state());
         assertThrows(KnowledgeStoreException.class,
@@ -283,8 +281,11 @@ class ChangeLifecycleQualityContractTest {
         var emptyCore = new MemorySpecificationKnowledgeStore();
         var emptyContent = new MemorySnapshotBusinessContentStore(emptyCore, emptyCore);
         var emptyTrace = new MemoryTraceabilityStore(emptyCore);
-        assertTrue(completeness(emptyCore, emptyContent, emptyCore, emptyTrace)
-                .assessActive(ProjectSpecificationId.generate()).isEmpty());
+        ProjectSpecificationId unknown = ProjectSpecificationId.generate();
+        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
+                () -> completeness(emptyCore, emptyContent, emptyCore, emptyTrace)
+                        .assessActiveChange(unknown, fixture.observableChange().id()));
+        assertEquals("project not found: " + unknown, refused.getMessage());
     }
 
     @Test
@@ -300,7 +301,7 @@ class ChangeLifecycleQualityContractTest {
              var traceability = new SqliteTraceabilityStore(database)) {
             seed(snapshots, versions, content, traceability, fixture);
             beforeCompleteness = completeness(snapshots, content, versions, traceability)
-                    .assessActive(fixture.projectId()).orElseThrow();
+                    .assessSnapshot(fixture.activeSnapshotId());
             beforeLifecycle = lifecycle(snapshots, content, versions, traceability)
                     .assessDerivedActive(
                             fixture.projectId(),
@@ -317,7 +318,7 @@ class ChangeLifecycleQualityContractTest {
              var traceability = new SqliteTraceabilityStore(database)) {
             assertEquals(beforeCompleteness,
                     completeness(snapshots, content, versions, traceability)
-                            .assessActive(fixture.projectId()).orElseThrow());
+                            .assessSnapshot(fixture.activeSnapshotId()));
             assertEquals(beforeLifecycle,
                     lifecycle(snapshots, content, versions, traceability)
                             .assessDerivedActive(

@@ -140,7 +140,8 @@ class ChangeCompletenessAbsentObservationContractTest {
     }
 
     private com.morpheus.application.quality.ChangeLifecycleFactAssessment facts(ChangeProposal change) {
-        ChangeCompletenessAssessment assessment = completeness().assessActive(scenario.projectId).orElseThrow()
+        ChangeCompletenessAssessment assessment = completeness()
+                .assessSnapshot(scenario.core.activeSnapshot(scenario.projectId).orElseThrow().id())
                 .changes().stream().filter(item -> item.change().id().equals(change.id())).findFirst().orElseThrow();
         return assessment.lifecycleFacts();
     }

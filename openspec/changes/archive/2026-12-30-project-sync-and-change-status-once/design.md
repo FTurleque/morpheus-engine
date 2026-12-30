@@ -10,7 +10,7 @@
 | État d'un changement | `MorpheusDiagnosticsApiService#changeStatus` | `MorpheusChangeMcpTools#changeStatus` |
 | Conditions bloquantes | `MorpheusDiagnosticsApiService#blockingConditions` | `MorpheusChangeMcpTools#blockingConditions` |
 | Faits de cycle de vie, constat | méthodes privées de `MorpheusDiagnosticsApiService` | `McpContentPayloads#lifecycleFacts`, `McpContentPayloads#finding` |
-| Assemblage de la complétude | `MorpheusDiagnosticsApiService#completeness` | `MorpheusChangeMcpTools#completeness` |
+| Assemblage de la complétude | `MorpheusDiagnosticsApiService#activeReport` et `#completeness` | `MorpheusChangeMcpTools#activeReport` et `#completeness` |
 
 - [EXISTANT VÉRIFIÉ] Les deux assemblages évaluent tous les changements du snapshot puis en gardent un.
   `ChangeCompletenessService#assessChange` évalue un seul changement, avec le même résultat selon son contrat.
@@ -26,7 +26,8 @@
 
 ## Composants et frontières
 
-- `SyncFreshnessPublicView` (à créer), dans `com.morpheus.application.sync` : `of(ProjectSpecificationId, SyncFreshness)`.
+- `SyncFreshnessPublicView` (à créer), dans `com.morpheus.application.sync` : `of(SyncFreshness)`,
+  qui porte déjà l'identifiant du projet.
 - `ChangeCompletenessPublicView` (à créer), dans `com.morpheus.application.quality` : `status(ActiveChangeCompleteness)` et
   `blockingConditions(ActiveChangeCompleteness)`.
 - `ChangeCompletenessService#assessActiveChange(ProjectSpecificationId, ChangeId)` (à créer) rend un
@@ -43,8 +44,8 @@ avec d'autres clés), `ChangeLifecycleQualityService` (exige un état de cycle d
 
 ## Traitements et interactions
 
-`assessActiveChange` lit le snapshot `ACTIVE`, puis son contenu non archivé, puis évalue le seul changement demandé par
-`assessChange`. Projet absent, snapshot absent et changement absent suivent `named-entity-resolution`.
+`assessActiveChange` lit le snapshot `ACTIVE` par `RegisteredProjects#requireActiveSnapshot`, puis son contenu non archivé, puis
+évalue le seul changement demandé par `assessChange`. Projet absent, snapshot absent et changement absent suivent `named-entity-resolution`.
 
 ## États et transitions
 
@@ -139,16 +140,21 @@ sequenceDiagram
     participant Vue as ChangeCompletenessPublicView
     Appelant->>Surface: état du changement C du projet P
     Surface->>Service: assessActiveChange(P, C)
-    Service->>Store: activeSnapshot(P)
-    alt projet, snapshot ou changement absent
+    Service->>Store: findProject(P), activeSnapshot(P)
+    alt projet ou snapshot absent
         Service-->>Surface: refus nommé
         Surface-->>Appelant: réponse de named-entity-resolution
-    else C présent dans S1
+    else S1 est ACTIVE
         Service->>Store: findUnarchivedContent(S1)
-        Service-->>Surface: ActiveChangeCompleteness(S1, complétude)
-        Surface->>Vue: status ou blockingConditions
-        Vue-->>Surface: clés et valeurs
-        Surface-->>Appelant: réponse sur S1
+        alt C absent de ce contenu
+            Service-->>Surface: refus nommé
+            Surface-->>Appelant: réponse de named-entity-resolution
+        else C présent
+            Service-->>Surface: ActiveChangeCompleteness(S1, complétude)
+            Surface->>Vue: status ou blockingConditions
+            Vue-->>Surface: clés et valeurs
+            Surface-->>Appelant: réponse sur S1
+        end
     end
 ```
 
@@ -178,7 +184,7 @@ classDiagram
     }
     class SyncFreshnessPublicView {
         <<à créer>>
-        +of(ProjectSpecificationId, SyncFreshness) Map
+        +of(SyncFreshness) Map
     }
     ChangeCompletenessService ..> ActiveChangeCompleteness : rend
     ChangeCompletenessPublicView ..> ActiveChangeCompleteness : projette
@@ -201,38 +207,41 @@ classDiagram
 - **Exigences servies** : `public-payload-convergence` › L'état d'un changement et son snapshot viennent d'une seule lecture
 - **Choix** : `assessActiveChange`, fondée sur `assessChange`.
 - **Alternatives écartées** : `assessActive` suivi d'un filtre dans l'application (évalue tout le projet pour une réponse).
-- **Compromis** : une méthode publique de plus sur le service.
+- **Compromis** : une méthode publique de plus sur le service ; `assessActive`, sans autre appelant de production, est supprimée.
 - **ADR** : non concerné.
 
 ### D3 : étendre les deux gates existants
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : `public-payload-convergence` › Un résultat de l'application montré par deux transports a une seule projection
 - **Choix** : une seconde liste, `SHARED_RESULTS` (à créer), dans `SharedDomainProjectionArchitectureTest`, lue aussi par
-  `PublicPayloadConvergenceTest`. La règle reste ArchUnit : signature compilée d'une méthode d'adaptateur.
-- **Alternatives écartées** : ajouter ces types à `SHARED_TYPES`, dont un test exige la projection dans `PublicPayloads`.
-- **Compromis** : la règle reconnaît une projection à son unique paramètre ; une copie écrite en ligne dans un gestionnaire n'est vue
-  que par la comparaison des réponses.
+  `PublicPayloadConvergenceTest`. La règle reste ArchUnit et porte sur l'accès compilé : aucune méthode d'adaptateur ne lit une
+  composante d'un résultat partagé, par appel ou par référence de méthode. Les projections retirées étaient écrites en ligne dans des
+  gestionnaires, ce qu'une règle sur l'unique paramètre d'une méthode ne voit pas.
+- **Alternatives écartées** : ajouter ces types à `SHARED_TYPES`, dont un test exige la projection dans `PublicPayloads` ; reconnaître
+  une projection à son unique paramètre, comme pour un type du domaine.
+- **Compromis** : un record remis tel quel à un sérialiseur n'est vu que par la comparaison des réponses.
 - **ADR** : non concerné.
 
 ## Écarts constatés
 
 | Constat | Source A | Source B | Traitement proposé |
 |---|---|---|---|
-| `snapshotId` est relu après le calcul : une publication concurrente peut nommer un autre snapshot que celui des constats, ce que l'audit ne relève pas | `MorpheusDiagnosticsApiService#changeStatus` | `MorpheusChangeMcpTools#activeSnapshotId` | D2 |
+| Le snapshot `ACTIVE` est lu deux fois, au contrôle d'existence puis à l'évaluation ; la réponse nomme celui de l'évaluation, donc reste cohérente, mais rien ne le tient par une règle ni par un test | `MorpheusDiagnosticsApiService#activeReport` | `MorpheusChangeMcpTools#activeReport` | D2 |
 
 ## Stratégie de vérification
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Un résultat de l'application montré par deux transports a une seule projection | Fraîcheur sur deux transports | `PublicPayloadConvergenceTest` | à écrire |
-| idem | Un adaptateur projette lui-même un résultat partagé | `SharedDomainProjectionArchitectureTest`, violation plantée | à écrire |
-| idem | Un résultat partagé que personne ne compare | `PublicPayloadConvergenceTest` | à écrire |
+| Un résultat de l'application montré par deux transports a une seule projection | Fraîcheur sur deux transports | `PublicPayloadConvergenceTest` | écrit |
+| idem | Un adaptateur projette lui-même un résultat partagé | `SharedDomainProjectionArchitectureTest`, violations plantées | écrit |
+| idem | Un résultat partagé que personne ne compare | `PublicPayloadConvergenceTest` | écrit |
 | idem | Les réponses ne changent pas | `McpToolTranscriptTest`, `MorpheusApiContractTest`, `PublicHttpRouteConvergenceTest` | existant |
-| L'état d'un changement et son snapshot viennent d'une seule lecture | Publication pendant la lecture | `ActiveChangeCompletenessTest` (`morpheus-application`) | à écrire |
+| L'état d'un changement et son snapshot viennent d'une seule lecture | Publication pendant la lecture | `ActiveChangeCompletenessTest` (`morpheus-application`) | écrit |
 
 ## Documentation durable et diagrammes à mettre à jour
 
 `docs/developer/specifications/public-payload-convergence.md` : exigences, trois vues, traçabilité.
+`docs/developer/specifications/quality-report-traceability-cost.md` : appelants de l'évaluation d'un seul changement.
 
 ## Questions ouvertes
 

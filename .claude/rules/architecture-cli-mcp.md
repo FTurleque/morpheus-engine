@@ -18,7 +18,7 @@ Une commande CLI va dans une classe de `com.morpheus.cli.command`, un outil MCP 
 store que la liste autorisée exacte de leur adaptateur ; `MorpheusCli` ne sert que l'aide (et `version` appelé directement), et l'écrit **tout entière** : `MorpheusMain` n'écrit rien sur la sortie standard.
 Le parseur des options, auquel chaque sous-commande déclare ce qu'elle accepte (`CommandOptions`), le cadre d'exécution
 (`CliCommandRun`), la ligne d'erreur et le texte d'un échec (`CliErrorLine`), la lecture du jeton de commande
-(`GlobalArgs`), les projections propres au MCP (`McpContentPayloads`) et le cadre des outils du catalogue
+(`GlobalArgs`), les enveloppes de page du catalogue MCP (`McpContentPayloads`) et le cadre des outils du catalogue
 (`McpCatalogTool`) existent une fois. Les paquets de chaque adaptateur sont sans cycle ; les autres modules n'utilisent de
 `morpheus-mcp` que `MorpheusMcpServer`.
 > `DispatchersHoldNoUseCaseArchitectureTest` (dont `theLauncherWritesNothingOnTheStandardOutput`), `CliCommandDispatchIsExhaustiveTest`, `ServedToolsAreClaimedOnceTest`, `CliAndMcpPackageCyclesArchitectureTest`, `McpEntryTypesArchitectureTest`, `CliArgumentBaseArchitectureTest`, `CliOptionParsingRefusesUnknownOptionsTest`

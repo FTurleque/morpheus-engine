@@ -15,8 +15,8 @@ l'application.
   `morpheus-application`, à côté de leur type, comme `ProjectSynchronizationPublicView`.
 - L'assemblage de la complétude d'un changement (projet, snapshot, changement) devient une opération de l'application, lue sur un
   seul snapshot.
-- Les gates de convergence s'étendent à ces résultats : liste explicite, comparaison des réponses HTTP et MCP, interdiction d'une
-  projection dans un adaptateur.
+- Les gates de convergence s'étendent à ces résultats : liste explicite, comparaison des réponses HTTP et MCP, interdiction à un
+  adaptateur de lire les composantes d'un résultat partagé.
 - Aucune réponse publique ne change.
 
 ## Type et parties touchées
@@ -55,7 +55,7 @@ Aucun appelant ne voit de différence. Le mainteneur qui ajoute un champ ne le f
 | Les deux projections ont les mêmes clés et replis | existant vérifié (lecture) | méthodes citées ci-dessus |
 | Les types partagés contrôlés sont tous du domaine | existant vérifié | `SharedDomainProjectionArchitectureTest.SHARED_TYPES` |
 | `com.morpheus.application.payload` ne dépend que du domaine et de `foundation` | existant vérifié | `SharedDomainProjectionArchitectureTest#theProjectionsDependOnTheDomainAndThePayloadBuilderOnly` |
-| `snapshotId` et la complétude viennent de deux lectures du snapshot `ACTIVE` | existant vérifié (lecture) | `MorpheusDiagnosticsApiService#changeStatus`, `MorpheusChangeMcpTools` |
+| `snapshotId` et la complétude viennent du même rapport, mais le snapshot `ACTIVE` est lu deux fois : contrôle d'existence, puis évaluation | existant vérifié (lecture) | `activeReport` de `MorpheusDiagnosticsApiService` et de `MorpheusChangeMcpTools` |
 | Une vue à côté de son type | proposition | précédent `ProjectSynchronizationPublicView` |
 
 ## Impact
