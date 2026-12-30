@@ -32,8 +32,12 @@ chemin, les routes que sert le serveur, la colonne `http` et les opérations des
 les deux sens, et prouve sur un vrai serveur local que chaque route de `MorpheusHttpRouteTable` est routée et qu'une
 méthode refusée y reçoit un `405` dont l'`Allow` liste exactement les méthodes de la route. Le manifeste
 liste des capacités : toute route servie y a une ligne, sauf les quatre sondes d'exploitation de l'API (racine,
-`health`, `readiness`, `metrics`), exclues avec leur raison dans le test. Aucune garde ne vérifie encore la colonne
-`cli`.
+`health`, `readiness`, `metrics`), exclues avec leur raison dans le test.
+
+La colonne `cli` a la sienne : `PublicSurfaceManifestCoversEveryServedCliCommandTest` la compare, commande par commande
+et dans les deux sens, à `CliCommandPaths`, la déclaration des chemins de commande de la CLI. Une commande sans ligne au
+manifeste est exclue avec sa raison dans le test. Les options d'une commande, la justesse de l'intention et celle des
+notes restent hors de cette garde.
 
 ## M22 — Provider plugins
 
@@ -104,9 +108,10 @@ server.identity.list
 server.identity.rotate
 server.identity.role
 server.identity.revoke
+server.identity.migrate-legacy
 ```
 
-Aucune de ces mutations n’est exposée par MCP ou HTTP. Le serveur vérifie à chaque requête si le fichier d’identités a changé et le recharge dans ce cas : rotation, changement de rôle et révocation sont effectifs dès la requête suivante.
+Aucune de ces opérations n’est exposée par MCP ou HTTP. Le serveur vérifie à chaque requête si le fichier d’identités a changé et le recharge dans ce cas : rotation, changement de rôle et révocation sont effectifs dès la requête suivante.
 
 Les opérations serveur suivantes gardent leurs asymétries explicites :
 

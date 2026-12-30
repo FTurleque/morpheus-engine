@@ -166,8 +166,8 @@ class RemoteServerArchitectureTest {
 
         assertTrue(guide.contains("server identity migrate-legacy"),
                 "the operator guide must document the way out");
-        assertTrue(guide.contains("reste supporté en 1.2.1"),
-                "the guide must keep saying the historical format is still supported");
+        assertTrue(guide.contains("**Le format à trois champs reste supporté.** Le retirer est une évolution explicitement incompatible"),
+                "the guide must keep saying the historical format is still supported, and that removing it is a break");
     }
 
     @Test

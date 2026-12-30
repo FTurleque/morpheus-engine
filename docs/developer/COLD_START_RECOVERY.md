@@ -127,7 +127,7 @@ clé est prouvée avant que l'ancienne cesse de servir.
 **Qui, quoi, comment.**
 
 - *Détenteur* : le compte du propriétaire du dépôt (`FTurleque`). Il n'existe ni secret d'organisation ni environnement GitHub ; c'est cette personne qui remplace la clé.
-- *Détection* : les annotations `REFRESH_FAILED` et `REFRESHED_FROM_DATA_FEED`, l'avertissement `NVD_API_KEY is not configured`, et les alertes `REFRESH_KEY_UNUSABLE` et `REFRESH_OVERDUE` — un job séparé de `security.yml`, lancé après le scan et le dépôt de ses preuves, sur `push` et sur `schedule` seulement, jamais sur une pull request. Son nom n'est pas un check requis : il ne bloque aucune pull request, il fait seulement échouer le run planifié. Un `schedule` exécute le workflow de la branche par défaut, `main`.
+- *Détection* : les annotations `REFRESH_FAILED` et `REFRESHED_FROM_DATA_FEED`, l'avertissement `NVD_API_KEY is not configured`, et les alertes `REFRESH_KEY_UNUSABLE` et `REFRESH_OVERDUE` — un job séparé de `security.yml`, lancé après le scan et le dépôt de ses preuves, sur `push`, `schedule` et `workflow_dispatch`, jamais sur une pull request. Son nom n'est pas un check requis : il ne bloque aucune pull request, il fait seulement échouer le run qui le lance. Un `schedule` exécute le workflow de la branche par défaut, `main`.
 - *Livraison* : l'alerte est un run en échec, donc elle compte sur la notification GitHub d'un workflow planifié en échec, adressée à la personne qui a modifié en dernier la ligne `cron` du fichier, selon ses réglages (Actions : workflows en échec). Ce réglage est hors du dépôt ; le mainteneur a confirmé le 16 octobre 2026 qu'il reçoit ces notifications (le nocturne en échec du 12 au 16 octobre lui a été remis). Un changement d'auteur de la ligne `cron` change le destinataire : le revérifier à ce moment-là.
 - *Échéance de la clé* : le NVD n'annonce aucune durée de vie sur sa page de demande (https://nvd.nist.gov/developers/request-an-api-key, rendue côté client, lue le 11/10/2026), donc rien n'oblige à remplacer une clé qui fonctionne. Le dépôt fixe sa propre échéance : **une rotation par an, la prochaine au plus tard le 11/11/2027**, un an après la pose de la clé en service. Elle borne la durée d'exposition d'une clé qui aurait fuité sans se faire remarquer, et elle oblige à rejouer la procédure tant que son détenteur s'en souvient. La détection ci-dessus reste le filet entre deux échéances.
 - *Vérification d'un remplacement* : la ligne `Obtained via` du résumé « Dependency-Check database freshness » vaut `NVD API key refresh` et l'âge `0`, et l'alerte ne se déclenche plus.
@@ -145,9 +145,9 @@ doute, lancez le test — ne devinez jamais.
 
 | Invariant | Ce qui le fait respecter |
 |---|---|
-| Distinctions sémantiques du domaine (`UNKNOWN != BLOCKED`, `PROPOSED` ne fuit pas dans `CURRENT`, `saved view != materialized truth`…) | La liste « Invariants structurants » du [README](../../README.md), et les suites de contrat par domaine |
+| Distinctions sémantiques du domaine (`UNKNOWN != BLOCKED`, `PROPOSED` ne fuit pas dans `CURRENT`, `saved view != materialized truth`…) | La rubrique « Ce que MORPHEUS ne confond jamais » du [README](../../README.md), la liste complète des [garanties structurantes](../user/README.md#garanties-structurantes), et les suites de contrat par domaine |
 | Frontières de modules : `application` ne connaît aucun adaptateur, les adaptateurs sont frères, `domain` ne dépend de rien | `LayerDependencyTest` et les `*ArchitectureTest` par milestone dans `morpheus-architecture-tests` |
-| Convergence des surfaces publiques CLI / MCP / HTTP | [`contracts/public-surfaces.tsv`](../../contracts/public-surfaces.tsv), comparé caractère par caractère avec les specs OpenAPI. **Une case vide est une violation** : une absence se déclare avec une sentinelle explicite (`EXPLICITLY_NOT_EXPOSED`, `EXPLICITLY_LOCAL_ONLY`…) |
+| Convergence des surfaces publiques CLI / MCP / HTTP | [`contracts/public-surfaces.tsv`](../../contracts/public-surfaces.tsv), comparé aux routes servies et aux specs OpenAPI (`PublicHttpRouteConvergenceTest`), aux outils MCP (`PublicSurfaceManifestCoversEveryServedToolTest`) et aux commandes de la CLI (`PublicSurfaceManifestCoversEveryServedCliCommandTest`). **Une case vide est une violation** : une absence se déclare avec une sentinelle explicite (`EXPLICITLY_NOT_EXPOSED`, `EXPLICITLY_LOCAL_ONLY`…) |
 | Sécurité : pas de typage par défaut Jackson, serveur local en loopback, plugins fail-closed, actions CI épinglées par SHA | `D2RepositoryHardeningArchitectureTest` et les suites de sécurité associées |
 | Les deux échelles de couverture ne se mélangent pas | `CoverageScaleSeparationTest` — voir §4 |
 
@@ -211,7 +211,7 @@ Les validateurs `validate-m21.*` l'appliquent eux-mêmes. Un chiffre de couvertu
 
 ## 5. Un gate rouge n'est pas toujours une régression
 
-Trois échecs connus n'indiquent aucun défaut du code. Savoir les reconnaître évite de chercher
+Les échecs ci-dessous n'indiquent aucune régression du code. Savoir les reconnaître évite de chercher
 une régression qui n'existe pas — ou, pire, d'affaiblir un gate pour le faire taire.
 
 **Base Dependency-Check périmée.** Le workflow le dit lui-même : le motif d'échec est
@@ -233,9 +233,9 @@ que les noms de fichiers natifs du pilote correspondent toujours à son motif.
 est construite sur la **version de schéma H2** (`<dependency-check.data.version>` du POM racine),
 pas sur la version du plugin. Changer cette valeur — ou introduire la sentinelle, comme le
 09/09/2026 — invalide délibérément le cache : le scan suivant ne trouve rien, refuse sur
-`STALE_DATABASE`, et c'est la bonne réponse. La fenêtre se referme au premier événement de
-confiance qui écrit une sentinelle (`schedule` ou `workflow_dispatch` sur `main`), ou
-immédiatement si `NVD_API_KEY` est configuré. **Ne pas** ajouter de repli pour la raccourcir :
+`STALE_DATABASE`, et c'est la bonne réponse. La fenêtre se referme au premier run de
+confiance (`push` sur `main`, `schedule` ou `workflow_dispatch`) qui rafraîchit la base par l'une de
+ses deux sources, et écrit alors la sentinelle. **Ne pas** ajouter de repli pour la raccourcir :
 un repli qui accepte une base non datée annule la mesure qu'il est censé protéger.
 
 **Voie macOS (RT-08).** macOS enracine son répertoire temporaire sous `/var`, lien symbolique

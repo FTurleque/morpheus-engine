@@ -77,7 +77,7 @@ changed executable lines >= 80%
 changed branches         >= 70%
 ```
 
-Le même SHA doit réussir sur Windows et Linux.
+Une baseline M21 est durable quand le même SHA réussit avec les deux scripts. `MORPHEUS CI` n'exécute que `validate-m21.sh`, sur Linux ; `validate-m21.ps1` se lance en local et dans la lane nocturne `windows-validators`.
 
 ## D2 — Post-R3 Repository Hardening
 

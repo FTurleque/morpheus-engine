@@ -18,7 +18,7 @@ Lecteurs concernés, tous dans `com.morpheus.provider.openspec` :
 | `OpenSpecWorkspaceListing` | énumération des racines de changement, actives et archivées, et des `spec.md`, vérifiée contre le budget |
 | `OpenSpecDirectoryBoundary` | refus d'un répertoire atteint par un lien, avant et après son énumération, et d'un document lié |
 | `OpenSpecChangeRoot` | une racine de changement, son rangement et la date d'archivage que porte son nom |
-| `OpenSpecCodeFences` | masque des blocs de code, partagé par les lecteurs courant et de deltas |
+| `OpenSpecCodeFences` | masque des blocs de code, partagé par les trois lecteurs |
 | `OpenSpecSourceAttribution` | rattachement d'un échec au fichier qui l'a causé |
 | `OpenSpecSpecificationProvider.SOURCE_DIRECTORIES` | les répertoires que lit le provider, que `sync` passe au scan des sources |
 
@@ -136,8 +136,9 @@ Une évolution des gabarits se constate par un test en échec, pas chez un utili
 
 ## Masque des blocs de code
 
-Les lecteurs courant et de deltas décident de la structure d'un fichier à travers un même masque, `OpenSpecCodeFences`.
-Sa référence est OpenSpec amont (`buildCodeFenceMask`, `src/core/parsers/code-fence.ts`), pas CommonMark : c'est le
+Les lecteurs courant et de deltas décident de la structure d'un fichier à travers un même masque, `OpenSpecCodeFences` ;
+le lecteur de changements l'emploie pour les titres de `design.md`. Sa référence est OpenSpec amont
+(`buildCodeFenceMask`, `src/core/parsers/code-fence.ts`), pas CommonMark : c'est le
 format pour lequel ces fichiers sont écrits.
 
 - Un bloc s'ouvre sur une suite d'au moins trois ```` ` ```` ou `~`, précédée de n'importe quelle indentation et suivie
@@ -176,7 +177,8 @@ Un fichier de delta est découpé en sections de niveau deux.
    `RequirementDeltaKind` n'ayant pas de genre de renommage.
 4. **Le masque est symétrique.** Une ligne de section placée dans un bloc de code ne pose pas le genre et ne le remet
    pas à zéro : un exemple Markdown contenant `## Overview` ou `## REMOVED Requirements` ne change pas le genre des
-   exigences qui suivent.
+   exigences qui suivent, et ne termine pas l'exigence qui le contient. Un `### Requirement:` ou un `#### Scenario:`
+   écrit dans un bloc fermé est du texte : il n'est ni publié, ni compté comme sauté.
 5. **Une section non reconnue est nommée** : `UNRECOGNIZED_SECTION` (`WARNING`, détail `section` = le titre). Une section
    non reconnue qui ne contient aucune exigence laisse la catégorie `READ` : rien n'a été perdu que le modèle sache
    porter.
@@ -201,15 +203,11 @@ Exemples du comportement voulu :
 | `## REMOVED Requirements` / `Old`, puis `## Notes` / `A` | `REMOVED Old` | `UNRECOGNIZED_SECTION` `Notes`, `PARTIAL_INGESTION` `A` |
 | ligne 1 ```` ``` ```` jamais fermé, puis `## ADDED Requirements`, `### Requirement: A` | rien | `UNCLOSED_CODE_FENCE` ligne 1, `PARTIAL_INGESTION` `A` |
 | `## ADDED` / `A` + scénario ouvrant un bloc jamais fermé, puis `B` | `ADDED A` | bloc nommé, `B` nommée |
-| `## ADDED` / `A`, `## Notes`, exemple **fermé** contenant `## ADDED Requirements` et `### Requirement: Phantom` | `ADDED A` | `PARTIAL_INGESTION` `Phantom` |
+| `## ADDED` / `A`, `## Notes`, exemple **fermé** contenant `## ADDED Requirements` et un `### Requirement:` | `ADDED A` | `UNRECOGNIZED_SECTION` `Notes` |
 
-La dernière ligne est un faux positif assumé : la section de l'exemple est masquée, le genre reste « aucun » après
-`## Notes`, mais le titre d'exigence de l'exemple n'est pas masqué (voir « Écarts connus »), donc la catégorie passe
-`PARTIAL` à cause d'un exemple de code.
-
-Les trois fichiers de delta des fixtures du dépôt (`openspec-basic/.../add-remember-me`,
-`openspec-state-matrix/.../extend-timeout` et `.../shorten-timeout`) ne contiennent aucun bloc de code et se lisent sans
-aucun diagnostic ; leur sortie est figée par un test.
+Les deltas actifs des fixtures `openspec-basic` (`add-remember-me`) et `openspec-state-matrix` (`extend-timeout`,
+`shorten-timeout`) ne contiennent aucun bloc de code et se lisent sans aucun diagnostic ; leur sortie est figée par un
+test.
 
 ## Échecs, attribution et rejet par changement
 
@@ -266,14 +264,6 @@ aucun diagnostic ; leur sortie est figée par un test.
 
 Ces comportements sont connus et non corrigés ; les changer modifierait des deltas publiés.
 
-- **Un `### Requirement:` écrit dans un bloc de code d'un delta crée une exigence.** OpenSpec amont le masque
-  (`requirement-blocks.ts`) ; le lecteur courant le masque, le lecteur de deltas non.
-- **Dans un delta, la fin d'une exigence ne consulte pas le masque.** Une ligne `## ` écrite dans un bloc **fermé** au
-  milieu du corps d'une exigence la termine : tout le texte et tous les scénarios qui la suivent dans cette exigence
-  sont perdus, sans diagnostic ; le genre est conservé et la section continue. Le lecteur courant, lui, ignore une telle
-  ligne.
-- **Un `#### Scenario:` écrit dans un bloc**, fermé ou non, reste rattaché à l'exigence qui le contient comme un vrai
-  scénario, dans les deux lecteurs. L'amont le masque (`requirement-text.ts`).
 - **Seul le préfixe littéral `## ` termine une section.** `##<TAB>Notes` et un titre indenté `   ## Notes` sont des
   titres ATX valides en CommonMark mais ne terminent rien : une exigence placée dessous hérite du genre précédent.
 - **Le contenu d'une section `RENAMED`** n'est ni normalisé ni signalé.
@@ -285,7 +275,7 @@ Ces comportements sont connus et non corrigés ; les changer modifierait des del
 
 - `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecRequirementDeltaReaderTest.java` :
   sections, masque, gardes de fermeture (longueur, caractère, texte après la suite, espace insécable), bloc jamais
-  fermé, faux positif `Phantom`, sortie figée des fixtures (`theRepositoryDeltaFixturesReadExactlyAsFrozen`).
+  fermé, exemple fermé sous une section étrangère, sortie figée des fixtures (`theRepositoryDeltaFixturesReadExactlyAsFrozen`).
 - `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecCurrentSpecificationReaderTest.java` :
   masque dans les spécifications courantes, section de niveau deux après la dernière exigence.
 - `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSpecificationContentReaderTest.java` :

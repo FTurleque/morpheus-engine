@@ -55,7 +55,7 @@ Le démarrage exige :
 - auth file valide et non symbolique ;
 - au moins une identité `ADMIN` **active à l'instant du démarrage** ;
 - keystore PKCS12 valide, confiné et borné ;
-- mot de passe TLS via environnement/propriété ;
+- mot de passe TLS lu dans la variable d'environnement `MORPHEUS_SERVER_TLS_PASSWORD`, et nulle part ailleurs : ni option, ni propriété JVM ([ADR-0105](../architecture/adr/SEC-0105-no-secret-vault-no-reusable-secret-at-rest.md)) ;
 - limite de concurrence 1..512 ;
 - au moins une racine workspace serveur existante et canonique.
 
@@ -96,7 +96,7 @@ rotate --expires-at <instant>   -> remplace l'échéance
 rotate --expires-at never       -> rend explicitement permanent
 ```
 
-Les mutations `create`, `revoke`, `rotate` et `role` utilisent :
+Les mutations `create`, `revoke`, `rotate`, `role` et `migrate-legacy` utilisent :
 
 ```text
 JVM mutation lock
@@ -140,6 +140,7 @@ Les routes sensibles sont également déclarées explicitement :
 - `GET /metrics` : ADMIN ;
 - `POST /provider-plugins/probe` : ADMIN ;
 - `POST /server/backups` : ADMIN ;
+- `GET /projects/{projectId}/changes/{changeId}/analysis` : WRITE, sans rien écrire ;
 - `GET /server/status` : READ.
 
 Les POST read-only sont des exceptions **déclarées dans le registre**, notamment Query DSL (`queries/execute`), exports, policy evaluate/dry-run, reasoning analyze, augmented context, transition-check et saved-view execute/export. La résolution d'une external reference est un `GET` explicitement déclaré READ.
@@ -317,27 +318,7 @@ Le runtime utilise `journal_mode=PERSIST` avec busy timeout et refuse les sideca
 
 ## Runtime status
 
-`/api/v1/server/status` expose :
-
-```text
-mode
-transport
-host
-port
-startedAt
-uptimeSeconds
-activeRequests
-maxConcurrentRequests
-requestBodyReadTimeoutMillis
-maxProxyResponseBytes
-maxProxyInFlightBytes
-maxConcurrentBufferedProxyResponses
-totalRequests
-authenticationFailures
-authorizationFailures
-throttledRequests
-requestTimeouts
-```
+`/api/v1/server/status` expose l'adresse d'écoute, l'uptime, les bornes de la façade et ses compteurs de requêtes, dont ceux de la voie privilégiée. La liste des champs est le schéma `ServerStatus` de [`morpheus-v1-remote-m26.yaml`](reference/openapi/morpheus-v1-remote-m26.yaml), et leur construction est `MorpheusRemoteRuntimeState.status`.
 
 Aucun header, token, token hash, keystore password ou payload métier.
 
@@ -399,6 +380,7 @@ server.identity.list
 server.identity.revoke
 server.identity.rotate
 server.identity.role
+server.identity.migrate-legacy
 server.backup.create
 server.backup.verify
 server.restore
@@ -433,7 +415,7 @@ propriété de MORPHEUS, et un build qui casse quand la machine est occupée app
 assertions portent sur les propriétés qui doivent tenir à n'importe quelle vitesse :
 
 - toute requête reçoit une réponse ;
-- cette réponse n'est **jamais** un 5xx : la saturation s'exprime en `429` explicite, jamais en drop ni en attente ;
+- cette réponse n'est **jamais** un 5xx : la saturation s'exprime en `429` explicite, jamais en requête perdue ;
 - `server/status` reste répondable pendant toute une charge mixte lecture + mutation ;
 - un corps surdimensionné (`413`) ne laisse **aucun** slot derrière lui ;
 - fermer la façade libère réellement sa socket et son executor.
@@ -466,7 +448,7 @@ disparition brutale en cours de réponse.
 
 ## Gates
 
-Le gate durable exact-head est M21 sur Linux et Windows, avec la baseline active `1.2.6`. Sur pull request, Linux applique en plus un gate JaCoCo différentiel : au moins **80 % des lignes Java de production modifiées et exécutables** et **70 % des branches modifiées** doivent être couvertes ; l’évidence est conservée dans `validation-output/m21/diff-coverage.txt`.
+Sur les pull requests et sur `main`, `MORPHEUS CI` exécute le gate durable exact-head M21 sur Linux et le gate M28 sur Windows, avec la baseline active `1.2.6` ([détail par plateforme](BUILD_AND_TEST.md#gate-durable-m21)). Sur pull request, Linux applique en plus un gate JaCoCo différentiel : au moins **80 % des lignes Java de production modifiées et exécutables** et **70 % des branches modifiées** doivent être couvertes ; l’évidence est conservée dans `validation-output/m21/diff-coverage.txt`.
 
 Les gates milestone M26 restent des preuves historiques/spécialisées :
 
@@ -475,4 +457,4 @@ Windows  scripts\validate.cmd m26 -Version <version>
 Linux    bash ./scripts/validate-m26.sh <version>
 ```
 
-La CI canonique déclenche M21 sur les pull requests et sur `main`. Le workflow `MORPHEUS Security` ajoute OWASP Dependency-Check à la frontière `main` et sur cadence quotidienne (04:17 UTC). Les actions GitHub sont épinglées par SHA immuable et le Maven Wrapper vérifie le SHA-256 de la distribution Maven que nomme `.mvn/wrapper/maven-wrapper.properties`.
+Le workflow `MORPHEUS Security` ajoute OWASP Dependency-Check à la frontière `main` et sur cadence quotidienne (04:17 UTC). Les actions GitHub sont épinglées par SHA immuable et le Maven Wrapper vérifie le SHA-256 de la distribution Maven que nomme `.mvn/wrapper/maven-wrapper.properties`.

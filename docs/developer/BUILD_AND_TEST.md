@@ -57,7 +57,14 @@ Linux :
 
 ## Gate durable M21
 
-Le workflow `MORPHEUS CI` exécute le même gate exact-head sur Windows et Ubuntu pour les pull requests ainsi que sur les pushes sur `main`.
+Pour les pull requests et les pushes sur `main`, le workflow `MORPHEUS CI` qualifie le même commit sur deux plateformes, chacune avec son gate :
+
+| Plateforme | Gate de `MORPHEUS CI` |
+|---|---|
+| Ubuntu | M21 : `bash ./scripts/validate-m21.sh 1.2.6` |
+| Windows | M28 : `.\scripts\validate-m28.ps1 -Version 1.2.6`, ou `.\mvnw.cmd -B -ntp clean verify` pour une [pull request de documentation seule](#voie-courte-dune-pull-request-de-documentation-seule) |
+
+Sous Windows, M21 (`.\scripts\validate.cmd m21 -Version 1.2.6`) se lance en local ; la lane `windows-validators` de `nightly.yml` le lance aussi. Les minimums de M21 sont :
 
 ```text
 baseline Surefire écrits       >= 3801
@@ -168,7 +175,7 @@ Le remède est un test dans le module qui porte la ligne. `morpheus-application`
 
 ## Frontière HTTP des corps de requête
 
-Toutes les routes HTTP locales lisent leur corps par `MorpheusHttpRequestDecoder`, celui du serveur : les treize routeurs construits par `MorpheusHttpServer` le reçoivent à la construction, les contextes Query/Saved Views/Export, Policy, Policy Management et Reasoning le reçoivent à `register(...)`. Le décodeur lit par la primitive partagée `HttpRequestBodyReader`, qui délègue à `TimedBoundedInputReader`. La politique active est :
+Toutes les routes HTTP locales lisent leur corps par `MorpheusHttpRequestDecoder`, celui du serveur : les routeurs construits par `MorpheusHttpServer` qui lisent un corps le reçoivent à la construction, les contextes Query/Saved Views/Export, Policy, Policy Management et Reasoning le reçoivent à `register(...)`. Le décodeur lit par la primitive partagée `HttpRequestBodyReader`, qui délègue à `TimedBoundedInputReader`. La politique active est :
 
 ```text
 request body max size     65 536 bytes
@@ -333,7 +340,7 @@ morpheus-architecture-tests/.../AuditHardeningWorkflowContractTest.java
 
 `ReleasedSchemaUpgradeTest` ouvre avec le store courant une base construite par les seules migrations de chaque niveau de schéma publié, garnie de lignes dans toutes les tables qu'une migration ultérieure lit ou réécrit, puis relit ces lignes par les opérations des stores. Les niveaux sont déclarés une fois dans `morpheus-store-sqlite/src/test/resources/released-schema-levels.properties` ; une release y déclare son niveau dans la version qui la suit, et `ReleasedSchemaLevelsDeclarationTest` fait échouer le build tant qu'une version publiée dont les notes existent n'a pas sa ligne. Ces lignes sont écrites par le test, d'après les requêtes d'insertion des stores aux tags. Une seconde fabrique part des bases que les programmes publiés ont eux-mêmes écrites, une par niveau, sous `morpheus-store-sqlite/src/test/resources/published-databases/` (le `README.md` du répertoire dit quel tag, quel commit et quelle commande a produit chacune) : elle les fait monter, retrouve chaque ligne écrite à l'identique, hors la valeur que V020 renomme, et relit identités et historique par les stores. `validate-r2` exige un cas par niveau déclaré pour chaque fabrique, compte lu dans la déclaration.
 
-Windows et Linux doivent qualifier exactement le même SHA pour considérer une baseline M21 comme durable.
+Une baseline M21 n'est durable que si `validate-m21.ps1` et `validate-m21.sh` ont qualifié exactement le même SHA. `MORPHEUS CI` n'apporte que la preuve Linux ; celle de Windows vient d'une exécution locale ou de la lane nocturne `windows-validators`.
 
 ## Parallélisme JUnit
 

@@ -7,7 +7,7 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 |---|---:|---:|---|---|
 | keep-command-help-equal-to-its-options | 16 | 0/10 | En attente | — |
 | separate-framing-drafts-from-the-model-reference | 16 | 0/9 | En attente | — |
-| describe-the-delivered-code-in-active-pages | 13 | 0/12 | Prêt | — |
+| describe-the-delivered-code-in-active-pages | 13 | 12/12 | Intégré localement | fury:reviewer |
 | keep-query-guide-examples-executable | 6 | 8/8 | Intégré localement | fury:reviewer |
 | narrow-the-shared-agent-permissions | 7 | 7/7 | Intégré localement | security-reviewer |
 | point-agent-instructions-at-what-they-verify | 8 | 12/12 | Intégré localement | security-reviewer |

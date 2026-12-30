@@ -99,15 +99,19 @@ Le gate Maven canonique est :
 ./mvnw clean verify
 ```
 
-Le gate durable exact-head utilisé par `MORPHEUS CI` est :
+Le gate durable exact-head est M21. `MORPHEUS CI` l'exécute sur Linux :
+
+```bash
+bash scripts/validate-m21.sh 1.2.6
+```
+
+Sous Windows, il se lance en local, et chaque nuit dans `nightly.yml` :
 
 ```powershell
 .\scripts\validate.cmd m21 -Version 1.2.6
 ```
 
-```bash
-bash scripts/validate-m21.sh 1.2.6
-```
+La jambe Windows de `MORPHEUS CI` exécute le gate M28 (`scripts/validate-m28.ps1`), ou `.\mvnw.cmd clean verify` pour une pull request de documentation seule ([détail](docs/developer/BUILD_AND_TEST.md#gate-durable-m21)).
 
 Sans réglage local, selon la documentation de Claude Code, un agent lance un validateur sans confirmation sous la seule forme que `.claude/settings.json` autorise :
 `bash scripts/validate-m21.sh <version>`, ou `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate-m21.ps1 -Version <version>`.
@@ -128,7 +132,7 @@ Code scanning           CodeQL security-extended
 Dependency updates      Dependabot Maven + GitHub Actions
 ```
 
-Chaque release publiée est qualifiée de bout en bout par les deux scripts `scripts/verify-release-provenance.*` ; cette qualification n’est jamais simulée sur un tag artificiel. Le workflow Security est fail-closed, et le secret GitHub Actions `NVD_API_KEY` doit être configuré côté dépôt pour rafraîchir le cache trusted.
+Chaque release publiée est qualifiée de bout en bout par les deux scripts `scripts/verify-release-provenance.*` ; cette qualification n’est jamais simulée sur un tag artificiel. Le workflow Security est fail-closed, et son cache trusted a deux sources de rafraîchissement : l’API du NVD, avec le secret GitHub Actions `NVD_API_KEY` configuré côté dépôt, puis les flux de données du NVD, sans clé.
 
 ## Aller plus loin
 

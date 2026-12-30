@@ -114,9 +114,9 @@ Linux :
 bash ./scripts/validate-m21.sh 1.2.6
 ```
 
-M21 exige le même SHA exact sur Windows et Ubuntu/Linux, vérifie les ratchets de tests/couverture, le SBOM, la provenance, le portable et la convergence de version CLI/API/update.
+M21 qualifie un SHA exact : il vérifie les ratchets de tests/couverture, le SBOM, la provenance, le portable et la convergence de version CLI/API/update.
 
-La CI canonique exécute M21 sur les pull requests ainsi que sur les pushes sur `main`. Les PR Java de production doivent en plus conserver `>= 80%` de changed-line coverage et `>= 70%` de changed-branch coverage.
+Sur les pull requests et les pushes sur `main`, la CI canonique exécute M21 sur Ubuntu et le gate M28 sur Windows (`clean verify` seul pour une pull request de documentation) ; M21 sous Windows se lance en local et dans la lane nocturne `windows-validators` ([détail](BUILD_AND_TEST.md#gate-durable-m21)). Les PR Java de production doivent en plus conserver `>= 80%` de changed-line coverage et `>= 70%` de changed-branch coverage.
 
 ## Audit de code : SpotBugs et PIT
 

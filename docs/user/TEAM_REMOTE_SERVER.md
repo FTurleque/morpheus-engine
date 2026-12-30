@@ -157,7 +157,7 @@ Le refus anti-lockout est la contrainte structurante : un fichier dont **toutes*
 2. migrer tout le reste ;
 3. la liste `retainedNonExpiring` du rapport nomme précisément ce qui a été laissé en l'état.
 
-**Le format à trois champs reste supporté en 1.2.1.** Le retirer est une évolution explicitement incompatible, pas un patch : cette commande existe pour qu'un parc soit déjà migré le jour où cette décision sera prise. Suivi : DT-12.
+**Le format à trois champs reste supporté.** Le retirer est une évolution explicitement incompatible, pas un patch : cette commande existe pour qu'un parc soit déjà migré le jour où cette décision sera prise.
 
 Le fichier conserve également un audit **sans secret** des mutations. Cet historique est une fenêtre roulante bornée aux **512 événements les plus récents**. Cette compaction fait partie de l'écriture atomique du snapshot : la croissance de l'audit ne peut donc pas remplir indéfiniment le fichier de 256 KiB et empêcher une rotation ou une révocation urgente.
 
@@ -361,8 +361,9 @@ MORPHEUS utilise le serveur HTTP du JDK (ADR-0065). C'est un choix assumé, pas 
 
 Ce que le serveur **garantit** sous charge n'est délibérément pas une latence : un chiffre absolu dépend de la machine qui héberge le serveur, pas de MORPHEUS. Les garanties portent sur les propriétés qui tiennent à n'importe quelle vitesse, et qu'un exploitant constate depuis un client et sur `GET /api/v1/server/status` :
 
-- toute requête reçoit une réponse ;
-- cette réponse n'est **jamais** un 5xx : la saturation s'exprime en `429` explicite, jamais en drop ni en attente ;
+- toute requête reçoit une réponse, dans les délais d'écriture décrits [plus bas](#clients-lents-et-clients-qui-cessent-de-lire) : un client qui cesse de la lire voit sa connexion fermée ;
+- un plafond de requêtes ou d'écritures atteint s'exprime en `429` explicite, jamais en `500` ni en requête perdue. Seule une écriture déjà exécutée qui ne trouve aucun créneau de réponse à temps reçoit `504 RESPONSE_BUDGET_WRITE_TIMEOUT` (voir plus haut) ;
+- les autres `5xx` disent notamment une échéance dépassée (`504`), un journal d'accès ou un fichier d'identités inutilisable, un traitement interne interrompu ou une base qui n'est pas prête (`503`), une réponse interne trop grande ou sans longueur annoncée (`502`), une erreur imprévue (`500`) ;
 - `server/status` reste répondable pendant toute une charge mixte lecture + mutation ;
 - un corps surdimensionné (`413`) ne laisse **aucun** slot derrière lui : `activeRequests` revient à sa valeur d'avant ;
 - arrêter le serveur libère réellement son port d'écoute.
