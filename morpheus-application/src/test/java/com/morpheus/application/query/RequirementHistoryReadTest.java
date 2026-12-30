@@ -108,6 +108,35 @@ class RequirementHistoryReadTest {
     }
 
     @Test
+    void aPartlyReadHistoryDoesNotNameEvenItsOnlyAdditionButStillGivesIt() {
+        write(change("add", "2026-01-01"), RequirementWritingKind.ADDED, current);
+
+        RequirementHistoryResult result = read(RequirementHistoryCoverage.PARTIAL);
+
+        assertEquals(Optional.empty(), result.origin().addition());
+        assertEquals(Optional.of(UnknownOriginReason.HISTORY_PARTIALLY_READ), result.origin().reason());
+        assertEquals(List.of("add"), keys(result));
+    }
+
+    @Test
+    void aPartlyReadHistoryIsSaidSoBeforeThatNoWritingWasFound() {
+        RequirementHistoryResult result = read(RequirementHistoryCoverage.PARTIAL);
+
+        assertEquals(Optional.of(UnknownOriginReason.HISTORY_PARTIALLY_READ), result.origin().reason());
+        assertEquals(List.of(), result.items());
+    }
+
+    @Test
+    void aPartlyReadHistoryIsSaidSoBeforeTheRenamingDepthReached() {
+        renamingChain(21);
+
+        RequirementHistoryResult result = read(RequirementHistoryCoverage.PARTIAL);
+
+        assertEquals(Optional.of(UnknownOriginReason.HISTORY_PARTIALLY_READ), result.origin().reason());
+        assertEquals(21, result.totalMatches());
+    }
+
+    @Test
     void anAdditionNoDateCanPlaceBeforeAnotherChangeIsNotNamed() {
         write(change("add", "2026-01-01"), RequirementWritingKind.ADDED, current);
         write(change("undated", null), RequirementWritingKind.MODIFIED, current);
@@ -250,7 +279,7 @@ class RequirementHistoryReadTest {
     }
 
     @Test
-    void aProjectWithoutActiveSnapshotOrARequirementThatIsNotCurrentHasNoHistory() {
+    void aProjectWithoutActiveSnapshotOrAnUnknownRequirementHasNoHistory() {
         assertEquals(Optional.empty(), service().active(
                 new ProjectSpecificationId(world.next()), current, PageRequest.first(10)));
         assertEquals(Optional.empty(), query(new RequirementId(world.next()), PageRequest.first(10)));
