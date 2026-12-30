@@ -1,5 +1,6 @@
 package com.morpheus.store.sqlite.adapter;
 
+import com.morpheus.application.store.FiledRequirementWriting;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.SnapshotBusinessContent;
@@ -25,7 +26,11 @@ import com.morpheus.domain.evidence.SourceRange;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
+import com.morpheus.domain.requirement.RequirementHistoryCoverage;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.requirement.RequirementWriting;
+import com.morpheus.domain.requirement.RequirementWritingKind;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -115,6 +120,12 @@ final class SqliteSnapshotBusinessContentReader {
         }
     }
 
+    /** The writings of one requirement identity with their change, found by their index. */
+    static final String WRITINGS_OF_A_REQUIREMENT =
+            "SELECT w.*, c.change_key, c.title AS change_title, c.archived_on FROM snapshot_requirement_writings w "
+                    + "JOIN snapshot_changes c ON c.snapshot_id = w.snapshot_id AND c.change_id = w.change_id "
+                    + "WHERE w.snapshot_id = ? AND w.requirement_id = ? ORDER BY w.change_id, w.ordinal";
+
     private final Connection connection;
 
     SqliteSnapshotBusinessContentReader(Connection connection) {
@@ -157,7 +168,80 @@ final class SqliteSnapshotBusinessContentReader {
                 readTasks(snapshotId, extent),
                 readAcceptanceCriteria(snapshotId, extent),
                 readEvidence(snapshotId, extent),
-                archivedChangesLeftOut));
+                archivedChangesLeftOut,
+                readRequirementHistory(snapshotId, extent)));
+    }
+
+    List<FiledRequirementWriting> requirementWritings(KnowledgeSnapshotId snapshotId, RequirementId requirementId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(WRITINGS_OF_A_REQUIREMENT)) {
+            statement.setString(1, snapshotId.toString());
+            statement.setString(2, requirementId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                List<FiledRequirementWriting> items = new ArrayList<>();
+                while (result.next()) {
+                    items.add(new FiledRequirementWriting(
+                            writing(result),
+                            Optional.ofNullable(result.getString("change_key")),
+                            result.getString("change_title"),
+                            Optional.ofNullable(result.getString("archived_on")).map(LocalDate::parse)));
+                }
+                return List.copyOf(items);
+            }
+        }
+    }
+
+    Optional<RequirementHistoryCoverage> requirementHistoryCoverage(KnowledgeSnapshotId snapshotId, ProviderId providerId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT coverage FROM snapshot_requirement_history_coverage WHERE snapshot_id = ? AND provider_id = ?")) {
+            statement.setString(1, snapshotId.toString());
+            statement.setString(2, providerId.value());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next()
+                        ? Optional.of(RequirementHistoryCoverage.valueOf(result.getString("coverage")))
+                        : Optional.empty();
+            }
+        }
+    }
+
+    private RequirementHistory readRequirementHistory(KnowledgeSnapshotId snapshotId, Extent extent) throws SQLException {
+        List<RequirementWriting> writings = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT * FROM snapshot_requirement_writings WHERE snapshot_id = ?" + extent.ownedByAChange()
+                        + " ORDER BY change_id, ordinal")) {
+            statement.setString(1, snapshotId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    writings.add(writing(result));
+                }
+            }
+        }
+        Map<ProviderId, RequirementHistoryCoverage> coverage = new HashMap<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT provider_id, coverage FROM snapshot_requirement_history_coverage "
+                        + "WHERE snapshot_id = ? ORDER BY provider_id")) {
+            statement.setString(1, snapshotId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    coverage.put(new ProviderId(result.getString("provider_id")),
+                            RequirementHistoryCoverage.valueOf(result.getString("coverage")));
+                }
+            }
+        }
+        return new RequirementHistory(writings, coverage);
+    }
+
+    private static RequirementWriting writing(ResultSet result) throws SQLException {
+        return new RequirementWriting(
+                ChangeId.parse(result.getString("change_id")),
+                result.getInt("ordinal"),
+                RequirementWritingKind.valueOf(result.getString("kind")),
+                RequirementId.parse(result.getString("requirement_id")),
+                Optional.ofNullable(result.getString("previous_requirement_id")).map(RequirementId::parse),
+                Optional.ofNullable(result.getString("previous_title")),
+                result.getString("title"),
+                new SourceLocator(result.getString("source_scheme"), result.getString("source_value")));
     }
 
     int archivedChangesLeftOut(KnowledgeSnapshotId snapshotId) throws SQLException {

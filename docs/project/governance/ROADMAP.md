@@ -248,7 +248,6 @@ Ce que l'application ne fait pas encore. Une idée retenue devient une étape.
 
 | Idée | Intérêt | Condition de départ | Origine |
 |---|---|---|---|
-| Relier une exigence au changement qui l'a créée | Savoir d'où vient une règle | Aucune : l'historique est livré | [Projet](../history/ROADMAP_2026-12-27.md) |
 | Donner un nom court à un projet | Ne plus manipuler d'identifiant | Utilité à confirmer | [Projet](../history/ROADMAP_2026-12-27.md) |
 | Connexion par annuaire d'entreprise | Réutiliser les comptes existants (RT-07) | Besoin réel d'une équipe | [Projet](../../architecture/risks/register.md) |
 | Bilan périodique des exigences | Voir ce qui a été ajouté, modifié ou laissé sans preuve | Accord du propriétaire | Proposition |

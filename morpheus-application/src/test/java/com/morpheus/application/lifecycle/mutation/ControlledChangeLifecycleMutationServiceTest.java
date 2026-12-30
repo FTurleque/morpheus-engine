@@ -27,6 +27,7 @@ import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -473,7 +474,7 @@ class ControlledChangeLifecycleMutationServiceTest {
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(), List.of(), List.of(),
                     held ? List.of(change) : List.of(), List.of(), List.of(), List.of(), List.of(),
                     List.of(new Evidence(EVIDENCE, SourceLocator.file("changes/c.md"), Optional.empty(),
-                            Optional.empty())), 0));
+                            Optional.empty())), 0, RequirementHistory.none()));
         }
 
         @Override public void putSnapshotContent(SnapshotBusinessContent snapshotContent) {

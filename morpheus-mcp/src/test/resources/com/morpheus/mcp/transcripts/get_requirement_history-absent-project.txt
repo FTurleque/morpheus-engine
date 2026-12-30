@@ -1,0 +1,5 @@
+tool: get_requirement_history
+arguments: {"projectId":"01920000-0000-7000-8000-0000000000ff","requirementId":"01920000-0000-7000-8000-000000000103"}
+isError: true
+text:
+project not found: 01920000-0000-7000-8000-0000000000ff

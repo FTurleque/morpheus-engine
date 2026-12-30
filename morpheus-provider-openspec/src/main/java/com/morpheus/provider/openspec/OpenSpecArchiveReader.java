@@ -9,6 +9,7 @@ import com.morpheus.domain.diagnostic.Diagnostic;
 import com.morpheus.domain.diagnostic.DiagnosticCode;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderProbeResult;
+import com.morpheus.domain.requirement.RequirementWriting;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -21,6 +22,8 @@ import java.util.Optional;
  * Reads the archived changes under a budget session of their own, the most recently archived first, each whole or not
  * at all.
  *
+ * <p>Each change gives its metadata and the requirements it declares to have written.</p>
+ *
  * <p>A cumulative bound stops the read: the change it stopped at and every older one are left out, for a smaller older
  * change read after it would leave a hole that depends on sizes. A change that exceeds a bound by itself, for one
  * document, its blocks or its entities, is left out alone: no order of reading would admit it. Both are counted and
@@ -31,6 +34,7 @@ final class OpenSpecArchiveReader {
     static final String SESSION = "archive";
 
     private final OpenSpecChangeMetadataReader changeReader;
+    private final OpenSpecArchivedRequirementReader requirementReader = new OpenSpecArchivedRequirementReader();
     private final int maxDirectories;
 
     /** An archive of more than {@code maxDirectories} refuses the read: how many changes it leaves out is unknown. */
@@ -48,12 +52,15 @@ final class OpenSpecArchiveReader {
             List<RuntimeException> rejectedChanges,
             int leftOut,
             Optional<Diagnostic> truncation,
-            List<Diagnostic> warnings) {
+            List<Diagnostic> warnings,
+            List<RequirementWriting> writings,
+            boolean writingsLeftAside) {
         ArchiveRead {
             Objects.requireNonNull(truncation, "truncation");
             changes = List.copyOf(changes);
             rejectedChanges = List.copyOf(rejectedChanges);
             warnings = List.copyOf(warnings);
+            writings = List.copyOf(writings);
         }
     }
 
@@ -68,6 +75,8 @@ final class OpenSpecArchiveReader {
         List<NormalizedProjectContent> changes = new ArrayList<>();
         List<RuntimeException> rejected = new ArrayList<>(window.refusal().stream().toList());
         List<Diagnostic> warnings = new ArrayList<>();
+        List<RequirementWriting> writings = new ArrayList<>();
+        boolean writingsLeftAside = false;
         ProviderIngestionLimitException reached = directoriesBeyondTheFileBound(window, budget);
         int decided = 0;
         int leftOutAlone = 0;
@@ -81,6 +90,13 @@ final class OpenSpecArchiveReader {
             try {
                 OpenSpecChangeMetadataReader.ContainedRead read = changeReader.readContained(
                         workspaceRoot, projectId, identityResolver, budget, probe, List.of(root));
+                if (!read.content().changes().isEmpty()) {
+                    OpenSpecArchivedRequirementReader.Writings written = requirementReader.read(
+                            workspaceRoot, root, read.content().changes().getFirst().id(), identityResolver, budget);
+                    writings.addAll(written.writings());
+                    warnings.addAll(written.leftAside());
+                    writingsLeftAside |= !written.leftAside().isEmpty();
+                }
                 changes.add(read.content());
                 rejected.addAll(read.rejectedChanges());
             } catch (ProviderIngestionLimitException limit) {
@@ -90,6 +106,8 @@ final class OpenSpecArchiveReader {
                 }
                 leftOutAlone++;
                 warnings.add(leftOutAlone(root, limit));
+            } catch (RuntimeException failure) {
+                rejected.add(OpenSpecSourceAttribution.requireAttributed(failure));
             }
             decided++;
         }
@@ -100,7 +118,8 @@ final class OpenSpecArchiveReader {
         if (truncation.isEmpty()) {
             warnings.addAll(budget.halfUsedWarnings(OpenSpecSpecificationProvider.ID, SESSION));
         }
-        return new ArchiveRead(changes, rejected, beyond + leftOutAlone, truncation, warnings);
+        return new ArchiveRead(
+                changes, rejected, beyond + leftOutAlone, truncation, warnings, writings, writingsLeftAside);
     }
 
     /** The bound that leaves out the directories the window does not hold, or null when it holds them all. */

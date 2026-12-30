@@ -106,7 +106,9 @@ flowchart TD
   ([lecture courante](specifications/current-workspace-read.md)).
 
 Ce que l'historique devient dans un snapshot est décrit dans
-[lecture des changements historiques](specifications/historical-change-reading.md).
+[lecture des changements historiques](specifications/historical-change-reading.md). Des deltas d'un changement archivé, seuls
+les titres d'exigence par section et les paires d'un renommage sont lus, comme
+[écritures déclarées](specifications/requirement-change-history.md) : ni énoncé ni scénario, et rien n'est proposé ni lié.
 
 ## Décodage des fichiers
 

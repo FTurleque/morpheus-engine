@@ -30,6 +30,7 @@ import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.reference.ExternalReference;
 import com.morpheus.domain.reference.ExternalReferenceId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -249,7 +250,7 @@ class ChangeOrchestrationStateServiceTest {
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(), List.of(), List.of(),
                     List.of(change), constraints, List.of(), List.of(), List.of(),
                     List.of(new Evidence(EVIDENCE, SourceLocator.file("changes/c.md"), Optional.empty(),
-                            Optional.empty())), archivedChangesLeftOut));
+                            Optional.empty())), archivedChangesLeftOut, RequirementHistory.none()));
         }
 
         @Override public void putSnapshotContent(SnapshotBusinessContent snapshotContent) {

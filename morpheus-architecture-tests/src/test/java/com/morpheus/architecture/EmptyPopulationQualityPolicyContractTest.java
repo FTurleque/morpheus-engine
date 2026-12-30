@@ -20,6 +20,7 @@ import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -115,7 +116,7 @@ class EmptyPopulationQualityPolicyContractTest {
         content.putSnapshotContent(new SnapshotBusinessContent(
                 snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                 List.of(),
-                0));
+                0, RequirementHistory.none()));
         core.activateSnapshot(snapshotId, Optional.empty());
         return projectId;
     }

@@ -18,6 +18,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -185,7 +186,7 @@ class RequirementScenarioSearchContractTest {
         requirements.putRequirementVersion(record(snapshot, version, 100 * sequence + 1, QUOTA,
                 "QUOTA", "Budget de requêtes", "Le budget de chaque client est borné"));
         content.putSnapshotContent(new SnapshotBusinessContent(snapshot, version, List.of(), scenarios, List.of(),
-                List.of(), List.of(), List.of(), List.of(), List.of(EVIDENCE), 0));
+                List.of(), List.of(), List.of(), List.of(), List.of(EVIDENCE), 0, RequirementHistory.none()));
         snapshots.activateSnapshot(snapshot, previous);
     }
 

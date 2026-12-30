@@ -21,6 +21,7 @@ import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
 import com.morpheus.domain.requirement.RequirementDeltaId;
 import com.morpheus.domain.requirement.RequirementDeltaKind;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -243,7 +244,7 @@ class M19TraceabilityPerformanceGate {
             requirementStore.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
             content.putSnapshotContent(new SnapshotBusinessContent(
                     snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(), List.of(), 0));
+                    List.of(), List.of(), 0, RequirementHistory.none()));
 
             List<RequirementDelta> deltas = new ArrayList<>(ANALYSIS_DELTAS);
             for (int delta = 0; delta < ANALYSIS_DELTAS; delta++) {

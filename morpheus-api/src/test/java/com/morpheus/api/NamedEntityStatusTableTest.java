@@ -71,6 +71,7 @@ class NamedEntityStatusTableTest {
             get(PROJECT + "/requirements", NO_ACTIVE_SNAPSHOT),
             get(REQUIREMENT, NO_ACTIVE_SNAPSHOT).naming(UNKNOWN_REQUIREMENT),
             get(REQUIREMENT + "/trace", NO_ACTIVE_SNAPSHOT).naming(UNKNOWN_REQUIREMENT),
+            get(REQUIREMENT + "/history", NO_ACTIVE_SNAPSHOT).naming(UNKNOWN_REQUIREMENT),
             post(REQUIREMENT + "/augmented-context", NO_ACTIVE_SNAPSHOT, "{\"nexusProject\":\"nexus\"}")
                     .naming(UNKNOWN_REQUIREMENT),
             get(PROJECT + "/changes", NO_ACTIVE_SNAPSHOT),

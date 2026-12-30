@@ -18,6 +18,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.Specification;
@@ -99,7 +100,7 @@ class AcceptanceTraceabilityDerivationTest {
                         criterionEvidence,
                         verificationEvidence),
                 List.of(),
-                0);
+                0, RequirementHistory.none());
 
         List<TraceabilityLink> links = new DeterministicTraceabilityDerivationService().derive(
                 content,
@@ -162,7 +163,7 @@ class AcceptanceTraceabilityDerivationTest {
                 List.of(new AcceptanceCriterion(AcceptanceCriterionId.generate(), Optional.of(requirement.id()),
                         Optional.of(archived.id()), "C", "It held.", VerificationStatus.NOT_VERIFIED, List.of(),
                         provenance(source, "CRITERION"))),
-                List.of(source), List.of(), 0);
+                List.of(source), List.of(), 0, RequirementHistory.none());
 
         List<TraceabilityLink> links = new DeterministicTraceabilityDerivationService().derive(
                 content, ignored -> Optional.of(TraceabilityLinkId.generate()), OBSERVED_AT);
@@ -214,7 +215,7 @@ class AcceptanceTraceabilityDerivationTest {
                 List.of(criterion),
                 List.of(specificationEvidence, requirementEvidence, criterionEvidence),
                 List.of(),
-                0);
+                0, RequirementHistory.none());
 
         List<TraceabilityLink> links = new DeterministicTraceabilityDerivationService().derive(
                 content,

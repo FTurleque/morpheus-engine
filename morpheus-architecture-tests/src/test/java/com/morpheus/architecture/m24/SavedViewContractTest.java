@@ -19,6 +19,7 @@ import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -182,7 +183,7 @@ class SavedViewContractTest {
                 versionId, PROJECT, Optional.of(1L), Optional.empty(), Optional.empty(), CLOCK.instant(), Optional.empty()));
         fixture.core().bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
         fixture.content().putSnapshotContent(new SnapshotBusinessContent(
-                snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 0));
+                snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 0, RequirementHistory.none()));
         fixture.core().activateSnapshot(snapshotId, Optional.empty());
     }
 

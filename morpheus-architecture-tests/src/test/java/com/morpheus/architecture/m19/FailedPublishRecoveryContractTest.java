@@ -14,6 +14,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -173,7 +174,7 @@ class FailedPublishRecoveryContractTest {
                         evidence(1952, 1, "specification.md"),
                         evidence(1954, 1, "requirements/recovery.md")),
                 List.of(),
-                0);
+                0, RequirementHistory.none());
     }
 
     private Evidence evidence(long namespace, long ordinal, String source) {

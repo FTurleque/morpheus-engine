@@ -19,6 +19,7 @@ import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -177,7 +178,7 @@ class TraceabilitySetReadParityTest {
         }
         stores.content().putSnapshotContent(new SnapshotBusinessContent(
                 later, version, List.of(population.specification()), List.of(), population.changes(), List.of(),
-                population.decisions(), population.tasks(), List.of(), List.of(population.evidence()), 0));
+                population.decisions(), population.tasks(), List.of(), List.of(population.evidence()), 0, RequirementHistory.none()));
         stores.snapshots().activateSnapshot(later, Optional.of(population.snapshotId()));
         return later;
     }

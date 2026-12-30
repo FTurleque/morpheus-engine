@@ -26,6 +26,7 @@ import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -205,7 +206,7 @@ class QueryExecutionContractTest {
                 versionId, projectId, Optional.of(1L), Optional.of("provider-v1"), Optional.of("rev-1"), NOW, Optional.empty()));
         fixture.core().bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
         fixture.content().putSnapshotContent(new SnapshotBusinessContent(
-                snapshotId, versionId, List.of(), List.of(), normalized, List.of(), List.of(), List.of(), List.of(), List.of(evidence), 0));
+                snapshotId, versionId, List.of(), List.of(), normalized, List.of(), List.of(), List.of(), List.of(), List.of(evidence), 0, RequirementHistory.none()));
         fixture.core().activateSnapshot(snapshotId, Optional.empty());
     }
 

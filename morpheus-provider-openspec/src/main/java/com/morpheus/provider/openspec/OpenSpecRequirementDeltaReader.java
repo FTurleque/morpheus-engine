@@ -34,10 +34,10 @@ import static com.morpheus.provider.openspec.OpenSpecSourceText.UPSTREAM_WHITESP
 
 /** Normalizes OpenSpec ADDED/MODIFIED/REMOVED requirement deltas without applying M3 temporal projection. */
 public final class OpenSpecRequirementDeltaReader {
-    private static final Pattern DELTA_SECTION = Pattern.compile(
+    static final Pattern DELTA_SECTION = Pattern.compile(
             "^##" + UPSTREAM_WHITESPACE + "+(ADDED|MODIFIED|REMOVED)\\s+Requirements" + UPSTREAM_WHITESPACE + "*$",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern UNNORMALIZED_DELTA_SECTION = Pattern.compile(
+    static final Pattern RENAMED_SECTION = Pattern.compile(
             "^##" + UPSTREAM_WHITESPACE + "+RENAMED\\s+Requirements" + UPSTREAM_WHITESPACE + "*$",
             Pattern.CASE_INSENSITIVE);
     static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###" + UPSTREAM_WHITESPACE + "+Requirement:(.+)$");
@@ -165,7 +165,7 @@ public final class OpenSpecRequirementDeltaReader {
             }
             if (OpenSpecSourceText.isSectionHeading(line) && !fences.isFenced(index)) {
                 currentKind = null;
-                if (!UNNORMALIZED_DELTA_SECTION.matcher(line).matches()) {
+                if (!RENAMED_SECTION.matcher(line).matches()) {
                     diagnostics.add(warning(
                             DiagnosticCode.UNRECOGNIZED_SECTION,
                             "OpenSpec delta section is not a requirement delta section and ends the previous one",
@@ -252,11 +252,10 @@ public final class OpenSpecRequirementDeltaReader {
 
         String title = OpenSpecSourceText.strip(heading.group(1));
         String requirementKey = specificationKey + "/" + StableKey.fromTitle(title);
-        String requirementExternalId = "requirement:" + requirementKey;
         RequirementId requirementId = new RequirementId(identities.resolve(
                 OpenSpecSpecificationProvider.ID,
                 "requirement",
-                requirementExternalId));
+                requirementExternalId(specificationKey, StableKey.fromTitle(title))));
 
         String kindToken = kind.name().toLowerCase(Locale.ROOT);
         String deltaExternalId = "requirement-delta:" + changeKey + ":" + kindToken + ":" + requirementKey;
@@ -431,6 +430,11 @@ public final class OpenSpecRequirementDeltaReader {
                         subjectKey, subject,
                         "line", Integer.toString(lineIndex + 1)),
                 Optional.of(source.value()));
+    }
+
+    /** The external identifier a requirement has, current, proposed or archived. */
+    static String requirementExternalId(String specificationKey, String titleKey) {
+        return "requirement:" + specificationKey + "/" + titleKey;
     }
 
     private String specificationKey(Path specsRoot, Path specificationFile) {

@@ -18,6 +18,7 @@ import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -112,7 +113,7 @@ public final class ConstraintSnapshotFixture {
                 List.of(),
                 List.of(),
                 List.of(definition, support),
-                0);
+                0, RequirementHistory.none());
     }
 
     private Constraint nonBlocking(ConstraintId id) {

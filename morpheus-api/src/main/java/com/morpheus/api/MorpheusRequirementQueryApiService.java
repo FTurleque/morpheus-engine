@@ -6,6 +6,8 @@ import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.payload.PublicPayloads;
 import com.morpheus.application.query.PageRequest;
+import com.morpheus.application.query.RequirementHistoryPublicView;
+import com.morpheus.application.query.RequirementHistoryQueryService;
 import com.morpheus.application.query.RequirementQueryService;
 import com.morpheus.application.query.RequirementSearchQuery;
 import com.morpheus.application.query.TraceRequirementQueryService;
@@ -22,7 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/** Owns active requirement search, detail and trace API views. */
+/** Owns active requirement search, detail, trace and history API views. */
 public final class MorpheusRequirementQueryApiService {
     private final Path databasePath;
     private final OperationalRecorder recorder;
@@ -71,6 +73,24 @@ public final class MorpheusRequirementQueryApiService {
                     .active(projectId, requirementId, depth, Set.of())
                     .orElseThrow(() -> ProjectEntityNotFoundException.requirement(requirementId));
             return new CompactQueryViewService(runtime.content()).traceRequirement(result);
+        }
+    }
+
+    public Map<String, Object> requirementHistory(
+            String projectIdValue, String requirementIdValue, PageRequest pageRequest) {
+        ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
+        RequirementId requirementId = RequirementId.parse(requirementIdValue);
+        Objects.requireNonNull(pageRequest, "pageRequest");
+        try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
+            runtime.projects().requireActiveSnapshot(projectId);
+            var history = new RequirementHistoryQueryService(
+                    runtime.snapshots(), runtime.requirements(), runtime.content())
+                    .active(projectId, requirementId, pageRequest)
+                    .orElseThrow(() -> ProjectEntityNotFoundException.requirement(requirementId));
+            return PagedEnvelope.following(
+                    RequirementHistoryPublicView.header(history),
+                    PagedEnvelope.page(pageRequest, history.totalMatches(), history.hasMore(),
+                            RequirementHistoryPublicView.items(history)));
         }
     }
 

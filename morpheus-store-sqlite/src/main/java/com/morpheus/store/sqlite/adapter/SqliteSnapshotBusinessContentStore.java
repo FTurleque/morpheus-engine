@@ -1,5 +1,6 @@
 package com.morpheus.store.sqlite.adapter;
 
+import com.morpheus.application.store.FiledRequirementWriting;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.SnapshotBusinessContent;
@@ -8,6 +9,9 @@ import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistoryCoverage;
+import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.version.SpecificationVersionId;
 import com.morpheus.store.sqlite.runtime.SqliteStoreConnection;
@@ -108,6 +112,33 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
             return reader.findEvidence(snapshotId, evidenceIds);
         } catch (SQLException exception) {
             throw new KnowledgeStoreException("Cannot read the evidence of snapshot " + snapshotId, exception);
+        }
+    }
+
+    @Override
+    public List<FiledRequirementWriting> requirementWritings(
+            KnowledgeSnapshotId snapshotId, RequirementId requirementId) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(requirementId, "requirementId");
+        try {
+            return reader.requirementWritings(snapshotId, requirementId);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException("Cannot read the requirement writings of snapshot " + snapshotId, exception);
+        }
+    }
+
+    @Override
+    public Optional<RequirementHistoryCoverage> findRequirementHistoryCoverage(
+            KnowledgeSnapshotId snapshotId, ProviderId providerId) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(providerId, "providerId");
+        try {
+            return reader.requirementHistoryCoverage(snapshotId, providerId);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException(
+                    "Cannot read the requirement history coverage of snapshot " + snapshotId, exception);
         }
     }
 

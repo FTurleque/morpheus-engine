@@ -26,6 +26,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -232,7 +233,7 @@ class ChangeOrchestrationStateCostTest {
                 List.of(), changes, List.of(constraint), List.of(), tasks, List.of(),
                 List.of(new Evidence(evidenceId, SourceLocator.file("specs/core.md"), Optional.empty(),
                         Optional.of("sha256:prf-21"))),
-                        0));
+                        0, RequirementHistory.none()));
         core.activateSnapshot(snapshotId, Optional.empty());
 
         var content = new CountingContentStore(memoryContent);

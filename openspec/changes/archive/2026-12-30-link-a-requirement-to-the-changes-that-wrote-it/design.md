@@ -36,7 +36,7 @@ métadonnées et de deltas ensemble tiennent sous la borne de 100 000 lignes d'u
 | `requirement-change-history` | Un changement rejoint une exigence par sa clé exacte ou par un renommage déclaré | §Traitements, D3 |
 | `requirement-change-history` | L'origine d'une exigence n'est donnée que lorsqu'elle est prouvée | §Modèle, §Traitements, D4 |
 | `requirement-change-history` | L'historique d'une exigence se lit de la même façon sur chaque surface | §Contrats, §Sécurité, D5 |
-| `requirement-change-history` | Lire les écritures archivées ne refuse aucune archive aujourd'hui publiée | §Traitements, §Gestion des erreurs, D6 |
+| `requirement-change-history` | Lire les écritures archivées ne juge ni les énoncés ni les scénarios | §Traitements, §Gestion des erreurs, D6 |
 
 ## Composants et frontières
 
@@ -46,10 +46,11 @@ métadonnées et de deltas ensemble tiennent sous la borne de 100 000 lignes d'u
   `OpenSpecRequirementDeltaReader` les motifs de section, les blocs de code et la construction de la clé, extraits en un seul endroit.
 - **Ingestion et publication** : `NormalizedProjectContent` et `SnapshotBusinessContent` portent `RequirementHistory` ;
   `MultiProviderCompositionService` réunit les écritures et les couvertures par provider ; `ProjectSnapshotImportService` les transmet.
-- **Persistance** : écriture et lecture dans les deux stores ; `SnapshotBusinessContentStore#requirementWritings` (à créer), lecture ciblée.
+- **Persistance** : écriture et lecture dans les deux stores ; `SnapshotBusinessContentStore#requirementWritings`, qui rend chaque écriture
+  avec la clé, le titre et la date de son changement (`FiledRequirementWriting`), et `findRequirementHistoryCoverage`, lectures ciblées.
 - **Requêtes et analyse** : `RequirementHistoryQueryService` (à créer, `com.morpheus.application.query`) suit les renommages et juge l'origine.
-- **Surfaces** : `MorpheusRequirementCli`, `MorpheusRequirementMcpTools`, `MorpheusRequirementQueryApiService`, une projection de
-  `PublicPayloads`.
+- **Surfaces** : `MorpheusRequirementCli`, `MorpheusRequirementMcpTools`, `MorpheusRequirementQueryApiService`, et la projection
+  `RequirementHistoryPublicView` à côté du résultat de la requête.
 
 Cherché avant de créer : `RequirementDelta` exige un énoncé et des scénarios et veut dire « proposé » ; un lien de traçabilité demanderait
 des preuves et entrerait dans la trace ; `ReadCategory.ARCHIVES` ne porte que des changements.
@@ -65,6 +66,7 @@ des preuves et entrerait dans la trace ; `ReadCategory.ARCHIVES` ne porte que de
   carte n'a pas lu d'historique. `RequirementHistory.none()` est la valeur sans historique.
 - `NormalizedProjectContent` refuse une écriture dont le changement est inconnu ou n'est pas archivé. `withoutArchivedChanges` rend un contenu
   sans historique.
+  `SnapshotBusinessContent#withoutArchivedChanges` n'en garde aucune écriture et garde la couverture, qui dit ce que la publication a lu.
 - Une identité d'exigence retirée ou renommée peut n'exister que dans des écritures : le snapshot ne la présente pas comme courante.
 
 ## Traitements et interactions
@@ -75,7 +77,8 @@ dans la forme d'OpenSpec. Les lignes comptent dans la session de l'archive. Tout
 laissé de côté par le budget.
 
 **Suivi des renommages.** Pour l'exigence R, le service lit les écritures dont `requirementId` est R. Pour chaque renommage, il ajoute celles de
-l'ancienne identité qui ne suivent pas ce renommage avec certitude, et recommence, sur au plus 20
+l'ancienne identité qui ne suivent pas ce renommage avec certitude (une écriture du changement qui renomme ne le suit que si elle ajoute de
+nouveau l'ancien titre), et recommence, sur au plus 20
 renommages : la profondeur maximale des autres parcours (`MorpheusApiService.MAX_DEPTH`), déclarée par le service. Les identités déjà vues sont ignorées. Une borne
 atteinte donne la raison `RENAMING_DEPTH_REACHED`.
 
@@ -83,7 +86,8 @@ atteinte donne la raison `RENAMING_DEPTH_REACHED`.
 changement est `UNKNOWN` s'il n'a pas de date ou partage la sienne avec un autre changement du même historique.
 
 **Origine.** Première raison applicable, dans cet ordre : `HISTORY_NOT_READ`, `HISTORY_PARTIALLY_READ`, `RENAMING_DEPTH_REACHED`,
-`NO_WRITING_FOUND`, `ADDITION_NOT_FOUND`, `SEVERAL_ADDITIONS`, `ADDITION_NOT_FIRST`. Sinon l'origine est le changement de l'unique ajout. L'origine
+`NO_WRITING_FOUND`, `ADDITION_NOT_FOUND`, `SEVERAL_ADDITIONS`, `ADDITION_NOT_FIRST` (une écriture d'un autre changement n'est pas datée
+après l'ajout, ADR-0195). Sinon l'origine est le changement de l'unique ajout. L'origine
 porte sur l'historique entier, jamais sur la page.
 
 ## États et transitions
@@ -101,8 +105,10 @@ Ligne `requirement.history` (à créer) de `contracts/public-surfaces.tsv` : `RE
 | `origin.state` | `KNOWN` ou `UNKNOWN` |
 | `origin.change` ou `origin.reason` | l'un ou l'autre |
 | `archivedChangesLeftOut` | décompte du snapshot, défini par `give-the-archive-its-own-ingestion-budget` |
-| `writings[]` | `kind`, `title`, `previousTitle`, `source`, `position`, `change` (identité, clé, titre, date) |
-| `total`, `offset`, `limit`, `hasMore` | page, sous la borne de `PageRequest` |
+| `items[]` | `kind`, `title`, `previousTitle`, `source`, `position`, `change` (identité, clé, titre, date) |
+| `offset`, `limit`, `totalMatches`, `hasMore` | page, dans le vocabulaire d'ADR-0151, sous la borne de `PageRequest` |
+
+Une valeur que la source ne donne pas est la chaîne vide.
 
 Le texte dit « déclare avoir écrit » : une archive close sans appliquer ses deltas ne se distingue pas dans la source. L'outil MCP rejoint le
 profil `core`, avec les autres lectures d'exigence.
@@ -132,7 +138,7 @@ même snapshot, nommé dans la réponse. Une reprise de lecture est sans effet.
 | fichier de delta illisible | refusée, fichier nommé | — |
 | titre hors section, bloc non fermé, renommage incomplet | publiée, diagnostic, couverture `PARTIAL` | `HISTORY_PARTIALLY_READ` |
 | archive au-delà du budget | publiée, avertissement de `give-the-archive-its-own-ingestion-budget` | `HISTORY_PARTIALLY_READ` |
-| sources inchangées depuis la mise à niveau | rien n'est publié | `HISTORY_NOT_READ` jusqu'à `sync --force` |
+| sources inchangées depuis la mise à niveau | rien n'est publié | `HISTORY_NOT_READ` jusqu'à `sync --force`, ou `composition sync` pour un projet composé |
 
 ## Observabilité
 
@@ -249,9 +255,9 @@ flowchart TD
     ajouts -->|"aucune écriture"| r4["UNKNOWN, NO_WRITING_FOUND"]
     ajouts -->|"zéro"| r5["UNKNOWN, ADDITION_NOT_FOUND"]
     ajouts -->|"plusieurs"| r6["UNKNOWN, SEVERAL_ADDITIONS"]
-    ajouts -->|"un"| premier{{"Une écriture le précède avec certitude ?"}}
-    premier -->|"oui"| r7["UNKNOWN, ADDITION_NOT_FIRST"]
-    premier -->|"non"| ok(["KNOWN, changement de l'ajout"])
+    ajouts -->|"un"| premier{{"Tout autre changement est-il daté après lui ?"}}
+    premier -->|"non"| r7["UNKNOWN, ADDITION_NOT_FIRST"]
+    premier -->|"oui"| ok(["KNOWN, changement de l'ajout"])
 ```
 
 Un seul chemin mène à `KNOWN`. Dans tous les autres, les écritures connues sont quand même rendues.
@@ -298,17 +304,25 @@ classDiagram
     }
     class SnapshotBusinessContentStore {
         <<interface>>
-        +requirementWritings(KnowledgeSnapshotId, RequirementId) List~RequirementWriting~
+        +requirementWritings(KnowledgeSnapshotId, RequirementId) List~FiledRequirementWriting~
+        +findRequirementHistoryCoverage(KnowledgeSnapshotId, ProviderId) Optional~RequirementHistoryCoverage~
     }
+    class FiledRequirementWriting {
+        +RequirementWriting writing
+        +Optional~String~ changeKey
+        +String changeTitle
+        +Optional~LocalDate~ archivedOn
+    }
+    FiledRequirementWriting --> RequirementWriting
     NormalizedProjectContent *-- RequirementHistory
     SnapshotBusinessContent *-- RequirementHistory
     RequirementHistory *-- RequirementWriting
     RequirementHistory --> RequirementHistoryCoverage
     RequirementWriting --> RequirementWritingKind
-    SnapshotBusinessContentStore ..> RequirementWriting
+    SnapshotBusinessContentStore ..> FiledRequirementWriting
 ```
 
-Les quatre types d'historique, le composant `requirementHistory` et la méthode du port sont à créer.
+Une écriture lue par le port porte ce que la réponse dit de son changement.
 
 ### Que gagne le schéma ?
 
@@ -424,7 +438,7 @@ La seconde étape existe : un changement archivé se lit déjà par son identit�
 ### D6 : ne lire que les titres
 
 - Nature : [PROPOSITION]
-- Exigences servies : Lire les écritures archivées ne refuse aucune archive aujourd'hui publiée
+- Exigences servies : Lire les écritures archivées ne juge ni les énoncés ni les scénarios
 - Choix : un lecteur qui ignore énoncés et scénarios.
 - Alternatives écartées : réemployer la lecture complète d'un delta, qui refuserait des archives aujourd'hui publiées et coûterait des preuves par
   scénario.
@@ -450,7 +464,7 @@ La seconde étape existe : un changement archivé se lit déjà par son identit�
 | Un changement rejoint une exigence par sa clé exacte ou par un renommage déclaré | Les cinq scénarios | `RequirementHistoryQueryServiceTest` sur les deux stores | à écrire |
 | L'origine d'une exigence n'est donnée que lorsqu'elle est prouvée | Les sept scénarios | `RequirementHistoryQueryServiceTest`, un cas par raison | à écrire |
 | L'historique d'une exigence se lit de la même façon sur chaque surface | Même réponse, pages, refus | `RequirementHistoryIsAnsweredAlikeTest`, `PublicPayloadConvergenceTest`, `MorpheusRemoteRoutePolicyTest` | à écrire ; à compléter |
-| Lire les écritures archivées ne refuse aucune archive aujourd'hui publiée | Les quatre scénarios | `OpenSpecArchivedRequirementReaderTest` | à écrire |
+| Lire les écritures archivées ne juge ni les énoncés ni les scénarios | Les neuf scénarios | `OpenSpecArchivedRequirementReaderTest` | à écrire |
 
 ## Documentation durable et diagrammes à mettre à jour
 

@@ -18,6 +18,7 @@ import com.morpheus.domain.change.lifecycle.ChangeLifecyclePolicy;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.project.ProjectSpecification;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.source.SourceLocator;
 import org.junit.jupiter.api.Test;
@@ -89,7 +90,7 @@ class ArchivedChangesStayOutOfCurrentWorkTest {
         SnapshotBusinessContent held = world.content();
         SnapshotBusinessContent truncated = new SnapshotBusinessContent(
                 held.snapshotId(), held.specificationVersionId(), held.specifications(), held.scenarios(), held.changes(),
-                held.constraints(), held.designDecisions(), held.tasks(), held.acceptanceCriteria(), held.evidence(), 4);
+                held.constraints(), held.designDecisions(), held.tasks(), held.acceptanceCriteria(), held.evidence(), 4, RequirementHistory.none());
 
         SnapshotBusinessContent current = truncated.withoutArchivedChanges();
 
@@ -105,10 +106,10 @@ class ArchivedChangesStayOutOfCurrentWorkTest {
 
         assertEquals("archivedChangesLeftOut must be >= 0", assertThrows(IllegalArgumentException.class,
                 () -> new SnapshotBusinessContent(held.snapshotId(), held.specificationVersionId(), List.of(), List.of(),
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1)).getMessage());
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1, RequirementHistory.none())).getMessage());
         assertEquals("archivedChangesLeftOut must be >= 0", assertThrows(IllegalArgumentException.class,
                 () -> new NormalizedProjectContent(project, List.of(), List.of(), List.of(), List.of(), List.of(),
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1)).getMessage());
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1, RequirementHistory.none())).getMessage());
     }
 
     @Test

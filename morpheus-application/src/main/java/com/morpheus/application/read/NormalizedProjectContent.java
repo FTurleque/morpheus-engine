@@ -15,7 +15,9 @@ import com.morpheus.domain.project.ProjectSpecification;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
 import com.morpheus.domain.requirement.RequirementDeltaId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.requirement.RequirementWriting;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.specification.SpecificationId;
@@ -31,7 +33,7 @@ import java.util.Set;
  * Coherent provider-neutral content produced by one normalization pass. {@code archivedChangesLeftOut} counts the
  * archived changes the source holds and this content does not, because they exceed the budget of the archive: zero for a
  * source without archive or whose archive was read whole. For a request without archived changes it says nothing of the
- * archive, which was not read.
+ * archive, which was not read. {@code requirementHistory} holds what the archived changes declare to have written.
  */
 public record NormalizedProjectContent(
         ProjectSpecification project,
@@ -46,7 +48,8 @@ public record NormalizedProjectContent(
         List<AcceptanceCriterion> acceptanceCriteria,
         List<Evidence> evidence,
         List<Diagnostic> diagnostics,
-        int archivedChangesLeftOut) {
+        int archivedChangesLeftOut,
+        RequirementHistory requirementHistory) {
 
     public NormalizedProjectContent {
         Objects.requireNonNull(project, "project");
@@ -64,6 +67,7 @@ public record NormalizedProjectContent(
         if (archivedChangesLeftOut < 0) {
             throw new IllegalArgumentException("archivedChangesLeftOut must be >= 0");
         }
+        Objects.requireNonNull(requirementHistory, "requirementHistory");
 
         Set<SpecificationId> specificationIds = new HashSet<>();
         for (Specification specification : specifications) {
@@ -102,6 +106,14 @@ public record NormalizedProjectContent(
             }
             if (change.filing().archived()) {
                 archivedChangeIds.add(change.id());
+            }
+        }
+
+        for (RequirementWriting writing : requirementHistory.writings()) {
+            requireKnownChange(writing.changeId(), changeIds, "requirement writing", writing.title());
+            if (!archivedChangeIds.contains(writing.changeId())) {
+                throw new IllegalArgumentException(
+                        "requirement writing belongs to a change that is not archived: " + writing.changeId());
             }
         }
 
@@ -202,7 +214,8 @@ public record NormalizedProjectContent(
                 List.of(),
                 evidence,
                 diagnostics,
-                0);
+                0,
+                RequirementHistory.none());
     }
 
     /** This content with other diagnostics: every entity and the count of the archived changes left out are kept. */
@@ -220,7 +233,8 @@ public record NormalizedProjectContent(
                 acceptanceCriteria,
                 evidence,
                 replacement,
-                archivedChangesLeftOut);
+                archivedChangesLeftOut,
+                requirementHistory);
     }
 
     /** Content of a source that states no acceptance criterion, with no archived change left out. */
@@ -249,7 +263,8 @@ public record NormalizedProjectContent(
                 List.of(),
                 evidence,
                 diagnostics,
-                0);
+                0,
+                RequirementHistory.none());
     }
 
     private static void requireKnownChange(ChangeId changeId, Set<ChangeId> changeIds, String type, Object id) {

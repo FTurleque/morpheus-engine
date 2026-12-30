@@ -12,6 +12,7 @@ import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -128,7 +129,7 @@ class MemorySnapshotBusinessContentStoreTest {
         return new SnapshotBusinessContent(snapshotId, versionId, List.of(specification), List.of(),
                 List.of(change), List.of(), List.of(), List.of(), List.of(),
                 List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/sessions.md"), Optional.empty(),
-                        Optional.empty())), 0);
+                        Optional.empty())), 0, RequirementHistory.none());
     }
 
     private static Provenance provenance() {

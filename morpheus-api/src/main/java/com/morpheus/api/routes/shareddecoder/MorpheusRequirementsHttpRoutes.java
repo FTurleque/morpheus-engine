@@ -70,6 +70,13 @@ public final class MorpheusRequirementsHttpRoutes {
                     "depth", MorpheusApiService.DEFAULT_DEPTH, 1, MorpheusApiService.MAX_DEPTH);
             return ok(service.traceRequirement(projectId, segments.get(3), depth));
         }
+        if (segments.size() == 5 && segments.get(4).equals("history")) {
+            query.rejectUnknown(Set.of("offset", "limit"));
+            PageRequest page = new PageRequest(
+                    query.intValue("offset", 0, 0, Integer.MAX_VALUE),
+                    query.intValue("limit", MorpheusApiService.DEFAULT_LIMIT, 1, MorpheusApiService.MAX_LIMIT));
+            return ok(service.requirementHistory(projectId, segments.get(3), page));
+        }
         throw ApiFailure.notFound("unknown requirements route");
     }
 

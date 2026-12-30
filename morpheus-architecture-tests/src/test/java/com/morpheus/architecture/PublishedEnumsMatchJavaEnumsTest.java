@@ -37,6 +37,8 @@ import com.morpheus.domain.traceability.TraceabilityResolutionState;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import com.morpheus.application.query.RequirementHistoryResult;
+import com.morpheus.domain.requirement.RequirementWritingKind;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -100,6 +102,8 @@ class PublishedEnumsMatchJavaEnumsTest {
 
     private static final List<Row> TABLE = List.of(
             row(V1, "CompositionConflict", "entityType", CompositionEntityType.class),
+            row(V1, "RequirementHistoryUnknownReason", null, RequirementHistoryResult.UnknownOriginReason.class),
+            row(V1, "RequirementHistoryWriting", "kind", RequirementWritingKind.class),
             row(V1, "CompositionConflict", "resolution", CompositionResolution.class),
             row(V1, "VerificationStatus", null, VerificationStatus.class),
             row(V1, "ConstraintApplicability", null, ConstraintApplicability.class),
@@ -137,6 +141,8 @@ class PublishedEnumsMatchJavaEnumsTest {
 
     private static final List<Exemption> EXEMPT = List.of(
             new Exemption(new Locator(V1, "Error", "code"), "string literals in ApiFailure, no Java enum"),
+            new Exemption(new Locator(V1, "RequirementHistoryWriting", "position"),
+                    "the boolean positionKnown of the application result, no Java enum"),
             new Exemption(new Locator(M24, "ScopeKind", null), "derived from the sealed PolicyScope records, no Java enum"),
             new Exemption(new Locator(M25, "ScopeKind", null), "derived from the sealed PolicyScope records, no Java enum"));
 

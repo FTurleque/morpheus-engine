@@ -26,6 +26,7 @@ import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -107,7 +108,7 @@ class SqliteSnapshotBusinessContentReadCostTest {
                 middle.intent(), List.of(), List.of(), List.of(), middle.provenance()));
         SnapshotBusinessContent sparse = new SnapshotBusinessContent(
                 full.snapshotId(), full.specificationVersionId(), full.specifications(), full.scenarios(), changes,
-                full.constraints(), full.designDecisions(), full.tasks(), full.acceptanceCriteria(), full.evidence(), 0);
+                full.constraints(), full.designDecisions(), full.tasks(), full.acceptanceCriteria(), full.evidence(), 0, RequirementHistory.none());
         store(database, projectId, sparse);
 
         assertEquals(sparse, read(database, sparse.snapshotId()).content());
@@ -454,7 +455,7 @@ class SqliteSnapshotBusinessContentReadCostTest {
                 List.of(),
                 List.of(),
                 sortedLikeTheStore(criteria, criterion -> criterion.id().toString()),
-                sortedLikeTheStore(List.of(evidence, second), item -> item.id().toString()), 0);
+                sortedLikeTheStore(List.of(evidence, second), item -> item.id().toString()), 0, RequirementHistory.none());
     }
 
     /**
@@ -498,7 +499,7 @@ class SqliteSnapshotBusinessContentReadCostTest {
         }
         return new SnapshotBusinessContent(
                 KnowledgeSnapshotId.generate(), SpecificationVersionId.generate(), current.specifications(),
-                current.scenarios(), changes, constraints, decisions, tasks, criteria, evidence, 0);
+                current.scenarios(), changes, constraints, decisions, tasks, criteria, evidence, 0, RequirementHistory.none());
     }
 
     /** The store returns each list in the order of its identifiers; the expected value is built in that order. */

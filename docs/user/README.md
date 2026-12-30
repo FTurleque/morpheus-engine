@@ -128,7 +128,7 @@ MORPHEUS préfère `UNAVAILABLE` ou `UNKNOWN` à un fait inventé.
 - [Team / Remote Server](TEAM_REMOTE_SERVER.md)
 - [Assisted Reasoning](ASSISTED_REASONING.md)
 - [Plugins provider](PROVIDER_PLUGINS.md)
-- [Upgrade 1.2.6](UPGRADE_1_2_6.md) — version en préparation, fait avancer le schéma SQLite (V030) : sauvegarde obligatoire avant d'installer
+- [Upgrade 1.2.6](UPGRADE_1_2_6.md) — version en préparation, fait avancer le schéma SQLite (V031) : sauvegarde obligatoire avant d'installer
 - [Upgrade 1.2.5](UPGRADE_1_2_5.md) — fait avancer le schéma SQLite (V029) : sauvegarde obligatoire avant d'installer
 - [Upgrade 1.2.4](UPGRADE_1_2_4.md) — fait avancer le schéma SQLite (V028) : sauvegarde obligatoire avant d'installer
 - [Upgrade 1.2.1](UPGRADE_1_2_1.md) — fait avancer le schéma SQLite : sauvegarde obligatoire avant d'installer

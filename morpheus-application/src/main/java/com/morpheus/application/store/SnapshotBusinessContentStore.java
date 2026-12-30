@@ -3,6 +3,9 @@ package com.morpheus.application.store;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
+import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistoryCoverage;
+import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 
 import java.util.List;
@@ -46,6 +49,33 @@ public interface SnapshotBusinessContentStore {
                     .filter(evidence -> evidenceIds.contains(evidence.id()))
                     .toList();
         });
+    }
+
+    /**
+     * The writings the snapshot holds of one requirement identity, each with its change, ordered by change identity then
+     * ordinal; empty for a snapshot without business content. A store may answer without reading the content.
+     */
+    default List<FiledRequirementWriting> requirementWritings(
+            KnowledgeSnapshotId snapshotId, RequirementId requirementId) {
+        Objects.requireNonNull(requirementId, "requirementId");
+        return findSnapshotContent(snapshotId).map(content -> content.requirementHistory().writings().stream()
+                .filter(writing -> writing.requirementId().equals(requirementId))
+                .map(writing -> FiledRequirementWriting.of(writing, content.changes().stream()
+                        .filter(change -> change.id().equals(writing.changeId()))
+                        .findFirst()
+                        .orElseThrow()))
+                .toList()).orElse(List.of());
+    }
+
+    /**
+     * How much of the history the provider read when the snapshot was published: empty when it read none, as for a
+     * snapshot without business content. A store may answer without reading the content.
+     */
+    default Optional<RequirementHistoryCoverage> findRequirementHistoryCoverage(
+            KnowledgeSnapshotId snapshotId, ProviderId providerId) {
+        Objects.requireNonNull(providerId, "providerId");
+        return findSnapshotContent(snapshotId)
+                .map(content -> content.requirementHistory().coverageByProvider().get(providerId));
     }
 
     /**

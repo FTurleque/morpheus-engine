@@ -25,6 +25,7 @@ import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
 import com.morpheus.domain.requirement.RequirementDeltaId;
 import com.morpheus.domain.requirement.RequirementDeltaKind;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -99,7 +100,7 @@ class NormalizedProjectContentTest {
                         List.of(),
                         List.of(fixture.evidence),
                         List.of(),
-                        0),
+                        0, RequirementHistory.none()),
                 content);
     }
 
@@ -143,7 +144,7 @@ class NormalizedProjectContentTest {
                         List.of(),
                         List.of(fixture.evidence),
                         List.of(),
-                        0),
+                        0, RequirementHistory.none()),
                 content);
     }
 
@@ -370,7 +371,7 @@ class NormalizedProjectContentTest {
                 List.of(criterion),
                 List.of(fixture.evidence, verificationEvidence),
                 List.of(),
-                0));
+                0, RequirementHistory.none()));
     }
 
     @Test
@@ -687,7 +688,7 @@ class NormalizedProjectContentTest {
         private NormalizedProjectContent build() {
             return new NormalizedProjectContent(
                     fixture.project, specifications, List.of(fixture.requirement), scenarios, changes, deltas,
-                    constraints, decisions, tasks, criteria, List.of(fixture.evidence), List.of(), 0);
+                    constraints, decisions, tasks, criteria, List.of(fixture.evidence), List.of(), 0, RequirementHistory.none());
         }
     }
 }

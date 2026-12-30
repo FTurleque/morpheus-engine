@@ -30,6 +30,7 @@ import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -89,7 +90,7 @@ class BusinessContentQueryBackendParityTest {
                 List.of(),
                 List.of(),
                 List.of(evidence),
-                0);
+                0, RequirementHistory.none());
 
         MemorySpecificationKnowledgeStore memoryCore = new MemorySpecificationKnowledgeStore();
         MemorySnapshotBusinessContentStore memoryContent = new MemorySnapshotBusinessContentStore(memoryCore, memoryCore);
@@ -129,7 +130,7 @@ class BusinessContentQueryBackendParityTest {
                 ChangeSourceFiling.archived(Optional.of(LocalDate.of(2026, 3, 1))));
         ChangeProposal undated = filed(projectId, provenance, "CHG-3", ChangeSourceFiling.archived(Optional.empty()));
         SnapshotBusinessContent projection = new SnapshotBusinessContent(snapshotId, versionId, List.of(), List.of(),
-                List.of(undated, current, dated), List.of(), List.of(), List.of(), List.of(), List.of(evidence), 0);
+                List.of(undated, current, dated), List.of(), List.of(), List.of(), List.of(), List.of(evidence), 0, RequirementHistory.none());
 
         MemorySpecificationKnowledgeStore memoryCore = new MemorySpecificationKnowledgeStore();
         MemorySnapshotBusinessContentStore memoryContent = new MemorySnapshotBusinessContentStore(memoryCore, memoryCore);
@@ -186,7 +187,7 @@ class BusinessContentQueryBackendParityTest {
                         ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.VERIFYING)),
                 List.of(evidence.id()), provenance);
         SnapshotBusinessContent projection = new SnapshotBusinessContent(snapshotId, versionId, List.of(), List.of(),
-                List.of(archived), List.of(blocking), List.of(), List.of(), List.of(), List.of(evidence), 0);
+                List.of(archived), List.of(blocking), List.of(), List.of(), List.of(), List.of(evidence), 0, RequirementHistory.none());
         PolicyScope scope = new PolicyScope.Project(projectId);
 
         try (SqliteOperationRuntime runtime = SqliteOperationRuntime.open(

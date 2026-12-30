@@ -113,6 +113,9 @@ sync_project       lit les spécifications et publie un premier snapshot
 find_requirements  cherche dans ce snapshot
 ```
 
+On peut aussi lui demander d'où vient une exigence : `get_requirement_history` rend les changements archivés qui disent
+l'avoir écrite.
+
 Après une modification des spécifications, lui demander de resynchroniser : `sync_project` relit le répertoire enregistré.
 Sans changement, il ne publie rien et répond `published: false`. Il n'écrit que dans la base de MORPHEUS, jamais dans le
 projet. Votre client peut demander votre accord, car l'outil s'annonce comme une écriture.

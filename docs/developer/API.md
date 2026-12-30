@@ -151,7 +151,11 @@ GET /api/v1/projects/{projectId}/specifications/{specificationId}/context
 GET /api/v1/projects/{projectId}/requirements
 GET /api/v1/projects/{projectId}/requirements/{requirementId}
 GET /api/v1/projects/{projectId}/requirements/{requirementId}/trace
+GET /api/v1/projects/{projectId}/requirements/{requirementId}/history?offset=&limit=
 ```
+
+`history` rend les écritures que l'archive déclare pour une exigence courante, et son changement d'origine quand
+l'historique le prouve ([contrat](specifications/requirement-change-history.md)).
 
 Contexte NEXUS live :
 

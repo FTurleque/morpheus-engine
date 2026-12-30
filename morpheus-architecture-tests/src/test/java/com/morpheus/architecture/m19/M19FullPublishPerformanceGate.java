@@ -55,6 +55,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -450,7 +451,7 @@ class M19FullPublishPerformanceGate {
                 base.acceptanceCriteria(),
                 evidence,
                 base.diagnostics(),
-                0);
+                0, RequirementHistory.none());
     }
 
     private NormalizedProjectContent contentWithEveryChildTableFilled() {
@@ -550,7 +551,7 @@ class M19FullPublishPerformanceGate {
                 criteria,
                 evidence,
                 List.of(),
-                0);
+                0, RequirementHistory.none());
     }
 
     private void assertCounts(ProjectSnapshotImportResult result, Stores stores) {
@@ -646,7 +647,7 @@ class M19FullPublishPerformanceGate {
                 List.of(),
                 evidence,
                 List.of(),
-                0);
+                0, RequirementHistory.none());
     }
 
     /** The identity of one entity of the full-publish fixture, named by its type and its place in the fixture. */

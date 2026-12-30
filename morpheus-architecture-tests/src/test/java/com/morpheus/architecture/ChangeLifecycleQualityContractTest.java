@@ -35,6 +35,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -646,7 +647,7 @@ class ChangeLifecycleQualityContractTest {
                     tasks,
                     List.of(),
                     List.of(evidence),
-                    0);
+                    0, RequirementHistory.none());
         }
     }
 }

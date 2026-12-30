@@ -25,6 +25,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -157,6 +158,8 @@ class McpToolTranscriptTest {
                 Map.of("projectId", PROJECT, "requirementId", ABSENT)));
         cases.add(new Case("trace_requirement", "depth-out-of-bounds",
                 Map.of("projectId", PROJECT, "requirementId", REQUIREMENT, "depth", 21)));
+        cases.add(new Case("get_requirement_history", "absent-requirement",
+                Map.of("projectId", PROJECT, "requirementId", ABSENT)));
         for (String tool : List.of("get_change_status", "get_blocking_conditions", "get_change_orchestration_state")) {
             cases.add(new Case(tool, "archived-change", Map.of("projectId", PROJECT, "changeId", ARCHIVED_CHANGE)));
         }
@@ -180,6 +183,7 @@ class McpToolTranscriptTest {
         answered.put("get_design_decisions", Map.of("projectId", PROJECT, "changeId", CHANGE));
         answered.put("get_implementation_tasks", Map.of("projectId", PROJECT, "changeId", CHANGE));
         answered.put("trace_requirement", Map.of("projectId", PROJECT, "requirementId", REQUIREMENT));
+        answered.put("get_requirement_history", Map.of("projectId", PROJECT, "requirementId", REQUIREMENT));
         answered.put("get_change_context", Map.of("projectId", PROJECT, "changeId", CHANGE));
         answered.put("get_specification_context", Map.of("projectId", PROJECT, "specificationId", SPECIFICATION));
         answered.put("get_change_status", Map.of("projectId", PROJECT, "changeId", CHANGE));
@@ -335,7 +339,7 @@ class McpToolTranscriptTest {
                 List.of(criterion(requirementId, changeId, provenance)),
                 List.of(evidence),
                 List.of(),
-                0);
+                0, RequirementHistory.none());
     }
 
     private static AcceptanceCriterion criterion(RequirementId requirementId, ChangeId changeId, Provenance provenance) {

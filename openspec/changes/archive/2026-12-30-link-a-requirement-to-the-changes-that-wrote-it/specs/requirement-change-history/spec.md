@@ -76,7 +76,7 @@ MORPHEUS NE DOIT PAS (MUST NOT) rapprocher deux titres différents sans renommag
 ### Requirement: L'origine d'une exigence n'est donnée que lorsqu'elle est prouvée
 
 La lecture DOIT (MUST) nommer un changement d'origine seulement si l'historique du provider a été lu en entier et si une seule
-écriture `ADDED` s'y trouve, qu'aucune autre ne précède avec certitude. Dans tout autre cas, l'origine DOIT être `UNKNOWN`, avec
+écriture `ADDED` s'y trouve, que les dates placent avant toute écriture d'un autre changement. Sinon l'origine DOIT être `UNKNOWN`, avec
 une raison nommée et les écritures connues. Une position que les dates d'archivage ne départagent pas DOIT être dite `UNKNOWN`.
 
 #### Scenario: Origine prouvée
@@ -145,12 +145,13 @@ le rôle READ DOIT suffire. La lecture NE DOIT PAS (MUST NOT) lire le workspace,
 - **WHEN** l'historique est demandé
 - **THEN** la demande est refusée comme une erreur d'usage, `400` en HTTP, avant toute lecture
 
-### Requirement: Lire les écritures archivées ne refuse aucune archive aujourd'hui publiée
+### Requirement: Lire les écritures archivées ne juge ni les énoncés ni les scénarios
 
-Le lecteur des écritures archivées NE DOIT PAS (MUST NOT) refuser un changement archivé pour la forme d'un énoncé ou d'un scénario de
-ses deltas. Une déclaration qu'il ne peut pas attribuer DOIT (MUST) être laissée de côté avec un diagnostic qui nomme le fichier, et
-rendre l'historique lu en partie. Un fichier qu'il ne peut pas ouvrir ou décoder DOIT refuser la publication, comme le reste de
-l'archive.
+Le lecteur NE DOIT PAS (MUST NOT) refuser un changement pour la forme d'un énoncé ou d'un scénario. Une déclaration non
+attribuable DOIT (MUST) être laissée de côté, avec un diagnostic sur son fichier, et rendre l'historique lu en partie ; seule
+une citation en code en ligne dans une phrase d'une section `ADDED` ou `MODIFIED` n'en est pas une. Un delta illisible ou non
+UTF-8, ou un lien sous `specs/`, DOIT refuser la publication. Un delta hors d'une borne de lecture DOIT écarter son
+changement.
 
 #### Scenario: Delta archivé sans scénario complet
 - **GIVEN** un delta archivé dont un scénario n'a pas de `WHEN` ou de `THEN`
@@ -171,3 +172,28 @@ l'archive.
 - **GIVEN** un fichier de delta archivé qui n'est pas du texte UTF-8
 - **WHEN** le projet est synchronisé
 - **THEN** la publication est refusée en nommant le fichier, et le snapshot `ACTIVE` précédent reste en place
+
+#### Scenario: Mention citée dans un énoncé
+- **GIVEN** une section `ADDED` dont un énoncé cite un titre d'exigence en code en ligne
+- **WHEN** le projet est synchronisé
+- **THEN** aucune écriture n'en naît, et l'historique reste lu en entier
+
+#### Scenario: Mention dans une section de retrait ou de renommage
+- **GIVEN** une section `REMOVED` ou `RENAMED` où une ligne non attribuée cite un titre d'exigence en code en ligne
+- **WHEN** le projet est synchronisé
+- **THEN** la ligne est laissée de côté avec un diagnostic, et l'historique est enregistré comme lu en partie
+
+#### Scenario: Titre de liste suivi d'un texte
+- **GIVEN** un retrait ou un renommage en liste dont le titre entre backticks est suivi d'un texte
+- **WHEN** le projet est synchronisé
+- **THEN** aucune écriture ne porte ce texte, un diagnostic nomme le fichier, et l'historique est lu en partie
+
+#### Scenario: Lien sous les spécifications d'un changement
+- **GIVEN** un changement archivé dont le répertoire `specs/` contient un lien
+- **WHEN** le projet est synchronisé
+- **THEN** la publication est refusée en nommant le lien
+
+#### Scenario: Delta plus grand que la borne d'un document
+- **GIVEN** un changement archivé dont un delta dépasse la borne d'un document
+- **WHEN** le projet est synchronisé
+- **THEN** ce changement est laissé de côté, les autres sont publiés, et l'historique est lu en partie

@@ -66,6 +66,9 @@ class NamedEntityExitCodeTableTest {
             row("sync-status", answers("state=UNKNOWN"), "--project", "<project>").malformed("--max-age-minutes", "-1"),
             row("requirements find", NO_ACTIVE_SNAPSHOT, "--project", "<project>")
                     .malformed("--limit", "0", "--offset", "-1"),
+            row("requirements history", NO_ACTIVE_SNAPSHOT, "--project", "<project>", "--requirement", ABSENT)
+                    .naming(UNKNOWN_REQUIREMENT)
+                    .malformed("--requirement", MALFORMED, "--requirement", OMITTED, "--limit", "0"),
             row("trace-requirement", NO_ACTIVE_SNAPSHOT, "--project", "<project>", "--requirement", ABSENT)
                     .naming(UNKNOWN_REQUIREMENT)
                     .malformed("--requirement", MALFORMED, "--requirement", OMITTED, "--depth", "0"),

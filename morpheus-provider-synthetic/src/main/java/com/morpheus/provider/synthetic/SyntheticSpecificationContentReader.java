@@ -30,6 +30,7 @@ import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.provider.ProviderProbeStatus;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -116,7 +117,7 @@ public final class SyntheticSpecificationContentReader implements SpecificationC
                     normalization.acceptanceCriteria(),
                     normalization.evidence(),
                     diagnostics,
-                    0);
+                    0, RequirementHistory.none());
             return new ProviderReadResult(providerId(), Optional.of(content), reports, diagnostics);
         } catch (ProviderIngestionLimitException limit) {
             return WholeReadRefusal.budgetExceeded(providerId(), "Synthetic", request, limit);

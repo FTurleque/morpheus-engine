@@ -17,6 +17,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -256,7 +257,7 @@ class RequirementPagePersistenceParityTest {
     private static SnapshotBusinessContent scenarios(
             KnowledgeSnapshotId snapshot, SpecificationVersionId version, List<Scenario> scenarios) {
         return new SnapshotBusinessContent(snapshot, version, List.of(), scenarios, List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(EVIDENCE), 0);
+                List.of(), List.of(), List.of(EVIDENCE), 0, RequirementHistory.none());
     }
 
     private static Scenario scenario(int number, Optional<RequirementId> requirement, String title, String outcome) {

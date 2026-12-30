@@ -59,6 +59,7 @@ public final class MorpheusHttpRouteTable {
             route("projects/{projectId}/requirements", GET),
             route("projects/{projectId}/requirements/{requirementId}", GET),
             route("projects/{projectId}/requirements/{requirementId}/trace", GET),
+            route("projects/{projectId}/requirements/{requirementId}/history", GET),
             route("projects/{projectId}/requirements/{requirementId}/augmented-context", POST),
 
             route("projects/{projectId}/changes", GET),

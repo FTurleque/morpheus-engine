@@ -91,6 +91,12 @@ class ProviderAntiLockInTest {
             String name = provider.getKey().providerId().value();
             assertEquals(KnowledgeSnapshotState.ACTIVE, published.snapshot().state(), name);
             assertTrue(published.requirementCount() > 0, name);
+            // Only a provider that reads an archive says how much of a history it read.
+            assertEquals(
+                    name.equals("openspec") ? Set.of(provider.getKey().providerId()) : Set.of(),
+                    content.requirementHistory().coverageByProvider().keySet(),
+                    name);
+            assertTrue(content.requirementHistory().writings().isEmpty(), name);
         }
     }
 

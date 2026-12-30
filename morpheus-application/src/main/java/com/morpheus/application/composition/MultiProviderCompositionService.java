@@ -4,7 +4,10 @@ import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.provenance.Provenance;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
+import com.morpheus.domain.requirement.RequirementHistoryCoverage;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.specification.SpecificationId;
 
@@ -77,6 +80,9 @@ public final class MultiProviderCompositionService {
         var evidence = new ArrayList<>(primary.evidence());
         var diagnostics = new ArrayList<>(primary.diagnostics());
         int archivedChangesLeftOut = primary.archivedChangesLeftOut();
+        var writings = new ArrayList<>(primary.requirementHistory().writings());
+        Map<ProviderId, RequirementHistoryCoverage> coverage =
+                new LinkedHashMap<>(primary.requirementHistory().coverageByProvider());
 
         for (int index = 1; index < contributions.size(); index++) {
             NormalizedProjectContent item = contributions.get(index).content().orElseThrow();
@@ -92,6 +98,9 @@ public final class MultiProviderCompositionService {
             evidence.addAll(item.evidence());
             item.diagnostics().stream().filter(value -> !diagnostics.contains(value)).forEach(diagnostics::add);
             archivedChangesLeftOut = Math.addExact(archivedChangesLeftOut, item.archivedChangesLeftOut());
+            writings.addAll(item.requirementHistory().writings());
+            item.requirementHistory().coverageByProvider()
+                    .forEach((provider, read) -> coverage.merge(provider, read, MultiProviderCompositionService::leastRead));
         }
 
         return new NormalizedProjectContent(
@@ -107,7 +116,13 @@ public final class MultiProviderCompositionService {
                 acceptance,
                 evidence,
                 diagnostics,
-                archivedChangesLeftOut);
+                archivedChangesLeftOut,
+                new RequirementHistory(writings, coverage));
+    }
+
+    private static RequirementHistoryCoverage leastRead(
+            RequirementHistoryCoverage first, RequirementHistoryCoverage second) {
+        return first == RequirementHistoryCoverage.PARTIAL ? first : second;
     }
 
     private List<CompositionConflict> detectConflicts(List<ProviderContribution> contributions) {

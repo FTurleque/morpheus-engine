@@ -26,6 +26,11 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
+import com.morpheus.domain.requirement.RequirementWritingKind;
+import com.morpheus.domain.requirement.RequirementWriting;
+import com.morpheus.domain.requirement.RequirementHistoryCoverage;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -137,11 +142,45 @@ class MultiProviderCompositionDuplicationTest {
         assertEquals(5, result.content().archivedChangesLeftOut());
     }
 
+    /** Two providers writing under one external key hold two identities, each with its own history and coverage. */
+    @Test
+    void theRequirementHistoryOfEachSourceIsKeptApart() {
+        NormalizedProjectContent high = withArchivedAddition(
+                content(HIGH, "Statement", "Session", "Scenario", "Task"), HIGH, RequirementHistoryCoverage.COMPLETE);
+        NormalizedProjectContent low = withArchivedAddition(
+                content(LOW, "Statement", "Session", "Scenario", "Task"), LOW, RequirementHistoryCoverage.PARTIAL);
+
+        RequirementHistory history = compose(high, low).content().requirementHistory();
+
+        assertEquals(Map.of(HIGH, RequirementHistoryCoverage.COMPLETE, LOW, RequirementHistoryCoverage.PARTIAL),
+                history.coverageByProvider());
+        assertEquals(
+                Set.of(high.requirements().getFirst().id(), low.requirements().getFirst().id()),
+                history.writings().stream().map(RequirementWriting::requirementId).collect(Collectors.toSet()));
+    }
+
+    private static NormalizedProjectContent withArchivedAddition(
+            NormalizedProjectContent base, ProviderId provider, RequirementHistoryCoverage coverage) {
+        ChangeProposal active = base.changes().getFirst();
+        ChangeProposal archived = new ChangeProposal(
+                ChangeId.generate(), active.projectId(), Optional.of("archived-" + provider.value()), "Archived",
+                "Intent", List.of(), List.of(), List.of(), ChangeSourceFiling.archived(Optional.empty()),
+                active.provenance());
+        RequirementWriting writing = new RequirementWriting(
+                archived.id(), 0, RequirementWritingKind.ADDED, base.requirements().getFirst().id(), Optional.empty(),
+                Optional.empty(), "Requirement", SourceLocator.file("specs/" + provider.value() + ".md"));
+        return new NormalizedProjectContent(
+                base.project(), base.specifications(), base.requirements(), base.scenarios(),
+                List.of(active, archived), base.requirementDeltas(), base.constraints(), base.designDecisions(),
+                base.tasks(), base.acceptanceCriteria(), base.evidence(), base.diagnostics(), 0,
+                new RequirementHistory(List.of(writing), Map.of(provider, coverage)));
+    }
+
     private static NormalizedProjectContent leavingOut(int archivedChanges, NormalizedProjectContent base) {
         return new NormalizedProjectContent(
                 base.project(), base.specifications(), base.requirements(), base.scenarios(), base.changes(),
                 base.requirementDeltas(), base.constraints(), base.designDecisions(), base.tasks(),
-                base.acceptanceCriteria(), base.evidence(), base.diagnostics(), archivedChanges);
+                base.acceptanceCriteria(), base.evidence(), base.diagnostics(), archivedChanges, RequirementHistory.none());
     }
 
     @Test
@@ -158,7 +197,7 @@ class MultiProviderCompositionDuplicationTest {
         var content = new NormalizedProjectContent(
                 base.project(), base.specifications(), List.of(sharingTheSpecificationKey), base.scenarios(),
                 List.of(changeSharingIt), base.requirementDeltas(), base.constraints(), base.designDecisions(),
-                base.tasks(), base.acceptanceCriteria(), base.evidence(), base.diagnostics(), 0);
+                base.tasks(), base.acceptanceCriteria(), base.evidence(), base.diagnostics(), 0, RequirementHistory.none());
 
         var result = service.compose(List.of(contribution(HIGH, 100, content)));
 
@@ -288,7 +327,7 @@ class MultiProviderCompositionDuplicationTest {
         return new NormalizedProjectContent(
                 new ProjectSpecification(project, projectName, SourceLocator.file("/srv/workspace/" + provider.value())),
                 List.of(specification), List.of(requirement), List.of(scenario), List.of(change), List.of(),
-                List.of(constraint), List.of(decision), List.of(task), List.of(criterion), List.of(evidence), diagnostics, 0);
+                List.of(constraint), List.of(decision), List.of(task), List.of(criterion), List.of(evidence), diagnostics, 0, RequirementHistory.none());
     }
 
     private static Provenance provenance(ProviderId provider, Evidence evidence, String externalId) {

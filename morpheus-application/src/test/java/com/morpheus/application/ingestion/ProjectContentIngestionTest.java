@@ -15,6 +15,7 @@ import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecification;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.source.SourceLocator;
 import org.junit.jupiter.api.Test;
 
@@ -217,7 +218,7 @@ class ProjectContentIngestionTest {
         statuses.put(ReadCategory.REQUIREMENT_DELTAS, ReadCategoryStatus.UNSUPPORTED);
         NormalizedProjectContent truncated = new NormalizedProjectContent(
                 new ProjectSpecification(PROJECT, "workspace", SourceLocator.file("/srv/workspace")), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 3);
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), 3, RequirementHistory.none());
 
         NormalizedProjectContent published = new ProjectContentIngestion(
                 reader(Optional.of(truncated), statuses, null)).read(WORKSPACE, PROJECT, RESOLVER);

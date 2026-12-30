@@ -26,6 +26,7 @@ class MorpheusMcpToolCatalogTest {
                 "get_design_decisions",
                 "get_implementation_tasks",
                 "trace_requirement",
+                "get_requirement_history",
                 "get_change_context",
                 "get_specification_context",
                 "get_change_status",

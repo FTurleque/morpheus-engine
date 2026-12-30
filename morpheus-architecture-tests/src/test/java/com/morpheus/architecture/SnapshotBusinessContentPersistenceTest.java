@@ -29,6 +29,7 @@ import com.morpheus.domain.evidence.SourceRange;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -133,7 +134,7 @@ class SnapshotBusinessContentPersistenceTest {
                 fixture.snapshotId(), fixture.versionId(),
                 List.of(content.specifications().get(0), content.specifications().get(0)),
                 content.scenarios(), content.changes(), content.constraints(), content.designDecisions(), content.tasks(),
-                content.acceptanceCriteria(), content.evidence(), 0));
+                content.acceptanceCriteria(), content.evidence(), 0, RequirementHistory.none()));
         assertEquals("duplicate specifications identity: " + content.specifications().get(0).id(),
                 duplicateFailure.getMessage());
 
@@ -141,7 +142,7 @@ class SnapshotBusinessContentPersistenceTest {
                 ConstraintId.generate(), ChangeId.generate(), "must remain auditable", content.constraints().get(0).provenance());
         IllegalArgumentException brokenChangeFailure = assertThrows(IllegalArgumentException.class, () -> new SnapshotBusinessContent(
                 fixture.snapshotId(), fixture.versionId(), content.specifications(), content.scenarios(), content.changes(),
-                List.of(broken), content.designDecisions(), content.tasks(), content.acceptanceCriteria(), content.evidence(), 0));
+                List.of(broken), content.designDecisions(), content.tasks(), content.acceptanceCriteria(), content.evidence(), 0, RequirementHistory.none()));
         assertEquals("constraint references unknown change: " + broken.id(), brokenChangeFailure.getMessage());
 
         Specification unknownEvidence = new Specification(
@@ -149,7 +150,7 @@ class SnapshotBusinessContentPersistenceTest {
                 provenance(EvidenceId.generate(), "specs/unknown.md", "SPEC-UNKNOWN"));
         IllegalArgumentException unknownEvidenceFailure = assertThrows(IllegalArgumentException.class, () -> new SnapshotBusinessContent(
                 fixture.snapshotId(), fixture.versionId(), List.of(unknownEvidence), List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), content.evidence(), 0));
+                List.of(), List.of(), List.of(), content.evidence(), 0, RequirementHistory.none()));
         assertEquals("provenance references unknown evidence: " + unknownEvidence.provenance().evidenceId(),
                 unknownEvidenceFailure.getMessage());
 
@@ -164,7 +165,7 @@ class SnapshotBusinessContentPersistenceTest {
                 content.acceptanceCriteria().getFirst().provenance());
         IllegalArgumentException brokenVerificationFailure = assertThrows(IllegalArgumentException.class, () -> new SnapshotBusinessContent(
                 fixture.snapshotId(), fixture.versionId(), content.specifications(), content.scenarios(), content.changes(),
-                content.constraints(), content.designDecisions(), content.tasks(), List.of(brokenVerificationEvidence), content.evidence(), 0));
+                content.constraints(), content.designDecisions(), content.tasks(), List.of(brokenVerificationEvidence), content.evidence(), 0, RequirementHistory.none()));
         assertEquals("provenance references unknown evidence: "
                 + brokenVerificationEvidence.verificationEvidenceIds().getFirst(),
                 brokenVerificationFailure.getMessage());
@@ -302,7 +303,7 @@ class SnapshotBusinessContentPersistenceTest {
         SnapshotBusinessContent base = fixture.content();
         SnapshotBusinessContent stored = new SnapshotBusinessContent(
                 base.snapshotId(), base.specificationVersionId(), base.specifications(), base.scenarios(), base.changes(),
-                base.constraints(), base.designDecisions(), base.tasks(), base.acceptanceCriteria(), evidence, 0);
+                base.constraints(), base.designDecisions(), base.tasks(), base.acceptanceCriteria(), evidence, 0, RequirementHistory.none());
 
         MemorySpecificationKnowledgeStore memoryCore = new MemorySpecificationKnowledgeStore();
         MemorySnapshotBusinessContentStore memoryContent = new MemorySnapshotBusinessContentStore(memoryCore, memoryCore);
@@ -368,7 +369,7 @@ class SnapshotBusinessContentPersistenceTest {
         SnapshotBusinessContent content() {
             return new SnapshotBusinessContent(
                     base.snapshotId(), base.specificationVersionId(), base.specifications(), base.scenarios(), changes,
-                    constraints, decisions, tasks, criteria, evidence, 2);
+                    constraints, decisions, tasks, criteria, evidence, 2, RequirementHistory.none());
         }
 
         private EvidenceId evidence(String name) {
@@ -473,14 +474,14 @@ class SnapshotBusinessContentPersistenceTest {
                 base.tasks(),
                 base.acceptanceCriteria(),
                 base.evidence(),
-                base.archivedChangesLeftOut());
+                base.archivedChangesLeftOut(), RequirementHistory.none());
     }
 
     private SnapshotBusinessContent leavingOut(int archivedChanges, SnapshotBusinessContent base) {
         return new SnapshotBusinessContent(
                 base.snapshotId(), base.specificationVersionId(), base.specifications(), base.scenarios(), base.changes(),
                 base.constraints(), base.designDecisions(), base.tasks(), base.acceptanceCriteria(), base.evidence(),
-                archivedChanges);
+                archivedChanges, RequirementHistory.none());
     }
 
     private void seed(
@@ -587,7 +588,7 @@ class SnapshotBusinessContentPersistenceTest {
                 List.of(task),
                 List.of(verified, notVerified),
                 List.of(evidence, verificationEvidence),
-                0);
+                0, RequirementHistory.none());
         return new Fixture(
                 projectId,
                 snapshotId,

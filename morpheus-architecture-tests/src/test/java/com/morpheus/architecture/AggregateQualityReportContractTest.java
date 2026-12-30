@@ -26,6 +26,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -246,7 +247,7 @@ class AggregateQualityReportContractTest {
                 List.of(),
                 List.of(),
                 fixture.activeContent().evidence(),
-                0));
+                0, RequirementHistory.none()));
     }
 
     private record Fixture(
@@ -319,7 +320,7 @@ class AggregateQualityReportContractTest {
                     List.of(task),
                     List.of(),
                     List.of(evidence),
-                    0);
+                    0, RequirementHistory.none());
             List<TraceabilityLink> links = List.of(
                     link(
                             new TraceabilityEntityRef(TraceabilityEntityKind.CHANGE, change.id().value()),

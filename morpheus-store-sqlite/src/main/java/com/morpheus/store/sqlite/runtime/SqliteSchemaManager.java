@@ -60,8 +60,9 @@ final class SqliteSchemaManager {
                     "/db/migration/V027__drop_unread_policy_audit_index.sql"),
             new Migration(28, "project-provider", "/db/migration/V028__project_provider.sql"),
             new Migration(29, "change-source-filing", "/db/migration/V029__change_source_filing.sql"),
-            new Migration(30, "archived-changes-left-out", "/db/migration/V030__archived_changes_left_out.sql"));
-    static final int SUPPORTED_SCHEMA_VERSION = 30;
+            new Migration(30, "archived-changes-left-out", "/db/migration/V030__archived_changes_left_out.sql"),
+            new Migration(31, "requirement-history", "/db/migration/V031__requirement_history.sql"));
+    static final int SUPPORTED_SCHEMA_VERSION = 31;
 
     /** The one read of the ledger, shared by the verification of an operation and that of a backup. */
     static final String LEDGER_READ = "SELECT version, name, checksum FROM schema_migrations ORDER BY version";

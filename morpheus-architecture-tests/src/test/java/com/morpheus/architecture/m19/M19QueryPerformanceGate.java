@@ -20,6 +20,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -187,7 +188,7 @@ class M19QueryPerformanceGate {
                     provenance));
         }
         return new SnapshotBusinessContent(snapshotId, versionId, List.of(), scenarios, List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(evidence), 0);
+                List.of(), List.of(), List.of(evidence), 0, RequirementHistory.none());
     }
 
     private RequirementVersionRecord requirementRecord(

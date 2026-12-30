@@ -41,7 +41,7 @@ class MorpheusMcpServerContractTest {
                 .filter(specification -> catalogued.contains(specification.tool().name()))
                 .toList();
 
-        assertEquals(14, specifications.size());
+        assertEquals(15, specifications.size());
         specifications.forEach(specification -> assertNotNull(specification.tool()));
     }
 

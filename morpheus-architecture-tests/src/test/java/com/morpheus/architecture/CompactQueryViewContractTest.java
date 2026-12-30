@@ -45,6 +45,7 @@ import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.reference.ResolvedExternalTarget;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -250,7 +251,7 @@ class CompactQueryViewContractTest {
                 List.of(task),
                 List.of(),
                 List.of(evidence),
-                0);
+                0, RequirementHistory.none());
 
         CompactChangeContextView view = new CompactQueryViewService(new FixedContentStore(content)).changeContext(result);
 
@@ -431,7 +432,7 @@ class CompactQueryViewContractTest {
                 TaskId.generate(), changeId, Optional.of("1.1"), "Task", true, provenance(ofTask.id(), "OLD-T"));
         SnapshotBusinessContent content = new SnapshotBusinessContent(
                 snapshotId, versionId, List.of(), List.of(), List.of(change), List.of(), List.of(decision), List.of(task),
-                List.of(), List.of(ofChange, ofDecision, ofTask), 0);
+                List.of(), List.of(ofChange, ofDecision, ofTask), 0, RequirementHistory.none());
         TraceabilityEntityRef root = ref(TraceabilityEntityKind.CHANGE, changeId.value());
         ChangeContextResult result = new ChangeContextResult(
                 activeSnapshot(snapshotId, projectId), changeId, Optional.of(change), List.of(), List.of(), List.of(),
@@ -536,7 +537,7 @@ class CompactQueryViewContractTest {
                 List.of(),
                 List.of(),
                 evidence,
-                0);
+                0, RequirementHistory.none());
     }
 
     private Evidence evidence(String source, int start, int end, String hash) {

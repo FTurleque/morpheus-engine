@@ -120,17 +120,23 @@ romprait les clients qui l'appellent.
 
 - `ArchivedChangesReaderArchitectureTest` (`morpheus-architecture-tests`) : seuls des lecteurs nommés reçoivent les
   changements archivés d'un snapshot.
-- `ProviderAntiLockInTest` (même module) : neutralité du domaine et des consommateurs.
+- `ProviderAntiLockInTest` (même module) : neutralité du domaine et des consommateurs ; aucun provider sans archive ne
+  déclare d'historique lu.
+- `OpenSpecArchivedRequirementReaderTest` (`morpheus-provider-openspec`) : natures, identités, déclarations laissées de côté,
+  couverture et budget.
+- `RequirementHistoryQueryServiceTest` (`morpheus-architecture-tests`, deux stores) : renommages, borne, ordre, positions,
+  pages et chaque raison d'origine inconnue.
+- `RequirementHistoryIsAnsweredAlikeTest` (même module) : même réponse et mêmes refus sur la CLI, MCP et HTTP, base non
+  écrite par la lecture.
+- `SqliteRequirementHistoryPersistenceTest` (`morpheus-store-sqlite`) : relecture après réouverture, index et contraintes.
 
 ### Manual Enforcement
 
 - La revue vérifie qu'aucun service de trace, de qualité ou d'analyse ne lit une écriture archivée.
-- Les règles 1 à 7 sont livrées et prouvées par le changement OpenSpec
-  `link-a-requirement-to-the-changes-that-wrote-it`.
 
 ## References
 
-- Changement OpenSpec : `link-a-requirement-to-the-changes-that-wrote-it`.
+- Changement OpenSpec : `2026-12-30-link-a-requirement-to-the-changes-that-wrote-it`.
 - Vues arc42 : [section 9, décisions](../arc42/09-decisions.md).
 - Étude ou PR : aucune.
 - Voir aussi : [ADR-0121](ARCH-0121-modele-normalise-neutre-vis-a-vis-des-providers.md) (deltas et clés),

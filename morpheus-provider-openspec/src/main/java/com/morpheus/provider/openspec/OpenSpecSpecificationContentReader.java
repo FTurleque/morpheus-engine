@@ -28,6 +28,9 @@ import com.morpheus.domain.provider.ProviderProbeResult;
 import com.morpheus.domain.provider.ProviderProbeStatus;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
+import com.morpheus.domain.requirement.RequirementHistory;
+import com.morpheus.domain.requirement.RequirementHistoryCoverage;
+import com.morpheus.domain.requirement.RequirementWriting;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.task.ImplementationTask;
@@ -160,7 +163,8 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
                 List.of(),
                 state.evidence,
                 diagnostics,
-                state.archivesLeftOut);
+                state.archivesLeftOut,
+                state.requirementHistory());
 
         return new ProviderReadResult(providerId(), Optional.of(content), reports, diagnostics);
     }
@@ -208,9 +212,10 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         state.refusedActiveChanges = active.refusals().size();
         int rejectedActive = readActiveChanges(active.roots(), request, identityResolver, probe, diagnostics, budget, state);
         state.archiveExcluded = !request.includesArchivedChanges();
-        if (!state.archiveExcluded
-                && (needChangeMetadata || requested.contains(ReadCategory.ARCHIVES))
-                && probe.capabilities().contains(ProviderCapability.READ_ARCHIVES)) {
+        // A workspace without an archive directory has an archive read whole, which holds nothing.
+        state.historyRead = !state.archiveExcluded
+                && (needChangeMetadata || requested.contains(ReadCategory.ARCHIVES));
+        if (state.historyRead && probe.capabilities().contains(ProviderCapability.READ_ARCHIVES)) {
             readArchive(request, identityResolver, probe, diagnostics, archiveBudget, state);
         }
         state.rejectedChanges = state.refusedActiveChanges + rejectedActive + state.rejectedArchives;
@@ -288,6 +293,8 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         addDistinct(diagnostics, read.warnings());
         state.rejectedArchives = read.rejectedChanges().size();
         state.archivesLeftOut = read.leftOut();
+        state.writings.addAll(read.writings());
+        state.writingsLeftAside = read.writingsLeftAside();
     }
 
     private void addChanges(NormalizedProjectContent changes, List<Diagnostic> diagnostics, ReadState state) {
@@ -597,5 +604,18 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         private int droppedRequirementDeltas;
         private int skippedRequirementDeltas;
         private int unclosedCodeFences;
+        private final List<RequirementWriting> writings = new ArrayList<>();
+        private boolean historyRead;
+        private boolean writingsLeftAside;
+
+        /** What a change left out, rejected or half attributed declares is unknown: the history is then partial. */
+        private RequirementHistory requirementHistory() {
+            if (!historyRead) {
+                return RequirementHistory.none();
+            }
+            boolean partial = writingsLeftAside || archivesLeftOut > 0 || rejectedArchives > 0;
+            return new RequirementHistory(writings, Map.of(OpenSpecSpecificationProvider.ID,
+                    partial ? RequirementHistoryCoverage.PARTIAL : RequirementHistoryCoverage.COMPLETE));
+        }
     }
 }

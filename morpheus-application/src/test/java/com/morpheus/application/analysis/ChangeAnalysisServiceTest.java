@@ -27,6 +27,7 @@ import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
 import com.morpheus.domain.requirement.RequirementDeltaId;
 import com.morpheus.domain.requirement.RequirementDeltaKind;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -373,7 +374,7 @@ class ChangeAnalysisServiceTest {
                     Optional.empty(), provenance());
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(),
                     List.of(specification), scenarios, List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/r.md"), Optional.empty(), Optional.empty())), 0));
+                    List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/r.md"), Optional.empty(), Optional.empty())), 0, RequirementHistory.none()));
         }
 
         @Override public void putSnapshotContent(SnapshotBusinessContent content) {

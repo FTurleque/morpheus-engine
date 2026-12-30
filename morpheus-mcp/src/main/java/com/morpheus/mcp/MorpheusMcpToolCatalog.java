@@ -64,6 +64,11 @@ public final class MorpheusMcpToolCatalog {
             tool("trace_requirement", "Return bounded deterministic traceability context for one CURRENT requirement.",
                     List.of(projectId(), requirementId(), depth("requirement")),
                     "projectId", "requirementId"),
+            tool("get_requirement_history",
+                    "Return what archived changes declare to have written to one CURRENT requirement, followed through "
+                            + "its renamings, oldest first, with the change it comes from when the history proves it.",
+                    List.of(projectId(), requirementId(), offset(), limit()),
+                    "projectId", "requirementId"),
             tool("get_change_context", "Return bounded deterministic context and traceability for one change.",
                     List.of(projectId(), changeId(), depth("change")),
                     "projectId", "changeId"),

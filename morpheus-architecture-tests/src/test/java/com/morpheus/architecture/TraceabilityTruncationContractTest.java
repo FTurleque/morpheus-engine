@@ -19,6 +19,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -171,7 +172,7 @@ class TraceabilityTruncationContractTest {
         content.putSnapshotContent(new SnapshotBusinessContent(
                 snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                 List.of(),
-                0));
+                0, RequirementHistory.none()));
         RequirementId requirementId = RequirementId.generate();
         core.putRequirementVersion(requirement(snapshotId, versionId, requirementId));
         star(snapshotId, new TraceabilityEntityRef(TraceabilityEntityKind.REQUIREMENT, requirementId.value()),

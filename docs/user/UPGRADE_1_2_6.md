@@ -19,14 +19,15 @@ fait vers elle.
 1.2.5 program files  -> remplacés par 1.2.6
 persistent data      -> conservées
 configuration        -> conservée
-SQLite schema        -> V029 (1.2.5) vers V030
+SQLite schema        -> V029 (1.2.5) vers V031
 retour à 1.2.5       -> par restauration d'une sauvegarde prise avant la mise à niveau
 ```
 
-Migration appliquée à la première ouverture de la base :
+Migrations appliquées à la première ouverture de la base :
 
 ```text
 V030  archived changes left out
+V031  requirement history
 ```
 
 V030 ajoute à chaque snapshot un nombre : combien de changements archivés sa publication a laissés de côté. Il vaut zéro pour
@@ -35,7 +36,28 @@ ancienne ne lisait pas l'archive. Si la dernière synchronisation d'un projet da
 `morpheus sync --project <projectId> --force`, ou `morpheus composition sync --project <projectId>` pour un projet composé, pour
 publier l'archive et un nombre exact. **Une base migrée ne se rouvre pas avec 1.2.5.**
 
+V031 ajoute les écritures que les changements archivés déclarent sur les exigences. Les snapshots existants n'en ont pas :
+leur historique répond `HISTORY_NOT_READ`, et une synchronisation sans fichier modifié ne publie rien. Lancer une fois
+`morpheus sync --project <projectId> --force`, ou `morpheus composition sync --project <projectId>`, pour le publier.
+
 ## Changements à connaître
+
+**Nouveau : l'historique d'une exigence.** `morpheus requirements history --requirement <requirementId>`, l'outil MCP
+`get_requirement_history` et `GET /api/v1/projects/{projectId}/requirements/{requirementId}/history` rendent les changements
+archivés qui disent l'avoir écrite, et le changement d'origine quand l'archive le prouve
+([CLI.md, § 8](CLI.md#8-requirements)).
+
+**La publication OpenSpec ouvre les deltas des changements archivés.** 1.2.5 n'ouvrait pas leurs fichiers
+`specs/<capacité>/spec.md`. 1.2.6 les lit pour l'historique, sans juger les énoncés ni les scénarios. Ce qui change :
+
+- un delta archivé qui n'est pas du texte UTF-8 ou qui ne s'ouvre pas, ou un lien sous le `specs/` d'un changement archivé,
+  refuse la publication ; le snapshot en service reste en place. À faire : corriger ou retirer le fichier nommé, puis relancer ;
+- les deltas comptent dans le budget de l'archive : davantage de changements peuvent être laissés de côté, et un delta qui
+  dépasse à lui seul une borne écarte son changement ;
+- de nouveaux avertissements peuvent apparaître : une déclaration d'exigence qui ne peut pas être attribuée
+  (`PARTIAL_INGESTION`), un bloc de code jamais fermé (`UNCLOSED_CODE_FENCE`). L'historique est alors lu en partie ;
+- la synchronisation est plus lente. Sur ce dépôt (216 changements archivés, Windows 10), `sync --force` passe de 27,8 s à
+  37,0 s en médiane, soit environ un tiers de plus.
 
 **Une archive OpenSpec trop grande ne bloque plus la publication.** Les changements archivés ont leur propre budget de lecture,
 aux mêmes bornes que le contenu courant. Quand l'archive le dépasse, la synchronisation publie le contenu courant en entier et
@@ -218,7 +240,8 @@ sections, par exemple `ADDED` et `MODIFIED`, `analyze-change` sort en 4 et non p
 requirement <clé> (ADDED, MODIFIED); write one`. L'outil MCP `analyze_change` rend toujours une erreur ; son texte nomme maintenant le
 changement, l'exigence par sa clé et les sections. À faire : un script qui lisait 2 traite 4 ; garder une seule section, puis relancer.
 
-**Plugins provider : à reconstruire.** L'API du SDK passe à la version 2. Un plugin qui déclare `sdk.apiVersion=1` est refusé avant
+**Plugins provider : à reconstruire.** Un plugin qui construit `NormalizedProjectContent` par son constructeur canonique doit
+aussi lui donner un historique d'exigences. L'API du SDK passe à la version 2. Un plugin qui déclare `sdk.apiVersion=1` est refusé avant
 d'être chargé, avec `SDK_API_VERSION_MISMATCH` ; il reste visible dans la liste des plugins. Le reconstruire contre 1.2.6 et
 déclarer `sdk.apiVersion=2` ([PROVIDER_SDK.md](../developer/PROVIDER_SDK.md)). Le nouveau JAR a une autre empreinte SHA-256 : mettre
 à jour celle que l'activation reçoit. Les providers livrés avec MORPHEUS ne sont pas concernés.
@@ -308,7 +331,7 @@ Elle se prend **avec la version déjà installée**, avant d'installer la nouvel
 
 **Pourquoi la prendre avec la version installée.** `server backup create` ouvre la base avant de la copier, et l'ouvrir
 migre une base plus ancienne que le programme : une sauvegarde est toujours amenée au schéma du programme qui l'exécute.
-Créée avec 1.2.6, elle est déjà en V030, et `server restore` de 1.2.5 la refuse.
+Créée avec 1.2.6, elle est déjà en V031, et `server restore` de 1.2.5 la refuse.
 
 **Le filet.** À sa première ouverture d'une base au schéma plus ancien que le sien, 1.2.6 en écrit lui-même une copie avant
 de la migrer, à côté de la base :
@@ -336,20 +359,20 @@ morpheus --json product-info
 ```
 
 La première commande qui ouvre la base la migre. Une sauvegarde créée à partir de ce moment, puis vérifiée par
-`server backup verify`, annonce le schéma 30 dans son champ `schemaVersion`.
+`server backup verify`, annonce le schéma 31 dans son champ `schemaVersion`.
 
 ## Retour à 1.2.5
 
 Réinstaller les fichiers 1.2.5 ne suffit pas : le programme 1.2.5 refuse d'ouvrir une base migrée, avec
 
 ```text
-SQLite schema version 30 is newer than supported 29
+SQLite schema version 31 is newer than supported 29
 ```
 
 Il n'existe pas de migration descendante. Le retour se fait ainsi :
 
 1. Arrêter tous les processus MORPHEUS 1.2.6.
-2. Mettre de côté une copie de la base V030, pour diagnostic.
+2. Mettre de côté une copie de la base V031, pour diagnostic.
 3. Remettre le programme 1.2.5.
 4. Restaurer, avec 1.2.5, la sauvegarde prise avant la mise à niveau, ou à défaut la copie avant migration que 1.2.6 a écrite :
 

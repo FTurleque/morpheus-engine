@@ -33,6 +33,7 @@ import com.morpheus.domain.portfolio.PortfolioMembershipStatus;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -404,13 +405,13 @@ class QuerySourceBudgetTest {
                         AcceptanceCriterionId.generate(), Optional.empty(), Optional.of(change.id()), "Criterion",
                         "Condition", VerificationStatus.NOT_VERIFIED, List.of(), provenance)),
                 List.of(evidence),
-                0);
+                0, RequirementHistory.none());
     }
 
     private static SnapshotBusinessContent evidenceOnly(KnowledgeSnapshotId snapshotId, int count) {
         return new SnapshotBusinessContent(
                 snapshotId, SpecificationVersionId.generate(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of(), List.of(), IntStream.range(0, count).mapToObj(index -> evidence()).toList(), 0);
+                List.of(), List.of(), IntStream.range(0, count).mapToObj(index -> evidence()).toList(), 0, RequirementHistory.none());
     }
 
     private static Evidence evidence() {

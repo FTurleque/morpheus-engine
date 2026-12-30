@@ -67,6 +67,7 @@ final class MorpheusRemoteRoutePolicy {
             route("projects/{projectId}/requirements", Map.of(GET, MorpheusRemoteRole.READ)),
             route("projects/{projectId}/requirements/{requirementId}", Map.of(GET, MorpheusRemoteRole.READ)),
             route("projects/{projectId}/requirements/{requirementId}/trace", Map.of(GET, MorpheusRemoteRole.READ)),
+            route("projects/{projectId}/requirements/{requirementId}/history", Map.of(GET, MorpheusRemoteRole.READ)),
             route("projects/{projectId}/requirements/{requirementId}/augmented-context",
                     Map.of(POST, MorpheusRemoteRole.READ)),
 

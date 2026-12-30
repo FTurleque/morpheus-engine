@@ -273,6 +273,21 @@ dans la clé, le titre et l'énoncé de l'exigence, et dans le titre, l'action e
 termes d'une même recherche peuvent être répartis entre ces textes. La casse et les accents sont ignorés : `specification`
 trouve « spécification », et inversement ; le texte rendu garde ses accents.
 
+Pour savoir quels changements archivés disent avoir écrit une exigence :
+
+```bash
+morpheus requirements history --project <projectId> --requirement <requirementId> [--offset N] [--limit N]
+```
+
+Les écritures vont de la plus ancienne à la plus récente, à travers les renommages déclarés. La ligne `origin=` nomme le
+changement d'origine seulement quand l'archive le prouve ; sinon elle vaut `UNKNOWN` avec une raison. Une ligne de renommage
+ajoute `from=<ancien titre>`, et une écriture que les dates d'archivage ne placent pas avec certitude ajoute `position=UNKNOWN`.
+`HISTORY_NOT_READ` veut dire que la dernière publication n'a pas lu d'historique pour le provider de l'exigence. Pour une
+publication antérieure à la 1.2.6, lancer `morpheus sync --project <projectId> --force`, ou
+`morpheus composition sync --project <projectId>` pour un projet composé. Un provider sans archive, comme Structured Markdown,
+n'en lit jamais : resynchroniser n'y change rien.
+Une écriture est ce qu'un changement déclare, pas une preuve qu'il a été appliqué.
+
 Une recherche rend d'abord les exigences dont le titre ou la clé contient tous les termes, puis celles qui ont aussi besoin
 de leur énoncé, puis celles qui ont besoin de leurs scénarios. À l'intérieur de chaque groupe, et quand `--query` est absent
 ou vide, l'ordre est celui des identités, toujours le même pour un même instantané. Aucun réglage

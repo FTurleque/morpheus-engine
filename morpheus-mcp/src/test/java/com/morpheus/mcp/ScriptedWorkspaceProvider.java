@@ -27,6 +27,7 @@ import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
 import com.morpheus.domain.requirement.RequirementDeltaId;
 import com.morpheus.domain.requirement.RequirementDeltaKind;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.Specification;
@@ -144,7 +145,7 @@ final class ScriptedWorkspaceProvider implements SpecificationProvider, Specific
                 })
                 .toList();
         return new NormalizedProjectContent(project, List.of(specification), requirements, List.of(), List.of(change),
-                proposed, List.of(), List.of(), List.of(), List.of(), List.of(evidence), warnings, 0);
+                proposed, List.of(), List.of(), List.of(), List.of(), List.of(evidence), warnings, 0, RequirementHistory.none());
     }
 
     private static List<String> titles(Path workspace, Path source) {

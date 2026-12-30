@@ -265,6 +265,28 @@ paths:
       operationId: traceRequirement
       responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
+  /projects/{projectId}/requirements/{requirementId}/history:
+    parameters:
+      - {$ref: '#/components/parameters/ProjectId'}
+      - {$ref: '#/components/parameters/RequirementId'}
+      - {$ref: '#/components/parameters/Offset'}
+      - {$ref: '#/components/parameters/Limit'}
+    get:
+      operationId: getRequirementHistory
+      description: >-
+        What the archived changes of the ACTIVE snapshot declare to have written to one current requirement, followed back
+        through its renamings and ordered oldest first. A writing is what a change declares, not proof that it was applied.
+      responses:
+        '200':
+          description: One page of the history, with the origin judged on the whole history.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RequirementHistorySuccessEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+
   /projects/{projectId}/requirements/{requirementId}/augmented-context:
     parameters:
       - {$ref: '#/components/parameters/ProjectId'}
@@ -665,6 +687,73 @@ components:
       properties:
         apiVersion: {const: v1}
         data: {$ref: '#/components/schemas/CompositionConflictPage'}
+
+    RequirementHistoryChange:
+      type: object
+      additionalProperties: false
+      required: [id, key, title, archivedOn]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        key: {type: string, description: Empty when the source gives the change no key.}
+        title: {type: string, minLength: 1}
+        archivedOn: {type: string, description: ISO date, empty when the source dates no archiving.}
+
+    RequirementHistoryUnknownReason:
+      type: string
+      enum: [HISTORY_NOT_READ, HISTORY_PARTIALLY_READ, RENAMING_DEPTH_REACHED, NO_WRITING_FOUND, ADDITION_NOT_FOUND, SEVERAL_ADDITIONS, ADDITION_NOT_FIRST]
+
+    RequirementHistoryOrigin:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [state, change]
+          properties:
+            state: {const: KNOWN}
+            change: {$ref: '#/components/schemas/RequirementHistoryChange'}
+        - type: object
+          additionalProperties: false
+          required: [state, reason]
+          properties:
+            state: {const: UNKNOWN}
+            reason: {$ref: '#/components/schemas/RequirementHistoryUnknownReason'}
+
+    RequirementHistoryWriting:
+      type: object
+      additionalProperties: false
+      required: [kind, title, previousTitle, source, position, change]
+      properties:
+        kind: {type: string, enum: [ADDED, MODIFIED, REMOVED, RENAMED]}
+        title: {type: string, minLength: 1}
+        previousTitle: {type: string, description: Empty unless the writing is a renaming.}
+        source: {type: string, minLength: 1, description: Delta file, relative to the workspace.}
+        position: {type: string, enum: [KNOWN, UNKNOWN], description: UNKNOWN when no date places the change apart from another change of the history.}
+        change: {$ref: '#/components/schemas/RequirementHistoryChange'}
+
+    RequirementHistoryPage:
+      type: object
+      additionalProperties: false
+      required: [snapshotId, requirementId, title, origin, archivedChangesLeftOut, offset, limit, totalMatches, hasMore, items]
+      properties:
+        snapshotId: {$ref: '#/components/schemas/Uuid'}
+        requirementId: {$ref: '#/components/schemas/Uuid'}
+        title: {type: string, minLength: 1}
+        origin: {$ref: '#/components/schemas/RequirementHistoryOrigin'}
+        archivedChangesLeftOut: {type: integer, minimum: 0}
+        offset: {type: integer, minimum: 0}
+        limit: {type: integer, minimum: 1, maximum: 100}
+        totalMatches: {type: integer, minimum: 0}
+        hasMore: {type: boolean}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RequirementHistoryWriting'}
+
+    RequirementHistorySuccessEnvelope:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, data]
+      properties:
+        apiVersion: {const: v1}
+        data: {$ref: '#/components/schemas/RequirementHistoryPage'}
 
     VerificationStatus:
       type: string

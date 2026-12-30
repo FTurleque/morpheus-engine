@@ -18,6 +18,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -169,7 +170,7 @@ class RequirementSearchRelevanceContractTest {
         content.putSnapshotContent(new SnapshotBusinessContent(SNAPSHOT, VERSION, List.of(), List.of(
                 scenario(20, JOURNAL, "Accès refusé", "Une session est refusée"),
                 scenario(21, REFUSED_REQUEST, "Cas nominal", "La requête est refusée")), List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(EVIDENCE), 0));
+                List.of(), List.of(), List.of(EVIDENCE), 0, RequirementHistory.none()));
         snapshots.activateSnapshot(SNAPSHOT, Optional.empty());
     }
 

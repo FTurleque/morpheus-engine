@@ -26,6 +26,7 @@ import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderCapability;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -166,7 +167,7 @@ class TaskAcceptanceQualityContractTest {
                 List.of(),
                 fixture.activeContent().acceptanceCriteria(),
                 fixture.activeContent().evidence(),
-                0);
+                0, RequirementHistory.none());
 
         var core = new MemorySpecificationKnowledgeStore();
         var content = new MemorySnapshotBusinessContentStore(core, core);
@@ -575,7 +576,7 @@ class TaskAcceptanceQualityContractTest {
                     tasks,
                     List.of(),
                     List.of(evidence),
-                    0);
+                    0, RequirementHistory.none());
         }
     }
 }

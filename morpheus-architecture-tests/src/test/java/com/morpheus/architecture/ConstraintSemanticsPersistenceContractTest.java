@@ -21,6 +21,7 @@ import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -120,7 +121,7 @@ class ConstraintSemanticsPersistenceContractTest {
                 List.of(),
                 List.of(),
                 fixture.content().evidence(),
-                0));
+                0, RequirementHistory.none()));
         assertEquals("provenance references unknown evidence: " + broken.supportingEvidenceIds().getFirst(),
                 failure.getMessage());
     }
@@ -164,7 +165,7 @@ class ConstraintSemanticsPersistenceContractTest {
                 List.of(),
                 List.of(),
                 List.of(definition, support),
-                0);
+                0, RequirementHistory.none());
         return new Fixture(projectId, snapshotId, versionId, support.id(), content);
     }
 

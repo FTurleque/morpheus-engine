@@ -38,6 +38,7 @@ import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
 import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -282,7 +283,7 @@ public final class PublishedSnapshotWorld {
 
     public SnapshotBusinessContent content() {
         return new SnapshotBusinessContent(contentSnapshotOverride.orElse(active.id()), specificationVersionId,
-                specifications, scenarios, changes, constraints, decisions, tasks, criteria, evidence, archivedLeftOut);
+                specifications, scenarios, changes, constraints, decisions, tasks, criteria, evidence, archivedLeftOut, RequirementHistory.none());
     }
 
     public SpecificationKnowledgeStore snapshots() {

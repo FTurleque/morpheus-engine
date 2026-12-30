@@ -19,7 +19,8 @@ demande. Il ne compte dans aucune mesure ni décision qui porte sur le travail e
   (`MorpheusChangeCli`), MCP (`MorpheusChangeMcpTools`) et HTTP (`MorpheusChangesHttpRoutes`).
 - **Inclus** : la lecture de l'archive, la persistance du rangement, l'exclusion par défaut, le filtre `archived`, le
   décompte des changements archivés laissés de côté et l'identité d'un changement qui sort de la fenêtre lue.
-- **Exclus** : les deltas d'exigences archivés et le lien d'une exigence vers le changement qui l'a introduite ; l'état
+- **Exclus** : les écritures que les deltas archivés déclarent, et le changement d'où vient une exigence, décrits dans
+  [l'historique des écritures d'une exigence](requirement-change-history.md) ; l'état
   temporel et le cycle de vie, qu'aucun rangement ne détermine (ADR-0121, ADR-0136, ADR-0141) ; les règles de lecture d'un
   répertoire, décrites dans [le provider OpenSpec](../OPENSPEC_PROVIDER.md#changements-actifs-et-archivés).
 
@@ -27,7 +28,7 @@ demande. Il ne compte dans aucune mesure ni décision qui porte sur le travail e
 
 | Alias | Exigence (titre exact) | En bref | Nature |
 |---|---|---|---|
-| R1 | Un changement archivé est publié comme historique | titre, intention, contraintes, décisions, tâches et date facultative ; aucun delta ; dans la limite du budget de l'archive | `[EXIGENCE]` |
+| R1 | Un changement archivé est publié comme historique | titre, intention, contraintes, décisions, tâches et date facultative ; aucun delta d'exigence ; dans la limite du budget de l'archive | `[EXIGENCE]` |
 | R2 | Une lecture de changements ne rend l'historique que sur demande | exclusion par défaut, filtre `archived` sur trois surfaces | `[EXIGENCE]` |
 | R3 | Un changement historique ne compte pas comme travail en cours | qualité, politiques, requêtes et transitions partent du contenu non archivé | `[EXIGENCE]` |
 | R4 | Un historique laissé de côté est annoncé partout où il se lit | décompte enregistré avec le snapshot ; reçu, état de composition, liste filtrée et refus d'un changement introuvable le disent | `[EXIGENCE]` |

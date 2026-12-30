@@ -66,6 +66,14 @@ class MorpheusRemoteRoutePolicyTest {
     }
 
     @Test
+    void theHistoryOfARequirementIsAReadAndOnlyAGet() {
+        String history = "/api/v1/projects/project-1/requirements/req-1/history";
+
+        assertEquals(MorpheusRemoteRole.READ, requiredRole("GET", history));
+        assertEquals("GET", MorpheusRemoteRoutePolicy.allowedMethods(history));
+    }
+
+    @Test
     void explicitRegistryPreservesReadOnlyPostExceptions() {
         assertEquals(MorpheusRemoteRole.READ,
                 requiredRole("POST", "/api/v1/queries/execute"));

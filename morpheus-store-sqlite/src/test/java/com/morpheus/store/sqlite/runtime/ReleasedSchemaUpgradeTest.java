@@ -15,6 +15,7 @@ import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.ChangeSourceFiling;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -242,6 +243,8 @@ class ReleasedSchemaUpgradeTest {
             assertEquals(fixture.expectedFiling(), active.changes().getFirst().filing(),
                     "SqliteSnapshotBusinessContentStore.findSnapshotContent: a change published before its source filing "
                             + "was recorded reads back as not archived, and one published since keeps its filing");
+            assertEquals(RequirementHistory.none(), active.requirementHistory(),
+                    "a snapshot published before the history tables has read no history");
             assertEquals(0, active.archivedChangesLeftOut(),
                     "a snapshot published before the count was recorded holds every archived change it was given");
             assertEquals(0, content.findArchivedChangesLeftOut(fixture.activeSnapshot));

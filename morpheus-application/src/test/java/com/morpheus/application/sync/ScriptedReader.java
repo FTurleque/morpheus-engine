@@ -16,6 +16,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.Specification;
@@ -77,6 +78,6 @@ final class ScriptedReader implements SpecificationContentReader {
         return new NormalizedProjectContent(
                 new ProjectSpecification(projectId, "synchronized", SourceLocator.file("workspace")),
                 List.of(specification), List.of(requirement), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(evidence), List.of(ProjectSynchronizationTest.WARNING), archivedChangesLeftOut);
+                List.of(), List.of(), List.of(evidence), List.of(ProjectSynchronizationTest.WARNING), archivedChangesLeftOut, RequirementHistory.none());
     }
 }

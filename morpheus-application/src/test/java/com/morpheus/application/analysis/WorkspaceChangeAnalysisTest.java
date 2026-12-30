@@ -32,6 +32,7 @@ import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
 import com.morpheus.domain.requirement.RequirementDeltaId;
 import com.morpheus.domain.requirement.RequirementDeltaKind;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.source.SourceLocator;
@@ -253,7 +254,7 @@ class WorkspaceChangeAnalysisTest {
             return new NormalizedProjectContent(
                     new ProjectSpecification(request.projectId(), "analyzed", SourceLocator.file("workspace")),
                     List.of(specification), List.of(current), List.of(), changes, deltas, List.of(), List.of(),
-                    List.of(), List.of(), List.of(evidence), List.of(), 0);
+                    List.of(), List.of(), List.of(evidence), List.of(), 0, RequirementHistory.none());
         }
     }
 

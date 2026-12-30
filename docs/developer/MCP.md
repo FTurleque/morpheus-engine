@@ -140,6 +140,9 @@ state + audit atomiques
 
 Sans resolver `WRITE_CHANGE`, le serveur utilise une politique deny-by-default.
 
+`get_requirement_history` (`READ`, profils `core` et `all`) rend les écritures que l'archive déclare pour une exigence
+courante ([contrat](specifications/requirement-change-history.md)).
+
 ## 5. Frontières d’architecture
 
 ```text
