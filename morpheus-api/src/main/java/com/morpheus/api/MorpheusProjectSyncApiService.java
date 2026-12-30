@@ -1,10 +1,8 @@
 package com.morpheus.api;
 
 import com.morpheus.api.transport.ApiFailure;
-import com.morpheus.api.transport.BoundaryFailureMessage;
 import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
-import com.morpheus.application.provider.ProviderNotPackagedException;
 import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.store.ProjectStoreEntry;
@@ -15,7 +13,6 @@ import com.morpheus.application.sync.ProjectSynchronizationReceipt;
 import com.morpheus.application.sync.SyncFreshness;
 import com.morpheus.application.sync.SyncFreshnessService;
 import com.morpheus.application.sync.SyncPlan;
-import com.morpheus.application.sync.SyncStateConflictException;
 import com.morpheus.domain.project.ProjectSpecificationId;
 
 import java.lang.Object;
@@ -56,7 +53,7 @@ public final class MorpheusProjectSyncApiService {
                 .filter(value -> !value.isEmpty());
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             ProjectStoreEntry project = runtime.projects().requireProject(projectId);
-            PublishableProvider provider = registeredProvider(project);
+            PublishableProvider provider = providers.providerOf(project);
             Path workspace = projectWorkspace(project);
             ProjectSynchronizationReceipt receipt = new ProjectSynchronization(
                     runtime.snapshots(),
@@ -73,9 +70,6 @@ public final class MorpheusProjectSyncApiService {
             // The public projection, never failures(): a scan failure carries the pathname the platform put in it,
             // and this route is reachable remotely by a WRITE caller who supplied none of the server's layout.
             throw ApiFailure.conflict("source scan is incomplete: " + incomplete.publicFailures());
-        } catch (SyncStateConflictException overtaken) {
-            // Another sync of this project moved the state first; this one must not overwrite it.
-            throw ApiFailure.conflict(BoundaryFailureMessage.safe(overtaken));
         }
     }
 
@@ -96,15 +90,6 @@ public final class MorpheusProjectSyncApiService {
                     "lastSuccessfulMode", freshness.lastSuccessfulMode().map(Enum::name).orElse(UNKNOWN_VALUE),
                     "pendingFullRebuildReason", freshness.pendingFullRebuildReason().map(Enum::name).orElse("none"),
                     "currentSourceCount", freshness.currentSourceCount());
-        }
-    }
-
-    /** The provider the project was registered with; one this launcher does not package is refused before any scan. */
-    private PublishableProvider registeredProvider(ProjectStoreEntry project) {
-        try {
-            return providers.providerOf(project);
-        } catch (ProviderNotPackagedException notPackaged) {
-            throw ApiFailure.conflict(BoundaryFailureMessage.safe(notPackaged));
         }
     }
 

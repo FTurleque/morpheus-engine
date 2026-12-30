@@ -156,6 +156,13 @@ enregistrements `INFO` et au-dessus sortent en texte sur la sortie d'erreur, dan
 sur `stderr`, la sortie d'erreur mêle donc des lignes JSON et ce texte ; avec le journal en fichier, ce texte reste sur
 la sortie d'erreur et n'est pas dans le fichier (ADR-0146, décision 9).
 
+### Ce que dit une publication en échec
+
+`SNAPSHOT_PUBLISH_FAILED` porte `errorType`, le type de l'échec, et, quand l'échec a une cause, `causeType`, le type de celle-ci. Ni l'un
+ni l'autre message n'y figure. Une validation de snapshot en échec porte toujours `SnapshotValidationException` et se rend comme un refus
+d'état, qui n'est pas compté comme erreur interne : `causeType` est ce qui distingue une panne du store (`KnowledgeStoreException`) d'un
+défaut du produit.
+
 ## Redaction
 
 `SensitiveValueRedactor` masque avant écriture :

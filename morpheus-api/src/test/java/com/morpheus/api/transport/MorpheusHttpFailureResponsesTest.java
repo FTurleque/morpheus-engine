@@ -109,6 +109,19 @@ class MorpheusHttpFailureResponsesTest {
                 "saved view is archived");
     }
 
+    /** A refusal of state no branch of the table names is answered by its family. */
+    @Test
+    void aRefusalTheTableDoesNotKnowIsAnsweredByItsFamilyAndNotCounted() {
+        final class RefusalNoTransportKnows extends IllegalStateException {
+            RefusalNoTransportKnows() {
+                super("a refusal added to the application");
+            }
+        }
+
+        assertStateConflict(common.answer(new RefusalNoTransportKnows(), ROUTABLE_PATH), "a refusal added to the application");
+        assertEquals(0L, counter());
+    }
+
     @Test
     void anUnforeseenFailureIsAnInternalErrorWithoutItsTextOrItsType() {
         MorpheusHttpFailureResponses.Answer answer =

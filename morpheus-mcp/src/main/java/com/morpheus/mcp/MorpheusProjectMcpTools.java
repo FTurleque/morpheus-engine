@@ -1,7 +1,5 @@
 package com.morpheus.mcp;
 
-import com.morpheus.application.identity.IdentityCollisionException;
-import com.morpheus.application.identity.IdentityContinuityException;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.payload.PublicPayloads;
@@ -9,13 +7,11 @@ import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.security.ServerLocationDisclosure;
-import com.morpheus.application.snapshot.SnapshotValidationException;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.sync.IncompleteSourceScanException;
 import com.morpheus.application.sync.ProjectSynchronization;
 import com.morpheus.application.sync.ProjectSynchronizationPublicView;
 import com.morpheus.application.sync.SyncPlan;
-import com.morpheus.application.sync.SyncStateConflictException;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -107,8 +103,7 @@ public final class MorpheusProjectMcpTools implements McpToolFamily {
             return McpToolFailure.refusal("source scan is incomplete: " + incomplete.publicFailures());
         } catch (IncompleteProjectReadException refused) {
             return McpToolFailure.incompleteRead(refused);
-        } catch (IllegalStateException | SyncStateConflictException | IdentityCollisionException
-                | IdentityContinuityException | SnapshotValidationException refused) {
+        } catch (IllegalStateException refused) {
             return McpToolFailure.refusal(ServerLocationDisclosure.relayableText(refused));
         }
     }

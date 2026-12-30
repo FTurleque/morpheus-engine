@@ -7,7 +7,7 @@ package com.morpheus.application.sync;
  * sync off the incremental path. A stale writer that could overwrite it would silently clear that flag, which is
  * why the write carries the revision it read and a mismatch is this named failure, not a storage error.</p>
  */
-public final class SyncStateConflictException extends RuntimeException {
+public final class SyncStateConflictException extends IllegalStateException {
     private final long expectedRevision;
     private final long currentRevision;
 

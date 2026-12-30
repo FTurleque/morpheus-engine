@@ -110,6 +110,7 @@ class ProductionClassListsArchitectureTest {
             Map.entry("AppendOnlyJournalReadsArchitectureTest.JOURNAL_PORTS", Kind.TABLE_OF_FACTS),
             Map.entry("AppendOnlyJournalReadsArchitectureTest.JOURNAL_RECORDS", Kind.TABLE_OF_FACTS),
             Map.entry("ApplicationPackageCyclesArchitectureTest.QUERY_DSL_AND_SAVED_EDGES", Kind.debtCounterUnder("ARCH-0162")),
+            Map.entry("ApplicationRefusalFamilyArchitectureTest.OUTSIDE_THE_FAMILIES", Kind.TABLE_OF_FACTS),
             Map.entry("ApplicationTechnologyBoundaryArchitectureTest.CONFINED_FAMILIES",
                     Kind.debtCounterEnumeratedBy("ARCH-0150", APPLICATION_ROOT)),
             Map.entry("ApplicationTechnologyBoundaryArchitectureTest.REFLECTION_AND_LOADING",

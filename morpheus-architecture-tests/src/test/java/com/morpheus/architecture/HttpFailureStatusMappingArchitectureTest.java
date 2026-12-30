@@ -4,7 +4,6 @@ import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.api.transport.MorpheusHttpFailureResponses;
 import com.morpheus.api.transport.MorpheusHttpResponseWriter;
 import com.morpheus.api.transport.UnforeseenFailureTrace;
-import com.morpheus.application.history.PublishedHistoryException;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.architecture.failuremapping.fixture.FailureMappingFixtures;
 import com.tngtech.archunit.base.DescribedPredicate;
@@ -202,7 +201,6 @@ class HttpFailureStatusMappingArchitectureTest {
     private static List<String> commonFamilyClauses(TryCatchBlock block) {
         return block.getCaughtThrowables().stream()
                 .filter(caught -> caught.isAssignableTo(KnowledgeStoreException.class)
-                        || caught.isAssignableTo(PublishedHistoryException.class)
                         || caught.isAssignableTo(IllegalStateException.class))
                 .map(JavaClass::getName)
                 .sorted()

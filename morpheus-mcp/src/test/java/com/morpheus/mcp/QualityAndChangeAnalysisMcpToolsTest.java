@@ -1,5 +1,6 @@
 package com.morpheus.mcp;
 
+import com.morpheus.application.identity.IdentityCollisionException;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.provider.ProjectRegistration;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
@@ -187,6 +188,19 @@ class QualityAndChangeAnalysisMcpToolsTest {
         provider.refusal = List.of();
         provider.failure = new IllegalStateException("cannot read " + workspace);
         assertEquals("IllegalStateException",
+                refused("analyze_change", Map.of("projectId", projectId, "changeId", changeId)));
+    }
+
+    /**
+     * The tool answers the whole family of a refused state. A collision stands for it here because a provider made for
+     * the test raises it: the identities of an analysis are read without being recorded, and that never raises one.
+     */
+    @Test
+    void anIdentityCollisionDuringTheAnalysisIsAToolResult() throws IOException {
+        String changeId = changeId();
+        provider.failure = new IdentityCollisionException("one key, two identities");
+
+        assertEquals("one key, two identities",
                 refused("analyze_change", Map.of("projectId", projectId, "changeId", changeId)));
     }
 

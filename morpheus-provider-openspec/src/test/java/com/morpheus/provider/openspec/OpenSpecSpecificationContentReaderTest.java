@@ -1,6 +1,8 @@
 package com.morpheus.provider.openspec;
 
 import com.morpheus.application.identity.EntityIdentityResolver;
+import com.morpheus.application.identity.IdentityCollisionException;
+import com.morpheus.application.identity.IdentityContinuityException;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
 import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.read.ProviderProjectRoot;
@@ -492,6 +494,25 @@ class OpenSpecSpecificationContentReaderTest {
                     EnumSet.of(ReadCategory.REQUIREMENT_DELTAS))) {
                 assertSame(failure, assertThrows(RuntimeException.class, () -> new OpenSpecSpecificationContentReader()
                         .read(request(RepositoryRoot.fixture("openspec-basic"), categories), failing)), categories.toString());
+            }
+        }
+    }
+
+    /** An identity refusal comes from the store of identities, whatever file was being read when it was raised. */
+    @Test
+    void aRefusalOfTheIdentityStoreAccusesNoFileOfTheWorkspace() {
+        for (RuntimeException refusal : List.of(
+                new IdentityCollisionException("one key, two identities"),
+                new IdentityContinuityException("no declared rename"))) {
+            EntityIdentityResolver refusing = (providerId, entityType, externalId) -> {
+                throw refusal;
+            };
+            for (Set<ReadCategory> categories : List.of(
+                    EnumSet.of(ReadCategory.CURRENT_SPECIFICATIONS),
+                    EnumSet.of(ReadCategory.CHANGES),
+                    EnumSet.of(ReadCategory.REQUIREMENT_DELTAS))) {
+                assertSame(refusal, assertThrows(RuntimeException.class, () -> new OpenSpecSpecificationContentReader()
+                        .read(request(RepositoryRoot.fixture("openspec-basic"), categories), refusing)), categories.toString());
             }
         }
     }

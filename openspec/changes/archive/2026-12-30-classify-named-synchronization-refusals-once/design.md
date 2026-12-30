@@ -16,6 +16,9 @@
   déjà `IllegalStateException` comme état.
 - [EXISTANT VÉRIFIÉ] Dans l'application et les stores, le seul `catch (IllegalStateException)` est celui de
   `SqliteOperationRuntime#open`, autour de l'ouverture : il ne peut recevoir aucun de ces refus.
+- [EXISTANT VÉRIFIÉ] Dans les providers, `OpenSpecSourceAttribution#attribute` attrape `IllegalStateException` autour de la lecture d'un
+  fichier, qui résout des identités : un refus d'identité devenu une `IllegalStateException` y serait attribué au fichier lu et rendu
+  comme une lecture incomplète.
 - [EXISTANT VÉRIFIÉ] En MCP, un gestionnaire n'attrape `IllegalStateException` que si son service peut refuser un état
   (ADR-0102, point 2) ; `McpCatalogTool#answer`, commun aux lectures, ne l'attrape pas. Un tel refus ne doit donc pas naître d'une
   lecture du catalogue : une lecture refuse par `KnowledgeStoreException`.
@@ -34,18 +37,23 @@ Aucun composant nouveau. `CliCommandRun#isNamedApplicationRefusal` disparaît ; 
 `ProviderNotPackagedException` dans `MorpheusProjectSyncApiService` aussi ; `MorpheusHttpFailureResponses` ne nomme plus
 `PublishedHistoryException` ; `MorpheusProjectMcpTools` et `MorpheusPolicyMcpTools` n'attrapent plus que les familles.
 `IncompleteSourceScanException` garde son interception en HTTP et en MCP : elle choisit la projection publique des échecs.
+`OpenSpecSourceAttribution` laisse passer par leur type `IdentityCollisionException` et `IdentityContinuityException`, comme il laisse déjà
+passer un refus de budget.
 
 ## Modèle de domaine et invariants
 
 Trois familles : l'appelant a mal demandé (`IllegalArgumentException`), l'état refuse (`IllegalStateException`), le store a échoué ou
-refuse (`KnowledgeStoreException`). Quatre exceptions restent hors famille, nommées avec leur raison par la règle :
+refuse (`KnowledgeStoreException`). Sept exceptions restent hors famille, nommées avec leur raison par la règle :
 `OperationalExecution.OperationalExecutionException`, `OperationalLogFileException`,
-`LocalWritePermissionHardener.LocalWritePermissionException` et `Utf8BoundedTextBuilder.LimitExceededException`. Aucune n'est un refus
-d'état : leur composant les intercepte, ou elles disent une panne de la machine. Constructeurs, accesseurs et messages sont inchangés.
+`LocalWritePermissionHardener.LocalWritePermissionException` et son sous-type `UnusableAccountException`,
+`Utf8BoundedTextBuilder.LimitExceededException`, `StagedCopyUnavailableException` et `WorkspaceBoundaryEscapeException`. Aucune n'est un
+refus d'état : leur composant les intercepte, ou elles disent une panne de la machine. Constructeurs, accesseurs et messages sont inchangés.
 
 ## Traitements et interactions
 
-Voir la séquence : le cas d'usage clôt le plan en échec, comme aujourd'hui, puis laisse sortir le refus.
+Voir la séquence : le cas d'usage clôt le plan en échec, comme aujourd'hui, puis laisse sortir le refus. La plupart des refus précèdent
+la publication et laissent l'`ACTIVE` en place. Deux naissent après elle, quand l'état s'écrit : l'état dépassé par un autre écrivain
+et la baseline incohérente. Le snapshot de l'appel est alors déjà `ACTIVE` et le reste.
 
 ## États et transitions
 
@@ -65,18 +73,20 @@ Sans objet : un écrivain dépassé reçoit toujours `SyncStateConflictException
 
 ## Sécurité et isolation
 
-Trois messages nouveaux atteignent un client HTTP. Ils passent par `BoundaryFailureMessage`, et portent une clé externe, une identité ou
-un identifiant de snapshot, jamais une racine. `SnapshotValidationException` ne relaie pas le texte de sa cause.
+Trois messages nouveaux peuvent atteindre un client HTTP. Ils passent par `BoundaryFailureMessage`, qui remplace par le nom du type un
+message qui nomme un emplacement ou dépasse 512 caractères. Ils portent une clé externe, une identité ou un identifiant de snapshot,
+jamais une racine. `SnapshotValidationException` ne relaie pas le texte de sa cause, et l'événement n'en donne que le type.
 
 ## Gestion des erreurs et reprise
 
-Après une collision, le client corrige la source et relance ; après un état dépassé, il relit et relance. Un 500 ne disait aucune
-des deux conduites.
+Après une validation en échec, le client relance, puis consulte le journal si l'échec se répète ; après un refus d'identité, il corrige
+la source ; après un état dépassé, il relit et relance. Un 500 ne disait aucune de ces conduites.
 
 ## Observabilité
 
 Les trois refus ne sont plus comptés dans la famille de trace des erreurs internes HTTP. Une hausse antérieure de ce compteur
-pouvait venir d'eux.
+pouvait venir d'eux. `ObservedProjectSnapshotPublisher` ajoute à `SNAPSHOT_PUBLISH_FAILED` l'attribut `causeType`, nom simple du type
+de la cause quand elle existe : un défaut emballé par `SnapshotValidationException` se distingue ainsi d'une panne du store.
 
 ## Performance et stratégie de mesure
 
@@ -201,14 +211,15 @@ Les flèches pointillées sont des héritages cibles. `IncompleteSourceScanExcep
 - **Alternatives écartées** : un super-type `ApplicationRefusalException` (une branche de plus par transport, et deux façons de dire
   « état refusé ») ; étendre `KnowledgeStoreException` (une collision d'identité n'est pas une panne du store, et `McpCatalogTool`
   la rendrait sans le filtre de frontière) ; compléter la liste HTTP (la prochaine exception referait l'écart).
-- **Compromis** : un `catch (IllegalStateException)` futur attraperait ces refus ; aucun n'existe sur leur chemin.
+- **Compromis** : un `catch (IllegalStateException)` futur attraperait ces refus. Un seul est sur leur chemin, celui
+  d'`OpenSpecSourceAttribution` : il les laisse passer, et un test le tient.
 - **ADR** : non concerné.
 
 ### D2 : règle ArchUnit sur la hiérarchie
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : `http-failure-status-mapping` › Un refus nommé par l'application appartient à une famille que les transports classent déjà
-- **Choix** : toute classe de `com.morpheus.application..` assignable à `RuntimeException` l'est à l'une des trois familles, hors
-  liste nommée exacte. L'intention est un héritage compilé : ArchUnit, pas une assertion textuelle.
+- **Choix** : toute classe de `com.morpheus.application..` assignable à `Throwable`, donc aussi une exception contrôlée, l'est à l'une des
+  trois familles, hors liste nommée exacte. L'intention est un héritage compilé : ArchUnit, pas une assertion textuelle.
 - **Alternatives écartées** : un test qui instancie chaque refus sur chaque transport seul (il ne voit pas un refus ajouté) ; il est
   écrit aussi, pour les réponses.
 - **Compromis** : la règle ne prouve pas que la famille choisie est la bonne ; la revue le lit.
@@ -218,19 +229,20 @@ Les flèches pointillées sont des héritages cibles. `IncompleteSourceScanExcep
 
 | Constat | Source A | Source B | Traitement proposé |
 |---|---|---|---|
-| `analyze_change` laisse sortir une collision d'identité, ce que l'audit ne relève pas | `MorpheusChangeAnalysisMcpTools#analyze` n'attrape qu'`IllegalStateException` | ADR-0102, point 2 | réglé par D1 |
-| `SnapshotLifecycleService#validate` emballe tout échec, défaut de code compris, dans `SnapshotValidationException` : il sort en 4, et désormais en 409, sans être compté | `SnapshotLifecycleService` | `cli-argument-base`, erreur interne | conservé, à signaler : distinguer un défaut d'un refus demande un autre changement |
+| L'audit compte trois refus rendus en 500 ; avec les providers embarqués, seule la validation du snapshot l'est | `PersistentEntityIdentityResolver` : une collision ou une continuité non établie ne naît que d'une demande de continuité, que ne fait aucun provider embarqué | AUD-ARC-38 | les trois changent de famille ; les documents ne promettent que la validation |
+| `SnapshotLifecycleService#validate` emballe tout échec, défaut de code compris, dans `SnapshotValidationException` : il sort en 4 et en 409, sans être compté | `SnapshotLifecycleService`, DATA-0143 | `cli-argument-base`, erreur interne | emballage conservé ; `causeType` le rend visible dans le journal |
 
 ## Stratégie de vérification
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Un refus nommé d'une synchronisation est un refus d'état sur chaque surface | Collision d'identité par HTTP | `MorpheusApiProjectSyncIntegrationTest` | à écrire |
-| idem | Chaque refus sur les trois surfaces | `SynchronizationRefusalOnEverySurfaceTest` (`morpheus-architecture-tests`) | à écrire |
-| idem | Échec imprévu | `CliInternalErrorCountTest`, `MorpheusHttpFailureResponsesTest` | existant |
-| Un refus nommé par l'application appartient à une famille que les transports classent déjà | Un refus ajouté hors famille | `ApplicationRefusalFamilyArchitectureTest`, violation plantée | à écrire |
-| idem | Un refus ajouté dans sa famille | `MorpheusHttpFailureResponsesTest`, `CliInternalErrorCountTest` | à écrire |
-| idem | Un code propre garde sa priorité | `OwnContextFailureMappingTest` | existant |
+| Un refus nommé d'une synchronisation est un refus d'état sur chaque surface | Collision d'identité par HTTP | `MorpheusApiProjectSyncIntegrationTest#aSyncRefusedForAnIdentityCollisionIsTheDeclaredConflictAndLeavesTheActiveSnapshot` | écrit |
+| idem | Chaque refus sur les trois surfaces | `SynchronizationRefusalOnEverySurfaceTest` (`morpheus-architecture-tests`) ; `OpenSpecSpecificationContentReaderTest#aRefusalOfTheIdentityStoreAccusesNoFileOfTheWorkspace` | écrit |
+| idem | Refus après la publication | `SynchronizationRefusalOnEverySurfaceTest#aRefusalThatComesAfterThePublicationDoesNotUndoIt` | écrit |
+| idem | Échec imprévu | `CliInternalErrorCountTest`, `MorpheusHttpFailureResponsesTest` ; par la synchronisation : `SynchronizationRefusalOnEverySurfaceTest` | existant, complété |
+| Un refus nommé par l'application appartient à une famille que les transports classent déjà | Un refus ajouté hors famille | `ApplicationRefusalFamilyArchitectureTest`, violation plantée | écrit |
+| idem | Un refus ajouté dans sa famille | `MorpheusHttpFailureResponsesTest`, `CliInternalErrorCountTest` ; `sync_project` : `SynchronizationRefusalOnEverySurfaceTest` | écrit |
+| idem | Un code propre garde sa priorité | `OwnContextFailureMappingTest#thePolicyRoutersKeepTheirOwnCodeForAStaleRevision`, `ExtensionRoutesResponseWritingParityTest` | écrit, existant |
 
 ## Documentation durable et diagrammes à mettre à jour
 

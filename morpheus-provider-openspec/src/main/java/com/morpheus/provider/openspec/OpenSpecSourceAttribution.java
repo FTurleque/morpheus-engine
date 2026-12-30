@@ -1,6 +1,8 @@
 package com.morpheus.provider.openspec;
 
 import com.morpheus.application.files.WorkspaceRelativePathText;
+import com.morpheus.application.identity.IdentityCollisionException;
+import com.morpheus.application.identity.IdentityContinuityException;
 import com.morpheus.application.read.ProviderIngestionLimitException;
 import com.morpheus.application.security.ServerLocationDisclosure;
 
@@ -22,8 +24,9 @@ import java.util.function.Supplier;
  * {@link UncheckedIOException} over the same {@link java.io.IOException}, so every surface that maps a failure to a
  * status or an exit code answers as it did without the attribution. Anything else is a defect or a failure of a
  * collaborator such as the identity store, not of the file being read, and passes through unchanged: naming a file
- * there would accuse an innocent one. A budget refusal is not attributed either; it already names its source
- * relatively and its callers discard the whole read on it.</p>
+ * there would accuse an innocent one. The refusals of that store, {@link IdentityCollisionException} and
+ * {@link IdentityContinuityException}, are illegal states and are let through by their type. A budget refusal is not
+ * attributed either; it already names its source relatively and its callers discard the whole read on it.</p>
  *
  * <p>The name is a refusal text, not a locator, and the two are written by different rules. A
  * {@link com.morpheus.domain.source.SourceLocator} designates a source stably, so that two platforms reading the same
@@ -72,6 +75,8 @@ final class OpenSpecSourceAttribution {
             return work.get();
         } catch (ProviderIngestionLimitException limit) {
             throw limit;
+        } catch (IdentityCollisionException | IdentityContinuityException refusal) {
+            throw refusal;
         } catch (IllegalArgumentException failure) {
             if (failure instanceof AttributedFailure) {
                 throw failure;

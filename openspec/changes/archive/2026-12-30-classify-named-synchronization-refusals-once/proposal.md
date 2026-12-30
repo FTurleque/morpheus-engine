@@ -4,9 +4,9 @@
 
 Un refus que l'application nomme est énuméré par chaque transport, et les listes ont divergé (AUD-ARC-38). La CLI liste six types
 dans `CliCommandRun#isNamedApplicationRefusal`, MCP quatre dans `MorpheusProjectMcpTools#synchronize`, HTTP un seul dans
-`MorpheusProjectSyncApiService#sync`. Une collision d'identité, une continuité d'identité non établie ou une validation de
-snapshot refusée pendant `POST /projects/{projectId}/sync` répond donc 500 `INTERNAL_ERROR`, là où la CLI sort en 4 et où
-`sync_project` rend un refus lisible. ADR-0194 annonce pourtant les mêmes préconditions sur les trois surfaces, et chaque refus
+`MorpheusProjectSyncApiService#sync`. Une validation de snapshot en échec pendant `POST /projects/{projectId}/sync` répond donc 500
+`INTERNAL_ERROR`, là où la CLI sort en 4 et où `sync_project` rend un refus lisible. Une collision d'identité et une continuité
+non établie auraient la même réponse ; aucun provider embarqué ne demande une continuité, donc ne les provoque. ADR-0194 annonce pourtant les mêmes préconditions sur les trois surfaces, et chaque refus
 ajouté demande de penser à trois listes.
 
 ## What Changes
@@ -15,7 +15,8 @@ ajouté demande de penser à trois listes.
   concernés `SyncStateConflictException`, `IdentityCollisionException`, `IdentityContinuityException`,
   `SnapshotValidationException`, `PublishedHistoryException` et `PolicyConflictException`.
 - **BREAKING (HTTP)** : les trois refus omis répondent 409 `STATE_CONFLICT` avec leur texte filtré, au lieu de 500.
-- `analyze_change` (MCP) rend un refus nommé pour une collision d'identité au lieu de la laisser sortir du gestionnaire.
+- L'événement `SNAPSHOT_PUBLISH_FAILED` porte le type de la cause (`causeType`), jamais son message : une validation en échec n'étant
+  plus comptée comme erreur interne, un défaut qu'elle emballe reste visible dans le journal.
 - Les énumérations des trois transports disparaissent ; aucun code CLI ni texte MCP de `sync_project` ne change.
 - Une règle d'architecture refuse un refus applicatif hors des familles que les transports classent.
 
@@ -56,7 +57,8 @@ Client HTTP local, client distant de rôle WRITE, agent MCP.
 | HTTP n'intercepte que deux refus de synchronisation | existant vérifié | `MorpheusProjectSyncApiService#sync` |
 | Les trois autres tombent dans la branche 500 | existant vérifié (lecture) | `MorpheusHttpFailureResponses#answer` ; exceptions filles directes de `RuntimeException` |
 | Mêmes préconditions en CLI, HTTP et MCP | exigence | ADR-0194, « Reçus de la CLI et de MCP » |
-| `IdentityContinuityException` n'a pas d'appelant de production aujourd'hui | existant vérifié | `PersistentEntityIdentityResolver#continueIdentity`, relevé d'AUD-ARC-38 |
+| `IdentityCollisionException` et `IdentityContinuityException` ne naissent que d'une demande de continuité, que ne fait aucun provider embarqué | existant vérifié | `PersistentEntityIdentityResolver#continueIdentity`, sans appelant de production |
+| `analyze_change` ne lève ni l'une ni l'autre | existant vérifié | `ReadOnlyEntityIdentityResolver` |
 | Rattacher les refus à `IllegalStateException` plutôt que créer un super-type | proposition | `design.md`, D1 |
 
 ## Impact

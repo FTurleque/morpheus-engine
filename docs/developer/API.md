@@ -363,7 +363,7 @@ MORPHEUS validates state invariants and may apply an explicit authorized command
 |---|---|
 | argument/body invalide | corriger la requête |
 | `NOT_FOUND` (404) | le projet, le changement, l'exigence ou la référence nommés n'existent pas ; le message nomme l'identifiant : le corriger |
-| erreur HTTP `STATE_CONFLICT` (409) | projet enregistré sans snapshot `ACTIVE` : lancer `sync` ; conflit de stockage, d'historique publié ou d'état, rendu de même sur toutes les routes |
+| erreur HTTP `STATE_CONFLICT` (409) | projet enregistré sans snapshot `ACTIVE` : lancer `sync` ; synchronisation refusée : lire le message ; validation du snapshot en échec : relancer, puis consulter le journal opérationnel si le refus revient ; état déplacé par une autre synchronisation : relire l'état, puis relancer ; refus d'identité : corriger la source ; tout autre conflit de stockage, d'historique publié ou d'état, rendu de même sur toutes les routes |
 | `data.state=CONFLICT` | conflit métier/CAS/idempotency d’une commande valide |
 | `data.state=NOT_AUTHORIZED` | aucun provider n’expose explicitement `WRITE_CHANGE` |
 | `data.state=REQUIRES_CONFIRMATION` | confirmer explicitement avant retry |

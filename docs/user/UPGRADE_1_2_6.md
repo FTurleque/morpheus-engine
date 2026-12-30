@@ -104,6 +104,14 @@ pour un projet absent, et `requirement not found` pour une exigence absente.
   rendre `PASS`. Elle rend `UNKNOWN`, donc `policy evaluate` et `policy dry-run` sortent en 4 au lieu de 0. La première `sync`
   règle le cas.
 
+**Validation d'un snapshot en échec : HTTP répond `409` et non plus `500`.** Quand la validation du nouveau snapshot échoue,
+`POST /api/v1/projects/{projectId}/sync` répondait par une erreur interne, sans raison. Il rend maintenant `409 STATE_CONFLICT` avec le
+message du refus, comme les autres refus d'une synchronisation. Le nom du type du refus remplace le message quand celui-ci nomme un
+emplacement du serveur ou dépasse 512 caractères. La CLI sort toujours en 4 et `sync_project` rend toujours une erreur d'outil. Le
+snapshot en service reste en place. À faire : un client HTTP qui relançait `sync` sur un 500 doit traiter ce 409. Relancer une fois ;
+si le refus revient, consulter le journal opérationnel, où l'événement `SNAPSHOT_PUBLISH_FAILED` donne le type de la cause dans
+`causeType`.
+
 **Une révision n'est enregistrée qu'avec un snapshot publié.** `sync --revision B` sans fichier modifié ne publie rien ; 1.2.5
 enregistrait pourtant B, et `sync-status` annonçait une révision que le snapshot lu ne portait pas. 1.2.6 garde la révision du
 snapshot en service. Quatre choses à savoir :

@@ -1,10 +1,22 @@
 package com.morpheus.api;
 
 import com.morpheus.api.local.MorpheusHttpServer;
+import com.morpheus.application.identity.EntityIdentityResolver;
+import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.operability.OperationalRuntime;
+import com.morpheus.application.operability.SuppressedFailureFamily;
+import com.morpheus.application.provider.PublishableProvider;
+import com.morpheus.application.provider.PublishableProviderCatalog;
+import com.morpheus.application.read.ProviderReadRequest;
+import com.morpheus.application.read.ProviderReadResult;
+import com.morpheus.application.read.SpecificationContentReader;
 import com.morpheus.application.sync.ProjectSyncState;
 import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
+import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 import com.morpheus.store.sqlite.runtime.SqliteOperationRuntime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,6 +32,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -351,6 +364,58 @@ class MorpheusApiProjectSyncIntegrationTest {
             assertEquals(Optional.of(SyncPlan.FullRebuildReason.SCAN_INCOMPLETE), after.pendingFullRebuildReason());
             assertEquals(before.lastSuccessfulSyncAt(), after.lastSuccessfulSyncAt());
             assertEquals(before.revision() + 2, after.revision(), "the plan of a refused sync is closed in failure");
+            ApiTestSupport.Response project = http.get(server, "/projects/" + projectId);
+            assertTrue(project.body().contains(http.field(published.body(), "snapshotId")), project.body());
+        }
+    }
+
+    /**
+     * A provider that asks for the continuity of an identity towards a key another identity holds. The refusal is the
+     * one of the application, so the answer is the declared conflict and nothing is counted as an internal error.
+     */
+    @Test
+    void aSyncRefusedForAnIdentityCollisionIsTheDeclaredConflictAndLeavesTheActiveSnapshot() throws IOException {
+        Path database = tempDirectory.resolve("identity-collision.db");
+        Path workspace = http.copyFixture("openspec-basic", tempDirectory.resolve("identity-collision"));
+        OperationalRuntime runtime = OperationalRuntime.of(OperationalLogMode.OFF);
+        AtomicBoolean colliding = new AtomicBoolean();
+        SpecificationContentReader openSpec = new OpenSpecSpecificationContentReader();
+        SpecificationContentReader claiming = new SpecificationContentReader() {
+            @Override
+            public ProviderId providerId() {
+                return openSpec.providerId();
+            }
+
+            @Override
+            public ProviderReadResult read(ProviderReadRequest request, EntityIdentityResolver identities) {
+                if (colliding.get()) {
+                    identities.resolve(providerId(), "requirement", "claimed:first");
+                    identities.resolve(providerId(), "requirement", "claimed:second");
+                    identities.continueIdentity(providerId(), "requirement", "claimed:first", "claimed:second");
+                }
+                return openSpec.read(request, identities);
+            }
+        };
+        PublishableProviderCatalog providers = new PublishableProviderCatalog(List.of(new PublishableProvider(
+                new OpenSpecSpecificationProvider(), claiming, OpenSpecSpecificationProvider.SOURCE_DIRECTORIES, 0)));
+
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, runtime, providers)) {
+            ApiTestSupport.Response created = http.postJson(
+                    server, "/projects", "{\"workspace\":" + http.jsonString(workspace.toString()) + "}");
+            String projectId = http.field(created.body(), "projectId");
+            ApiTestSupport.Response published = http.post(server, "/projects/" + projectId + "/sync");
+            assertEquals(200, published.status(), published.body());
+            colliding.set(true);
+
+            ApiTestSupport.Response refused = http.post(server, "/projects/" + projectId + "/sync");
+
+            assertEquals(409, refused.status(), refused.body());
+            assertTrue(refused.body().contains("\"code\":\"STATE_CONFLICT\""), refused.body());
+            assertTrue(refused.body().contains("external identity key already belongs to another MORPHEUS identity: "),
+                    refused.body());
+            assertFalse(refused.body().contains(tempDirectory.getFileName().toString()), refused.body());
+            assertEquals(0L, runtime.metrics().snapshot().counters()
+                    .getOrDefault(SuppressedFailureFamily.HTTP_INTERNAL_ERROR.counter(), 0L));
             ApiTestSupport.Response project = http.get(server, "/projects/" + projectId);
             assertTrue(project.body().contains(http.field(published.body(), "snapshotId")), project.body());
         }

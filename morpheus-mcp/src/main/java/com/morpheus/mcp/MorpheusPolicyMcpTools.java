@@ -5,7 +5,6 @@ import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.policy.PolicyAuditPage;
 import com.morpheus.application.policy.PolicyBudgets;
 import com.morpheus.application.policy.PolicyConfiguration;
-import com.morpheus.application.policy.PolicyConflictException;
 import com.morpheus.application.policy.PolicyIds;
 import com.morpheus.application.policy.PolicyPublicViews;
 import com.morpheus.application.policy.PolicyRule;
@@ -215,7 +214,7 @@ public final class MorpheusPolicyMcpTools implements McpToolFamily {
                         .isError(false)
                         .build();
             }
-        } catch (IllegalArgumentException | IllegalStateException | KnowledgeStoreException | PolicyConflictException expected) {
+        } catch (IllegalArgumentException | IllegalStateException | KnowledgeStoreException expected) {
             return McpToolFailure.result(expected);
         }
     }

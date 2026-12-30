@@ -3,7 +3,9 @@
 Spec de référence : [`openspec/specs/project-synchronization/spec.md`](../../../openspec/specs/project-synchronization/spec.md)
 · Changement archivé `2026-12-26-synchronize-a-project-through-one-application-use-case`
 · R4 ajoutée par le changement `2026-12-29-attach-a-source-revision-only-to-a-published-snapshot`
-· Relevé du 2026-12-26 sur `2e8f0ffca` ; R4 et ses deux vues : relevé du 2026-12-29.
+· R5 ajoutée par le changement `2026-12-30-classify-named-synchronization-refusals-once`
+· Relevé du 2026-12-26 sur `2e8f0ffca` ; R4 et ses deux vues : relevé du 2026-12-29 ; R5, sa vue et le tableau des refus :
+relevé du 2026-12-30.
 
 ## Objet et périmètre
 
@@ -28,6 +30,7 @@ surface qui la déclenche.
 | R2 | Un scan incomplet clôt le plan en échec sur toute surface | refus sans lecture ni publication, plan clos en échec, `ACTIVE` en place | `[EXIGENCE]` |
 | R3 | Le reçu d'une synchronisation qui ne publie rien décrit le snapshot en vigueur | `published=false`, identifiant et décomptes du snapshot `ACTIVE` | `[EXIGENCE]` |
 | R4 | Une révision de source n'est attachée qu'à un snapshot publié | l'état porte la révision de l'`ACTIVE` ; le reçu nomme la révision demandée qui en diffère | `[EXIGENCE]` |
+| R5 | Un refus nommé d'une synchronisation est un refus d'état sur chaque surface | code 4 par la CLI, `409 STATE_CONFLICT` par HTTP, échec d'outil par MCP, avec le message du refus ; jamais compté comme erreur interne ; avant la publication il laisse l'`ACTIVE` en place, après elle il ne la défait pas | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -100,7 +103,7 @@ révision de ce snapshot. `sync-status` rend alors la révision du snapshot que 
 La CLI écrit `unattachedRevision=none` quand il n'y a rien à dire, et `null` en JSON ; HTTP et MCP écrivent `none`. Limite
 acceptée : une révision nommée littéralement `none` ne se distingue pas de l'absence, sauf dans le JSON de la CLI.
 
-### Refus et état laissé (R2)
+### Refus et état laissé (R2, R5)
 
 `[EXISTANT VÉRIFIÉ]` Toute exception levée après la préparation du plan le clôt en échec, puis est relancée. Si la clôture
 échoue à son tour, l'appelant reçoit toujours l'échec d'origine, qui porte l'autre en exception supprimée.
@@ -110,6 +113,26 @@ acceptée : une révision nommée littéralement `none` ne se distingue pas de l
 | scan incomplet | `IncompleteSourceScanException` | `STATE_ERROR`, échecs locaux | `409 STATE_CONFLICT`, échecs publics | échec d'outil, échecs publics | `SCAN_INCOMPLETE` |
 | lecture incomplète | `IncompleteProjectReadException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | `BASELINE_INCONSISTENT` |
 | état déplacé par une autre synchronisation | `SyncStateConflictException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | celui de l'autre synchronisation, intact |
+| clé externe déjà liée à une autre identité | `IdentityCollisionException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | `BASELINE_INCONSISTENT` |
+| continuité demandée depuis une clé inconnue | `IdentityContinuityException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | `BASELINE_INCONSISTENT` |
+| validation du snapshot qui échoue | `SnapshotValidationException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | `BASELINE_INCONSISTENT` |
+| snapshot peut-être publié, état non écrit | `SyncBaselineInconsistentException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | `BASELINE_INCONSISTENT` |
+| provider du projet non embarqué | `ProviderNotPackagedException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | aucun : refusé avant le plan |
+
+`[EXISTANT VÉRIFIÉ]` Tous ces types étendent `IllegalStateException` : chaque surface les rend par leur famille, sans les énumérer, et
+un refus d'état ajouté à l'application reçoit la même réponse
+([`http-failure-status-mapping`](http-failure-status-mapping.md#à-quelle-famille-appartient-chaque-refus-)). HTTP et MCP
+remplacent par le nom du type un message qui nomme un emplacement du serveur ou dépasse 512 caractères ; la CLI, locale, écrit le
+message entier. Un échec que l'application ne nomme pas reste une erreur interne : code 10 par la CLI, 500 par HTTP, compté.
+
+`[EXISTANT VÉRIFIÉ]` Deux refus du tableau naissent après la publication, quand l'état s'écrit : `SyncStateConflictException` et
+`SyncBaselineInconsistentException`. Le snapshot de l'appel est alors déjà `ACTIVE` et le reste ; le client relit `sync-status`
+avant de relancer. Les autres précèdent la publication et laissent l'`ACTIVE` en place. Si le store ne peut pas non plus enregistrer
+l'incohérence, sa propre panne sort à la place, une `KnowledgeStoreException`, rendue par les mêmes codes.
+
+`[EXISTANT VÉRIFIÉ]` Une collision et une continuité non établie ne naissent que d'un provider qui demande la continuité d'une identité
+(`EntityIdentityResolver#continueIdentity`). Aucun provider embarqué ne le fait. Un refus d'identité né pendant la lecture d'un fichier OpenSpec garde son type et n'accuse pas ce fichier :
+`OpenSpecSourceAttribution` le laisse passer.
 
 `IncompleteSourceScanException` expose deux projections, `failures()` et `publicFailures()`, et n'en choisit aucune ; son
 message ne nomme aucune source. Chaque transport compose le sien : un chemin du serveur n'atteint pas un client HTTP, ni
@@ -132,6 +155,7 @@ planificateur, donc aucune liste nommée n'existe.
 | Séquence nominale et refus | sequenceDiagram (UML) | Que se passe-t-il du déclenchement au reçu, et sur un scan incomplet ? | surface, cas d'usage, planificateur, publication | R1, R2, R3 | [ci-dessous](#que-se-passe-t-il-du-déclenchement-au-reçu-et-sur-un-scan-incomplet-) |
 | Composants | flowchart (composants, adaptation UML) | Qui décide de la révision enregistrée ? | surfaces, Ingestion et publication | R4 | [ci-dessous](#qui-décide-de-la-révision-enregistrée-) |
 | Séquence nominale et refus | sequenceDiagram (UML) | Que devient la révision demandée quand rien n'a changé ? | appelant, cas d'usage, planificateur, stores | R4 | [ci-dessous](#que-devient-la-révision-demandée-quand-rien-na-changé-) |
+| Séquence nominale et refus | sequenceDiagram (UML) | Que devient une collision d'identité pendant une synchronisation ? | surface, cas d'usage, identités, classement du refus | R5 | [ci-dessous](#que-devient-une-collision-didentité-pendant-une-synchronisation-) |
 
 Non applicables : activité (la seule décision, publier ou non, est l'`alt` de la séquence) ; classes (un record de reçu sans
 relation) ; états et persistance (ceux du plan, que cette capacité ne définit pas) ; paquets (aucune dépendance de module
@@ -256,6 +280,39 @@ sequenceDiagram
     end
 ```
 
+### Que devient une collision d'identité pendant une synchronisation ?
+
+Type : sequenceDiagram (UML) · Existant vérifié · Exigence R5.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Client HTTP, script ou agent
+    participant Surface as Surface : HTTP, CLI ou MCP
+    participant UC as ProjectSynchronization
+    participant Ident as PersistentEntityIdentityResolver
+    participant Store as EntityIdentityStore et SyncStateStore
+    participant Classe as MorpheusHttpFailureResponses, CliCommandRun ou McpToolFailure
+    Client->>Surface: synchroniser P
+    Surface->>UC: synchronize
+    UC->>Ident: identités des entités lues
+    Ident->>Store: chercher ou enregistrer une clé
+    alt clé déjà liée à une autre identité
+        Ident-->>UC: IdentityCollisionException
+        UC->>Store: plan clos en échec
+        UC-->>Surface: IdentityCollisionException, une IllegalStateException
+        Surface->>Classe: refus
+        Classe-->>Client: 409, code 4 ou échec d'outil, ACTIVE inchangé
+    else identités résolues
+        UC-->>Surface: reçu
+        Surface-->>Client: reçu
+    end
+```
+
+La vue suppose un provider qui demande la continuité d'une identité, ce que ne fait aucun provider embarqué. Une validation de snapshot en
+échec suit le même chemin, levée par la publication. En MCP, l'outil attrape la famille et
+`McpToolFailure` écrit le refus ; en HTTP et en CLI, la table et le cadre partagés la reconnaissent.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` Le décompte des liens d'un reçu sans changement charge tous les liens du snapshot `ACTIVE`, le port
@@ -266,6 +323,9 @@ sequenceDiagram
 - `[EXISTANT VÉRIFIÉ]` Écart à R4 : une `composition sync` qui active son snapshot pendant la clôture d'une synchronisation
   sans publication laisse l'état à l'ancienne révision, jusqu'à la `sync` suivante. `[PROPOSITION]` Le changement
   `publish-a-composed-snapshot-through-an-application-use-case` ferme cet écart.
+- `[EXISTANT VÉRIFIÉ]` `SnapshotLifecycleService#validate` range tout échec de la validation, un défaut du code compris, sous
+  `SnapshotValidationException` : il est rendu comme un refus d'état et n'est pas compté. L'événement `SNAPSHOT_PUBLISH_FAILED` du
+  journal opérationnel en dit la cause par son type, `causeType` ([`OPERABILITY.md`](../OPERABILITY.md)).
 
 ## Traçabilité
 
@@ -283,6 +343,10 @@ sequenceDiagram
 | R4 | Révision différente avec une source modifiée | séquence | idem | `ProjectSynchronizationTest#aDifferentRevisionWithAChangedSourceIsPublished` |
 | R4 | Publication forcée | séquence | idem | `ProjectSynchronizationTest#aForcedSynchronizationAttachesItsRevisionWithoutAChangedSource` ; HTTP : `SyncReceiptSaysWhatRanOnEverySurfaceTest#aRevisionRequestedWithoutAChangeIsNamedByTheReceiptAndNotByTheSyncStatus` |
 | R4 | Base dont l'état est déjà en écart | table des cas | idem | `ProjectSynchronizationTest#aStateThatNamesAnotherRevisionThanTheActiveSnapshotIsRealignedWhateverRevisionIsRequested` ; sur SQLite : `SyncReceiptSaysWhatRanOnEverySurfaceTest#aDatabaseWhoseStateNamesAnotherRevisionThanItsActiveSnapshotIsRealignedByASyncWithoutChange` |
+| R5 | Collision d'identité par HTTP | séquence de la collision | `2026-12-30-classify-named-synchronization-refusals-once` | `MorpheusApiProjectSyncIntegrationTest#aSyncRefusedForAnIdentityCollisionIsTheDeclaredConflictAndLeavesTheActiveSnapshot` |
+| R5 | Chaque refus sur les trois surfaces | tableau des refus, séquence de la collision | idem | [`SynchronizationRefusalOnEverySurfaceTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/SynchronizationRefusalOnEverySurfaceTest.java)`#everyNamedRefusalOfASynchronizationIsARefusalOfStateOnTheThreeSurfaces` ; refus d'identité sans fichier accusé : [`OpenSpecSpecificationContentReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSpecificationContentReaderTest.java)`#aRefusalOfTheIdentityStoreAccusesNoFileOfTheWorkspace` |
+| R5 | Refus après la publication | tableau des refus | idem | `SynchronizationRefusalOnEverySurfaceTest#aRefusalThatComesAfterThePublicationDoesNotUndoIt` |
+| R5 | Échec imprévu | tableau des refus | idem | `SynchronizationRefusalOnEverySurfaceTest#aFailureTheApplicationDoesNotNameStaysAnInternalError` |
 
 Chaque issue du cas d'usage a son test unitaire dans
 [`ProjectSynchronizationTest`](../../../morpheus-application/src/test/java/com/morpheus/application/sync/ProjectSynchronizationTest.java).

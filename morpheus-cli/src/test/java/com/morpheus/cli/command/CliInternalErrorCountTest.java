@@ -124,6 +124,23 @@ class CliInternalErrorCountTest {
         assertNull(metrics.snapshot().counters().get(COUNTER));
     }
 
+    /** A refusal of state this frame does not name is answered by its family. */
+    @Test
+    void aRefusalTheFrameDoesNotKnowIsAStateErrorByItsFamilyAndIsNotCounted() {
+        final class RefusalNoTransportKnows extends IllegalStateException {
+            RefusalNoTransportKnows() {
+                super("a refusal added to the application");
+            }
+        }
+        OperationalMetrics metrics = new OperationalMetrics();
+
+        Outcome outcome = run(new OperationalRecorder(events -> { }, metrics), new RefusalNoTransportKnows());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), outcome.exitCode());
+        assertEquals("MORPHEUS error [4]: a refusal added to the application" + System.lineSeparator(), outcome.err());
+        assertNull(metrics.snapshot().counters().get(COUNTER));
+    }
+
     @Test
     void anUnforeseenFailureIsTheJsonObjectOfTheInternalCodeUnderJson() {
         OperationalMetrics metrics = new OperationalMetrics();

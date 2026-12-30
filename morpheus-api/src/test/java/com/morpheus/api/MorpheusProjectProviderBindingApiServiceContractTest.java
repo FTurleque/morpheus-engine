@@ -2,6 +2,7 @@ package com.morpheus.api;
 
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.provider.ProviderNotPackagedException;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -94,9 +95,9 @@ class MorpheusProjectProviderBindingApiServiceContractTest {
         MorpheusProjectSyncApiService withoutProviders = new MorpheusProjectSyncApiService(
                 tempDirectory.resolve("registry.db"), OperationalRecorder.noop(), Optional.empty(),
                 PublishableProviderCatalog.none());
-        ApiFailure refused = assertThrows(ApiFailure.class, () -> withoutProviders.sync(projectId, Optional.empty()));
+        ProviderNotPackagedException refused = assertThrows(ProviderNotPackagedException.class,
+                () -> withoutProviders.sync(projectId, Optional.empty()));
 
-        assertEquals(409, refused.status());
         assertEquals("the provider of this project is not packaged by this launcher: openspec"
                 + "; packaged providers: none", refused.getMessage());
         assertEquals(active, activeSnapshot(projectId));

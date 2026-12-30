@@ -1061,7 +1061,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorEnvelope'}
     StateConflict:
-      description: Known entity exists but required published/runtime state is unavailable.
+      description: Known entity exists but its state refuses the operation, or the required published/runtime state is unavailable.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorEnvelope'}
