@@ -60,6 +60,19 @@ class MorpheusMcpServerToolProfileTest {
         assertFalse(all.contains("--tools all"), all);
     }
 
+    @Test
+    void theShortProfileNamesEveryFamilyItLeavesOutAndTheCompleteOneNamesNone() throws IOException {
+        String core = instructions(McpToolProfile.CORE);
+        String all = instructions(McpToolProfile.ALL);
+        String absences = core.substring(core.indexOf("Profile:"));
+
+        for (String family : List.of("Portfolios", "structured queries and exports", "saved views",
+                "policy packs and their evaluation", "reasoning", "applying a transition", "are not in it")) {
+            assertTrue(absences.contains(family), () -> family + " is not named: " + absences);
+        }
+        assertFalse(all.contains("are not in it"), all);
+    }
+
     /** The answer is the SDK's own: this server registers no handler for the name and writes no refusal. */
     @Test
     void aToolOutsideTheProfileAnswersAsAnUnknownToolRunsNothingAndLeavesTheSessionOpen() throws IOException {

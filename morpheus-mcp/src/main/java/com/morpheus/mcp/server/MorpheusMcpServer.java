@@ -100,8 +100,9 @@ public final class MorpheusMcpServer {
             MORPHEUS database only and may be called whenever the data is out of date, except for a composed project. \
             evaluate_change_transition tells whether a transition is allowed; it applies nothing.
 
-            Profile: this server serves the short catalogue, core. Portfolios, saved views, policy packs, reasoning \
-            and applying a transition are not in it: the user gets them by launching it with `--tools all`.""";
+            Profile: this server serves the short catalogue, core. Portfolios, structured queries and exports, saved \
+            views, policy packs and their evaluation, reasoning and applying a transition are not in it: the user gets \
+            them by launching it with `--tools all`.""";
     private static final String ALL_INSTRUCTIONS = """
             Writing: some tools write; their readOnlyHint is false. sync_project writes to the MORPHEUS database only \
             and may be called whenever the data is out of date, except for a composed project. Call another one, such \

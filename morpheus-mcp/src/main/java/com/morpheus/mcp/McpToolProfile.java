@@ -14,7 +14,10 @@ import java.util.Locale;
 public enum McpToolProfile {
     /** Reading and synchronizing one project: its specifications, changes, context, quality and composition. */
     CORE,
-    /** Every tool, the administration of portfolios, saved views and policy packs included. */
+    /**
+     * Every tool: portfolios, structured queries and exports, saved views, policy packs and their evaluation, reasoning
+     * and applying a transition included. {@code docs/user/MCP_CLIENTS.md} lists by name those {@link #CORE} leaves out.
+     */
     ALL;
 
     /** The name of this profile on the command line. */

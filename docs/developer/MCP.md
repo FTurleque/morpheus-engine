@@ -21,7 +21,8 @@ morpheus --db /path/to/morpheus.db mcp --stdio
 morpheus mcp --stdio --tools core
 ```
 
-`--tools core|all` choisit le profil d'outils servi ; sans l'option, tous les outils le sont. Le profil est lu par
+`--tools core|all` choisit le profil d'outils servi ; sans l'option, tous les outils le sont. Les outils que `core` ne
+sert pas sont listés dans le [guide des clients](../user/MCP_CLIENTS.md#outils-absents-de-core). Le profil est lu par
 `McpLaunchOptions`, déclaré par chaque outil et appliqué à l'assemblage du serveur : vue et tailles dans
 [`mcp-tool-profile`](specifications/mcp-tool-profile.md).
 

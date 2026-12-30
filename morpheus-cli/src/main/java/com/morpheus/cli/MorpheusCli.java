@@ -153,7 +153,8 @@ public final class MorpheusCli {
                 MCP:
                   morpheus [--data-dir PATH] [--config-dir PATH] [--db PATH] mcp --stdio [--tools core|all]
                   STDIO mode reserves stdout for the MCP protocol; --json is not valid in MCP mode.
-                  Without --tools, every tool is served; core serves a shorter catalogue, without administration.
+                  Without --tools, every tool is served; core leaves out portfolios, queries and exports, saved views,
+                  policy packs and their evaluation, reasoning and applying a transition.
 
                 API local:
                   morpheus [--data-dir PATH] [--config-dir PATH] [--db PATH] api [--host HOST] [--port PORT]

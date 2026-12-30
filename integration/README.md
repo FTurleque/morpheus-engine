@@ -8,6 +8,7 @@ morpheus mcp --stdio
 
 This command serves every tool, and it is the one the manager writes. To serve a shorter catalogue, add `--tools core`
 to the arguments of the client entry yourself: the manager never adds it, and never replaces an entry completed this way. The
+client guide, `docs/user/MCP_CLIENTS.md`, lists the tools this profile leaves out. The
 profile only reduces what is offered to the model; it is not an access control.
 
 ## Windows

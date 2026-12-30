@@ -153,8 +153,9 @@ changement relit le workspace sans rien écrire
 ([`mcp-quality-and-analysis`](../../developer/specifications/mcp-quality-and-analysis.md)).
 
 Au lancement, `--tools` choisit le profil d'outils servi. `all`, la valeur par défaut, sert tous les outils. `core` sert
-ceux qui lisent et synchronisent un projet, sans l'administration des portfolios, des vues enregistrées et des policy
-packs. Un outil hors du profil servi n'est pas appelable. Un profil réduit ce qui est proposé au modèle ; ce n'est pas un
+ceux qui lisent et synchronisent un projet ; le
+[guide des clients](../../user/MCP_CLIENTS.md#outils-absents-de-core) liste ceux qu'il ne sert pas. Un outil hors du
+profil servi n'est pas appelable. Un profil réduit ce qui est proposé au modèle ; ce n'est pas un
 contrôle d'accès, et un outil qui écrit vérifie sa propre autorisation dans tous les profils
 ([`mcp-tool-profile`](../../developer/specifications/mcp-tool-profile.md)).
 

@@ -172,7 +172,7 @@ Pour un client configuré en ligne de commande, l'option se place à la fin : `�
 | Valeur | Ce qui est servi |
 |---|---|
 | `core` | lire les projets, exigences, changements, décisions, liens, qualité, impact, composition et contexte ; synchroniser un projet |
-| `all` (par défaut) | ce que sert `core`, plus les portefeuilles, les requêtes et vues enregistrées, les packs de règles, le raisonnement assisté et l'application d'une transition de cycle de vie |
+| `all` (par défaut) | ce que sert `core`, plus les [outils absents de `core`](#outils-absents-de-core) |
 
 - Une autre valeur fait refuser le démarrage, avec les valeurs admises sur la sortie d'erreur.
 - L'assistant apprend au début de la session quel catalogue est servi. L'appel d'un outil qui n'en fait pas partie échoue
@@ -183,6 +183,23 @@ Pour un client configuré en ligne de commande, l'option se place à la fin : `�
   JSON comme en ligne de commande. L'entrée ainsi modifiée n'est plus mise à jour quand le programme ou les répertoires
   changent, et la désinstallation la conserve : corrigez-la ou retirez-la vous-même.
 - Relancez le client après la modification.
+
+#### Outils absents de `core`
+
+Seul le profil `all` les sert, y compris ceux qui ne font que lire, exporter ou évaluer :
+
+- Portefeuilles : `create_portfolio`, `register_portfolio_project`, `mark_portfolio_project_missing`,
+  `observe_portfolio_freshness`, `add_cross_project_reference`, `get_portfolio_overview`,
+  `list_portfolio_references`, `traverse_portfolio`.
+- Requêtes structurées et exports : `execute_query`, `export_query`.
+- Vues enregistrées : `create_saved_view`, `list_saved_views`, `get_saved_view`, `list_saved_view_versions`,
+  `update_saved_view`, `archive_saved_view`, `execute_saved_view`, `export_saved_view`.
+- Packs de règles et leur évaluation : `create_policy_pack`, `list_policy_packs`, `get_policy_pack`,
+  `list_policy_pack_versions`, `update_policy_pack`, `activate_policy_pack`, `deactivate_policy_pack`,
+  `list_policy_activations`, `put_policy_override`, `list_policy_overrides`, `evaluate_policies`,
+  `dry_run_policy_pack`, `get_policy_audit`.
+- Raisonnement assisté : `list_reasoning_adapters`, `reason_with_evidence`.
+- Application d'une transition de cycle de vie : `apply_change_lifecycle_transition`.
 
 ## 4. GitHub Copilot dans IntelliJ / JetBrains
 

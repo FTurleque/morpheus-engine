@@ -578,9 +578,10 @@ est celui de la colonne `mcp` du manifeste des surfaces publiques
 
 En mode MCP, `--json` n’est pas applicable : `stdout` est réservé au protocole MCP.
 
-`--tools core` sert un catalogue d'outils plus court, sans l'administration des portefeuilles, des vues et des packs de
-règles ; `--tools all`, le défaut, sert tous les outils. Une autre valeur est une erreur d'usage (code 2). Ce que chaque
-valeur sert et comment la demander dans un client : [MCP_CLIENTS.md](MCP_CLIENTS.md#servir-un-catalogue-doutils-plus-court).
+`--tools core` sert un catalogue d'outils plus court, dont la [liste des outils
+absents](MCP_CLIENTS.md#outils-absents-de-core) donne les noms ; `--tools all`, le défaut, sert tous les outils. Une autre
+valeur est une erreur d'usage (code 2). Ce que chaque valeur sert et comment la demander dans un client :
+[MCP_CLIENTS.md](MCP_CLIENTS.md#servir-un-catalogue-doutils-plus-court).
 
 Codes de sortie de `morpheus mcp --stdio` (ADR-0106), alignés sur la table du §19 :
 
