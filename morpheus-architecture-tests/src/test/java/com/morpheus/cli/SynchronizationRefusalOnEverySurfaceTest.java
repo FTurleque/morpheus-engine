@@ -92,13 +92,19 @@ class SynchronizationRefusalOnEverySurfaceTest {
         void of(Path workspace, Path database) throws IOException;
     }
 
-    private record Refusal(String text, boolean providerPackaged, Preparation preparation, Interruption interruption) {
+    private record Refusal(String text, boolean providerPackaged, boolean pathToldByTheCli, Preparation preparation,
+                           Interruption interruption) {
         static Refusal prepared(String text, Preparation preparation) {
-            return new Refusal(text, true, preparation, (database, request, identities) -> { });
+            return new Refusal(text, true, false, preparation, (database, request, identities) -> { });
+        }
+
+        /** Refused for its registered root, which the CLI, whose caller owns the machine, is the only one to say. */
+        static Refusal ofItsRoot(String text, Preparation preparation) {
+            return new Refusal(text, true, true, preparation, (database, request, identities) -> { });
         }
 
         static Refusal whileReading(String text, Interruption interruption) {
-            return new Refusal(text, true, (workspace, database) -> touchASpecification(workspace), interruption);
+            return new Refusal(text, true, false, (workspace, database) -> touchASpecification(workspace), interruption);
         }
 
         static Refusal raised(RuntimeException refusal) {
@@ -148,8 +154,12 @@ class SynchronizationRefusalOnEverySurfaceTest {
                     refuse(database, "INSERT ON sync_inventory_entries");
                 }));
         refusals.put("provider not packaged", new Refusal(
-                "the provider of this project is not packaged by this launcher: openspec", false,
+                "the provider of this project is not packaged by this launcher: openspec", false, false,
                 (workspace, database) -> { }, (database, request, identities) -> { }));
+        refusals.put("directory gone", Refusal.ofItsRoot("project workspace is no longer a directory: ",
+                (workspace, database) -> Files.move(workspace, workspace.resolveSibling("moved-away"))));
+        refusals.put("root not local", Refusal.ofItsRoot(" is registered with the scheme git",
+                (workspace, database) -> execute(database, "UPDATE projects SET root_scheme = 'git'")));
         refusals.put("refusal no adapter knows", Refusal.raised(new RefusalNoAdapterKnows()));
         return refusals;
     }
@@ -205,20 +215,24 @@ class SynchronizationRefusalOnEverySurfaceTest {
         Outcome cli = surfaces.cli();
         Outcome http = surfaces.http();
         Outcome mcp = surfaces.mcp();
-        return "CLI " + cli.status() + saying(cli, refusal)
+        return "CLI " + cli.status() + saying(cli, refusal, refusal.pathToldByTheCli())
                 + ", HTTP " + http.status()
                 + (http.text().contains("\"code\":\"STATE_CONFLICT\"") ? " STATE_CONFLICT" : " without its code")
-                + saying(http, refusal)
-                + ", MCP " + (mcp.status() == 1 ? "error" : "answer") + saying(mcp, refusal)
+                + saying(http, refusal, false)
+                + ", MCP " + (mcp.status() == 1 ? "error" : "answer") + saying(mcp, refusal, false)
                 + (surfaces.internalErrors() == 0L ? ", nothing counted" : ", " + surfaces.internalErrors() + " counted");
     }
 
-    /** Nothing when the surface says the refusal and no path of the server; what is wrong otherwise. */
-    private String saying(Outcome outcome, Refusal refusal) {
+    /** Nothing when the surface says the refusal, and a path of the server only where it must; what is wrong otherwise. */
+    private String saying(Outcome outcome, Refusal refusal, boolean pathTold) {
         if (!outcome.text().contains(refusal.text())) {
             return " without the text of the refusal: " + outcome.text();
         }
-        return outcome.text().contains(temp.getFileName().toString()) ? " naming a path: " + outcome.text() : "";
+        boolean pathSaid = outcome.text().contains(temp.getFileName().toString());
+        if (pathSaid == pathTold) {
+            return "";
+        }
+        return (pathSaid ? " naming a path: " : " without the registered path: ") + outcome.text();
     }
 
     private Surfaces synchronizedProject(String name, Refusal refusal) throws Exception {
@@ -270,12 +284,16 @@ class SynchronizationRefusalOnEverySurfaceTest {
 
     /** The database refuses one kind of write from now on. */
     private static void refuse(Path database, String write) {
+        execute(database, "CREATE TRIGGER refused_write BEFORE " + write
+                + " BEGIN SELECT RAISE(ABORT, 'the write is refused'); END");
+    }
+
+    private static void execute(Path database, String sql) {
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database);
              Statement statement = connection.createStatement()) {
-            statement.execute("CREATE TRIGGER refused_write BEFORE " + write
-                    + " BEGIN SELECT RAISE(ABORT, 'the write is refused'); END");
+            statement.execute(sql);
         } catch (SQLException failure) {
-            throw new AssertionError("the test could not make the database refuse a write", failure);
+            throw new AssertionError("the test could not prepare the database", failure);
         }
     }
 

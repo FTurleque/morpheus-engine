@@ -48,7 +48,10 @@ class ProjectSyncApiServiceArchitectureTest {
                         + "the sync use case");
         assertTrue(sync.contains("new SyncFreshnessService(runtime.syncState())"));
         assertTrue(sync.contains("AllowedWorkspaceRoots"));
-        assertTrue(sync.contains("policy.requireAllowedDirectory(workspace)"));
+        assertTrue(sync.contains("ApiProjectWorkspace.of(project, allowedWorkspaceRoots)"));
+        String workspace = Files.readString(ProductionSources.mainSource("morpheus-api", "ApiProjectWorkspace"));
+        assertTrue(workspace.contains("policy.requireInsideRoots(directory)"));
+        assertTrue(workspace.contains("policy.requireAllowedDirectory(workspace)"));
 
         assertTrue(routes.contains("private final MorpheusProjectSyncApiService service;"));
         assertTrue(routes.contains("projectSyncService()"));

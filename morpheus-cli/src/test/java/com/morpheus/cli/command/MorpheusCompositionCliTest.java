@@ -3,12 +3,18 @@ package com.morpheus.cli.command;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
+import com.morpheus.application.provider.PublishableProvider;
+import com.morpheus.application.provider.PublishableProviderCatalog;
+import com.morpheus.application.provider.SpecificationProvider;
 import com.morpheus.application.store.ProjectStoreEntry;
-import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.cli.MorpheusMain;
 import com.morpheus.cli.RepositoryRoot;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.provider.ProviderProbeResult;
 import com.morpheus.domain.source.SourceLocator;
+import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
+import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -17,6 +23,8 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
@@ -62,7 +70,7 @@ class MorpheusCompositionCliTest {
         Path data = tempDirectory.resolve("composition-options");
         String projectId = ProjectSpecificationId.generate().toString();
 
-        for (String action : java.util.List.of("status", "conflicts")) {
+        for (String action : List.of("status", "conflicts")) {
             Invocation refused = invokeWithData(data, "composition", action, "--project", projectId, "--revision", "r1");
             assertEquals(2, refused.exitCode(), refused.stderr());
             assertTrue(refused.stderr().contains("unknown option: --revision"), refused.stderr());
@@ -120,13 +128,89 @@ class MorpheusCompositionCliTest {
         assertEquals(0, omitted.exitCode(), omitted.stderr());
     }
 
+    @Test
+    void aProjectWhoseDirectoryIsGoneIsRefusedByNameAndKeepsItsComposition() throws Exception {
+        Path workspace = Files.createDirectories(tempDirectory.resolve("composed/morpheus")).getParent();
+        Files.copy(RepositoryRoot.fixture("openspec-basic").resolve("morpheus/specification.md"),
+                workspace.resolve("morpheus/specification.md"));
+        Path data = tempDirectory.resolve("gone-directory-data");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        register(data, projectId, workspace);
+        assertEquals(0, invokeWithData(data, "composition", "sync", "--project", projectId.toString()).exitCode());
+        Invocation before = invokeWithData(data, "--json", "composition", "status", "--project", projectId.toString());
+
+        Files.move(workspace, tempDirectory.resolve("moved"));
+        Invocation refused = invokeWithData(data, "composition", "sync", "--project", projectId.toString());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("project workspace is no longer a directory: " + projectId),
+                refused.stderr());
+        assertTrue(refused.stderr().contains(SourceLocator.file(workspace.toAbsolutePath().normalize().toString()).value()),
+                refused.stderr());
+        assertEquals(before,
+                invokeWithData(data, "--json", "composition", "status", "--project", projectId.toString()));
+    }
+
+    @Test
+    void aProjectWhoseRootIsNotLocalIsRefusedByItsSchemeBeforeAnyProviderIsAsked() {
+        Path data = tempDirectory.resolve("remote-root-data");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        register(data, projectId, new SourceLocator("git", "somewhere/specs"));
+        List<Path> probed = new ArrayList<>();
+        ByteArrayOutputStream written = new ByteArrayOutputStream();
+
+        int exitCode;
+        try (PrintStream stream = new PrintStream(written, true, StandardCharsets.UTF_8)) {
+            exitCode = new MorpheusCompositionCli(OperationalRecorder.noop(), recordingCatalog(probed)).run(
+                    new String[] {"--data-dir", data.toString(), "composition", "sync", "--project", projectId.toString()},
+                    stream, stream, Map.of(), properties());
+        }
+
+        String text = written.toString(StandardCharsets.UTF_8);
+        assertEquals(CliExitCode.STATE_ERROR.code(), exitCode, text);
+        assertTrue(text.contains("project workspace is not a local directory: " + projectId
+                + " is registered with the scheme git"), text);
+        assertEquals(List.of(), probed);
+    }
+
+    /** The OpenSpec provider, which writes down each root it is asked about. */
+    private static PublishableProviderCatalog recordingCatalog(List<Path> probed) {
+        SpecificationProvider openSpec = new OpenSpecSpecificationProvider();
+        SpecificationProvider recording = new SpecificationProvider() {
+            @Override
+            public ProviderId id() {
+                return openSpec.id();
+            }
+
+            @Override
+            public String version() {
+                return openSpec.version();
+            }
+
+            @Override
+            public boolean remote() {
+                return openSpec.remote();
+            }
+
+            @Override
+            public ProviderProbeResult probe(Path workspaceRoot) {
+                probed.add(workspaceRoot);
+                return openSpec.probe(workspaceRoot);
+            }
+        };
+        return new PublishableProviderCatalog(List.of(new PublishableProvider(recording,
+                new OpenSpecSpecificationContentReader(), OpenSpecSpecificationProvider.SOURCE_DIRECTORIES, 0)));
+    }
+
     private void register(Path data, ProjectSpecificationId projectId, Path workspace) {
+        register(data, projectId, SourceLocator.file(workspace.toAbsolutePath().normalize().toString()));
+    }
+
+    private void register(Path data, ProjectSpecificationId projectId, SourceLocator root) {
         CliLayout layout = CliLayout.resolve(
                 Optional.of(data), Optional.empty(), Optional.empty(), Map.of(), properties());
         try (CliRuntime runtime = CliRuntime.recovering(layout.databasePath(), OperationalRecorder.noop())) {
-            runtime.snapshots().putProject(new ProjectStoreEntry(
-                    projectId,
-                    SourceLocator.file(workspace.toAbsolutePath().normalize().toString()), new ProviderId("openspec")));
+            runtime.snapshots().putProject(new ProjectStoreEntry(projectId, root, new ProviderId("openspec")));
         }
     }
 

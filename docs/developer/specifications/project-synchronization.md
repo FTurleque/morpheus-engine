@@ -118,6 +118,7 @@ acceptée : une révision nommée littéralement `none` ne se distingue pas de l
 | validation du snapshot qui échoue | `SnapshotValidationException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | `BASELINE_INCONSISTENT` |
 | snapshot peut-être publié, état non écrit | `SyncBaselineInconsistentException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | `BASELINE_INCONSISTENT` |
 | provider du projet non embarqué | `ProviderNotPackagedException` | `STATE_ERROR` | `409 STATE_CONFLICT` | échec d'outil | aucun : refusé avant le plan |
+| répertoire du projet disparu, ou racine non locale ([`registered-workspace-resolution`](registered-workspace-resolution.md)) | `RegisteredWorkspaceUnavailableException` | `STATE_ERROR`, avec la racine | `409 STATE_CONFLICT` | échec d'outil | aucun : refusé avant le plan |
 
 `[EXISTANT VÉRIFIÉ]` Tous ces types étendent `IllegalStateException` : chaque surface les rend par leur famille, sans les énumérer, et
 un refus d'état ajouté à l'application reçoit la même réponse

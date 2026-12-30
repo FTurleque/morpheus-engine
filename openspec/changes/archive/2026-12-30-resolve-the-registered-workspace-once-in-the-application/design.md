@@ -16,7 +16,7 @@ l'application.
 - [EXISTANT VÉRIFIÉ] `ApplicationTechnologyBoundaryArchitectureTest` réserve `java.nio.file.Files` à une liste de classes nommées
   qui ne fait que rétrécir ; `SafeWorkspaceFileResolver` en fait partie. `Path` est du vocabulaire (ADR-0150).
 - [EXISTANT VÉRIFIÉ] `AllowedWorkspaceRoots#requireAllowedDirectory` refuse déjà un répertoire inexistant ou lié avant de tester
-  l'appartenance à une racine.
+  l'appartenance à une racine : son message distingue un répertoire absent d'un répertoire présent hors des racines, tous deux en 400.
 
 ## Exigences couvertes
 
@@ -29,11 +29,19 @@ l'application.
 ## Composants et frontières
 
 - **Application**, paquet `com.morpheus.application.provider` (celui de `ProjectRegistration`, qui enregistre la racine) :
-  `RegisteredWorkspace` (à créer), méthode `directoryOf(ProjectStoreEntry)`, et `RegisteredWorkspaceUnavailableException` (à créer).
+  `RegisteredWorkspace` (à créer), méthode `directoryOf(ProjectStoreEntry)`, avec une surcharge qui reçoit l'admission de la surface
+  (`Consumer<Path>`), appelée avant tout contrôle d'existence, et `RegisteredWorkspaceUnavailableException` (à créer).
 - `SafeWorkspaceFileResolver` gagne une méthode statique `isExistingDirectory(Path)` : l'accès fichier reste dans une classe déjà
   nommée, la liste d'ADR-0150 ne change pas.
 - **CLI** : `ProjectWorkspace#of` délègue et ajoute le chemin au message ; `MorpheusCompositionCli#sync` l'appelle.
-- **HTTP** : `projectWorkspace` délègue, puis applique `AllowedWorkspaceRoots`.
+- **HTTP** : `ApiProjectWorkspace#of` (à créer, `com.morpheus.api`), seule classe de l'adaptateur à demander le répertoire d'un projet,
+  délègue en donnant pour admission `AllowedWorkspaceRoots#requireInsideRoots` (à créer), puis applique
+  `requireAllowedDirectory` au répertoire résolu. `requireAllowedDirectory` commence par la même admission : l'enregistrement et le
+  probe de plugin refusent aussi un chemin hors des racines par son texte, sans accès au disque. L'admission refuse de même, avant
+  de le résoudre, un chemin Windows qui a une racine sans être absolu (`Q:x`) : le résoudre lève une `IOError` quand le lecteur
+  n'est pas monté. Sans racines autorisées, `MorpheusProjectRegistryApiService#existingDirectory` et
+  `ProjectWorkspace#existingDirectory` acceptent un tel chemin quand il mène à un répertoire, et refusent un lecteur absent comme un
+  répertoire inexistant.
 - **MCP** : `McpProjectWorkspace#of` délègue et ajoute le renvoi à `list_projects`.
 
 Cherché avant de créer : le JDK (`Path`, `Files`) ne porte pas le refus ; `ProjectRegistration` reçoit un chemin déjà vérifié ;
@@ -43,14 +51,17 @@ illisible ; `CliProjectSelection` localise le répertoire courant, pas celui du 
 ## Modèle de domaine et invariants
 
 `RegisteredWorkspaceUnavailableException` étend `IllegalStateException`, que les trois transports classent déjà comme état. Son
-message nomme le projet et le cas, jamais le chemin ; l'accesseur `registeredRoot()` rend la racine à la CLI.
+message nomme le projet et le cas, jamais le chemin ; l'accesseur `registeredRoot()` rend la racine à la CLI, et
+`directoryGone()` dit au MCP quand son renvoi à `list_projects` a un sens. Une racine écrite sur une autre plateforme, que `Path`
+refuse, est un répertoire disparu ; l'exception du JDK n'est pas gardée comme cause, son message est le chemin.
 
 - `project workspace is not a local directory: <id> is registered with the scheme <schéma>` ;
 - `project workspace is no longer a directory: <id>`.
 
 ## Traitements et interactions
 
-Projet trouvé, provider enregistré trouvé, racine traduite, puis politique HTTP, puis scan. La normalisation reste lexicale
+Projet trouvé, provider enregistré trouvé, racine traduite, admission de la surface, existence, politique HTTP complète, puis scan.
+`composition sync` n'a pas de provider enregistré à trouver : il interroge les providers une fois le répertoire résolu. La normalisation reste lexicale
 (ADR-0174) : aucune remontée, aucun `toRealPath`.
 
 ## États et transitions
@@ -72,8 +83,15 @@ donne un meilleur message, il n'est pas une garantie.
 
 ## Sécurité et isolation
 
-Le contrôle d'existence passe avant la politique des racines autorisées. Il n'apprend rien de plus à un client distant : le refus
-de la politique commence déjà par « workspace must be an existing real directory ». Le message ne porte aucun chemin, donc
+Un client distant n'apprend pas quels répertoires le serveur possède hors de ses racines autorisées. L'admission décide avant tout
+contrôle d'existence, sur le chemin : hors des racines, le même 400 « workspace is outside the server-configured allowed roots »
+répond à un répertoire présent et à un répertoire absent ; sous une racine, l'admission descend composant par composant,
+s'arrête au premier qui est absent et refuse au premier lien ou à la première jonction, même rompus, sans rien demander de ce qui est
+dessous. La cible d'un lien symbolique n'est pas ouverte ; celle d'une jonction l'est, pour la reconnaître, et le refus est le même
+qu'elle existe ou non. Une racine configurée dont l'orthographe ne mène plus au répertoire du démarrage est refusée, et il suffit
+qu'une des racines qui contiennent le chemin l'admette. Un composant illisible n'est pas un lien : « cannot canonicalize requested
+workspace ». Sans elle, l'ordre « existence puis politique » rendrait 409 pour un répertoire
+absent et 400 pour un répertoire présent. La politique complète passe ensuite, avant toute lecture. Le message ne porte aucun chemin, donc
 `BoundaryFailureMessage` n'a rien à masquer. L'appartenance aux racines, le rejet des liens et le contrôle de substitution restent à
 `AllowedWorkspaceRoots`.
 
@@ -120,7 +138,7 @@ Type : flowchart (vue de composants, adaptation UML) · Portée : existant (trai
 flowchart LR
     cli["ProjectWorkspace"]
     comp["MorpheusCompositionCli"]
-    api["MorpheusProjectSyncApiService"]
+    api["MorpheusProjectSyncApiService,<br/>puis ApiProjectWorkspace (à créer)"]
     mcp["McpProjectWorkspace"]
     roots["AllowedWorkspaceRoots"]
     fs[("système de fichiers")]
@@ -132,7 +150,7 @@ flowchart LR
     api --> fs
     mcp --> fs
     comp -->|"sans contrôle"| fs
-    api -->|"politique distante"| roots
+    api -->|"admission, puis politique complète"| roots
     cli -.-> reg
     comp -.-> cli
     api -.-> reg
@@ -141,8 +159,8 @@ flowchart LR
     safe --> fs
 ```
 
-Les quatre flèches pleines des transports vers le système de fichiers disparaissent. `AllowedWorkspaceRoots` garde la sienne, non
-dessinée.
+Les quatre flèches pleines des transports vers le système de fichiers disparaissent (la CLI garde l'accès de
+`ProjectWorkspace#existingDirectory`, pour le chemin que l'appelant fournit). `AllowedWorkspaceRoots` garde la sienne, non dessinée.
 
 ### Que se passe-t-il quand le répertoire a disparu ?
 
@@ -163,13 +181,17 @@ sequenceDiagram
         Racine-->>Surface: RegisteredWorkspaceUnavailableException
         Surface-->>Appelant: 4, 409 ou erreur d'outil, schéma nommé
     else racine locale
+        opt HTTP distant
+            Racine->>Surface: admission(racine normalisée)
+            Note over Surface: hors des racines autorisées ou par un lien : 400, que le répertoire existe ou non
+        end
         Racine->>Fichiers: isExistingDirectory(racine normalisée)
         alt répertoire disparu
             Racine-->>Surface: RegisteredWorkspaceUnavailableException
             Surface-->>Appelant: 4 avec le chemin, 409 ou erreur d'outil sans chemin
         else répertoire présent
             Racine-->>Surface: répertoire
-            Note over Surface: HTTP distant applique ici AllowedWorkspaceRoots
+            Note over Surface: HTTP distant applique ici toute la politique d'AllowedWorkspaceRoots
             Surface->>Sync: synchronize
             Sync->>Store: plan préparé puis clos
             Sync-->>Surface: reçu
@@ -201,13 +223,15 @@ Le store de synchronisation n'est atteint que par la dernière branche : un refu
 - **Compromis** : un journal qui n'imprime que le message n'a pas le chemin.
 - **ADR** : non concerné.
 
-### D3 : existence d'abord, politique ensuite
+### D3 : admission du chemin, existence, politique complète
 - **Nature** : [PROPOSITION]
 - **Exigences servies** : `registered-workspace-resolution` › Un répertoire de projet indisponible est un refus d'état
-- **Choix** : le résolveur contrôle l'existence, puis HTTP applique `AllowedWorkspaceRoots`.
-- **Alternatives écartées** : politique d'abord, comme aujourd'hui (un répertoire disparu rend 400, une erreur d'appel, pour un
-  état du serveur).
-- **Compromis** : deux contrôles d'existence sur un serveur distant.
+- **Choix** : HTTP donne au résolveur l'admission d'`AllowedWorkspaceRoots`, qui juge le chemin sans dire si un répertoire s'y trouve ;
+  le résolveur contrôle ensuite l'existence ; HTTP applique enfin la politique complète au répertoire.
+- **Alternatives écartées** : politique complète d'abord, comme avant (un répertoire disparu rend 400, une erreur d'appel, pour un
+  état du serveur) ; existence d'abord, politique ensuite (409 ou 400 dirait à un client distant si un répertoire existe hors des
+  racines autorisées).
+- **Compromis** : la politique distante parcourt le chemin deux fois.
 - **ADR** : non concerné.
 
 ### D4 : règle ArchUnit à liste nommée
@@ -215,7 +239,8 @@ Le store de synchronisation n'est atteint que par la dernière branche : un refu
 - **Exigences servies** : `registered-workspace-resolution` › Le répertoire d'un projet enregistré est résolu par un seul point de l'application
 - **Choix** : aucune classe de transport n'appelle `ProjectStoreEntry#rootLocator`, sauf `CliProjectSelection` (compare au
   répertoire courant), `MorpheusProjectCli`, `MorpheusProjectMcpTools` et `MorpheusProjectRegistryApiService` (affichent la racine
-  ou son nom).
+  ou son nom). Dans `morpheus-api`, seule `ApiProjectWorkspace` appelle `RegisteredWorkspace#directoryOf` : une autre classe lirait
+  hors des racines autorisées.
 - **Alternatives écartées** : interdire `Files` aux transports (ils en ont d'autres usages légitimes) ; assertion textuelle (la
   propriété est un appel compilé).
 - **Compromis** : une classe de la liste pourrait résoudre la racine sans être vue ; la revue le lit.
@@ -234,16 +259,16 @@ Le store de synchronisation n'est atteint que par la dernière branche : un refu
 |---|---|---|---|
 | Un répertoire de projet indisponible est un refus d'état | Répertoire disparu par la CLI | `MorpheusCliTest`, `MorpheusCompositionCliTest` | à écrire |
 | idem | Répertoire disparu par HTTP, avec ou sans racines autorisées | `MorpheusProjectSyncDisclosureTest` | à écrire (cas avec racines) |
-| idem | Racine non locale | `RegisteredWorkspaceTest` ; `MorpheusProjectMcpToolsTest` | à écrire ; existant pour MCP |
+| idem | Racine non locale | `RegisteredWorkspaceTest`, `SynchronizationRefusalOnEverySurfaceTest` ; `MorpheusProjectMcpToolsTest` | à écrire ; existant pour MCP |
 | idem | Chemin fourni par l'appelant | `MorpheusCliTest` | à écrire |
 | Seule la CLI dit le chemin enregistré | Refus relayé à un client distant ; Refus relayé à un agent | `MorpheusProjectSyncDisclosureTest` ; `MorpheusProjectMcpToolsTest`, `QualityAndChangeAnalysisMcpToolsTest` | existant |
 | Le répertoire d'un projet enregistré est résolu par un seul point de l'application | Un transport résout lui-même la racine | `RegisteredWorkspaceHasOneResolverArchitectureTest`, violation plantée | à écrire |
-| idem | Répertoire hors des racines autorisées | `MorpheusProjectSyncDisclosureTest` | à écrire |
+| idem | Répertoire hors des racines autorisées | `MorpheusProjectSyncDisclosureTest`, `AllowedWorkspaceRootsTest`, `MorpheusRemoteHttpServerTest` | à écrire |
 
 ## Documentation durable et diagrammes à mettre à jour
 
 `docs/developer/specifications/registered-workspace-resolution.md` (à créer, à indexer) ; `docs/user/CLI.md` (dépannage de `sync` et
-§19) ; notes de version.
+§19) ; notes de la version en préparation (`docs/user/UPGRADE_1_2_6.md`).
 
 ## Questions ouvertes
 

@@ -78,7 +78,7 @@ public final class MorpheusCompositionCli {
             PrintStream out) {
         try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
             var project = runtime.projects().requireProject(projectId);
-            Path workspace = Path.of(project.rootLocator().value()).toAbsolutePath().normalize();
+            Path workspace = ProjectWorkspace.of(project);
             List<ProviderCompositionSource> sources = new ArrayList<>();
             for (PublishableProvider candidate : providers.providers()) {
                 if (candidate.provider().probe(workspace).status() == ProviderProbeStatus.SUPPORTED) {

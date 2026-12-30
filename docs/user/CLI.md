@@ -191,6 +191,10 @@ est le même que pour un refus ; pour `archive`, il annonce que les changements 
 `sync` relève les fichiers du workspace, archive comprise, avant de les lire. Plus de 50 000 fichiers ou répertoires, un fichier de
 plus de 64 Mio ou plus de 2 Gio en tout refusent toujours la synchronisation.
 
+Quand le répertoire du projet a été déplacé, supprimé ou démonté, `sync` sort en `4` avec
+`project workspace is no longer a directory: <projectId>` et la racine enregistrée ; rien n’est modifié. Remettre le répertoire à cet
+emplacement, puis relancer. `analyze-change` et `composition sync` répondent de même.
+
 ## 7. Composition multi-provider
 
 Commandes :
@@ -562,7 +566,7 @@ La requête suivante est servie normalement.
 | 0 | `SUCCESS` | commande réussie | consommer la sortie |
 | 2 | `USAGE` | option, identité ou argument invalide | corriger l’appel |
 | 3 | `NOT_FOUND` | projet ou entité absente : ce que l’appel nomme n’existe pas | corriger l’identifiant, vérifier la base |
-| 4 | `STATE_ERROR` | état incompatible, dont un projet sans snapshot `ACTIVE`, ou résultat métier non applicable | lancer `sync` si le message dit `no ACTIVE snapshot`, sinon inspecter le JSON |
+| 4 | `STATE_ERROR` | état incompatible, dont un projet sans snapshot `ACTIVE`, ou résultat métier non applicable | lancer `sync` si le message dit `no ACTIVE snapshot`, remettre le répertoire en place s'il dit `no longer a directory`, sinon inspecter le JSON |
 | 5 | `IO_ERROR` | erreur d’I/O classifiée | vérifier chemins, droits, processus externe |
 | 10 | `INTERNAL_ERROR` | erreur inattendue | conserver stderr et contexte |
 
@@ -577,6 +581,10 @@ Un projet enregistré jamais synchronisé n'a pas de snapshot `ACTIVE` : chaque 
 `project has no ACTIVE snapshot`. `sync-status` sort en `0` avec l'état `UNKNOWN`, `sync` publie le premier snapshot, et `policy evaluate`
 imprime son rapport, dont les règles qui auraient lu ce snapshot rendent `UNKNOWN`. `lifecycle apply` sort en `4` et imprime son propre
 état de résultat, par exemple `NOT_AUTHORIZED`.
+
+Un projet enregistré dont le répertoire n'existe plus sort aussi en `4` sur `sync`, `analyze-change` et `composition sync`, avec
+`project workspace is no longer a directory` et la racine enregistrée. `projects add --workspace` avec un répertoire absent sort en `2` :
+c'est l'appel qui est faux.
 
 `policy evaluate` et `policy dry-run` sur un projet qui n'existe pas sortent en `3` sans rapport : sans politique active, la décision serait
 `PASS`, et une faute de frappe passerait pour un succès.

@@ -17,7 +17,6 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 
 import java.lang.Object;
 import java.lang.String;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -54,7 +53,7 @@ public final class MorpheusProjectSyncApiService {
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
             ProjectStoreEntry project = runtime.projects().requireProject(projectId);
             PublishableProvider provider = providers.providerOf(project);
-            Path workspace = projectWorkspace(project);
+            Path workspace = ApiProjectWorkspace.of(project, allowedWorkspaceRoots);
             ProjectSynchronizationReceipt receipt = new ProjectSynchronization(
                     runtime.snapshots(),
                     runtime.requirements(),
@@ -91,24 +90,6 @@ public final class MorpheusProjectSyncApiService {
                     "pendingFullRebuildReason", freshness.pendingFullRebuildReason().map(Enum::name).orElse("none"),
                     "currentSourceCount", freshness.currentSourceCount());
         }
-    }
-
-    private Path projectWorkspace(ProjectStoreEntry project) {
-        ProjectSpecificationId projectId = project.id();
-        if (!project.rootLocator().scheme().equals("file")) {
-            throw ApiFailure.conflict("local headless sync requires a file: project root");
-        }
-        Path workspace = Path.of(project.rootLocator().value()).toAbsolutePath().normalize();
-        Path authorizedWorkspace = allowedWorkspaceRoots
-                .map(policy -> policy.requireAllowedDirectory(workspace))
-                .orElse(workspace);
-        if (!Files.isDirectory(authorizedWorkspace)) {
-            // The workspace comes from the stored project, not from this request, so naming it would hand a remote
-            // caller a pathname it never supplied -- including for a project the operator registered locally. The
-            // route already identifies the project, which is what the caller can act on.
-            throw ApiFailure.conflict("project workspace is no longer a directory: " + projectId);
-        }
-        return authorizedWorkspace;
     }
 
     private void requireRange(String name, long value, long minimum, long maximum) {

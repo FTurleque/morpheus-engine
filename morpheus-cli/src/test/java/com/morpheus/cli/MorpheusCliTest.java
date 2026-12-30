@@ -775,6 +775,65 @@ class MorpheusCliTest {
         assertTrue(changes.stdout().contains("snapshotId=" + value(published.stdout(), "snapshotId")), changes.stdout());
     }
 
+    @Test
+    void aProjectWhoseDirectoryIsGoneIsAStateErrorThatNamesTheProjectAndItsPathAndChangesNothing() throws Exception {
+        Path data = tempDir.resolve("gone-directory-data");
+        Path workspace = copyOfFixture("openspec-basic");
+        Invocation added = invokeWithData(data, "projects", "add", "--workspace", workspace.toString());
+        String projectId = value(added.stdout(), "projectId");
+        assertEquals(0, invokeWithData(data, "sync", "--project", projectId).exitCode());
+        Invocation changes = invokeWithData(data, "changes", "list", "--project", projectId);
+        ProjectSyncState before = syncState(data, ProjectSpecificationId.parse(projectId));
+
+        Files.move(workspace, tempDir.resolve("moved-directory"));
+        Map<String, Invocation> refusals = Map.of(
+                "sync", invokeWithData(data, "sync", "--project", projectId),
+                "analyze-change", invokeWithData(data, "analyze-change", "--project", projectId,
+                        "--change", firstIdLine(changes.stdout())));
+
+        refusals.forEach((command, refused) -> {
+            assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), command + ": " + refused.stderr());
+            assertEquals("", refused.stdout(), command);
+            assertTrue(refused.stderr().contains("project workspace is no longer a directory: " + projectId),
+                    command + ": " + refused.stderr());
+            assertTrue(refused.stderr().contains(value(added.stdout(), "workspace")), command + ": " + refused.stderr());
+        });
+        assertEquals(before, syncState(data, ProjectSpecificationId.parse(projectId)));
+        assertEquals(changes, invokeWithData(data, "changes", "list", "--project", projectId));
+    }
+
+    @Test
+    void aProjectWhoseRootIsNotLocalIsAStateErrorThatNamesItsScheme() throws Exception {
+        Path data = Files.createDirectory(tempDir.resolve("remote-root-data"));
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        try (SqliteOperationRuntime runtime =
+                     SqliteOperationRuntime.open(data.resolve("morpheus.db"), OperationalRecorder.noop())) {
+            runtime.snapshots().putProject(new ProjectStoreEntry(
+                    projectId, new SourceLocator("git", "somewhere/specs"), new ProviderId("openspec")));
+        }
+
+        Invocation refused = invokeWithData(data, "sync", "--project", projectId.toString());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("project workspace is not a local directory: " + projectId
+                + " is registered with the scheme git"), refused.stderr());
+        assertTrue(refused.stderr().contains("somewhere/specs"), refused.stderr());
+    }
+
+    /** The caller gave this path: the call is what is wrong, not the state of a project. */
+    @Test
+    void aRegistrationOfADirectoryThatDoesNotExistIsAUsageErrorAndRegistersNothing() {
+        Path data = tempDir.resolve("absent-workspace-data");
+        Path absent = tempDir.resolve("never-created-workspace");
+
+        Invocation refused = invokeWithData(data, "projects", "add", "--workspace", absent.toString());
+
+        assertEquals(CliExitCode.USAGE.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("workspace is not a directory: " + absent.toAbsolutePath().normalize()),
+                refused.stderr());
+        assertTrue(invokeWithData(data, "projects", "list").stdout().contains("No projects registered."));
+    }
+
     private static ProjectSyncState syncState(Path data, ProjectSpecificationId projectId) {
         try (SqliteOperationRuntime runtime =
                      SqliteOperationRuntime.open(data.resolve("morpheus.db"), OperationalRecorder.noop())) {

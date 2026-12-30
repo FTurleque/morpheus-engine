@@ -2,6 +2,7 @@ package com.morpheus.api;
 
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.provider.RegisteredWorkspaceUnavailableException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -86,9 +87,9 @@ class MorpheusProjectSyncApiServiceContractTest {
         Files.delete(workspace);
 
         MorpheusProjectSyncApiService service = new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog());
-        ApiFailure conflict = assertThrows(ApiFailure.class, () -> service.sync(projectId, Optional.empty()));
+        RegisteredWorkspaceUnavailableException conflict = assertThrows(
+                RegisteredWorkspaceUnavailableException.class, () -> service.sync(projectId, Optional.empty()));
 
-        assertEquals(409, conflict.status());
         assertTrue(conflict.getMessage().contains(projectId),
                 () -> "the caller must still learn which project is affected: " + conflict.getMessage());
         assertFalse(conflict.getMessage().contains(workspace.toString()),

@@ -46,6 +46,21 @@ class RegisteredProjectWriteCapabilityResolverTest {
                 observation.reason());
     }
 
+    /** A null character is a path on no platform. */
+    @Test
+    void aRootThatIsNoPathOfThisPlatformCannotBeProbedAndIsNotSaid() {
+        projects.entry = Optional.of(new ProjectStoreEntry(
+                projectId, new SourceLocator("file", "some\0where"), new ProviderId("openspec")));
+        FixedPublishableProvider openspec = FixedPublishableProvider.writer("openspec");
+
+        ChangeWriteCapabilityObservation observation = resolver(openspec).resolve(projectId);
+
+        assertFalse(observation.writeAllowed());
+        assertEquals("WRITE_CHANGE capability cannot be probed: the registered project root is not a path of this platform",
+                observation.reason());
+        assertEquals(List.of(), openspec.probedRoots());
+    }
+
     @Test
     void aProjectWhoseProviderTheLauncherDoesNotPackageIsDeniedByName() {
         projects.entry = Optional.of(new ProjectStoreEntry(

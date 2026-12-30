@@ -110,7 +110,6 @@ class ApiTechnologyBoundaryArchitectureTest {
             TechnologyFamily.FILE_ACCESS, Map.of(
                     API + ".AllowedWorkspaceRoots", "checks that an allowed root is still the directory it was",
                     API + ".MorpheusProjectRegistryApiService", "checks that a registered workspace is a directory",
-                    API + ".MorpheusProjectSyncApiService", "checks that a workspace to sync is a directory",
                     API + ".local.LocalApiCapabilityFile", "creates, hardens and removes the private file that hands "
                             + "the capability of the running local server to the account's clients",
                     API + ".remote.MorpheusRemoteIdentitySnapshotCache", "stamps the remote identity file to reload "

@@ -104,6 +104,21 @@ pour un projet absent, et `requirement not found` pour une exigence absente.
   rendre `PASS`. Elle rend `UNKNOWN`, donc `policy evaluate` et `policy dry-run` sortent en 4 au lieu de 0. La première `sync`
   règle le cas.
 
+**Répertoire d'un projet disparu : même réponse partout.** Quand le répertoire d'un projet enregistré a été déplacé, supprimé ou démonté,
+la réponse est maintenant un refus d'état, qui nomme le projet et ne modifie rien :
+
+| Surface | Avant | Maintenant |
+|---|---|---|
+| `sync`, `analyze-change` | code 2 | code 4 |
+| `composition sync` | code 4, `no supported real provider detected` | code 4, `project workspace is no longer a directory` |
+| `POST /api/v1/projects/{projectId}/sync`, serveur distant, répertoire sous une racine autorisée | 400 | `409 STATE_CONFLICT` |
+| la même route, serveur local, et les outils MCP | 409, outil en erreur | inchangé |
+
+La CLI ajoute la racine enregistrée ; HTTP et MCP ne disent aucun chemin. À faire : un script qui lisait 2 sur ces commandes, ou un client
+qui lisait 400, traite 4 ou 409 : remettre le répertoire en place, puis relancer. `projects add` avec un répertoire absent sort toujours
+en 2, et un répertoire hors des racines autorisées reste refusé en 400. Le message d'un projet dont la racine n'est pas un
+répertoire local change aussi ; son code reste 4, ou 409.
+
 **Validation d'un snapshot en échec : HTTP répond `409` et non plus `500`.** Quand la validation du nouveau snapshot échoue,
 `POST /api/v1/projects/{projectId}/sync` répondait par une erreur interne, sans raison. Il rend maintenant `409 STATE_CONFLICT` avec le
 message du refus, comme les autres refus d'une synchronisation. Le nom du type du refus remplace le message quand celui-ci nomme un

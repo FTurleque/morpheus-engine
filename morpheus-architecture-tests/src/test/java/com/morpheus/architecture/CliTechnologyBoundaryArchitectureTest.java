@@ -68,7 +68,7 @@ class CliTechnologyBoundaryArchitectureTest {
                     CLI + ".command.UpdateManifestFetcher", "bounds the read of a local manifest by a deadline"),
             TechnologyFamily.FILE_ACCESS, Map.of(
                     CLI + ".command.UpdateManifestFetcher", "reads a file: update manifest",
-                    CLI + ".command.ProjectWorkspace", "resolves the workspace root of a project command",
+                    CLI + ".command.ProjectWorkspace", "requires a directory the caller gave, and follows a path for the project selection",
                     CLI + ".MorpheusCli", "opens the standard output by its file descriptor",
                     CLI + ".MorpheusMain", "opens the standard output by its file descriptor",
                     CLI + ".launch.RemoteApiLaunchOptions", "splits a list of paths on File.pathSeparator"),

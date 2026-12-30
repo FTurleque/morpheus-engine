@@ -3,6 +3,7 @@ package com.morpheus.api;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
@@ -46,6 +47,34 @@ public final class AllowedWorkspaceRoots {
                 .toList());
     }
 
+    /**
+     * Refuses a directory this policy would refuse wherever it leads: outside the roots, or reached through a link.
+     * Its absence is not refused, and a directory outside the roots is refused without any access to it, so that a
+     * caller learns nothing of it.
+     *
+     * <p>It decides what may be asked about {@code directory}, not what may be read:
+     * {@link #requireAllowedDirectory(Path)} still decides that, once the directory is known to exist. One root that
+     * admits the directory is enough: another may hold it only through the link the first was configured with.</p>
+     */
+    void requireInsideRoots(Path directory) {
+        Path lexical = directory.toAbsolutePath().normalize();
+        IllegalArgumentException refusal = null;
+        for (AllowedRoot root : roots) {
+            if (!root.lexicallyHolds(lexical)) {
+                continue;
+            }
+            try {
+                root.admit(lexical);
+                return;
+            } catch (IOException failure) {
+                refusal = new IllegalArgumentException("cannot canonicalize requested workspace", failure);
+            } catch (IllegalArgumentException refused) {
+                refusal = refused;
+            }
+        }
+        throw refusal == null ? outsideTheRoots() : refusal;
+    }
+
     public Path requireAllowedDirectory(Path requested) {
         Objects.requireNonNull(requested, "requested");
         for (Path component : requested) {
@@ -60,16 +89,12 @@ public final class AllowedWorkspaceRoots {
         try {
             Path real = lexical.toRealPath();
             AllowedRoot allowedRoot = roots.stream()
-                    .filter(root -> lexical.startsWith(root.lexical()) || lexical.startsWith(root.real()))
+                    .filter(root -> root.lexicallyHolds(lexical))
                     .filter(root -> real.startsWith(root.real()))
                     .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "workspace is outside the server-configured allowed roots"));
+                    .orElseThrow(AllowedWorkspaceRoots::outsideTheRoots);
             allowedRoot.requireUnchanged();
-            Path lexicalRoot = lexical.startsWith(allowedRoot.lexical())
-                    ? allowedRoot.lexical()
-                    : allowedRoot.real();
-            rejectSymbolicAncestors(lexicalRoot, lexical);
+            rejectSymbolicAncestors(allowedRoot.above(lexical), lexical);
             allowedRoot.requireUnchanged();
             return real;
         } catch (IOException failure) {
@@ -92,6 +117,10 @@ public final class AllowedWorkspaceRoots {
         return roots.stream().map(AllowedRoot::real).toList();
     }
 
+    private static IllegalArgumentException outsideTheRoots() {
+        return new IllegalArgumentException("workspace is outside the server-configured allowed roots");
+    }
+
     private void rejectSymbolicAncestors(Path root, Path candidate) throws IOException {
         Path current = root;
         for (Path component : root.relativize(candidate)) {
@@ -99,14 +128,69 @@ public final class AllowedWorkspaceRoots {
             Path noFollow = current.toRealPath(LinkOption.NOFOLLOW_LINKS);
             Path followed = current.toRealPath();
             if (Files.isSymbolicLink(current) || !noFollow.equals(followed)) {
-                throw new IllegalArgumentException("symbolic workspace path is not allowed");
+                throw symbolicPath();
             }
         }
+    }
+
+    private static IllegalArgumentException symbolicPath() {
+        return new IllegalArgumentException("symbolic workspace path is not allowed");
+    }
+
+    private static IllegalArgumentException changedRoot() {
+        return new IllegalArgumentException("a server-configured workspace root changed after startup");
     }
 
     private record AllowedRoot(Path lexical, Path real, RootIdentity identity) {
         private static AllowedRoot capture(Path lexical, Path real) throws IOException {
             return new AllowedRoot(lexical, real, RootIdentity.capture(real));
+        }
+
+        private boolean lexicallyHolds(Path directory) {
+            return directory.startsWith(lexical) || directory.startsWith(real);
+        }
+
+        /**
+         * Walks from this root down to {@code directory} and stops at the first component that is missing, below which
+         * there is nothing to ask about, or that is an ordinary file. It refuses the first link and asks nothing below it.
+         */
+        private void admit(Path directory) throws IOException {
+            Path root = above(directory);
+            if (Files.notExists(real, LinkOption.NOFOLLOW_LINKS) && Files.notExists(root, LinkOption.NOFOLLOW_LINKS)) {
+                return;
+            }
+            requireUnchanged();
+            if (!leadsTo(root, real)) {
+                throw changedRoot();
+            }
+            Path current = root;
+            for (Path component : root.relativize(directory)) {
+                current = current.resolve(component);
+                if (Files.notExists(current, LinkOption.NOFOLLOW_LINKS)) {
+                    return;
+                }
+                if (Files.isSymbolicLink(current)
+                        || !leadsTo(current, current.toRealPath(LinkOption.NOFOLLOW_LINKS))) {
+                    throw symbolicPath();
+                }
+                if (Files.isRegularFile(current, LinkOption.NOFOLLOW_LINKS)) {
+                    return;
+                }
+            }
+        }
+
+        /** Whether following {@code path} arrives at {@code expected}; a junction or an alias may lead to nothing. */
+        private static boolean leadsTo(Path path, Path expected) throws IOException {
+            try {
+                return path.toRealPath().equals(expected);
+            } catch (NoSuchFileException leadsNowhere) {
+                return false;
+            }
+        }
+
+        /** This root, spelled as {@code directory} spells it. */
+        private Path above(Path directory) {
+            return directory.startsWith(lexical) ? lexical : real;
         }
 
         /**
@@ -121,7 +205,7 @@ public final class AllowedWorkspaceRoots {
             if (!Files.isDirectory(real, LinkOption.NOFOLLOW_LINKS)
                     || Files.isSymbolicLink(real)
                     || !identity.matches(RootIdentity.capture(real))) {
-                throw new IllegalArgumentException("a server-configured workspace root changed after startup");
+                throw changedRoot();
             }
         }
     }

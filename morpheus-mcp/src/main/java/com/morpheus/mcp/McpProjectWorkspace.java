@@ -1,8 +1,9 @@
 package com.morpheus.mcp;
 
+import com.morpheus.application.provider.RegisteredWorkspace;
+import com.morpheus.application.provider.RegisteredWorkspaceUnavailableException;
 import com.morpheus.application.store.ProjectStoreEntry;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
@@ -14,15 +15,14 @@ final class McpProjectWorkspace {
     }
 
     static Path of(ProjectStoreEntry project) {
-        if (!project.rootLocator().scheme().equals("file")) {
-            throw new IllegalStateException("project workspace is not a local directory: " + project.id()
-                    + " is registered with the scheme " + project.rootLocator().scheme());
+        try {
+            return RegisteredWorkspace.directoryOf(project);
+        } catch (RegisteredWorkspaceUnavailableException refused) {
+            if (!refused.directoryGone()) {
+                throw refused;
+            }
+            throw new IllegalStateException(refused.getMessage()
+                    + "; " + MorpheusProjectMcpTools.LIST + " gives the path it was registered with", refused);
         }
-        Path workspace = Path.of(project.rootLocator().value()).toAbsolutePath().normalize();
-        if (!Files.isDirectory(workspace)) {
-            throw new IllegalStateException("project workspace is no longer a directory: " + project.id()
-                    + "; " + MorpheusProjectMcpTools.LIST + " gives the path it was registered with");
-        }
-        return workspace;
     }
 }

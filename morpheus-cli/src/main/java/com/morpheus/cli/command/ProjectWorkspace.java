@@ -1,5 +1,7 @@
 package com.morpheus.cli.command;
 
+import com.morpheus.application.provider.RegisteredWorkspace;
+import com.morpheus.application.provider.RegisteredWorkspaceUnavailableException;
 import com.morpheus.application.store.ProjectStoreEntry;
 
 import java.io.IOException;
@@ -11,12 +13,16 @@ final class ProjectWorkspace {
     private ProjectWorkspace() {
     }
 
-    /** The workspace of {@code project}, whose root must be a {@code file:} one that is a directory. */
+    /**
+     * The directory {@code project} is read from. The refusal also says the registered root: the caller of the CLI owns
+     * the machine, and learns from it which directory to put back.
+     */
     static Path of(ProjectStoreEntry project) {
-        if (!project.rootLocator().scheme().equals("file")) {
-            throw CliFailure.state("CLI local workspace requires a file: project root");
+        try {
+            return RegisteredWorkspace.directoryOf(project);
+        } catch (RegisteredWorkspaceUnavailableException refused) {
+            throw CliFailure.state(refused.getMessage() + "; registered root: " + refused.registeredRoot().value());
         }
-        return existingDirectory(Path.of(project.rootLocator().value()));
     }
 
     /**
@@ -31,6 +37,7 @@ final class ProjectWorkspace {
         }
     }
 
+    /** The directory the caller gave: a path that leads to none is a mistake of the call. */
     static Path existingDirectory(Path path) {
         Path absolute = path.toAbsolutePath().normalize();
         if (!Files.isDirectory(absolute)) {

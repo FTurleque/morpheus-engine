@@ -52,6 +52,8 @@ class MorpheusRemoteHttpServerTest {
         ProjectSpecificationId persistedOutsideProject = ProjectSpecificationId.generate();
         Path unpackagedWorkspace = Files.createDirectory(allowedWorkspaceRoot.resolve("unpackaged"));
         ProjectSpecificationId persistedUnpackagedProject = ProjectSpecificationId.generate();
+        ProjectSpecificationId projectGoneInside = ProjectSpecificationId.generate();
+        ProjectSpecificationId projectGoneOutside = ProjectSpecificationId.generate();
         try (SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
             store.putProject(new ProjectStoreEntry(
                     persistedOutsideProject,
@@ -59,6 +61,12 @@ class MorpheusRemoteHttpServerTest {
             store.putProject(new ProjectStoreEntry(
                     persistedUnpackagedProject,
                     SourceLocator.file(unpackagedWorkspace.toString()), new ProviderId("retired")));
+            store.putProject(new ProjectStoreEntry(
+                    projectGoneInside,
+                    SourceLocator.file(allowedWorkspaceRoot.resolve("gone").toString()), new ProviderId("openspec")));
+            store.putProject(new ProjectStoreEntry(
+                    projectGoneOutside,
+                    SourceLocator.file(temp.resolve("gone-outside").toString()), new ProviderId("openspec")));
         }
         // Make backup requests long enough for a deterministic maxConcurrent=1 saturation proof.
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
@@ -165,6 +173,16 @@ class MorpheusRemoteHttpServerTest {
                     write.token(),
                     null);
             assertPersistedOutsideProjectSyncRejected(persistedOutsideSync, outsideWorkspace);
+
+            HttpResponse<String> goneOutsideSync = send(
+                    client, base.resolve("/api/v1/projects/" + projectGoneOutside + "/sync"), "POST", write.token(), null);
+            assertPersistedOutsideProjectSyncRejected(goneOutsideSync, temp.resolve("gone-outside"));
+            HttpResponse<String> goneInsideSync = send(
+                    client, base.resolve("/api/v1/projects/" + projectGoneInside + "/sync"), "POST", write.token(), null);
+            assertEquals(409, goneInsideSync.statusCode(), goneInsideSync.body());
+            assertTrue(goneInsideSync.body().contains("project workspace is no longer a directory: " + projectGoneInside),
+                    goneInsideSync.body());
+            assertFalse(goneInsideSync.body().contains("allowed-workspaces"), goneInsideSync.body());
 
             HttpResponse<String> unpackagedProviderSync = send(
                     client,
@@ -378,7 +396,10 @@ class MorpheusRemoteHttpServerTest {
 
     private void assertPersistedOutsideProjectSyncRejected(HttpResponse<String> persistedOutsideSync, Path outsideWorkspace) {
         assertEquals(400, persistedOutsideSync.statusCode(), persistedOutsideSync.body());
-        assertFalse(persistedOutsideSync.body().contains(outsideWorkspace.toString()));
+        assertTrue(persistedOutsideSync.body().contains("workspace is outside the server-configured allowed roots"),
+                () -> "the answer tells whether the directory exists: " + persistedOutsideSync.body());
+        assertFalse(persistedOutsideSync.body().contains(outsideWorkspace.getFileName().toString()),
+                persistedOutsideSync.body());
     }
 
     private void assertUnpackagedProviderSyncNamesTheProvidersOnly(HttpResponse<String> unpackagedProviderSync) {
