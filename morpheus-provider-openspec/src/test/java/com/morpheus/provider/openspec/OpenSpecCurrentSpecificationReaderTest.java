@@ -222,6 +222,73 @@ class OpenSpecCurrentSpecificationReaderTest {
     }
 
     @Test
+    void aSectionWhoseHashesAreFollowedByATabStartsAndEndsLikeAnyOther(@TempDir Path workspace) throws Exception {
+        Path specification = workspace.resolve("openspec/specs/tab/spec.md");
+        Files.createDirectories(specification.getParent());
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: spec-driven\n");
+        Files.writeString(specification, """
+                # Tab
+
+                ##\tPurpose
+
+                Read tabs.
+
+                ##\tRequirements
+
+                The requirements follow.
+
+                ### Requirement: A
+                The system SHALL a.
+
+                ##\tNotes
+
+                Nothing here belongs to A.
+                """);
+
+        var content = new OpenSpecCurrentSpecificationReader().read(
+                workspace, ProjectSpecificationId.generate(), new StableTestIdentityResolver());
+
+        assertEquals("Read tabs.", content.specifications().getFirst().description().orElseThrow());
+        assertEquals("The system SHALL a.", content.requirements().getFirst().statement());
+    }
+
+    @Test
+    void headingsSeparatedByAnyBlankOfUpstreamAreReadWithTheirTitleStripped(@TempDir Path workspace) throws Exception {
+        Path specification = workspace.resolve("openspec/specs/blank/spec.md");
+        Files.createDirectories(specification.getParent());
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: spec-driven\n");
+        Files.writeString(specification, """
+                # Blank
+
+                ##  Purpose
+
+                Read blanks.
+
+                ##\u00A0Requirements
+
+                ###\u00A0Requirement:\u00A0A\u00A0
+                The system SHALL a.
+
+                ####\u00A0Scenario:\u00A0First\u00A0
+                - **WHEN** a runs
+                - **THEN** a answers
+
+                ##\u00A0Notes
+
+                Nothing here belongs to A.
+                """);
+
+        var content = new OpenSpecCurrentSpecificationReader().read(
+                workspace, ProjectSpecificationId.generate(), new StableTestIdentityResolver());
+
+        assertEquals("Read blanks.", content.specifications().getFirst().description().orElseThrow());
+        assertEquals(List.of("A"), content.requirements().stream().map(r -> r.title()).toList());
+        assertEquals("The system SHALL a.", content.requirements().getFirst().statement());
+        assertEquals(List.of("First"), content.scenarios().stream().map(s -> s.title()).toList());
+        assertEquals("a answers", content.scenarios().getFirst().expectedOutcome());
+    }
+
+    @Test
     void rejectsSpecificationSymlinkThatEscapesWorkspace(@TempDir Path temp) throws Exception {
         Path workspace = Files.createDirectory(temp.resolve("workspace"));
         Files.createDirectories(workspace.resolve("openspec/specs/example"));

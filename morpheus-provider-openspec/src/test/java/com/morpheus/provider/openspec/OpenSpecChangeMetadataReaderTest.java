@@ -171,6 +171,85 @@ class OpenSpecChangeMetadataReaderTest {
         assertEquals(List.of("Real decision"), content.designDecisions().stream().map(d -> d.title()).toList());
     }
 
+    @Test
+    void aSectionWhoseHashesAreFollowedByATabStartsAndEndsLikeAnyOther(@TempDir Path workspace) throws Exception {
+        writeDesign(workspace, """
+                ## Decisions
+
+                ### Real decision
+                Keep the format.
+
+                ##\tOpen questions
+
+                None of this is decided.
+                """);
+        Files.writeString(workspace.resolve("openspec/changes/demo/proposal.md"), """
+                # Proposal: Demo
+
+                ##\tIntent
+
+                Read tabs.
+
+                ##\tRisks
+
+                - a risk
+
+                ##\tConstraints
+
+                - a constraint
+                """);
+
+        var content = new OpenSpecChangeMetadataReader().read(
+                workspace, ProjectSpecificationId.generate(), new StableTestIdentityResolver());
+
+        assertEquals("Keep the format.", content.designDecisions().getFirst().decision());
+        assertEquals("Read tabs.", content.changes().getFirst().intent());
+        assertEquals(List.of("a risk"), content.changes().getFirst().risks());
+        assertEquals(List.of("a constraint"), content.constraints().stream().map(c -> c.statement()).toList());
+    }
+
+    @Test
+    void headingsSeparatedByAnyBlankOfUpstreamAreReadWithTheirTitleStripped(@TempDir Path workspace) throws Exception {
+        writeDesign(workspace, """
+                ## Decisions
+
+                ### First decision
+                Keep the format.
+
+                ###\u00A0Second decision\u00A0
+                Keep the reader.
+
+                ##\u00A0Open questions
+
+                None of this is decided.
+                """);
+        Files.writeString(workspace.resolve("openspec/changes/demo/proposal.md"), """
+                #\u00A0Proposal:\u00A0Demo title\u00A0
+
+                ##  Intent
+
+                Read blanks.
+
+                ##\u00A0Risks
+
+                - a risk
+
+                ##\t\tConstraints
+
+                - a constraint
+                """);
+
+        var content = new OpenSpecChangeMetadataReader().read(
+                workspace, ProjectSpecificationId.generate(), new StableTestIdentityResolver());
+
+        assertEquals("Demo title", content.changes().getFirst().title());
+        assertEquals("Read blanks.", content.changes().getFirst().intent());
+        assertEquals(List.of("a risk"), content.changes().getFirst().risks());
+        assertEquals(List.of("a constraint"), content.constraints().stream().map(c -> c.statement()).toList());
+        assertEquals(List.of("First decision: Keep the format.", "Second decision: Keep the reader."),
+                content.designDecisions().stream().map(d -> d.title() + ": " + d.decision()).toList());
+    }
+
     private static void writeDesign(Path workspace, String design) throws Exception {
         Path change = Files.createDirectories(workspace.resolve("openspec/changes/demo"));
         Files.writeString(workspace.resolve("openspec/config.yaml"), "schema: spec-driven\n");

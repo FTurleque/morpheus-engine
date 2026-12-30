@@ -30,17 +30,18 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.morpheus.provider.openspec.OpenSpecSourceText.UPSTREAM_WHITESPACE;
+
 /** Normalizes OpenSpec ADDED/MODIFIED/REMOVED requirement deltas without applying M3 temporal projection. */
 public final class OpenSpecRequirementDeltaReader {
     private static final Pattern DELTA_SECTION = Pattern.compile(
-            "^##\\s+(ADDED|MODIFIED|REMOVED)\\s+Requirements\\s*$",
+            "^##" + UPSTREAM_WHITESPACE + "+(ADDED|MODIFIED|REMOVED)\\s+Requirements" + UPSTREAM_WHITESPACE + "*$",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern UNNORMALIZED_DELTA_SECTION = Pattern.compile(
-            "^##\\s+RENAMED\\s+Requirements\\s*$",
+            "^##" + UPSTREAM_WHITESPACE + "+RENAMED\\s+Requirements" + UPSTREAM_WHITESPACE + "*$",
             Pattern.CASE_INSENSITIVE);
-    private static final String SECTION_PREFIX = "## ";
-    static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###\\s+Requirement:(.+)$");
-    static final Pattern SCENARIO_HEADING = Pattern.compile("^####\\s+Scenario:(.+)$");
+    static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###" + UPSTREAM_WHITESPACE + "+Requirement:(.+)$");
+    static final Pattern SCENARIO_HEADING = Pattern.compile("^####" + UPSTREAM_WHITESPACE + "+Scenario:(.+)$");
 
     private final OpenSpecSpecificationProvider provider;
 
@@ -162,7 +163,7 @@ public final class OpenSpecRequirementDeltaReader {
                 currentKind = RequirementDeltaKind.valueOf(section.group(1).toUpperCase(Locale.ROOT));
                 continue;
             }
-            if (isSectionHeading(line) && !fences.isFenced(index)) {
+            if (OpenSpecSourceText.isSectionHeading(line) && !fences.isFenced(index)) {
                 currentKind = null;
                 if (!UNNORMALIZED_DELTA_SECTION.matcher(line).matches()) {
                     diagnostics.add(warning(
@@ -170,7 +171,7 @@ public final class OpenSpecRequirementDeltaReader {
                             "OpenSpec delta section is not a requirement delta section and ends the previous one",
                             changeKey,
                             "section",
-                            line.substring(SECTION_PREFIX.length()).trim(),
+                            OpenSpecSourceText.sectionTitle(line),
                             index,
                             source));
                 }
@@ -194,7 +195,7 @@ public final class OpenSpecRequirementDeltaReader {
                                 : "OpenSpec requirement is outside any requirement delta section and was not normalized",
                         changeKey,
                         "requirement",
-                        requirementHeading.group(1).trim(),
+                        OpenSpecSourceText.strip(requirementHeading.group(1)),
                         index,
                         source));
                 continue;
@@ -249,7 +250,7 @@ public final class OpenSpecRequirementDeltaReader {
             throw new IllegalStateException("requirement delta heading mismatch");
         }
 
-        String title = heading.group(1).trim();
+        String title = OpenSpecSourceText.strip(heading.group(1));
         String requirementKey = specificationKey + "/" + StableKey.fromTitle(title);
         String requirementExternalId = "requirement:" + requirementKey;
         RequirementId requirementId = new RequirementId(identities.resolve(
@@ -352,7 +353,7 @@ public final class OpenSpecRequirementDeltaReader {
             throw new IllegalStateException("delta scenario heading mismatch");
         }
 
-        String title = heading.group(1).trim();
+        String title = OpenSpecSourceText.strip(heading.group(1));
         String externalId = "scenario-delta:"
                 + changeKey + ":"
                 + kind.name().toLowerCase(Locale.ROOT) + ":"
@@ -397,7 +398,8 @@ public final class OpenSpecRequirementDeltaReader {
             if (fences.isFenced(index) && !isAfterUnclosedFence(fences, index)) {
                 continue;
             }
-            if (REQUIREMENT_HEADING.matcher(lines.get(index)).matches() || isSectionHeading(lines.get(index))) {
+            if (REQUIREMENT_HEADING.matcher(lines.get(index)).matches()
+                    || OpenSpecSourceText.isSectionHeading(lines.get(index))) {
                 return index;
             }
         }
@@ -406,10 +408,6 @@ public final class OpenSpecRequirementDeltaReader {
 
     private static boolean isAfterUnclosedFence(OpenSpecCodeFences fences, int index) {
         return fences.hasUnclosedFence() && index > fences.unclosedOpening();
-    }
-
-    private static boolean isSectionHeading(String line) {
-        return line.startsWith(SECTION_PREFIX);
     }
 
     private record FileOutcome(int skippedRequirements, boolean unclosedCodeFence) {

@@ -32,6 +32,8 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.morpheus.provider.openspec.OpenSpecSourceText.UPSTREAM_WHITESPACE;
+
 /**
  * First M2 OpenSpec anti-corruption reader.
  *
@@ -39,8 +41,8 @@ import java.util.regex.Pattern;
  * domain types. Temporal projection remains a M3 responsibility.
  */
 public final class OpenSpecCurrentSpecificationReader {
-    static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###\\s+Requirement:(.+)$");
-    static final Pattern SCENARIO_HEADING = Pattern.compile("^####\\s+Scenario:(.+)$");
+    static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###" + UPSTREAM_WHITESPACE + "+Requirement:(.+)$");
+    static final Pattern SCENARIO_HEADING = Pattern.compile("^####" + UPSTREAM_WHITESPACE + "+Scenario:(.+)$");
 
     private final OpenSpecSpecificationProvider provider;
 
@@ -161,7 +163,7 @@ public final class OpenSpecCurrentSpecificationReader {
         OpenSpecCodeFences fences = OpenSpecCodeFences.of(lines);
         String title = firstHeading(lines)
                 .orElseThrow(() -> new IllegalArgumentException("OpenSpec specification has no title"));
-        Optional<String> purpose = sectionBody(lines, fences, "## Purpose");
+        Optional<String> purpose = sectionBody(lines, fences, "Purpose");
 
         Evidence specificationEvidence = OpenSpecEvidence.evidence(
                 identityResolver,
@@ -223,7 +225,7 @@ public final class OpenSpecCurrentSpecificationReader {
                 continue;
             }
             String line = lines.get(index);
-            if (REQUIREMENT_HEADING.matcher(line).matches() || line.startsWith("## ")) {
+            if (REQUIREMENT_HEADING.matcher(line).matches() || OpenSpecSourceText.isSectionHeading(line)) {
                 return index;
             }
         }
@@ -248,7 +250,7 @@ public final class OpenSpecCurrentSpecificationReader {
             throw new IllegalStateException("requirement heading index does not point to a requirement");
         }
 
-        String title = requirementMatcher.group(1).trim();
+        String title = OpenSpecSourceText.strip(requirementMatcher.group(1));
         String requirementKey = specificationKey + "/" + StableKey.fromTitle(title);
         String requirementExternalId = "requirement:" + requirementKey;
 
@@ -333,7 +335,7 @@ public final class OpenSpecCurrentSpecificationReader {
             throw new IllegalStateException("scenario heading index does not point to a scenario");
         }
 
-        String title = heading.group(1).trim();
+        String title = OpenSpecSourceText.strip(heading.group(1));
         String scenarioExternalId = "scenario:" + requirementKey + "/" + StableKey.fromTitle(title);
         OpenSpecScenarioSteps steps = OpenSpecScenarioSteps.read(lines, start + 1, endExclusive);
 
@@ -385,13 +387,13 @@ public final class OpenSpecCurrentSpecificationReader {
                 .findFirst();
     }
 
-    private Optional<String> sectionBody(List<String> lines, OpenSpecCodeFences fences, String heading) {
+    private Optional<String> sectionBody(List<String> lines, OpenSpecCodeFences fences, String title) {
         for (int index = 0; index < lines.size(); index++) {
-            if (fences.isFenced(index) || !lines.get(index).trim().equals(heading)) {
+            if (fences.isFenced(index) || !OpenSpecSourceText.isSectionNamed(lines.get(index), title)) {
                 continue;
             }
             int end = index + 1;
-            while (end < lines.size() && (fences.isFenced(end) || !lines.get(end).startsWith("## "))) {
+            while (end < lines.size() && (fences.isFenced(end) || !OpenSpecSourceText.isSectionHeading(lines.get(end)))) {
                 end++;
             }
             String body = OpenSpecSourceText.joinContent(lines, index + 1, end);

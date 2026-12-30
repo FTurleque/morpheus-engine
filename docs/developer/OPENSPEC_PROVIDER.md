@@ -153,10 +153,23 @@ CommonMark limiterait l'indentation à trois espaces et refuserait une info stri
 CommonMark ferait disparaître, par exemple, une exigence placée après un bloc indenté de quatre espaces contenant
 `## Overview` en colonne 0, qu'OpenSpec tient pour bien formé.
 
+## Titres de niveau deux
+
+Un titre de niveau deux est `##` en colonne 0 suivi d'au moins un blanc, comme chez OpenSpec amont (`^##\s+`). Un blanc est
+celui du `\s` de JavaScript : espace, tabulation, espace insécable et autres blancs Unicode. Les trois lecteurs en partagent
+la définition, `OpenSpecSourceText` : `##<TAB>Notes` et `##<U+00A0>Notes` commencent une section et terminent la précédente
+comme `## Notes`. `##` seul et `##Notes` sont du texte.
+
+Les sections lues par leur nom (`Purpose`, `Intent`, `Constraints`…) sont comparées à leur titre débarrassé des blancs qui le
+bordent, quel que soit le nombre de blancs après `##`, l'indentation étant ignorée.
+
+Les mêmes blancs séparent les dièses du titre dans `### Requirement:`, `#### Scenario:`, `# Proposal:` et les décisions
+`### <titre>` de `design.md`, et sont retirés aux deux bouts du titre publié.
+
 ## Spécifications courantes
 
-- Une exigence (`### Requirement: <titre>`) se termine à l'exigence suivante ou à la prochaine ligne qui commence par
-  `## `. Un titre `### Requirement:` ou `## …` écrit dans un bloc de code n'ouvre ni ne ferme rien, pas plus que dans
+- Une exigence (`### Requirement: <titre>`) se termine à l'exigence suivante ou au prochain titre de
+  niveau deux. Un titre `### Requirement:` ou `## …` écrit dans un bloc de code n'ouvre ni ne ferme rien, pas plus que dans
   `## Purpose`.
 - Un bloc jamais fermé dans une spécification courante est nommé par un `UNCLOSED_CODE_FENCE` (`WARNING`, détails
   `provider`, `specification`, `fence` — la suite qui l'a ouvert —, `line` — la ligne d'ouverture, base 1), et les
@@ -170,8 +183,8 @@ Un fichier de delta est découpé en sections de niveau deux.
 
 1. **Sections normalisées.** `## ADDED Requirements`, `## MODIFIED Requirements` et `## REMOVED Requirements` (casse
    indifférente) posent le genre courant des exigences qui suivent.
-2. **Une section termine la précédente.** Toute ligne qui commence par le préfixe littéral `## ` et n'est pas une
-   section normalisée remet le genre courant à « aucun » : le genre ne traverse pas une section étrangère.
+2. **Une section termine la précédente.** Tout titre de niveau deux qui n'est pas une section normalisée remet
+   le genre courant à « aucun » : le genre ne traverse pas une section étrangère.
 3. **`## RENAMED Requirements` est reconnue, pas normalisée.** C'est une des quatre sections du format de delta OpenSpec
    amont. Elle termine la section précédente sans avertissement ; son contenu (`FROM:` / `TO:`) n'est pas normalisé,
    `RequirementDeltaKind` n'ayant pas de genre de renommage.
@@ -264,9 +277,15 @@ test.
 
 Ces comportements sont connus et non corrigés ; les changer modifierait des deltas publiés.
 
-- **Seul le préfixe littéral `## ` termine une section.** `##<TAB>Notes` et un titre indenté `   ## Notes` sont des
-  titres ATX valides en CommonMark mais ne terminent rien : une exigence placée dessous hérite du genre précédent.
+- **Un titre indenté ne termine aucune section.** `   ## Notes` est un titre ATX valide en CommonMark, mais ni ces lecteurs
+  ni OpenSpec amont n'y voient la fin de la section précédente : une exigence placée dessous hérite du genre précédent. Une
+  section lue par son nom est pourtant trouvée quand son titre est indenté ; son texte appartient alors aussi à la section
+  qui la précède.
 - **Le contenu d'une section `RENAMED`** n'est ni normalisé ni signalé.
+- **Un titre d'exigence sans blanc après les dièses, ou d'une autre casse**, comme `###Requirement: B` ou
+  `### requirement: B`, est accepté par l'amont et ignoré ici : son texte rejoint l'exigence précédente, sans diagnostic.
+- **Une suite de `#` à la fin d'un titre** est retirée par l'amont et gardée ici. `## ADDED Requirements ##` est signalée par
+  `UNRECOGNIZED_SECTION` ; une section lue par son nom, comme `## Purpose ##`, n'est pas trouvée.
 - **Un en-tête de delta bien formé placé après un bloc jamais fermé** ne publie pas ses exigences (règle 7 des deltas) ;
   ne masquer que les blocs fermés rendrait le genre, mais s'écarterait à la fois de l'amont et de CommonMark, pour qui un
   bloc non fermé se termine à la fin du document.
@@ -281,6 +300,8 @@ Ces comportements sont connus et non corrigés ; les changer modifierait des del
 - `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSpecificationContentReaderTest.java` :
   statuts par catégorie, espace de travail produit par la CLI (`aWorkspaceProducedByTheOpenSpecCliIsRead`), doublons,
   rejet par changement (`oneMalformedChangeNamesItsProposalAndLeavesTheValidChangeReadAsPartial`), BOM, attribution.
+- `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSourceTextTest.java` : limites d'un titre
+  de niveau deux (blancs, indentation, dièses seuls).
 - `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecChangeMetadataReaderTest.java` : les
   deux dialectes de proposal.
 - `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSpecificationProviderTest.java` :

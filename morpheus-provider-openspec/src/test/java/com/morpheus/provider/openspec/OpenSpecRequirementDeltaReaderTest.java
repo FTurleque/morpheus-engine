@@ -750,6 +750,140 @@ class OpenSpecRequirementDeltaReaderTest {
         assertEquals(0, result.unclosedCodeFences());
     }
 
+    /** Upstream OpenSpec ends a section at {@code ^##\s+}: a tab after the hashes makes the same heading as a space. */
+    @Test
+    void aDeltaSectionWhoseHashesAreFollowedByATabEndsTheRequirementBeforeIt(@TempDir Path workspace) throws Exception {
+        writeDelta(workspace, "tab", """
+                # Delta
+
+                ## ADDED Requirements
+
+                ### Requirement: A
+                The system SHALL a.
+
+                #### Scenario: First
+                - **WHEN** a runs
+                - **THEN** a answers
+
+                ##\tREMOVED Requirements
+
+                The removed requirements follow.
+
+                ### Requirement: B
+                """);
+
+        var result = new OpenSpecRequirementDeltaReader().read(workspace, new StableTestIdentityResolver());
+
+        assertEquals(List.of("ADDED A", "REMOVED B"), result.requirementDeltas().stream()
+                .map(delta -> delta.kind() + " " + delta.title())
+                .toList());
+        var added = result.requirementDeltas().getFirst();
+        assertEquals("The system SHALL a.", added.statement().orElseThrow());
+        assertEquals("a answers", added.scenarios().getFirst().expectedOutcome());
+        assertTrue(result.diagnostics().isEmpty(), result.diagnostics().toString());
+    }
+
+    @Test
+    void anUnknownSectionWhoseHashesAreFollowedByATabIsNamedAndResetsTheKind(@TempDir Path workspace) throws Exception {
+        writeDelta(workspace, "tab", """
+                # Delta
+
+                ## ADDED Requirements
+
+                ### Requirement: A
+                The system SHALL a.
+
+                ##\tNotes
+
+                Nothing here belongs to A.
+
+                ### Requirement: B
+                The system SHALL b.
+                """);
+
+        var result = new OpenSpecRequirementDeltaReader().read(workspace, new StableTestIdentityResolver());
+
+        assertEquals(List.of("ADDED A"), result.requirementDeltas().stream()
+                .map(delta -> delta.kind() + " " + delta.title())
+                .toList());
+        assertEquals("The system SHALL a.", result.requirementDeltas().getFirst().statement().orElseThrow());
+        assertEquals("Notes", only(result.diagnostics(), DiagnosticCode.UNRECOGNIZED_SECTION).details().get("section"));
+        assertEquals("B", only(result.diagnostics(), DiagnosticCode.PARTIAL_INGESTION).details().get("requirement"));
+        assertEquals(1, result.skippedRequirements());
+    }
+
+    /** The {@code \s} of upstream OpenSpec is JavaScript's: a no-break space separates, and borders a title, as a space. */
+    @Test
+    void headingsWrittenWithNoBreakSpacesReadAsTheSameHeadingsWrittenWithSpaces(@TempDir Path temp) throws Exception {
+        String delta = """
+                # Delta
+
+                ## ADDED Requirements
+
+                ### Requirement: A
+                The system SHALL a.
+
+                #### Scenario: First
+                - **WHEN** a runs
+                - **THEN** a answers
+
+                ## REMOVED Requirements
+
+                The removed requirements follow.
+
+                ### Requirement: B
+                """;
+        Path spaces = Files.createDirectory(temp.resolve("spaces"));
+        writeDelta(spaces, "blank", delta);
+        Path noBreakSpaces = Files.createDirectory(temp.resolve("no-break-spaces"));
+        writeDelta(noBreakSpaces, "blank", delta
+                .replace("## ADDED Requirements", "##\u00A0ADDED Requirements\u00A0")
+                .replace("### Requirement: A", "###\u00A0Requirement:\u00A0A\u00A0")
+                .replace("#### Scenario: First", "####\u00A0Scenario:\u00A0First\u00A0")
+                .replace("## REMOVED", "##\u00A0REMOVED"));
+        var identities = new StableTestIdentityResolver();
+
+        var expected = new OpenSpecRequirementDeltaReader().read(spaces, identities);
+        var result = new OpenSpecRequirementDeltaReader().read(noBreakSpaces, identities);
+
+        assertTrue(result.diagnostics().isEmpty(), result.diagnostics().toString());
+        assertEquals(List.of("ADDED A", "REMOVED B"), result.requirementDeltas().stream()
+                .map(change -> change.kind() + " " + change.title())
+                .toList());
+        assertEquals(expected.requirementDeltas().stream().map(change -> change.id()).toList(),
+                result.requirementDeltas().stream().map(change -> change.id()).toList());
+        var added = result.requirementDeltas().getFirst();
+        assertEquals("The system SHALL a.", added.statement().orElseThrow());
+        assertEquals("First", added.scenarios().getFirst().title());
+        assertEquals("a answers", added.scenarios().getFirst().expectedOutcome());
+    }
+
+    @Test
+    void anUnknownSectionWhoseHashesAreFollowedByANoBreakSpaceIsNamedAndResetsTheKind(@TempDir Path workspace)
+            throws Exception {
+        writeDelta(workspace, "blank", """
+                # Delta
+
+                ## ADDED Requirements
+
+                ### Requirement: A
+                The system SHALL a.
+
+                ##\u00A0Notes\u00A0
+
+                ### Requirement: B\u00A0
+                The system SHALL b.
+                """);
+
+        var result = new OpenSpecRequirementDeltaReader().read(workspace, new StableTestIdentityResolver());
+
+        assertEquals(List.of("ADDED A"), result.requirementDeltas().stream()
+                .map(delta -> delta.kind() + " " + delta.title())
+                .toList());
+        assertEquals("Notes", only(result.diagnostics(), DiagnosticCode.UNRECOGNIZED_SECTION).details().get("section"));
+        assertEquals("B", only(result.diagnostics(), DiagnosticCode.PARTIAL_INGESTION).details().get("requirement"));
+    }
+
     @Test
     void aRemovedSectionWrittenInACodeExampleDoesNotChangeTheKind(@TempDir Path workspace) throws Exception {
         writeDelta(workspace, "example", """

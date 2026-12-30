@@ -6,6 +6,8 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.morpheus.provider.openspec.OpenSpecSourceText.UPSTREAM_WHITESPACE;
+
 /**
  * The fenced code blocks of one OpenSpec Markdown file, marked line by line by the rules of upstream OpenSpec's
  * {@code buildCodeFenceMask}, the format these files are written for: a fence opens on a run of three or more
@@ -22,8 +24,6 @@ import java.util.regex.Pattern;
  * @param unclosedRun     the run that opened that fence, empty if none
  */
 record OpenSpecCodeFences(boolean[] fenced, int unclosedOpening, String unclosedRun) {
-    private static final String UPSTREAM_WHITESPACE =
-            "[\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]";
     private static final Pattern OPENING_FENCE = Pattern.compile(
             "^" + UPSTREAM_WHITESPACE + "*(`{3,}|~{3,})");
     private static final Pattern CLOSING_FENCE = Pattern.compile(
