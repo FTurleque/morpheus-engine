@@ -28,15 +28,19 @@ import com.morpheus.domain.traceability.TraceabilityResolutionState;
 import com.morpheus.store.sqlite.adapter.SqliteTraceabilityStore;
 import com.morpheus.store.sqlite.runtime.SqliteOperationRuntime;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -832,6 +836,51 @@ class MorpheusCliTest {
         assertTrue(refused.stderr().contains("workspace is not a directory: " + absent.toAbsolutePath().normalize()),
                 refused.stderr());
         assertTrue(invokeWithData(data, "projects", "list").stdout().contains("No projects registered."));
+    }
+
+    /** Windows raises an {@link java.io.IOError} when it resolves a path relative to a drive that is not mounted. */
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "drive-relative paths exist only on Windows")
+    void aRegistrationRelativeToADriveThatIsNotMountedIsAUsageErrorLikeAnAbsentDirectory() {
+        String workspace = unmountedDrive() + "x";
+
+        Invocation refused = invokeWithData(
+                tempDir.resolve("unmounted-drive-data"), "projects", "add", "--workspace", workspace);
+
+        assertEquals(CliExitCode.USAGE.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("workspace is not a directory: " + workspace), refused.stderr());
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "drive-relative paths exist only on Windows")
+    void aRegistrationRelativeToTheCurrentDriveIsTheDirectoryItLeadsTo() {
+        Path data = tempDir.resolve("current-drive-data");
+        Path directory = RepositoryRoot.fixture("openspec-basic");
+        Invocation registered = invokeWithData(data, "projects", "add", "--workspace", directory.toString());
+        assertEquals(0, registered.exitCode(), registered.stderr());
+
+        for (String workspace : relativeToTheCurrentDrive(directory)) {
+            Invocation again = invokeWithData(data, "projects", "add", "--workspace", workspace);
+
+            assertEquals(0, again.exitCode(), again.stderr());
+            assertEquals(value(registered.stdout(), "projectId"), value(again.stdout(), "projectId"), workspace);
+        }
+    }
+
+    /** The same directory, given relative to the current directory of the current drive, then to the root of that drive. */
+    private static List<String> relativeToTheCurrentDrive(Path directory) {
+        Path current = Path.of("").toAbsolutePath();
+        String drive = current.toString().substring(0, 2);
+        return List.of(drive + current.relativize(directory), directory.toString().substring(drive.length()));
+    }
+
+    /** A drive no volume is mounted on, whatever this machine has. */
+    private static String unmountedDrive() {
+        List<String> mounted = new ArrayList<>();
+        FileSystems.getDefault().getRootDirectories().forEach(root -> mounted.add(root.toString().substring(0, 1)));
+        return "ZYXWVUTSRQPONMLKJIHGFED".chars().mapToObj(Character::toString)
+                .filter(letter -> !mounted.contains(letter))
+                .findFirst().orElseThrow() + ":";
     }
 
     private static ProjectSyncState syncState(Path data, ProjectSpecificationId projectId) {

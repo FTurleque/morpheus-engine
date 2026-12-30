@@ -175,11 +175,15 @@ L’enregistrement canonicalise et persiste le real path autorisé. Les opérati
 ultérieures, notamment `sync`, réappliquent la politique au chemin persisté afin
 qu’un ancien projet hors racine ou un répertoire remplacé par un lien soit
 refusé. La décision exige à la fois confinement lexical, absence de composant
-symbolique et confinement du real path. `sync` juge d'abord le chemin
-persisté sans regarder si un répertoire s'y trouve : hors des racines, un
-répertoire présent et un répertoire absent reçoivent le même `400`. Un
-répertoire disparu sous une racine est un état du serveur : `409 STATE_CONFLICT`,
-sans le chemin ([résolution du répertoire](specifications/registered-workspace-resolution.md)). Le mode local conserve son comportement
+symbolique et confinement du real path.
+
+L’enregistrement, `sync` et le probe de plugin jugent d’abord le texte du chemin.
+Hors des racines, le refus est le même `400` qu’un répertoire s’y trouve ou non,
+et le serveur n’accède pas au disque ; sous Windows, il ne contacte pas l’hôte
+d’un chemin UNC, et refuse de même un chemin qui a une racine sans être absolu
+(`Q:projet`, `\projet`), que le lecteur soit monté ou non. Sous une racine, le premier lien ou la première jonction est
+refusé par `symbolic workspace path is not allowed`. Pour `sync`, un répertoire
+disparu sous une racine est un état du serveur : `409 STATE_CONFLICT`, sans le chemin ([résolution du répertoire](specifications/registered-workspace-resolution.md)). Le mode local conserve son comportement
 historique sans politique remote.
 
 Les lectures provider passent par `SafeWorkspaceFileResolver`, qui applique un décodage UTF-8 strict (`REPORT`) : un flux malformé est rejeté et n'est jamais normalisé silencieusement avec le caractère de remplacement Unicode. La même primitive expose une lecture binaire bornée qui revalide l’identité, les métadonnées et le contenu après lecture afin de détecter un remplacement concurrent.

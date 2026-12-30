@@ -57,6 +57,10 @@ public final class AllowedWorkspaceRoots {
      * admits the directory is enough: another may hold it only through the link the first was configured with.</p>
      */
     void requireInsideRoots(Path directory) {
+        // Windows resolves such a path against its drive, and fails with an Error when that drive is not mounted.
+        if (directory.getRoot() != null && !directory.isAbsolute()) {
+            throw outsideTheRoots();
+        }
         Path lexical = directory.toAbsolutePath().normalize();
         IllegalArgumentException refusal = null;
         for (AllowedRoot root : roots) {
@@ -75,6 +79,10 @@ public final class AllowedWorkspaceRoots {
         throw refusal == null ? outsideTheRoots() : refusal;
     }
 
+    /**
+     * The real path of a directory that may be read. A path outside the roots is refused by its text alone: looking for
+     * it first would tell a remote caller what the server holds there, and make Windows contact the host of a UNC path.
+     */
     public Path requireAllowedDirectory(Path requested) {
         Objects.requireNonNull(requested, "requested");
         for (Path component : requested) {
@@ -82,6 +90,7 @@ public final class AllowedWorkspaceRoots {
                 throw new IllegalArgumentException("workspace traversal is not allowed");
             }
         }
+        requireInsideRoots(requested);
         Path lexical = requested.toAbsolutePath().normalize();
         if (Files.isSymbolicLink(lexical) || !Files.isDirectory(lexical, LinkOption.NOFOLLOW_LINKS)) {
             throw new IllegalArgumentException("workspace must be an existing real directory");

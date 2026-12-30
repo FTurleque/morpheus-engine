@@ -179,6 +179,15 @@ d'être chargé, avec `SDK_API_VERSION_MISMATCH` ; il reste visible dans la list
 déclarer `sdk.apiVersion=2` ([PROVIDER_SDK.md](../developer/PROVIDER_SDK.md)). Le nouveau JAR a une autre empreinte SHA-256 : mettre
 à jour celle que l'activation reçoit. Les providers livrés avec MORPHEUS ne sont pas concernés.
 
+**Serveur distant : un chemin hors des racines autorisées.** L'enregistrement d'un projet et le probe d'un plugin répondent maintenant le
+même `400`, `workspace is outside the server-configured allowed roots`, que le répertoire existe ou non. En 1.2.5, un répertoire absent
+donnait `workspace must be an existing real directory`, et le client pouvait en déduire ce que le disque contient. Sous une racine
+autorisée, un lien est refusé par `symbolic workspace path is not allowed`. Les statuts ne changent pas ; adapter un client qui lit ces
+textes.
+
+**Windows : un lecteur absent.** `projects add --workspace Q:projet` et `POST /api/v1/projects` refusent un chemin relatif à un
+lecteur qui n'est pas monté comme un répertoire inexistant : code 2, ou `400`. En 1.2.5, ce chemin provoquait une erreur interne.
+
 **Serveur distant.** Une écriture lente du journal d'accès ne bloque plus les autres requêtes. La limite connue de 1.2.4 et 1.2.5,
 décrite dans [TEAM_REMOTE_SERVER.md](TEAM_REMOTE_SERVER.md), est levée ; aucun réglage ne change.
 

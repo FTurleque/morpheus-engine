@@ -4,6 +4,7 @@ import com.morpheus.application.provider.RegisteredWorkspace;
 import com.morpheus.application.provider.RegisteredWorkspaceUnavailableException;
 import com.morpheus.application.store.ProjectStoreEntry;
 
+import java.io.IOError;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,7 +40,13 @@ final class ProjectWorkspace {
 
     /** The directory the caller gave: a path that leads to none is a mistake of the call. */
     static Path existingDirectory(Path path) {
-        Path absolute = path.toAbsolutePath().normalize();
+        Path absolute;
+        try {
+            absolute = path.toAbsolutePath().normalize();
+        } catch (IOError driveNotMounted) {
+            // Windows resolves Q:x against the current directory of drive Q.
+            throw CliFailure.usage("workspace is not a directory: " + path);
+        }
         if (!Files.isDirectory(absolute)) {
             throw CliFailure.usage("workspace is not a directory: " + absolute);
         }

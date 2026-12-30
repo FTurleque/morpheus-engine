@@ -55,7 +55,7 @@ class AllowedWorkspaceRootsTest {
         AllowedWorkspaceRoots roots = AllowedWorkspaceRoots.of(List.of(allowed));
         IllegalArgumentException failure =
                 assertThrows(IllegalArgumentException.class, () -> roots.requireAllowedDirectory(link));
-        assertEquals("workspace must be an existing real directory", failure.getMessage());
+        assertEquals("symbolic workspace path is not allowed", failure.getMessage());
     }
 
     @Test
@@ -68,7 +68,7 @@ class AllowedWorkspaceRootsTest {
         AllowedWorkspaceRoots roots = AllowedWorkspaceRoots.of(List.of(allowed));
         IllegalArgumentException failure =
                 assertThrows(IllegalArgumentException.class, () -> roots.requireAllowedDirectory(alias));
-        assertEquals("workspace must be an existing real directory", failure.getMessage());
+        assertEquals("workspace is outside the server-configured allowed roots", failure.getMessage());
     }
 
     @Test
@@ -102,7 +102,7 @@ class AllowedWorkspaceRootsTest {
         AllowedWorkspaceRoots roots = AllowedWorkspaceRoots.of(List.of(allowed));
         IllegalArgumentException failure =
                 assertThrows(IllegalArgumentException.class, () -> roots.requireAllowedDirectory(junction));
-        assertEquals("workspace is outside the server-configured allowed roots", failure.getMessage());
+        assertEquals("symbolic workspace path is not allowed", failure.getMessage());
     }
 
     @Test
@@ -152,10 +152,39 @@ class AllowedWorkspaceRootsTest {
         assertRefusedWithoutAccess(roots, Path.of("\\\\host.invalid\\share\\project"));
     }
 
+    /**
+     * Windows resolves such a path against the current directory of its drive, and fails with an {@link java.io.IOError}
+     * when nothing is mounted there: resolving it would tell a mounted drive from an absent one.
+     */
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "drive-relative paths exist only on Windows")
+    void refusesAPathRelativeToADriveWithoutResolvingIt() throws Exception {
+        AllowedWorkspaceRoots roots = AllowedWorkspaceRoots.of(List.of(Files.createDirectory(temp.resolve("allowed"))));
+
+        assertRefusedWithoutAccess(roots, withoutResolution(Path.of("Q:x")));
+    }
+
     private static void assertRefusedWithoutAccess(AllowedWorkspaceRoots roots, Path outside) {
         IllegalArgumentException failure = assertThrows(
                 IllegalArgumentException.class, () -> roots.requireInsideRoots(withoutAccess(outside)));
         assertEquals("workspace is outside the server-configured allowed roots", failure.getMessage());
+        IllegalArgumentException whateverTheUse = assertThrows(
+                IllegalArgumentException.class, () -> roots.requireAllowedDirectory(withoutAccess(outside)));
+        assertEquals(failure.getMessage(), whateverTheUse.getMessage());
+    }
+
+    @Test
+    void neverSaysWhetherADirectoryOutsideTheRootsExists() throws Exception {
+        AllowedWorkspaceRoots roots = AllowedWorkspaceRoots.of(List.of(Files.createDirectory(temp.resolve("allowed"))));
+        Path existing = Files.createDirectory(temp.resolve("outside"));
+        Path file = Files.writeString(temp.resolve("file"), "not a directory");
+
+        for (Path outside : List.of(existing, file, temp.resolve("missing"))) {
+            IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                    () -> roots.requireAllowedDirectory(outside.toString()));
+            assertEquals("workspace is outside the server-configured allowed roots", failure.getMessage(),
+                    outside.toString());
+        }
     }
 
     /** {@code path}, read as text only: every method of {@link Files} starts by asking a path for its file system. */
@@ -165,6 +194,17 @@ class AllowedWorkspaceRootsTest {
                     case "getFileSystem", "toRealPath" -> throw new AssertionError(method.getName() + " asked of " + path);
                     case "toAbsolutePath", "normalize" -> withoutAccess((Path) method.invoke(path, arguments));
                     default -> method.invoke(path, arguments);
+                });
+    }
+
+    /** {@code path}, never made absolute. */
+    private static Path withoutResolution(Path path) {
+        return (Path) Proxy.newProxyInstance(AllowedWorkspaceRootsTest.class.getClassLoader(), new Class<?>[] {Path.class},
+                (proxy, method, arguments) -> {
+                    if (method.getName().equals("toAbsolutePath")) {
+                        throw new AssertionError("toAbsolutePath asked of " + path);
+                    }
+                    return method.invoke(path, arguments);
                 });
     }
 
@@ -342,12 +382,12 @@ class AllowedWorkspaceRootsTest {
         awaitFileSystemClockTickAfterCreationOf(root, temp);
     }
 
-    static void awaitFileSystemClockTickAfterCreationOf(Path root, Path temp) throws IOException {
+    static void awaitFileSystemClockTickAfterCreationOf(Path root, Path probeDirectory) throws IOException {
         FileTime rootCreated = Files.readAttributes(
                 root, BasicFileAttributes.class).creationTime();
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         for (int attempt = 0; System.nanoTime() < deadline; attempt++) {
-            Path probe = Files.createDirectory(temp.resolve("clock-probe-" + attempt));
+            Path probe = Files.createDirectory(probeDirectory.resolve("clock-probe-" + attempt));
             if (Files.readAttributes(probe, BasicFileAttributes.class)
                     .creationTime().compareTo(rootCreated) > 0) {
                 return;

@@ -22,6 +22,7 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
@@ -160,6 +161,16 @@ class MorpheusRemoteHttpServerTest {
             HttpResponse<String> outsideRegistration = send(
                     client, base.resolve("/api/v1/projects"), "POST", write.token(), registrationBody(outsideWorkspace));
             assertOutsideWorkspaceRegistrationRejected(outsideRegistration, outsideWorkspace);
+            HttpResponse<String> absentOutsideRegistration = send(client, base.resolve("/api/v1/projects"), "POST",
+                    write.token(), registrationBody(temp.resolve("never-created")));
+            assertEquals(400, absentOutsideRegistration.statusCode());
+            assertEquals(outsideRegistration.body(), absentOutsideRegistration.body());
+            for (String drive : List.of(unmountedDrive(), temp.getRoot().toString().substring(0, 1) + ":")) {
+                HttpResponse<String> driveRelativeRegistration = send(client, base.resolve("/api/v1/projects"), "POST",
+                        write.token(), registrationBody(Path.of(drive + "x")));
+                assertEquals(400, driveRelativeRegistration.statusCode(), driveRelativeRegistration.body());
+                assertEquals(outsideRegistration.body(), driveRelativeRegistration.body());
+            }
 
             Path traversingWorkspace = allowedWorkspace.resolve("..").resolve("project");
             HttpResponse<String> traversalRegistration = send(
@@ -224,6 +235,13 @@ class MorpheusRemoteHttpServerTest {
                     + "&sha256=" + trustedPin);
             HttpResponse<String> adminCannotProbeOutsideWorkspace = send(
                     client, outsideProbe, "POST", admin.token(), null);
+
+            HttpResponse<String> adminCannotProbeAbsentOutsideWorkspace = send(
+                    client, URI.create(base + "/provider-plugins/probe?pluginId=missing&workspace="
+                            + URLEncoder.encode(temp.resolve("never-created").toString(), StandardCharsets.UTF_8)
+                            + "&sha256=" + trustedPin), "POST", admin.token(), null);
+            assertEquals(400, adminCannotProbeAbsentOutsideWorkspace.statusCode());
+            assertEquals(adminCannotProbeOutsideWorkspace.body(), adminCannotProbeAbsentOutsideWorkspace.body());
 
             URI clientSelectedDirectory = URI.create(
                     pinnedProbe + "&directory=" + URLEncoder.encode(temp.resolve("attacker-plugins").toString(), StandardCharsets.UTF_8));
@@ -535,6 +553,15 @@ class MorpheusRemoteHttpServerTest {
         assertEquals(401, revokedReader.statusCode(), revokedReader.body());
         assertEquals(200, finalStatus.statusCode());
         assertTrue(finalStatus.body().contains("\"throttledRequests\":"));
+    }
+
+    /** A drive no volume is mounted on, whatever this machine has. */
+    private static String unmountedDrive() {
+        List<String> mounted = new ArrayList<>();
+        FileSystems.getDefault().getRootDirectories().forEach(root -> mounted.add(root.toString().substring(0, 1)));
+        return "ZYXWVUTSRQPONMLKJIHGFED".chars().mapToObj(Character::toString)
+                .filter(letter -> !mounted.contains(letter))
+                .findFirst().orElseThrow() + ":";
     }
 
     private String registrationBody(Path workspace) {
