@@ -71,6 +71,8 @@ RUN_FOR_REAL_ON_WINDOWS = ("is itself a verification, run for real through valid
 # A script no test of scripts/tests runs.
 NOT_RUN_BY_A_TEST = {
     "verify-m28-mcp-client-integration.ps1": RUN_FOR_REAL_ON_WINDOWS + ", against the real MCP client manager",
+    "lib/New-FakeMcpCli.ps1": "is the fake client that verify-m28-mcp-client-integration.ps1 loads and drives, run for "
+                              "real with it through validate-m28.ps1 by the Windows leg of ci.yml",
     "verify-windows-transactional-upgrade.ps1": RUN_FOR_REAL_ON_WINDOWS + ", against the real upgrade engine",
     "verify-windows-setup-lifecycle.ps1": RUN_FOR_REAL_ON_WINDOWS + ", against the Setup.exe that leg has just built",
     "verify-windows-setup-mcp-smoke.ps1": RUN_FOR_REAL_ON_WINDOWS + ", against the smoke Setup.exe that leg has just "
