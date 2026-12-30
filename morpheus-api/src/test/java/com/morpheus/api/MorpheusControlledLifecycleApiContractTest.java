@@ -95,11 +95,7 @@ class MorpheusControlledLifecycleApiContractTest {
         }
     }
 
-    /**
-     * An omitted required field is a client fault. It used to reach {@code Objects.requireNonNull} and surface
-     * as 500 "internal MORPHEUS API error", telling the caller nothing, while the CLI and the MCP tool refused
-     * the identical command by naming the argument.
-     */
+    /** A missing required field is the caller's fault: {@code 400 BAD_REQUEST}, naming the field, as the CLI and the MCP tool do. */
     @Test
     void anOmittedRequiredFieldIsRefusedAsABadRequestNamingTheField() {
         Path database = tempDirectory.resolve("m17-omitted-field-api.db");
