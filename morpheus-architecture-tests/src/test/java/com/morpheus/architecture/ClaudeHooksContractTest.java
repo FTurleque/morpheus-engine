@@ -1,6 +1,8 @@
 package com.morpheus.architecture;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -10,7 +12,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,7 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Both hooks fail open, so a hook that reads the wrong field, or that its launcher does not find, allows everything
  * without a word: reading {@code command} at the root of the input instead of under {@code tool_input} had made every
- * guard inert. The behaviour is proven on Windows, where the hooks run; elsewhere the text is the only hold.</p>
+ * guard inert. The behaviour is proven on Windows, where the hooks run, by the two tests that execute them; elsewhere
+ * those two are reported as skipped, and the tests that read the settings and the scripts are the only hold.</p>
  */
 @CoherenceCheck
 class ClaudeHooksContractTest {
@@ -63,6 +65,7 @@ class ClaudeHooksContractTest {
     }
 
     @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the hooks run under Windows PowerShell")
     void theShellHookBlocksADestructiveCommandAndLeavesAnOrdinaryOneAlone() throws Exception {
         for (String command : List.of("git push --force origin main", "git push -f origin main",
                 "git push origin --delete main", "FOO=1 git --no-pager push -f origin main",
@@ -80,10 +83,8 @@ class ClaudeHooksContractTest {
     }
 
     @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the hooks run under Windows PowerShell")
     void theEditingHookTellsTheModelThatAGovernanceFileChanged() throws Exception {
-        if (!windows()) {
-            return;
-        }
         Verdict verdict = run(AFTER, "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":"
                 + "\"contracts/public-surfaces.tsv\"}}");
         assertEquals(ALLOWED, verdict.exit(), verdict::output);
@@ -110,18 +111,11 @@ class ClaudeHooksContractTest {
     }
 
     private static void assertVerdict(int exit, String output, String command) throws Exception {
-        if (!windows()) {
-            return;
-        }
         Verdict verdict = run(BEFORE,
                 "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"" + command + "\"}}");
         assertEquals(exit, verdict.exit(), () -> command + " -> " + verdict.output());
         assertTrue(output.isEmpty() ? verdict.output().isBlank() : verdict.output().contains(output),
                 () -> command + " -> " + verdict.output());
-    }
-
-    private static boolean windows() {
-        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
     }
 
     private static Verdict run(String hook, String input) throws IOException, InterruptedException {

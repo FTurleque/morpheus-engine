@@ -24,7 +24,7 @@ Le test du journal (D1) ne répond à aucune exigence nouvelle : il corrige la f
 
 - `RotatingOperationalLogFileTest` reste dans `morpheus-application`, le module qui porte la classe prouvée.
 - `ClaudeHooksContractTest` reste un contrôle de cohérence de `morpheus-architecture-tests`.
-- `OperatingSystemEarlyReturnTest` (à écrire) se place à côté et lit les sources par `RepositoryTree` et `TestSourceText`, comme
+- `OperatingSystemEarlyReturnTest` se place à côté et lit les sources par `RepositoryTree` et `TestSourceText`, comme
   `OperatingSystemConditionLeavesACiPlatformTest`.
 
 ## Modèle de domaine et invariants
@@ -33,13 +33,13 @@ Sans objet : aucun type du produit ne change.
 
 ## Traitements et interactions
 
-Test du journal, dans l'ordre : ouvrir le tube pour libérer les écrivains ; attendre chacun ; vérifier qu'aucun n'est encore
-vivant ; vérifier que les compteurs sont vides ; lire autant de lignes que d'écrivains ; comparer l'ensemble des messages à
+Test du journal, dans l'ordre : ouvrir le tube pour libérer les écrivains ; attendre chacun, 30 secondes au plus pour tous ; vérifier qu'aucun n'est encore
+vivant ; vérifier que les compteurs sont vides ; lire autant de lignes que d'écrivains ; vérifier que le tube est vide ; comparer l'ensemble des messages à
 `event-0` … `event-(n-1)`. La méthode porte `@Timeout` en mode `SEPARATE_THREAD`.
 
 Contrôle des retours anticipés : sur le code sans commentaires ni chaînes, repérer un `if` dont la condition nomme un système (Windows,
-Linux, macOS, `os.name`, `OS.current`) et dont la seule instruction est `return;`. Un `return` qui rend une valeur n'est pas visé.
-Le nom d'une propriété système étant une chaîne, la condition se lit avant le retrait des chaînes, l'instruction après.
+Linux, macOS, `os.name`, constante de `OS`) et dont une branche finit par `return;`, ou qui termine une méthode de test sans `else`. Un `return` qui rend une valeur n'est pas visé.
+Le nom d'une propriété système étant une chaîne, `os.name` se cherche avant le retrait des chaînes, les identifiants et les branches après.
 
 ## États et transitions
 
@@ -104,7 +104,7 @@ Aucune migration. Les ratchets de présence ne bougent pas pour les tests sauté
 
 ### Quel contrôle voit un test qui ne prouve rien sur un système ?
 
-Type : flowchart (vue de composants, adaptation UML) · Portée : existant (trait plein) et cible (pointillé) · Exigences : `skipped-test-justification` › Un test propre à un système le déclare par une condition, jamais par un retour anticipé
+Type : flowchart (vue de composants, adaptation UML) · Portée : existant · Exigences : `skipped-test-justification` › Un test propre à un système le déclare par une condition, jamais par un retour anticipé
 
 ```mermaid
 flowchart LR
@@ -113,14 +113,14 @@ flowchart LR
     subgraph gates["Gates et preuves"]
         reason["SkippedTestReasonGateTest"]
         platforms["OperatingSystemConditionLeavesACiPlatformTest"]
-        returns["OperatingSystemEarlyReturnTest (à écrire)"]
+        returns["OperatingSystemEarlyReturnTest"]
     end
     report["Rapport Surefire"]
     condition -->|"sauté, raison écrite"| report
     early -->|"réussi sans preuve"| report
     report --> reason
     condition --> platforms
-    early -.->|"refusé sur la source"| returns
+    early -->|"refusé sur la source"| returns
 ```
 
 Le rapport ne distingue pas un retour anticipé d'une preuve : seul un contrôle sur la source peut le refuser.
@@ -175,7 +175,7 @@ La lecture, seule étape qui peut attendre sans fin, vient après les deux véri
 - **Choix :** intention : « aucune source de test ne quitte une méthode sans valeur selon le système ». La cible est dans les sources de
   tous les modules, que `morpheus-architecture-tests` n'importe pas : le texte est la seule prise.
 - **Alternatives écartées :** s'en tenir aux deux corrections, sans rien contre une troisième occurrence.
-- **Compromis :** un booléen au nom neutre calculé ailleurs échappe au contrôle ; la Javadoc écrit cette limite.
+- **Compromis :** un booléen au nom neutre calculé ailleurs échappe au contrôle, comme un `switch`, un `catch` qui sort ou une condition dans une boucle ; la Javadoc et la page durable écrivent ces limites.
 - **ADR :** non concerné.
 
 ## Écarts constatés
@@ -186,10 +186,10 @@ Aucun entre les constats et le code : les deux formes sont celles que l'audit d�
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Un test propre à un système le déclare par une condition, jamais par un retour anticipé | Retour anticipé hors de Windows ; Choix d'une valeur selon le système | `OperatingSystemEarlyReturnTest` | à écrire |
-| idem | Test déclaré pour Windows, exécuté sous Linux | rapport Surefire de la jambe Linux, `SkippedTestReasonGateTest` | existante, à relire |
-| idem | Test déclaré pour Windows, exécuté sous Windows | `ClaudeHooksContractTest` sur la jambe Windows | existante, à annoter |
-| — (D1) | événement perdu | violation plantée dans `RotatingOperationalLogFile`, sous Linux | à exécuter |
+| Un test propre à un système le déclare par une condition, jamais par un retour anticipé | Retour anticipé hors de Windows ; Preuve enfermée dans une condition ; Choix d'une valeur selon le système | `OperatingSystemEarlyReturnTest` | écrite |
+| idem | Test déclaré pour Windows, exécuté sous Linux | rapport Surefire de la jambe Linux, `SkippedTestReasonGateTest` | vérifiée |
+| idem | Test déclaré pour Windows, exécuté sous Windows | `ClaudeHooksContractTest` sur la jambe Windows | annotée |
+| — (D1) | événement perdu | violation plantée dans `RotatingOperationalLogFile`, sous Linux | exécutée |
 
 ## Documentation durable et diagrammes à mettre à jour
 

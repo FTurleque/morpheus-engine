@@ -3,16 +3,19 @@ package com.morpheus.application.operability;
 import com.morpheus.application.files.BroadGroup;
 import com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePermissionException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.GroupPrincipal;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +23,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -102,7 +106,7 @@ class RotatingOperationalLogFileTest {
     }
 
     @Test
-    @EnabledOnOs({OS.LINUX, OS.MAC})
+    @EnabledOnOs(value = {OS.LINUX, OS.MAC}, disabledReason = "the JDK exposes no POSIX permission view on Windows")
     void theDirectoryAndTheFilesArePrivateToTheAccount() throws IOException {
         Path logs = temporaryDirectory.resolve("logs");
         RotatingOperationalLogFile log = RotatingOperationalLogFile.open(logs, 16, 1, metrics);
@@ -262,9 +266,11 @@ class RotatingOperationalLogFileTest {
     }
 
     private static List<String> messages(Path file) throws IOException {
-        return Files.readAllLines(file).stream()
-                .map(line -> line.replaceAll(".*\"message\":\"([^\"]*)\".*", "$1"))
-                .toList();
+        return Files.readAllLines(file).stream().map(RotatingOperationalLogFileTest::message).toList();
+    }
+
+    private static String message(String line) {
+        return line.replaceAll(".*\"message\":\"([^\"]*)\".*", "$1");
     }
 
     private static List<String> names(Path directory) throws IOException {
@@ -277,9 +283,14 @@ class RotatingOperationalLogFileTest {
      * Requests write their record on their own virtual thread. One write that waits for the disk makes the next ones wait
      * for the file, and those must not keep a carrier: the carriers are as many as the processors, and a server whose
      * carriers all wait for one file answers nobody. A named pipe nobody reads yet stands for the disk that does not answer.
+     *
+     * <p>Reading a line the pipe does not hold waits for ever, so the writers and the loss counters are judged before
+     * anything is read: a lost record fails there, by name. A record missing without being counted fails at the time
+     * limit, which runs the method on its own thread because an interruption does not end a read of a pipe.</p>
      */
     @Test
-    @EnabledOnOs(OS.LINUX)
+    @EnabledOnOs(value = OS.LINUX, disabledReason = "the slow file is a named pipe made by mkfifo")
+    @Timeout(value = 60, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void writersWaitingForASlowFileLeaveTheCarriersToTheOthers() throws Exception {
         Path pipe = temporaryDirectory.resolve("slow.jsonl");
         // The log refuses to open over a pipe, so the pipe takes the place of its file once it is open.
@@ -290,10 +301,12 @@ class RotatingOperationalLogFileTest {
         CountDownLatch arrived = new CountDownLatch(writers);
         CountDownLatch elsewhere = new CountDownLatch(1);
         List<Thread> requests = new ArrayList<>();
+        boolean othersRan;
+        RandomAccessFile reader;
         try {
             for (int number = 0; number < writers; number++) {
                 OperationalEvent event = event("event-" + number, Map.of());
-                requests.add(Thread.ofVirtual().start(() -> {
+                requests.add(Thread.ofVirtual().name("writer-" + number).start(() -> {
                     arrived.countDown();
                     log.emit(event);
                 }));
@@ -302,20 +315,29 @@ class RotatingOperationalLogFileTest {
             TimeUnit.MILLISECONDS.sleep(200);
 
             Thread.ofVirtual().start(elsewhere::countDown);
-
-            assertTrue(elsewhere.await(5, TimeUnit.SECONDS),
-                    "a request that writes nothing must run while the others wait for the file");
+            othersRan = elsewhere.await(5, TimeUnit.SECONDS);
         } finally {
-            // Opened for reading and writing, so that opening never waits and every writer finds a reader.
-            try (RandomAccessFile reader = new RandomAccessFile(pipe.toFile(), "rw")) {
-                for (Thread request : requests) {
-                    request.join(TimeUnit.SECONDS.toMillis(30));
-                }
-                for (int number = 0; number < writers; number++) {
-                    assertTrue(reader.readLine().contains("event-"), "every record reaches the file whole");
-                }
-            }
+            // Opened for reading and writing, so that opening never waits and every writer finds a reader, whatever failed.
+            reader = new RandomAccessFile(pipe.toFile(), "rw");
         }
-        assertEquals(Map.of(), metrics.snapshot().counters());
+
+        try (reader; FileInputStream rest = new FileInputStream(pipe.toFile())) {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+            for (Thread request : requests) {
+                request.join(Duration.ofNanos(deadline - System.nanoTime()));
+            }
+
+            assertTrue(othersRan, "a request that writes nothing must run while the others wait for the file");
+            assertEquals(List.of(), requests.stream().filter(Thread::isAlive).map(Thread::getName).toList(),
+                    "every writer must end once the file answers");
+            assertEquals(Map.of(), metrics.snapshot().counters(), "no record may be lost while the file is slow");
+            List<String> written = new ArrayList<>();
+            for (int number = 0; number < writers; number++) {
+                written.add(message(reader.readLine()));
+            }
+            assertEquals(0, rest.available(), "nothing but one line per writer reaches the file");
+            assertEquals(IntStream.range(0, writers).mapToObj(number -> "event-" + number).sorted().toList(),
+                    written.stream().sorted().toList(), "every record reaches the file whole and once");
+        }
     }
 }

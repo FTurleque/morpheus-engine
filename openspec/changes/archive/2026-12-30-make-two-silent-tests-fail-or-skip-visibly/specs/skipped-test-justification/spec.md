@@ -2,14 +2,20 @@
 
 ### Requirement: Un test propre à un système le déclare par une condition, jamais par un retour anticipé
 
-Un test qui ne prouve quelque chose que sur un système d'exploitation DOIT (MUST) le déclarer par une condition de système
-accompagnée de sa raison, pour que le rapport le montre sauté ailleurs. La suite d'architecture DOIT échouer, en nommant le
-fichier et la ligne, quand une source de test quitte une méthode sans valeur sous une condition qui porte sur le système.
+Un test propre à un système d'exploitation DOIT (MUST) le déclarer par une condition de système et sa raison, pour que le rapport
+le montre sauté ailleurs. La suite d'architecture DOIT échouer, en nommant le fichier et la ligne, quand un `if` d'une source de
+test nomme le système et qu'une de ses branches finit par quitter la méthode sans valeur, ou qu'il termine une méthode de test sans
+autre branche. Le reste, dont la présence de la raison, relève de la revue.
 
 #### Scenario: Retour anticipé hors de Windows
 - **GIVEN** une méthode de test dont la première instruction sort quand le système n'est pas Windows
 - **WHEN** la suite d'architecture s'exécute
 - **THEN** elle échoue, nomme le fichier et la ligne, et demande une condition de système
+
+#### Scenario: Preuve enfermée dans une condition
+- **GIVEN** une méthode de test qui se termine par un `if` nommant Windows, sans autre branche
+- **WHEN** la suite d'architecture s'exécute
+- **THEN** elle échoue et nomme le fichier et la ligne
 
 #### Scenario: Test déclaré pour Windows, exécuté sous Linux
 - **GIVEN** un test qui déclare par une condition ne valoir que sous Windows, avec sa raison

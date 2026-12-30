@@ -68,6 +68,9 @@ fabrique ajoutée ailleurs porte sa propre assertion `assertFalse(…isEmpty())`
 - Jamais mocker SQLite — utiliser le store mémoire
 - Jamais JUnit 4 (`org.junit.Test`, `@RunWith`, `@Rule`)
 - Jamais `@Disabled` sans commentaire justificatif + ticket
+- Jamais de `return;` sous un `if` qui nomme le système, ni un tel `if` sans `else` à la fin d'un test
+  (`OperatingSystemEarlyReturnTest`) : le rapport compterait le test comme réussi. Un test propre à un système
+  le déclare par `@EnabledOnOs` ou `@DisabledOnOs` ; sa raison, `disabledReason`, relève de la revue
 - Jamais casser un gate passant (M19–M28, D2) — c'est un bloqueur prioritaire
 
 ## Anatomie d'un gate milestone

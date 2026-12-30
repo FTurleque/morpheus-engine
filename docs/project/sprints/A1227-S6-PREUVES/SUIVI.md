@@ -12,6 +12,6 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 | narrow-the-shared-agent-permissions | 7 | 7/7 | Intégré localement | security-reviewer |
 | point-agent-instructions-at-what-they-verify | 8 | 12/12 | Intégré localement | security-reviewer |
 | see-method-references-in-snapshot-reader-rules | 17 | 0/15 | En attente | — |
-| make-two-silent-tests-fail-or-skip-visibly | 9 | 0/14 | Prêt | — |
+| make-two-silent-tests-fail-or-skip-visibly | 9 | 14/14 | Intégré localement | architect |
 | check-the-tests-specification-pages-cite | 18 | 0/11 | En attente | — |
 | refuse-a-forgotten-presence-floor | 19 | 0/12 | En attente | — |
