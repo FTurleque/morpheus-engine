@@ -268,9 +268,9 @@ Cibles `.yml`, `.ps1` et `.md` : assertions textuelles pour le contrat, exécuti
 ## Documentation durable et diagrammes à mettre à jour
 
 Page durable à créer `docs/developer/specifications/published-installer-trial.md`, avec les quatre vues et sa ligne
-d'index ; [`RELEASE_QUALIFICATION.md`](../../../docs/project/validation/RELEASE_QUALIFICATION.md) ;
-[`release-gate-rehearsal.md`](../../../docs/developer/specifications/release-gate-rehearsal.md) ;
-[`ROADMAP.md`](../../../docs/project/governance/ROADMAP.md) ; [`scripts/README.md`](../../../scripts/README.md).
+d'index ; [`RELEASE_QUALIFICATION.md`](../../../../docs/project/validation/RELEASE_QUALIFICATION.md) ;
+[`release-gate-rehearsal.md`](../../../../docs/developer/specifications/release-gate-rehearsal.md) ;
+[`ROADMAP.md`](../../../../docs/project/governance/ROADMAP.md) ; [`scripts/README.md`](../../../../scripts/README.md).
 
 ## Questions ouvertes
 

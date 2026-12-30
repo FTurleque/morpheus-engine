@@ -14,8 +14,9 @@ release exécute donc ce gate avant que le tag existe, tel que le workflow de re
 - **Inclus** : le job `release-rehearsal` de [`nightly.yml`](../../../.github/workflows/nightly.yml), le job
   `windows-release` de [`release.yml`](../../../.github/workflows/release.yml), la procédure
   [`RELEASE_QUALIFICATION.md`](../../project/validation/RELEASE_QUALIFICATION.md).
-- **Exclus** : l'installation de l'asset publié sur une machine propre, l'installeur complet lancé depuis PowerShell 7, la
-  signature de release, l'attestation et la publication.
+- **Exclus** : l'installation de l'asset publié sur une machine propre et l'installeur complet lancé depuis PowerShell 7, que
+  prouve l'[essai de l'installeur publié](published-installer-trial.md) après la publication ; la signature de release,
+  l'attestation et la publication.
 
 ## Exigences
 
@@ -199,5 +200,5 @@ Le remplacement ne subsiste qu'entre exécutions planifiées, où la plus récen
 - Procédure : [`RELEASE_QUALIFICATION.md`](../../project/validation/RELEASE_QUALIFICATION.md) ; origine :
   [`VALIDATION_RELEASE_1.2.4.md`](../../project/validation/VALIDATION_RELEASE_1.2.4.md), « Chemin parcouru avant le tag ».
 - Pages liées : [`gate-reachability.md`](gate-reachability.md), [`workflow-job-time-limit.md`](workflow-job-time-limit.md),
-  [`release-attestation-isolation.md`](release-attestation-isolation.md),
+  [`release-attestation-isolation.md`](release-attestation-isolation.md), [`published-installer-trial.md`](published-installer-trial.md),
   [`BUILD_AND_TEST.md`](../BUILD_AND_TEST.md#répétition-de-la-release).

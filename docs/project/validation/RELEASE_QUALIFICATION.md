@@ -191,6 +191,32 @@ ne sont pas attestés ; les contrôles 3 et 4 les couvrent.
 Le contrôle 2 refuse aussi les assets **inattendus** : une release correcte n'est pas seulement une
 release qui contient ce qu'il faut, c'est une release qui ne contient rien d'autre.
 
+## Essayer l'installeur publié
+
+Les contrôles ci-dessus lisent l'installeur sans l'exécuter, et le gate de la release en installe un autre, qu'il construit. À partir
+de la version qui suit 1.2.5, une release n'est qualifiée qu'après un essai vert de son installeur publié, sous les deux
+PowerShell :
+
+```bash
+gh workflow run published-installer-trial.yml --ref main -f tag=vX.Y.Z
+gh run list --workflow published-installer-trial.yml --limit 5 --json databaseId,status,conclusion
+gh run view <identifiant> --log
+```
+
+Chaque job, `Published installer (PowerShell Core)` et `Published installer (PowerShell Desktop)`, prend un runner Windows neuf,
+vérifie la somme et l'attestation, joue la vérification du cycle de vie du tag, puis installe aux emplacements par défaut,
+synchronise un projet, l'interroge par MCP et désinstalle. Son relevé `published-installer-trial.txt` porte le tag, la somme,
+l'interpréteur, les étapes passées et le résultat. Vérifier que les deux nomment le tag publié et finissent par `result PASS`.
+
+En cas d'échec :
+
+- **GitHub n'a pas répondu, ou le runner est perdu** avant l'étape `lifecycle` : relancer, et consigner les deux exécutions.
+- **L'installeur ou le programme est en cause** : ne pas relancer pour obtenir un vert. Consigner l'exécution en échec et son motif,
+  laisser la release non qualifiée, corriger dans une version suivante. Retirer la release est une décision du mainteneur.
+
+Les limites de cet essai sont dans
+[sa page](../../developer/specifications/published-installer-trial.md#ce-que-lessai-ne-prouve-pas).
+
 ## Déclarer le niveau de schéma de la release
 
 Une release livre un niveau de schéma SQLite : le numéro de sa dernière migration. La version qui la suit le déclare,
@@ -213,7 +239,8 @@ de ce test un cas par niveau déclaré, pour chacune de ses fabriques.
 Après une exécution verte sur une vraie release :
 
 1. copier la sortie complète des deux scripts dans `docs/project/validation/VALIDATION_RELEASE_<version>.md` ;
-2. y consigner le tag, le SHA exact et la date, et la répétition qui a précédé le tag, dans le bloc qui ouvre le relevé.
+2. y consigner le tag, le SHA exact et la date, la répétition qui a précédé le tag et l'essai de l'installeur publié, dans le bloc
+   qui ouvre le relevé.
 
 ```text
 tag                 vX.Y.Z
@@ -221,11 +248,14 @@ commit              <SHA complet du commit tagué>
 répétition          run <identifiant de l'exécution de nightly.yml>, tentative <n>
 reprise             <job et cause de chaque échec précédent, avec le lien du résumé de reprise ; « aucune » à la tentative 1>
 commit répété       <SHA complet du commit sur lequel elle a tourné>
+essai installeur    run <identifiant de l'exécution de published-installer-trial.yml>
 ```
 
 Les deux SHA sont égaux ; un écart se voit à la lecture et laisse la release non qualifiée. À partir de la version qui suit
 1.2.4, `ReleaseGateRehearsalContractTest` refuse un relevé où la ligne `commit`, `répétition` ou `commit répété` manque ; il ne lit pas la
-ligne `reprise`, ne compare pas les deux SHA et n'interroge pas GitHub, la revue le fait.
+ligne `reprise`, ne compare pas les deux SHA et n'interroge pas GitHub, la revue le fait. À partir de la version qui suit 1.2.5,
+il exige aussi la ligne `essai installeur` ; la revue lit le verdict et le tag de cette exécution. Un essai en échec se consigne
+sous la même ligne, avec son motif, et laisse la release non qualifiée.
 
 Une sortie `RELEASE QUALIFICATION PASS` produite sur une release fabriquée pour la circonstance ne
 qualifie rien et ne doit jamais être consignée.

@@ -112,7 +112,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `project-ingestion-port` | [ingestion d'un projet par le port de fournisseur](project-ingestion-port.md) | [spec](../../../openspec/specs/project-ingestion-port/spec.md) |
 | `project-provider-binding` | [provider d'un projet enregistré](project-provider-binding.md) | [spec](../../../openspec/specs/project-provider-binding/spec.md) |
 | `historical-change-reading` | [lecture des changements historiques](historical-change-reading.md) | [spec](../../../openspec/specs/historical-change-reading/spec.md) |
-| `current-workspace-read` | [lecture courante d'un workspace](current-workspace-read.md) | `openspec/specs/current-workspace-read/spec.md`, à l'archivage |
+| `current-workspace-read` | [lecture courante d'un workspace](current-workspace-read.md) | [spec](../../../openspec/specs/current-workspace-read/spec.md) |
 | `project-synchronization` | [synchronisation d'un projet par un seul cas d'usage](project-synchronization.md) | [spec](../../../openspec/specs/project-synchronization/spec.md) |
 | `text-digest-and-key-derivation` | [empreinte d'un texte et clé stable d'un titre](text-digest-and-key-derivation.md) | [spec](../../../openspec/specs/text-digest-and-key-derivation/spec.md) |
 | `dead-code-refusal` | [refus du code mort et des branches inatteignables](dead-code-refusal.md) | [spec](../../../openspec/specs/dead-code-refusal/spec.md) |
@@ -126,6 +126,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `single-integration-branch` | [une seule branche longue, `main`](single-integration-branch.md) | [spec](../../../openspec/specs/single-integration-branch/spec.md) |
 | `documentation-only-change-lane` | [voie courte d'une pull request de documentation seule](documentation-only-change-lane.md) | [spec](../../../openspec/specs/documentation-only-change-lane/spec.md) |
 | `release-gate-rehearsal` | [répétition du gate d'installeur avant le tag](release-gate-rehearsal.md) | [spec](../../../openspec/specs/release-gate-rehearsal/spec.md) |
+| `published-installer-trial` | [essai de l'installeur publié sur une machine neuve](published-installer-trial.md) | [spec](../../../openspec/specs/published-installer-trial/spec.md) |
 | `nightly-infrastructure-retry` | [reprise d'une nocturne tombée sur l'infrastructure](nightly-infrastructure-retry.md) | [spec](../../../openspec/specs/nightly-infrastructure-retry/spec.md) |
 | `workflow-job-time-limit` | [limite de durée de chaque job de workflow](workflow-job-time-limit.md) | [spec](../../../openspec/specs/workflow-job-time-limit/spec.md) |
 | `skipped-test-justification` | [test sauté : justification et publication](skipped-test-justification.md) | [spec](../../../openspec/specs/skipped-test-justification/spec.md) |

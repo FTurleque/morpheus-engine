@@ -51,6 +51,10 @@ class ReleaseGateRehearsalContractTest {
             "commit", Pattern.compile("(?m)^commit {2,}[0-9a-f]{40}\\b"),
             "commit répété", Pattern.compile("(?m)^commit répété {2,}[0-9a-f]{40}\\b"),
             "répétition", Pattern.compile("(?m)^répétition {2,}run \\d+\\b")));
+    /** The last release qualified before a record had to name the trial of its published installer. */
+    private static final List<Integer> LAST_RELEASE_WITHOUT_THE_TRIAL = List.of(1, 2, 5);
+    private static final Map<String, Pattern> TRIAL_LINES = Map.of(
+            "essai installeur", Pattern.compile("(?m)^essai installeur {2,}run \\d+\\b"));
 
     @Test
     void theRehearsalRunsTheInstallerGateExactlyAsTheReleaseDoes() throws IOException {
@@ -164,8 +168,8 @@ class ReleaseGateRehearsalContractTest {
                 Matcher name = RECORD.matcher(file.getFileName().toString());
                 if (name.matches()) {
                     records++;
-                    if (mustNameItsRehearsal(name)) {
-                        missingRehearsalLines(Files.readString(file))
+                    if (follows(name, LAST_RELEASE_WITHOUT_THE_LINES)) {
+                        missingLines(Files.readString(file), REHEARSAL_LINES)
                                 .forEach(line -> violations.add(file.getFileName() + " lacks the line '" + line + "'"));
                     }
                 }
@@ -179,16 +183,60 @@ class ReleaseGateRehearsalContractTest {
     void aRecordThatDoesNotNameItsRehearsalIsRefused() {
         String sha = "a".repeat(40);
         String complete = "commit              " + sha + "\nrépétition          run 123\ncommit répété       " + sha + "\n";
-        assertEquals(List.of(), missingRehearsalLines(complete));
-        assertEquals(List.of("commit répété"), missingRehearsalLines(complete.replace("commit répété", "commit relu")));
-        assertEquals(List.of("répétition"), missingRehearsalLines(complete.replace("run 123", "verte")));
+        assertEquals(List.of(), missingLines(complete, REHEARSAL_LINES));
+        assertEquals(List.of("commit répété"),
+                missingLines(complete.replace("commit répété", "commit relu"), REHEARSAL_LINES));
+        assertEquals(List.of("répétition"), missingLines(complete.replace("run 123", "verte"), REHEARSAL_LINES));
 
         for (Map.Entry<String, Boolean> record : Map.of("1.2.1", false, "1.2.4", false, "1.2.5", true, "1.10.0", true,
                 "2.0.0", true).entrySet()) {
             Matcher name = RECORD.matcher("VALIDATION_RELEASE_" + record.getKey() + ".md");
             assertTrue(name.matches());
-            assertEquals(record.getValue(), mustNameItsRehearsal(name), record.getKey());
+            assertEquals(record.getValue(), follows(name, LAST_RELEASE_WITHOUT_THE_LINES), record.getKey());
         }
+    }
+
+    /**
+     * Intent: the installer a user downloads is not the one the gate installs, so a release is qualified by a run that
+     * installed the published one, and the record names that run. The verdict and the tag of the run are read by the review.
+     */
+    @Test
+    void aQualificationRecordNamesTheTrialOfThePublishedInstaller() throws IOException {
+        assertTrue(Pattern.compile("(?m)^essai installeur {2,}run ").matcher(read(RECORDS + "/RELEASE_QUALIFICATION.md")).find(),
+                "the procedure must show the line 'essai installeur' a qualification record carries");
+
+        Map<String, String> records = new TreeMap<>();
+        try (Stream<Path> files = Files.list(RepositoryRoot.locate().resolve(RECORDS))) {
+            for (Path file : files.toList()) {
+                records.put(file.getFileName().toString(), Files.readString(file));
+            }
+        }
+        assertTrue(records.containsKey("VALIDATION_RELEASE_1.2.5.md"), "the last record without the line was not read");
+        assertEquals(List.of(), recordsWithoutATrial(records));
+    }
+
+    @Test
+    void aRecordThatDoesNotNameItsTrialIsRefusedAndNamed() {
+        String without = "tag                 v1.2.6\nrépétition          run 123\n";
+        String complete = without + "essai installeur    run 456\n";
+        String unfinished = without + "essai installeur    à faire\n";
+        assertEquals(List.of(), recordsWithoutATrial(Map.of("VALIDATION_RELEASE_1.2.6.md", complete,
+                "VALIDATION_RELEASE_1.2.5.md", without, "VALIDATION_M28.md", without)));
+        assertEquals(List.of("VALIDATION_RELEASE_1.10.0.md lacks the line 'essai installeur'",
+                        "VALIDATION_RELEASE_1.2.6.md lacks the line 'essai installeur'"),
+                recordsWithoutATrial(new TreeMap<>(Map.of("VALIDATION_RELEASE_1.2.6.md", without,
+                        "VALIDATION_RELEASE_1.10.0.md", unfinished))));
+    }
+
+    private static List<String> recordsWithoutATrial(Map<String, String> records) {
+        List<String> violations = new ArrayList<>();
+        records.forEach((file, record) -> {
+            Matcher name = RECORD.matcher(file);
+            if (name.matches() && follows(name, LAST_RELEASE_WITHOUT_THE_TRIAL)) {
+                missingLines(record, TRIAL_LINES).forEach(line -> violations.add(file + " lacks the line '" + line + "'"));
+            }
+        });
+        return violations;
     }
 
     /** The gate as one workflow runs it: the keys of its step, its arguments with the version neutralised. */
@@ -338,9 +386,9 @@ class ReleaseGateRehearsalContractTest {
         return value.find() ? value.group(1).strip() : "";
     }
 
-    private static boolean mustNameItsRehearsal(Matcher record) {
+    private static boolean follows(Matcher record, List<Integer> release) {
         for (int part = 0; part < 3; part++) {
-            int difference = Integer.parseInt(record.group(part + 1)) - LAST_RELEASE_WITHOUT_THE_LINES.get(part);
+            int difference = Integer.parseInt(record.group(part + 1)) - release.get(part);
             if (difference != 0) {
                 return difference > 0;
             }
@@ -348,8 +396,8 @@ class ReleaseGateRehearsalContractTest {
         return false;
     }
 
-    private static List<String> missingRehearsalLines(String record) {
-        return REHEARSAL_LINES.entrySet().stream().filter(line -> !line.getValue().matcher(record).find())
+    private static List<String> missingLines(String record, Map<String, Pattern> lines) {
+        return lines.entrySet().stream().filter(line -> !line.getValue().matcher(record).find())
                 .map(Map.Entry::getKey).toList();
     }
 

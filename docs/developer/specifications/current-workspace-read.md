@@ -1,6 +1,6 @@
 # Lecture courante d'un workspace (`current-workspace-read`)
 
-Spec de référence : `openspec/specs/current-workspace-read/spec.md`, créée par l'archivage du changement · Changement
+Spec de référence : [`openspec/specs/current-workspace-read/spec.md`](../../../openspec/specs/current-workspace-read/spec.md) · Changement
 `2026-12-30-read-current-work-without-loading-the-archive` · Relevé du 2026-12-30.
 
 ## Objet et périmètre

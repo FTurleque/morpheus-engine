@@ -9,7 +9,8 @@ Spec de référence : [`openspec/specs/single-integration-branch/spec.md`](../..
 analyse statique, et une release est un tag `v*` posé sur un commit atteignable depuis `main`.
 
 - **Acteurs** : le mainteneur, qui ouvre et fusionne les pull requests et règle le ruleset GitHub ; GitHub Actions
-  (`ci.yml`, `codeql.yml`, `security.yml`, `nightly.yml`, `nightly-retry.yml`, `release.yml`) ; Dependabot ; les validateurs
+  (`ci.yml`, `codeql.yml`, `security.yml`, `nightly.yml`, `nightly-retry.yml`, `release.yml`,
+  `published-installer-trial.yml`) ; Dependabot ; les validateurs
   `scripts/validate-*` ; Archgate.
 - **Inclus** : la configuration versionnée qui nomme une branche (filtres des workflows, base de la garde de
   couverture des lignes modifiées, branche cible de Dependabot, base par défaut des validateurs, `baseBranch`

@@ -146,6 +146,20 @@ Procédure complète et critère de clôture de l'issue #185 :
 
 Le dispatcher Windows sélectionne `scripts/validate-<target>.ps1`, lui transmet les arguments tels quels, et sort en échec dès que le validateur sort en échec (toujours avec le code 1, quel que soit celui du validateur).
 
+### Essai de l'installeur publié
+
+`verify-published-windows-installer.ps1` installe, emploie et désinstalle le Setup qu'une release a publié. Il ne construit rien.
+`published-installer-trial.yml` le lance à la demande, une fois sous PowerShell 7 et une fois sous Windows PowerShell 5.1 :
+
+```bash
+gh workflow run published-installer-trial.yml --ref main -f tag=vX.Y.Z
+```
+
+Lancé à la main, il écrit dans le profil de la machine : il ne sert que sur une machine jetable, et refuse avant tout téléchargement
+celle où MORPHEUS est enregistré ou a laissé un répertoire. `-UninstallRegistryKey`, `-ProfileRoot` et `-TestTimeLimits` sont réservés à ses tests :
+avec eux, il ne lance que leur double, jamais un installeur réel
+([page](../docs/developer/specifications/published-installer-trial.md)).
+
 ## Voie d'une pull request
 
 `classify-pull-request-lane.py` dit si une pull request ne change que de la documentation, d'après
@@ -195,6 +209,7 @@ message qui nomme la cause, aucune ligne `PASS` pour le contrôle refusé, aucun
 | `test_surefire_totals.py` | les deux bibliothèques de comptage (`lib/Get-SurefireTotals.ps1`, `lib/surefire-totals.sh`) sur **une** liste de cas : déclarées, générées `méthode()[N]`, échecs, erreurs, sautées, module sans rapports, copie sous `.claude/worktrees` |
 | `test_read_quality_ratchet.py`, `test_require_aggregate_coverage_evidence.py` | les bibliothèques de `lib/` écrites en deux langages, sur **une** liste de cas |
 | `test_classify_pull_request_lane.py` | le classement d'une pull request, sur un dépôt Git temporaire : ce qui obtient la voie courte, et chaque doute qui donne la voie complète |
+| `test_published_windows_installer.py` | l'essai de l'installeur publié, sous les deux PowerShell, avec un faux `gh`, un installeur factice, une clé de registre et un profil d'essai |
 | `test_script_inventory.py` | l'inventaire : tout script est lancé par quelque chose, et exécuté par un test ou excusé par son nom |
 
 Ce qu'un faux build peut prouver est borné : rien ici ne dit que Maven, le packaging ou l'installeur fonctionnent. Le

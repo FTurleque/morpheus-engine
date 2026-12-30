@@ -139,6 +139,8 @@ Tout plugin qu'un workflow ou un validateur appelle par coordonnées (`groupe:ar
 - `nightly-retry.yml` — relance une fois les jobs en échec d'une nocturne dont tous les échecs sont des pannes d'infrastructure
   connues. Jamais un verdict ni une cause inconnue ; une signature ajoutée à `scripts/classify-nightly-failure.py` nomme
   l'exécution qui la prouve ; `actions: write` reste sur son seul job (`NightlyRetryWorkflowContractTest`)
+- `published-installer-trial.yml` — à la demande, avec un tag : essaie l'installeur publié sous les deux PowerShell, chacun sur un
+  runner neuf. N'en construit jamais un, et ne masque aucun échec (`PublishedInstallerTrialContractTest`)
 - Cache Maven : `verify` de `ci.yml` est le seul job qui écrit l'archive partagée ; tout autre job avec `cache: maven` porte
   `cache-read-only: true` (`MavenArtifactIntegrityContractTest`)
 - `security.yml` — OWASP **quotidien** (04:17 UTC), sur `main`, `timeout-minutes: 90`

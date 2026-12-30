@@ -238,16 +238,17 @@ class D2RepositoryHardeningArchitectureTest {
     @Test
     void activeWorkflowsUsePinnedNode24GenerationActions() throws IOException {
         Path root = RepositoryRoot.locate();
-        for (String workflow : List.of("ci.yml", "security.yml", "codeql.yml", "nightly.yml", "nightly-retry.yml")) {
+        for (String workflow : List.of("ci.yml", "security.yml", "codeql.yml", "nightly.yml", "nightly-retry.yml",
+                "published-installer-trial.yml")) {
             String text = Files.readString(root.resolve(".github/workflows").resolve(workflow));
             assertPinnedNode24(text, CHECKOUT_NODE24, "checkout", workflow);
         }
-        // nightly-retry.yml sets up no Java; the guard on every workflow, below, would hold the pin of one it gained.
+        // The two others set up no Java; the guard on every workflow, below, would hold the pin of one they gained.
         for (String workflow : List.of("ci.yml", "security.yml", "codeql.yml", "nightly.yml")) {
             String text = Files.readString(root.resolve(".github/workflows").resolve(workflow));
             assertPinnedNode24(text, SETUP_JAVA_NODE24, "setup-java", workflow);
         }
-        for (String workflow : List.of("ci.yml", "security.yml", "nightly.yml")) {
+        for (String workflow : List.of("ci.yml", "security.yml", "nightly.yml", "published-installer-trial.yml")) {
             String text = Files.readString(root.resolve(".github/workflows").resolve(workflow));
             assertPinnedNode24(text, UPLOAD_ARTIFACT_NODE24, "upload-artifact", workflow);
         }
