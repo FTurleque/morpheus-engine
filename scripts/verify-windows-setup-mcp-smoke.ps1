@@ -31,6 +31,7 @@ function Read-Json([string] $Path) {
 }
 
 . (Join-Path $PSScriptRoot 'lib\New-FakeMcpCli.ps1')
+. (Join-Path $PSScriptRoot 'lib\Get-ProgramTree.ps1')
 
 # This is the exact code path a real user drives interactively (wizard -> detect -> select ->
 # CurStepChanged -> ConfigureNativeMcpClients -> configure-mcp-clients-setup.ps1 -> the manager); the only
@@ -284,9 +285,7 @@ try {
     Assert-True (@(Get-ChildItem -LiteralPath $ForeignDir -Force).Count -eq 1) 'The refused installation changed a directory MORPHEUS did not create.'
 
     # --- A root under the program directory is refused by a silent install before anything is touched ----------------
-    $TreeOf = { param($Directory) @(Get-ChildItem -LiteralPath $Directory -Recurse -Force | Sort-Object -Property FullName |
-            ForEach-Object { "$($_.FullName)|$($_.LastWriteTimeUtc.Ticks)|$(if ($_ -is [System.IO.FileInfo]) { $_.Length })" }) -join "`n" }
-    $TreeBefore = & $TreeOf $InstallDir
+    $TreeBefore = @(Get-ProgramTree -Directory $InstallDir)
     $RootCases = @(
         @{ Name = 'MORPHEUS_SMOKE_DATA_ROOT'; Under = (Join-Path $InstallDir 'data').ToUpperInvariant(); Usual = $DataRoot }
         @{ Name = 'MORPHEUS_SMOKE_CONFIG_ROOT'; Under = $InstallDir; Usual = $ConfigRoot }
@@ -301,7 +300,7 @@ try {
         $RootRefusal = Get-Content -Raw -LiteralPath $FailureLog
         Assert-True ($RootRefusal.Contains('installation refused') -and $RootRefusal.Contains($Case.Under) -and $RootRefusal.Contains($InstallDir)) "install.log does not name the refused root and the program directory: $RootRefusal"
         Assert-True ($RootRefusal -match '(?m)^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ installation refused: ') "install.log does not date the refused root in UTC, like the engine: $RootRefusal"
-        Assert-True ((& $TreeOf $InstallDir) -ceq $TreeBefore) "A refused root changed the installation ($($Case.Name))."
+        Assert-SameProgramTree -Before $TreeBefore -Directory $InstallDir -Message "A refused root changed the installation ($($Case.Name))."
     }
     $FreshDir = Join-Path $Root 'fresh'
     $env:MORPHEUS_SMOKE_DATA_ROOT = Join-Path $FreshDir 'data'
@@ -476,11 +475,11 @@ try {
         @{ Name = 'under-program-prefix'; Roots = @(& $DataDirParameter ('\\?\' + (Join-Path $RootsDir 'data'))); Parameter = '/MORPHEUSDATADIR' }
         @{ Name = 'under-program-junction'; Roots = @(& $DataDirParameter (Join-Path $Junction 'data')); Parameter = '/MORPHEUSDATADIR' }
     )
-    $TreeBefore = & $TreeOf $RootsDir
+    $TreeBefore = @(Get-ProgramTree -Directory $RootsDir)
     foreach ($Case in $RefusedRoots) {
         $Text = Install-Roots $Case.Name -Clients 'claude-desktop' -Roots $Case.Roots -Refused
         Assert-True ($Text.Contains('installation refused') -and $Text.Contains($Case.Parameter)) "[$($Case.Name)] install.log does not name the parameter: $Text"
-        Assert-True ((& $TreeOf $RootsDir) -ceq $TreeBefore) "[$($Case.Name)] a refused root changed the installation."
+        Assert-SameProgramTree -Before $TreeBefore -Directory $RootsDir -Message "[$($Case.Name)] a refused root changed the installation."
         Assert-True ((Get-RememberedValue 'DataRoot') -ceq $FirstData -and (Get-RememberedValue 'ConfigRoot') -ceq $DefaultConfigRoot) "[$($Case.Name)] a refusal changed the remembered roots."
         Assert-Variables $Case.Name $FirstData $DefaultConfigRoot
         Assert-True ((& $ClientBytes) -ceq $BytesBefore) "[$($Case.Name)] a refusal changed the client configuration."
