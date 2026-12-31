@@ -78,7 +78,7 @@ fichier. L'essai prend le fichier publié, l'installe, l'emploie et le désinsta
 | Disparition du programme, puis de la clé | 2 | 30 | 60 |
 | **Total** | | | **2 520, soit 42 minutes** |
 
-Le job a 60 minutes : il en reste 18 pour récupérer le dépôt, calculer les sommes, extraire l'archive, arrêter un programme bloqué et
+Le job a 52 minutes : il en reste 10 pour récupérer le dépôt, calculer les sommes, extraire l'archive, arrêter un programme bloqué et
 téléverser le relevé. Ces opérations du script n'ont pas de borne propre. Le script additionne les bornes qu'il accorde et écrit
 le total dans le relevé, en cas d'échec aussi : c'est alors ce qu'il avait accordé jusque-là. Un test exige que le total laisse au moins dix minutes au job.
 
