@@ -292,6 +292,8 @@ class SqliteSnapshotBusinessContentReadCostTest {
         assertEquals(3, ofThree.rows);
         assertEquals(1, ofThree.executed);
         assertEquals(2, ofMoreThanASlice.executed);
+        assertEquals(Set.of(ofThree.prepared.getFirst()), Set.copyOf(ofMoreThanASlice.prepared),
+                "the statement is the same text whatever the number of identities asked for");
     }
 
     /** Evidence rows left behind by a content whose header is gone are not the evidence of a published content. */
