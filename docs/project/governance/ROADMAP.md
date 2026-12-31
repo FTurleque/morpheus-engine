@@ -239,7 +239,6 @@ Ce qui marche déjà et pourrait marcher mieux. Rien n'est engagé ni daté.
 
 | Amélioration | Ce qu'elle change | Condition de départ | Origine |
 |---|---|---|---|
-| Essayer l'installateur publié | Preuve sur une machine propre, pas seulement en répétition | Machine ou runner dédié | [Projet](../history/ROADMAP_2026-12-27.md) |
 | Signer l'installateur Windows | Plus d'avertissement au lancement | Décision n° 2 | [Projet](../research/signature-authenticode-gratuite-2026-10-30.md) |
 
 ## Idées de fonctionnalités

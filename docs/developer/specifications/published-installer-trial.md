@@ -201,10 +201,12 @@ Ce sont les services de la qualification ; l'essai n'en ajoute aucun.
 
 ## Écarts et questions ouvertes
 
-- **Preuve manquante (R1 à R4)** : aucune exécution réelle. Le premier lancement, sur `v1.2.5`, n'est possible qu'une fois le
-  workflow sur `main` ; il éprouve le workflow et ne réécrit pas le relevé de 1.2.5.
-- **Durée** : `timeout-minutes: 60` est une borne provisoire, sans mesure. Elle se fixe d'après les premières exécutions, comme les
-  autres ([règle](workflow-job-time-limit.md)).
+- **Premier essai réel (R1 à R4)** : le 2026-12-31, exécution `52937897919` sur `v1.2.5`, verte sous les deux PowerShell ; il
+  éprouve le workflow et ne réécrit pas le relevé de 1.2.5. Les preuves notées « manuel, après la fusion » ci-dessous se
+  constatent sur une telle exécution.
+- **Durée** : 1 min 43 s (PowerShell Core) et 1 min 28 s (Desktop) à ce premier essai. La limite du job, 52 minutes, vient donc de
+  la somme des limites du script (42 minutes) et des dix minutes laissées aux autres étapes, non du double de la mesure
+  ([règle](workflow-job-time-limit.md)).
 - **R5 reste en partie une règle de procédure** : le build lit la ligne, la revue lit le verdict et le tag de l'exécution.
 
 ## Traçabilité
