@@ -163,11 +163,13 @@ class ProviderPluginDiscoveryTest {
     /** Built against 1.2.5, a plugin calls constructors 1.2.6 does not have: it is refused by name, never loaded. */
     @Test
     void aPluginBuiltForTheFirstSdkApiIsRefusedByNameBeforeAnyOfItIsLoaded() throws Exception {
-        Path jar = directory.resolve("first-api.jar");
+        // The real path: a temporary directory named in its 8.3 form adds its own diagnostic ahead of the refusal.
+        Path plugins = directory.toRealPath();
+        Path jar = plugins.resolve("first-api.jar");
         writeMetadataOnlyJar(jar, metadata("first-api", 1, "1.0.0"));
 
         ProviderPluginProbeOutcome outcome = new ProviderPluginService(OperationalRecorder.noop())
-                .probe(directory, "first-api", directory, ExternalJarIntegrity.sha256(jar));
+                .probe(plugins, "first-api", plugins, ExternalJarIntegrity.sha256(jar));
 
         assertFalse(outcome.success());
         ProviderPluginDiagnostic refusal = outcome.diagnostics().getFirst();
