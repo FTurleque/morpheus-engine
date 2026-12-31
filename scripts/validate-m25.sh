@@ -116,7 +116,16 @@ if [[ "$SKIP_PORTABLE" != true ]]; then
   # data directory itself is only named here and is created by the launcher.
   DATA_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/morpheus-m25-policy-XXXXXXXXXX")"
   DATA="$DATA_ROOT/data"
-  PROJECT_ID='01890f7a-36d4-7c1e-8000-000000000081'
+  # A project that was never registered is refused as NOT_FOUND, so the smoke registers a copy of a fixture. It
+  # is deliberately not synchronized: without an ACTIVE snapshot the rule's facts stay UNKNOWN.
+  WORKSPACE="$DATA_ROOT/workspace"
+  cp -R "$REPO/experiments/m0/fixtures/openspec-basic" "$WORKSPACE"
+  REGISTERED="$($LAUNCHER --data-dir "$DATA" --json projects add --workspace "$WORKSPACE")"
+  PROJECT_ID="$(morpheus_python - "$REGISTERED" <<'PY'
+import json, sys
+print(json.loads(sys.argv[1])['projectId'])
+PY
+)"
   RULE='new|No findings|QUALITY_THRESHOLD|BLOCKER|FINDINGS|LTE|0'
   CREATED="$($LAUNCHER --data-dir "$DATA" --json policy pack create --name 'M25 Gate Pack' --rules "$RULE" --actor gate --reason baseline)"
   PACK_ID="$(morpheus_python - "$CREATED" <<'PY'
