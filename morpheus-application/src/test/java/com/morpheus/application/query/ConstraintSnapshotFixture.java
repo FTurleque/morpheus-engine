@@ -18,6 +18,7 @@ import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -91,22 +92,28 @@ public final class ConstraintSnapshotFixture {
     }
 
     public SnapshotBusinessContentStore content() {
+        return port(SnapshotBusinessContentStore.class, "findUnarchivedContent",
+                Optional.of(contentOf(snapshot.id(), constraints)));
+    }
+
+    /** The change of this fixture as another snapshot would publish it, with the given constraints. */
+    public SnapshotBusinessContent contentOf(KnowledgeSnapshotId snapshotId, List<Constraint> published) {
         Provenance provenance = provenance();
         ChangeProposal change = ChangeProposal.notArchived(
                 changeId, projectId, Optional.of("large-change"), "Large change", "Many constraints",
                 List.of(), List.of(), List.of(), provenance);
-        SnapshotBusinessContent content = new SnapshotBusinessContent(
-                snapshot.id(),
+        return new SnapshotBusinessContent(
+                snapshotId,
                 SpecificationVersionId.generate(),
                 List.of(),
                 List.of(),
                 List.of(change),
-                constraints,
+                published,
                 List.of(),
                 List.of(),
                 List.of(),
-                List.of(definition, support));
-        return port(SnapshotBusinessContentStore.class, "findUnarchivedContent", Optional.of(content));
+                List.of(definition, support),
+                0, RequirementHistory.none());
     }
 
     private Constraint nonBlocking(ConstraintId id) {

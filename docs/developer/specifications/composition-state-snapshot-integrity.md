@@ -1,13 +1,14 @@
 # Un état de composition pour un snapshot existant (`composition-state-snapshot-integrity`)
 
-Spec de référence : [`spec.md`](../../../openspec/specs/composition-state-snapshot-integrity/spec.md) · Relevé du 2026-12-16, à partir de `179fcdc2` · Vues relevées le 2026-12-24 sur `9edf499a`.
+Spec de référence : [`spec.md`](../../../openspec/specs/composition-state-snapshot-integrity/spec.md) · Relevé du 2026-12-16, à partir de `179fcdc2` · Vues relevées le 2026-12-24 sur `9edf499a`, celle des composants le 2026-12-30.
 
 ## Objet et périmètre
 
 L'état de composition d'un snapshot (fournisseurs participants, conflits explicites et leurs candidats) n'existe que
 pour un snapshot stocké, sur le store mémoire et sur le store SQLite.
 
-- **Acteurs** : `composition sync`, seul écrivain de production ; `composition status` et ses jumeaux HTTP et MCP,
+- **Acteurs** : la publication composée ([`composed-snapshot-publication`](composed-snapshot-publication.md)), seul écrivain de
+  production ; `composition status` et ses jumeaux HTTP et MCP,
   lecteurs ; l'opérateur d'une base existante, qui subit la migration `V025`.
 - **Inclus** : le refus nommé d'un snapshot inconnu, la clé étrangère du schéma et sa cascade, la migration et ce
   qu'elle retire.
@@ -57,7 +58,7 @@ déplacée) ; cas d'utilisation, contexte et déploiement (aucun acteur externe 
 
 ### Qui écrit et qui lit un état de composition ?
 
-Type : diagramme de composants (flowchart) · Existant vérifié dans `MorpheusCompositionCli`, `CompositionQueryService` et les
+Type : diagramme de composants (flowchart) · Existant vérifié dans `ProjectCompositionSynchronization`, `CompositionQueryService` et les
 deux stores · Exigences R1, R2.
 
 ```mermaid
@@ -67,27 +68,34 @@ flowchart LR
         reads["composition status, et ses jumeaux HTTP et MCP"]
     end
     subgraph application["Application"]
-        publisher["ObservedProjectSnapshotPublisher"]
+        usecase["ProjectCompositionSynchronization"]
+        publisher["ProjectSnapshotImportService"]
+        guard["ComposedSnapshotGuard : synchronisation simple"]
         query["CompositionQueryService"]
         states{{"port CompositionStateStore"}}
         snapshots{{"port SpecificationKnowledgeStore"}}
+        content{{"port SnapshotBusinessContentStore"}}
     end
     subgraph persistance["Persistance"]
         sqlite["SqliteCompositionStateStore"]
         memory["MemoryCompositionStateStore"]
     end
-    sync -->|"publie d'abord le snapshot"| publisher
-    publisher --> snapshots
-    sync -->|"puis save"| states
+    sync --> usecase
+    usecase -->|"publie, avec une étape d'avant validation"| publisher
+    publisher -->|"enregistre le candidat"| snapshots
+    usecase -->|"save, dans cette étape"| states
+    guard -->|"find"| states
     reads --> query
     query -->|"find"| states
+    query -->|"findArchivedChangesLeftOut"| content
     sqlite -->|"implémente"| states
     memory -->|"implémente"| states
     memory -->|"vérifie l'existence"| snapshots
 ```
 
 Le store SQLite vérifie l'existence du snapshot dans sa propre base ; le store mémoire la demande au store de snapshots
-qu'il reçoit. L'unique écrivain de production publie toujours le snapshot avant d'enregistrer l'état.
+qu'il reçoit. L'unique écrivain de production enregistre l'état sur le candidat déjà stocké, avant de l'activer.
+Pour un état présent, la requête lit aussi le décompte des changements archivés laissés de côté, dans le contenu du snapshot.
 
 ### Dans quel ordre `save` contrôle-t-il et écrit-il ?
 
@@ -96,7 +104,7 @@ Type : diagramme de séquence · Existant vérifié dans `SqliteCompositionState
 
 ```mermaid
 sequenceDiagram
-    participant A as Appelant (composition sync)
+    participant A as Appelant (publication composée)
     participant S as Store (mémoire ou SQLite)
     participant K as Snapshots
     A->>S: save(state)

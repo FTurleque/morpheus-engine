@@ -10,7 +10,6 @@ import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.payload.PublicPayloads;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.KnowledgeStoreException;
-import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.RequirementPage;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -41,7 +40,7 @@ public final class MorpheusHistoryApiService {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         Objects.requireNonNull(pageRequest, "pageRequest");
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            requireProject(runtime, projectId);
+            runtime.projects().requireProject(projectId);
             PublishedSnapshotHistoryService history = new PublishedSnapshotHistoryService(runtime.snapshots());
             List<KnowledgeSnapshotMetadata> lineage = history.lineage(projectId);
             return PagedEnvelope.following(
@@ -90,16 +89,11 @@ public final class MorpheusHistoryApiService {
         }
     }
 
-    private ProjectStoreEntry requireProject(ApiRuntime runtime, ProjectSpecificationId projectId) {
-        return runtime.snapshots().findProject(projectId)
-                .orElseThrow(() -> ApiFailure.notFound("project not found: " + projectId));
-    }
-
     private void requireSnapshotProject(
             ApiRuntime runtime,
             ProjectSpecificationId projectId,
             KnowledgeSnapshotId snapshotId) {
-        requireProject(runtime, projectId);
+        runtime.projects().requireProject(projectId);
         KnowledgeSnapshotMetadata snapshot = runtime.snapshots().findSnapshot(snapshotId)
                 .orElseThrow(() -> ApiFailure.notFound("snapshot not found: " + snapshotId));
         if (!snapshot.projectId().equals(projectId)) {

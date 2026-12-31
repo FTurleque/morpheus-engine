@@ -65,7 +65,7 @@ la CI.
 | Secret / service | À quoi il sert | Ce qui casse sans lui |
 |---|---|---|
 | `SONAR_TOKEN` | Analyse SonarQube Cloud : job `sonar` de [`ci.yml`](../../.github/workflows/ci.yml) après chaque push sur `main`, c'est-à-dire chaque fusion | Ce job échoue. **Aucun merge n'est bloqué** : Sonar n'est délibérément pas un check requis, pour qu'une panne SonarCloud ne bloque pas une fusion dont les gates propres passent. Un refus de lire le Quality Gate (HTTP 403 ou autre) reste une erreur qui nomme son statut |
-| `NVD_API_KEY` | Rafraîchir la base de vulnérabilités OWASP Dependency-Check dans [`security.yml`](../../.github/workflows/security.yml) | **Configuré** (posé le 17/09/2026, remplacé le 22/09/2026, lecture prouvée le 22/09/2026) — voir ci-dessous comment le vérifier. Sans lui : plus aucun rafraîchissement, la base périme, et *toutes* les pull requests échouent sur `STALE_DATABASE` |
+| `NVD_API_KEY` | Rafraîchir la base de vulnérabilités OWASP Dependency-Check dans [`security.yml`](../../.github/workflows/security.yml) | **Configuré** (clé en service posée le 11/11/2026, lecture prouvée le même jour) — voir ci-dessous comment le vérifier. Sans lui : une seule source, les flux de données du NVD ; s'ils échouent aussi, la base périme et *toutes* les pull requests échouent sur `STALE_DATABASE` |
 | Attestations de release | Provenance signée des artefacts publiés ([`release.yml`](../../.github/workflows/release.yml), `actions/attest`) | Aucun secret à gérer : la signature passe par l'OIDC GitHub, via les permissions `id-token: write` et `attestations: write` déclarées par job. Retirer ces permissions supprime silencieusement la provenance des artefacts publiés |
 
 Il n'existe **ni secret d'organisation** (le dépôt appartient à un compte utilisateur) **ni
@@ -75,11 +75,12 @@ environnement GitHub**. Ce que liste `gh secret list` est donc exhaustif.
 
 `NVD_API_KEY` est configuré. La base Dependency-Check a **deux sources de rafraîchissement** : l'API du NVD avec
 la clé, puis, chaque fois que celle-ci n'a pas rafraîchi la base, les flux de données CVE JSON 2.0 du NVD
-(`NVD_DATAFEED_URL` dans `security.yml`), qui ne demandent pas de clé. La mise à jour anonyme par l'API n'est
-jamais tentée : cassée en amont en 13.0.0 (#8715), corrigée en 13.1.0 (#8716), elle n'est pas qualifiée ici. Une
-clé perdue ne fait donc plus échouer le gate : elle le laisse avec une seule source, ce que le run dit
-(`REFRESHED_FROM_DATA_FEED`), et c'est à ce moment-là qu'il faut la remplacer. RT-13 suit ce qui reste : les deux
-sources viennent du même service.
+(`NVD_DATAFEED_URL` dans `security.yml`), qui ne demandent pas de clé. La mise à jour anonyme par l'API est
+écartée par décision du mainteneur (27/12/2026) : elle interroge le même service, donc ne protégerait pas de sa
+panne, et `DependencyCheckWorkflowContractTest` refuse son ajout. Il n'y a aucune version de l'outil à attendre. Une
+clé perdue ne fait pas échouer le gate : elle le laisse avec une seule source, ce que le run dit
+(`REFRESHED_FROM_DATA_FEED`), et c'est à ce moment-là qu'il faut la remplacer. RT-13 suit le risque accepté : les deux
+sources viennent du même service, et une panne plus longue que le budget de 72 h arrête les scans.
 
 Pour vérifier qu'elle fonctionne toujours, ouvrir la dernière exécution de *MORPHEUS Security* et lire le
 résumé « Dependency-Check database freshness » :
@@ -89,7 +90,7 @@ résumé « Dependency-Check database freshness » :
 | `Obtained via` = `NVD API key refresh`, âge 0 | La clé est lue et acceptée |
 | `Obtained via` = `NVD data feed refresh`, âge 0, annotation `MORPHEUS_DEPENDENCY_CHECK_REFRESH=REFRESHED_FROM_DATA_FEED` | La clé n'a pas servi (le message dit pourquoi) et la base a été renouvelée par les flux : le gate est frais mais n'a plus qu'une source. Remplacer ou rétablir la clé |
 | Annotation `MORPHEUS_DEPENDENCY_CHECK_REFRESH=REFRESH_FAILED` | Une source a échoué. Suivie de `REFRESHED_FROM_DATA_FEED`, les flux ont pris le relais ; répétée pour les flux, le run retombe sur le dernier cache, qui a au plus 72 h de vie |
-| Avertissement « obtained via … neither of the two refresh sources » | La base vient d'ailleurs que des deux sources d'une branche en 13.1.0 (par exemple d'une branche en 12.2.2) |
+| Avertissement « obtained via … neither of the two refresh sources » | Autre chose que l'étape de mise à jour a écrit la sentinelle, ou la sentinelle ne porte pas de provenance. Le scan continue dans son budget de fraîcheur ; lire l'étape de mise à jour du dernier run de confiance |
 | `STALE_DATABASE` | Le budget de 72 h est dépassé : plus aucun scan ne passe |
 | Le job rouge « Dependency-Check refresh alert », annotation `MORPHEUS_DEPENDENCY_CHECK_ALERT=REFRESH_KEY_UNUSABLE` | Aucune des deux sources n'a rafraîchi la base : le NVD a refusé la clé ou le secret est absent, et les flux ont échoué aussi. La moitié « clé » ne se résorbe pas seule : l'alerte part dès le premier run qui la constate, avec presque tout le budget de 72 h devant soi, et le message dit combien d'heures il reste. Appliquer la rotation ci-dessous, puis lire le journal de l'étape pour l'échec des flux |
 | Le job rouge « Dependency-Check refresh alert », annotation `MORPHEUS_DEPENDENCY_CHECK_ALERT=REFRESH_OVERDUE` | Aucune des deux sources n'a rafraîchi la base alors que la clé est configurée (panne du NVD, quota, réseau), et la base a consommé les deux tiers de son budget (48 h sur 72 h) : il reste environ un jour avant `STALE_DATABASE`. Le message nomme la cause. Un seul run manqué de ce type laisse la base à environ 24 h et ne déclenche rien ; c'est le deuxième manqué consécutif qui franchit le seuil |
@@ -126,7 +127,7 @@ clé est prouvée avant que l'ancienne cesse de servir.
 **Qui, quoi, comment.**
 
 - *Détenteur* : le compte du propriétaire du dépôt (`FTurleque`). Il n'existe ni secret d'organisation ni environnement GitHub ; c'est cette personne qui remplace la clé.
-- *Détection* : les annotations `REFRESH_FAILED` et `REFRESHED_FROM_DATA_FEED`, l'avertissement `NVD_API_KEY is not configured`, et les alertes `REFRESH_KEY_UNUSABLE` et `REFRESH_OVERDUE` — un job séparé de `security.yml`, lancé après le scan et le dépôt de ses preuves, sur `push` et sur `schedule` seulement, jamais sur une pull request. Son nom n'est pas un check requis : il ne bloque aucune pull request, il fait seulement échouer le run planifié. Un `schedule` exécute le workflow de la branche par défaut, `main`.
+- *Détection* : les annotations `REFRESH_FAILED` et `REFRESHED_FROM_DATA_FEED`, l'avertissement `NVD_API_KEY is not configured`, et les alertes `REFRESH_KEY_UNUSABLE` et `REFRESH_OVERDUE` — un job séparé de `security.yml`, lancé après le scan et le dépôt de ses preuves, sur `push`, `schedule` et `workflow_dispatch`, jamais sur une pull request. Son nom n'est pas un check requis : il ne bloque aucune pull request, il fait seulement échouer le run qui le lance. Un `schedule` exécute le workflow de la branche par défaut, `main`.
 - *Livraison* : l'alerte est un run en échec, donc elle compte sur la notification GitHub d'un workflow planifié en échec, adressée à la personne qui a modifié en dernier la ligne `cron` du fichier, selon ses réglages (Actions : workflows en échec). Ce réglage est hors du dépôt ; le mainteneur a confirmé le 16 octobre 2026 qu'il reçoit ces notifications (le nocturne en échec du 12 au 16 octobre lui a été remis). Un changement d'auteur de la ligne `cron` change le destinataire : le revérifier à ce moment-là.
 - *Échéance de la clé* : le NVD n'annonce aucune durée de vie sur sa page de demande (https://nvd.nist.gov/developers/request-an-api-key, rendue côté client, lue le 11/10/2026), donc rien n'oblige à remplacer une clé qui fonctionne. Le dépôt fixe sa propre échéance : **une rotation par an, la prochaine au plus tard le 11/11/2027**, un an après la pose de la clé en service. Elle borne la durée d'exposition d'une clé qui aurait fuité sans se faire remarquer, et elle oblige à rejouer la procédure tant que son détenteur s'en souvient. La détection ci-dessus reste le filet entre deux échéances.
 - *Vérification d'un remplacement* : la ligne `Obtained via` du résumé « Dependency-Check database freshness » vaut `NVD API key refresh` et l'âge `0`, et l'alerte ne se déclenche plus.
@@ -144,9 +145,9 @@ doute, lancez le test — ne devinez jamais.
 
 | Invariant | Ce qui le fait respecter |
 |---|---|
-| Distinctions sémantiques du domaine (`UNKNOWN != BLOCKED`, `PROPOSED` ne fuit pas dans `CURRENT`, `saved view != materialized truth`…) | La liste « Invariants structurants » du [README](../../README.md), et les suites de contrat par domaine |
+| Distinctions sémantiques du domaine (`UNKNOWN != BLOCKED`, `PROPOSED` ne fuit pas dans `CURRENT`, `saved view != materialized truth`…) | La rubrique « Ce que MORPHEUS ne confond jamais » du [README](../../README.md), la liste complète des [garanties structurantes](../user/README.md#garanties-structurantes), et les suites de contrat par domaine |
 | Frontières de modules : `application` ne connaît aucun adaptateur, les adaptateurs sont frères, `domain` ne dépend de rien | `LayerDependencyTest` et les `*ArchitectureTest` par milestone dans `morpheus-architecture-tests` |
-| Convergence des surfaces publiques CLI / MCP / HTTP | [`contracts/public-surfaces.tsv`](../../contracts/public-surfaces.tsv), comparé caractère par caractère avec les specs OpenAPI. **Une case vide est une violation** : une absence se déclare avec une sentinelle explicite (`EXPLICITLY_NOT_EXPOSED`, `EXPLICITLY_LOCAL_ONLY`…) |
+| Convergence des surfaces publiques CLI / MCP / HTTP | [`contracts/public-surfaces.tsv`](../../contracts/public-surfaces.tsv), comparé aux routes servies et aux specs OpenAPI (`PublicHttpRouteConvergenceTest`), aux outils MCP (`PublicSurfaceManifestCoversEveryServedToolTest`) et aux commandes de la CLI (`PublicSurfaceManifestCoversEveryServedCliCommandTest`). **Une case vide est une violation** : une absence se déclare avec une sentinelle explicite (`EXPLICITLY_NOT_EXPOSED`, `EXPLICITLY_LOCAL_ONLY`…) |
 | Sécurité : pas de typage par défaut Jackson, serveur local en loopback, plugins fail-closed, actions CI épinglées par SHA | `D2RepositoryHardeningArchitectureTest` et les suites de sécurité associées |
 | Les deux échelles de couverture ne se mélangent pas | `CoverageScaleSeparationTest` — voir §4 |
 
@@ -210,7 +211,7 @@ Les validateurs `validate-m21.*` l'appliquent eux-mêmes. Un chiffre de couvertu
 
 ## 5. Un gate rouge n'est pas toujours une régression
 
-Trois échecs connus n'indiquent aucun défaut du code. Savoir les reconnaître évite de chercher
+Les échecs ci-dessous n'indiquent aucune régression du code. Savoir les reconnaître évite de chercher
 une régression qui n'existe pas — ou, pire, d'affaiblir un gate pour le faire taire.
 
 **Base Dependency-Check périmée.** Le workflow le dit lui-même : le motif d'échec est
@@ -232,9 +233,9 @@ que les noms de fichiers natifs du pilote correspondent toujours à son motif.
 est construite sur la **version de schéma H2** (`<dependency-check.data.version>` du POM racine),
 pas sur la version du plugin. Changer cette valeur — ou introduire la sentinelle, comme le
 09/09/2026 — invalide délibérément le cache : le scan suivant ne trouve rien, refuse sur
-`STALE_DATABASE`, et c'est la bonne réponse. La fenêtre se referme au premier événement de
-confiance qui écrit une sentinelle (`schedule` ou `workflow_dispatch` sur `main`), ou
-immédiatement si `NVD_API_KEY` est configuré. **Ne pas** ajouter de repli pour la raccourcir :
+`STALE_DATABASE`, et c'est la bonne réponse. La fenêtre se referme au premier run de
+confiance (`push` sur `main`, `schedule` ou `workflow_dispatch`) qui rafraîchit la base par l'une de
+ses deux sources, et écrit alors la sentinelle. **Ne pas** ajouter de repli pour la raccourcir :
 un repli qui accepte une base non datée annule la mesure qu'il est censé protéger.
 
 **Voie macOS (RT-08).** macOS enracine son répertoire temporaire sous `/var`, lien symbolique

@@ -27,6 +27,7 @@ import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
 import com.morpheus.domain.requirement.RequirementDeltaId;
 import com.morpheus.domain.requirement.RequirementDeltaKind;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -62,6 +63,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -240,16 +242,47 @@ class ChangeAnalysisServiceTest {
                 Optional.of("S"), List.of());
         RequirementDelta second = delta(RequirementDeltaKind.REMOVED, requirementId, "spec", "R-1", "T",
                 Optional.empty(), List.of());
-        IllegalArgumentException ambiguous = assertThrows(IllegalArgumentException.class,
+        AmbiguousChangeProposalException ambiguous = assertThrows(AmbiguousChangeProposalException.class,
                 () -> proposal(first, second));
-        assertTrue(ambiguous.getMessage().contains("multiple deltas for one logical requirement"),
-                ambiguous::getMessage);
+        assertEquals("change " + changeId + " has more than one delta for the requirement R-1 (MODIFIED, REMOVED);"
+                + " write one", ambiguous.getMessage());
 
         RequirementDelta foreign = new RequirementDelta(RequirementDeltaId.generate(), ChangeId.generate(),
                 RequirementDeltaKind.ADDED, "spec", RequirementId.generate(), Optional.empty(), "T", Optional.of("S"),
                 List.of(), provenance());
         IllegalArgumentException owner = assertThrows(IllegalArgumentException.class, () -> proposal(foreign));
         assertTrue(owner.getMessage().startsWith("requirement delta belongs to another change"), owner::getMessage);
+    }
+
+    /** Two readings of one proposal draw new identities: the refusal must not depend on their order. */
+    @Test
+    void theRefusedRequirementIsTheFirstByItsKeyWhateverTheOrderOfTheDeltas() {
+        List<RequirementDelta> deltas = new ArrayList<>();
+        for (String key : List.of("R-2", "R-1")) {
+            RequirementId requirementId = RequirementId.generate();
+            deltas.add(delta(RequirementDeltaKind.REMOVED, requirementId, "spec", key, "T", Optional.empty(), List.of()));
+            deltas.add(delta(RequirementDeltaKind.ADDED, requirementId, "spec", key, "T", Optional.of("S"), List.of()));
+        }
+        String expected = "change " + changeId + " has more than one delta for the requirement R-1 (ADDED, REMOVED);"
+                + " write one";
+
+        assertEquals(expected, assertThrows(AmbiguousChangeProposalException.class,
+                () -> proposal(deltas.toArray(RequirementDelta[]::new))).getMessage());
+        assertEquals(expected, assertThrows(AmbiguousChangeProposalException.class,
+                () -> proposal(deltas.reversed().toArray(RequirementDelta[]::new))).getMessage());
+    }
+
+    @Test
+    void aRequirementWithoutAKeyIsRefusedByItsIdentity() {
+        RequirementId requirementId = RequirementId.generate();
+        RequirementDelta[] unkeyed = Stream.of(RequirementDeltaKind.ADDED, RequirementDeltaKind.MODIFIED)
+                .map(kind -> new RequirementDelta(RequirementDeltaId.generate(), changeId, kind, "spec", requirementId,
+                        Optional.empty(), "T", Optional.of("S"), List.of(), provenance()))
+                .toArray(RequirementDelta[]::new);
+
+        assertEquals("change " + changeId + " has more than one delta for the requirement " + requirementId
+                        + " (ADDED, MODIFIED); write one",
+                assertThrows(AmbiguousChangeProposalException.class, () -> proposal(unkeyed)).getMessage());
     }
 
     private void publish(KnowledgeSnapshotState state) {
@@ -341,7 +374,7 @@ class ChangeAnalysisServiceTest {
                     Optional.empty(), provenance());
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(),
                     List.of(specification), scenarios, List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/r.md"), Optional.empty(), Optional.empty()))));
+                    List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/r.md"), Optional.empty(), Optional.empty())), 0, RequirementHistory.none()));
         }
 
         @Override public void putSnapshotContent(SnapshotBusinessContent content) {

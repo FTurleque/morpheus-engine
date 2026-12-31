@@ -1,6 +1,10 @@
 package com.morpheus.provider.openspec;
 
 import com.morpheus.application.identity.EntityIdentityResolver;
+import com.morpheus.application.identity.IdentityCollisionException;
+import com.morpheus.application.identity.IdentityContinuityException;
+import com.morpheus.application.ingestion.IncompleteProjectReadException;
+import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.read.ProviderProjectRoot;
 import com.morpheus.application.read.ProviderReadRequest;
 import com.morpheus.application.read.ProviderReadResult;
@@ -14,12 +18,15 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.provider.ProviderProbeStatus;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -491,6 +498,25 @@ class OpenSpecSpecificationContentReaderTest {
         }
     }
 
+    /** An identity refusal comes from the store of identities, whatever file was being read when it was raised. */
+    @Test
+    void aRefusalOfTheIdentityStoreAccusesNoFileOfTheWorkspace() {
+        for (RuntimeException refusal : List.of(
+                new IdentityCollisionException("one key, two identities"),
+                new IdentityContinuityException("no declared rename"))) {
+            EntityIdentityResolver refusing = (providerId, entityType, externalId) -> {
+                throw refusal;
+            };
+            for (Set<ReadCategory> categories : List.of(
+                    EnumSet.of(ReadCategory.CURRENT_SPECIFICATIONS),
+                    EnumSet.of(ReadCategory.CHANGES),
+                    EnumSet.of(ReadCategory.REQUIREMENT_DELTAS))) {
+                assertSame(refusal, assertThrows(RuntimeException.class, () -> new OpenSpecSpecificationContentReader()
+                        .read(request(RepositoryRoot.fixture("openspec-basic"), categories), refusing)), categories.toString());
+            }
+        }
+    }
+
     @Test
     void aRefusedReadKeepsItsCauseAndNamesTheFileWithForwardSlashesOnEveryPlatform(@TempDir Path workspace)
             throws Exception {
@@ -806,6 +832,95 @@ class OpenSpecSpecificationContentReaderTest {
                 .orElseThrow();
         assertEquals(Optional.of("openspec/specs/auth/spec.md"), fence.source());
         assertEquals("12", fence.details().get("line"));
+    }
+
+    @Test
+    void currentSpecificationsNestedTooDeepFailTheirGroupAndLeaveTheChangesRead(@TempDir Path workspace) throws Exception {
+        writeChange(workspace, VALID_PROPOSAL, null, null);
+        nestBeyondTheDepthBound(workspace.resolve("openspec/specs"));
+
+        ProviderReadResult result = readEverything(workspace);
+
+        assertEquals(ReadCategoryStatus.FAILED, status(result, ReadCategory.CURRENT_SPECIFICATIONS));
+        assertEquals(ReadCategoryStatus.READ, status(result, ReadCategory.CHANGES));
+        assertTraversalRefusal(result, "openspec/specs", "OpenSpec traversal exceeds maximum depth 64");
+        IncompleteProjectReadException refused = assertThrows(IncompleteProjectReadException.class,
+                () -> new ProjectContentIngestion(new OpenSpecSpecificationContentReader()).read(
+                        workspace, ProjectSpecificationId.generate(), new StableTestIdentityResolver()));
+        assertTrue(refused.getMessage().contains("maximum depth 64"), refused.getMessage());
+    }
+
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void anUnreadableDirectoryOfSpecificationsFailsItsGroupAndLeavesTheChangesRead(@TempDir Path workspace)
+            throws Exception {
+        writeValidSpecification(workspace, "auth");
+        writeChange(workspace, VALID_PROPOSAL, null, null);
+        Path unreadable = workspace.resolve("openspec/specs/auth");
+        Files.setPosixFilePermissions(unreadable, Set.of());
+        try {
+            assertFalse(Files.isReadable(unreadable), "this account reads a directory without any permission");
+
+            ProviderReadResult result = readEverything(workspace);
+
+            assertEquals(ReadCategoryStatus.FAILED, status(result, ReadCategory.CURRENT_SPECIFICATIONS));
+            assertEquals(ReadCategoryStatus.READ, status(result, ReadCategory.CHANGES));
+            assertTraversalRefusal(
+                    result, "openspec/specs", "Cannot enumerate OpenSpec specifications for openspec/current");
+        } finally {
+            Files.setPosixFilePermissions(unreadable, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
+    @Test
+    void theSpecificationsOfAChangeNestedTooDeepFailTheDeltasAlone(@TempDir Path workspace) throws Exception {
+        writeValidSpecification(workspace, "auth");
+        writeChange(workspace, VALID_PROPOSAL, null, null);
+        nestBeyondTheDepthBound(workspace.resolve("openspec/changes/demo/specs"));
+
+        ProviderReadResult result = readEverything(workspace);
+
+        assertEquals(ReadCategoryStatus.READ, status(result, ReadCategory.CURRENT_SPECIFICATIONS));
+        assertEquals(ReadCategoryStatus.READ, status(result, ReadCategory.CHANGES));
+        assertEquals(ReadCategoryStatus.FAILED, status(result, ReadCategory.REQUIREMENT_DELTAS));
+        assertTraversalRefusal(
+                result, "openspec/changes/demo/specs", "OpenSpec traversal exceeds maximum depth 64");
+    }
+
+    @Test
+    void currentSpecificationsOfTooManyEntriesFailTheirGroupAndLeaveTheChangesRead(@TempDir Path workspace)
+            throws Exception {
+        writeChange(workspace, VALID_PROPOSAL, null, null);
+        Path specs = Files.createDirectories(workspace.resolve("openspec/specs"));
+        for (int index = 0; index < OpenSpecBoundedTraversal.MAX_VISITED_ENTRIES; index++) {
+            Files.createFile(specs.resolve("note-" + index));
+        }
+
+        ProviderReadResult result = readEverything(workspace);
+
+        assertEquals(ReadCategoryStatus.FAILED, status(result, ReadCategory.CURRENT_SPECIFICATIONS));
+        assertEquals(ReadCategoryStatus.READ, status(result, ReadCategory.CHANGES));
+        assertTraversalRefusal(result, "openspec/specs", "OpenSpec traversal exceeds visited-entry budget 8192");
+    }
+
+    private static void nestBeyondTheDepthBound(Path root) throws Exception {
+        Path deepest = root;
+        for (int depth = 0; depth <= OpenSpecBoundedTraversal.MAX_DEPTH; depth++) {
+            deepest = deepest.resolve("d");
+        }
+        Files.createDirectories(deepest);
+    }
+
+    private static void assertTraversalRefusal(ProviderReadResult result, String source, String refusal) {
+        Diagnostic diagnostic = singleInvalidSource(result);
+        assertEquals(Optional.of(source), diagnostic.source());
+        assertTrue(diagnostic.message().endsWith(": " + source + ": " + refusal), diagnostic.message());
+        assertNamesNoServerLocation(diagnostic);
+    }
+
+    private ProviderReadResult readEverything(Path workspace) {
+        return new OpenSpecSpecificationContentReader().read(
+                request(workspace, EnumSet.allOf(ReadCategory.class)), new StableTestIdentityResolver());
     }
 
     private static void writeValidSpecification(Path workspace, String key) throws Exception {

@@ -6,21 +6,24 @@ Spec de référence : [`openspec/specs/openspec-provider-reading/spec.md`](../..
 `2026-12-15-read-openspec-deltas-through-code-fences-in-linear-time`) ; R10 (archive
 `2026-12-23-ignore-a-fenced-requirement-example-outside-a-delta-section`).
 · Vues relevées le 2026-12-24 sur `9edf499a`.
+· R11 et R12 ajoutées le 2026-12-29 par le changement `2026-12-29-refuse-a-linked-openspec-change-directory`, avec les deux vues de R11.
 
 ## Objet et périmètre
 
 Le provider OpenSpec (`morpheus-provider-openspec`) lit un espace de travail OpenSpec et dit ce qu'il a pu lire, ce
-qu'il n'a pas pu lire et à quel fichier chaque échec est imputé. La capacité fixe quatre propriétés : la sonde ne
+qu'il n'a pas pu lire et à quel fichier chaque échec est imputé. La capacité fixe cinq propriétés : la sonde ne
 promet pas plus que le lecteur ne sait lire, un document mal formé échoue sous son propre nom sans lever d'exception,
-les variantes d'encodage courantes sont acceptées, et les sections Markdown se découpent comme le fait OpenSpec.
+les variantes d'encodage courantes sont acceptées, les sections Markdown se découpent comme le fait OpenSpec, et un
+répertoire ou un document atteint par un lien est refusé sans que rien ne soit dit de sa cible.
 
 - **Acteurs** : `OpenSpecSpecificationProvider` (sonde), `OpenSpecSpecificationContentReader` (lecture par
-  catégorie), `OpenSpecCurrentSpecificationReader`, `OpenSpecChangeMetadataReader`, `OpenSpecRequirementDeltaReader`.
+  catégorie), `OpenSpecCurrentSpecificationReader`, `OpenSpecChangeMetadataReader`, `OpenSpecRequirementDeltaReader` ;
+  `OpenSpecWorkspaceListing` et `OpenSpecDirectoryBoundary` (énumération des répertoires et refus d'un lien).
 - **Inclus** : le schéma déclaré par `openspec/config.yaml` et, pour un autre schéma que `spec-driven`, sa définition
   `openspec/schemas/<schema>/schema.yaml`, le statut de chaque catégorie lue, le diagnostic
-  `INVALID_SOURCE` et sa source, le BOM UTF-8, le scalaire YAML entre guillemets, la frontière de section.
+  `INVALID_SOURCE` et sa source, le BOM UTF-8, le scalaire YAML entre guillemets, la frontière de section, le refus d'un répertoire ou d'un document lié.
 - **Exclus** : le budget d'ingestion (`OpenSpecIngestionBudgets`, voir
-  [`provider-ingestion-budget`](provider-ingestion-budget.md)), le confinement dans l'espace de travail (voir
+  [`provider-ingestion-budget`](provider-ingestion-budget.md)), le confinement de la lecture d'un fichier et du scan (voir
   [`workspace-boundary-scan-cost`](workspace-boundary-scan-cost.md)), la diffusion du texte d'un échec à un appelant HTTP
   (voir [`http-failure-disclosure`](http-failure-disclosure.md)).
 
@@ -38,6 +41,8 @@ les variantes d'encodage courantes sont acceptées, et les sections Markdown se 
 | R9 | Reading a line costs time linear in its length | titre, étape, décision, tâche et titre de proposition se reconnaissent en temps linéaire ; le titre est le texte rogné après le marqueur | `[EXIGENCE]` |
 | R10 | A requirement example inside a closed code fence is never reported as a skipped requirement | un titre `### Requirement:` dans un bloc de code refermé d'un delta n'est ni compté comme écarté ni diagnostiqué, qu'une section de delta soit ouverte ou non ; après un bloc jamais refermé, il est compté et nommé | `[EXIGENCE]` |
 | R6 | The refusal of a project schema says what would make it readable | le message du refus nomme le fichier de définition attendu et la déclaration `derives: spec-driven` ; il ne recopie le nom déclaré que s'il est un nom de schéma de 32 caractères au plus, et jamais le parent déclaré | `[EXIGENCE]` |
+| R11 | Un répertoire OpenSpec atteint par un lien est refusé par son nom sans être énuméré | lien symbolique ou jonction, rompu ou non, à `openspec/specs`, `openspec/changes`, `openspec/changes/archive`, un dossier de changement ou son `specs` : `INVALID_SOURCE` dont la source est le lien ; ni la cible ni son contenu ne sont nommés | `[EXIGENCE]` |
+| R12 | Un document OpenSpec atteint par un lien est refusé par son nom, quelle que soit sa cible | `openspec`, `openspec/config.yaml`, définition d'un schéma, `proposal.md`, `design.md`, `tasks.md` : le lien est cherché avant tout test de type ; même texte pour une cible fichier, répertoire ou absente | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -96,6 +101,10 @@ les variantes d'encodage courantes sont acceptées, et les sections Markdown se 
 - `[EXISTANT VÉRIFIÉ]` Une exigence ou un scénario dupliqué, une proposition sans intention, une décision sans corps, un
   titre manquant font passer la catégorie à `FAILED` avec `INVALID_SOURCE` portant le chemin du fichier fautif ; un
   changement mal formé parmi des changements valides laisse les autres lus et la catégorie `PARTIAL`.
+- `[DÉCISION]` Un répertoire `specs` de plus de 64 niveaux ou de plus de 8 192 entrées (`OpenSpecBoundedTraversal`), ou dont
+  un sous-répertoire est illisible, est imputé à ce répertoire : `openspec/specs` fait échouer le groupe `current`, celui d'un
+  changement les deltas. Le reste est lu, et rien n'est publié.
+- `[DÉCISION]` Une configuration illisible est nommée `openspec/config.yaml`, relative à l'espace de travail.
 - `[EXISTANT VÉRIFIÉ]` Un échec qui n'est pas celui d'un fichier (défaut, collaborateur comme le résolveur d'identités)
   n'est pas attribué et traverse `read` inchangé : aucun fichier innocent n'est accusé
   (`#aFailureThatIsNotTheFilesLeavesTheReadUnchangedAndFailsNoCategory`). R2 vise « le contenu qu'il lit », ce cas
@@ -103,6 +112,58 @@ les variantes d'encodage courantes sont acceptées, et les sections Markdown se 
 - `[EXISTANT VÉRIFIÉ]` Un dépassement du budget d'ingestion produit un `INVALID_SOURCE` dont le détail `group` vaut
   `ingestion-budget` et dont la source est vide, car aucun fichier n'en est la cause ; toutes les catégories demandées
   échouent.
+
+### Répertoire atteint par un lien (R11)
+
+- `[DÉCISION]` `OpenSpecDirectoryBoundary` contrôle un répertoire avant de l'énumérer : chaque segment depuis la racine est
+  testé, puis `SafeWorkspaceFileResolver.requireDirectory` juge le chemin entier (ADR-0157). Le refus nomme le premier lien
+  du chemin : `symbolic workspace path is not allowed: <lien>`. Son texte est le même que la cible soit un répertoire, un
+  fichier, un chemin absent ou illisible, et il n'a pas de cause : chaque différence renseignerait l'auteur du lien sur la
+  machine.
+- `[DÉCISION]` La sonde compte un lien comme le répertoire dont il tient la place, sans regarder où il mène. Un lien à
+  `openspec/changes` annonce donc aussi l'archive, que sa cible en contienne une ou non. Un fichier ordinaire au même endroit
+  reste une absence.
+
+  | Lien | Source du refus | Statuts |
+  |---|---|---|
+  | `openspec/specs` | le lien | `CURRENT_SPECIFICATIONS`, `REQUIREMENTS` et `SCENARIOS` `FAILED` |
+  | `openspec/changes` | le lien, une seule fois | groupe `changes`, `REQUIREMENT_DELTAS` et `ARCHIVES` `FAILED` |
+  | `openspec/changes/archive` | le lien | `ARCHIVES` `FAILED` ; groupe `changes` `PARTIAL`. Sans changement actif lu, groupe `changes` et `REQUIREMENT_DELTAS` `FAILED` |
+  | un dossier de changement | le lien | groupe `changes` et `REQUIREMENT_DELTAS` `PARTIAL`, ou `FAILED` si aucun changement n'est lu |
+  | le `specs` d'un changement | le lien | `REQUIREMENT_DELTAS` `FAILED` |
+  | un dossier archivé, dans la fenêtre lue | le lien | `ARCHIVES` `PARTIAL`, ou `FAILED` si aucun changement archivé n'est lu ; groupe `changes` `PARTIAL`. Si aucun changement n'est lu, groupe `changes` et `REQUIREMENT_DELTAS` `FAILED` |
+
+- `[DÉCISION]` Chacun de ces refus empêche la publication. Un dossier de changement lié n'est pas ignoré : le changement qu'il
+  remplace manquerait au snapshot sans que rien ne le dise. Un lien vers un fichier, posé parmi les changements, est refusé de
+  même.
+- `[DÉCISION]` Un dossier archivé est contrôlé quand son tour de lecture vient. Au-delà de la fenêtre, ou après la borne
+  cumulative qui arrête la lecture, un lien est compté dans `archivedChangesLeftOut` comme ses voisins et n'est pas nommé. Un
+  lien refusé n'entre pas dans ce décompte.
+- `[DÉCISION]` Plus bas sous un répertoire `specs`, `OpenSpecBoundedTraversal` refuse le lien ou la jonction qu'il rencontre
+  (`OpenSpec traversal refuses symbolic link: <lien>`), et ce refus est imputé au lien. Chaque entrée est
+  contrôlée avant d'être ouverte : `Files.walk` ouvrirait une jonction avant de la rendre.
+- `[DÉCISION]` Le répertoire énuméré, ses parents et chaque sous-répertoire de `specs` sont contrôlés de nouveau après
+  l'énumération : si l'un est devenu un lien, ce qui a été énuméré, ou l'échec de l'énumération, est jeté et remplacé par le
+  refus. Java n'ouvre pas un répertoire relativement à un autre : un lien posé puis retiré entre les deux contrôles n'est pas vu,
+  et des noms de sa cible peuvent alors entrer dans un refus. La lecture de chaque fichier garde son propre contrôle.
+
+### Document atteint par un lien (R12)
+
+- `[DÉCISION]` Un document n'est interrogé sur son type qu'après la recherche d'un lien sur son chemin
+  (`OpenSpecDirectoryBoundary.linkRefusal`, `holdsDocument`). Tester d'abord le type suivrait le lien : la réponse dépendrait de la
+  cible, et un `design.md` lié à une cible absente se lirait comme un changement sans conception.
+- `[DÉCISION]` Une cible située dans l'espace de travail est refusée comme les autres.
+- `[EXISTANT VÉRIFIÉ]` Un document n'est contrôlé qu'une fois avant son test de type. Un lien posé entre les deux, sur un document
+  d'un changement ou sur un chemin de la sonde, laisse sa cible décider de la présence : un `design.md` peut alors se lire comme
+  absent, une configuration comme un espace non pris en charge. Un contenu, lui, n'est pas lu à travers le lien : la lecture refait
+  son propre contrôle.
+
+  | Lien | Source du refus | Effet |
+  |---|---|---|
+  | `openspec`, `openspec/config.yaml` | le lien | sonde `INVALID`, toutes les catégories demandées `FAILED`, aucun contenu |
+  | sur le chemin de `openspec/schemas/<schema>/schema.yaml` | le premier lien | idem, avec le message d'une définition illisible |
+  | `proposal.md`, `design.md` ou `tasks.md` d'un changement, actif ou archivé | le lien | le changement est rejeté en entier, comme un changement mal formé |
+  | un `spec.md`, courant ou delta | le lien | refus du parcours (R11) |
 
 ### Sections (R4, R7, R8, R10)
 
@@ -156,6 +217,8 @@ les variantes d'encodage courantes sont acceptées, et les sections Markdown se 
 | Activité | activité (flowchart) | Que devient un fichier de l'espace de travail entre le disque et le diagnostic ? | Providers et plugins | R1 à R5 | [ci-dessous](#que-devient-un-fichier-de-lespace-de-travail-entre-le-disque-et-le-diagnostic-) |
 | Séquence | séquence (sequenceDiagram) | Comment une lecture se déroule-t-elle, et où peut-elle être refusée ? | Ingestion et publication, Providers et plugins | R1, R2, R5 | [ci-dessous](#comment-une-lecture-se-déroule-t-elle-et-où-peut-elle-être-refusée-) |
 | Activité | activité (flowchart) | Quand un titre d'exigence d'un delta est-il lu, ignoré ou compté comme écarté ? | Providers et plugins | R7, R10 | [ci-dessous](#quand-un-titre-dexigence-dun-delta-est-il-lu-ignoré-ou-compté-comme-écarté-) |
+| Séquence | séquence (sequenceDiagram) | À quel moment un lien est-il refusé, et que voit l'appelant ? | Ingestion et publication, Providers et plugins | R11 | [ci-dessous](#à-quel-moment-un-lien-est-il-refusé-et-que-voit-lappelant-) |
+| Activité | activité (flowchart) | Que devient chaque entrée rencontrée pendant l'énumération ? | Providers et plugins | R11 | [ci-dessous](#que-devient-chaque-entrée-rencontrée-pendant-lénumération-) |
 | États | états (stateDiagram-v2) | Quels statuts une catégorie peut-elle prendre ? | Providers et plugins | R1, R2 | [ci-dessous](#quels-statuts-une-catégorie-peut-elle-prendre-) |
 
 Non applicables : classes (les ports sont ceux du contrat de lecture commun, montrés par les composants) ; persistance (le
@@ -303,6 +366,68 @@ Le bloc de code est jugé avant la section : un exemple cité hors de toute sect
 refermée, les titres de section sont masqués eux aussi ; la nature du delta serait une supposition, donc l'exigence est
 nommée au lieu d'être publiée.
 
+### À quel moment un lien est-il refusé, et que voit l'appelant ?
+
+Type : séquence · Existant vérifié (`OpenSpecWorkspaceListing.archivedChangeRoots`, `OpenSpecDirectoryBoundary.enumerate`) · Exigence R11.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant I as ProjectContentIngestion
+    participant R as OpenSpecSpecificationContentReader
+    participant L as OpenSpecWorkspaceListing
+    participant D as OpenSpecDirectoryBoundary
+    participant F as Système de fichiers
+    I->>R: read(demande, identités)
+    R->>L: archivedChangeRoots, par OpenSpecArchiveReader
+    L->>D: enumerate(openspec/changes/archive)
+    D->>F: chaque segment est-il un lien ?
+    alt lien ou jonction, rompu ou non
+        D-->>L: refus imputé au premier lien
+        Note over D,F: la cible n'est pas listée
+        L-->>R: fenêtre vide, un refus
+        R-->>I: ARCHIVES FAILED, INVALID_SOURCE
+        I-->>I: IncompleteProjectReadException, rien n'est publié
+    else répertoire réel
+        D->>F: liste des entrées
+        D->>F: second contrôle des segments
+        alt devenu un lien
+            D-->>L: refus, la liste est jetée
+        else inchangé
+            D-->>L: entrées, liens compris
+            L-->>R: fenêtre des plus récents
+            loop chaque dossier de la fenêtre, à son tour
+                R->>D: refusal(dossier)
+                D-->>R: rien, ou le refus de ce dossier
+            end
+            R-->>I: catégories lues, PARTIAL si un dossier est refusé
+        end
+    end
+```
+
+Le contrôle précède toujours la liste. `openspec/changes` et les répertoires `specs` passent par le même `enumerate` ; les
+dossiers des changements actifs sont contrôlés tous ensemble, juste après la liste.
+
+### Que devient chaque entrée rencontrée pendant l'énumération ?
+
+Type : activité · Existant vérifié (`OpenSpecWorkspaceListing`, `OpenSpecArchiveReader.read`) · Exigence R11.
+
+```mermaid
+flowchart TD
+    debut(["Emplacement à énumérer"]) --> present{"Quelque chose à ce nom ?"}
+    present -->|"rien, ou un fichier"| absent(["Aucun changement"])
+    present -->|"lien ou jonction"| refus(["Refus : INVALID_SOURCE, nom du lien"])
+    present -->|"répertoire"| lister["Lister, puis contrôler de nouveau le répertoire"]
+    lister -->|"devenu un lien"| refus
+    lister -->|"inchangé"| enfant{"Chaque entrée"}
+    enfant -->|"fichier, ou archive vue depuis changes"| ignorer["Ignorée"]
+    enfant -->|"dossier ou lien archivé, hors de la fenêtre lue"| compte["Compté parmi les laissés de côté"]
+    enfant -->|"lien ou jonction"| refus
+    enfant -->|"répertoire"| lire["Lu comme un changement"]
+```
+
+Un lien n'est jamais ignoré : il donne un refus, ou il est compté avec les changements archivés que le budget laisse de côté.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` R3 accepte un `schema:` écrit en scalaire YAML entre guillemets, mais la spec n'en a pas de
@@ -320,6 +445,11 @@ nommée au lieu d'être publiée.
   couvert par un test dont l'exemple est dans la section Purpose (`aRequirementHeadingInsideACodeFenceIsNotARequirement`).
 - Un échec hors fichier traverse `read` (voir R2 ci-dessus) : comportement vérifié, absent de la spec.
 
+- `[EXISTANT VÉRIFIÉ]` **Un lien ajouté à un projet déjà publié n'est pas vu par une synchronisation incrémentale.** Le scan des
+  sources ignore les liens ([`workspace-boundary-scan-cost`](workspace-boundary-scan-cost.md)) : sans autre changement, `sync` conclut
+  qu'aucune source n'a changé, ne lit pas l'espace et garde le snapshot `ACTIVE`. `sync --force` et la synchronisation HTTP, qui
+  lisent toujours, refusent le lien. Remplacer un répertoire publié par un lien retire ses fichiers du scan : la lecture a lieu.
+
 ## Traçabilité
 
 | Exigence | Scénario | Conception ou diagramme | Changement | Preuve |
@@ -327,10 +457,11 @@ nommée au lieu d'être publiée.
 | R1 | A workspace produced by the OpenSpec CLI is read | organigramme | archive `2026-10-09-align-openspec-provider-with-upstream-format` | [`OpenSpecSpecificationContentReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSpecificationContentReaderTest.java)`#aWorkspaceProducedByTheOpenSpecCliIsRead` |
 | R1 | An unreadable dialect is not reported as supported | organigramme | idem | **preuve manquante** pour l'énoncé exact (voir Écarts) ; voisins : [`OpenSpecSpecificationProviderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSpecificationProviderTest.java)`#rejectsUnknownOpenSpecSchemaExplicitly`, `OpenSpecSpecificationContentReaderTest#aProposalWithoutIntentIsNamedAsTheFileAtFault` |
 | R2 | A requirement duplicated in a delta | organigramme, séquence, statuts | idem | `OpenSpecSpecificationContentReaderTest#aRequirementDuplicatedInADeltaFailsItsCategoryAndNamesTheFileWithoutThrowing` |
-| R2 | One malformed change among valid ones | statuts | idem | `OpenSpecSpecificationContentReaderTest#oneMalformedChangeNamesItsProposalAndLeavesTheValidChangeReadAsPartial` |
+| R2 | (répertoire `specs` au-delà d'une borne, configuration invalide) | texte de R2 | correction hors changement | `OpenSpecSpecificationContentReaderTest#anUnreadableDirectoryOfSpecificationsFailsItsGroupAndLeavesTheChangesRead` (POSIX), `#currentSpecificationsNestedTooDeepFailTheirGroupAndLeaveTheChangesRead`, `#currentSpecificationsOfTooManyEntriesFailTheirGroupAndLeaveTheChangesRead`, `#theSpecificationsOfAChangeNestedTooDeepFailTheDeltasAlone` ; `OpenSpecSpecificationProviderTest#anInvalidConfigurationIsNamedRelativeToTheWorkspace` |
+| R2 | One malformed change among valid ones | statuts | archive `2026-10-09-align-openspec-provider-with-upstream-format` | `OpenSpecSpecificationContentReaderTest#oneMalformedChangeNamesItsProposalAndLeavesTheValidChangeReadAsPartial` |
 | R3 | A BOM before the schema declaration | organigramme | idem | `OpenSpecSpecificationContentReaderTest#aByteOrderMarkBeforeTheSchemaIsAccepted` ; `OpenSpecSpecificationProviderTest#aSchemaWrittenAsAQuotedScalarIsTheSameSchema` (volet guillemets) |
 | R3 | A BOM before a specification title | organigramme | idem | `OpenSpecSpecificationContentReaderTest#aByteOrderMarkBeforeASpecificationTitleIsAccepted` |
-| R4 | A requirement example inside a code fence | organigramme | idem | [`OpenSpecCurrentSpecificationReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecCurrentSpecificationReaderTest.java)`#aRequirementHeadingInsideACodeFenceIsNotARequirement` ; deltas : [`OpenSpecRequirementDeltaReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecRequirementDeltaReaderTest.java)`#aLevelTwoLineInsideACodeFenceNeitherEndsTheSectionNorWarns` |
+| R4 | A requirement example inside a code fence | organigramme | idem | [`OpenSpecCurrentSpecificationReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecCurrentSpecificationReaderTest.java)`#aRequirementHeadingInsideACodeFenceIsNotARequirement` ; deltas : [`OpenSpecRequirementDeltaReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecRequirementDeltaReaderTest.java)`#aLevelTwoLineInsideACodeFenceNeitherEndsTheSectionNorTheRequirementNorWarns` |
 | R4 | Notes after the last requirement | organigramme | idem | `OpenSpecCurrentSpecificationReaderTest#aLevelTwoSectionAfterTheLastRequirementIsNotPartOfIt` |
 | R5 | A derived schema that declares its parent | organigramme | archive `2026-11-16-accept-a-declared-derived-openspec-schema` | `OpenSpecSpecificationProviderTest#aSchemaThatDeclaresItDerivesFromSpecDrivenIsReadAsSpecDriven` |
 | R5 | A schema that declares no parent | organigramme | idem | `OpenSpecSpecificationProviderTest#aSchemaThatDeclaresNoParentStaysUnsupported` |
@@ -339,7 +470,7 @@ nommée au lieu d'être publiée.
 | R5 | A schema definition that cannot be read | organigramme | idem | `OpenSpecSpecificationProviderTest#anUnreadableSchemaDefinitionIsInvalidAndNamed` ; `#aSymbolicSchemaDefinitionIsInvalidAndNamed` |
 | R6 | A schema that declares no parent ; A declared schema whose definition is missing ; A schema that derives from another parent | — | archive `2026-11-16-relay-provider-error-details-on-a-refused-read` | `OpenSpecSpecificationProviderTest#aSchemaThatDeclaresNoParentStaysUnsupported`, `#aDeclaredSchemaWithoutItsDefinitionStaysUnsupported`, `#aSchemaThatDerivesFromAnUnknownParentStaysUnsupported` |
 | R6 | A declared name that is not a schema name, or is too long to repeat | — | idem | `OpenSpecSpecificationProviderTest#aSchemaNameThatIsNotASinglePathSegmentIsRefusedBeforeAnyRead` ; `OpenSpecSchemaRefusalStaysRelayableTest#aNameLongerThanTheBoundIsNotRepeatedAndStaysInTheDetails`, `#aNameThatIsNotASchemaNameIsNotRepeatedAndTheRefusedReadIsRelayable` |
-| R6 | The refused read stays relayable | — | idem | `OpenSpecSchemaRefusalStaysRelayableTest#theRefusedReadOfTheLongestNamedSchemaIsRelayableForEveryReason` ; `MorpheusApiProjectSyncIntegrationTest#aSyncRefusedForAnUnsupportedSchemaSaysWhatWouldMakeItReadable` |
+| R6 | The refused read stays relayable | — | idem | `OpenSpecSchemaRefusalStaysRelayableTest#theRefusedReadOfTheLongestNamedSchemaIsRelayableForEveryReason` ; `MorpheusApiProjectSyncIntegrationTest#aRegistrationRefusedForAnUnsupportedSchemaSaysWhatWouldMakeItReadable` |
 | R7 | A level-two example inside a code fence of a delta | organigramme | `read-openspec-deltas-through-code-fences-in-linear-time`, tâches 1.1, 1.4 | [`OpenSpecRequirementDeltaReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecRequirementDeltaReaderTest.java)`#aLevelTwoLineInsideACodeFenceNeitherEndsTheSectionNorTheRequirementNorWarns` |
 | R7 | A requirement heading shown as an example inside a delta section | activité des deltas | idem | même classe : `#aRequirementHeadingInsideACodeFenceOfADeltaSectionIsNotADelta`, `#aRequirementHeadingInAFencedExampleBeforeAnyRequirementOfADeltaSectionIsNotPublished` |
 | R7 | The same text read as a delta and as a current specification | organigramme | tâche 1.2 | [`OpenSpecDeltaAndCurrentStatementParityTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecDeltaAndCurrentStatementParityTest.java) |
@@ -351,12 +482,26 @@ nommée au lieu d'être publiée.
 | R10 | A requirement after a fence that never closes | activité des deltas, statuts | idem | `OpenSpecRequirementDeltaReaderTest#anUnclosedFenceIsNamedAndNoRequirementAfterItInheritsAKind` |
 | (décisions de `design.md`) | A decision example inside a code fence of a design | texte des composants partagés | `share-whole-read-refusals-and-openspec-evidence-between-readers`, tâche 4.0 | [`OpenSpecChangeMetadataReaderTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecChangeMetadataReaderTest.java)`#aDecisionHeadingInsideAClosedCodeBlockIsNotADecisionAndALevelTwoHeadingInsideItDoesNotEndOne`, `#aDecisionHeadingAfterACodeBlockThatNeverClosesIsNotADecision` |
 | (composants partagés) | — | texte des composants partagés | `share-whole-read-refusals-and-openspec-evidence-between-readers`, tâches 3.1, 3.2 | [`OpenSpecEvidenceTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecEvidenceTest.java) ; [`OpenSpecScenarioStepsTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecScenarioStepsTest.java) ; les tests existants des trois lecteurs, inchangés |
+| R11 | L'archive est un lien vers un répertoire hors de l'espace | séquence et activité du lien | `2026-12-29-refuse-a-linked-openspec-change-directory` | [`OpenSpecLinkedDirectoryRefusalTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecLinkedDirectoryRefusalTest.java)`#aLinkedArchiveIsRefusedByItsNameAndNothingItHoldsIsNamed`, `#aLinkedArchiveWithoutAnyActiveChangeFailsTheChanges` |
+| R11 | Le répertoire des changements est un lien | idem | idem | même classe : `#aLinkedChangesDirectoryIsRefusedOnceWhetherItsTargetHoldsAnArchiveOrNot` |
+| R11 | Un dossier de changement est un lien | idem | idem | même classe : `#aLinkedChangeIsRefusedInTheSameWordsWhateverItsTargetIs`, `#aLinkToAFileAmongTheChangesIsRefusedLikeAnyOther`, `#theLinkedSpecificationsOfAChangeAreRefusedByTheirName`, `#aDirectReadThrowsTheRefusalOfTheLink` |
+| R11 | Le lien est rompu | idem | idem | même classe : `#aBrokenLinkIsRefusedAndNeverReadAsAnAbsence`, `#aBrokenLinkToTheArchiveIsRefused` |
+| R11 | Le répertoire des spécifications est un lien | idem | idem | même classe : `#aLinkedSpecificationsDirectoryIsRefusedWithoutAnExceptionLeavingTheRead`, `#aLinkFurtherDownTheSpecificationsIsRefusedByItsNameBrokenOrNot` |
+| R11 | Un dossier archivé lié, hors de la fenêtre lue | activité du lien | idem | même classe : `#aLinkedArchivedChangeIsRefusedInTheWindowReadAndOnlyCountedOutsideIt` |
+| R11 | Une jonction Windows | idem | idem | même classe, sous Windows seulement : `#aWindowsJunctionIsRefusedAsASymbolicLinkIs`, `#aBrokenWindowsJunctionIsRefusedWhereverItStands`, `#aWindowsJunctionToAChangeOrToSpecificationsIsRefusedByItsName` |
+| R11 | Un espace sans lien | idem | idem | même classe : `#aFileWhereADirectoryIsExpectedStaysAnAbsence` ; les suites du module, sans assertion modifiée |
+| R11 | (remplacement entre le contrôle et la liste) | séquence du lien | idem | [`OpenSpecDirectoryBoundaryTest`](../../../morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecDirectoryBoundaryTest.java)`#aDirectoryReplacedByALinkAfterItsFirstCheckIsRefusedAndItsListIsDropped`, `#theFailureOfAnEnumerationThroughALinkPutInPlaceMeanwhileIsReplacedByTheRefusal` ; `OpenSpecBoundedTraversalTest#aDirectoryReplacedByALinkWhileItIsListedIsRefusedWhateverItsListingEndsIn` |
+| R12 | La cible est un fichier ; La cible est absente ; La cible est un répertoire | texte de R12 | idem | `OpenSpecLinkedDirectoryRefusalTest#aLinkedDocumentOfAChangeIsRefusedInTheSameWordsWhateverItsTargetIs` |
+| R12 | La configuration est un lien | texte de R12 | idem | même classe : `#aLinkedConfigurationIsRefusedInTheSameWordsWhateverItsTargetIs` |
+| R12 | Le répertoire openspec est un lien | texte de R12 | idem | même classe : `#aLinkedOpenSpecDirectoryIsRefusedInTheSameWordsWhateverItsTargetIs` |
+| R12 | (définition d'un schéma) | texte de R12 | idem | même classe : `#aLinkOnTheWayToASchemaDefinitionIsRefusedInTheSameWordsWhateverItsTargetIs` |
 
 ## Sources
 
 - ADR : [ADR-0028](../../architecture/adr/BE-0028-unified-provider-read-contract.md), contrat de lecture provider
   unifié et résultats partiels explicites ;
   [ADR-0169](../../architecture/adr/ARCH-0169-openspec-provider-de-reference-et-schemas-qui-derivent-de-spec-driven.md),
-  provider de référence et schémas qui déclarent dériver de `spec-driven` ; page développeur [`../OPENSPEC_PROVIDER.md`](../OPENSPEC_PROVIDER.md).
+  provider de référence et schémas qui déclarent dériver de `spec-driven` ; [ADR-0157](../../architecture/adr/SEC-0157-aucun-contenu-n-est-lu-a-travers-un-lien-ni-hors-de-l-espace-de-travail.md),
+  aucun contenu lu à travers un lien ; page développeur [`../OPENSPEC_PROVIDER.md`](../OPENSPEC_PROVIDER.md).
 - Archive OpenSpec : `2026-10-09-align-openspec-provider-with-upstream-format`.
 - Pages liées : [`http-failure-disclosure.md`](http-failure-disclosure.md), [`workspace-boundary-scan-cost.md`](workspace-boundary-scan-cost.md).

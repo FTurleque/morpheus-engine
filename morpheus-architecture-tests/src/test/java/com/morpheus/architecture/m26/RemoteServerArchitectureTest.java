@@ -1,5 +1,6 @@
 package com.morpheus.architecture.m26;
 
+import com.morpheus.architecture.AccessRules;
 import com.morpheus.architecture.ProductionSources;
 import com.morpheus.architecture.RepositoryRoot;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -166,8 +167,8 @@ class RemoteServerArchitectureTest {
 
         assertTrue(guide.contains("server identity migrate-legacy"),
                 "the operator guide must document the way out");
-        assertTrue(guide.contains("reste supporté en 1.2.1"),
-                "the guide must keep saying the historical format is still supported");
+        assertTrue(guide.contains("**Le format à trois champs reste supporté.** Le retirer est une évolution explicitement incompatible"),
+                "the guide must keep saying the historical format is still supported, and that removing it is a break");
     }
 
     @Test
@@ -425,10 +426,10 @@ class RemoteServerArchitectureTest {
     void noClassOfTheHttpAdapterWaitsOnASemaphoreWithoutADeadline() {
         noClasses()
                 .that().resideInAPackage("com.morpheus.api..")
-                .should().callMethod(Semaphore.class, "acquire")
-                .orShould().callMethod(Semaphore.class, "acquire", int.class)
-                .orShould().callMethod(Semaphore.class, "acquireUninterruptibly")
-                .orShould().callMethod(Semaphore.class, "acquireUninterruptibly", int.class)
+                .should().accessTargetWhere(AccessRules.method(Semaphore.class, "acquire"))
+                .orShould().accessTargetWhere(AccessRules.method(Semaphore.class, "acquire", int.class))
+                .orShould().accessTargetWhere(AccessRules.method(Semaphore.class, "acquireUninterruptibly"))
+                .orShould().accessTargetWhere(AccessRules.method(Semaphore.class, "acquireUninterruptibly", int.class))
                 .because("remote-proxy-upstream-bounds: the HTTP adapter waits on no semaphore without a deadline, so "
                         + "a caller queued for a slot is answered before the deadline it was told")
                 .check(PRODUCTION);

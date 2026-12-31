@@ -22,7 +22,7 @@ arrive aux identifiants ; ce journal dit à quoi ils servent. Les deux restent s
 | R1 | Every authorized remote request SHALL leave a record that attributes it | instant, identifiant de requête, principal, rôle détenu et exigé, méthode, gabarit de route, statut | `[EXIGENCE]` |
 | R2 | A refused authorization SHALL be recorded and a failed authentication SHALL NOT | 403 consigné avec son principal ; 401 jamais | `[EXIGENCE]` |
 | R3 | A record SHALL carry no secret and no caller-chosen text | ni jeton, ni empreinte, ni paramètre de chemin, ni requête, ni en-tête, ni corps | `[EXIGENCE]` |
-| R4 | The journal SHALL be bounded, private and separate from the identity file | fichier à part, borné en taille et en générations, permissions privées | `[EXIGENCE]` |
+| R4 | The journal SHALL be bounded, private and separate from the identity file | fichier à part, borné en taille et en générations, privé dès qu'il existe ; un fichier trop ouvert est restreint à l'ouverture, ou l'ouverture refusée | `[EXIGENCE]` |
 | R5 | A record that cannot be written SHALL have a decided outcome | appliquer la politique de l'ADR, compter la perte, ne pas continuer comme si l'enregistrement existait | `[EXIGENCE]`, précisée par `[DÉCISION]` SEC-0188 §6 |
 | R6 | Une écriture est consignée avant d'être servie | `accepted` avant de servir une écriture ou une administration hors `GET`/`HEAD`, puis `completed` ; une lecture ne laisse que `completed` | `[EXIGENCE]` (archive `2026-11-05-state-what-the-http-boundary-already-does`), `[DÉCISION]` SEC-0188 §4 |
 | R7 | Une écriture dont l'acceptation ne peut être consignée est refusée | 503 `ACCESS_JOURNAL_UNAVAILABLE` sans servir ; lecture servie ; compteur `remote.access.journal.lost` | `[EXIGENCE]` (idem), `[DÉCISION]` SEC-0188 §6 |
@@ -49,13 +49,14 @@ qui remplace SEC-0113.
 | écriture ou administration dont `accepted` ne s'écrit pas | `completed` avec `status=503` si l'écriture réussit alors | 503 `ACCESS_JOURNAL_UNAVAILABLE` ; compteur `remote.access.journal.lost` +1 |
 | écriture acceptée au journal, puis refusée faute de place (`PRIVILEGED_CONCURRENCY_LIMIT`, `TOO_MANY_REQUESTS`) | `accepted`, puis `completed` avec `status=429`, dans le fichier des écritures | 429, rien n'est relayé |
 | réponse jamais envoyée | `completed` avec `status=unsent` | — |
-| un des deux fichiers impossible à ouvrir au démarrage | — | le serveur distant ne démarre pas (`IllegalStateException` qui commence par `ACCESS_JOURNAL_UNAVAILABLE`) |
+| un des deux fichiers, ou une de ses générations, impossible à ouvrir ou à rendre privé au démarrage | — | le serveur distant ne démarre pas (`IllegalStateException` qui commence par `ACCESS_JOURNAL_UNAVAILABLE`) |
 
 Fichiers `RemoteAccessJournal.FILE_NAME` (lectures et refus de rôle) et `RemoteAccessJournal.WRITES_FILE_NAME` (écritures
 et administration autorisées), à côté du fichier d'identités, une ligne JSON par enregistrement. Bornes, communes aux
 deux et appliquées à chacun : `RemoteAccessJournal.MAX_FILE_BYTES` et `RemoteAccessJournal.KEPT_GENERATIONS` (constantes
-du code, non recopiées). Permissions privées appliquées par `LocalWritePermissionHardener` via
-`RotatingOperationalLogFile`. Le choix du fichier se lit dans `RemoteAccessJournal` seul : il ne dépend ni de l'échange
+du code, non recopiées). `RotatingOperationalLogFile` crée chaque fichier vide et privé par
+`LocalWritePermissionHardener`, rotations comprises. À l'ouverture il restreint au compte les fichiers et les générations
+déjà présents, sans toucher à leurs enregistrements ([vue d'activité](logs-directory-truth.md#comment-un-événement-arrive-t-il-dans-le-fichier-et-quand-tourne-t-il-)). Le choix du fichier se lit dans `RemoteAccessJournal` seul : il ne dépend ni de l'échange
 HTTP ni d'un jeton, seulement du rôle détenu, du rôle exigé et de la méthode.
 
 ## Diagrammes
@@ -178,7 +179,7 @@ flowchart LR
     S -->|"accepted, completed"| J
     J --> R
     J -->|"perte"| M
-    R --> H
+    R -->|"crée privé, restreint à l'ouverture"| H
     R --> FR
     R --> FW
     I --> FI
@@ -258,10 +259,13 @@ essayant d'écrire. Les deux fichiers ont les mêmes bornes, appliquées sépar�
   l'absence de relais vers le serveur local (le compteur est asserté au niveau du journal). La consultation d'une route
   `ADMIN` par `GET` comme lecture n'a qu'une preuve indirecte (`RemoteAccessJournal.accepted` rend `true` sans écrire).
 - `[EXISTANT VÉRIFIÉ]` R8 : l'ouverture se fait dans le constructeur du serveur distant. Un test du serveur entier
-  n'est pas écrit : le journal vit dans le répertoire du fichier d'identités que le serveur vient de lire, et un
-  répertoire à la place du fichier n'empêche pas l'ouverture ; seul un refus de durcissement peut échouer, ce qu'un
-  test portable ne reproduit pas. Preuve : refus au niveau du journal et épingle textuelle du câblage (décision du
-  2026-11-04, `design.md` du changement).
+  n'est pas écrit. Preuve : refus au niveau du journal, pour un répertoire inutilisable, un répertoire ou un lien au nom
+  d'un fichier, et épingle textuelle du câblage (décision du 2026-11-04, `design.md` du changement).
+- `[EXISTANT VÉRIFIÉ]` R4, « A journal that cannot be restricted » : aucun test ne crée un fichier d'un autre compte, ce qui
+  demande un second compte. Un répertoire et un lien au nom du journal prouvent le même refus ; le critère qui
+  écarte un propriétaire étranger est prouvé dans `LocalWritePermissionOwnerTrustTest`.
+- `[EXISTANT VÉRIFIÉ]` Un descripteur qu'un autre compte a ouvert avant la restriction d'un journal trop ouvert lit ce fichier
+  jusqu'à sa rotation.
 - `[EXISTANT VÉRIFIÉ]` Une écriture refusée faute de place laisse `accepted` puis `completed` (429) dans le fichier des
   écritures : la ligne `accepted` précède les sémaphores. Elle dit que la requête était autorisée, pas qu'elle a été servie ;
   seule la ligne `completed` porte l'issue. Aucun scénario ne le dit.
@@ -281,8 +285,11 @@ essayant d'écrire. Les deux fichiers ont les mêmes bornes, appliquées sépar�
 | R2 | An unauthenticated caller cannot fill the journal | séquence | idem | même test |
 | R3 | The template, not the path | classes | idem | [`RemoteAccessJournalArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m26/RemoteAccessJournalArchitectureTest.java)`#aRecordIsBuiltFromTheRouteTemplateAndNeverFromThePath` |
 | R3 | No token in any form | classes | idem | [`RemoteAccessJournalTest`](../../../morpheus-api/src/test/java/com/morpheus/api/remote/RemoteAccessJournalTest.java)`#aPrincipalNamedLikeASecretIsRedactedLikeAnyOtherValue` ; `RemoteAccessJournalArchitectureTest` |
-| R4 | Rotation at the bound | composants | idem | `RemoteAccessJournalTest#theJournalIsRotatedAtItsBoundAndKeepsNoMoreThanItsGenerations` ; permissions privées : **preuve indirecte** (tests de `RotatingOperationalLogFile`, non relus dans ce relevé) |
-| R5 | The loss is visible | séquence, états | idem | `RemoteAccessJournalTest#aRecordThatCannotBeWrittenIsCountedRefusesAWriteAndLetsAReadThrough` ; `RemoteAccessJournalHttpTest#whenTheJournalCannotBeWrittenAWriteIsRefusedByNameAndAReadIsStillServed` |
+| R4 | Rotation at the bound | composants | idem | `RemoteAccessJournalTest#theJournalIsRotatedAtItsBoundAndKeepsNoMoreThanItsGenerations` |
+| R4 | A rotation in a directory other accounts can traverse | composants | `2026-12-29-create-every-state-and-journal-file-private` | création observée, avant tout enregistrement : [`LocalWritePermissionHardenerTest`](../../../morpheus-application/src/test/java/com/morpheus/application/files/LocalWritePermissionHardenerTest.java)`#createsAPrivateFileWithItsFinalPosixPermissionsInADirectoryOthersCanTraverse` (Linux, macOS) et `#createsAPrivateFileThatInheritsNoReadRightFromItsDirectory` (Windows) ; emploi par le journal : `StateFileCreationArchitectureTest` ; état final : `RemoteAccessJournalTest#aRotationInADirectoryOthersCanTraverseLeavesOnlyPrivateFiles` |
+| R4 | A journal restored with wider permissions | composants | idem | `RemoteAccessJournalTest#theFilesOfAJournalFoundReadableByOthersAreRestrictedAtTheOpeningAndKeepTheirRecords` |
+| R4 | A journal that cannot be restricted | composants | idem | `RemoteAccessJournalTest#aDirectoryOrALinkAtTheNameOfAJournalFileRefusesTheOpeningWithoutALocation` ; fichier d'un autre compte : **preuve partielle** (critère de propriétaire, `LocalWritePermissionOwnerTrustTest`) |
+| R5 | The loss is visible | séquence, états | archive `2026-10-16-record-who-acted-on-the-remote-server` | `RemoteAccessJournalTest#aRecordThatCannotBeWrittenIsCountedRefusesAWriteAndLetsAReadThrough` ; `RemoteAccessJournalHttpTest#whenTheJournalCannotBeWrittenAWriteIsRefusedByNameAndAReadIsStillServed` |
 | — | (issue écrite une fois, dans le `finally`) | séquence | idem | `RemoteAccessJournalArchitectureTest#theOutcomeIsRecordedOnceInTheFinallyOfServeAndTheAcceptanceBeforeAnythingIsServed` |
 | — | (journal impossible à ouvrir) | tableau ci-dessus | — | `RemoteAccessJournalTest#aJournalThatCannotBeOpenedIsARefusalThatNamesNoLocation` |
 | R6 | Une écriture laisse deux enregistrements | séquence, états | archive `2026-11-05-state-what-the-http-boundary-already-does` | `RemoteAccessJournalTest#aReadLeavesOneRecordAndAWriteOrAnAdministrationTwo` ; `RemoteAccessJournalHttpTest#anAuthorizedRequestIsAttributedARefusedOneTooAndAnUnauthenticatedOneLeavesNothing` |

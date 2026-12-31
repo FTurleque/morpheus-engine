@@ -73,16 +73,28 @@ class PublishableProviderCatalogTest {
 
     @Test
     void aProjectWhoseProviderTheCatalogDoesNotHoldIsRefusedByNameAndNeverReadByAnotherProvider() {
+        FixedPublishableProvider markdown = FixedPublishableProvider.supporting("structured-markdown");
+        FixedPublishableProvider openspec = FixedPublishableProvider.supporting("openspec");
         PublishableProviderCatalog catalog = new PublishableProviderCatalog(List.of(
-                FixedPublishableProvider.supporting("openspec").publishedAt(100)));
-        ProjectStoreEntry project = new ProjectStoreEntry(
-                ProjectSpecificationId.generate(), SourceLocator.file("workspace"), new ProviderId("gone"));
+                markdown.publishedAt(50), openspec.publishedAt(100)));
 
         ProviderNotPackagedException refused = assertThrows(
-                ProviderNotPackagedException.class, () -> catalog.providerOf(project));
+                ProviderNotPackagedException.class, () -> catalog.providerOf(projectOf("retired")));
 
-        assertTrue(refused.getMessage().contains("gone"), refused.getMessage());
-        assertEquals(Optional.empty(), catalog.find(new ProviderId("gone")));
+        assertEquals("the provider of this project is not packaged by this launcher: retired"
+                + "; packaged providers: openspec, structured-markdown", refused.getMessage());
+        assertEquals(Optional.empty(), catalog.find(new ProviderId("retired")));
+        assertEquals(List.of(), openspec.probedRoots());
+        assertEquals(List.of(), markdown.probedRoots());
+    }
+
+    @Test
+    void aCatalogThatPackagesNoProviderSaysNoneBesideTheProviderOfTheProject() {
+        ProviderNotPackagedException refused = assertThrows(ProviderNotPackagedException.class,
+                () -> PublishableProviderCatalog.none().providerOf(projectOf("retired")));
+
+        assertEquals("the provider of this project is not packaged by this launcher: retired"
+                + "; packaged providers: none", refused.getMessage());
     }
 
     @Test
@@ -99,5 +111,10 @@ class PublishableProviderCatalogTest {
         assertEquals(
                 List.of(new ProviderId("openspec")),
                 catalog.supporting(WORKSPACE).stream().map(PublishableProvider::id).toList());
+    }
+
+    private static ProjectStoreEntry projectOf(String provider) {
+        return new ProjectStoreEntry(
+                ProjectSpecificationId.generate(), SourceLocator.file("workspace"), new ProviderId(provider));
     }
 }

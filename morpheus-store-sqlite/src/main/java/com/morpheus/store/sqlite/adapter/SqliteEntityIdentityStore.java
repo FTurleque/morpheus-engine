@@ -7,6 +7,7 @@ import com.morpheus.application.identity.IdentityCollisionException;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.store.sqlite.runtime.SqliteStoreConnection;
+import com.morpheus.store.sqlite.runtime.SqliteTransactionRunner;
 
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -14,6 +15,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -40,39 +43,32 @@ public final class SqliteEntityIdentityStore implements EntityIdentityStore, Aut
     }
 
     @Override
-    public void put(EntityIdentityBinding binding) {
+    public void putAll(Collection<EntityIdentityBinding> bindings) {
         ensureOpen();
-        Objects.requireNonNull(binding, "binding");
-        try {
-            Optional<DomainIdentity> existing = findInternal(binding.key());
-            if (existing.isPresent()) {
-                ensureSameIdentity(binding, existing.orElseThrow());
-                return;
-            }
-
-            try (PreparedStatement statement = connection.prepareStatement("""
+        List<EntityIdentityBinding> batch = List.copyOf(bindings);
+        SqliteTransactionRunner.runVoid(connection, "Cannot store entity identity bindings", current -> {
+            // The primary key arbitrates: a binding it sets aside is read back and must hold the same identity.
+            try (PreparedStatement statement = current.prepareStatement("""
                     INSERT INTO entity_identity_bindings(provider_id, entity_type, external_id, domain_identity)
                     VALUES (?, ?, ?, ?)
+                    ON CONFLICT(provider_id, entity_type, external_id) DO NOTHING
                     """)) {
-                statement.setString(1, binding.key().providerId().value());
-                statement.setString(2, binding.key().entityType());
-                statement.setString(3, binding.key().externalId());
-                statement.setString(4, binding.identity().toString());
-                statement.executeUpdate();
-            } catch (SQLException insertionFailure) {
-                // Another connection/process may have won the primary-key race.
-                Optional<DomainIdentity> winner = findInternal(binding.key());
-                if (winner.isPresent()) {
-                    ensureSameIdentity(binding, winner.orElseThrow());
-                    return;
+                for (EntityIdentityBinding binding : batch) {
+                    statement.setString(1, binding.key().providerId().value());
+                    statement.setString(2, binding.key().entityType());
+                    statement.setString(3, binding.key().externalId());
+                    statement.setString(4, binding.identity().toString());
+                    statement.addBatch();
                 }
-                throw insertionFailure;
+                int[] inserted = statement.executeBatch();
+                for (int index = 0; index < inserted.length; index++) {
+                    if (inserted[index] == 0) {
+                        EntityIdentityBinding setAside = batch.get(index);
+                        ensureSameIdentity(setAside, findInternal(setAside.key()).orElseThrow());
+                    }
+                }
             }
-        } catch (IdentityCollisionException collision) {
-            throw collision;
-        } catch (SQLException exception) {
-            throw new KnowledgeStoreException("Cannot store entity identity binding: " + binding.key(), exception);
-        }
+        });
     }
 
     @Override

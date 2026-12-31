@@ -8,7 +8,7 @@ import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.tngtech.archunit.base.DescribedPredicate;
-import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -18,8 +18,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
-import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -33,11 +31,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * <p>The unbounded {@code listCurrentRequirementVersions(KnowledgeSnapshotId)} hands every CURRENT requirement of a
  * snapshot to its caller. A reader that returns part of them asks the store for a page, and a reader that needs their
  * number asks for a count; the classes that compute over every one of them are listed by name with that reason, and a
- * listed class that stops calling the method is refused, so the list cannot outlive its reasons.</p>
+ * listed class that stops calling or referencing the method is refused, so the list cannot outlive its reasons.</p>
+ *
+ * <p>The two rules and the check of the list examine accesses: a call and a method reference alike. Violations planted
+ * on 30 December 2026 and withdrawn: {@code store::listCurrentRequirementVersions} and
+ * {@code store::listRequirementVersions} written in an unnamed class of {@code com.morpheus.application.query} each
+ * failed its rule, naming that class.</p>
  */
 class CurrentRequirementReaderArchitectureTest {
 
-    private static final String FULL_HISTORY_METHOD = "listRequirementVersions";
+    private static final DescribedPredicate<JavaAccess<?>> THE_WHOLE_HISTORY_READ =
+            AccessRules.methodNamed("listRequirementVersions");
 
     private static final String WHOLE_CURRENT_METHOD = "listCurrentRequirementVersions";
 
@@ -53,9 +57,11 @@ class CurrentRequirementReaderArchitectureTest {
             TaskQualityService.class,
             "resolves the requirements every task names against the whole CURRENT set");
 
-    private static final DescribedPredicate<JavaMethodCall> THE_UNBOUNDED_CURRENT_READ = DescribedPredicate.describe(
+    private static final DescribedPredicate<JavaAccess<?>> THE_UNBOUNDED_CURRENT_READ = AccessRules.methodWhere(
             "the unbounded " + WHOLE_CURRENT_METHOD + "(KnowledgeSnapshotId)",
-            CurrentRequirementReaderArchitectureTest::readsTheWholeCurrentPopulation);
+            access -> access.getName().equals(WHOLE_CURRENT_METHOD)
+                    && access.getTarget().getRawParameterTypes().size() == 1
+                    && access.getTarget().getRawParameterTypes().getFirst().isEquivalentTo(KnowledgeSnapshotId.class));
 
     private final JavaClasses classes = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
@@ -65,7 +71,7 @@ class CurrentRequirementReaderArchitectureTest {
     void everyCurrentOnlyReaderPushesTheTemporalPredicateDown() {
         noClasses()
                 .that().areNotAssignableTo(VersionedRequirementStore.class)
-                .should().callMethodWhere(target(name(FULL_HISTORY_METHOD)))
+                .should().accessTargetWhere(THE_WHOLE_HISTORY_READ)
                 .because("a reader that keeps only CURRENT requirement versions must call "
                         + "listCurrentRequirementVersions so the temporal predicate is applied by the store")
                 .check(classes);
@@ -76,7 +82,7 @@ class CurrentRequirementReaderArchitectureTest {
         noClasses()
                 .that().doNotBelongToAnyOf(WHOLE_CURRENT_READERS.keySet().toArray(Class<?>[]::new))
                 .and().areNotAssignableTo(VersionedRequirementStore.class)
-                .should().callMethodWhere(THE_UNBOUNDED_CURRENT_READ)
+                .should().accessTargetWhere(THE_UNBOUNDED_CURRENT_READ)
                 .because("a reader that returns part of the CURRENT requirements asks the store for a page "
                         + "(pageCurrentRequirementVersions), a reader that needs their number asks for a count "
                         + "(countCurrentRequirementVersions); a reader that computes over every one of them is added to "
@@ -91,19 +97,12 @@ class CurrentRequirementReaderArchitectureTest {
 
         Set<String> actual = new TreeSet<>();
         for (Class<?> type : WHOLE_CURRENT_READERS.keySet()) {
-            if (classes.get(type).getMethodCallsFromSelf().stream()
-                    .anyMatch(CurrentRequirementReaderArchitectureTest::readsTheWholeCurrentPopulation)) {
+            if (classes.get(type).getAccessesFromSelf().stream().anyMatch(THE_UNBOUNDED_CURRENT_READ)) {
                 actual.add(type.getName());
             }
         }
 
         assertEquals(expected, actual,
                 "a class listed in WHOLE_CURRENT_READERS no longer loads every CURRENT requirement; remove it from the list");
-    }
-
-    private static boolean readsTheWholeCurrentPopulation(JavaMethodCall call) {
-        return call.getTarget().getName().equals(WHOLE_CURRENT_METHOD)
-                && call.getTarget().getRawParameterTypes().size() == 1
-                && call.getTarget().getRawParameterTypes().getFirst().isEquivalentTo(KnowledgeSnapshotId.class);
     }
 }

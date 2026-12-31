@@ -13,6 +13,7 @@ import com.morpheus.application.snapshot.RuntimeSnapshotRecovery;
 import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.policy.PolicyPackStore;
 import com.morpheus.application.store.PortfolioStore;
+import com.morpheus.application.store.RegisteredProjects;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.sync.SyncStateStore;
@@ -48,6 +49,10 @@ public final class MorpheusMcpRuntime implements AutoCloseable {
         try (MorpheusMcpRuntime runtime = new MorpheusMcpRuntime(databasePath, recorder)) {
             new RuntimeSnapshotRecovery(runtime.snapshots(), recorder).recoverAll(Instant.now());
         }
+    }
+
+    RegisteredProjects projects() {
+        return operation.projects();
     }
 
     SpecificationKnowledgeStore snapshots() {

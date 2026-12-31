@@ -39,9 +39,10 @@ public final class MorpheusCli {
               paths
               projects list
               projects add --workspace PATH
-              sync [--project ID] [--revision REV] [--force]
+              sync [--project ID] [--revision REV] [--force] [--replace-composition]
               sync-status [--project ID] [--max-age-minutes N]
               requirements find [--project ID] [--query TEXT] [--offset N] [--limit N]
+              requirements history [--project ID] --requirement ID [--offset N] [--limit N]
               changes list [--project ID] [--archived] [--offset N] [--limit N]
               changes get [--project ID] --change ID
               constraints list [--project ID] --change ID [--offset N] [--limit N]
@@ -78,7 +79,7 @@ public final class MorpheusCli {
                   morpheus export query --format json|csv|markdown (--project ID | --portfolio ID) --entity TYPE [--filter DSL] [--sort field:asc,...] [--fields a,b]
                   morpheus export view --format json|csv|markdown --id ID
                   An export is always complete (at most %d rows): it takes no --offset or --limit, and export view ignores the stored page.
-                  Filter DSL examples: title contains "security" ; and(title contains login,providerId in [openspec,markdown])
+                  Filter DSL examples: title contains "security" ; and(title contains login,providerId in [openspec,structured-markdown])
 
                 Portfolio intelligence:
                   morpheus [--json] portfolio create --name NAME
@@ -113,7 +114,7 @@ public final class MorpheusCli {
                   morpheus [--json] policy override list (--project ID | --portfolio ID)
                   morpheus [--json] policy evaluate (--project ID | --portfolio ID) [--id ID]
                   morpheus [--json] policy dry-run --id ID --version ID (--project ID | --portfolio ID)
-                  morpheus [--json] policy audit --id ID
+                  morpheus [--json] policy audit --id ID [--offset N] [--limit N]
                   Rule grammar: id-or-new|description|KIND|SEVERITY|fields ; multiple rules separated by ';;'.
                   Policy evaluation and dry-run are read-only; lifecycle mutations remain a distinct controlled operation.
 
@@ -152,7 +153,8 @@ public final class MorpheusCli {
                 MCP:
                   morpheus [--data-dir PATH] [--config-dir PATH] [--db PATH] mcp --stdio [--tools core|all]
                   STDIO mode reserves stdout for the MCP protocol; --json is not valid in MCP mode.
-                  Without --tools, every tool is served; core serves a shorter catalogue, without administration.
+                  Without --tools, every tool is served; core leaves out portfolios, queries and exports, saved views,
+                  policy packs and their evaluation, reasoning and applying a transition.
 
                 API local:
                   morpheus [--data-dir PATH] [--config-dir PATH] [--db PATH] api [--host HOST] [--port PORT]

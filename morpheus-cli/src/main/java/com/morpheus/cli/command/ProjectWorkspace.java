@@ -1,10 +1,10 @@
 package com.morpheus.cli.command;
 
-import com.morpheus.application.provider.PublishableProvider;
-import com.morpheus.application.provider.PublishableProviderCatalog;
+import com.morpheus.application.provider.RegisteredWorkspace;
+import com.morpheus.application.provider.RegisteredWorkspaceUnavailableException;
 import com.morpheus.application.store.ProjectStoreEntry;
-import com.morpheus.domain.project.ProjectSpecificationId;
 
+import java.io.IOError;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,22 +14,16 @@ final class ProjectWorkspace {
     private ProjectWorkspace() {
     }
 
-    /** The workspace of {@code projectId}, which must be registered with a {@code file:} root that is a directory. */
-    static Path of(CliRuntime runtime, ProjectSpecificationId projectId) {
-        ProjectStoreEntry project = runtime.snapshots().findProject(projectId)
-                .orElseThrow(() -> CliFailure.notFound("project not found: " + projectId));
-        if (!project.rootLocator().scheme().equals("file")) {
-            throw CliFailure.state("CLI local workspace requires a file: project root");
+    /**
+     * The directory {@code project} is read from. The refusal also says the registered root: the caller of the CLI owns
+     * the machine, and learns from it which directory to put back.
+     */
+    static Path of(ProjectStoreEntry project) {
+        try {
+            return RegisteredWorkspace.directoryOf(project);
+        } catch (RegisteredWorkspaceUnavailableException refused) {
+            throw CliFailure.state(refused.getMessage() + "; registered root: " + refused.registeredRoot().value());
         }
-        return existingDirectory(Path.of(project.rootLocator().value()));
-    }
-
-    /** The provider {@code projectId} was registered with, which the launcher must package to read the project. */
-    static PublishableProvider providerOf(
-            CliRuntime runtime, PublishableProviderCatalog catalog, ProjectSpecificationId projectId) {
-        ProjectStoreEntry project = runtime.snapshots().findProject(projectId)
-                .orElseThrow(() -> CliFailure.notFound("project not found: " + projectId));
-        return catalog.providerOf(project);
     }
 
     /**
@@ -44,8 +38,15 @@ final class ProjectWorkspace {
         }
     }
 
+    /** The directory the caller gave: a path that leads to none is a mistake of the call. */
     static Path existingDirectory(Path path) {
-        Path absolute = path.toAbsolutePath().normalize();
+        Path absolute;
+        try {
+            absolute = path.toAbsolutePath().normalize();
+        } catch (IOError driveNotMounted) {
+            // Windows resolves Q:x against the current directory of drive Q.
+            throw CliFailure.usage("workspace is not a directory: " + path);
+        }
         if (!Files.isDirectory(absolute)) {
             throw CliFailure.usage("workspace is not a directory: " + absolute);
         }

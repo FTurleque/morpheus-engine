@@ -909,12 +909,411 @@ try {
     Assert-True ((Get-RunningCount -Ids (Get-ServerIds -Name 'client32')) -eq 1) 'A program was closed although the list is missing.'
     Assert-True (Test-ProgramVersion -InstallRoot $InstallRoot32 -Version 'installed') 'The previous version was not restored although the list is missing.'
 
+    # Scenario 33: a state under the program directory refuses the upgrade before any file moves, whatever it is called: a
+    # database is known by its content, the other files by the names MORPHEUS gives them.
+    $DatabaseText = "SQLite format 3$([char]0)the only copy of the policies"
+    function Set-State([string] $Path) {
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Path) | Out-Null
+        [System.IO.File]::WriteAllText($Path, $DatabaseText, [System.Text.Encoding]::ASCII)
+    }
+    function Add-File([string] $Path, [string] $Text) {
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Path) | Out-Null
+        [System.IO.File]::WriteAllText($Path, $Text)
+    }
+    function Assert-StateKept([string] $Path, [string] $Message) {
+        Assert-True (Test-Path -LiteralPath $Path -PathType Leaf) "$Message The state is gone: $Path"
+        Assert-True ([System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::ASCII) -ceq $DatabaseText) "$Message The state changed: $Path"
+    }
+    $Cases33 = @('data\morpheus.db', 'deep\er\renamed.bin', 'config\remote-auth.txt', 'config\morpheus-remote-access.1.jsonl', 'mcp-client-integrations.json')
+    for ($Index = 0; $Index -lt $Cases33.Count; $Index++) {
+        $Location = $Cases33[$Index]
+        $InstallRoot33 = Join-Path $Root "install33-$Index"
+        & $Engine -InstallRoot $InstallRoot33 -PayloadZip $PayloadZip1 -Version '1.0.0'
+        $State33 = Join-Path $InstallRoot33 $Location
+        Set-State -Path $State33
+        $Refusal33 = Get-Refusal -Name "state-$Index" -Arguments @{ InstallRoot = $InstallRoot33; PayloadZip = $PayloadZip2; Version = '2.0.0' }
+        Assert-True ($Refusal33.Log.Contains($State33)) "The log does not name the state ($Location): $($Refusal33.Log)"
+        Assert-True ($Refusal33.Report -match ('(?m)^Reason=.*' + [regex]::Escape($State33) + '.*move it out of')) "The report does not say what to move ($Location): $($Refusal33.Report)"
+        Assert-StateKept -Path $State33 -Message 'A refused upgrade touched a state.'
+        Assert-Content -Path (Join-Path $InstallRoot33 'morpheus.exe') -Expected 'v1-exe' -Message 'A refused upgrade changed the installed version.'
+        Assert-Content -Path (Join-Path $InstallRoot33 'fileA.txt') -Expected 'a' -Message 'A refused upgrade changed the installed version.'
+        Assert-True (@(Get-ChildItem -LiteralPath $InstallRoot33 -Force -Filter '.install-*').Count -eq 0) "The refused upgrade started a transaction ($Location)."
+    }
+    $Moved33 = Join-Path $Root 'moved33'
+    Move-Item -LiteralPath (Join-Path $Root 'install33-0\data') -Destination $Moved33
+    & $Engine -InstallRoot (Join-Path $Root 'install33-0') -PayloadZip $PayloadZip2 -Version '2.0.0'
+    Assert-Content -Path (Join-Path $Root 'install33-0\morpheus.exe') -Expected 'v2-exe' -Message 'The upgrade was not possible once the state was moved.'
+    Assert-StateKept -Path (Join-Path $Moved33 'morpheus.db') -Message 'The upgrade touched a state moved out of the program directory.'
+
+    # Scenario 34: settling an interrupted transaction never deletes a state, wherever that transaction left it. A phase that
+    # restores the installed version restores the state with it; the refusal then names its usual place.
+    $Interrupted34 = @(
+        @{ Name = 'committed'; Json = '{"phase":"committed","version":"2.0.0","payload":["morpheus.exe"]}'; At = '.install-rollback\data\morpheus.db' }
+        @{ Name = 'no-journal'; Json = $null; At = '.install-rollback\data\morpheus.db' }
+        @{ Name = 'payload-in-place'; Json = '{"phase":"activating-payload","version":"2.0.0","payload":["app","morpheus.exe"]}'; At = 'app\data\morpheus.db' }
+        @{ Name = 'unknown-phase'; Json = '{"phase":"acti'; At = '.install-rollback\app\data\morpheus.db' }
+        @{ Name = 'setting-aside'; Json = '{"phase":"setting-aside"}'; At = '.install-rollback\data\morpheus.db'; Named = 'data\morpheus.db' }
+        @{ Name = 'restoring'; Json = '{"phase":"restoring","version":"2.0.0","payload":["app","morpheus.exe"]}'; At = 'app\data\morpheus.db'; Named = 'app\data\morpheus.db' }
+    )
+    foreach ($Case in $Interrupted34) {
+        $InstallRoot34 = Join-Path $Root "install34-$($Case.Name)"
+        New-Payload -Directory $InstallRoot34 -Files @{
+            '.morpheus-install.json' = $OwnedMarker; 'morpheus.exe' = 'new'; 'app\x.jar' = 'new'; '.install-rollback\old.txt' = 'old'
+        }
+        Set-State -Path (Join-Path $InstallRoot34 $Case.At)
+        if ($null -ne $Case.Json) { Set-Journal -InstallRoot $InstallRoot34 -Json $Case.Json }
+        $Named34 = Join-Path $InstallRoot34 $(if ($Case.ContainsKey('Named')) { $Case.Named } else { $Case.At })
+        foreach ($Attempt in @(1, 2)) {
+            $Refusal34 = Get-Refusal -Name "interrupted-$($Case.Name)-$Attempt" -Arguments @{ InstallRoot = $InstallRoot34; PayloadZip = $PayloadZip2; Version = '2.0.0' }
+            Assert-StateKept -Path $Named34 -Message "Settling a transaction deleted a state ($($Case.Name), attempt $Attempt)."
+            Assert-True ($Refusal34.Log.Contains($Named34)) "The refusal does not name the state ($($Case.Name)): $($Refusal34.Log)"
+            if ($Case.ContainsKey('Named')) {
+                Assert-Content -Path (Join-Path $InstallRoot34 'old.txt') -Expected 'old' -Message "The installed version was not restored before the refusal ($($Case.Name))."
+            }
+        }
+        Move-Item -LiteralPath $Named34 -Destination (Join-Path $Root "moved34-$($Case.Name).db")
+        & $Engine -InstallRoot $InstallRoot34 -PayloadZip $PayloadZip2 -Version '2.0.0'
+        Assert-Content -Path (Join-Path $InstallRoot34 'morpheus.exe') -Expected 'v2-exe' -Message "The upgrade was not possible once the state was moved ($($Case.Name))."
+        Assert-StateKept -Path (Join-Path $Root "moved34-$($Case.Name).db") -Message 'The upgrade touched a state moved out of the program directory.'
+    }
+
+    # Scenario 35: a directory that cannot be read, or a link, refuses the upgrade: not knowing is not 'no state'.
+    $InstallRoot35 = Join-Path $Root 'install35'
+    & $Engine -InstallRoot $InstallRoot35 -PayloadZip $PayloadZip2 -Version '2.0.0'
+    $Unreadable35 = Join-Path $InstallRoot35 'sub'
+    & icacls.exe $Unreadable35 /deny "${User27}:(RD)" | Out-Null
+    try { $Refusal35 = Get-Refusal -Name 'unreadable' -Arguments @{ InstallRoot = $InstallRoot35; PayloadZip = $PayloadZip1; Version = '3.0.0'; ReleaseWaitSeconds = 0 } }
+    finally { & icacls.exe $Unreadable35 /remove:d $User27 | Out-Null }
+    Assert-True ($Refusal35.Report -match ('(?m)^Reason=.*' + [regex]::Escape($Unreadable35) + '.*cannot be read')) "The refusal does not name the unreadable directory: $($Refusal35.Report)"
+    Assert-Content -Path (Join-Path $InstallRoot35 'sub\nested.txt') -Expected 'n' -Message 'A refused upgrade changed the installed version.'
+    $LinkTarget35 = Join-Path $Root 'link-target35'
+    Set-State -Path (Join-Path $LinkTarget35 'morpheus.db')
+    $Link35 = Join-Path $InstallRoot35 'linked'
+    & $CmdExe '/c' 'mklink' '/J' "$Link35" "$LinkTarget35" | Out-Null
+    $Refusal35 = Get-Refusal -Name 'link' -Arguments @{ InstallRoot = $InstallRoot35; PayloadZip = $PayloadZip1; Version = '3.0.0' }
+    Assert-True ($Refusal35.Report -match ('(?m)^Reason=.*link.*' + [regex]::Escape($Link35))) "The refusal does not name the link: $($Refusal35.Report)"
+    Assert-StateKept -Path (Join-Path $LinkTarget35 'morpheus.db') -Message 'A refused upgrade followed a link.'
+    [System.IO.Directory]::Delete($Link35)
+
+    # Scenario 36: what is no state is an obsolete file, removed as before: an empty file, one shorter than the header of a
+    # database, one that only speaks of a database.
+    $InstallRoot36 = Join-Path $Root 'install36'
+    & $Engine -InstallRoot $InstallRoot36 -PayloadZip $PayloadZip1 -Version '1.0.0'
+    foreach ($Obsolete in @(@('empty.db', ''), @('short.db', 'SQLite'), @('notes\text.txt', 'about SQLite format 3 files'))) {
+        $Path = Join-Path $InstallRoot36 $Obsolete[0]
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Path) | Out-Null
+        [System.IO.File]::WriteAllText($Path, $Obsolete[1])
+    }
+    & $Engine -InstallRoot $InstallRoot36 -PayloadZip $PayloadZip2 -Version '2.0.0'
+    Assert-Content -Path (Join-Path $InstallRoot36 'morpheus.exe') -Expected 'v2-exe' -Message 'An obsolete file refused the upgrade.'
+    foreach ($Name in @('empty.db', 'short.db', 'notes', 'fileA.txt')) {
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $InstallRoot36 $Name))) "The upgrade kept an obsolete file: $Name"
+    }
+
+    # Scenario 37: a data or configuration root that is the program directory, or lies under it, is refused before anything is
+    # created, however it is written; a neighbour whose name starts the same way is accepted. The engine is started as Setup
+    # starts it, by the Windows PowerShell that expands short names.
+    function Invoke-WithRoots([string] $InstallRoot, [string] $DataRoot, [string] $ConfigRoot, [string] $Name, [string] $Registry = '') {
+        $Log = Join-Path $Root "logs-$Name\install.log"
+        $Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$Engine`" -InstallRoot `"$InstallRoot`" -PayloadZip `"$PayloadZip1`" -Version 1.0.0 " +
+            "-DataRoot `"$DataRoot`" -ConfigRoot `"$ConfigRoot`" -FailureLogPath `"$Log`""
+        if ($Registry -ne '') { $Arguments += " -ClientRegistryPath `"$Registry`"" }
+        $Process = Start-Process -FilePath $PowerShellExe -ArgumentList $Arguments -Wait -PassThru -WindowStyle Hidden
+        $Text = if (Test-Path -LiteralPath $Log) { Get-Content -Raw -LiteralPath $Log } else { '' }
+        return [pscustomobject]@{ ExitCode = $Process.ExitCode; Log = $Text }
+    }
+    $Outside37 = Join-Path $Root 'roots37\outside'
+    $InstallRoot37 = Join-Path $Root 'program directory 37'
+    $Outer37 = Join-Path $Root 'outer37'
+    New-Item -ItemType Directory -Force -Path (Join-Path $Outer37 'program') | Out-Null
+    $Alias37 = Join-Path $Root 'alias37'
+    & $CmdExe '/c' 'mklink' '/J' "$Alias37" "$Outer37" | Out-Null
+    $Refused37 = @(
+        @{ Name = 'verbatim'; Data = "\\?\$InstallRoot37\data"; Config = $Outside37; Says = 'data directory' }
+        @{ Name = 'device'; Data = "\\.\$InstallRoot37\data"; Config = $Outside37; Says = 'data directory' }
+        @{ Name = 'link'; Program = "$Outer37\program\new"; Data = "$Alias37\program\new\data"; Config = $Outside37; Says = 'data directory' }
+        @{ Name = 'data-under'; Data = "$InstallRoot37\data"; Config = $Outside37; Says = 'data directory' }
+        @{ Name = 'config-under'; Data = $Outside37; Config = "$InstallRoot37\deep\config"; Says = 'configuration directory' }
+        @{ Name = 'equal'; Data = $InstallRoot37; Config = $Outside37; Says = 'data directory' }
+        @{ Name = 'case-and-separator'; Data = $InstallRoot37.ToUpperInvariant() + '\DATA\.'; Config = $Outside37; Says = 'data directory' }
+        @{ Name = 'dots'; Data = "$Outside37\..\..\program directory 37\data"; Config = $Outside37; Says = 'data directory' }
+    )
+    foreach ($Case in $Refused37) {
+        $Program37 = if ($Case.ContainsKey('Program')) { $Case.Program } else { $InstallRoot37 }
+        $Run37 = Invoke-WithRoots -InstallRoot $Program37 -DataRoot $Case.Data -ConfigRoot $Case.Config -Name "roots-$($Case.Name)"
+        Assert-True ($Run37.ExitCode -ne 0) "The engine accepted a root under the program directory ($($Case.Name))."
+        Assert-True ($Run37.Log.Contains($Case.Says) -and $Run37.Log.Contains($Program37)) "The refusal does not name both directories ($($Case.Name)): $($Run37.Log)"
+        Assert-True ($Run37.Log.Contains('do not uninstall')) "The refusal does not warn about the uninstaller in place ($($Case.Name)): $($Run37.Log)"
+        Assert-True (-not (Test-Path -LiteralPath $Program37)) "A refused root created the program directory ($($Case.Name))."
+    }
+    $Run37 = Invoke-WithRoots -InstallRoot $InstallRoot37 -DataRoot "$InstallRoot37-data" -ConfigRoot "$Alias37\config" -Name 'roots-neighbour'
+    Assert-True ($Run37.ExitCode -eq 0) "The engine refused a neighbouring directory: $($Run37.Log)"
+    # The root of a drive, present or not, and the root of a share have no parent directory.
+    $Drive37 = $Root.Substring(0, 2)
+    $Absent37 = @([char[]](90..68) | ForEach-Object { "${_}:" } | Where-Object { -not (Test-Path -LiteralPath "$_\") })[0]
+    $Accepted37 = @("$Drive37\.", $Drive37, '\\localhost\morpheus-absent-share')
+    if ($Absent37) { $Accepted37 += @("$Absent37\.", "$Absent37\data") }
+    foreach ($Accepted in $Accepted37) {
+        foreach ($Pair in @(@($Accepted, $Outside37), @($Outside37, $Accepted))) {
+            $Run37 = Invoke-WithRoots -InstallRoot $InstallRoot37 -DataRoot $Pair[0] -ConfigRoot $Pair[1] -Name 'roots-of-a-drive'
+            Assert-True ($Run37.ExitCode -eq 0) "The engine refused a root outside the program directory ($Accepted): $($Run37.Log)"
+        }
+    }
+    $Run37 = Invoke-WithRoots -InstallRoot $InstallRoot37 -DataRoot 'bad|name' -ConfigRoot $Outside37 -Name 'roots-malformed'
+    Assert-True ($Run37.ExitCode -ne 0 -and $Run37.Log.Contains('the data directory bad|name cannot be compared')) "The refusal does not name the malformed root: $($Run37.Log)"
+    $ShortRoot37 = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($InstallRoot37).ShortPath
+    $ShortRoots37 = if ($ShortRoot37.Contains('~')) { 'PASS' } else { 'NOT-EXERCISED(no short names on this volume)' }
+    foreach ($Pair in @(@($InstallRoot37, "$ShortRoot37\data"), @($ShortRoot37, "$InstallRoot37\data"))) {
+        $Run37 = Invoke-WithRoots -InstallRoot $Pair[0] -DataRoot $Pair[1] -ConfigRoot $Outside37 -Name 'roots-short'
+        Assert-True ($Run37.ExitCode -ne 0 -and $Run37.Log.Contains('data directory')) "A short name hid a root under the program directory: $($Run37.Log)"
+    }
+
+    # Scenario 38: a root the client registry names is a state although nothing in it has a known name, also where an
+    # interrupted transaction left it. Once moved it refuses nothing more, although the registry still names it. A registry
+    # that cannot be read refuses.
+    $InstallRoot38 = Join-Path $Root 'install38'
+    $Registry38 = Join-Path $Root 'registry38.json'
+    $Arguments38 = @{ InstallRoot = $InstallRoot38; PayloadZip = $PayloadZip2; Version = '2.0.0'; ClientRegistryPath = $Registry38 }
+    foreach ($Shape in @(
+            @{ dataRoot = $Outside37; configRoot = "$InstallRoot38\settings" }
+            @{ dataRoot = $Outside37; clients = @(@{ id = 'codex'; dataRoot = "$InstallRoot38\settings"; configRoot = $Outside37 }) })) {
+        Set-Content -LiteralPath $Registry38 -Value ($Shape | ConvertTo-Json -Depth 8) -Encoding ascii
+        foreach ($Place in @('settings', '.install-rollback\settings')) {
+            New-Payload -Directory $InstallRoot38 -Files @{ '.morpheus-install.json' = $OwnedMarker; 'morpheus.exe' = 'v1-exe'; "$Place\mine.conf" = 'mine' }
+            Set-Journal -InstallRoot $InstallRoot38 -Json '{"phase":"committed","version":"1.0.0","payload":["morpheus.exe"]}'
+            $Refusal38 = Get-Refusal -Name 'registry' -Arguments $Arguments38
+            Assert-True ($Refusal38.Report.Contains((Join-Path $InstallRoot38 $Place))) "The refusal does not name the registered root: $($Refusal38.Report)"
+            Assert-Content -Path (Join-Path $InstallRoot38 "$Place\mine.conf") -Expected 'mine' -Message 'A refused upgrade touched a registered root.'
+        }
+        Remove-Item -LiteralPath (Join-Path $InstallRoot38 '.install-rollback') -Recurse -Force
+        & $Engine @Arguments38
+        Assert-Content -Path (Join-Path $InstallRoot38 'morpheus.exe') -Expected 'v2-exe' -Message 'A registered root that no longer exists refused the upgrade.'
+    }
+    Set-Content -LiteralPath $Registry38 -Value '{"dataRoot":' -Encoding ascii
+    $Refusal38 = Get-Refusal -Name 'registry-damaged' -Arguments $Arguments38
+    Assert-True ($Refusal38.Report -match ('(?m)^Reason=.*' + [regex]::Escape($Registry38) + '.*cannot be read')) "The refusal does not name the damaged registry: $($Refusal38.Report)"
+    Assert-True ($Refusal38.Report -match '(?m)^Reason=.*repair it or move it away') "The refusal does not say what to do with the damaged registry: $($Refusal38.Report)"
+    Remove-Item -LiteralPath $Registry38 -Force
+    & $Engine @Arguments38
+    [System.IO.Directory]::Delete($Alias37)
+
+    # Scenario 39: a state another program holds without sharing it is not taken for an absent one.
+    $InstallRoot39 = Join-Path $Root 'install39'
+    & $Engine -InstallRoot $InstallRoot39 -PayloadZip $PayloadZip1 -Version '1.0.0'
+    $State39 = Join-Path $InstallRoot39 'data\morpheus.db'
+    Set-State -Path $State39
+    $Handle = [System.IO.File]::Open($State39, 'Open', 'Read', 'None')
+    try { $Refusal39 = Get-Refusal -Name 'held-state' -Arguments @{ InstallRoot = $InstallRoot39; PayloadZip = $PayloadZip2; Version = '2.0.0'; ReleaseWaitSeconds = 1 } }
+    finally { $Handle.Close() }
+    Assert-True ($Refusal39.Report.Contains("HeldPath=$State39")) "The refusal does not name the held state: $($Refusal39.Report)"
+    Assert-StateKept -Path $State39 -Message 'A refused upgrade touched a held state.'
+
+    # Scenario 40: the build asks the same search whether a payload carries a state; it changes nothing.
+    $Payload40 = Join-Path $Root 'payload40'
+    New-Payload -Directory $Payload40 -Files @{ 'morpheus.exe' = 'x'; 'app\x.jar' = 'x' }
+    & $Engine -InstallRoot $Payload40 -CheckPersistentState
+    Set-State -Path (Join-Path $Payload40 'app\seed.db')
+    $Failure40 = ''
+    try { & $Engine -InstallRoot $Payload40 -CheckPersistentState } catch { $Failure40 = $_.Exception.Message }
+    Assert-True ($Failure40.Contains((Join-Path $Payload40 'app\seed.db'))) "The search does not name the state of a payload: $Failure40"
+    Assert-StateKept -Path (Join-Path $Payload40 'app\seed.db') -Message 'The search changed a payload.'
+    Assert-True (@(Get-ChildItem -LiteralPath $Payload40 -Force).Count -eq 2) 'The search wrote into a payload.'
+
+    # Scenario 41: a database moved alone leaves its journal behind, which alone can undo a transaction half written. The
+    # journal is a state too, and the refusal says to move the database with the files beside it.
+    foreach ($Suffix in @('journal', 'wal', 'shm')) {
+        $InstallRoot41 = Join-Path $Root "install41-$Suffix"
+        & $Engine -InstallRoot $InstallRoot41 -PayloadZip $PayloadZip1 -Version '1.0.0'
+        Add-File -Path (Join-Path $InstallRoot41 "data\policies.db-$Suffix") -Text 'pages'
+        $Refusal41 = Get-Refusal -Name "companion-$Suffix" -Arguments @{ InstallRoot = $InstallRoot41; PayloadZip = $PayloadZip2; Version = '2.0.0' }
+        Assert-True ($Refusal41.Log.Contains("data\policies.db-$Suffix")) "The refusal does not name the file left behind: $($Refusal41.Log)"
+        Assert-True ($Refusal41.Log.Contains('the files beside it that start with its name') -and $Refusal41.Log.Contains('do not uninstall')) "The refusal does not say how to move a database: $($Refusal41.Log)"
+        Assert-Content -Path (Join-Path $InstallRoot41 "data\policies.db-$Suffix") -Expected 'pages' -Message 'A refused upgrade touched a file of a database.'
+    }
+
+    # Scenario 42: the plugins of a configuration, and what the MORPHEUS_* variables name, are a state. A variable that names
+    # the program directory itself adds nothing: an unknown file there cannot be told from an obsolete one.
+    $InstallRoot42 = Join-Path $Root 'install42'
+    $Arguments42 = @{ InstallRoot = $InstallRoot42; PayloadZip = $PayloadZip2; Version = '2.0.0' }
+    $Cases42 = @(
+        @{ File = 'settings\provider-plugins\mine.jar'; Named = 'settings\provider-plugins'; Variable = '' }
+        @{ File = 'mine\notes.conf'; Named = 'mine'; Variable = 'MORPHEUS_DATA_DIR' }
+        @{ File = 'mine\notes.conf'; Named = 'mine'; Variable = 'MORPHEUS_CONFIG_DIR' }
+        @{ File = 'mine\store.bin'; Named = 'mine\store.bin'; Variable = 'MORPHEUS_DB' }
+    )
+    foreach ($Case in $Cases42) {
+        New-Payload -Directory $InstallRoot42 -Files @{ '.morpheus-install.json' = $OwnedMarker; 'morpheus.exe' = 'v1-exe'; $Case.File = 'mine' }
+        $Named42 = Join-Path $InstallRoot42 $Case.Named
+        $Saved42 = if ($Case.Variable -ne '') { [Environment]::GetEnvironmentVariable($Case.Variable) }
+        try {
+            if ($Case.Variable -ne '') { [Environment]::SetEnvironmentVariable($Case.Variable, $Named42) }
+            $Refusal42 = Get-Refusal -Name 'named-root' -Arguments $Arguments42
+            Assert-True ($Refusal42.Report.Contains("$Named42;")) "The refusal does not name the state ($($Case.Variable), $($Case.File)): $($Refusal42.Report)"
+            Assert-Content -Path (Join-Path $InstallRoot42 $Case.File) -Expected 'mine' -Message 'A refused upgrade touched a configuration.'
+            Remove-Item -LiteralPath $Named42 -Recurse -Force
+            & $Engine @Arguments42
+        }
+        finally { if ($Case.Variable -ne '') { [Environment]::SetEnvironmentVariable($Case.Variable, $Saved42) } }
+        Assert-Content -Path (Join-Path $InstallRoot42 'morpheus.exe') -Expected 'v2-exe' -Message "A variable that names nothing refused the upgrade ($($Case.Variable))."
+    }
+    Add-File -Path (Join-Path $InstallRoot42 'obsolete.txt') -Text 'old'
+    $Saved42 = $env:MORPHEUS_DATA_DIR
+    try {
+        $env:MORPHEUS_DATA_DIR = $InstallRoot42
+        & $Engine @Arguments42
+    }
+    finally { [Environment]::SetEnvironmentVariable('MORPHEUS_DATA_DIR', $Saved42) }
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $InstallRoot42 'obsolete.txt'))) 'A variable that names the program directory kept an obsolete file.'
+
+    # The root of a drive is compared like any other; a value that is no path refuses, and the refusal says who gives it.
+    $Program42 = Join-Path $Root 'install42 names'
+    $Registry42 = Join-Path $Root 'registry42.json'
+    foreach ($Case in @(
+            @{ Value = "$Drive37\"; Accepted = $true }
+            @{ Value = $Drive37; Accepted = $true }
+            @{ Value = '\\localhost\morpheus-absent-share'; Accepted = $true }
+            @{ Value = 'bad|name'; Accepted = $false })) {
+        foreach ($Variable in @('MORPHEUS_DATA_DIR', 'MORPHEUS_CONFIG_DIR', 'MORPHEUS_DB', '')) {
+            Set-Content -LiteralPath $Registry42 -Value (@{ clients = @(@{ id = 'codex'; dataRoot = $(if ($Variable -eq '') { $Case.Value } else { $Outside37 }) }) } | ConvertTo-Json -Depth 8) -Encoding ascii
+            $Saved42 = if ($Variable -ne '') { [Environment]::GetEnvironmentVariable($Variable) }
+            try {
+                if ($Variable -ne '') { [Environment]::SetEnvironmentVariable($Variable, $Case.Value) }
+                $Run42 = Invoke-WithRoots -InstallRoot $Program42 -DataRoot $Outside37 -ConfigRoot $Outside37 -Name "named-$($Case.Accepted)" -Registry $Registry42
+            }
+            finally { if ($Variable -ne '') { [Environment]::SetEnvironmentVariable($Variable, $Saved42) } }
+            if ($Case.Accepted) { Assert-True ($Run42.ExitCode -eq 0) "The engine refused $($Case.Value), given by '$Variable': $($Run42.Log)"; continue }
+            $Giver42 = if ($Variable -ne '') { "$Variable $($Case.Value)" } else { "dataRoot $($Case.Value) in the registry of the MCP clients $Registry42" }
+            Assert-True ($Run42.ExitCode -ne 0 -and @($Run42.Log -split "`r?`n" -ne '')[-1].Contains("$Giver42 cannot be compared")) "The refusal does not say who gives the malformed value ('$Variable'): $($Run42.Log)"
+        }
+    }
+
+    # Scenario 43: a state written after the search, while the engine sets the installed version aside, comes back with it.
+    # The directory held here stops the engine between the launcher and the directory that receives the state.
+    $InstallRoot43 = Join-Path $Root 'install43'
+    & $Engine -InstallRoot $InstallRoot43 -PayloadZip $PayloadZip1 -Version '1.0.0'
+    Add-File -Path (Join-Path $InstallRoot43 'aaa\held.txt') -Text 'held'
+    Add-File -Path (Join-Path $InstallRoot43 'notes\text.txt') -Text 'n'
+    $Log43 = Join-Path $Root 'logs43\install.log'
+    $Handle = [System.IO.File]::Open((Join-Path $InstallRoot43 'aaa\held.txt'), 'Open', 'Read', 'Read')
+    try {
+        $Late43 = Start-Process -FilePath $PowerShellExe -PassThru -WindowStyle Hidden -ArgumentList ("-NoProfile -ExecutionPolicy Bypass " +
+            "-File `"$Engine`" -InstallRoot `"$InstallRoot43`" -PayloadZip `"$PayloadZip2`" -Version 2.0.0 -ReleaseWaitSeconds 60 -FailureLogPath `"$Log43`"")
+        [void]$Late43.Handle
+        $Deadline43 = [DateTime]::UtcNow.AddSeconds(60)
+        while (-not (Test-Path -LiteralPath (Join-Path $InstallRoot43 '.install-rollback\morpheus.exe'))) {
+            Assert-True (-not $Late43.HasExited -and [DateTime]::UtcNow -lt $Deadline43) 'The engine did not reach the held file.'
+            Start-Sleep -Milliseconds 50
+        }
+        Set-State -Path (Join-Path $InstallRoot43 'notes\late.db')
+    }
+    finally { $Handle.Close() }
+    Assert-True ($Late43.WaitForExit(120000)) 'The engine did not end once the file was released.'
+    Assert-StateKept -Path (Join-Path $InstallRoot43 'notes\late.db') -Message 'The state written late did not come back.'
+    Assert-True ($Late43.ExitCode -ne 0) 'The engine reported success although it met a state.'
+    Assert-Content -Path (Join-Path $InstallRoot43 'morpheus.exe') -Expected 'v1-exe' -Message 'The installed version did not come back.'
+    $Text43 = Get-Content -Raw -LiteralPath $Log43
+    Assert-True ($Text43.Contains((Join-Path $InstallRoot43 'notes\late.db')) -and -not $Text43.Contains('.install-rollback')) "The refusal does not name the place the state came back to: $Text43"
+
+    # Scenario 44: the staging directory an interrupted transaction left is searched before it is deleted.
+    $InstallRoot44 = Join-Path $Root 'install44'
+    New-Payload -Directory $InstallRoot44 -Files @{ '.morpheus-install.json' = $OwnedMarker; 'morpheus.exe' = 'v1-exe'; '.install-rollback\old.txt' = 'old' }
+    $State44 = Join-Path $InstallRoot44 '.install-staging\seed.db'
+    foreach ($Phase44 in @('setting-aside', 'committed')) {
+        Set-State -Path $State44
+        Set-Journal -InstallRoot $InstallRoot44 -Json "{`"phase`":`"$Phase44`",`"version`":`"1.0.0`",`"payload`":[`"morpheus.exe`"]}"
+        $Refusal44 = Get-Refusal -Name 'staging' -Arguments @{ InstallRoot = $InstallRoot44; PayloadZip = $PayloadZip2; Version = '2.0.0' }
+        Assert-True ($Refusal44.Log.Contains($State44)) "The refusal does not name the state in the staging directory: $($Refusal44.Log)"
+        Assert-StateKept -Path $State44 -Message "Settling a transaction deleted the staging directory ($Phase44)."
+    }
+    Remove-Item -LiteralPath $State44 -Force
+    & $Engine -InstallRoot $InstallRoot44 -PayloadZip $PayloadZip2 -Version '2.0.0'
+    Assert-Content -Path (Join-Path $InstallRoot44 'morpheus.exe') -Expected 'v2-exe' -Message 'The upgrade was not possible once the state was moved out of the staging directory.'
+
+    # Scenario 45: a program writes again where an entry was set aside, so that entry cannot go back. Each run names both
+    # places and deletes neither; once the user moved the new one, the installed version comes back whole.
+    $InstallRoot45 = Join-Path $Root 'install45'
+    & $Engine -InstallRoot $InstallRoot45 -PayloadZip $PayloadZip1 -Version '1.0.0'
+    Add-File -Path (Join-Path $InstallRoot45 'notes\text.txt') -Text 'n'
+    Add-File -Path (Join-Path $InstallRoot45 'zzz\held.txt') -Text 'held'
+    $Log45 = Join-Path $Root 'logs45\install.log'
+    $Aside45 = Join-Path $InstallRoot45 '.install-rollback\notes'
+    $Again45 = Join-Path $InstallRoot45 'notes'
+    $Handle = [System.IO.File]::Open((Join-Path $InstallRoot45 'zzz\held.txt'), 'Open', 'Read', 'Read')
+    try {
+        $Late45 = Start-Process -FilePath $PowerShellExe -PassThru -WindowStyle Hidden -ArgumentList ("-NoProfile -ExecutionPolicy Bypass " +
+            "-File `"$Engine`" -InstallRoot `"$InstallRoot45`" -PayloadZip `"$PayloadZip2`" -Version 2.0.0 -ReleaseWaitSeconds 15 -FailureLogPath `"$Log45`"")
+        [void]$Late45.Handle
+        $Deadline45 = [DateTime]::UtcNow.AddSeconds(60)
+        while (-not (Test-Path -LiteralPath $Aside45)) {
+            Assert-True (-not $Late45.HasExited -and [DateTime]::UtcNow -lt $Deadline45) 'The engine did not reach the held file.'
+            Start-Sleep -Milliseconds 50
+        }
+        Set-State -Path (Join-Path $Aside45 'late.db')
+        Add-File -Path (Join-Path $Again45 'new.txt') -Text 'new'
+    }
+    finally { $Handle.Close() }
+    Assert-True ($Late45.WaitForExit(120000)) 'The engine did not end once the file was released.'
+    Assert-True ($Late45.ExitCode -ne 0) 'The engine reported success although an entry could not go back.'
+    $Texts45 = @((Get-Content -Raw -LiteralPath $Log45))
+    foreach ($Name45 in @('back-first', 'back-again')) {
+        $Texts45 += (Get-Refusal -Name $Name45 -Arguments @{ InstallRoot = $InstallRoot45; PayloadZip = $PayloadZip2; Version = '2.0.0'; ReleaseWaitSeconds = 0 }).Log
+    }
+    foreach ($Text in $Texts45) {
+        Assert-True ($Text.Contains("$Again45 already exists") -and $Text.Contains($Aside45)) "The refusal does not name both places: $Text"
+        Assert-True ($Text.Contains("move $Again45 out of $InstallRoot45") -and $Text.Contains('do not uninstall')) "The refusal does not say what to do: $Text"
+        Assert-True (-not $Text.Contains('running the installer again restores it') -and -not $Text.Contains('no program is seen holding it')) "The refusal is misleading: $Text"
+    }
+    Assert-StateKept -Path (Join-Path $Aside45 'late.db') -Message 'The entry set aside was touched.'
+    Assert-Content -Path (Join-Path $Again45 'new.txt') -Expected 'new' -Message 'The entry written again was touched.'
+    [System.IO.Directory]::Move($Again45, (Join-Path $Root 'moved45'))
+    $Refusal45 = Get-Refusal -Name 'back-restored' -Arguments @{ InstallRoot = $InstallRoot45; PayloadZip = $PayloadZip2; Version = '2.0.0' }
+    Assert-True ($Refusal45.Log.Contains((Join-Path $Again45 'late.db'))) "The refusal does not name the state that came back: $($Refusal45.Log)"
+    Assert-StateKept -Path (Join-Path $Again45 'late.db') -Message 'The state did not come back.'
+    Assert-Content -Path (Join-Path $InstallRoot45 'morpheus.exe') -Expected 'v1-exe' -Message 'The installed version did not come back.'
+
+    # Scenario 46: a program writes a state where the new version is about to put a directory. Going back deletes what the new
+    # version put in place, so that is searched first, in the failed run as in the next ones; nothing is deleted.
+    $InstallRoot46 = Join-Path $Root 'install46'
+    & $Engine -InstallRoot $InstallRoot46 -PayloadZip $PayloadZip1 -Version '1.0.0'
+    Add-File -Path (Join-Path $InstallRoot46 'sub\old.txt') -Text 'old'
+    Add-File -Path (Join-Path $InstallRoot46 'zzz\held.txt') -Text 'held'
+    $Log46 = Join-Path $Root 'logs46\install.log'
+    $Aside46 = Join-Path $InstallRoot46 '.install-rollback\sub'
+    $State46 = Join-Path $InstallRoot46 'sub\again.db'
+    $Handle = [System.IO.File]::Open((Join-Path $InstallRoot46 'zzz\held.txt'), 'Open', 'Read', 'Read')
+    try {
+        $Late46 = Start-Process -FilePath $PowerShellExe -PassThru -WindowStyle Hidden -ArgumentList ("-NoProfile -ExecutionPolicy Bypass " +
+            "-File `"$Engine`" -InstallRoot `"$InstallRoot46`" -PayloadZip `"$PayloadZip2`" -Version 2.0.0 -ReleaseWaitSeconds 15 -FailureLogPath `"$Log46`"")
+        [void]$Late46.Handle
+        $Deadline46 = [DateTime]::UtcNow.AddSeconds(60)
+        while (-not (Test-Path -LiteralPath $Aside46)) {
+            Assert-True (-not $Late46.HasExited -and [DateTime]::UtcNow -lt $Deadline46) 'The engine did not reach the held file.'
+            Start-Sleep -Milliseconds 50
+        }
+        Set-State -Path $State46
+    }
+    finally { $Handle.Close() }
+    Assert-True ($Late46.WaitForExit(120000)) 'The engine did not end once the file was released.'
+    Assert-StateKept -Path $State46 -Message 'Going back deleted a state written where the new version goes.'
+    Assert-True ($Late46.ExitCode -ne 0) 'The engine reported success although it met a state.'
+    $Texts46 = @((Get-Content -Raw -LiteralPath $Log46))
+    $Texts46 += (Get-Refusal -Name 'payload-place' -Arguments @{ InstallRoot = $InstallRoot46; PayloadZip = $PayloadZip2; Version = '2.0.0'; ReleaseWaitSeconds = 0 }).Log
+    foreach ($Text in $Texts46) {
+        Assert-True ($Text.Contains("upgrade replaces: $State46;") -and $Text.Contains('do not uninstall')) "The refusal does not name the state: $Text"
+    }
+    Assert-StateKept -Path $State46 -Message 'The next run deleted the state.'
+    Assert-Content -Path (Join-Path $InstallRoot46 '.install-rollback\morpheus.exe') -Expected 'v1-exe' -Message 'The installed version set aside was touched.'
+    Move-Item -LiteralPath (Join-Path $InstallRoot46 'sub') -Destination (Join-Path $Root 'moved46')
+    & $Engine -InstallRoot $InstallRoot46 -PayloadZip $PayloadZip2 -Version '2.0.0'
+    Assert-Content -Path (Join-Path $InstallRoot46 'morpheus.exe') -Expected 'v2-exe' -Message 'The upgrade was not possible once the state was moved.'
     Write-Host 'MORPHEUS transactional upgrade verification: PASS' -ForegroundColor Green
     Write-Host ('fresh-install=PASS idempotent=PASS upgrade-obsolete-cleanup=PASS foreign-refusal=PASS reparse-refusal=PASS verify-before-activate=PASS checksum-mismatch=PASS crash-recovery=PASS held-briefly=PASS held-refusal-keeps-installed=PASS retry-after-failure=PASS crash-while-setting-aside=PASS ' +
         'failed-activation=PASS failed-restoration=PASS crash-after-activation=PASS unknown-journal=PASS ' +
         'obsolete-rollback=PASS foreign-with-journal=PASS exit-code=PASS foreign-module-path=PASS program-survey=PASS open-programs-refusal=PASS ' +
         "accepted-close=PASS relaunching-client=PASS short-path=$ShortPath24 foreign-holder=PASS killed-after-each-operation=PASS($KillPoints points, $RecoveryPoints points of the next runs, $KilledStates distinct states) " +
-        'refusal-without-held-file=PASS first-installation-refusal=PASS foreign-programs=PASS early-error=PASS unreadable-program=PASS late-program=PASS missing-list=PASS')
+        'refusal-without-held-file=PASS first-installation-refusal=PASS foreign-programs=PASS early-error=PASS unreadable-program=PASS late-program=PASS missing-list=PASS ' +
+        "state-refusal=PASS state-in-interrupted-transaction=PASS unreadable-directory=PASS link-refusal=PASS obsolete-without-state=PASS " +
+        "roots-under-program=PASS short-roots=$ShortRoots37 registered-roots=PASS held-state=PASS payload-check=PASS database-companions=PASS named-roots=PASS late-state=PASS staging=PASS entry-written-again=PASS state-at-payload-place=PASS")
 }
 finally {
     # The stand-in programs end by themselves when this file appears; no process is searched for or stopped here.

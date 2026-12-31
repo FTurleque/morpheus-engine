@@ -162,9 +162,10 @@ Une **mesure datée** ne se réécrit pas. Seule une affirmation courante se met
 ./mvnw test -pl morpheus-architecture-tests -Dtest=CoverageQualityGateTest
 ./mvnw test -pl morpheus-architecture-tests -Dtest=CoverageQualificationEvidenceTest
 ./mvnw test -pl morpheus-architecture-tests -Dtest=CoverageScaleSeparationTest
-./mvnw test -pl morpheus-coverage-report
+cat morpheus-architecture-tests/target/m21-aggregate-coverage-summary.txt   # relevé agrégé, écrit par le clean verify
 ```
 
-Les deux gates exigent un `clean verify` complet préalable : ils refusent un réacteur à moitié
+Le gate agrégé ne tourne que dans `clean verify` : aucune commande `test` ne le lance, son verdict se lit dans le build et
+sa mesure dans le relevé. Les deux gates exigent un `clean verify` complet : ils refusent un réacteur à moitié
 construit et **nomment** les modules dont le rapport manque, en séparant « jamais construit par
 cette invocation » de « construit sans produire de rapport ».

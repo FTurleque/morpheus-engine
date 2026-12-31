@@ -46,7 +46,8 @@ que l'opérateur en lit.
   à l'ouverture : un fichier restreint après sa création laisserait lire le jeton par un descripteur ouvert avant.
 - `[DÉCISION]` Sous Windows, l'accès reste au compte d'exécution même quand un autre principal de confiance possède le
   fichier : un processus élevé crée des fichiers que possède le groupe Administrators, inactif pour les clients non
-  élevés du même compte. `hardenFile`, qui sert aussi à la base, donne toujours l'accès au propriétaire.
+  élevés du même compte. `hardenFile` et `hardenDirectory`, qui servent aussi à la base, donnent
+  l'accès au même compte.
 - `[DÉCISION]` Le compte d'exécution est cherché sous Windows par son nom qualifié (`USERDOMAIN\user.name`), puis par son
   nom seul si aucun compte ne répond : un nom seul désigne d'abord un compte local homonyme. Le même compte décide de la
   confiance envers le propriétaire de la base. `ProcessHandle`, qui rend aussi le nom qualifié, est refusé à

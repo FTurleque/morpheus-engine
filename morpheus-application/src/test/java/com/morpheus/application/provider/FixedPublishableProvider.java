@@ -4,6 +4,8 @@ import com.morpheus.application.identity.EntityIdentityResolver;
 import com.morpheus.application.read.ProviderReadRequest;
 import com.morpheus.application.read.ProviderReadResult;
 import com.morpheus.application.read.SpecificationContentReader;
+import com.morpheus.domain.diagnostic.Diagnostic;
+import com.morpheus.domain.diagnostic.DiagnosticCode;
 import com.morpheus.domain.provider.ProviderCapability;
 import com.morpheus.domain.provider.ProviderCapabilitySet;
 import com.morpheus.domain.provider.ProviderId;
@@ -13,19 +15,36 @@ import com.morpheus.domain.provider.ProviderProbeStatus;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** A provider whose probe answers a fixed status and capabilities, and records the roots it was asked about. */
 public final class FixedPublishableProvider implements SpecificationProvider {
     private final ProviderId id;
     private final ProviderProbeStatus status;
     private final ProviderCapabilitySet capabilities;
+    private final List<Diagnostic> diagnostics;
     private final List<Path> probedRoots = new ArrayList<>();
 
     private FixedPublishableProvider(ProviderId id, ProviderProbeStatus status, ProviderCapabilitySet capabilities) {
+        this(id, status, capabilities, List.of());
+    }
+
+    private FixedPublishableProvider(
+            ProviderId id, ProviderProbeStatus status, ProviderCapabilitySet capabilities, List<Diagnostic> diagnostics) {
         this.id = id;
         this.status = status;
         this.capabilities = capabilities;
+        this.diagnostics = List.copyOf(diagnostics);
+    }
+
+    /** A provider that recognizes the workspace and does not support it, with the {@code messages} that say why. */
+    public static FixedPublishableProvider undecided(String id, ProviderProbeStatus status, String... messages) {
+        return new FixedPublishableProvider(new ProviderId(id), status, ProviderCapabilitySet.of(),
+                Stream.of(messages)
+                        .map(message -> Diagnostic.error(DiagnosticCode.INVALID_SOURCE, message, Map.of()))
+                        .toList());
     }
 
     public static FixedPublishableProvider supporting(String id) {
@@ -64,7 +83,7 @@ public final class FixedPublishableProvider implements SpecificationProvider {
     public ProviderProbeResult probe(Path workspaceRoot) {
         probedRoots.add(workspaceRoot);
         return new ProviderProbeResult(id, "1", status, Optional.empty(), Optional.empty(), Optional.empty(),
-                capabilities, false, List.of());
+                capabilities, false, diagnostics);
     }
 
     private record NoContentReader(ProviderId providerId) implements SpecificationContentReader {

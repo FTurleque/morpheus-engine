@@ -16,8 +16,9 @@ Lecteurs concernés, tous dans `com.morpheus.provider.openspec` :
 | `OpenSpecChangeMetadataReader` | groupe `changes` : `proposal.md`, contraintes, décisions de conception, tâches, des changements actifs et archivés |
 | `OpenSpecRequirementDeltaReader` | groupe `requirement-deltas` : `openspec/changes/<change>/specs/**/spec.md` |
 | `OpenSpecWorkspaceListing` | énumération des racines de changement, actives et archivées, et des `spec.md`, vérifiée contre le budget |
+| `OpenSpecDirectoryBoundary` | refus d'un répertoire atteint par un lien, avant et après son énumération, et d'un document lié |
 | `OpenSpecChangeRoot` | une racine de changement, son rangement et la date d'archivage que porte son nom |
-| `OpenSpecCodeFences` | masque des blocs de code, partagé par les lecteurs courant et de deltas |
+| `OpenSpecCodeFences` | masque des blocs de code, partagé par les trois lecteurs |
 | `OpenSpecSourceAttribution` | rattachement d'un échec au fichier qui l'a causé |
 | `OpenSpecSpecificationProvider.SOURCE_DIRECTORIES` | les répertoires que lit le provider, que `sync` passe au scan des sources |
 
@@ -35,6 +36,12 @@ Les capacités annoncées dépendent des répertoires présents :
 | `openspec/changes/archive/` | `READ_HISTORY`, `READ_ARCHIVES` |
 
 OpenSpec ne revendique jamais `READ_ACCEPTANCE_CRITERIA`.
+
+Ni `openspec`, ni un de ces répertoires, ni un dossier de changement ou son `specs`, ni un document lu ne peut être un lien
+symbolique ou une jonction Windows.
+Un lien, même rompu, compte comme présent : la lecture le refuse sous son nom (`INVALID_SOURCE`), sans énumérer sa cible, et
+rien n'est publié. Pour lire l'espace de travail, remplacer le lien par ce qu'il désigne
+([règles et statuts](specifications/openspec-provider-reading.md#répertoire-atteint-par-un-lien-r11)).
 
 ## Groupes, catégories et statuts
 
@@ -59,7 +66,8 @@ Le lecteur de contenu lit trois groupes indépendamment, pour qu'un groupe en é
   | `EXTERNAL_REFERENCES` | l'ingestion des références externes depuis OpenSpec n'est pas définie |
 
 - `ARCHIVES` compte les changements archivés, décrits ci-dessous ; un espace de travail sans `openspec/changes/archive/`
-  la rend `ABSENT`.
+  la rend `ABSENT`. Elle est `PARTIAL` (`PARTIAL_INGESTION`) quand l'archive dépasse son budget, même si aucun changement
+  archivé n'y tient ; les catégories du groupe `changes` le sont alors aussi.
 
 La fixture `experiments/m0/fixtures/openspec-partial` illustre une lecture partielle : `CURRENT_SPECIFICATIONS` et
 `REQUIREMENTS` sont `READ`, `SCENARIOS` est `PARTIAL`, `CHANGES` est `ABSENT`, et un `PARTIAL_INGESTION` est émis ; les
@@ -67,9 +75,9 @@ La fixture `experiments/m0/fixtures/openspec-partial` illustre une lecture parti
 
 ## Changements actifs et archivés
 
-`OpenSpecWorkspaceListing` rend deux listes de racines (`OpenSpecChangeRoot`), vérifiées contre le budget d'ingestion :
-`activeChangeRoots`, les répertoires de `openspec/changes/` hors `archive`, et `archivedChangeRoots`, ceux de
-`openspec/changes/archive/`. Le nom `archive` est réservé : ce n'est jamais un changement.
+`OpenSpecWorkspaceListing` rend deux listes de racines (`OpenSpecChangeRoot`) : `activeChangeRoots`, les répertoires de
+`openspec/changes/` hors `archive`, vérifiés contre le budget du contenu courant, avec le refus de chaque lien, et `archivedChangeRoots`, les plus récents de
+`openspec/changes/archive/`, au plus autant que la borne de fichiers du budget de l'archive. Le nom `archive` est réservé : ce n'est jamais un changement.
 
 ```mermaid
 flowchart TD
@@ -90,10 +98,17 @@ flowchart TD
   est donc distincte de celle d'un changement actif de même nom, et le changement qu'on archive reçoit une identité
   nouvelle.
 - Une archive illisible est refusée comme un changement actif illisible : la publication s'arrête et nomme le fichier.
-- L'archive est lue quand `ARCHIVES` ou une catégorie du groupe `changes` est demandée.
+- `OpenSpecArchiveReader` lit les archivés du plus récent au plus ancien, sous une session de budget à eux : au-delà d'une borne,
+  les plus anciens sont laissés de côté, comptés et annoncés, sans refuser le contenu courant
+  ([budget d'un provider](specifications/provider-ingestion-budget.md#une-session-pour-larchive-r4)).
+- L'archive est lue quand `ARCHIVES` ou une catégorie du groupe `changes` est demandée, sauf par une requête qui exclut les
+  changements archivés : elle n'est alors ni listée ni ouverte, et le détail des rapports `READ` et `ABSENT` du groupe le dit
+  ([lecture courante](specifications/current-workspace-read.md)).
 
 Ce que l'historique devient dans un snapshot est décrit dans
-[lecture des changements historiques](specifications/historical-change-reading.md).
+[lecture des changements historiques](specifications/historical-change-reading.md). Des deltas d'un changement archivé, seuls
+les titres d'exigence par section et les paires d'un renommage sont lus, comme
+[écritures déclarées](specifications/requirement-change-history.md) : ni énoncé ni scénario, et rien n'est proposé ni lié.
 
 ## Décodage des fichiers
 
@@ -123,8 +138,9 @@ Une évolution des gabarits se constate par un test en échec, pas chez un utili
 
 ## Masque des blocs de code
 
-Les lecteurs courant et de deltas décident de la structure d'un fichier à travers un même masque, `OpenSpecCodeFences`.
-Sa référence est OpenSpec amont (`buildCodeFenceMask`, `src/core/parsers/code-fence.ts`), pas CommonMark : c'est le
+Les lecteurs courant et de deltas décident de la structure d'un fichier à travers un même masque, `OpenSpecCodeFences` ;
+le lecteur de changements l'emploie pour les titres de `design.md`. Sa référence est OpenSpec amont
+(`buildCodeFenceMask`, `src/core/parsers/code-fence.ts`), pas CommonMark : c'est le
 format pour lequel ces fichiers sont écrits.
 
 - Un bloc s'ouvre sur une suite d'au moins trois ```` ` ```` ou `~`, précédée de n'importe quelle indentation et suivie
@@ -139,10 +155,23 @@ CommonMark limiterait l'indentation à trois espaces et refuserait une info stri
 CommonMark ferait disparaître, par exemple, une exigence placée après un bloc indenté de quatre espaces contenant
 `## Overview` en colonne 0, qu'OpenSpec tient pour bien formé.
 
+## Titres de niveau deux
+
+Un titre de niveau deux est `##` en colonne 0 suivi d'au moins un blanc, comme chez OpenSpec amont (`^##\s+`). Un blanc est
+celui du `\s` de JavaScript : espace, tabulation, espace insécable et autres blancs Unicode. Les trois lecteurs en partagent
+la définition, `OpenSpecSourceText` : `##<TAB>Notes` et `##<U+00A0>Notes` commencent une section et terminent la précédente
+comme `## Notes`. `##` seul et `##Notes` sont du texte.
+
+Les sections lues par leur nom (`Purpose`, `Intent`, `Constraints`…) sont comparées à leur titre débarrassé des blancs qui le
+bordent, quel que soit le nombre de blancs après `##`, l'indentation étant ignorée.
+
+Les mêmes blancs séparent les dièses du titre dans `### Requirement:`, `#### Scenario:`, `# Proposal:` et les décisions
+`### <titre>` de `design.md`, et sont retirés aux deux bouts du titre publié.
+
 ## Spécifications courantes
 
-- Une exigence (`### Requirement: <titre>`) se termine à l'exigence suivante ou à la prochaine ligne qui commence par
-  `## `. Un titre `### Requirement:` ou `## …` écrit dans un bloc de code n'ouvre ni ne ferme rien, pas plus que dans
+- Une exigence (`### Requirement: <titre>`) se termine à l'exigence suivante ou au prochain titre de
+  niveau deux. Un titre `### Requirement:` ou `## …` écrit dans un bloc de code n'ouvre ni ne ferme rien, pas plus que dans
   `## Purpose`.
 - Un bloc jamais fermé dans une spécification courante est nommé par un `UNCLOSED_CODE_FENCE` (`WARNING`, détails
   `provider`, `specification`, `fence` — la suite qui l'a ouvert —, `line` — la ligne d'ouverture, base 1), et les
@@ -156,14 +185,15 @@ Un fichier de delta est découpé en sections de niveau deux.
 
 1. **Sections normalisées.** `## ADDED Requirements`, `## MODIFIED Requirements` et `## REMOVED Requirements` (casse
    indifférente) posent le genre courant des exigences qui suivent.
-2. **Une section termine la précédente.** Toute ligne qui commence par le préfixe littéral `## ` et n'est pas une
-   section normalisée remet le genre courant à « aucun » : le genre ne traverse pas une section étrangère.
+2. **Une section termine la précédente.** Tout titre de niveau deux qui n'est pas une section normalisée remet
+   le genre courant à « aucun » : le genre ne traverse pas une section étrangère.
 3. **`## RENAMED Requirements` est reconnue, pas normalisée.** C'est une des quatre sections du format de delta OpenSpec
    amont. Elle termine la section précédente sans avertissement ; son contenu (`FROM:` / `TO:`) n'est pas normalisé,
    `RequirementDeltaKind` n'ayant pas de genre de renommage.
 4. **Le masque est symétrique.** Une ligne de section placée dans un bloc de code ne pose pas le genre et ne le remet
    pas à zéro : un exemple Markdown contenant `## Overview` ou `## REMOVED Requirements` ne change pas le genre des
-   exigences qui suivent.
+   exigences qui suivent, et ne termine pas l'exigence qui le contient. Un `### Requirement:` ou un `#### Scenario:`
+   écrit dans un bloc fermé est du texte : il n'est ni publié, ni compté comme sauté.
 5. **Une section non reconnue est nommée** : `UNRECOGNIZED_SECTION` (`WARNING`, détail `section` = le titre). Une section
    non reconnue qui ne contient aucune exigence laisse la catégorie `READ` : rien n'a été perdu que le modèle sache
    porter.
@@ -188,15 +218,11 @@ Exemples du comportement voulu :
 | `## REMOVED Requirements` / `Old`, puis `## Notes` / `A` | `REMOVED Old` | `UNRECOGNIZED_SECTION` `Notes`, `PARTIAL_INGESTION` `A` |
 | ligne 1 ```` ``` ```` jamais fermé, puis `## ADDED Requirements`, `### Requirement: A` | rien | `UNCLOSED_CODE_FENCE` ligne 1, `PARTIAL_INGESTION` `A` |
 | `## ADDED` / `A` + scénario ouvrant un bloc jamais fermé, puis `B` | `ADDED A` | bloc nommé, `B` nommée |
-| `## ADDED` / `A`, `## Notes`, exemple **fermé** contenant `## ADDED Requirements` et `### Requirement: Phantom` | `ADDED A` | `PARTIAL_INGESTION` `Phantom` |
+| `## ADDED` / `A`, `## Notes`, exemple **fermé** contenant `## ADDED Requirements` et un `### Requirement:` | `ADDED A` | `UNRECOGNIZED_SECTION` `Notes` |
 
-La dernière ligne est un faux positif assumé : la section de l'exemple est masquée, le genre reste « aucun » après
-`## Notes`, mais le titre d'exigence de l'exemple n'est pas masqué (voir « Écarts connus »), donc la catégorie passe
-`PARTIAL` à cause d'un exemple de code.
-
-Les trois fichiers de delta des fixtures du dépôt (`openspec-basic/.../add-remember-me`,
-`openspec-state-matrix/.../extend-timeout` et `.../shorten-timeout`) ne contiennent aucun bloc de code et se lisent sans
-aucun diagnostic ; leur sortie est figée par un test.
+Les deltas actifs des fixtures `openspec-basic` (`add-remember-me`) et `openspec-state-matrix` (`extend-timeout`,
+`shorten-timeout`) ne contiennent aucun bloc de code et se lisent sans aucun diagnostic ; leur sortie est figée par un
+test.
 
 ## Échecs, attribution et rejet par changement
 
@@ -222,7 +248,7 @@ aucun diagnostic ; leur sortie est figée par un test.
   (défaut, magasin d'identités) ne décrit aucune catégorie : il quitte la lecture tel quel.
 - **Deltas d'un changement rejeté** : ils sont retirés avec leurs preuves, puisqu'ils désigneraient un changement non
   publié, et `REQUIREMENT_DELTAS` passe `PARTIAL` (`[PARTIAL_INGESTION, INVALID_SOURCE]`) quand il en retire.
-- **Publication** : `sync` et `analyze-change` lisent par ce lecteur au travers de `ProjectContentIngestion`
+- **Publication** : `sync`, et `analyze-change` sans l'archive, lisent par ce lecteur au travers de `ProjectContentIngestion`
   (`morpheus-application`), qui refuse une lecture sans contenu, une catégorie `FAILED` ou une catégorie `PARTIAL` dont
   le rapport porte `INVALID_SOURCE`. Une catégorie `PARTIAL` pour une autre raison (exigence non normalisée, bloc de
   code jamais fermé, exigence sans scénario) est publiée avec ses diagnostics. Le refus est un échec d'état : il nomme
@@ -249,21 +275,21 @@ aucun diagnostic ; leur sortie est figée par un test.
   `UNCLOSED_CODE_FENCE`, est la valeur du locator du fichier : elle s'accorde avec le texte d'un refus pour tout nom
   sans `\`.
 
-## Écarts connus avec OpenSpec amont
+## Écarts connus
 
-Ces comportements sont connus et non corrigés ; les changer modifierait des deltas publiés.
+Ces comportements sont connus et non corrigés ; les changer modifierait des contenus publiés.
 
-- **Un `### Requirement:` écrit dans un bloc de code d'un delta crée une exigence.** OpenSpec amont le masque
-  (`requirement-blocks.ts`) ; le lecteur courant le masque, le lecteur de deltas non.
-- **Dans un delta, la fin d'une exigence ne consulte pas le masque.** Une ligne `## ` écrite dans un bloc **fermé** au
-  milieu du corps d'une exigence la termine : tout le texte et tous les scénarios qui la suivent dans cette exigence
-  sont perdus, sans diagnostic ; le genre est conservé et la section continue. Le lecteur courant, lui, ignore une telle
-  ligne.
-- **Un `#### Scenario:` écrit dans un bloc**, fermé ou non, reste rattaché à l'exigence qui le contient comme un vrai
-  scénario, dans les deux lecteurs. L'amont le masque (`requirement-text.ts`).
-- **Seul le préfixe littéral `## ` termine une section.** `##<TAB>Notes` et un titre indenté `   ## Notes` sont des
-  titres ATX valides en CommonMark mais ne terminent rien : une exigence placée dessous hérite du genre précédent.
+- **Un titre indenté ne termine aucune section.** `   ## Notes` est un titre ATX valide en CommonMark, mais ni ces lecteurs
+  ni OpenSpec amont n'y voient la fin de la section précédente : une exigence placée dessous hérite du genre précédent. Une
+  section lue par son nom est pourtant trouvée quand son titre est indenté ; son texte appartient alors aussi à la section
+  qui la précède.
 - **Le contenu d'une section `RENAMED`** n'est ni normalisé ni signalé.
+- **Une décision de `design.md` suivie d'une section `##`, puis d'un autre titre `###`**, absorbe cette section : seule la
+  dernière décision s'arrête au titre `##` suivant. Son texte et sa preuve citent alors des lignes qui ne sont pas les siennes.
+- **Un titre d'exigence sans blanc après les dièses, ou d'une autre casse**, comme `###Requirement: B` ou
+  `### requirement: B`, est accepté par l'amont et ignoré ici : son texte rejoint l'exigence précédente, sans diagnostic.
+- **Une suite de `#` à la fin d'un titre** est retirée par l'amont et gardée ici. `## ADDED Requirements ##` est signalée par
+  `UNRECOGNIZED_SECTION` ; une section lue par son nom, comme `## Purpose ##`, n'est pas trouvée.
 - **Un en-tête de delta bien formé placé après un bloc jamais fermé** ne publie pas ses exigences (règle 7 des deltas) ;
   ne masquer que les blocs fermés rendrait le genre, mais s'écarterait à la fois de l'amont et de CommonMark, pour qui un
   bloc non fermé se termine à la fin du document.
@@ -272,12 +298,14 @@ Ces comportements sont connus et non corrigés ; les changer modifierait des del
 
 - `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecRequirementDeltaReaderTest.java` :
   sections, masque, gardes de fermeture (longueur, caractère, texte après la suite, espace insécable), bloc jamais
-  fermé, faux positif `Phantom`, sortie figée des fixtures (`theRepositoryDeltaFixturesReadExactlyAsFrozen`).
+  fermé, exemple fermé sous une section étrangère, sortie figée des fixtures (`theRepositoryDeltaFixturesReadExactlyAsFrozen`).
 - `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecCurrentSpecificationReaderTest.java` :
   masque dans les spécifications courantes, section de niveau deux après la dernière exigence.
 - `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSpecificationContentReaderTest.java` :
   statuts par catégorie, espace de travail produit par la CLI (`aWorkspaceProducedByTheOpenSpecCliIsRead`), doublons,
   rejet par changement (`oneMalformedChangeNamesItsProposalAndLeavesTheValidChangeReadAsPartial`), BOM, attribution.
+- `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSourceTextTest.java` : limites d'un titre
+  de niveau deux (blancs, indentation, dièses seuls).
 - `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecChangeMetadataReaderTest.java` : les
   deux dialectes de proposal.
 - `morpheus-provider-openspec/src/test/java/com/morpheus/provider/openspec/OpenSpecSpecificationProviderTest.java` :

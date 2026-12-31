@@ -7,11 +7,14 @@ import com.morpheus.application.quality.ChangeCompletenessAssessment;
 import com.morpheus.application.quality.ChangeCompletenessService;
 import com.morpheus.application.quality.ChangeLifecycleQualityAssessment;
 import com.morpheus.application.quality.ChangeLifecycleQualityService;
+import com.morpheus.application.store.NamedChangeStanding;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.store.VersionedRequirementStore;
+import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.lifecycle.ChangeAbandonmentReason;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycle;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
@@ -67,6 +70,18 @@ public final class ChangeTransitionEvaluationService {
     public Optional<KnowledgeSnapshotMetadata> activeSnapshot(ProjectSpecificationId projectId) {
         Objects.requireNonNull(projectId, "projectId");
         return snapshotStore.activeSnapshot(projectId);
+    }
+
+    /**
+     * Refuses a change the ACTIVE snapshot does not hold, from a read of that change alone, so that a mutation names what
+     * is missing before it weighs any of its guards. A project without an ACTIVE snapshot is left to the evaluation.
+     */
+    public void requireChangeOfActiveSnapshot(ProjectSpecificationId projectId, ChangeId changeId) {
+        activeSnapshot(projectId)
+                .filter(snapshot -> contentStore.standingOf(snapshot.id(), changeId) == NamedChangeStanding.ABSENT)
+                .ifPresent(snapshot -> {
+                    throw ProjectEntityNotFoundException.change(changeId, contentStore, snapshot.id());
+                });
     }
 
     /**

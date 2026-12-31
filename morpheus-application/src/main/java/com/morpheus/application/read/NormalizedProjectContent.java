@@ -15,7 +15,9 @@ import com.morpheus.domain.project.ProjectSpecification;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
 import com.morpheus.domain.requirement.RequirementDeltaId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.requirement.RequirementWriting;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.specification.SpecificationId;
@@ -27,7 +29,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/** Coherent provider-neutral content produced by one normalization pass. */
+/**
+ * Coherent provider-neutral content produced by one normalization pass. {@code archivedChangesLeftOut} counts the
+ * archived changes the source holds and this content does not, because they exceed the budget of the archive: zero for a
+ * source without archive or whose archive was read whole. For a request without archived changes it says nothing of the
+ * archive, which was not read. {@code requirementHistory} holds what the archived changes declare to have written.
+ */
 public record NormalizedProjectContent(
         ProjectSpecification project,
         List<Specification> specifications,
@@ -40,7 +47,9 @@ public record NormalizedProjectContent(
         List<ImplementationTask> tasks,
         List<AcceptanceCriterion> acceptanceCriteria,
         List<Evidence> evidence,
-        List<Diagnostic> diagnostics) {
+        List<Diagnostic> diagnostics,
+        int archivedChangesLeftOut,
+        RequirementHistory requirementHistory) {
 
     public NormalizedProjectContent {
         Objects.requireNonNull(project, "project");
@@ -55,6 +64,10 @@ public record NormalizedProjectContent(
         acceptanceCriteria = List.copyOf(Objects.requireNonNull(acceptanceCriteria, "acceptanceCriteria"));
         evidence = List.copyOf(Objects.requireNonNull(evidence, "evidence"));
         diagnostics = List.copyOf(Objects.requireNonNull(diagnostics, "diagnostics"));
+        if (archivedChangesLeftOut < 0) {
+            throw new IllegalArgumentException("archivedChangesLeftOut must be >= 0");
+        }
+        Objects.requireNonNull(requirementHistory, "requirementHistory");
 
         Set<SpecificationId> specificationIds = new HashSet<>();
         for (Specification specification : specifications) {
@@ -93,6 +106,14 @@ public record NormalizedProjectContent(
             }
             if (change.filing().archived()) {
                 archivedChangeIds.add(change.id());
+            }
+        }
+
+        for (RequirementWriting writing : requirementHistory.writings()) {
+            requireKnownChange(writing.changeId(), changeIds, "requirement writing", writing.title());
+            if (!archivedChangeIds.contains(writing.changeId())) {
+                throw new IllegalArgumentException(
+                        "requirement writing belongs to a change that is not archived: " + writing.changeId());
             }
         }
 
@@ -192,10 +213,31 @@ public record NormalizedProjectContent(
                 List.of(),
                 List.of(),
                 evidence,
-                diagnostics);
+                diagnostics,
+                0,
+                RequirementHistory.none());
     }
 
-    /** Content of a source that states no acceptance criterion. */
+    /** This content with other diagnostics: every entity and the count of the archived changes left out are kept. */
+    public NormalizedProjectContent withDiagnostics(List<Diagnostic> replacement) {
+        return new NormalizedProjectContent(
+                project,
+                specifications,
+                requirements,
+                scenarios,
+                changes,
+                requirementDeltas,
+                constraints,
+                designDecisions,
+                tasks,
+                acceptanceCriteria,
+                evidence,
+                replacement,
+                archivedChangesLeftOut,
+                requirementHistory);
+    }
+
+    /** Content of a source that states no acceptance criterion, with no archived change left out. */
     public static NormalizedProjectContent withoutAcceptanceCriteria(
             ProjectSpecification project,
             List<Specification> specifications,
@@ -220,7 +262,9 @@ public record NormalizedProjectContent(
                 tasks,
                 List.of(),
                 evidence,
-                diagnostics);
+                diagnostics,
+                0,
+                RequirementHistory.none());
     }
 
     private static void requireKnownChange(ChangeId changeId, Set<ChangeId> changeIds, String type, Object id) {

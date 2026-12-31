@@ -42,8 +42,8 @@ import java.util.stream.Stream;
  * </ul>
  * <p>Per requirement of the current specifications, it reports the bytes the requirement and its scenarios cite as
  * excerpts, and their ratio to the text of the requirement block they come from.</p>
- * <p>A second table gives what the session counted of every other cumulative quantity, with the share of its default
- * bound: raising one bound says nothing of the others.</p>
+ * <p>A second table gives what each session, the current one and that of the archive, counted of every cumulative
+ * quantity, with the share of its default bound: raising one bound says nothing of the others.</p>
  */
 final class OpenSpecEvidenceMeasurement {
     private OpenSpecEvidenceMeasurement() {
@@ -65,25 +65,27 @@ final class OpenSpecEvidenceMeasurement {
             System.out.println(measurement.row());
         }
         System.out.println();
-        System.out.println("| corpus | changements archivés | fichiers | octets agrégés | lignes | blocs | entités "
+        System.out.println("| corpus | session | changements archivés | fichiers | octets agrégés | lignes | blocs | entités "
                 + "| évidence |");
-        System.out.println("|---|---|---|---|---|---|---|---|");
+        System.out.println("|---|---|---|---|---|---|---|---|---|");
         for (Measurement measurement : measurements) {
-            System.out.println(measurement.boundsRow());
+            System.out.println(measurement.boundsRow("courant", measurement.currentShares()));
+            System.out.println(measurement.boundsRow("archive", measurement.archiveShares()));
         }
     }
 
     static Measurement measure(Path root) throws IOException {
         ProviderIngestionBudget defaults = ProviderIngestionBudget.DEFAULT;
-        ProviderIngestionBudget.Session session = new ProviderIngestionBudget(
+        ProviderIngestionBudget unboundedEvidence = new ProviderIngestionBudget(
                 defaults.maxDocumentBytes(),
                 defaults.maxFiles(),
                 defaults.maxAggregateBytes(),
                 defaults.maxLines(),
                 defaults.maxBlocks(),
                 defaults.maxEntities(),
-                Integer.MAX_VALUE)
-                .open(SafeWorkspaceFileResolver.rootedAt(root));
+                Integer.MAX_VALUE);
+        ProviderIngestionBudget.Session session = unboundedEvidence.open(SafeWorkspaceFileResolver.rootedAt(root));
+        ProviderIngestionBudget.Session archive = unboundedEvidence.open(SafeWorkspaceFileResolver.rootedAt(root));
         session.readDocument(Path.of("openspec/config.yaml"));
         ProviderProbeResult probe = new ProviderProbeResult(
                 OpenSpecSpecificationProvider.ID,
@@ -116,16 +118,22 @@ final class OpenSpecEvidenceMeasurement {
         } catch (RuntimeException failure) {
             failures.add("current: " + failure.getMessage());
         }
-        List<OpenSpecChangeRoot> changeRoots = OpenSpecWorkspaceListing.activeChangeRoots(root, session);
-        List<OpenSpecChangeRoot> archivedRoots = OpenSpecWorkspaceListing.archivedChangeRoots(root, session);
-        List<OpenSpecChangeRoot> everyRoot = new ArrayList<>(changeRoots);
-        everyRoot.addAll(archivedRoots);
+        OpenSpecChangeListing listing = OpenSpecWorkspaceListing.activeChangeRoots(root, session);
+        listing.refusals().forEach(refusal -> failures.add("changes: " + refusal.getMessage()));
+        List<OpenSpecChangeRoot> changeRoots = listing.roots();
         try {
             evidence.addAll(new OpenSpecChangeMetadataReader().readContained(
-                    root, projectId, OpenSpecEvidenceMeasurement::identity, session, probe, everyRoot)
+                    root, projectId, OpenSpecEvidenceMeasurement::identity, session, probe, changeRoots)
                     .content().evidence());
         } catch (RuntimeException failure) {
             failures.add("changes: " + failure.getMessage());
+        }
+        OpenSpecArchiveReader.ArchiveRead archived = new OpenSpecArchiveReader(
+                new OpenSpecChangeMetadataReader(), OpenSpecWorkspaceListing.MAX_ARCHIVED_DIRECTORIES)
+                .read(root, projectId, OpenSpecEvidenceMeasurement::identity, archive, probe);
+        archived.changes().forEach(change -> evidence.addAll(change.evidence()));
+        if (archived.leftOut() > 0) {
+            failures.add("archive: " + archived.leftOut() + " left out");
         }
         try {
             evidence.addAll(new OpenSpecRequirementDeltaReader().read(
@@ -185,14 +193,10 @@ final class OpenSpecEvidenceMeasurement {
                 eachLineOnce,
                 eachLineOnceInChanges,
                 changeRoots.size(),
-                archivedRoots.size(),
-                session.evidenceBytes(),
-                List.of(share(session.fileCount(), defaults.maxFiles()),
-                        share(session.aggregateBytes(), defaults.maxAggregateBytes()),
-                        share(session.lineCount(), defaults.maxLines()),
-                        share(session.blockCount(), defaults.maxBlocks()),
-                        share(session.entityCount(), defaults.maxEntities()),
-                        share(session.evidenceBytes(), defaults.maxEvidenceBytes())),
+                archived.changes().size(),
+                session.evidenceBytes() + archive.evidenceBytes(),
+                shares(session, defaults),
+                shares(archive, defaults),
                 perRequirement.size(),
                 median(perRequirement),
                 perRequirement.isEmpty() ? 0 : perRequirement.getLast(),
@@ -210,7 +214,8 @@ final class OpenSpecEvidenceMeasurement {
             int activeChanges,
             int archivedChanges,
             long countedBySession,
-            List<String> sharesOfTheBounds,
+            List<String> currentShares,
+            List<String> archiveShares,
             int requirements,
             double medianPerRequirement,
             long maximumPerRequirement,
@@ -218,8 +223,8 @@ final class OpenSpecEvidenceMeasurement {
             double maximumRatio,
             List<String> failures) {
 
-        String boundsRow() {
-            return "| " + corpus + " | " + archivedChanges + " | " + String.join(" | ", sharesOfTheBounds) + " |";
+        String boundsRow(String session, List<String> shares) {
+            return "| " + corpus + " | " + session + " | " + archivedChanges + " | " + String.join(" | ", shares) + " |";
         }
 
         String row() {
@@ -237,6 +242,15 @@ final class OpenSpecEvidenceMeasurement {
                     String.format(java.util.Locale.ROOT, "%.2f", maximumRatio),
                     failures.isEmpty() ? "aucun" : String.join("; ", failures)) + " |";
         }
+    }
+
+    private static List<String> shares(ProviderIngestionBudget.Session session, ProviderIngestionBudget bounds) {
+        return List.of(share(session.fileCount(), bounds.maxFiles()),
+                share(session.aggregateBytes(), bounds.maxAggregateBytes()),
+                share(session.lineCount(), bounds.maxLines()),
+                share(session.blockCount(), bounds.maxBlocks()),
+                share(session.entityCount(), bounds.maxEntities()),
+                share(session.evidenceBytes(), bounds.maxEvidenceBytes()));
     }
 
     private static String share(long counted, long bound) {

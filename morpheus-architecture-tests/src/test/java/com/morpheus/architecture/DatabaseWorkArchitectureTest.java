@@ -4,8 +4,8 @@ import com.morpheus.api.local.DatabaseCallWorkers;
 import com.morpheus.api.local.DatabaseWorkOffloadingHttpServer;
 import com.morpheus.store.sqlite.runtime.SqliteServerMaintenance;
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -37,32 +37,29 @@ class DatabaseWorkArchitectureTest {
     /** The exclusive lease is taken once, by the remote bootstrap, before the facade serves any request. */
     private static final String TAKEN_AT_START_UP = "acquireServerLease";
 
-    private static final DescribedPredicate<JavaMethodCall> SQLITE_MAINTENANCE_WORK = DescribedPredicate.describe(
+    private static final DescribedPredicate<JavaAccess<?>> SQLITE_MAINTENANCE_WORK = AccessRules.methodWhere(
             "SQLite maintenance work other than the lease taken at start-up",
-            call -> call.getTargetOwner().getName().equals(SqliteServerMaintenance.class.getName())
-                    && !call.getName().equals(TAKEN_AT_START_UP));
+            access -> access.getTargetOwner().getName().equals(SqliteServerMaintenance.class.getName())
+                    && !access.getName().equals(TAKEN_AT_START_UP));
 
     /** A bridge the compiler writes for a narrower result type forwards a call; it does not run one. */
-    private static final DescribedPredicate<JavaMethodCall> RUNS_A_DATABASE_CALL = DescribedPredicate.describe(
+    private static final DescribedPredicate<JavaAccess<?>> RUNS_A_DATABASE_CALL = AccessRules.methodWhere(
             "runs a database call",
-            call -> call.getName().equals("run")
-                    && call.getTargetOwner().isAssignableTo(DatabaseCallWorkers.DatabaseCall.class)
-                    && !call.getOrigin().getModifiers().contains(JavaModifier.BRIDGE));
+            access -> access.getName().equals("run")
+                    && access.getTargetOwner().isAssignableTo(DatabaseCallWorkers.DatabaseCall.class)
+                    && !access.getOrigin().getModifiers().contains(JavaModifier.BRIDGE));
 
-    private static final DescribedPredicate<JavaMethodCall> BUILDS_A_POOL_OF_PLATFORM_THREADS =
-            DescribedPredicate.describe(
-                    "builds a pool of platform threads",
-                    call -> call.getTargetOwner().getName().equals(Thread.class.getName())
-                            && call.getName().equals("ofPlatform")
-                            || call.getTargetOwner().getName().equals(Executors.class.getName())
-                            && call.getName().equals("newFixedThreadPool"));
+    private static final DescribedPredicate<JavaAccess<?>> BUILDS_A_POOL_OF_PLATFORM_THREADS =
+            AccessRules.methodOf(Thread.class, "ofPlatform")
+                    .or(AccessRules.methodOf(Executors.class, "newFixedThreadPool"))
+                    .as("builds a pool of platform threads");
 
     @Test
     void theSqliteMaintenanceOfTheHttpAdapterIsCalledOnlyFromADatabaseCall() {
         noClasses()
                 .that().resideInAPackage("com.morpheus.api..")
                 .and(DescribedPredicate.not(assignableTo(DatabaseCallWorkers.DatabaseCall.class)))
-                .should().callMethodWhere(SQLITE_MAINTENANCE_WORK)
+                .should().accessTargetWhere(SQLITE_MAINTENANCE_WORK)
                 .because("a SQLite call made on a request's virtual thread holds a carrier for as long as the driver "
                         + "waits on a busy database; the facade's SQLite work is a database call, named so that this "
                         + "rule sees it - a lambda's body would belong to the class that writes it (ADR-0159)")
@@ -73,7 +70,7 @@ class DatabaseWorkArchitectureTest {
     void onlyTheDatabaseWorkersRunADatabaseCall() {
         noClasses()
                 .that(DescribedPredicate.not(belongToAnyOf(DatabaseCallWorkers.class)))
-                .should().callMethodWhere(RUNS_A_DATABASE_CALL)
+                .should().accessTargetWhere(RUNS_A_DATABASE_CALL)
                 .because("a database call run anywhere but on a worker waits on the database on its caller's thread "
                         + "(ADR-0159)")
                 .check(PRODUCTION);
@@ -94,7 +91,7 @@ class DatabaseWorkArchitectureTest {
         noClasses()
                 .that().resideInAPackage("com.morpheus.api..")
                 .and(DescribedPredicate.not(belongToAnyOf(DatabaseCallWorkers.class)))
-                .should().callMethodWhere(BUILDS_A_POOL_OF_PLATFORM_THREADS)
+                .should().accessTargetWhere(BUILDS_A_POOL_OF_PLATFORM_THREADS)
                 .because("the local server and the remote facade use one mechanism for database work, with one size "
                         + "and one bounded admission, not a copy of it (ADR-0159)")
                 .check(PRODUCTION);

@@ -1,5 +1,6 @@
 package com.morpheus.architecture;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.sync.SourceArchiveRecord;
 import com.morpheus.application.sync.SourceFingerprint;
@@ -98,7 +99,7 @@ class SyncStatePersistenceParityTest {
 
     private static SourceInventory.Entry entry(String path) {
         byte[] bytes = path.getBytes(StandardCharsets.UTF_8);
-        return new SourceInventory.Entry(new SourcePath(path), SourceFingerprint.ofBytes(bytes), bytes.length);
+        return new SourceInventory.Entry(new SourcePath(path), new SourceFingerprint(TextDigest.sha256(path)), bytes.length);
     }
 
     private record Commit(SyncStateStore store, ProjectSpecificationId project) {

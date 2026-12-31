@@ -37,9 +37,9 @@ morpheus update-check --manifest https://releases.example.invalid/morpheus/stabl
 Format d'un manifeste distant :
 
 ```properties
-version=1.2.5
+version=1.2.6
 channel=stable
-artifactUri=https://releases.example.invalid/morpheus-1.2.5-windows-x64.zip
+artifactUri=https://releases.example.invalid/morpheus-1.2.6-windows-x64.zip
 sha256=<64 caractères hexadécimaux>
 attestationUri=https://github.com/OWNER/REPO/attestations/...
 ```
@@ -92,7 +92,7 @@ La version produit reste accessible via :
 get_product_info
 ```
 
-Le nom historique `check_product_update` est conservé uniquement comme **stub sans I/O** : il ne lit aucun fichier, n’effectue aucune requête réseau et retourne une erreur indiquant que la découverte à URI fournie est CLI-only. Cette asymétrie réduit la surface SSRF/file-read d’un client agentique.
+La découverte d’update n’a pas d’outil MCP : elle se lance par la commande `morpheus update-check --manifest`. Cette absence évite qu’un modèle fasse lire au serveur une adresse ou un fichier de son choix.
 
 ## HTTP
 
@@ -111,7 +111,7 @@ checksum != provenance != signature de l'éditeur
 Les trois répondent à trois questions différentes. La somme SHA-256 dit que le fichier téléchargé est celui qui a été
 publié. L'attestation de provenance dit que ce fichier a été construit par le workflow de release, depuis le commit
 tagué. La signature Authenticode d'un binaire Windows dit quel éditeur, validé par une autorité de certification, l'a
-signé — c'est elle que Windows lit au lancement. Les binaires Windows de MORPHEUS 1.2.5 ne portent pas encore de
+signé — c'est elle que Windows lit au lancement. Les binaires Windows de MORPHEUS 1.2.6 ne portent pas encore de
 signature d'éditeur ; voir [INSTALLATION.md](INSTALLATION.md), section « Signature de l'éditeur ».
 
 Les releases produites par le workflow `MORPHEUS Release` reçoivent une attestation GitHub de provenance liée au workflow et au commit tagué. Le champ `attestationUri` rend cette preuve explicitement référençable par le contrat de découverte distant et elle est désormais conservée dans `UpdateCheckResult`.
@@ -125,5 +125,6 @@ la liste des composants tiers embarqués, leur version, leur licence et les text
 conserver. Le runtime Java embarqué garde ses propres notices dans son répertoire `legal`.
 
 L'inventaire complet d'une release est publié avec elle : `morpheus-<version>-sbom.cdx.json`, au format CycloneDX,
-avec son `.sha256` et une attestation de provenance vérifiable par `gh attestation verify`. C'est le fichier à
-donner à un outil d'analyse de vulnérabilités ou de conformité.
+avec son `.sha256` et une attestation de provenance vérifiable par `gh attestation verify`, avec les
+options que donne [INSTALLATION.md](INSTALLATION.md#signature-de-léditeur-windows). C'est le
+fichier à donner à un outil d'analyse de vulnérabilités ou de conformité.

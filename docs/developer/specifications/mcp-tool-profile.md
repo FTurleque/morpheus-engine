@@ -2,6 +2,7 @@
 
 Spec de référence : [`openspec/specs/mcp-tool-profile/spec.md`](../../../openspec/specs/mcp-tool-profile/spec.md)
 · Changement archivé `2026-12-26-serve-a-declared-mcp-tool-profile`
+· Changement archivé `2026-12-30-say-what-the-core-tool-profile-leaves-out` (R4, R5)
 · Relevé du 2026-12-26.
 
 ## Objet et périmètre
@@ -22,6 +23,8 @@ profil.
 | R1 | Le serveur MCP sert le profil d'outils demandé au lancement | `core` ou `all` ; `all` sans l'option ; une autre valeur est refusée avant toute sortie | `[EXIGENCE]` |
 | R2 | Un outil hors du profil servi n'est pas appelable | réponse d'un outil inconnu, qui le nomme ; rien n'est exécuté ; la session reste ouverte | `[EXIGENCE]` |
 | R3 | Chaque outil servi appartient à un profil déclaré | un outil sans profil fait échouer le build ; `core` est inclus dans `all` ; les instructions disent le profil servi | `[EXIGENCE]` |
+| R4 | Le guide des clients liste exactement ce que le profil core ne sert pas | liste par nom, sans oubli, excès ni doublon ; le build échoue en nommant l'outil ; les autres pages renvoient à elle | `[EXIGENCE]` |
+| R5 | Les instructions du profil core nomment chaque famille absente | familles en clair, requêtes et exports compris ; option qui sert l'autre profil ; aucun outil non servi cité ; borne tenue | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -58,8 +61,10 @@ profil.
 | Références externes | `list_external_references`, `resolve_external_reference` |
 | Contexte augmenté | `get_augmented_requirement_context`, `get_augmented_change_context` |
 
-Hors de `core` : portefeuilles, requêtes et vues enregistrées, packs de règles, raisonnement assisté,
-`apply_change_lifecycle_transition` et `check_product_update`. `sync_project` est le seul outil de `core` qui écrit.
+Les outils hors de `core` sont listés par leur nom, par famille, dans le
+[guide des clients](../../user/MCP_CLIENTS.md#outils-absents-de-core). `sync_project` est le seul outil de `core` qui
+écrit. Les instructions de `core` nomment les familles absentes en clair : portefeuilles, requêtes structurées et
+exports, vues enregistrées, packs de règles et leur évaluation, raisonnement, application d'une transition.
 
 ### Réponse à un outil non servi
 
@@ -76,13 +81,13 @@ est servie.
 
 ### Taille de `tools/list`
 
-Relevé du 2026-12-26 sous Windows 10 : une session `mcp --stdio` par profil, processus lancé depuis les classes compilées sur
+Relevé du 2026-12-29 sous Windows 10 : une session `mcp --stdio` par profil, processus lancé depuis les classes compilées sur
 une base jetable, trame JSON-RPC entière.
 
 | Profil | Outils | Octets |
 |---|---|---|
-| `core` | 27 | 24 881 |
-| `all` | 62 | 68 982 |
+| `core` | 27 | 25 301 |
+| `all` | 61 | 69 059 |
 
 Aucun seuil n'est fixé sur cette taille ; la trame est bornée à 1 Mio.
 
@@ -92,8 +97,11 @@ Aucun seuil n'est fixé sur cette taille ; la trame est bornée à 1 Mio.
 |---|---|---|---|---|---|
 | Composants | flowchart (composants, adaptation UML) | Où le profil est-il lu, déclaré et appliqué ? | CLI et câblage, Serveur MCP | R1, R2, R3 | [ci-dessous](#où-le-profil-est-il-lu-déclaré-et-appliqué-) |
 | Activité ou décision | flowchart (activité, adaptation UML) | Que devient un appel d'outil selon le profil servi ? | Serveur MCP | R2 | [ci-dessous](#que-devient-un-appel-doutil-selon-le-profil-servi-) |
+| Composants | flowchart (composants, adaptation UML) | D'où vient la liste des absences, et qui la lit ? | Serveur MCP, gates, documentation | R4 | [ci-dessous](#doù-vient-la-liste-des-absences-et-qui-la-lit-) |
+| Séquence | sequenceDiagram (UML) | Comment un modèle apprend-il ce qui manque ? | Serveur MCP, client | R5 | [ci-dessous](#comment-un-modèle-apprend-il-ce-qui-manque-) |
+| Activité ou décision | flowchart (activité, adaptation UML) | Quand le gate de la liste échoue-t-il ? | Gates et preuves | R4 | [ci-dessous](#quand-le-gate-de-la-liste-échoue-t-il-) |
 
-Non applicables : séquence (aucun échange entre composants au-delà du lancement) ; classes (une énumération à deux valeurs,
+Non applicables : classes (une énumération à deux valeurs,
 montrée dans [`mcp-catalogue-self-description.md`](mcp-catalogue-self-description.md)) ; états (le profil est fixé pour la durée du processus) ;
 persistance (aucune table) ; paquets, cas d'utilisation, déploiement et contexte (aucune frontière, aucun outil ni processus
 nouveau).
@@ -138,12 +146,70 @@ flowchart TD
 
 Aucune branche ne distingue un outil d'un autre profil d'un outil inexistant.
 
+### D'où vient la liste des absences, et qui la lit ?
+
+Type : composants (organigramme, adaptation UML) · Existant vérifié · Exigence R4.
+
+```mermaid
+flowchart LR
+    subgraph serveur["Serveur MCP"]
+        profil["McpToolProfile"]
+        texte["MorpheusMcpServer : instructions de core"]
+    end
+    subgraph pages["Documentation"]
+        guide["MCP_CLIENTS.md : outils absents de core"]
+        autres["CLI.md, MCP.md, arc42, ARCH-0179"]
+    end
+    gate["CoreProfileAbsencesAreDocumentedTest"]
+    profil --> texte
+    gate -.->|"all moins core"| profil
+    gate -.->|"liste exacte"| guide
+    autres -.->|"renvoient"| guide
+```
+
+Le catalogue est la source ; la liste du guide en est la copie vérifiée.
+
+### Comment un modèle apprend-il ce qui manque ?
+
+Type : séquence (UML) · Existant vérifié pour le texte et le refus ; ce que fait le modèle n'est pas vérifié ·
+Exigence R5.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Utilisateur
+    participant C as Client MCP
+    participant S as MorpheusMcpServer
+    U->>C: configure mcp --stdio --tools core
+    C->>S: initialize
+    S-->>C: instructions : familles absentes et --tools all
+    U->>C: demande une requête structurée
+    alt le modèle suit les instructions
+        C-->>U: absent de ce profil, relancer avec --tools all
+    else le modèle devine un nom
+        C->>S: tools/call execute_query
+        S-->>C: outil inconnu, nommé
+    end
+```
+
+### Quand le gate de la liste échoue-t-il ?
+
+Type : activité (organigramme, adaptation UML) · Existant vérifié · Exigence R4.
+
+```mermaid
+flowchart TD
+    debut(["Lire le guide"]) --> section{"Liste trouvée et non vide ?"}
+    section -->|"non"| e1["Échec : liste introuvable"]
+    section -->|"oui"| ecarts["Relever chaque nom répété, oublié ou en trop"]
+    ecarts --> vide{"Un écart ?"}
+    vide -->|"oui"| e2["Échec : chaque outil est nommé"]
+    vide -->|"non"| fin(["Conforme"])
+```
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` L'échec ne dit pas qu'un autre profil sert l'outil : le SDK n'offre pas de point d'extension pour
   cette réponse.
-- `[EXISTANT VÉRIFIÉ]` `check_product_update` est servi sous `all` comme bouchon de compatibilité ; son retrait est une
-  décision à part.
 - `[EXISTANT VÉRIFIÉ]` `--tools` se place après `mcp` : avant, la ligne n'est pas reconnue comme un lancement MCP.
 
 ## Traçabilité
@@ -156,6 +222,13 @@ Aucune branche ne distingue un outil d'un autre profil d'un outil inexistant.
 | R2 | Outil inexistant | activité | idem | `MorpheusMcpServerToolProfileTest#aToolNoProfileServesAnswersTheSameWayInBoth` |
 | R3 | Outil ajouté sans profil | composants | idem | `EveryServedToolBelongsToAProfileTest#theShortProfileHoldsExactlyTheDecidedTools` ; [`McpToolDefinitionTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/McpToolDefinitionTest.java)`#aToolWithoutAProfileIsRefusedByName` ; [`McpToolProfileTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/McpToolProfileTest.java)`#aToolServedWithoutADefinitionIsRefusedByNameWhateverTheProfile` |
 | R3 | Les instructions disent le profil servi | composants | idem | `MorpheusMcpServerToolProfileTest#theInstructionsNameTheProfileServedAndTheOptionThatServesTheOther` ; [`ServedCatalogueDescribesItselfTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/ServedCatalogueDescribesItselfTest.java)`#theInstructionsAreWithinTheirBoundAndNameOnlyServedTools`, `#theDescriptionsNameOnlyServedTools` |
+| R4 | La liste correspond au catalogue | composants (R4) | `2026-12-30-say-what-the-core-tool-profile-leaves-out` | [`CoreProfileAbsencesAreDocumentedTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/CoreProfileAbsencesAreDocumentedTest.java)`#theGuideListsExactlyTheToolsTheShortProfileDoesNotServe` |
+| R4 | Un outil ajouté hors de core sans mise à jour du guide | activité (R4) | idem | `CoreProfileAbsencesAreDocumentedTest#aToolTheListForgetsIsNamed` |
+| R4 | Un outil entré dans core reste dans la liste | activité (R4) | idem | `CoreProfileAbsencesAreDocumentedTest#aListedToolThatTheShortProfileServesIsNamed`, `#aToolListedTwiceIsNamed` |
+| R4 | La liste est introuvable | activité (R4) | idem | `CoreProfileAbsencesAreDocumentedTest#aListThatCannotBeFoundIsAFailureNotAnEmptyComparison` |
+| R5 | Un modèle lit les absences du profil réduit | séquence (R5) | idem | `MorpheusMcpServerToolProfileTest#theShortProfileNamesEveryFamilyItLeavesOutAndTheCompleteOneNamesNone` ; `CoreProfileAbsencesAreDocumentedTest#theInstructionsNameEveryFamilyTheGuideLists`, `#aFamilyTheInstructionsDoNotNameIsRefused` |
+| R5 | Aucun outil absent n'est nommé ; Les instructions restent dans leur borne | séquence (R5) | idem | `ServedCatalogueDescribesItselfTest#theInstructionsAreWithinTheirBoundAndNameOnlyServedTools` |
+| R5 | Le profil complet n'annonce aucune absence | séquence (R5) | idem | `MorpheusMcpServerToolProfileTest#theShortProfileNamesEveryFamilyItLeavesOutAndTheCompleteOneNamesNone` |
 
 ## Sources
 

@@ -94,13 +94,11 @@ public final class MorpheusExternalReferenceMcpTools implements McpToolFamily {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(McpArguments.requiredString(arguments, "projectId"));
         DomainIdentity ownerId = DomainIdentity.parse(McpArguments.requiredString(arguments, "ownerId"));
         try (MorpheusMcpRuntime runtime = new MorpheusMcpRuntime(databasePath, recorder)) {
-            if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                throw new KnowledgeStoreException("project not found: " + projectId);
-            }
+            runtime.projects().requireActiveSnapshot(projectId);
             List<ExternalReference> references = new LiveExternalReferenceResolutionService(
                     runtime.snapshots(), runtime.externalReferences(), resolverRegistry, Clock.systemUTC(), recorder)
                     .listActive(projectId, ownerId)
-                    .orElseThrow(() -> new KnowledgeStoreException("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
             return json.toJson(Map.of(
                     "projectId", projectId.toString(),
                     "ownerId", ownerId.toString(),
@@ -112,13 +110,11 @@ public final class MorpheusExternalReferenceMcpTools implements McpToolFamily {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(McpArguments.requiredString(arguments, "projectId"));
         ExternalReferenceId referenceId = ExternalReferenceId.parse(McpArguments.requiredString(arguments, "referenceId"));
         try (MorpheusMcpRuntime runtime = new MorpheusMcpRuntime(databasePath, recorder)) {
-            if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                throw new KnowledgeStoreException("project not found: " + projectId);
-            }
+            runtime.projects().requireActiveSnapshot(projectId);
             var result = new LiveExternalReferenceResolutionService(
                     runtime.snapshots(), runtime.externalReferences(), resolverRegistry, Clock.systemUTC(), recorder)
                     .resolveActive(projectId, referenceId)
-                    .orElseThrow(() -> new KnowledgeStoreException("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
             Map<String, Object> view = new LinkedHashMap<>();
             view.put("snapshotId", result.snapshot().id().toString());
             view.put("stored", reference(result.storedReference()));

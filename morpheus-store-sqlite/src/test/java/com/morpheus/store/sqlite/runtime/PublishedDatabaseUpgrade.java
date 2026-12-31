@@ -127,8 +127,12 @@ final class PublishedDatabaseUpgrade {
             for (KnowledgeSnapshotId snapshot : history.snapshotsInOrder) {
                 var changes = content.findSnapshotContent(snapshot).orElseThrow().changes();
                 assertFalse(changes.isEmpty(), "the published fixture holds a change in every snapshot");
-                assertTrue(changes.stream().noneMatch(change -> change.filing().archived()),
-                        "a change published before its source filing was recorded must read back as not archived");
+                assertEquals(level >= 29, changes.stream().anyMatch(change -> change.filing().archived()),
+                        "the published fixture holds an archived change, read as such exactly when its level records "
+                                + "the source filing; one published before must read back as not archived");
+                assertEquals(0, content.findArchivedChangesLeftOut(snapshot),
+                        "a snapshot written before V030 reads back a count of zero, which is exact only since 1.2.5: "
+                                + "an earlier program did not read the archive");
             }
         }
 

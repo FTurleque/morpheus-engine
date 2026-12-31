@@ -40,7 +40,7 @@ morpheus portfolio add-project \
   --name "Billing API" \
   --workspace /workspace/billing \
   --repository git:https://example.invalid/billing.git \
-  --providers openspec,markdown
+  --providers openspec,structured-markdown
 ```
 
 `--workspace`, `--repository` et `--providers` sont optionnels. Le repository et les source locators utilisent la forme `scheme:value`.

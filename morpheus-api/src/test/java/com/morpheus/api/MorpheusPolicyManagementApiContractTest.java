@@ -1,7 +1,6 @@
 package com.morpheus.api;
 
 import com.morpheus.api.local.MorpheusHttpServer;
-import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -43,7 +42,7 @@ class MorpheusPolicyManagementApiContractTest {
             List<String> ids = uuids(versions.body());
             String versionId = ids.get(1);
             String ruleId = ids.get(2);
-            String projectId = ProjectSpecificationId.generate().toString();
+            String projectId = UnsynchronizedProject.in(temporaryDirectory.resolve("management.db")).toString();
 
             HttpResponse<String> activated = postJson(URI.create(packs + "/" + packId + "/activate"), """
                     {"versionId":"%s","scopeKind":"PROJECT","scopeId":"%s","expectedRevision":0,

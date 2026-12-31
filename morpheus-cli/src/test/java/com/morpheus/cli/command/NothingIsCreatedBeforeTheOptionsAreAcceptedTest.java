@@ -181,24 +181,30 @@ class NothingIsCreatedBeforeTheOptionsAreAcceptedTest {
                 })));
     }
 
-    /** Moving the validation ahead must not stop a valid invocation from creating the database it needs. */
+    /**
+     * Moving the validation ahead must not stop a valid invocation from creating the database it needs. The database it
+     * creates holds no project, which the commands that read one say after they opened it.
+     */
     @TestFactory
     Stream<DynamicTest> aValidInvocationOnAMissingDataDirectoryStillCreatesTheDatabase() {
         return GeneratedCases.nonEmpty("aValidInvocationOnAMissingDataDirectoryStillCreatesTheDatabase",
                 Stream.of(
-                        List.of("policy", "pack", "list"),
-                        List.of("policy", "evaluate", "--project", P),
-                        List.of("query", "execute", "--project", P, "--entity", "change"),
-                        List.of("views", "list", "--project", P),
-                        List.of("export", "query", "--format", "json", "--project", P, "--entity", "change"))
-                .map(command -> DynamicTest.dynamicTest(String.join(" ", command), () -> {
+                        Map.entry(List.of("policy", "pack", "list"), CliExitCode.SUCCESS),
+                        Map.entry(List.of("policy", "evaluate", "--project", P), CliExitCode.NOT_FOUND),
+                        Map.entry(List.of("query", "execute", "--project", P, "--entity", "change"), CliExitCode.NOT_FOUND),
+                        Map.entry(List.of("views", "list", "--project", P), CliExitCode.SUCCESS),
+                        Map.entry(List.of("export", "query", "--format", "json", "--project", P, "--entity", "change"),
+                                CliExitCode.NOT_FOUND))
+                .map(invocation -> DynamicTest.dynamicTest(String.join(" ", invocation.getKey()), () -> {
                     Path root = caseDirectory();
                     List<String> args = new ArrayList<>(List.of("--data-dir", root.resolve("data").toString()));
-                    args.addAll(command);
+                    args.addAll(invocation.getKey());
 
                     Result result = run(args.toArray(String[]::new));
 
-                    assertEquals(CliExitCode.SUCCESS.code(), result.exitCode(), result.err());
+                    assertEquals(invocation.getValue().code(), result.exitCode(), result.err());
+                    assertEquals(invocation.getValue() == CliExitCode.NOT_FOUND,
+                            result.err().contains("project not found: " + P), result.err());
                     assertTrue(Files.isRegularFile(database(root)), "the database must have been created: " + root);
                 })));
     }

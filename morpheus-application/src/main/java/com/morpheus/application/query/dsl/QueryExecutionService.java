@@ -3,6 +3,7 @@ package com.morpheus.application.query.dsl;
 import com.morpheus.application.store.EntityNotFoundException;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.PortfolioStore;
+import com.morpheus.application.store.RegisteredProjects;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
@@ -10,6 +11,7 @@ import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.portfolio.CrossProjectReference;
 import com.morpheus.domain.portfolio.PortfolioMembership;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -20,6 +22,7 @@ import java.util.function.Function;
 /** Provider-neutral deterministic query engine over published MORPHEUS facts. */
 public final class QueryExecutionService {
     private final SpecificationKnowledgeStore snapshotStore;
+    private final RegisteredProjects projects;
     private final VersionedRequirementStore requirementStore;
     private final SnapshotBusinessContentStore contentStore;
     private final PortfolioStore portfolioStore;
@@ -42,6 +45,7 @@ public final class QueryExecutionService {
             PortfolioStore portfolioStore,
             QueryValidator validator) {
         this.snapshotStore = Objects.requireNonNull(snapshotStore, "snapshotStore");
+        this.projects = new RegisteredProjects(snapshotStore);
         this.requirementStore = Objects.requireNonNull(requirementStore, "requirementStore");
         this.contentStore = Objects.requireNonNull(contentStore, "contentStore");
         this.portfolioStore = Objects.requireNonNull(portfolioStore, "portfolioStore");
@@ -118,7 +122,8 @@ public final class QueryExecutionService {
 
     private List<QueryRow> sourceRows(QueryDefinition query) {
         if (query.scope() instanceof ProjectQueryScope project) {
-            return boundedRows(projectRows(project.projectId(), query.entityType()), "$.scope.project");
+            KnowledgeSnapshotMetadata snapshot = projects.requireActiveSnapshot(project.projectId());
+            return boundedRows(projectRows(project.projectId(), snapshot, query.entityType()), "$.scope.project");
         }
         PortfolioQueryScope portfolio = (PortfolioQueryScope) query.scope();
         portfolioStore.findPortfolio(portfolio.portfolioId())
@@ -144,21 +149,18 @@ public final class QueryExecutionService {
         memberships.stream()
                 .map(PortfolioMembership::projectId)
                 .sorted()
-                .forEach(projectId -> appendBounded(
+                .forEach(projectId -> snapshotStore.activeSnapshot(projectId).ifPresent(snapshot -> appendBounded(
                         result,
-                        projectRows(projectId, query.entityType()),
-                        "$.source.portfolioProjects"));
+                        projectRows(projectId, snapshot, query.entityType()),
+                        "$.source.portfolioProjects")));
         return List.copyOf(result);
     }
 
-    private List<QueryRow> projectRows(ProjectSpecificationId projectId, QueryEntityType type) {
-        var snapshot = snapshotStore.activeSnapshot(projectId);
-        if (snapshot.isEmpty()) {
-            return List.of();
-        }
+    private List<QueryRow> projectRows(
+            ProjectSpecificationId projectId, KnowledgeSnapshotMetadata snapshot, QueryEntityType type) {
         if (type == QueryEntityType.REQUIREMENT) {
             var records = requirementStore.listCurrentRequirementVersions(
-                    snapshot.get().id(), QueryBudgets.MAX_SOURCE_ROWS + 1);
+                    snapshot.id(), QueryBudgets.MAX_SOURCE_ROWS + 1);
             requireSourceRowBudget(records.size(), "$.source.requirements");
             return records.stream()
                     .map(record -> rowMapper.requirement(projectId, record.entityVersion().content()))
@@ -167,9 +169,9 @@ public final class QueryExecutionService {
         if (type == QueryEntityType.PORTFOLIO_MEMBERSHIP || type == QueryEntityType.PORTFOLIO_REFERENCE) {
             throw new IllegalArgumentException(type + " requires portfolio scope");
         }
-        SnapshotBusinessContent content = contentStore.findUnarchivedContent(snapshot.get().id())
+        SnapshotBusinessContent content = contentStore.findUnarchivedContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
-                        "published snapshot has no business-content projection: " + snapshot.get().id()));
+                        "published snapshot has no business-content projection: " + snapshot.id()));
         return switch (type) {
             case SPECIFICATION -> mapBounded(content.specifications(),
                     item -> rowMapper.specification(projectId, item), "$.source.specifications");

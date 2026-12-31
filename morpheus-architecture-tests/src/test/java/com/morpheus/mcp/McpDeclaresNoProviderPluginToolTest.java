@@ -1,6 +1,5 @@
 package com.morpheus.mcp;
 
-import com.morpheus.architecture.RepositoryRoot;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -23,7 +22,7 @@ class McpDeclaresNoProviderPluginToolTest {
 
     @Test
     void theScanReadsTheMainSourcesOfTheMcpModule() {
-        Map<String, String> sources = ProviderPluginToolDeclarations.sourcesOfTheModule(RepositoryRoot.locate());
+        Map<String, String> sources = McpModuleToolNames.sourcesOfTheModule();
 
         assertFalse(sources.isEmpty(), "an empty scan would pass on anything");
         assertTrue(sources.containsKey("morpheus-mcp/src/main/java/com/morpheus/mcp/server/MorpheusMcpServer.java"),

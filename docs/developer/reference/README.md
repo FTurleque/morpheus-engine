@@ -22,11 +22,19 @@ Chaque contrat porte sa version dans `info.version`.
 
 ## Contrats de ports
 
-- [Provider de spécifications](contracts/SPECIFICATION_PROVIDER.md)
-- [Knowledge store](contracts/SPECIFICATION_KNOWLEDGE_STORE.md)
+- [Ports courants de l'application](contracts/CURRENT_PORTS.md) — chaque port, son rôle, ses implémentations
 
 ## Modèle de domaine
 
+- [Modèle de domaine courant](domain/CURRENT_MODEL.md) — les types par paquet et leurs états
+
+## Cadrage C0 (historique)
+
+Ébauches du cadrage initial : elles nomment des types et des opérations que le code ne porte pas, et ne servent pas de
+référence pour programmer.
+
+- [Provider de spécifications](contracts/SPECIFICATION_PROVIDER.md)
+- [Knowledge store](contracts/SPECIFICATION_KNOWLEDGE_STORE.md)
 - [Modèle](domain/MODEL.md)
 - [Cycle de vie d'un changement](domain/CHANGE_LIFECYCLE.md)
 

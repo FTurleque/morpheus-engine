@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.BiFunction;
 
 /** Additive M13 CLI surface; NEXUS selection/ranking stays behind TechnicalContextProvider. */
 public final class MorpheusAugmentedContextCli {
@@ -57,8 +58,6 @@ public final class MorpheusAugmentedContextCli {
                 case "augmented-context" -> augmented(parsed, properties, out);
                 default -> throw new IllegalArgumentException("unsupported augmented-context command: " + parsed.command());
             };
-        } catch (IllegalArgumentException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
             return CliCommandRun.refuse(args, err, recorder, failure);
         }
@@ -94,12 +93,20 @@ public final class MorpheusAugmentedContextCli {
         validateSubject(subject, options);
         CliProjectSelection project = CliProjectSelection.of(options, properties);
         TechnicalContextOptions technical = technical(options, constraints);
+        BiFunction<AugmentedContextService, ProjectSpecificationId, Optional<AugmentedContextResult>> context = switch (subject) {
+            case "requirement" -> {
+                RequirementId requirementId = RequirementId.parse(options.required("requirement"));
+                yield (service, projectId) -> service.requirement(projectId, requirementId, technical);
+            }
+            case "change" -> {
+                ChangeId changeId = ChangeId.parse(options.required("change"));
+                yield (service, projectId) -> service.change(projectId, changeId, technical);
+            }
+            default -> throw new IllegalArgumentException("unknown augmented-context subject: " + subject);
+        };
 
         try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
-            ProjectSpecificationId projectId = project.in(runtime);
-            if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                throw new IllegalStateException("project not found: " + projectId);
-            }
+            ProjectSpecificationId projectId = project.publishedIn(runtime);
             AugmentedContextService service = new AugmentedContextService(
                     runtime.snapshots(),
                     runtime.content(),
@@ -107,20 +114,7 @@ public final class MorpheusAugmentedContextCli {
                     runtime.traceability(),
                     runtime.externalReferences(),
                     provider, new OperationalExecution(recorder));
-            AugmentedContextResult result = switch (subject) {
-                case "requirement" -> service.requirement(
-                                projectId,
-                                RequirementId.parse(options.required("requirement")),
-                                technical)
-                        .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId));
-                case "change" -> service.change(
-                                projectId,
-                                ChangeId.parse(options.required("change")),
-                                technical)
-                        .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId));
-                default -> throw new IllegalArgumentException("unknown augmented-context subject: " + subject);
-            };
-            write(result, parsed.json(), out);
+            write(context.apply(service, projectId).orElseThrow(), parsed.json(), out);
             return CliExitCode.SUCCESS.code();
         }
     }

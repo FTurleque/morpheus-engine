@@ -1,5 +1,6 @@
 package com.morpheus.application.sync;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -55,7 +56,7 @@ class SourceSynchronizationCoreTest {
                         tempDir, projectId, Optional.of("rev-1"), T0, List.of(Path.of("specs")))
                 .inventory().orElseThrow();
         assertEquals(List.of("specs/a.md"), first.entries().stream().map(e -> e.path().toString()).toList());
-        assertEquals(SourceFingerprint.ofBytes("alpha".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+        assertEquals(new SourceFingerprint(TextDigest.sha256("alpha")),
                 first.entries().getFirst().fingerprint());
 
         Files.writeString(specs.resolve("a.md"), "omega");
@@ -314,7 +315,8 @@ class SourceSynchronizationCoreTest {
 
     private static SourceInventory.Entry entry(String path, String content) {
         byte[] bytes = content.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        return new SourceInventory.Entry(new SourcePath(path), SourceFingerprint.ofBytes(bytes), bytes.length);
+        return new SourceInventory.Entry(
+                new SourcePath(path), new SourceFingerprint(TextDigest.sha256(content)), bytes.length);
     }
 
     private static FakeSyncStateStore seededStore(SourceInventory inventory) {

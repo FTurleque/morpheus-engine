@@ -11,8 +11,8 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
- * A technology family, the one vocabulary the family gates read: the types it is reached through, the calls, and the
- * fields of {@code System} it reads (ADR-0150).
+ * A technology family, the one vocabulary the family gates read: the types it is reached through, the methods and
+ * constructors it calls or hands on as a reference, and the fields of {@code System} it reads (ADR-0150).
  *
  * <p>{@link ApplicationTechnologyBoundaryArchitectureTest} gives each family of {@link #VOCABULARY} a regime in the
  * application, {@link CliTechnologyBoundaryArchitectureTest} one in {@code com.morpheus.cli} and
@@ -92,10 +92,10 @@ record TechnologyFamily(String name, Predicate<String> types, CallMatcher calls,
         Stream<String> typeAccesses = origin.getDirectDependenciesFromSelf().stream()
                 .filter(dependency -> types.test(dependency.getTargetClass().getName()))
                 .map(dependency -> dependency.getDescription());
-        Stream<String> callAccesses = origin.getCodeUnitCallsFromSelf().stream()
-                .filter(call -> calls.matches(call.getTargetOwner().getName(), call.getName(),
-                        call.getTarget().getRawParameterTypes().size()))
-                .map(call -> call.getDescription());
+        Stream<String> callAccesses = AccessRules.codeUnitAccessesFrom(origin).stream()
+                .filter(access -> calls.matches(access.getTargetOwner().getName(), access.getName(),
+                        access.getTarget().getRawParameterTypes().size()))
+                .map(access -> access.getDescription());
         Stream<String> fieldAccesses = origin.getFieldAccessesFromSelf().stream()
                 .filter(access -> access.getTargetOwner().getName().equals("java.lang.System")
                         && systemFields.contains(access.getName()))

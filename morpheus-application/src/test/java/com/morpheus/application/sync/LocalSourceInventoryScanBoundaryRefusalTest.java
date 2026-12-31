@@ -1,5 +1,6 @@
 package com.morpheus.application.sync;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
@@ -127,7 +128,7 @@ class LocalSourceInventoryScanBoundaryRefusalTest {
                 (path, maxBytes) -> {
                     read.add(path);
                     return whileRead.test(path)
-                            ? SourceFingerprint.ofBytes(new byte[] {1, 2, 3})
+                            ? new SourceFingerprint(TextDigest.sha256("another content"))
                             : SourceFingerprint.ofFile(path, maxBytes);
                 },
                 OperationalRecorder.noop());

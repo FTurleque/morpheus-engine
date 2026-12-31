@@ -32,8 +32,12 @@ chemin, les routes que sert le serveur, la colonne `http` et les opérations des
 les deux sens, et prouve sur un vrai serveur local que chaque route de `MorpheusHttpRouteTable` est routée et qu'une
 méthode refusée y reçoit un `405` dont l'`Allow` liste exactement les méthodes de la route. Le manifeste
 liste des capacités : toute route servie y a une ligne, sauf les quatre sondes d'exploitation de l'API (racine,
-`health`, `readiness`, `metrics`), exclues avec leur raison dans le test. Aucune garde ne vérifie encore la colonne
-`cli`.
+`health`, `readiness`, `metrics`), exclues avec leur raison dans le test.
+
+La colonne `cli` a la sienne : `PublicSurfaceManifestCoversEveryServedCliCommandTest` la compare, commande par commande
+et dans les deux sens, à `CliCommandPaths`, la déclaration des chemins de commande de la CLI. Une commande sans ligne au
+manifeste est exclue avec sa raison dans le test. Les options d'une commande, la justesse de l'intention et celle des
+notes restent hors de cette garde.
 
 ## M22 — Provider plugins
 
@@ -104,9 +108,10 @@ server.identity.list
 server.identity.rotate
 server.identity.role
 server.identity.revoke
+server.identity.migrate-legacy
 ```
 
-Aucune de ces mutations n’est exposée par MCP ou HTTP. Le serveur vérifie à chaque requête si le fichier d’identités a changé et le recharge dans ce cas : rotation, changement de rôle et révocation sont effectifs dès la requête suivante.
+Aucune de ces opérations n’est exposée par MCP ou HTTP. Le serveur vérifie à chaque requête si le fichier d’identités a changé et le recharge dans ce cas : rotation, changement de rôle et révocation sont effectifs dès la requête suivante.
 
 Les opérations serveur suivantes gardent leurs asymétries explicites :
 
@@ -123,11 +128,11 @@ server.restore        CLI offline uniquement + confirmation
 
 ```text
 CLI  morpheus update-check --manifest URI_OR_PATH
-MCP  check_product_update (stub historique sans I/O, retourne une erreur)
+MCP  EXPLICITLY_NOT_EXPOSED
 HTTP EXPLICITLY_NOT_EXPOSED
 ```
 
-L’absence HTTP est volontaire. Une route HTTP acceptant une URI distante fournie par le client élargirait inutilement la surface SSRF de l’API locale. Le nom MCP historique est conservé comme stub sans lecture de fichier ni accès réseau. Ces différences sont donc des **choix contractuels explicites**, et non des divergences silencieuses.
+Ces deux absences sont volontaires. Un outil MCP ou une route HTTP qui ouvrirait une URI fournie par un modèle ou par un client distant élargirait inutilement la surface SSRF et de lecture de fichiers du serveur. Ce sont des **choix contractuels explicites**, et non des divergences silencieuses. `McpDeclaresNoUpdateDiscoveryToolTest` refuse le nom `check_product_update` dans les sources principales de `morpheus-mcp`. Il ne voit pas un outil équivalent déclaré sous un autre nom : la revue du manifeste le tient.
 
 L’update discovery CLI :
 

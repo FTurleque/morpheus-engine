@@ -1,9 +1,17 @@
 package com.morpheus.store.sqlite.adapter;
 
+import com.morpheus.application.store.FiledRequirementWriting;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
+import com.morpheus.domain.change.ChangeId;
+import com.morpheus.domain.evidence.Evidence;
+import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistoryCoverage;
+import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.version.SpecificationVersionId;
 import com.morpheus.store.sqlite.runtime.SqliteStoreConnection;
@@ -13,8 +21,10 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** SQLite adapter for snapshot-owned non-Requirement business-content projection. */
@@ -30,6 +40,13 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
         Objects.requireNonNull(databasePath, "databasePath");
         this.connection = SqliteStoreConnection.openAndMigrate(
                 databasePath, "Cannot initialize SQLite snapshot business content store", SqliteSnapshotBusinessContentStore::configure);
+        this.reader = new SqliteSnapshotBusinessContentReader(connection);
+        this.writer = new SqliteSnapshotBusinessContentWriter(connection);
+    }
+
+    /** Over a connection the caller opened on a migrated database, so that a test can count what the store reads. */
+    SqliteSnapshotBusinessContentStore(Connection connection) {
+        this.connection = Objects.requireNonNull(connection, "connection");
         this.reader = new SqliteSnapshotBusinessContentReader(connection);
         this.writer = new SqliteSnapshotBusinessContentWriter(connection);
     }
@@ -72,6 +89,81 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
             return reader.find(snapshotId);
         } catch (SQLException exception) {
             throw new KnowledgeStoreException("Cannot read snapshot business content " + snapshotId, exception);
+        }
+    }
+
+    @Override
+    public Optional<SnapshotBusinessContent> findUnarchivedContent(KnowledgeSnapshotId snapshotId) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        try {
+            return reader.findUnarchived(snapshotId);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException("Cannot read the current business content of snapshot " + snapshotId, exception);
+        }
+    }
+
+    @Override
+    public Optional<List<Evidence>> findEvidence(KnowledgeSnapshotId snapshotId, Set<EvidenceId> evidenceIds) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(evidenceIds, "evidenceIds");
+        try {
+            return reader.findEvidence(snapshotId, evidenceIds);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException("Cannot read the evidence of snapshot " + snapshotId, exception);
+        }
+    }
+
+    @Override
+    public List<FiledRequirementWriting> requirementWritings(
+            KnowledgeSnapshotId snapshotId, RequirementId requirementId) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(requirementId, "requirementId");
+        try {
+            return reader.requirementWritings(snapshotId, requirementId);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException("Cannot read the requirement writings of snapshot " + snapshotId, exception);
+        }
+    }
+
+    @Override
+    public Optional<RequirementHistoryCoverage> findRequirementHistoryCoverage(
+            KnowledgeSnapshotId snapshotId, ProviderId providerId) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(providerId, "providerId");
+        try {
+            return reader.requirementHistoryCoverage(snapshotId, providerId);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException(
+                    "Cannot read the requirement history coverage of snapshot " + snapshotId, exception);
+        }
+    }
+
+    @Override
+    public int findArchivedChangesLeftOut(KnowledgeSnapshotId snapshotId) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        try {
+            return reader.archivedChangesLeftOut(snapshotId);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException(
+                    "Cannot read the archived changes left out of snapshot " + snapshotId, exception);
+        }
+    }
+
+    @Override
+    public NamedChangeStanding standingOf(KnowledgeSnapshotId snapshotId, ChangeId changeId) {
+        ensureOpen();
+        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(changeId, "changeId");
+        try {
+            return reader.standingOf(snapshotId, changeId);
+        } catch (SQLException exception) {
+            throw new KnowledgeStoreException(
+                    "Cannot read where change " + changeId + " stands in snapshot " + snapshotId, exception);
         }
     }
 

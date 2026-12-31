@@ -37,6 +37,7 @@ public final class MorpheusApiService {
     private final MorpheusRequirementQueryApiService requirementQueryService;
     private final MorpheusSpecificationQueryApiService specificationQueryService;
     private final MorpheusChangeQueryApiService changeQueryService;
+    private final MorpheusChangeAnalysisApiService changeAnalysisService;
 
     public MorpheusApiService(Path databasePath, OperationalRecorder recorder, PublishableProviderCatalog providers) {
         this(databasePath, recorder, Optional.empty(), providers);
@@ -68,6 +69,8 @@ public final class MorpheusApiService {
         this.requirementQueryService = new MorpheusRequirementQueryApiService(this.databasePath, recorder);
         this.specificationQueryService = new MorpheusSpecificationQueryApiService(this.databasePath, recorder);
         this.changeQueryService = new MorpheusChangeQueryApiService(this.databasePath, recorder);
+        this.changeAnalysisService = new MorpheusChangeAnalysisApiService(
+                this.databasePath, recorder, workspaceRoots, providers);
     }
 
     public Map<String, Object> health() {
@@ -117,6 +120,10 @@ public final class MorpheusApiService {
 
     public MorpheusChangeQueryApiService changeQueryService() {
         return changeQueryService;
+    }
+
+    public MorpheusChangeAnalysisApiService changeAnalysisService() {
+        return changeAnalysisService;
     }
 
     public Map<String, Object> sync(String projectIdValue, Optional<String> revision) {

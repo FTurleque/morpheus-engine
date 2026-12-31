@@ -42,8 +42,7 @@ public final class MorpheusSpecificationMcpTools {
 
     private static Object currentSpecification(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
-        var snapshot = runtime.snapshots().activeSnapshot(projectId)
-                .orElseThrow(() -> McpCatalogTool.notFound("project has no ACTIVE snapshot: " + projectId));
+        var snapshot = runtime.projects().requireActiveSnapshot(projectId);
         var content = runtime.content().findUnarchivedContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
@@ -71,10 +70,11 @@ public final class MorpheusSpecificationMcpTools {
     private static Object specificationContext(MorpheusMcpRuntime runtime, Map<String, Object> arguments) {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         SpecificationId specificationId = SpecificationId.parse(McpArguments.requiredString(arguments, "specificationId"));
+        runtime.projects().requireActiveSnapshot(projectId);
         var result = new SpecificationContextQueryService(
                 runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability())
                 .active(projectId, specificationId, McpCatalogTool.page(arguments))
-                .orElseThrow(() -> McpCatalogTool.notFound("project has no ACTIVE snapshot: " + projectId));
+                .orElseThrow();
         return PayloadMap.of(
                 "snapshotId", result.snapshot().id().toString(),
                 "specification", PublicPayloads.specification(result.specification()),

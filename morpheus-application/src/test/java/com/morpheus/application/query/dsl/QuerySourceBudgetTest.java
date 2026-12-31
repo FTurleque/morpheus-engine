@@ -33,6 +33,7 @@ import com.morpheus.domain.portfolio.PortfolioMembershipStatus;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -403,13 +404,14 @@ class QuerySourceBudgetTest {
                 List.of(new AcceptanceCriterion(
                         AcceptanceCriterionId.generate(), Optional.empty(), Optional.of(change.id()), "Criterion",
                         "Condition", VerificationStatus.NOT_VERIFIED, List.of(), provenance)),
-                List.of(evidence));
+                List.of(evidence),
+                0, RequirementHistory.none());
     }
 
     private static SnapshotBusinessContent evidenceOnly(KnowledgeSnapshotId snapshotId, int count) {
         return new SnapshotBusinessContent(
                 snapshotId, SpecificationVersionId.generate(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of(), List.of(), IntStream.range(0, count).mapToObj(index -> evidence()).toList());
+                List.of(), List.of(), IntStream.range(0, count).mapToObj(index -> evidence()).toList(), 0, RequirementHistory.none());
     }
 
     private static Evidence evidence() {
@@ -479,7 +481,10 @@ class QuerySourceBudgetTest {
         }
 
         @Override public void putProject(ProjectStoreEntry project) { }
-        @Override public Optional<ProjectStoreEntry> findProject(ProjectSpecificationId projectId) { return Optional.empty(); }
+        @Override public Optional<ProjectStoreEntry> findProject(ProjectSpecificationId projectId) {
+            return activeSnapshot(projectId).map(snapshot -> new ProjectStoreEntry(
+                    snapshot.projectId(), SourceLocator.file("workspace"), new ProviderId("openspec")));
+        }
         @Override public Optional<ProjectStoreEntry> findProjectByRoot(SourceLocator rootLocator) { return Optional.empty(); }
         @Override public List<ProjectStoreEntry> listProjects() { return List.of(); }
         @Override public void putSnapshot(KnowledgeSnapshotMetadata snapshot) { throw new UnsupportedOperationException(); }

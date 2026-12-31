@@ -49,9 +49,9 @@ class SyncDiagnosticsContractTest {
     void noHttpAdapterClassRelaysTheLocalProjection() {
         noClasses()
                 .that().resideInAPackage("com.morpheus.api..")
-                .should().callMethod(BoundedDiagnostics.class, "local", List.class)
-                .orShould().callMethod(
-                        ProjectSynchronizationPublicView.class, "local", ProjectSynchronizationReceipt.class)
+                .should().accessTargetWhere(AccessRules.method(BoundedDiagnostics.class, "local", List.class))
+                .orShould().accessTargetWhere(AccessRules.method(
+                        ProjectSynchronizationPublicView.class, "local", ProjectSynchronizationReceipt.class))
                 .because("POST /projects/{id}/sync is reachable by a remote WRITE caller; HTTP relays the allowlisted "
                         + "projection, never the diagnostics as produced")
                 .check(classes);

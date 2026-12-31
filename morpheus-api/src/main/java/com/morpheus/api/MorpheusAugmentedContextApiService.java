@@ -1,6 +1,5 @@
 package com.morpheus.api;
 
-import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.context.AugmentedContextResult;
 import com.morpheus.application.context.AugmentedContextService;
 import com.morpheus.application.context.TechnicalContextOptions;
@@ -59,9 +58,7 @@ public final class MorpheusAugmentedContextApiService {
             ProjectSpecificationId projectId,
             Function<AugmentedContextService, Optional<AugmentedContextResult>> query) {
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                throw ApiFailure.notFound("project not found: " + projectId);
-            }
+            runtime.projects().requireActiveSnapshot(projectId);
             AugmentedContextService service = new AugmentedContextService(
                     runtime.snapshots(),
                     runtime.content(),
@@ -70,7 +67,7 @@ public final class MorpheusAugmentedContextApiService {
                     runtime.externalReferences(),
                     provider, new OperationalExecution(recorder));
             return query.apply(service)
-                    .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
         }
     }
 

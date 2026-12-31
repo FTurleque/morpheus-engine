@@ -15,6 +15,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -23,6 +24,7 @@ import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.specification.SpecificationId;
 import com.morpheus.store.sqlite.adapter.SqliteCompositionStateStore;
+import com.morpheus.store.sqlite.adapter.SqliteSnapshotBusinessContentStore;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -91,6 +93,7 @@ class M19CompositionPerformanceGate {
         KnowledgeSnapshotId snapshotId = new KnowledgeSnapshotId(
                 M19LargeFixtureSupport.deterministicIdentity(1930, 2));
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
+             var content = new SqliteSnapshotBusinessContentStore(database);
              var compositionState = new SqliteCompositionStateStore(database)) {
             snapshots.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("m19/composition-large"), new ProviderId("openspec")));
             snapshots.putSnapshot(new KnowledgeSnapshotMetadata(
@@ -103,7 +106,7 @@ class M19CompositionPerformanceGate {
             snapshots.activateSnapshot(snapshotId, Optional.empty());
             compositionState.save(CompositionSnapshotState.from(snapshotId, expected));
 
-            CompositionQueryService queries = new CompositionQueryService(snapshots, compositionState);
+            CompositionQueryService queries = new CompositionQueryService(snapshots, content, compositionState);
             var expectedStatus = queries.findActive(projectId).orElseThrow();
             var expectedConflicts = expectedStatus.conflicts();
             assertEquals(EXPECTED_CONFLICTS, expectedStatus.conflicts().size());
@@ -190,7 +193,8 @@ class M19CompositionPerformanceGate {
                 List.of(),
                 List.of(),
                 evidence,
-                List.of());
+                List.of(),
+                0, RequirementHistory.none());
         return new ProviderContribution(
                 providerId,
                 priority,

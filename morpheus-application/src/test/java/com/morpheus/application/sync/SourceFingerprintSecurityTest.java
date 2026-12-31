@@ -1,5 +1,6 @@
 package com.morpheus.application.sync;
 
+import com.morpheus.application.foundation.TextDigest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -28,7 +29,8 @@ class SourceFingerprintSecurityTest {
         byte[] content = "bounded-source".getBytes(StandardCharsets.UTF_8);
         Files.write(source, content);
 
-        assertEquals(SourceFingerprint.ofBytes(content), SourceFingerprint.ofFile(source, content.length));
+        assertEquals(new SourceFingerprint(TextDigest.sha256(new String(content, StandardCharsets.UTF_8))),
+                SourceFingerprint.ofFile(source, content.length));
     }
 
     @Test

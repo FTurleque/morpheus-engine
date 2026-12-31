@@ -21,6 +21,7 @@ import com.morpheus.domain.source.SourceLocator;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,17 +30,18 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.morpheus.provider.openspec.OpenSpecSourceText.UPSTREAM_WHITESPACE;
+
 /** Normalizes OpenSpec ADDED/MODIFIED/REMOVED requirement deltas without applying M3 temporal projection. */
 public final class OpenSpecRequirementDeltaReader {
-    private static final Pattern DELTA_SECTION = Pattern.compile(
-            "^##\\s+(ADDED|MODIFIED|REMOVED)\\s+Requirements\\s*$",
+    static final Pattern DELTA_SECTION = Pattern.compile(
+            "^##" + UPSTREAM_WHITESPACE + "+(ADDED|MODIFIED|REMOVED)\\s+Requirements" + UPSTREAM_WHITESPACE + "*$",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern UNNORMALIZED_DELTA_SECTION = Pattern.compile(
-            "^##\\s+RENAMED\\s+Requirements\\s*$",
+    static final Pattern RENAMED_SECTION = Pattern.compile(
+            "^##" + UPSTREAM_WHITESPACE + "+RENAMED\\s+Requirements" + UPSTREAM_WHITESPACE + "*$",
             Pattern.CASE_INSENSITIVE);
-    private static final String SECTION_PREFIX = "## ";
-    static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###\\s+Requirement:(.+)$");
-    static final Pattern SCENARIO_HEADING = Pattern.compile("^####\\s+Scenario:(.+)$");
+    static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###" + UPSTREAM_WHITESPACE + "+Requirement:(.+)$");
+    static final Pattern SCENARIO_HEADING = Pattern.compile("^####" + UPSTREAM_WHITESPACE + "+Scenario:(.+)$");
 
     private final OpenSpecSpecificationProvider provider;
 
@@ -72,7 +74,9 @@ public final class OpenSpecRequirementDeltaReader {
         if (!probe.capabilities().contains(ProviderCapability.READ_CHANGES)) {
             throw new IllegalArgumentException("OpenSpec workspace has no readable changes: " + root);
         }
-        return read(root, identityResolver, budget, probe, OpenSpecWorkspaceListing.activeChangeRoots(root, budget));
+        return read(
+                root, identityResolver, budget, probe,
+                OpenSpecWorkspaceListing.activeChangeRoots(root, budget).rootsOrFirstRefusal());
     }
 
     /** Reads the deltas of the given change roots; the caller has already run and charged the probe and enumeration. */
@@ -88,7 +92,7 @@ public final class OpenSpecRequirementDeltaReader {
         Objects.requireNonNull(probe, "probe");
         Objects.requireNonNull(changeRoots, "changeRoots");
 
-        List<RequirementDelta> deltas = new ArrayList<>();
+        Map<RequirementDeltaId, RequirementDelta> deltas = new LinkedHashMap<>();
         List<Evidence> evidence = new ArrayList<>();
         List<Diagnostic> diagnostics = new ArrayList<>(probe.diagnostics());
         int skippedRequirements = 0;
@@ -102,7 +106,7 @@ public final class OpenSpecRequirementDeltaReader {
                     "change:" + changeRoot.identityKey()));
             Path specsRoot = changeRoot.directory().resolve("specs");
             for (Path specificationFile : OpenSpecWorkspaceListing.specificationFiles(
-                    specsRoot, budget, "openspec/requirement-deltas")) {
+                    root, specsRoot, budget, "openspec/requirement-deltas")) {
                 FileOutcome outcome = OpenSpecSourceAttribution.attribute(root, specificationFile, () -> normalizeDeltaFile(
                         root,
                         changeKey,
@@ -119,11 +123,12 @@ public final class OpenSpecRequirementDeltaReader {
             }
         }
 
-        long scenarios = deltas.stream().mapToLong(delta -> delta.scenarios().size()).sum();
+        long scenarios = deltas.values().stream().mapToLong(delta -> delta.scenarios().size()).sum();
         budget.addBlocks(deltas.size() + scenarios, "openspec/requirement-deltas");
         budget.addEntities(deltas.size() + scenarios + evidence.size(), "openspec/requirement-deltas");
 
-        return new ReadResult(deltas, evidence, diagnostics, skippedRequirements, unclosedCodeFences);
+        return new ReadResult(
+                List.copyOf(deltas.values()), evidence, diagnostics, skippedRequirements, unclosedCodeFences);
     }
 
     /**
@@ -139,7 +144,7 @@ public final class OpenSpecRequirementDeltaReader {
             Path specsRoot,
             Path specificationFile,
             EntityIdentityResolver identities,
-            List<RequirementDelta> deltas,
+            Map<RequirementDeltaId, RequirementDelta> deltas,
             List<Evidence> evidence,
             List<Diagnostic> diagnostics,
             ProviderIngestionBudget.Session budget) {
@@ -158,15 +163,15 @@ public final class OpenSpecRequirementDeltaReader {
                 currentKind = RequirementDeltaKind.valueOf(section.group(1).toUpperCase(Locale.ROOT));
                 continue;
             }
-            if (isSectionHeading(line) && !fences.isFenced(index)) {
+            if (OpenSpecSourceText.isSectionHeading(line) && !fences.isFenced(index)) {
                 currentKind = null;
-                if (!UNNORMALIZED_DELTA_SECTION.matcher(line).matches()) {
+                if (!RENAMED_SECTION.matcher(line).matches()) {
                     diagnostics.add(warning(
                             DiagnosticCode.UNRECOGNIZED_SECTION,
                             "OpenSpec delta section is not a requirement delta section and ends the previous one",
                             changeKey,
                             "section",
-                            line.substring(SECTION_PREFIX.length()).trim(),
+                            OpenSpecSourceText.sectionTitle(line),
                             index,
                             source));
                 }
@@ -190,7 +195,7 @@ public final class OpenSpecRequirementDeltaReader {
                                 : "OpenSpec requirement is outside any requirement delta section and was not normalized",
                         changeKey,
                         "requirement",
-                        requirementHeading.group(1).trim(),
+                        OpenSpecSourceText.strip(requirementHeading.group(1)),
                         index,
                         source));
                 continue;
@@ -237,7 +242,7 @@ public final class OpenSpecRequirementDeltaReader {
             String specificationKey,
             SourceLocator source,
             EntityIdentityResolver identities,
-            List<RequirementDelta> deltas,
+            Map<RequirementDeltaId, RequirementDelta> deltas,
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
         Matcher heading = REQUIREMENT_HEADING.matcher(lines.get(start));
@@ -245,13 +250,12 @@ public final class OpenSpecRequirementDeltaReader {
             throw new IllegalStateException("requirement delta heading mismatch");
         }
 
-        String title = heading.group(1).trim();
+        String title = OpenSpecSourceText.strip(heading.group(1));
         String requirementKey = specificationKey + "/" + StableKey.fromTitle(title);
-        String requirementExternalId = "requirement:" + requirementKey;
         RequirementId requirementId = new RequirementId(identities.resolve(
                 OpenSpecSpecificationProvider.ID,
                 "requirement",
-                requirementExternalId));
+                requirementExternalId(specificationKey, StableKey.fromTitle(title))));
 
         String kindToken = kind.name().toLowerCase(Locale.ROOT);
         String deltaExternalId = "requirement-delta:" + changeKey + ":" + kindToken + ":" + requirementKey;
@@ -261,7 +265,7 @@ public final class OpenSpecRequirementDeltaReader {
                 deltaExternalId));
         // Refused here, inside the file's attribution: the same refusal raised later by NormalizedProjectContent
         // escapes the reader and names no file.
-        if (deltas.stream().anyMatch(existing -> existing.id().equals(deltaId))) {
+        if (deltas.containsKey(deltaId)) {
             throw new IllegalArgumentException("OpenSpec delta declares the same requirement twice: " + title);
         }
 
@@ -286,7 +290,7 @@ public final class OpenSpecRequirementDeltaReader {
                 budget);
         evidence.add(deltaEvidence);
 
-        List<Scenario> deltaScenarios = new ArrayList<>();
+        Map<ScenarioId, Scenario> deltaScenarios = new LinkedHashMap<>();
         List<Integer> scenarioHeadings = new ArrayList<>();
         for (int index = firstScenario; index < endExclusive; index++) {
             if (!fences.isFenced(index) && SCENARIO_HEADING.matcher(lines.get(index)).matches()) {
@@ -311,15 +315,14 @@ public final class OpenSpecRequirementDeltaReader {
                     identities,
                     evidence,
                     budget);
-            if (deltaScenarios.stream().anyMatch(existing -> existing.id().equals(scenario.id()))) {
+            if (deltaScenarios.putIfAbsent(scenario.id(), scenario) != null) {
                 throw new IllegalArgumentException(
                         "OpenSpec delta declares the same scenario twice in requirement " + title + ": "
                                 + scenario.title());
             }
-            deltaScenarios.add(scenario);
         }
 
-        deltas.add(new RequirementDelta(
+        deltas.put(deltaId, new RequirementDelta(
                 deltaId,
                 changeId,
                 kind,
@@ -328,7 +331,7 @@ public final class OpenSpecRequirementDeltaReader {
                 Optional.of(requirementKey),
                 title,
                 statement,
-                deltaScenarios,
+                List.copyOf(deltaScenarios.values()),
                 OpenSpecEvidence.provenance(deltaExternalId, source, deltaEvidence.id())));
     }
 
@@ -349,7 +352,7 @@ public final class OpenSpecRequirementDeltaReader {
             throw new IllegalStateException("delta scenario heading mismatch");
         }
 
-        String title = heading.group(1).trim();
+        String title = OpenSpecSourceText.strip(heading.group(1));
         String externalId = "scenario-delta:"
                 + changeKey + ":"
                 + kind.name().toLowerCase(Locale.ROOT) + ":"
@@ -394,7 +397,8 @@ public final class OpenSpecRequirementDeltaReader {
             if (fences.isFenced(index) && !isAfterUnclosedFence(fences, index)) {
                 continue;
             }
-            if (REQUIREMENT_HEADING.matcher(lines.get(index)).matches() || isSectionHeading(lines.get(index))) {
+            if (REQUIREMENT_HEADING.matcher(lines.get(index)).matches()
+                    || OpenSpecSourceText.isSectionHeading(lines.get(index))) {
                 return index;
             }
         }
@@ -403,10 +407,6 @@ public final class OpenSpecRequirementDeltaReader {
 
     private static boolean isAfterUnclosedFence(OpenSpecCodeFences fences, int index) {
         return fences.hasUnclosedFence() && index > fences.unclosedOpening();
-    }
-
-    private static boolean isSectionHeading(String line) {
-        return line.startsWith(SECTION_PREFIX);
     }
 
     private record FileOutcome(int skippedRequirements, boolean unclosedCodeFence) {
@@ -430,6 +430,11 @@ public final class OpenSpecRequirementDeltaReader {
                         subjectKey, subject,
                         "line", Integer.toString(lineIndex + 1)),
                 Optional.of(source.value()));
+    }
+
+    /** The external identifier a requirement has, current, proposed or archived. */
+    static String requirementExternalId(String specificationKey, String titleKey) {
+        return "requirement:" + specificationKey + "/" + titleKey;
     }
 
     private String specificationKey(Path specsRoot, Path specificationFile) {

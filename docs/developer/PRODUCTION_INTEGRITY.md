@@ -23,9 +23,9 @@ La documentation humaine explique ces contrats ; elle ne doit pas devenir une de
 Baseline active :
 
 ```text
-Tests written      >= 3801 PASS
-Tests generated    >= 1872 PASS
-Architecture       >= 1141 PASS
+Tests written      >= 5071 PASS
+Tests generated    >= 2417 PASS
+Architecture       >= 1538 PASS
 Reactor            18/18 SUCCESS
 Windows            PASS
 Linux              PASS
@@ -130,7 +130,7 @@ La version courante et le channel `stable` sont exposés par `ProductMetadata`. 
 update discovery != automatic update
 ```
 
-Elle est déclenchée uniquement par un appel explicite CLI/MCP avec une URI de manifeste. Construction et démarrage du runtime n’effectuent aucune requête réseau pour rechercher une mise à jour.
+Elle est déclenchée uniquement par la commande `morpheus update-check --manifest`, avec une URI de manifeste ; ni MCP ni HTTP ne l’exposent. Construction et démarrage du runtime n’effectuent aucune requête réseau pour rechercher une mise à jour.
 
 Un manifeste local `file:` peut rester minimal pour les tests et diagnostics :
 

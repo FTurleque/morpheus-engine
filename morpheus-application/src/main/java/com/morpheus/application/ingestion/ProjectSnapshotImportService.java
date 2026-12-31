@@ -63,13 +63,16 @@ public final class ProjectSnapshotImportService {
         this.traceabilityDerivation = new DeterministicTraceabilityDerivationService();
     }
 
+    /** Publishes {@code content}, running the {@code steps} of the caller where the publication leaves them room. */
     public ProjectSnapshotImportResult publishFull(
             NormalizedProjectContent content,
             Optional<String> sourceRevision,
-            Instant publishedAt) {
+            Instant publishedAt,
+            SnapshotPublicationSteps steps) {
         Objects.requireNonNull(content, "content");
         sourceRevision = normalize(sourceRevision);
         Objects.requireNonNull(publishedAt, "publishedAt");
+        Objects.requireNonNull(steps, "steps");
 
         ensureRegistered(content);
 
@@ -123,7 +126,9 @@ public final class ProjectSnapshotImportService {
                     content.designDecisions(),
                     content.tasks(),
                     content.acceptanceCriteria(),
-                    content.evidence()));
+                    content.evidence(),
+                    content.archivedChangesLeftOut(),
+                    content.requirementHistory()));
 
             var links = traceabilityDerivation.derive(
                     content,
@@ -131,11 +136,15 @@ public final class ProjectSnapshotImportService {
                     publishedAt);
             traceabilityStore.putLinks(candidate.id(), links);
 
+            // A candidate that is READY can no longer become FAILED: what a step stores is stored before validation.
+            steps.beforeValidation().accept(candidate.id());
+
             KnowledgeSnapshotMetadata validated = lifecycle.validate(
                     candidate.id(), ignored -> validation(content.diagnostics()));
             if (validated.state() != KnowledgeSnapshotState.READY) {
                 throw new KnowledgeStoreException(blockingDiagnosticsFailure(validated.state(), content.diagnostics()));
             }
+            steps.beforeActivation().run();
             KnowledgeSnapshotMetadata active = lifecycle.activate(candidate.id());
 
             return new ProjectSnapshotImportResult(

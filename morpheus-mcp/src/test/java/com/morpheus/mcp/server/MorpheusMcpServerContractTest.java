@@ -41,8 +41,25 @@ class MorpheusMcpServerContractTest {
                 .filter(specification -> catalogued.contains(specification.tool().name()))
                 .toList();
 
-        assertEquals(14, specifications.size());
+        assertEquals(15, specifications.size());
         specifications.forEach(specification -> assertNotNull(specification.tool()));
+    }
+
+    @Test
+    void theToolsThatAssessAChangeInProgressSayThatAnArchivedOneIsRefused() {
+        var specifications = MorpheusMcpServer.toolSpecifications(
+                tempDirectory.resolve("descriptions.db"),
+                new ExternalReferenceResolverRegistry(List.of()),
+                McpServerTestDefaults.unconfiguredTechnicalContext(),
+                McpServerTestDefaults.deniedWriteCapability(),
+                OperationalRecorder.noop(),
+                McpServerTestDefaults.noProviders());
+
+        List<String> saying = specifications.stream().map(specification -> specification.tool())
+                .filter(tool -> tool.description().contains("An archived change is refused."))
+                .map(tool -> tool.name()).sorted().toList();
+
+        assertEquals(List.of("get_blocking_conditions", "get_change_status"), saying);
     }
 
     @Test

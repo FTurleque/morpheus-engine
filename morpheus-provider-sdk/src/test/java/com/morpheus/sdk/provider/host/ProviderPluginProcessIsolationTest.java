@@ -4,8 +4,11 @@ import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.security.ExternalJarIntegrity;
 import com.morpheus.sdk.provider.MorpheusProviderPlugin;
 import com.morpheus.sdk.provider.ProviderSdk;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Isolated;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -27,11 +30,53 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * A worker that is killed, or that its plugin ends, leaves its copy of the JAR behind. The property gives the workers a
+ * temporary directory of their own, emptied after each test, so that no copy stays in the one of the machine.
+ */
+@Isolated
 class ProviderPluginProcessIsolationTest {
     private static final int LEAK_STRESS_ITERATIONS = 12;
 
     @TempDir
     Path directory;
+    @TempDir
+    Path workerTemporaryDirectory;
+    private String configuredTemporaryDirectory;
+
+    @BeforeEach
+    void giveTheWorkersATemporaryDirectoryOfTheirOwn() {
+        configuredTemporaryDirectory = System.getProperty("java.io.tmpdir");
+        System.setProperty("java.io.tmpdir", workerTemporaryDirectory.toString());
+    }
+
+    @AfterEach
+    void removeWhatTheWorkersLeft() throws Exception {
+        System.setProperty("java.io.tmpdir", configuredTemporaryDirectory);
+        List<Path> left;
+        try (var entries = Files.list(workerTemporaryDirectory)) {
+            left = entries.toList();
+        }
+        for (Path copy : left) {
+            deleteOnceItsWorkerIsDead(copy);
+        }
+    }
+
+    /** Windows refuses to delete the copy as long as the worker that loaded it lives. */
+    private static void deleteOnceItsWorkerIsDead(Path copy) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (true) {
+            try {
+                Files.deleteIfExists(copy);
+                return;
+            } catch (IOException stillOpen) {
+                if (System.nanoTime() > deadline) {
+                    throw stillOpen;
+                }
+                TimeUnit.MILLISECONDS.sleep(50);
+            }
+        }
+    }
 
     @Test
     void nonCooperativeProbeAndItsDescendantAreTerminatedWithoutBlockingMorpheus() throws Exception {
@@ -155,8 +200,9 @@ class ProviderPluginProcessIsolationTest {
         assertEquals(before, stagingDirectories(), "a failed probe must remove its staging directory too");
     }
 
+    /** MORPHEUS stages in the directory this JVM started with: the JDK reads the property once. */
     private List<Path> stagingDirectories() throws IOException {
-        Path temp = Path.of(System.getProperty("java.io.tmpdir"));
+        Path temp = Path.of(configuredTemporaryDirectory);
         try (var entries = Files.list(temp)) {
             return entries
                     .filter(path -> path.getFileName().toString().startsWith("morpheus-provider-probe-"))

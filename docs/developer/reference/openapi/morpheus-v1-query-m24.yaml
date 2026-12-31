@@ -24,6 +24,7 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Success'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/StateConflict'}
         '415': {$ref: '#/components/responses/UnsupportedMediaType'}
 
@@ -90,6 +91,7 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Success'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/StateConflict'}
 
   /saved-views/{savedViewId}/archive:
@@ -125,6 +127,7 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Export'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/StateConflict'}
         '415': {$ref: '#/components/responses/UnsupportedMediaType'}
 
@@ -144,6 +147,7 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Export'}
         '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/StateConflict'}
         '415': {$ref: '#/components/responses/UnsupportedMediaType'}
 
@@ -196,7 +200,7 @@ components:
           maxLength: 16384
           description: >-
             Bounded M24 DSL expression, for example
-            and(title contains "security",providerId in [openspec,markdown]). Never SQL.
+            and(title contains "security",providerId in [openspec,structured-markdown]). Never SQL.
         sort:
           type: [string, 'null']
           description: Comma-separated field:asc or field:desc ordering keys; maximum 8 fields.
@@ -317,9 +321,11 @@ components:
 
     BadRequest:
       description: Invalid DSL, field/operator/type combination, request shape or query/export budget.
+    NotFound:
+      description: The project of the scope does not exist.
     RevisionConflict:
       description: Stale expectedRevision; silent last-write-wins is forbidden.
     StateConflict:
-      description: Persistent-store or published-state conflict.
+      description: Persistent-store or published-state conflict; a project of the scope without an ACTIVE snapshot is one.
     UnsupportedMediaType:
       description: Request body is not application/json.

@@ -23,7 +23,6 @@ import com.morpheus.domain.task.ImplementationTask;
 import com.morpheus.domain.task.TaskId;
 
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,10 +32,12 @@ import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.morpheus.provider.openspec.OpenSpecSourceText.UPSTREAM_WHITESPACE;
+
 /** Normalizes OpenSpec proposal/design/task metadata without applying M3 temporal semantics. */
 public final class OpenSpecChangeMetadataReader {
-    static final Pattern PROPOSAL_TITLE = Pattern.compile("^#\\s+Proposal:(.+)$");
-    static final Pattern DECISION_HEADING = Pattern.compile("^###\\s(.+)$");
+    static final Pattern PROPOSAL_TITLE = Pattern.compile("^#" + UPSTREAM_WHITESPACE + "+Proposal:(.+)$");
+    static final Pattern DECISION_HEADING = Pattern.compile("^###" + UPSTREAM_WHITESPACE + "(.+)$");
     static final Pattern TASK = Pattern.compile("^-\\s+\\[([ xX])\\]\\s(.+)$");
 
     private final OpenSpecSpecificationProvider provider;
@@ -114,7 +115,7 @@ public final class OpenSpecChangeMetadataReader {
         }
         return normalize(
                 root, projectId, identityResolver, budget, probe,
-                OpenSpecWorkspaceListing.activeChangeRoots(root, budget), rejectChange);
+                OpenSpecWorkspaceListing.activeChangeRoots(root, budget).rootsOrFirstRefusal(), rejectChange);
     }
 
     /** Normalizes the given change roots of a workspace whose probe and enumeration the caller has already charged. */
@@ -200,7 +201,7 @@ public final class OpenSpecChangeMetadataReader {
         String changeKey = change.key();
         String identityKey = change.identityKey();
         Path proposalFile = changeRoot.resolve("proposal.md");
-        if (!Files.isRegularFile(proposalFile)) {
+        if (!OpenSpecDirectoryBoundary.holdsDocument(workspaceRoot, proposalFile)) {
             throw new IllegalArgumentException("OpenSpec change has no proposal.md: " + changeKey);
         }
 
@@ -210,12 +211,12 @@ public final class OpenSpecChangeMetadataReader {
         // Two proposal dialects (ADR-0028; docs/developer/OPENSPEC_PROVIDER.md): the original `# Proposal: <title>` and
         // `## Intent`, and the OpenSpec CLI templates, whose `# Proposal` has no title and whose motivation is `## Why`.
         String title = proposalTitle(proposalLines).orElse(changeKey);
-        String intent = sectionBody(proposalLines, "## Intent")
-                .or(() -> sectionBody(proposalLines, "## Why"))
+        String intent = sectionBody(proposalLines, "Intent")
+                .or(() -> sectionBody(proposalLines, "Why"))
                 .orElseThrow(() -> new IllegalArgumentException("OpenSpec change has no Intent or Why: " + changeKey));
-        List<String> scope = bulletSection(proposalLines, "## Scope");
-        List<String> outOfScope = bulletSection(proposalLines, "## Out of scope");
-        List<String> risks = bulletSection(proposalLines, "## Risks");
+        List<String> scope = bulletSection(proposalLines, "Scope");
+        List<String> outOfScope = bulletSection(proposalLines, "Out of scope");
+        List<String> risks = bulletSection(proposalLines, "Risks");
 
         Evidence changeEvidence = OpenSpecEvidence.evidence(
                 identities, changeExternalId, proposalSource, proposalLines, 1, proposalLines.size(), budget);
@@ -250,7 +251,7 @@ public final class OpenSpecChangeMetadataReader {
             List<Constraint> constraints,
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
-        List<LineItem> items = bulletSectionItems(lines, "## Constraints");
+        List<LineItem> items = bulletSectionItems(lines, "Constraints");
         for (int index = 0; index < items.size(); index++) {
             LineItem item = items.get(index);
             String externalId = "constraint:" + identityKey + ":" + (index + 1);
@@ -275,7 +276,7 @@ public final class OpenSpecChangeMetadataReader {
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
         Path designFile = changeRoot.resolve("design.md");
-        if (!Files.isRegularFile(designFile)) {
+        if (!OpenSpecDirectoryBoundary.holdsDocument(workspaceRoot, designFile)) {
             return;
         }
         List<String> lines = OpenSpecSourceText.readAllLines(workspaceRoot, designFile, budget);
@@ -291,7 +292,7 @@ public final class OpenSpecChangeMetadataReader {
             if (!matcher.matches()) {
                 throw new IllegalStateException("design decision heading mismatch");
             }
-            String title = matcher.group(1).trim();
+            String title = OpenSpecSourceText.strip(matcher.group(1));
             String decision = OpenSpecSourceText.joinContent(lines, start + 1, end);
             if (decision.isBlank()) {
                 throw new IllegalArgumentException("OpenSpec design decision has no body: " + title);
@@ -317,7 +318,7 @@ public final class OpenSpecChangeMetadataReader {
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
         Path tasksFile = change.directory().resolve("tasks.md");
-        if (!Files.isRegularFile(tasksFile)) {
+        if (!OpenSpecDirectoryBoundary.holdsDocument(workspaceRoot, tasksFile)) {
             return;
         }
         List<String> lines = OpenSpecSourceText.readAllLines(workspaceRoot, tasksFile, budget);
@@ -346,12 +347,12 @@ public final class OpenSpecChangeMetadataReader {
         return lines.stream()
                 .map(PROPOSAL_TITLE::matcher)
                 .filter(Matcher::matches)
-                .map(matcher -> matcher.group(1).trim())
+                .map(matcher -> OpenSpecSourceText.strip(matcher.group(1)))
                 .findFirst();
     }
 
-    private Optional<String> sectionBody(List<String> lines, String heading) {
-        int start = sectionStart(lines, heading);
+    private Optional<String> sectionBody(List<String> lines, String title) {
+        int start = sectionStart(lines, title);
         if (start < 0) {
             return Optional.empty();
         }
@@ -360,12 +361,12 @@ public final class OpenSpecChangeMetadataReader {
         return body.isBlank() ? Optional.empty() : Optional.of(body);
     }
 
-    private List<String> bulletSection(List<String> lines, String heading) {
-        return bulletSectionItems(lines, heading).stream().map(LineItem::text).toList();
+    private List<String> bulletSection(List<String> lines, String title) {
+        return bulletSectionItems(lines, title).stream().map(LineItem::text).toList();
     }
 
-    private List<LineItem> bulletSectionItems(List<String> lines, String heading) {
-        int start = sectionStart(lines, heading);
+    private List<LineItem> bulletSectionItems(List<String> lines, String title) {
+        int start = sectionStart(lines, title);
         if (start < 0) {
             return List.of();
         }
@@ -380,9 +381,9 @@ public final class OpenSpecChangeMetadataReader {
         return List.copyOf(items);
     }
 
-    private int sectionStart(List<String> lines, String heading) {
+    private int sectionStart(List<String> lines, String title) {
         for (int index = 0; index < lines.size(); index++) {
-            if (lines.get(index).trim().equals(heading)) {
+            if (OpenSpecSourceText.isSectionNamed(lines.get(index), title)) {
                 return index;
             }
         }
@@ -391,7 +392,7 @@ public final class OpenSpecChangeMetadataReader {
 
     private int nextLevelTwoHeading(List<String> lines, int from) {
         for (int index = from; index < lines.size(); index++) {
-            if (lines.get(index).startsWith("## ")) {
+            if (OpenSpecSourceText.isSectionHeading(lines.get(index))) {
                 return index;
             }
         }
@@ -400,7 +401,7 @@ public final class OpenSpecChangeMetadataReader {
 
     private int nextLevelTwoHeadingOutsideFences(List<String> lines, OpenSpecCodeFences fences, int from) {
         for (int index = from; index < lines.size(); index++) {
-            if (!fences.isFenced(index) && lines.get(index).startsWith("## ")) {
+            if (!fences.isFenced(index) && OpenSpecSourceText.isSectionHeading(lines.get(index))) {
                 return index;
             }
         }

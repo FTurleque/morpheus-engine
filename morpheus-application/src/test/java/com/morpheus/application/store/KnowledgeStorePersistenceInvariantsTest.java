@@ -7,6 +7,7 @@ import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -163,7 +164,7 @@ class KnowledgeStorePersistenceInvariantsTest {
             List<Evidence> evidence) {
         return new SnapshotBusinessContent(
                 KnowledgeSnapshotId.generate(), bound, specifications, List.of(), changes, List.of(), List.of(),
-                List.of(), List.of(), evidence);
+                List.of(), List.of(), evidence, 0, RequirementHistory.none());
     }
 
     private Evidence evidence() {

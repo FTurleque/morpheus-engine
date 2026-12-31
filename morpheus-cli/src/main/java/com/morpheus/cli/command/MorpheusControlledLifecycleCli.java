@@ -71,9 +71,7 @@ public final class MorpheusControlledLifecycleCli {
                     new ChangeLifecycleIdempotencyKey(options.required("idempotency-key"));
 
             try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
-                if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                    throw new IllegalStateException("project not found: " + projectId);
-                }
+                runtime.projects().requireProject(projectId);
                 var service = new ControlledChangeLifecycleMutationService(
                         new ChangeTransitionEvaluationService(
                                 runtime.snapshots(),
@@ -100,8 +98,6 @@ public final class MorpheusControlledLifecycleCli {
                         ? CliExitCode.SUCCESS.code()
                         : CliExitCode.STATE_ERROR.code();
             }
-        } catch (IllegalArgumentException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
             return CliCommandRun.refuse(args, err, recorder, failure);
         }

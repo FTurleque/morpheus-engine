@@ -199,9 +199,7 @@ public final class ChangeLifecycleQualityService {
         return report.changes().stream()
                 .filter(item -> item.change().id().equals(source.changeId()))
                 .findFirst()
-                .orElseThrow(() -> new KnowledgeStoreException(
-                        "change lifecycle references a change absent from snapshot "
-                                + snapshotId + ": " + source.changeId()));
+                .orElseThrow(() -> completenessService.absent(snapshotId, source.changeId()));
     }
 
     private QualityFinding unavailableFinding(

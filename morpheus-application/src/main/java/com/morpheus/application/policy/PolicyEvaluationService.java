@@ -2,6 +2,7 @@ package com.morpheus.application.policy;
 
 import com.morpheus.application.store.EntityNotFoundException;
 import com.morpheus.application.store.EntityStateException;
+import com.morpheus.application.store.RegisteredProjects;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,13 +15,16 @@ import java.util.TreeMap;
 public final class PolicyEvaluationService {
     private final PolicyPackStore store;
     private final PolicyFactResolver facts;
+    private final RegisteredProjects projects;
 
-    public PolicyEvaluationService(PolicyPackStore store, PolicyFactResolver facts) {
+    public PolicyEvaluationService(PolicyPackStore store, PolicyFactResolver facts, RegisteredProjects projects) {
         this.store = Objects.requireNonNull(store, "store");
         this.facts = Objects.requireNonNull(facts, "facts");
+        this.projects = Objects.requireNonNull(projects, "projects");
     }
 
     public PolicyEvaluation.GovernanceReport evaluate(PolicyScope scope) {
+        requireScope(scope);
         List<PolicyConfiguration.Activation> activations = store.listActivations(scope).stream().sorted().toList();
         if (activations.size() > PolicyBudgets.MAX_ACTIVE_PACKS_PER_SCOPE) {
             throw new IllegalStateException("persisted active policy packs exceed configured budget");
@@ -43,6 +47,7 @@ public final class PolicyEvaluationService {
     }
 
     public PolicyEvaluation.Report evaluatePack(PolicyScope scope, PolicyIds.PackId packId) {
+        requireScope(scope);
         PolicyConfiguration.Activation activation = store.findActivation(scope, packId)
                 .orElseThrow(() -> new EntityStateException("policy pack is not active in scope: " + packId));
         return evaluateVersion(new Evaluation(scope), requireVersion(packId, activation.versionId()), false);
@@ -52,12 +57,23 @@ public final class PolicyEvaluationService {
             PolicyScope scope,
             PolicyIds.PackId packId,
             PolicyIds.VersionId versionId) {
+        requireScope(scope);
         PolicyPack.Version version = requireVersion(packId, versionId);
         if (version.rules().size() > PolicyBudgets.MAX_DRY_RUN_EVALUATIONS) {
             throw new IllegalArgumentException(
                     "dry-run exceeds rule budget: " + PolicyBudgets.MAX_DRY_RUN_EVALUATIONS);
         }
         return evaluateVersion(new Evaluation(scope), version, true);
+    }
+
+    /**
+     * No rule is evaluated for a project that does not exist: a scope without an active pack would read as PASS. A project
+     * that published nothing exists, and its rules say what they could not observe.
+     */
+    private void requireScope(PolicyScope scope) {
+        if (scope instanceof PolicyScope.Project project) {
+            projects.requireProject(project.projectId());
+        }
     }
 
     private PolicyEvaluation.Report evaluateVersion(

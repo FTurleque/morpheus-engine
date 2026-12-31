@@ -60,8 +60,13 @@ function Assert-PackagedM25([string]$Launcher) {
     # exercised. Under the repository that inheritance is what the hardener refuses, which made a packaged
     # product gate depend on the permissions of a development checkout.
     $data = Join-Path ([IO.Path]::GetTempPath()) ('morpheus-m25-policy-' + [Guid]::NewGuid().ToString('N'))
-    $projectId = '01890f7a-36d4-7c1e-8000-000000000081'
     $rule = 'new|No findings|QUALITY_THRESHOLD|BLOCKER|FINDINGS|LTE|0'
+    # A project that was never registered is refused as NOT_FOUND, so the smoke registers a copy of a fixture. It
+    # is deliberately not synchronized: without an ACTIVE snapshot the rule's facts stay UNKNOWN.
+    $workspace = Join-Path ([IO.Path]::GetTempPath()) ('morpheus-m25-workspace-' + [Guid]::NewGuid().ToString('N'))
+    Copy-Item -LiteralPath (Join-Path $repo 'experiments\m0\fixtures\openspec-basic') -Destination $workspace -Recurse
+    $registeredText = Invoke-LauncherText $Launcher @('--data-dir', $data, '--json', 'projects', 'add', '--workspace', $workspace)
+    $projectId = ($registeredText | ConvertFrom-Json).projectId
 
     $created = Invoke-LauncherText $Launcher @('--data-dir', $data, '--json', 'policy', 'pack', 'create',
         '--name', 'M25 Gate Pack', '--rules', $rule, '--actor', 'gate', '--reason', 'baseline')
@@ -135,7 +140,7 @@ function Assert-PackagedM25([string]$Launcher) {
         if (-not $apiOk) { throw 'Packaged API M25 policy route check timed out' }
     } finally {
         # Best effort, and deliberately not allowed to replace whatever failure is already unwinding.
-        Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $data, $workspace -Recurse -Force -ErrorAction SilentlyContinue
         if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
         try { $process.WaitForExit(5000) | Out-Null } catch { }
     }

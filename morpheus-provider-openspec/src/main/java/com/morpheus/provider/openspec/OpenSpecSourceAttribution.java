@@ -1,6 +1,8 @@
 package com.morpheus.provider.openspec;
 
 import com.morpheus.application.files.WorkspaceRelativePathText;
+import com.morpheus.application.identity.IdentityCollisionException;
+import com.morpheus.application.identity.IdentityContinuityException;
 import com.morpheus.application.read.ProviderIngestionLimitException;
 import com.morpheus.application.security.ServerLocationDisclosure;
 
@@ -22,8 +24,9 @@ import java.util.function.Supplier;
  * {@link UncheckedIOException} over the same {@link java.io.IOException}, so every surface that maps a failure to a
  * status or an exit code answers as it did without the attribution. Anything else is a defect or a failure of a
  * collaborator such as the identity store, not of the file being read, and passes through unchanged: naming a file
- * there would accuse an innocent one. A budget refusal is not attributed either; it already names its source
- * relatively and its callers discard the whole read on it.</p>
+ * there would accuse an innocent one. The refusals of that store, {@link IdentityCollisionException} and
+ * {@link IdentityContinuityException}, are illegal states and are let through by their type. A budget refusal is not
+ * attributed either; it already names its source relatively and its callers discard the whole read on it.</p>
  *
  * <p>The name is a refusal text, not a locator, and the two are written by different rules. A
  * {@link com.morpheus.domain.source.SourceLocator} designates a source stably, so that two platforms reading the same
@@ -36,15 +39,12 @@ import java.util.function.Supplier;
  * {@code file:openspec/specs/a/b/spec.md}, and the refusal names {@code openspec/specs/a\b/spec.md}.
  * That difference is intended and is the reason this class builds no text from a locator (ADR-0028).</p>
  *
- * <p>A backslash also makes {@link ServerLocationDisclosure} take a text for a possible server location, and the
- * surfaces differ in whether they ask. The CLI {@code sync} relays the message as written, so it names the exact file
- * and the cause. The HTTP {@code sync}, local and remote, answers through a filter that replaces the whole message
- * by the failure's type: {@code InvalidOpenSpecSource}, neither file nor cause. The content reader, hence
- * {@code composition sync}, reports the failure by its type alone too
- * ({@code OpenSpec content reader failed for group current: InvalidOpenSpecSource}), and the publication refusal
- * then counts that text as shown, not as withheld, because it no longer holds a backslash. Before, all three named
- * the rewritten path, which does not exist, and kept the cause. The exact path stays in the diagnostic's
- * {@code source}, which no CLI, HTTP or MCP surface serializes today. ADR-0028 records why this
+ * <p>A backslash also makes {@link ServerLocationDisclosure} take a text for a possible server location. The content
+ * reader, which every synchronization reads through, simple or composed, then reports the failure by its type alone
+ * ({@code OpenSpec content reader failed for group current: InvalidOpenSpecSource}). The exact path stays in the
+ * diagnostic's {@code source}: the CLI prints it for {@code sync} and for {@code composition sync} alike, and the
+ * projection for callers outside the machine relays it unless {@link ServerLocationDisclosure} refuses it, as it does
+ * for a backslash. ADR-0028 records why this
  * is kept and names the broader finding, a withheld refusal that becomes a bare type without saying so.</p>
  */
 final class OpenSpecSourceAttribution {
@@ -72,6 +72,8 @@ final class OpenSpecSourceAttribution {
             return work.get();
         } catch (ProviderIngestionLimitException limit) {
             throw limit;
+        } catch (IdentityCollisionException | IdentityContinuityException refusal) {
+            throw refusal;
         } catch (IllegalArgumentException failure) {
             if (failure instanceof AttributedFailure) {
                 throw failure;
@@ -94,6 +96,24 @@ final class OpenSpecSourceAttribution {
             throw new UncheckedOpenSpecSource(source, source + ": " + ServerLocationDisclosure.relayableText(failure), failure.getCause(),
                     failure.getClass().getSimpleName());
         }
+    }
+
+    /** The refusal of a link: {@code refusal}, then the link. It has no cause, for a cause could name the target. */
+    static InvalidOpenSpecSource refusedLink(Path workspaceRoot, Path link, String refusal) {
+        String source = source(workspaceRoot, link);
+        return new InvalidOpenSpecSource(source, refusal + ": " + source, null,
+                IllegalArgumentException.class.getSimpleName());
+    }
+
+    /**
+     * A failure of a file or a directory of the workspace; any other one is a defect or a failure of a collaborator
+     * such as the identity store, which no category status describes, and is thrown again.
+     */
+    static RuntimeException requireAttributed(RuntimeException failure) {
+        if (!(failure instanceof AttributedFailure)) {
+            throw failure;
+        }
+        return failure;
     }
 
     private static String source(Path workspaceRoot, Path file) {

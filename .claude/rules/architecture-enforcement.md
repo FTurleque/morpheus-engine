@@ -78,6 +78,20 @@ Trois obligations avant d'accepter une règle migrée :
 Découper par **intention**, jamais par classe de test : regrouper fait descendre le compte de
 méthodes `@Test`, et `architectureTestsMinimum` ne se baisse pas (`rules/testing.md`).
 
+## Un interdit d'appel refuse aussi la référence
+
+`callMethod`, `callConstructor` et `callCodeUnit` n'examinent que les appels : une méthode interdite transmise en
+référence (`Type::methode`, `Type::new`) passe. Un interdit s'écrit `should().accessTargetWhere(...)` avec un prédicat
+d'`AccessRules`, et une liste de classes qui le complète se vérifie par `getAccessesFromSelf` avec le même prédicat. Une
+condition écrite à la main lit les appels **et** les références (`AccessRules.codeUnitAccessesFrom`). Une obligation
+d'appeler (`classes().should().callMethod`) reste sur les appels. `CallBansSeeReferencesTest` le tient sur le texte des
+sources de la suite : énoncés `noClasses` et leurs pareils, argument de `never` ou de `not`, restrictions `onlyCall…That`
+et lectures écrites à la main. Il ne voit pas une condition construite dans une variable, ou rendue par une méthode, puis
+passée à la règle : la revue la lit. `AccessRulesTest` tient que les prédicats voient appels et références.
+
+> `noBanOfTheSuiteIsWrittenWithAConditionThatSeesCallsOnly`, `everyHandWrittenReadOfTheCallsReadsTheReferencesOrIsNamed`,
+> `aMethodIsSeenCalledAndReferenced`
+
 ## Un interdit textuel de type écrit son intention
 
 Un interdit textuel de type (`assertFalse(source.contains("UnType"))`) porte son intention **en message** :

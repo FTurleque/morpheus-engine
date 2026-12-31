@@ -5,6 +5,7 @@ import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.ingestion.ProjectSnapshotImportResult;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.read.ProviderReadRequest;
 import com.morpheus.application.read.ReadCategory;
 import com.morpheus.application.read.SpecificationContentReader;
@@ -75,19 +76,27 @@ class ProviderAntiLockInTest {
                         "openspec-basic"))) {
             var snapshots = new MemorySpecificationKnowledgeStore();
             ProjectSpecificationId projectId = ProjectSpecificationId.generate();
-            var content = new ProjectContentIngestion(provider.getKey()).read(
-                    RepositoryRoot.fixture(provider.getValue()), projectId, new PersistentEntityIdentityResolver(snapshots));
+            var content = PersistentEntityIdentityResolver.readAndRecord(
+                snapshots, resolver -> new ProjectContentIngestion(provider.getKey()).read(
+                        RepositoryRoot.fixture(provider.getValue()), projectId, resolver));
 
             ProjectSnapshotImportResult published = new ProjectSnapshotImportService(
                     snapshots,
                     snapshots,
                     new MemorySnapshotBusinessContentStore(snapshots, snapshots),
                     new MemoryTraceabilityStore(snapshots))
-                    .publishFull(content, Optional.empty(), Instant.parse("2026-10-25T00:00:00Z"));
+                    .publishFull(content, Optional.empty(), Instant.parse("2026-10-25T00:00:00Z"),
+                            SnapshotPublicationSteps.none());
 
             String name = provider.getKey().providerId().value();
             assertEquals(KnowledgeSnapshotState.ACTIVE, published.snapshot().state(), name);
             assertTrue(published.requirementCount() > 0, name);
+            // Only a provider that reads an archive says how much of a history it read.
+            assertEquals(
+                    name.equals("openspec") ? Set.of(provider.getKey().providerId()) : Set.of(),
+                    content.requirementHistory().coverageByProvider().keySet(),
+                    name);
+            assertTrue(content.requirementHistory().writings().isEmpty(), name);
         }
     }
 

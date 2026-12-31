@@ -4,7 +4,7 @@ import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaFieldAccess;
-import com.tngtech.archunit.core.domain.JavaMethodCall;
+import com.tngtech.archunit.core.domain.JavaCodeUnitAccess;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -49,7 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * so the field that holds it is a monitor of the table too.</p>
  *
  * <p>Two forms, because they do not see the same thing ({@code .claude/rules/architecture.md}): the bytecode rule sees
- * the {@code synchronized} modifier of a method and the call that wraps a collection however the source is written; a
+ * the {@code synchronized} modifier of a method and the call or reference that wraps a collection however the source
+ * is written; a
  * {@code synchronized (lock)} block leaves no modifier, only {@code monitorenter} instructions ArchUnit does not expose,
  * and the text sees it.</p>
  */
@@ -130,7 +131,7 @@ class SqliteStoreAdapterHoldsNoMonitorArchitectureTest {
         Set<String> wrappedCollections = new TreeSet<>();
         for (JavaClass type : RUNTIME_PRODUCTION) {
             String owner = ownerName(type);
-            for (JavaMethodCall call : type.getMethodCallsFromSelf()) {
+            for (JavaCodeUnitAccess<?> call : AccessRules.codeUnitAccessesFrom(type)) {
                 if (call.getTargetOwner().isEquivalentTo(Collections.class)
                         && call.getName().startsWith("synchronized")) {
                     String wrapped = call.getTarget().getRawReturnType().getName();

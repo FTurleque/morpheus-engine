@@ -20,6 +20,7 @@ import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -114,7 +115,8 @@ class EmptyPopulationQualityPolicyContractTest {
         core.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
         content.putSnapshotContent(new SnapshotBusinessContent(
                 snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of()));
+                List.of(),
+                0, RequirementHistory.none()));
         core.activateSnapshot(snapshotId, Optional.empty());
         return projectId;
     }
@@ -133,6 +135,6 @@ class EmptyPopulationQualityPolicyContractTest {
                 new ChangeTransitionEvaluationService(core, content, core, traceability),
                 quality,
                 new QueryExecutionService(core, core, content, new MemoryPortfolioStore()),
-                new CompositionQueryService(core, new MemoryCompositionStateStore(core)));
+                new CompositionQueryService(core, content, new MemoryCompositionStateStore(core)));
     }
 }

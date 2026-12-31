@@ -24,12 +24,15 @@ import com.morpheus.domain.specification.SpecificationId;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import static com.morpheus.provider.openspec.OpenSpecSourceText.UPSTREAM_WHITESPACE;
 
 /**
  * First M2 OpenSpec anti-corruption reader.
@@ -38,8 +41,8 @@ import java.util.regex.Pattern;
  * domain types. Temporal projection remains a M3 responsibility.
  */
 public final class OpenSpecCurrentSpecificationReader {
-    static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###\\s+Requirement:(.+)$");
-    static final Pattern SCENARIO_HEADING = Pattern.compile("^####\\s+Scenario:(.+)$");
+    static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###" + UPSTREAM_WHITESPACE + "+Requirement:(.+)$");
+    static final Pattern SCENARIO_HEADING = Pattern.compile("^####" + UPSTREAM_WHITESPACE + "+Scenario:(.+)$");
 
     private final OpenSpecSpecificationProvider provider;
 
@@ -94,10 +97,11 @@ public final class OpenSpecCurrentSpecificationReader {
         Objects.requireNonNull(probe, "probe");
 
         Path specsRoot = root.resolve("openspec/specs");
-        List<Path> specificationFiles = OpenSpecWorkspaceListing.specificationFiles(specsRoot, budget, "openspec/current");
+        List<Path> specificationFiles = OpenSpecWorkspaceListing.specificationFiles(
+                root, specsRoot, budget, "openspec/current");
         List<Specification> specifications = new ArrayList<>();
-        List<Requirement> requirements = new ArrayList<>();
-        List<Scenario> scenarios = new ArrayList<>();
+        Map<RequirementId, Requirement> requirements = new LinkedHashMap<>();
+        Map<ScenarioId, Scenario> scenarios = new LinkedHashMap<>();
         List<Evidence> evidence = new ArrayList<>();
         List<Diagnostic> diagnostics = new ArrayList<>(probe.diagnostics());
 
@@ -130,8 +134,8 @@ public final class OpenSpecCurrentSpecificationReader {
         return NormalizedProjectContent.currentSpecificationsOnly(
                 project,
                 specifications,
-                requirements,
-                scenarios,
+                List.copyOf(requirements.values()),
+                List.copyOf(scenarios.values()),
                 evidence,
                 diagnostics);
     }
@@ -143,8 +147,8 @@ public final class OpenSpecCurrentSpecificationReader {
             ProjectSpecificationId projectId,
             EntityIdentityResolver identityResolver,
             List<Specification> specifications,
-            List<Requirement> requirements,
-            List<Scenario> scenarios,
+            Map<RequirementId, Requirement> requirements,
+            Map<ScenarioId, Scenario> scenarios,
             List<Evidence> evidence,
             List<Diagnostic> diagnostics,
             ProviderIngestionBudget.Session budget) {
@@ -159,7 +163,7 @@ public final class OpenSpecCurrentSpecificationReader {
         OpenSpecCodeFences fences = OpenSpecCodeFences.of(lines);
         String title = firstHeading(lines)
                 .orElseThrow(() -> new IllegalArgumentException("OpenSpec specification has no title"));
-        Optional<String> purpose = sectionBody(lines, fences, "## Purpose");
+        Optional<String> purpose = sectionBody(lines, fences, "Purpose");
 
         Evidence specificationEvidence = OpenSpecEvidence.evidence(
                 identityResolver,
@@ -221,7 +225,7 @@ public final class OpenSpecCurrentSpecificationReader {
                 continue;
             }
             String line = lines.get(index);
-            if (REQUIREMENT_HEADING.matcher(line).matches() || line.startsWith("## ")) {
+            if (REQUIREMENT_HEADING.matcher(line).matches() || OpenSpecSourceText.isSectionHeading(line)) {
                 return index;
             }
         }
@@ -237,8 +241,8 @@ public final class OpenSpecCurrentSpecificationReader {
             SpecificationId specificationId,
             SourceLocator source,
             EntityIdentityResolver identityResolver,
-            List<Requirement> requirements,
-            List<Scenario> scenarios,
+            Map<RequirementId, Requirement> requirements,
+            Map<ScenarioId, Scenario> scenarios,
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
         Matcher requirementMatcher = REQUIREMENT_HEADING.matcher(lines.get(start));
@@ -246,7 +250,7 @@ public final class OpenSpecCurrentSpecificationReader {
             throw new IllegalStateException("requirement heading index does not point to a requirement");
         }
 
-        String title = requirementMatcher.group(1).trim();
+        String title = OpenSpecSourceText.strip(requirementMatcher.group(1));
         String requirementKey = specificationKey + "/" + StableKey.fromTitle(title);
         String requirementExternalId = "requirement:" + requirementKey;
 
@@ -278,10 +282,10 @@ public final class OpenSpecCurrentSpecificationReader {
                 "requirement",
                 requirementExternalId));
         // Refused here, inside the file's attribution, rather than by NormalizedProjectContent, which names no file.
-        if (requirements.stream().anyMatch(existing -> existing.id().equals(requirementId))) {
+        if (requirements.containsKey(requirementId)) {
             throw new IllegalArgumentException("OpenSpec specification declares the same requirement twice: " + title);
         }
-        requirements.add(new Requirement(
+        requirements.put(requirementId, new Requirement(
                 requirementId,
                 specificationId,
                 Optional.of(requirementKey),
@@ -323,7 +327,7 @@ public final class OpenSpecCurrentSpecificationReader {
             RequirementId requirementId,
             SourceLocator source,
             EntityIdentityResolver identityResolver,
-            List<Scenario> scenarios,
+            Map<ScenarioId, Scenario> scenarios,
             List<Evidence> evidence,
             ProviderIngestionBudget.Session budget) {
         Matcher heading = SCENARIO_HEADING.matcher(lines.get(start));
@@ -331,7 +335,7 @@ public final class OpenSpecCurrentSpecificationReader {
             throw new IllegalStateException("scenario heading index does not point to a scenario");
         }
 
-        String title = heading.group(1).trim();
+        String title = OpenSpecSourceText.strip(heading.group(1));
         String scenarioExternalId = "scenario:" + requirementKey + "/" + StableKey.fromTitle(title);
         OpenSpecScenarioSteps steps = OpenSpecScenarioSteps.read(lines, start + 1, endExclusive);
 
@@ -353,10 +357,10 @@ public final class OpenSpecCurrentSpecificationReader {
                 OpenSpecSpecificationProvider.ID,
                 "scenario",
                 scenarioExternalId));
-        if (scenarios.stream().anyMatch(existing -> existing.id().equals(scenarioId))) {
+        if (scenarios.containsKey(scenarioId)) {
             throw new IllegalArgumentException("OpenSpec specification declares the same scenario twice: " + title);
         }
-        scenarios.add(new Scenario(
+        scenarios.put(scenarioId, new Scenario(
                 scenarioId,
                 Optional.of(requirementId),
                 title,
@@ -383,13 +387,13 @@ public final class OpenSpecCurrentSpecificationReader {
                 .findFirst();
     }
 
-    private Optional<String> sectionBody(List<String> lines, OpenSpecCodeFences fences, String heading) {
+    private Optional<String> sectionBody(List<String> lines, OpenSpecCodeFences fences, String title) {
         for (int index = 0; index < lines.size(); index++) {
-            if (fences.isFenced(index) || !lines.get(index).trim().equals(heading)) {
+            if (fences.isFenced(index) || !OpenSpecSourceText.isSectionNamed(lines.get(index), title)) {
                 continue;
             }
             int end = index + 1;
-            while (end < lines.size() && (fences.isFenced(end) || !lines.get(end).startsWith("## "))) {
+            while (end < lines.size() && (fences.isFenced(end) || !OpenSpecSourceText.isSectionHeading(lines.get(end)))) {
                 end++;
             }
             String body = OpenSpecSourceText.joinContent(lines, index + 1, end);

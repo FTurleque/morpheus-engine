@@ -4,6 +4,7 @@ import com.morpheus.application.analysis.WorkspaceChangeAnalysis;
 import com.morpheus.application.analysis.compact.CompactChangeAnalysisViewService;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.security.ServerLocationDisclosure;
 import com.morpheus.application.store.ProjectStoreEntry;
@@ -73,13 +74,16 @@ public final class MorpheusChangeAnalysisMcpTools implements McpToolFamily {
         int depth = McpArguments.optionalInt(arguments, "depth",
                 MorpheusMcpToolCatalog.DEFAULT_DEPTH, 1, MorpheusMcpToolCatalog.MAX_DEPTH);
         return (runtime, ignored) -> {
-            ProjectStoreEntry project = McpProjectWorkspace.requireProject(runtime, projectId);
+            ProjectStoreEntry project = runtime.projects().requireProject(projectId);
+            PublishableProvider provider = providers.providerOf(project);
+            runtime.projects().requireActiveSnapshot(projectId);
+            Path workspace = McpProjectWorkspace.of(project);
             return new WorkspaceChangeAnalysis(
                     runtime.snapshots(), runtime.content(), runtime.requirements(), runtime.traceability(),
                     runtime.identities())
-                    .analyze(projectId, providers.providerOf(project), McpProjectWorkspace.of(project), changeId, depth)
+                    .analyze(projectId, provider, workspace, changeId, depth)
                     .map(new CompactChangeAnalysisViewService()::toJson)
-                    .orElseThrow(() -> McpCatalogTool.notFound("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
         };
     }
 }

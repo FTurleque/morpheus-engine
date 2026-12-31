@@ -1,5 +1,8 @@
 package com.morpheus.store.sqlite.adapter;
 
+import com.morpheus.application.store.FiledRequirementWriting;
+import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.acceptance.AcceptanceCriterionId;
@@ -23,7 +26,11 @@ import com.morpheus.domain.evidence.SourceRange;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
+import com.morpheus.domain.requirement.RequirementHistoryCoverage;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.requirement.RequirementWriting;
+import com.morpheus.domain.requirement.RequirementWritingKind;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
@@ -40,14 +47,85 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /** Reads immutable snapshot business-content projections from SQLite rows. */
 final class SqliteSnapshotBusinessContentReader {
+    /** Evidence looked up at a time; well under the bound SQLite puts on the parameters of one statement. */
+    static final int LOOKUP_SLICE = 200;
+
+    /** The archived changes of the snapshot bound to the first parameter of the statement. */
+    private static final String ARCHIVED =
+            "(SELECT change_id FROM snapshot_changes WHERE snapshot_id = ?1 AND archived_in_source = 1)";
+    /** Every citation of an evidence by a change of the snapshot or by what it owns. */
+    private static final String CITATIONS = "("
+            + "SELECT change_id, evidence_id FROM snapshot_changes WHERE snapshot_id = ?1 "
+            + "UNION ALL SELECT change_id, evidence_id FROM snapshot_constraints WHERE snapshot_id = ?1 "
+            + "UNION ALL SELECT owner.change_id, cited.value FROM snapshot_constraints owner "
+            + "JOIN snapshot_constraint_supporting_evidence cited "
+            + "ON cited.snapshot_id = owner.snapshot_id AND cited.constraint_id = owner.constraint_id "
+            + "WHERE owner.snapshot_id = ?1 "
+            + "UNION ALL SELECT change_id, evidence_id FROM snapshot_design_decisions WHERE snapshot_id = ?1 "
+            + "UNION ALL SELECT change_id, evidence_id FROM snapshot_implementation_tasks WHERE snapshot_id = ?1 "
+            + "UNION ALL SELECT change_id, evidence_id FROM snapshot_acceptance_criteria "
+            + "WHERE snapshot_id = ?1 AND change_id IS NOT NULL "
+            + "UNION ALL SELECT owner.change_id, cited.evidence_id FROM snapshot_acceptance_criteria owner "
+            + "JOIN snapshot_acceptance_verification_evidence cited ON cited.snapshot_id = owner.snapshot_id "
+            + "AND cited.acceptance_criterion_id = owner.acceptance_criterion_id "
+            + "WHERE owner.snapshot_id = ?1 AND owner.change_id IS NOT NULL)";
+
+    /**
+     * What a read takes of the snapshot. {@link #UNARCHIVED} writes in SQL the rule that
+     * {@link SnapshotBusinessContent#withoutArchivedChanges} defines.
+     */
+    private enum Extent {
+        WHOLE,
+        UNARCHIVED;
+
+        private String where(String condition) {
+            return this == WHOLE ? "" : " AND " + condition;
+        }
+
+        private String changes() {
+            return where("archived_in_source = 0");
+        }
+
+        private String ownedByAChange() {
+            return where("change_id NOT IN " + ARCHIVED);
+        }
+
+        private String criteria() {
+            return where("(change_id IS NULL OR change_id NOT IN " + ARCHIVED + ")");
+        }
+
+        private String ownedByAConstraint() {
+            return where("constraint_id NOT IN (SELECT constraint_id FROM snapshot_constraints "
+                    + "WHERE snapshot_id = ?1 AND change_id IN " + ARCHIVED + ")");
+        }
+
+        private String ownedByACriterion() {
+            return where("acceptance_criterion_id NOT IN (SELECT acceptance_criterion_id "
+                    + "FROM snapshot_acceptance_criteria WHERE snapshot_id = ?1 AND change_id IN " + ARCHIVED + ")");
+        }
+
+        private String evidence() {
+            return where("(evidence_id NOT IN (SELECT evidence_id FROM " + CITATIONS + " WHERE change_id IN " + ARCHIVED
+                    + ") OR evidence_id IN (SELECT evidence_id FROM " + CITATIONS + " WHERE change_id NOT IN " + ARCHIVED + "))");
+        }
+    }
+
+    /** The writings of one requirement identity with their change, found by their index. */
+    static final String WRITINGS_OF_A_REQUIREMENT =
+            "SELECT w.*, c.change_key, c.title AS change_title, c.archived_on FROM snapshot_requirement_writings w "
+                    + "JOIN snapshot_changes c ON c.snapshot_id = w.snapshot_id AND c.change_id = w.change_id "
+                    + "WHERE w.snapshot_id = ? AND w.requirement_id = ? ORDER BY w.change_id, w.ordinal";
+
     private final Connection connection;
 
     SqliteSnapshotBusinessContentReader(Connection connection) {
@@ -55,15 +133,27 @@ final class SqliteSnapshotBusinessContentReader {
     }
 
     Optional<SnapshotBusinessContent> find(KnowledgeSnapshotId snapshotId) throws SQLException {
+        return find(snapshotId, Extent.WHOLE);
+    }
+
+    Optional<SnapshotBusinessContent> findUnarchived(KnowledgeSnapshotId snapshotId) throws SQLException {
+        return find(snapshotId, Extent.UNARCHIVED);
+    }
+
+    private Optional<SnapshotBusinessContent> find(KnowledgeSnapshotId snapshotId, Extent extent) throws SQLException {
         SpecificationVersionId versionId;
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT specification_version_id FROM snapshot_business_content WHERE snapshot_id = ?")) {
+        int archivedChangesLeftOut;
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT specification_version_id, archived_changes_left_out
+                FROM snapshot_business_content WHERE snapshot_id = ?
+                """)) {
             statement.setString(1, snapshotId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
                     return Optional.empty();
                 }
                 versionId = SpecificationVersionId.parse(result.getString("specification_version_id"));
+                archivedChangesLeftOut = result.getInt("archived_changes_left_out");
             }
         }
 
@@ -72,12 +162,125 @@ final class SqliteSnapshotBusinessContentReader {
                 versionId,
                 readSpecifications(snapshotId),
                 readScenarios(snapshotId),
-                readChanges(snapshotId),
-                readConstraints(snapshotId),
-                readDesignDecisions(snapshotId),
-                readTasks(snapshotId),
-                readAcceptanceCriteria(snapshotId),
-                readEvidence(snapshotId)));
+                readChanges(snapshotId, extent),
+                readConstraints(snapshotId, extent),
+                readDesignDecisions(snapshotId, extent),
+                readTasks(snapshotId, extent),
+                readAcceptanceCriteria(snapshotId, extent),
+                readEvidence(snapshotId, extent),
+                archivedChangesLeftOut,
+                readRequirementHistory(snapshotId, extent)));
+    }
+
+    List<FiledRequirementWriting> requirementWritings(KnowledgeSnapshotId snapshotId, RequirementId requirementId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(WRITINGS_OF_A_REQUIREMENT)) {
+            statement.setString(1, snapshotId.toString());
+            statement.setString(2, requirementId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                List<FiledRequirementWriting> items = new ArrayList<>();
+                while (result.next()) {
+                    items.add(new FiledRequirementWriting(
+                            writing(result),
+                            Optional.ofNullable(result.getString("change_key")),
+                            result.getString("change_title"),
+                            Optional.ofNullable(result.getString("archived_on")).map(LocalDate::parse)));
+                }
+                return List.copyOf(items);
+            }
+        }
+    }
+
+    Optional<RequirementHistoryCoverage> requirementHistoryCoverage(KnowledgeSnapshotId snapshotId, ProviderId providerId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT coverage FROM snapshot_requirement_history_coverage WHERE snapshot_id = ? AND provider_id = ?")) {
+            statement.setString(1, snapshotId.toString());
+            statement.setString(2, providerId.value());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next()
+                        ? Optional.of(RequirementHistoryCoverage.valueOf(result.getString("coverage")))
+                        : Optional.empty();
+            }
+        }
+    }
+
+    private RequirementHistory readRequirementHistory(KnowledgeSnapshotId snapshotId, Extent extent) throws SQLException {
+        List<RequirementWriting> writings = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT * FROM snapshot_requirement_writings WHERE snapshot_id = ?" + extent.ownedByAChange()
+                        + " ORDER BY change_id, ordinal")) {
+            statement.setString(1, snapshotId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    writings.add(writing(result));
+                }
+            }
+        }
+        Map<ProviderId, RequirementHistoryCoverage> coverage = new HashMap<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT provider_id, coverage FROM snapshot_requirement_history_coverage "
+                        + "WHERE snapshot_id = ? ORDER BY provider_id")) {
+            statement.setString(1, snapshotId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    coverage.put(new ProviderId(result.getString("provider_id")),
+                            RequirementHistoryCoverage.valueOf(result.getString("coverage")));
+                }
+            }
+        }
+        return new RequirementHistory(writings, coverage);
+    }
+
+    private static RequirementWriting writing(ResultSet result) throws SQLException {
+        return new RequirementWriting(
+                ChangeId.parse(result.getString("change_id")),
+                result.getInt("ordinal"),
+                RequirementWritingKind.valueOf(result.getString("kind")),
+                RequirementId.parse(result.getString("requirement_id")),
+                Optional.ofNullable(result.getString("previous_requirement_id")).map(RequirementId::parse),
+                Optional.ofNullable(result.getString("previous_title")),
+                result.getString("title"),
+                new SourceLocator(result.getString("source_scheme"), result.getString("source_value")));
+    }
+
+    int archivedChangesLeftOut(KnowledgeSnapshotId snapshotId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT archived_changes_left_out FROM snapshot_business_content WHERE snapshot_id = ?")) {
+            statement.setString(1, snapshotId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getInt("archived_changes_left_out") : 0;
+            }
+        }
+    }
+
+    NamedChangeStanding standingOf(KnowledgeSnapshotId snapshotId, ChangeId changeId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT archived_in_source FROM snapshot_changes WHERE snapshot_id = ? AND change_id = ?")) {
+            statement.setString(1, snapshotId.toString());
+            statement.setString(2, changeId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    return result.getInt("archived_in_source") == 1
+                            ? NamedChangeStanding.ARCHIVED
+                            : NamedChangeStanding.UNARCHIVED;
+                }
+            }
+        }
+        if (!holdsContent(snapshotId)) {
+            throw new KnowledgeStoreException("published snapshot has no business-content projection: " + snapshotId);
+        }
+        return NamedChangeStanding.ABSENT;
+    }
+
+    private boolean holdsContent(KnowledgeSnapshotId snapshotId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT 1 FROM snapshot_business_content WHERE snapshot_id = ?")) {
+            statement.setString(1, snapshotId.toString());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
     }
 
     Optional<ProjectSpecificationId> snapshotProject(KnowledgeSnapshotId snapshotId) throws SQLException {
@@ -104,28 +307,69 @@ final class SqliteSnapshotBusinessContentReader {
         }
     }
 
-    private List<Evidence> readEvidence(KnowledgeSnapshotId snapshotId) throws SQLException {
+    /**
+     * The evidence of the snapshot among {@code evidenceIds}, by identity; empty for a snapshot without content. Each
+     * statement starts from the header of the content, so its one row says that the content exists when it has no
+     * evidence to give.
+     */
+    Optional<List<Evidence>> findEvidence(KnowledgeSnapshotId snapshotId, Set<EvidenceId> evidenceIds)
+            throws SQLException {
+        List<String> ordered = evidenceIds.stream().map(EvidenceId::toString).sorted().toList();
+        List<Evidence> items = new ArrayList<>();
+        int from = 0;
+        do {
+            List<String> slice = ordered.subList(from, Math.min(from + LOOKUP_SLICE, ordered.size()));
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT cited.* FROM snapshot_business_content content "
+                            + "LEFT JOIN snapshot_evidence cited ON cited.snapshot_id = content.snapshot_id "
+                            + "AND cited.evidence_id IN (" + String.join(", ", Collections.nCopies(slice.size(), "?"))
+                            + ") WHERE content.snapshot_id = ? ORDER BY cited.evidence_id")) {
+                for (int index = 0; index < slice.size(); index++) {
+                    statement.setString(index + 1, slice.get(index));
+                }
+                statement.setString(slice.size() + 1, snapshotId.toString());
+                try (ResultSet result = statement.executeQuery()) {
+                    if (!result.next()) {
+                        return Optional.empty();
+                    }
+                    do {
+                        if (result.getString("evidence_id") != null) {
+                            items.add(evidence(result));
+                        }
+                    } while (result.next());
+                }
+            }
+            from += LOOKUP_SLICE;
+        } while (from < ordered.size());
+        return Optional.of(List.copyOf(items));
+    }
+
+    private List<Evidence> readEvidence(KnowledgeSnapshotId snapshotId, Extent extent) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT * FROM snapshot_evidence WHERE snapshot_id = ? ORDER BY evidence_id")) {
+                "SELECT * FROM snapshot_evidence WHERE snapshot_id = ?" + extent.evidence() + " ORDER BY evidence_id")) {
             statement.setString(1, snapshotId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 List<Evidence> items = new ArrayList<>();
                 while (result.next()) {
-                    int start = result.getInt("range_start_line");
-                    boolean noRange = result.wasNull();
-                    int end = result.getInt("range_end_line");
-                    Optional<SourceRange> range = noRange
-                            ? Optional.empty()
-                            : Optional.of(new SourceRange(start, end));
-                    items.add(new Evidence(
-                            EvidenceId.parse(result.getString("evidence_id")),
-                            new SourceLocator(result.getString("source_scheme"), result.getString("source_value")),
-                            range,
-                            Optional.ofNullable(result.getString("excerpt_hash"))));
+                    items.add(evidence(result));
                 }
                 return List.copyOf(items);
             }
         }
+    }
+
+    private static Evidence evidence(ResultSet result) throws SQLException {
+        int start = result.getInt("range_start_line");
+        boolean noRange = result.wasNull();
+        int end = result.getInt("range_end_line");
+        Optional<SourceRange> range = noRange
+                ? Optional.empty()
+                : Optional.of(new SourceRange(start, end));
+        return new Evidence(
+                EvidenceId.parse(result.getString("evidence_id")),
+                new SourceLocator(result.getString("source_scheme"), result.getString("source_value")),
+                range,
+                Optional.ofNullable(result.getString("excerpt_hash")));
     }
 
     private List<Specification> readSpecifications(KnowledgeSnapshotId snapshotId) throws SQLException {
@@ -150,7 +394,7 @@ final class SqliteSnapshotBusinessContentReader {
 
     private List<Scenario> readScenarios(KnowledgeSnapshotId snapshotId) throws SQLException {
         Map<String, List<String>> preconditions =
-                readValuesByOwner("snapshot_scenario_preconditions", "scenario_id", "value", snapshotId);
+                readValuesByOwner("snapshot_scenario_preconditions", "scenario_id", "value", snapshotId, "");
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT * FROM snapshot_scenarios WHERE snapshot_id = ? ORDER BY scenario_id")) {
             statement.setString(1, snapshotId.toString());
@@ -175,15 +419,15 @@ final class SqliteSnapshotBusinessContentReader {
         }
     }
 
-    private List<ChangeProposal> readChanges(KnowledgeSnapshotId snapshotId) throws SQLException {
+    private List<ChangeProposal> readChanges(KnowledgeSnapshotId snapshotId, Extent extent) throws SQLException {
         Map<String, List<String>> scope =
-                readValuesByOwner("snapshot_change_scope", "change_id", "value", snapshotId);
+                readValuesByOwner("snapshot_change_scope", "change_id", "value", snapshotId, extent.ownedByAChange());
         Map<String, List<String>> outOfScope =
-                readValuesByOwner("snapshot_change_out_of_scope", "change_id", "value", snapshotId);
+                readValuesByOwner("snapshot_change_out_of_scope", "change_id", "value", snapshotId, extent.ownedByAChange());
         Map<String, List<String>> risks =
-                readValuesByOwner("snapshot_change_risks", "change_id", "value", snapshotId);
+                readValuesByOwner("snapshot_change_risks", "change_id", "value", snapshotId, extent.ownedByAChange());
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT * FROM snapshot_changes WHERE snapshot_id = ? ORDER BY change_id")) {
+                "SELECT * FROM snapshot_changes WHERE snapshot_id = ?" + extent.changes() + " ORDER BY change_id")) {
             statement.setString(1, snapshotId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 List<ChangeProposal> items = new ArrayList<>();
@@ -211,13 +455,16 @@ final class SqliteSnapshotBusinessContentReader {
                 Optional.ofNullable(result.getString("archived_on")).map(LocalDate::parse));
     }
 
-    private List<Constraint> readConstraints(KnowledgeSnapshotId snapshotId) throws SQLException {
+    private List<Constraint> readConstraints(KnowledgeSnapshotId snapshotId, Extent extent) throws SQLException {
         Map<String, List<String>> blockingTargets =
-                readValuesByOwner("snapshot_constraint_blocking_targets", "constraint_id", "value", snapshotId);
+                readValuesByOwner("snapshot_constraint_blocking_targets", "constraint_id", "value", snapshotId,
+                        extent.ownedByAConstraint());
         Map<String, List<String>> supportingEvidenceIds =
-                readValuesByOwner("snapshot_constraint_supporting_evidence", "constraint_id", "value", snapshotId);
+                readValuesByOwner("snapshot_constraint_supporting_evidence", "constraint_id", "value", snapshotId,
+                        extent.ownedByAConstraint());
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT * FROM snapshot_constraints WHERE snapshot_id = ? ORDER BY constraint_id")) {
+                "SELECT * FROM snapshot_constraints WHERE snapshot_id = ?" + extent.ownedByAChange()
+                        + " ORDER BY constraint_id")) {
             statement.setString(1, snapshotId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 List<Constraint> items = new ArrayList<>();
@@ -249,9 +496,10 @@ final class SqliteSnapshotBusinessContentReader {
         }
     }
 
-    private List<DesignDecision> readDesignDecisions(KnowledgeSnapshotId snapshotId) throws SQLException {
+    private List<DesignDecision> readDesignDecisions(KnowledgeSnapshotId snapshotId, Extent extent) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT * FROM snapshot_design_decisions WHERE snapshot_id = ? ORDER BY design_decision_id")) {
+                "SELECT * FROM snapshot_design_decisions WHERE snapshot_id = ?" + extent.ownedByAChange()
+                        + " ORDER BY design_decision_id")) {
             statement.setString(1, snapshotId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 List<DesignDecision> items = new ArrayList<>();
@@ -268,9 +516,10 @@ final class SqliteSnapshotBusinessContentReader {
         }
     }
 
-    private List<ImplementationTask> readTasks(KnowledgeSnapshotId snapshotId) throws SQLException {
+    private List<ImplementationTask> readTasks(KnowledgeSnapshotId snapshotId, Extent extent) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT * FROM snapshot_implementation_tasks WHERE snapshot_id = ? ORDER BY task_id")) {
+                "SELECT * FROM snapshot_implementation_tasks WHERE snapshot_id = ?" + extent.ownedByAChange()
+                        + " ORDER BY task_id")) {
             statement.setString(1, snapshotId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 List<ImplementationTask> items = new ArrayList<>();
@@ -288,11 +537,14 @@ final class SqliteSnapshotBusinessContentReader {
         }
     }
 
-    private List<AcceptanceCriterion> readAcceptanceCriteria(KnowledgeSnapshotId snapshotId) throws SQLException {
+    private List<AcceptanceCriterion> readAcceptanceCriteria(KnowledgeSnapshotId snapshotId, Extent extent)
+            throws SQLException {
         Map<String, List<String>> verificationEvidenceIds = readValuesByOwner(
-                "snapshot_acceptance_verification_evidence", "acceptance_criterion_id", "evidence_id", snapshotId);
+                "snapshot_acceptance_verification_evidence", "acceptance_criterion_id", "evidence_id", snapshotId,
+                extent.ownedByACriterion());
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT * FROM snapshot_acceptance_criteria WHERE snapshot_id = ? ORDER BY acceptance_criterion_id")) {
+                "SELECT * FROM snapshot_acceptance_criteria WHERE snapshot_id = ?" + extent.criteria()
+                        + " ORDER BY acceptance_criterion_id")) {
             statement.setString(1, snapshotId.toString());
             try (ResultSet result = statement.executeQuery()) {
                 List<AcceptanceCriterion> items = new ArrayList<>();
@@ -323,7 +575,7 @@ final class SqliteSnapshotBusinessContentReader {
     }
 
     /**
-     * The values of one child table for a whole snapshot, by owner, each owner's values in their stored order.
+     * The values of one child table for the owners of a snapshot the filter keeps, by owner, in their stored order.
      *
      * <p>One statement, whatever the snapshot holds: it is read before the parents are, and an owner that has no
      * value is simply absent from the map. A value whose owner is not a parent of the snapshot is read and never
@@ -333,12 +585,13 @@ final class SqliteSnapshotBusinessContentReader {
             String table,
             String ownerColumn,
             String valueColumn,
-            KnowledgeSnapshotId snapshotId) throws SQLException {
+            KnowledgeSnapshotId snapshotId,
+            String ownerFilter) throws SQLException {
         String owner = SqliteSnapshotBusinessContentStore.requireSqlIdentifier(ownerColumn, "ownerColumn");
         String value = SqliteSnapshotBusinessContentStore.requireSqlIdentifier(valueColumn, "valueColumn");
         String sql = "SELECT " + owner + ", " + value
                 + " FROM " + SqliteSnapshotBusinessContentStore.requireSqlIdentifier(table, "table")
-                + " WHERE snapshot_id = ? ORDER BY " + owner + ", ordinal";
+                + " WHERE snapshot_id = ?" + ownerFilter + " ORDER BY " + owner + ", ordinal";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, snapshotId.toString());
             try (ResultSet result = statement.executeQuery()) {

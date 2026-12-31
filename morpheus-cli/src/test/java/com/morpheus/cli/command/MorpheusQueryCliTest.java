@@ -12,6 +12,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,7 +26,7 @@ class MorpheusQueryCliTest {
     /** An empty --limit used to fall back to the default page size, exit code 0. */
     @Test
     void anEmptyOrBlankValueIsRefusedInsteadOfFallingBackToTheDefault() {
-        String project = ProjectSpecificationId.generate().toString();
+        String project = publishedProject().toString();
 
         Result empty = run("--json", "query", "execute", "--project", project, "--entity", "change", "--limit", "");
         Result blank = run("--json", "query", "execute", "--project", project, "--entity", "change", "--filter", "  ");
@@ -40,7 +41,7 @@ class MorpheusQueryCliTest {
 
     @Test
     void executesProviderNeutralProjectQueryWithStructuredJson() {
-        ProjectSpecificationId project = ProjectSpecificationId.generate();
+        ProjectSpecificationId project = publishedProject();
 
         Result result = run(
                 "--json", "query", "execute",
@@ -60,7 +61,7 @@ class MorpheusQueryCliTest {
 
     @Test
     void explicitDataAndConfigDirectoriesAreBothConsumedBeforeCommandDispatch() {
-        ProjectSpecificationId project = ProjectSpecificationId.generate();
+        ProjectSpecificationId project = EmptyPublishedProject.in(tempDirectory.resolve("morpheus.db"));
 
         Result result = run(
                 "--data-dir", tempDirectory.resolve("data").toString(),
@@ -115,7 +116,7 @@ class MorpheusQueryCliTest {
 
     @Test
     void exportViewIsReadOnlyAndProducesRequestedFormat() {
-        ProjectSpecificationId project = ProjectSpecificationId.generate();
+        ProjectSpecificationId project = publishedProject();
         Result created = run(
                 "--json", "views", "create",
                 "--name", "Report",
@@ -139,7 +140,7 @@ class MorpheusQueryCliTest {
      */
     @Test
     void anExportRefusesAPageAndSaysWhy() {
-        String project = ProjectSpecificationId.generate().toString();
+        String project = publishedProject().toString();
 
         for (String paging : new String[] {"--limit", "--offset"}) {
             Result refused = run("export", "query", "--format", "json", "--project", project,
@@ -179,18 +180,28 @@ class MorpheusQueryCliTest {
         assertFalse(result.err().contains("\tat "), result.err());
     }
 
+    /** A project the default database of these invocations publishes. */
+    private ProjectSpecificationId publishedProject() {
+        return EmptyPublishedProject.in(CliLayout.resolve(Optional.empty(), Optional.empty(), Optional.empty(), Map.of(),
+                properties()).databasePath());
+    }
+
     private Result run(String... args) {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         ByteArrayOutputStream errors = new ByteArrayOutputStream();
         int exit;
         try (PrintStream out = new PrintStream(output, true, StandardCharsets.UTF_8);
              PrintStream err = new PrintStream(errors, true, StandardCharsets.UTF_8)) {
-            Properties properties = new Properties();
-            properties.setProperty("user.home", tempDirectory.resolve("home").toString());
-            properties.setProperty("os.name", "Linux");
-            exit = MorpheusMain.run(OperationalRuntime.of(OperationalLogMode.OFF), args, out, err, Map.of(), properties);
+            exit = MorpheusMain.run(OperationalRuntime.of(OperationalLogMode.OFF), args, out, err, Map.of(), properties());
         }
         return new Result(exit, output.toString(StandardCharsets.UTF_8), errors.toString(StandardCharsets.UTF_8));
+    }
+
+    private Properties properties() {
+        Properties properties = new Properties();
+        properties.setProperty("user.home", tempDirectory.resolve("home").toString());
+        properties.setProperty("os.name", "Linux");
+        return properties;
     }
 
     private String firstUuid(String json) {

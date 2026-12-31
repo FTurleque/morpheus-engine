@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.function.ToIntBiFunction;
 
 /** Additive M14 CLI surface exposing facts and transition decisions without orchestrating actions. */
 public final class MorpheusJarvisOrchestrationCli {
@@ -60,49 +61,44 @@ public final class MorpheusJarvisOrchestrationCli {
             }
             CliProjectSelection project = CliProjectSelection.of(options, properties);
             ChangeId changeId = ChangeId.parse(options.required("change"));
+            ToIntBiFunction<CliRuntime, ProjectSpecificationId> command = switch (action) {
+                case "state" -> state(parsed, options, changeId, out);
+                case "transition-check" -> transition(parsed, options, changeId, out);
+                default -> throw new IllegalArgumentException("unknown change-orchestration action: " + action);
+            };
             try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
-                ProjectSpecificationId projectId = project.in(runtime);
-                if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                    throw new IllegalStateException("project not found: " + projectId);
-                }
-                return switch (action) {
-                    case "state" -> state(runtime, parsed, options, projectId, changeId, out);
-                    case "transition-check" -> transition(runtime, parsed, options, projectId, changeId, out);
-                    default -> throw new IllegalArgumentException("unknown change-orchestration action: " + action);
-                };
+                return command.applyAsInt(runtime, project.publishedIn(runtime));
             }
-        } catch (IllegalArgumentException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
             return CliCommandRun.refuse(args, err, recorder, failure);
         }
     }
 
-    private int state(
-            CliRuntime runtime,
+    /** Reads the options, then gives what to run on the project: a malformed value is refused before the store is opened. */
+    private ToIntBiFunction<CliRuntime, ProjectSpecificationId> state(
             Parsed parsed,
             CommandOptions options,
-            ProjectSpecificationId projectId,
             ChangeId changeId,
             PrintStream out) {
         ChangeLifecycleObservation observation = observation(options);
-        ChangeOrchestrationState result = new ChangeOrchestrationStateService(
-                        runtime.snapshots(),
-                        runtime.content(),
-                        runtime.requirements(),
-                        runtime.traceability(),
-                        runtime.externalReferences())
-                .active(projectId, changeId, observation)
-                .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId));
-        writeState(result, parsed.json(), out);
-        return CliExitCode.SUCCESS.code();
+        return (runtime, projectId) -> {
+            ChangeOrchestrationState result = new ChangeOrchestrationStateService(
+                            runtime.snapshots(),
+                            runtime.content(),
+                            runtime.requirements(),
+                            runtime.traceability(),
+                            runtime.externalReferences())
+                    .active(projectId, changeId, observation)
+                    .orElseThrow();
+            writeState(result, parsed.json(), out);
+            return CliExitCode.SUCCESS.code();
+        };
     }
 
-    private int transition(
-            CliRuntime runtime,
+    /** As {@link #state}, for a transition. */
+    private ToIntBiFunction<CliRuntime, ProjectSpecificationId> transition(
             Parsed parsed,
             CommandOptions options,
-            ProjectSpecificationId projectId,
             ChangeId changeId,
             PrintStream out) {
         ChangeLifecycleState from = lifecycleState(options.required("from"), "--from");
@@ -121,15 +117,17 @@ public final class MorpheusJarvisOrchestrationCli {
         ChangeLifecyclePolicy policy = new ChangeLifecyclePolicy(
                 options.flag("allow-backward"),
                 options.flag("allow-completed-reopen"));
-        ChangeTransitionEvaluation result = new ChangeTransitionEvaluationService(
-                        runtime.snapshots(),
-                        runtime.content(),
-                        runtime.requirements(),
-                        runtime.traceability())
-                .evaluateActive(projectId, source, target, policy, targetReason)
-                .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId));
-        writeTransition(result, parsed.json(), out);
-        return CliExitCode.SUCCESS.code();
+        return (runtime, projectId) -> {
+            ChangeTransitionEvaluation result = new ChangeTransitionEvaluationService(
+                            runtime.snapshots(),
+                            runtime.content(),
+                            runtime.requirements(),
+                            runtime.traceability())
+                    .evaluateActive(projectId, source, target, policy, targetReason)
+                    .orElseThrow();
+            writeTransition(result, parsed.json(), out);
+            return CliExitCode.SUCCESS.code();
+        };
     }
 
     private ChangeLifecycleObservation observation(CommandOptions options) {

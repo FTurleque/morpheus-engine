@@ -115,7 +115,7 @@ class ProviderPluginDiscoveryReplacementTest {
         properties.setProperty("plugin.id", pluginId);
         properties.setProperty("provider.id", pluginId + "-provider");
         properties.setProperty("plugin.version", "1.0.0");
-        properties.setProperty("sdk.apiVersion", "1");
+        properties.setProperty("sdk.apiVersion", Integer.toString(ProviderSdk.API_VERSION));
         properties.setProperty("morpheus.minVersion", "1.0.0");
         return properties;
     }

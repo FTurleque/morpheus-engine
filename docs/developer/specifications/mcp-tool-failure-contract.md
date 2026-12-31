@@ -29,8 +29,8 @@ d'outil ne peut plus durer.
 - **Échec → résultat d'outil** : `McpCatalogTool.answer(...)` (`morpheus-mcp/src/main/java/com/morpheus/mcp/`) attrape
   `IllegalArgumentException` et `KnowledgeStoreException` et rend `McpToolFailure.result(e)`. Les classes d'outils hors du
   catalogue portent leur propre capture : la même, ou élargie à `IllegalStateException` (`MorpheusQueryMcpTools`,
-  `MorpheusPolicyMcpManagementTools`, `MorpheusPolicyMcpTools`, qui attrape aussi `PolicyConflictException`).
-  `MorpheusProjectMcpTools` y ajoute les refus nommés d'une synchronisation, et en retire tout chemin du serveur, que
+  `MorpheusPolicyMcpManagementTools`, `MorpheusPolicyMcpTools`), famille de tout refus d'état que l'application nomme.
+  `MorpheusProjectMcpTools` attrape aussi cette famille, et retire du refus tout chemin du serveur, que
   l'appelant n'a pas pu fournir ([`mcp-project-bootstrap`](mcp-project-bootstrap.md)) ;
   `MorpheusChangeAnalysisMcpTools`, qui lit le même workspace, fait de même
   ([`mcp-quality-and-analysis`](mcp-quality-and-analysis.md)).

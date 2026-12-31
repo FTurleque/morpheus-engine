@@ -137,12 +137,19 @@ paths:
     parameters: [{$ref: '#/components/parameters/ProjectId'}]
     post:
       operationId: syncProject
+      description: >-
+        Reads the workspace through the provider the project was registered with and always publishes a new snapshot.
+        When a provider other than the project's contributed to the ACTIVE snapshot, which `morpheus composition sync`
+        published, the request is refused with 409 STATE_CONFLICT before the workspace is read. A composition published
+        while the request runs is kept the same way, and the attempt is recorded as failed. The message names the
+        providers and that command; retrying gives the same refusal, and no request replaces a composition.
       requestBody:
         required: false
         content:
           application/json:
             schema: {$ref: '#/components/schemas/SyncRequest'}
       responses:
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
         '200':
           description: >-
@@ -152,6 +159,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SyncResultSuccessEnvelope'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/StateConflict'}
 
   /projects/{projectId}/sync-status:
@@ -160,7 +168,7 @@ paths:
       - {$ref: '#/components/parameters/MaxAgeMinutes'}
     get:
       operationId: getSyncStatus
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}}
 
   /projects/{projectId}/composition:
     parameters: [{$ref: '#/components/parameters/ProjectId'}]
@@ -207,7 +215,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: listSpecifications
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/specifications/{specificationId}:
     parameters:
@@ -215,7 +223,7 @@ paths:
       - {$ref: '#/components/parameters/SpecificationId'}
     get:
       operationId: getSpecification
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/specifications/{specificationId}/context:
     parameters:
@@ -225,7 +233,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: getSpecificationContext
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/requirements:
     parameters:
@@ -238,7 +246,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: findRequirements
-      responses: {'200': {$ref: '#/components/responses/Success'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/requirements/{requirementId}:
     parameters:
@@ -246,7 +254,7 @@ paths:
       - {$ref: '#/components/parameters/RequirementId'}
     get:
       operationId: getRequirement
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/requirements/{requirementId}/trace:
     parameters:
@@ -255,7 +263,29 @@ paths:
       - {$ref: '#/components/parameters/Depth'}
     get:
       operationId: traceRequirement
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
+
+  /projects/{projectId}/requirements/{requirementId}/history:
+    parameters:
+      - {$ref: '#/components/parameters/ProjectId'}
+      - {$ref: '#/components/parameters/RequirementId'}
+      - {$ref: '#/components/parameters/Offset'}
+      - {$ref: '#/components/parameters/Limit'}
+    get:
+      operationId: getRequirementHistory
+      description: >-
+        What the archived changes of the ACTIVE snapshot declare to have written to one current requirement, followed back
+        through its renamings and ordered oldest first. A writing is what a change declares, not proof that it was applied.
+      responses:
+        '200':
+          description: One page of the history, with the origin judged on the whole history.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RequirementHistorySuccessEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
 
   /projects/{projectId}/requirements/{requirementId}/augmented-context:
     parameters:
@@ -285,7 +315,11 @@ paths:
     get:
       operationId: listChanges
       summary: Current changes, or with archived=true the ones the source keeps as archived; each states archived and archivedOn.
-      responses: {'200': {$ref: '#/components/responses/Success'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      description: >-
+        With archived=true, the page also carries archivedChangesLeftOut, the number of archived changes the
+        ACTIVE snapshot lacks because they exceeded the read budget of the archive. totalMatches does not count them.
+        Zero says nothing of a snapshot published before 1.2.5, which did not read the archive.
+      responses: {'200': {$ref: '#/components/responses/Success'}, '400': {$ref: '#/components/responses/BadRequest'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/changes/{changeId}:
     parameters:
@@ -293,7 +327,9 @@ paths:
       - {$ref: '#/components/parameters/ChangeId'}
     get:
       operationId: getChange
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      description: >-
+        An unknown change is refused with 404. When the ACTIVE snapshot lacks archived changes, the refusal says how many.
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/changes/{changeId}/constraints:
     parameters:
@@ -303,7 +339,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: getConstraints
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/changes/{changeId}/acceptance-criteria:
     parameters:
@@ -329,7 +365,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: getDesignDecisions
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/changes/{changeId}/implementation-tasks:
     parameters:
@@ -339,7 +375,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: getImplementationTasks
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/changes/{changeId}/context:
     parameters:
@@ -348,7 +384,30 @@ paths:
       - {$ref: '#/components/parameters/Depth'}
     get:
       operationId: getChangeContext
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
+
+  /projects/{projectId}/changes/{changeId}/analysis:
+    parameters:
+      - {$ref: '#/components/parameters/ProjectId'}
+      - {$ref: '#/components/parameters/ChangeId'}
+      - {$ref: '#/components/parameters/Depth'}
+    get:
+      operationId: analyzeChange
+      description: >-
+        Compares one change, read in the registered workspace as it is now, with the ACTIVE snapshot. It writes
+        nothing, and no parameter designates a directory. An archived change is refused with 404, like an unknown one.
+        A change that writes one requirement under two sections is refused with 409.
+      responses:
+        '200':
+          description: The document of analyze-change --json and of the analyze_change MCP tool.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChangeAnalysisSuccessEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/LocalCapabilityRequired'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/StateConflict'}
+        '429': {$ref: '#/components/responses/LocalServerBusy'}
 
   /projects/{projectId}/changes/{changeId}/status:
     parameters:
@@ -356,7 +415,9 @@ paths:
       - {$ref: '#/components/parameters/ChangeId'}
     get:
       operationId: getChangeStatus
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      description: >-
+        Assesses current work only: an archived change is refused with 409 and an unknown one with 404.
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/changes/{changeId}/blocking-conditions:
     parameters:
@@ -364,7 +425,9 @@ paths:
       - {$ref: '#/components/parameters/ChangeId'}
     get:
       operationId: getBlockingConditions
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      description: >-
+        Assesses current work only: an archived change is refused with 409 and an unknown one with 404.
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/changes/{changeId}/orchestration:
     parameters:
@@ -457,7 +520,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: listPublishedVersions
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/versions/{snapshotId}/requirements:
     parameters:
@@ -467,7 +530,7 @@ paths:
       - {$ref: '#/components/parameters/Limit'}
     get:
       operationId: listHistoricalRequirements
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/versions/compare:
     parameters:
@@ -476,7 +539,7 @@ paths:
       - {name: toSnapshotId, in: query, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
     get:
       operationId: comparePublishedVersions
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/diagnostics:
     parameters: [{$ref: '#/components/parameters/ProjectId'}]
@@ -490,7 +553,7 @@ paths:
         without a scenario. A requirement that no scenario references is an INFO
         finding of code REQUIREMENT_WITHOUT_SCENARIO. A reader must accept a finding
         code it does not know. A scenario is never counted as an acceptance criterion.
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/external-references:
     parameters:
@@ -498,7 +561,7 @@ paths:
       - {name: ownerId, in: query, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
     get:
       operationId: listExternalReferences
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
   /projects/{projectId}/external-references/{referenceId}/resolution:
     parameters:
@@ -506,7 +569,7 @@ paths:
       - {name: referenceId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
     get:
       operationId: resolveExternalReferenceLive
-      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}}
+      responses: {'200': {$ref: '#/components/responses/Success'}, '401': {$ref: '#/components/responses/LocalCapabilityRequired'}, '404': {$ref: '#/components/responses/NotFound'}, '409': {$ref: '#/components/responses/StateConflict'}}
 
 components:
   securitySchemes:
@@ -578,10 +641,14 @@ components:
     CompositionStatus:
       type: object
       additionalProperties: false
-      required: [snapshotId, primaryProviderId, providers, conflicts]
+      required: [snapshotId, primaryProviderId, archivedChangesLeftOut, providers, conflicts]
       properties:
         snapshotId: {$ref: '#/components/schemas/Uuid'}
         primaryProviderId: {type: string, minLength: 1}
+        archivedChangesLeftOut:
+          type: integer
+          minimum: 0
+          description: Archived changes the ACTIVE snapshot lacks because they exceeded the read budget of the archive; 0 when its history is complete, but 0 says nothing of a snapshot published before 1.2.5.
         providers:
           type: array
           minItems: 1
@@ -620,6 +687,73 @@ components:
       properties:
         apiVersion: {const: v1}
         data: {$ref: '#/components/schemas/CompositionConflictPage'}
+
+    RequirementHistoryChange:
+      type: object
+      additionalProperties: false
+      required: [id, key, title, archivedOn]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        key: {type: string, description: Empty when the source gives the change no key.}
+        title: {type: string, minLength: 1}
+        archivedOn: {type: string, description: ISO date, empty when the source dates no archiving.}
+
+    RequirementHistoryUnknownReason:
+      type: string
+      enum: [HISTORY_NOT_READ, HISTORY_PARTIALLY_READ, RENAMING_DEPTH_REACHED, NO_WRITING_FOUND, ADDITION_NOT_FOUND, SEVERAL_ADDITIONS, ADDITION_NOT_FIRST]
+
+    RequirementHistoryOrigin:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [state, change]
+          properties:
+            state: {const: KNOWN}
+            change: {$ref: '#/components/schemas/RequirementHistoryChange'}
+        - type: object
+          additionalProperties: false
+          required: [state, reason]
+          properties:
+            state: {const: UNKNOWN}
+            reason: {$ref: '#/components/schemas/RequirementHistoryUnknownReason'}
+
+    RequirementHistoryWriting:
+      type: object
+      additionalProperties: false
+      required: [kind, title, previousTitle, source, position, change]
+      properties:
+        kind: {type: string, enum: [ADDED, MODIFIED, REMOVED, RENAMED]}
+        title: {type: string, minLength: 1}
+        previousTitle: {type: string, description: Empty unless the writing is a renaming.}
+        source: {type: string, minLength: 1, description: Delta file, relative to the workspace.}
+        position: {type: string, enum: [KNOWN, UNKNOWN], description: UNKNOWN when no date places the change apart from another change of the history.}
+        change: {$ref: '#/components/schemas/RequirementHistoryChange'}
+
+    RequirementHistoryPage:
+      type: object
+      additionalProperties: false
+      required: [snapshotId, requirementId, title, origin, archivedChangesLeftOut, offset, limit, totalMatches, hasMore, items]
+      properties:
+        snapshotId: {$ref: '#/components/schemas/Uuid'}
+        requirementId: {$ref: '#/components/schemas/Uuid'}
+        title: {type: string, minLength: 1}
+        origin: {$ref: '#/components/schemas/RequirementHistoryOrigin'}
+        archivedChangesLeftOut: {type: integer, minimum: 0}
+        offset: {type: integer, minimum: 0}
+        limit: {type: integer, minimum: 1, maximum: 100}
+        totalMatches: {type: integer, minimum: 0}
+        hasMore: {type: boolean}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RequirementHistoryWriting'}
+
+    RequirementHistorySuccessEnvelope:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, data]
+      properties:
+        apiVersion: {const: v1}
+        data: {$ref: '#/components/schemas/RequirementHistoryPage'}
 
     VerificationStatus:
       type: string
@@ -885,7 +1019,7 @@ components:
     SyncResult:
       type: object
       additionalProperties: false
-      required: [projectId, snapshotId, mode, fullRebuildReason, sourceCount, requirementCount, traceabilityLinkCount, diagnosticCount, published, diagnostics]
+      required: [projectId, snapshotId, mode, fullRebuildReason, unattachedRevision, sourceCount, requirementCount, traceabilityLinkCount, archivedChangesLeftOut, diagnosticCount, published, diagnostics]
       properties:
         projectId: {$ref: '#/components/schemas/Uuid'}
         snapshotId: {$ref: '#/components/schemas/Uuid'}
@@ -894,9 +1028,17 @@ components:
           type: string
           minLength: 1
           description: The name of the full-rebuild reason, or none.
+        unattachedRevision:
+          type: string
+          minLength: 1
+          description: The requested revision when nothing was published and the ACTIVE snapshot carries another one, or none. This route publishes at each call and attaches the requested revision, so it always answers none.
         sourceCount: {type: integer, minimum: 0}
         requirementCount: {type: integer, minimum: 0}
         traceabilityLinkCount: {type: integer, minimum: 0}
+        archivedChangesLeftOut:
+          type: integer
+          minimum: 0
+          description: Archived changes the ACTIVE snapshot lacks because they exceeded the read budget of the archive; 0 when its history is complete, but 0 says nothing of a snapshot published before 1.2.5.
         diagnosticCount: {type: integer, minimum: 0}
         published: {type: boolean}
         diagnostics: {$ref: '#/components/schemas/BoundedDiagnostics'}
@@ -946,11 +1088,276 @@ components:
 
     DiagnosticCode:
       type: string
-      enum: [NO_PROVIDER_FOUND, UNSUPPORTED_SOURCE, UNSUPPORTED_PROVIDER_SCHEMA, UNSUPPORTED_FORMAT_VERSION, MISSING_REQUIRED_CAPABILITY, OPTIONAL_CAPABILITY_UNAVAILABLE, MULTIPLE_PROVIDER_MATCHES, EXPLICIT_PROVIDER_INCOMPATIBLE, REMOTE_PROVIDER_REQUIRES_OPT_IN, INVALID_SOURCE, PARTIAL_INGESTION, IDENTITY_COLLISION, UNRECOGNIZED_SECTION, UNCLOSED_CODE_FENCE]
+      enum: [NO_PROVIDER_FOUND, UNSUPPORTED_SOURCE, UNSUPPORTED_PROVIDER_SCHEMA, UNSUPPORTED_FORMAT_VERSION, MISSING_REQUIRED_CAPABILITY, OPTIONAL_CAPABILITY_UNAVAILABLE, MULTIPLE_PROVIDER_MATCHES, EXPLICIT_PROVIDER_INCOMPATIBLE, REMOTE_PROVIDER_REQUIRES_OPT_IN, INVALID_SOURCE, PARTIAL_INGESTION, INGESTION_BUDGET_HALF_USED, IDENTITY_COLLISION, UNRECOGNIZED_SECTION, UNCLOSED_CODE_FENCE]
 
     DiagnosticSeverity:
       type: string
       enum: [INFO, WARNING, ERROR, FATAL]
+
+    ChangeAnalysisSuccessEnvelope:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, data]
+      properties:
+        apiVersion: {const: v1}
+        data: {$ref: '#/components/schemas/ChangeAnalysis'}
+
+    ChangeAnalysis:
+      type: object
+      additionalProperties: false
+      required: [metadata, baselineSnapshot, change, summary, requirementImpacts, constraints, designDecisions, implementationTasks, dependencyImpacts, acceptanceCoverageStatus, warnings]
+      properties:
+        metadata: {$ref: '#/components/schemas/AnalysisMetadata'}
+        baselineSnapshot: {$ref: '#/components/schemas/AnalysisBaseline'}
+        change: {$ref: '#/components/schemas/AnalyzedChange'}
+        summary: {$ref: '#/components/schemas/ChangeAnalysisSummary'}
+        requirementImpacts:
+          type: array
+          items: {$ref: '#/components/schemas/RequirementImpact'}
+        constraints:
+          type: array
+          items: {$ref: '#/components/schemas/AnalyzedConstraint'}
+        designDecisions:
+          type: array
+          items: {$ref: '#/components/schemas/AnalyzedDesignDecision'}
+        implementationTasks:
+          type: array
+          items: {$ref: '#/components/schemas/AnalyzedImplementationTask'}
+        dependencyImpacts:
+          type: array
+          items: {$ref: '#/components/schemas/DependencyImpact'}
+        acceptanceCoverageStatus: {type: string, enum: [EVALUATED, NO_CRITERIA, UNAVAILABLE_IN_PROPOSED_CHANGE_SET, UNAVAILABLE_IN_NORMALIZED_MODEL]}
+        warnings:
+          type: array
+          items: {$ref: '#/components/schemas/AnalysisWarning'}
+
+    AnalysisMetadata:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, operation]
+      properties:
+        schemaVersion: {type: integer, minimum: 1}
+        operation: {const: analyze_change}
+
+    AnalysisBaseline:
+      type: object
+      additionalProperties: false
+      required: [snapshotId, projectId, state, predecessorId, sourceRevision, createdAt]
+      properties:
+        snapshotId: {$ref: '#/components/schemas/Uuid'}
+        projectId: {$ref: '#/components/schemas/Uuid'}
+        state: {const: ACTIVE}
+        predecessorId: {type: [string, 'null'], format: uuid}
+        sourceRevision: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+
+    AnalyzedChange:
+      type: object
+      additionalProperties: false
+      required: [id, projectId, key, title, intent, scope, outOfScope, risks, archived, archivedOn, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        projectId: {$ref: '#/components/schemas/Uuid'}
+        key: {type: [string, 'null']}
+        title: {type: string}
+        intent: {type: string}
+        scope: {type: array, items: {type: string}}
+        outOfScope: {type: array, items: {type: string}}
+        risks: {type: array, items: {type: string}}
+        archived: {const: false}
+        archivedOn: {type: 'null'}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    ChangeAnalysisSummary:
+      type: object
+      additionalProperties: false
+      required: [addedRequirements, modifiedRequirements, removedRequirements, changedDocumentaryFields, currentScenarios, proposedScenarios, constraints, designDecisions, implementationTasks, dependencies, dependents, warnings]
+      properties:
+        addedRequirements: {type: integer, minimum: 0}
+        modifiedRequirements: {type: integer, minimum: 0}
+        removedRequirements: {type: integer, minimum: 0}
+        changedDocumentaryFields: {type: integer, minimum: 0}
+        currentScenarios: {type: integer, minimum: 0}
+        proposedScenarios: {type: integer, minimum: 0}
+        constraints: {type: integer, minimum: 0}
+        designDecisions: {type: integer, minimum: 0}
+        implementationTasks: {type: integer, minimum: 0}
+        dependencies: {type: integer, minimum: 0}
+        dependents: {type: integer, minimum: 0}
+        warnings: {type: integer, minimum: 0}
+
+    AnalysisProvenance:
+      type: object
+      additionalProperties: false
+      required: [providerId, providerVersion, source, externalId, sourceRevision, evidenceId]
+      properties:
+        providerId: {$ref: '#/components/schemas/ProviderIdentifier'}
+        providerVersion: {type: [string, 'null']}
+        source: {type: string, description: The file the fact was read from, relative to the workspace.}
+        externalId: {type: [string, 'null']}
+        sourceRevision: {type: [string, 'null']}
+        evidenceId: {$ref: '#/components/schemas/Uuid'}
+
+    RequirementImpact:
+      type: object
+      description: >-
+        One proposed delta. A requirement no synchronization published yet is given an identifier for this answer
+        alone; its key is what recognizes it.
+      additionalProperties: false
+      required: [deltaId, kind, requirementId, specificationKey, key, title, statement, provenance, currentRequirement, currentScenarios, proposedScenarios, changedFields, warnings]
+      properties:
+        deltaId: {$ref: '#/components/schemas/Uuid'}
+        kind: {type: string, enum: [ADDED, MODIFIED, REMOVED]}
+        requirementId: {$ref: '#/components/schemas/Uuid'}
+        specificationKey: {type: string}
+        key: {type: [string, 'null']}
+        title: {type: string}
+        statement: {type: [string, 'null']}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+        currentRequirement:
+          oneOf:
+            - {$ref: '#/components/schemas/CurrentRequirement'}
+            - {type: 'null'}
+        currentScenarios:
+          type: array
+          items: {$ref: '#/components/schemas/AnalyzedScenario'}
+        proposedScenarios:
+          type: array
+          items: {$ref: '#/components/schemas/AnalyzedScenario'}
+        changedFields: {type: array, uniqueItems: true, items: {type: string, enum: [PRESENCE, SPECIFICATION, KEY, TITLE, STATEMENT, SCENARIOS]}}
+        warnings:
+          type: array
+          items: {$ref: '#/components/schemas/AnalysisWarning'}
+
+    CurrentRequirement:
+      type: object
+      additionalProperties: false
+      required: [id, entityVersionId, specificationVersionId, temporalState, specificationId, key, title, statement, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        entityVersionId: {$ref: '#/components/schemas/Uuid'}
+        specificationVersionId: {$ref: '#/components/schemas/Uuid'}
+        temporalState: {type: string, enum: [CURRENT, PROPOSED, HISTORICAL]}
+        specificationId: {$ref: '#/components/schemas/Uuid'}
+        key: {type: [string, 'null']}
+        title: {type: string}
+        statement: {type: string}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    AnalyzedScenario:
+      type: object
+      additionalProperties: false
+      required: [id, requirementId, title, preconditions, action, expectedOutcome, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        requirementId: {type: [string, 'null'], format: uuid}
+        title: {type: string}
+        preconditions: {type: array, items: {type: string}}
+        action: {type: string}
+        expectedOutcome: {type: string}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    AnalyzedConstraint:
+      type: object
+      additionalProperties: false
+      required: [id, changeId, statement, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        changeId: {$ref: '#/components/schemas/Uuid'}
+        statement: {type: string}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    AnalyzedDesignDecision:
+      type: object
+      additionalProperties: false
+      required: [id, changeId, title, decision, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        changeId: {$ref: '#/components/schemas/Uuid'}
+        title: {type: string}
+        decision: {type: string}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    AnalyzedImplementationTask:
+      type: object
+      additionalProperties: false
+      required: [id, changeId, key, title, completed, provenance]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        changeId: {$ref: '#/components/schemas/Uuid'}
+        key: {type: [string, 'null']}
+        title: {type: string}
+        completed: {type: boolean}
+        provenance: {$ref: '#/components/schemas/AnalysisProvenance'}
+
+    DependencyImpact:
+      type: object
+      additionalProperties: false
+      required: [originRequirementId, direction, impactedEntity, depth, path]
+      properties:
+        originRequirementId: {$ref: '#/components/schemas/Uuid'}
+        direction: {type: string, enum: [DEPENDENCY, DEPENDENT]}
+        impactedEntity: {$ref: '#/components/schemas/TraceNode'}
+        depth: {type: integer, minimum: 1, maximum: 20}
+        path:
+          type: array
+          items: {$ref: '#/components/schemas/TracePathStep'}
+
+    TracePathStep:
+      type: object
+      additionalProperties: false
+      required: [from, into, link]
+      properties:
+        from: {$ref: '#/components/schemas/TraceNode'}
+        into: {$ref: '#/components/schemas/TraceNode'}
+        link: {$ref: '#/components/schemas/TraceLink'}
+
+    TraceNode:
+      type: object
+      additionalProperties: false
+      required: [kind, identity]
+      properties:
+        kind: {type: string, enum: [PROJECT, SPECIFICATION, REQUIREMENT, SCENARIO, CHANGE, REQUIREMENT_DELTA, CONSTRAINT, DESIGN_DECISION, IMPLEMENTATION_TASK, ACCEPTANCE_CRITERION, EVIDENCE, EXTERNAL_REFERENCE]}
+        identity: {$ref: '#/components/schemas/Uuid'}
+
+    TraceLink:
+      type: object
+      additionalProperties: false
+      required: [id, source, relation, target, origin, resolution, evidenceIds]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        source: {$ref: '#/components/schemas/TraceNode'}
+        relation: {const: DEPENDS_ON}
+        target: {$ref: '#/components/schemas/TraceNode'}
+        origin: {type: string, enum: [EXPLICIT, DERIVED, HEURISTIC]}
+        resolution: {type: string, enum: [RESOLVED, PARTIALLY_RESOLVED, UNRESOLVED, HEURISTIC]}
+        evidenceIds: {type: array, items: {$ref: '#/components/schemas/Uuid'}}
+
+    AnalysisWarning:
+      type: object
+      additionalProperties: false
+      required: [code, severity, requirementId, message, details]
+      properties:
+        code: {type: string, enum: [ADDED_REQUIREMENT_ALREADY_CURRENT, MODIFIED_REQUIREMENT_BASELINE_MISSING, REMOVED_REQUIREMENT_BASELINE_MISSING, SPECIFICATION_KEY_UNRESOLVED, MODIFIED_WITHOUT_DOCUMENTARY_CHANGE, PROPOSED_ONLY_REQUIREMENT_TRACEABILITY_UNAVAILABLE, TRACEABILITY_PATH_PARTIALLY_RESOLVED, TRACEABILITY_TRAVERSAL_TRUNCATED, ACCEPTANCE_CRITERIA_UNAVAILABLE]}
+        severity: {$ref: '#/components/schemas/DiagnosticSeverity'}
+        requirementId: {type: [string, 'null'], format: uuid}
+        message: {type: string}
+        details: {type: object, additionalProperties: {type: string}}
+
+    LocalServerBusyEnvelope:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, error]
+      properties:
+        apiVersion: {const: v1}
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, details]
+          properties:
+            code: {const: LOCAL_SERVER_BUSY}
+            message: {type: string, maxLength: 128}
+            details: {type: object, additionalProperties: false, maxProperties: 0}
 
     AugmentedContextRequest:
       type: object
@@ -1031,6 +1438,11 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/SuccessEnvelope'}
+    LocalServerBusy:
+      description: Every database worker of the local server stayed taken for the admission wait; nothing was read or changed, retry.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/LocalServerBusyEnvelope'}
     BadRequest:
       description: Invalid path/query/body input.
       content:
@@ -1042,7 +1454,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorEnvelope'}
     StateConflict:
-      description: Known entity exists but required published/runtime state is unavailable.
+      description: Known entity exists but its state refuses the operation, or the required published/runtime state is unavailable.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorEnvelope'}

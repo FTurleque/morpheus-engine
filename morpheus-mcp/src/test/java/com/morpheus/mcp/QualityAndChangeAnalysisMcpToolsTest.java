@@ -1,5 +1,6 @@
 package com.morpheus.mcp;
 
+import com.morpheus.application.identity.IdentityCollisionException;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.provider.ProjectRegistration;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
@@ -113,6 +114,11 @@ class QualityAndChangeAnalysisMcpToolsTest {
         assertEquals("project has no ACTIVE snapshot: " + unsynchronized,
                 refused("analyze_change", Map.of("projectId", unsynchronized, "changeId", McpToolCall.ABSENT_PROJECT_ID)));
         assertEquals(reads, provider.reads, "a workspace was read with no baseline to compare it with");
+
+        Files.delete(empty);
+        assertEquals("project has no ACTIVE snapshot: " + unsynchronized,
+                refused("analyze_change", Map.of("projectId", unsynchronized, "changeId", McpToolCall.ABSENT_PROJECT_ID)),
+                "the missing baseline is said before the missing directory, as the CLI does");
     }
 
     @Test
@@ -152,6 +158,17 @@ class QualityAndChangeAnalysisMcpToolsTest {
     }
 
     @Test
+    void aChangeThatWritesOneRequirementUnderTwoSectionsIsRefusedByTheRequirementAndNothingIsWritten() throws IOException {
+        String changeId = changeId();
+        ScriptedWorkspaceProvider.propose(workspace, "revoke", ScriptedWorkspaceProvider.MODIFIED + "revoke");
+        Path before = Files.copy(database, temporaryDirectory.resolve("before.db"));
+
+        assertEquals("change " + changeId + " has more than one delta for the requirement revoke (ADDED, MODIFIED); write one",
+                refused("analyze_change", Map.of("projectId", projectId, "changeId", changeId)));
+        assertEquals(-1L, Files.mismatch(before, database), "the database file changed");
+    }
+
+    @Test
     void aDepthOrAPageOutOfBoundsIsRefusedBeforeTheDatabaseIsOpened() throws IOException {
         Files.delete(database);
         int reads = provider.reads;
@@ -185,6 +202,19 @@ class QualityAndChangeAnalysisMcpToolsTest {
                 refused("analyze_change", Map.of("projectId", projectId, "changeId", changeId)));
     }
 
+    /**
+     * The tool answers the whole family of a refused state. A collision stands for it here because a provider made for
+     * the test raises it: the identities of an analysis are read without being recorded, and that never raises one.
+     */
+    @Test
+    void anIdentityCollisionDuringTheAnalysisIsAToolResult() throws IOException {
+        String changeId = changeId();
+        provider.failure = new IdentityCollisionException("one key, two identities");
+
+        assertEquals("one key, two identities",
+                refused("analyze_change", Map.of("projectId", projectId, "changeId", changeId)));
+    }
+
     @Test
     void aWorkspaceThatCannotBeReadIsRefusedByTheProjectItBelongsTo() throws IOException {
         String changeId = changeId();
@@ -199,7 +229,7 @@ class QualityAndChangeAnalysisMcpToolsTest {
     }
 
     @Test
-    void aProviderTheLauncherDoesNotPackageIsNamed() {
+    void aProviderTheLauncherDoesNotPackageIsNamedWithThePackagedOnes() {
         ProjectSpecificationId foreign = ProjectSpecificationId.generate();
         try (SqliteSpecificationKnowledgeStore snapshots = new SqliteSpecificationKnowledgeStore(database)) {
             snapshots.putProject(new ProjectStoreEntry(foreign,
@@ -209,7 +239,8 @@ class QualityAndChangeAnalysisMcpToolsTest {
         String refusal = refused("analyze_change",
                 Map.of("projectId", foreign.toString(), "changeId", McpToolCall.ABSENT_PROJECT_ID));
 
-        assertTrue(refusal.contains("absent-provider"), refusal);
+        assertEquals("the provider of this project is not packaged by this launcher: absent-provider"
+                + "; packaged providers: scripted", refusal);
     }
 
     // ---------------------------------------------------------------------------------------------

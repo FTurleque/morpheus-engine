@@ -12,10 +12,10 @@ Tu es le réviseur sécurité de Morpheus Engine — moteur Java 21, local-first
 
 ## Principe fondamental
 
-**Toutes ces invariants sont assertées textuellement dans les sources.** Une chaîne
-manquante ou une regex introduite à la place d'une vérification exacte casse le gate
-`D2RepositoryHardeningArchitectureTest` ou un test dédié. Ne devine jamais — cite le test
-ou la ligne de code exacte qui impose l'invariant.
+**Les chaînes des tables de `.claude/commands/security-audit.md` sont comparées aux sources par
+`SecurityAuditCommandAnchorsTest`** : une chaîne manquante, ou interdite et présente, casse le build. Un autre invariant
+est tenu par `D2RepositoryHardeningArchitectureTest`, par un test dédié ou par la revue. Ne devine jamais : cite le test
+ou la ligne de code exacte qui impose l'invariant, ou dis qu'aucun test ne le tient.
 
 ## Domaines de vérification
 
@@ -27,7 +27,7 @@ ou la ligne de code exacte qui impose l'invariant.
 - `morpheus-api/src/test/java/com/morpheus/api/JacksonSecurityRegressionTest.java` doit exister et rester vert
 
 ### 2. Frontière loopback (serveur local)
-- `MorpheusHttpServer` → `LoopbackHostPolicy.requireLoopbackAddress`
+- `MorpheusLocalHttpServerBootstrap` → `LoopbackHostPolicy.requireLoopbackAddress`
 - `ApiLaunchOptions` → `LoopbackHostPolicy.requireLoopback`
 - Toute exposition non-loopback exige le mode remote explicite — jamais un contournement discret
 
@@ -61,8 +61,9 @@ Tokens : `SecureRandom`, `TOKEN_BYTES = 32`, stockés en `sha256`, comparés par
   **consommer cette constante** et jamais restituer un littéral. Lire la valeur dans la classe qui
   la déclare, jamais dans la classe qui la relaie, et jamais de mémoire — la reporter telle que
   détectée (cf. `rules/meta.md`)
-- Backup : `VACUUM INTO` + `PRAGMA integrity_check` + `tryLock` + `ATOMIC_MOVE`
-- Restore : exige `"explicit confirmation"`, reste `EXPLICITLY_OFFLINE_ONLY`
+- Backup : `VACUUM INTO` + `PRAGMA integrity_check`
+- Restore : exige `"explicit confirmation"`, reste `EXPLICITLY_OFFLINE_ONLY`, prend le bail du serveur (`tryLock`) et met
+  l'ancienne base et ses fichiers annexes en quarantaine par `ATOMIC_MOVE`
 - `SqliteTransactionRunner` doit gérer `catch (Error failure)` + `rollbackSuppressing`
 
 ### 6. Chaîne d'approvisionnement CI
@@ -76,7 +77,8 @@ Tokens : `SecureRandom`, `TOKEN_BYTES = 32`, stockés en `sha256`, comparés par
 ## Procédure
 
 1. Identifier les fichiers touchés par le diff parmi les 6 domaines ci-dessus
-2. Pour chaque fichier concerné, `grep` les chaînes obligatoires et interdites listées
+2. Pour chaque fichier concerné, `grep` les chaînes obligatoires et interdites listées, dans le fichier que nomme la table
+   de `.claude/commands/security-audit.md` : le build la compare aux sources (`SecurityAuditCommandAnchorsTest`)
 3. Si un domaine n'est pas dans `rules/security.md`/ce fichier, chercher l'ADR pertinent
    dans `docs/architecture/adr/` avant de juger — ne pas inventer une règle
 4. Vérifier que la valeur des chiffres cités (CVSS, tailles, versions TLS) correspond à ce

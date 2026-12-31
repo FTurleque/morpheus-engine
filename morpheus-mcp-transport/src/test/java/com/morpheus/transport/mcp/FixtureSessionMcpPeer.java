@@ -7,6 +7,7 @@ import io.modelcontextprotocol.server.McpSyncServer;
 import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
 import io.modelcontextprotocol.spec.McpSchema;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -26,21 +27,16 @@ public final class FixtureSessionMcpPeer {
     }
 
     public static void main(String[] args) {
-        StdioServerTransportProvider transport = new StdioServerTransportProvider(
-                new JacksonMcpJsonMapperSupplier().get());
-        McpSyncServer server = McpServer.sync(transport)
-                .serverInfo("fixture-session-peer", "1.0")
-                .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
-                .build();
-        server.addTool(tool(TOOL_ECHO, arguments -> answer(false,
+        List<McpServerFeatures.SyncToolSpecification> tools = new ArrayList<>();
+        tools.add(tool(TOOL_ECHO, arguments -> answer(false,
                 String.valueOf(arguments.getOrDefault("value", "")))));
         if (!Boolean.getBoolean("fixture.echoOnly")) {
-            server.addTool(tool(TOOL_ERROR, arguments -> answer(true, "the peer refused")));
-            server.addTool(tool(TOOL_EMPTY, arguments -> answer(false, "  ")));
-            server.addTool(tool(TOOL_PAIR, arguments -> McpSchema.CallToolResult.builder(List.of(
+            tools.add(tool(TOOL_ERROR, arguments -> answer(true, "the peer refused")));
+            tools.add(tool(TOOL_EMPTY, arguments -> answer(false, "  ")));
+            tools.add(tool(TOOL_PAIR, arguments -> McpSchema.CallToolResult.builder(List.of(
                     McpSchema.TextContent.builder("one").build(),
                     McpSchema.TextContent.builder("two").build())).build()));
-            server.addTool(tool(TOOL_SLOW, arguments -> {
+            tools.add(tool(TOOL_SLOW, arguments -> {
                 try {
                     Thread.sleep(120_000);
                 } catch (InterruptedException interrupted) {
@@ -49,6 +45,13 @@ public final class FixtureSessionMcpPeer {
                 return answer(false, "too late");
             }));
         }
+        StdioServerTransportProvider transport = new StdioServerTransportProvider(
+                new JacksonMcpJsonMapperSupplier().get());
+        McpSyncServer server = McpServer.sync(transport)
+                .serverInfo("fixture-session-peer", "1.0")
+                .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
+                .tools(tools)
+                .build();
         try {
             Thread.currentThread().join();
         } catch (InterruptedException interrupted) {

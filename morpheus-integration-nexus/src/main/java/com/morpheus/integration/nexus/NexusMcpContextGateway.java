@@ -6,6 +6,7 @@ import com.morpheus.application.context.TechnicalContextRequest;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.SuppressedFailureFamily;
 import com.morpheus.application.security.ExternalJarIntegrity;
+import com.morpheus.application.security.StagedCopyUnavailableException;
 import com.morpheus.transport.mcp.McpPeerAdmission;
 import com.morpheus.transport.mcp.McpPeerLaunch;
 import com.morpheus.transport.mcp.McpPeerSession;
@@ -205,6 +206,8 @@ public final class NexusMcpContextGateway implements NexusContextGateway {
             arguments.addAll(List.of("-jar", launchJar.toString()));
             return new McpPeerSession.Launch(new McpPeerLaunch(settings.javaCommand(), arguments, Map.of()),
                     settings.timeout(), PeerOperationDeadline.of(settings.timeout(), REQUESTS_PER_OPERATION), staged);
+        } catch (StagedCopyUnavailableException uncopied) {
+            throw new NexusIntegrationException("NEXUS was not launched: " + uncopied.getMessage(), uncopied);
         } catch (IllegalArgumentException integrityFailure) {
             observers(recorder).deleteStagedCounting(staged);
             throw new NexusIntegrationException(

@@ -30,6 +30,7 @@ import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
 import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.reference.ResolvedExternalTarget;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -398,7 +399,7 @@ class DecisionReferenceQualityContractTest {
                 Evidence evidence) {
             return new SnapshotBusinessContent(
                     snapshotId, versionId, List.of(specification), List.of(), changes,
-                    List.of(), decisions, List.of(), List.of(), List.of(evidence));
+                    List.of(), decisions, List.of(), List.of(), List.of(evidence), 0, RequirementHistory.none());
         }
 
         private static Specification specification(

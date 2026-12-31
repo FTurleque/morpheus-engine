@@ -111,7 +111,17 @@ if [[ "$SKIP_PORTABLE" != true ]]; then
   # data directory itself is only named here and is created by the launcher.
   DATA_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/morpheus-m24-query-XXXXXXXXXX")"
   DATA="$DATA_ROOT/data"
-  PROJECT_ID='01890f7a-36d4-7c1e-8000-000000000071'
+  # A project that was never registered is refused as NOT_FOUND, so the smoke registers a copy of a fixture and
+  # publishes it: a query needs an ACTIVE snapshot, and no change of the fixture mentions security.
+  WORKSPACE="$DATA_ROOT/workspace"
+  cp -R "$REPO/experiments/m0/fixtures/openspec-basic" "$WORKSPACE"
+  REGISTERED="$($LAUNCHER --data-dir "$DATA" --json projects add --workspace "$WORKSPACE")"
+  PROJECT_ID="$(morpheus_python - "$REGISTERED" <<'PY'
+import json, sys
+print(json.loads(sys.argv[1])['projectId'])
+PY
+)"
+  "$LAUNCHER" --data-dir "$DATA" sync --project "$PROJECT_ID" >/dev/null
   QUERY="$($LAUNCHER --data-dir "$DATA" --json query execute --project "$PROJECT_ID" --entity change --filter 'title contains security' --sort 'title:asc' --fields 'id,title' --limit 25)"
   [[ "$QUERY" == *'"entityType":"CHANGE"'* && "$QUERY" == *'"totalMatches":0'* ]] || { echo "Packaged query mismatch: $QUERY" >&2; exit 1; }
   if "$LAUNCHER" --data-dir "$DATA" query execute --project "$PROJECT_ID" --entity change --limit 501 >"$OUTPUT/page-budget.stdout" 2>"$OUTPUT/page-budget.stderr"; then

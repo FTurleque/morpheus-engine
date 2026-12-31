@@ -58,13 +58,13 @@ public final class MorpheusQualityMcpTools implements McpToolFamily {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         PageRequest page = McpCatalogTool.page(arguments);
         return (runtime, ignored) -> {
-            McpProjectWorkspace.requireProject(runtime, projectId);
+            runtime.projects().requireActiveSnapshot(projectId);
             CompactQualityReportView report = QualityReportService.fromStores(
                     runtime.snapshots(), runtime.requirements(), runtime.content(), runtime.traceability(),
                     runtime.externalReferences())
                     .assessActive(projectId)
                     .map(new CompactQualityReportService()::view)
-                    .orElseThrow(() -> McpCatalogTool.notFound("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
             return PayloadMap.of(
                     "query", report.query(),
                     "snapshot", report.snapshot(),

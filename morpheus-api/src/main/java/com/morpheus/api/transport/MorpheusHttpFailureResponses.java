@@ -1,8 +1,8 @@
 package com.morpheus.api.transport;
 
-import com.morpheus.application.history.PublishedHistoryException;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.sun.net.httpserver.Headers;
 
 import java.util.List;
@@ -20,10 +20,11 @@ import java.util.Optional;
  * specializes and never changes the answer of a failure it does not name.</p>
  *
  * <p>The family: a refusal MORPHEUS named ({@link ApiFailure}) keeps its status, code and details, and a 405 carries
- * {@code Allow}; an invalid input is a 400 {@code BAD_REQUEST}; a storage, published-history or state conflict is a 409
- * {@code STATE_CONFLICT}; anything else is a 500 {@code INTERNAL_ERROR} that says nothing of the failure and is counted
- * once by {@link UnforeseenFailureTrace}. The text of a relayed failure is filtered by
- * {@link BoundaryFailureMessage}.</p>
+ * {@code Allow}; an entity of a project that does not exist is a 404 {@code NOT_FOUND} that names the identifier the
+ * caller gave; an invalid input is a 400 {@code BAD_REQUEST}; a storage failure, or a refusal of state the application
+ * names by an {@link IllegalStateException}, is a 409 {@code STATE_CONFLICT}; anything else is a 500
+ * {@code INTERNAL_ERROR} that says nothing of the failure and is counted once by {@link UnforeseenFailureTrace}. The
+ * text of a relayed failure is filtered by {@link BoundaryFailureMessage}.</p>
  */
 public final class MorpheusHttpFailureResponses {
     private static final String API_VERSION = "v1";
@@ -76,12 +77,13 @@ public final class MorpheusHttpFailureResponses {
             return new Answer(named.status(), envelope(named.code(), named.getMessage(), named.details()),
                     named.status() == 405 ? Optional.of(allowedMethods.forPath(rawPath)) : Optional.empty());
         }
+        if (failure instanceof ProjectEntityNotFoundException) {
+            return answer(404, "NOT_FOUND", BoundaryFailureMessage.safe(failure));
+        }
         if (failure instanceof IllegalArgumentException) {
             return answer(400, "BAD_REQUEST", BoundaryFailureMessage.safe(failure));
         }
-        if (failure instanceof KnowledgeStoreException
-                || failure instanceof PublishedHistoryException
-                || failure instanceof IllegalStateException) {
+        if (failure instanceof KnowledgeStoreException || failure instanceof IllegalStateException) {
             return answer(409, "STATE_CONFLICT", BoundaryFailureMessage.safe(failure));
         }
         UnforeseenFailureTrace.record(recorder, failure);

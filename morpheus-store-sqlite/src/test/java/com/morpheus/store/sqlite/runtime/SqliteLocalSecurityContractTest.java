@@ -1,5 +1,6 @@
 package com.morpheus.store.sqlite.runtime;
 
+import com.morpheus.application.files.LocalWritePermissionHardener;
 import com.morpheus.store.sqlite.adapter.SqliteChangeLifecycleMutationStore;
 import com.morpheus.store.sqlite.adapter.SqliteCompositionStateStore;
 import com.morpheus.store.sqlite.adapter.SqliteEntityIdentityStore;
@@ -14,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
 
+import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -21,7 +24,9 @@ import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -155,6 +160,62 @@ class SqliteLocalSecurityContractTest {
         }
     }
 
+    /** SQLite would create the missing file with the permissions of any file, and read them again only when it opens it. */
+    @Test
+    void aNewDatabaseIsPrivateBeforeTheFirstConnection() throws Exception {
+        Path database = OtherAccounts.canReadWhatIsCreatedIn(tempDir.resolve("readable")).resolve("morpheus.db");
+
+        try (Connection connection = SqliteDatabaseSecurity.connectToPrivateFile(
+                database, new LocalWritePermissionHardener(), () -> {
+                    assertTrue(Files.exists(database), "SQLite would create the database itself");
+                    try {
+                        assertFalse(OtherAccounts.canOpen(database), "another account can open the database");
+                    } catch (IOException unreadable) {
+                        throw new SQLException(unreadable);
+                    }
+                    return DriverManager.getConnection("jdbc:sqlite:" + database);
+                });
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE TABLE created_in_the_empty_file(id INTEGER)");
+        }
+        try (Connection reopened = SqliteDatabaseSecurity.open(database)) {
+            assertFalse(reopened.isClosed());
+        }
+        assertFalse(OtherAccounts.canOpen(database));
+        assertFalse(OtherAccounts.canOpen(Path.of(database + "-journal")));
+    }
+
+    /** The file is the one of its creation, still empty: nothing was written while other accounts could open it. */
+    @Test
+    void theJournalIsPrivateBeforeSqliteWritesIntoItAndSqliteKeepsIt() throws Exception {
+        for (String leftover : List.of("none", "journal of a removed database")) {
+            Path directory = OtherAccounts.canReadWhatIsCreatedIn(tempDir.resolve("readable-" + leftover.length()));
+            Path database = directory.resolve("morpheus.db");
+            Path journal = Path.of(database + "-journal");
+            if (!leftover.equals("none")) {
+                Files.writeString(journal, leftover);
+                OtherAccounts.letRead(journal);
+            }
+            LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
+            hardener.createPrivateFile(database);
+
+            try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database);
+                 Statement statement = connection.createStatement()) {
+                SqliteDatabaseSecurity.preparePrivateJournal(
+                        connection, database, hardener, new SqliteInitializationGate());
+                assertEquals(0, Files.size(journal));
+                assertFalse(OtherAccounts.canOpen(journal), "another account can open the journal before it is written");
+
+                statement.execute("CREATE TABLE journalled(id INTEGER)");
+                connection.setAutoCommit(false);
+                statement.execute("INSERT INTO journalled VALUES (1)");
+                connection.commit();
+            }
+            assertTrue(Files.size(journal) > 0, "SQLite writes its transactions into the prepared file");
+            assertFalse(OtherAccounts.canOpen(journal), "SQLite replaced the private journal");
+        }
+    }
+
     private String pragmaText(Statement statement, String name) throws Exception {
         try (ResultSet result = statement.executeQuery("PRAGMA " + name)) {
             assertTrue(result.next());
@@ -188,9 +249,10 @@ class SqliteLocalSecurityContractTest {
         AclFileAttributeView acl = Files.getFileAttributeView(
                 file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         if (acl != null) {
-            var owner = Files.getOwner(file, LinkOption.NOFOLLOW_LINKS);
+            var account = FileSystems.getDefault().getUserPrincipalLookupService()
+                    .lookupPrincipalByName(System.getProperty("user.name"));
             assertFalse(acl.getAcl().isEmpty());
-            assertTrue(acl.getAcl().stream().allMatch(entry -> entry.principal().equals(owner)));
+            assertTrue(acl.getAcl().stream().allMatch(entry -> entry.principal().equals(account)));
         }
     }
 }

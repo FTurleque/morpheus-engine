@@ -3,6 +3,8 @@ package com.morpheus.api;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.PageRequest;
+import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -23,8 +25,6 @@ class MorpheusChangeQueryApiServiceContractTest {
     @TempDir
     Path tempDirectory;
 
-    private final ApiTestSupport http = new ApiTestSupport();
-
     @Test
     void preservesChangeReadsSubresourcesContextValidationAndCompatibilityPagination() throws Exception {
         Path database = tempDirectory.resolve("change-query-service.db");
@@ -33,16 +33,16 @@ class MorpheusChangeQueryApiServiceContractTest {
         String projectId = ((Map<?, ?>) registry.registerProject(fixture.toString()).project()).get("projectId").toString();
         MorpheusChangeQueryApiService service = new MorpheusChangeQueryApiService(database, OperationalRecorder.noop());
 
-        ApiFailure noActiveSnapshot = assertThrows(
-                ApiFailure.class,
+        KnowledgeStoreException noActiveSnapshot = assertThrows(
+                KnowledgeStoreException.class,
                 () -> service.listChanges(projectId, false, PageRequest.first(1)));
-        assertEquals(409, noActiveSnapshot.status());
+        assertEquals("project has no ACTIVE snapshot: " + projectId, noActiveSnapshot.getMessage());
 
         String missingProjectId = ProjectSpecificationId.generate().toString();
-        ApiFailure missingProject = assertThrows(
-                ApiFailure.class,
+        ProjectEntityNotFoundException missingProject = assertThrows(
+                ProjectEntityNotFoundException.class,
                 () -> service.listChanges(missingProjectId, false, PageRequest.first(1)));
-        assertEquals(404, missingProject.status());
+        assertEquals("project not found: " + missingProjectId, missingProject.getMessage());
 
         new MorpheusProjectSyncApiService(database, OperationalRecorder.noop(), Optional.empty(), ApiTestProviders.catalog()).sync(projectId, Optional.of("changes-r1"));
 
@@ -92,22 +92,22 @@ class MorpheusChangeQueryApiServiceContractTest {
         assertTrue(tooDeep.getMessage().contains("depth must be between 1 and 20"));
 
         String missingChangeId = "00000000-0000-7000-8000-000000000000";
-        ApiFailure missingChange = assertThrows(
-                ApiFailure.class,
+        ProjectEntityNotFoundException missingChange = assertThrows(
+                ProjectEntityNotFoundException.class,
                 () -> service.change(projectId, missingChangeId));
-        assertEquals(404, missingChange.status());
+        assertEquals("change not found: " + missingChangeId, missingChange.getMessage());
 
-        ApiFailure missingContext = assertThrows(
-                ApiFailure.class,
+        ProjectEntityNotFoundException missingContext = assertThrows(
+                ProjectEntityNotFoundException.class,
                 () -> service.changeContext(projectId, missingChangeId, 1));
-        assertEquals(404, missingContext.status());
+        assertEquals("change not found: " + missingChangeId, missingContext.getMessage());
 
         Path unsyncedWorkspace = ApiTestProviders.openSpecWorkspace(Files.createDirectory(tempDirectory.resolve("unsynced-workspace")));
         String unsyncedProjectId = ((Map<?, ?>) registry.registerProject(unsyncedWorkspace.toString()).project())
                 .get("projectId").toString();
-        ApiFailure unsyncedDetail = assertThrows(
-                ApiFailure.class,
+        KnowledgeStoreException unsyncedDetail = assertThrows(
+                KnowledgeStoreException.class,
                 () -> service.change(unsyncedProjectId, changeId));
-        assertEquals(409, unsyncedDetail.status());
+        assertEquals("project has no ACTIVE snapshot: " + unsyncedProjectId, unsyncedDetail.getMessage());
     }
 }

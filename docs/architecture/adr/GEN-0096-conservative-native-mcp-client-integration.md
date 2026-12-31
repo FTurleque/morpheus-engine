@@ -61,7 +61,7 @@ détection en échec.
 
 L'intégration écrit la définition du serveur chez le client et s'arrête là : elle n'appelle aucun outil. Le serveur
 ainsi configuré sert, lui, son catalogue, outils `WRITE` compris (`contracts/public-surfaces.tsv`) ; ce que ces outils
-exigent relève d'ADR-0187 et d'ADR-0193.
+exigent relève d'ADR-0187 et d'ADR-0194.
 
 ## Decision
 

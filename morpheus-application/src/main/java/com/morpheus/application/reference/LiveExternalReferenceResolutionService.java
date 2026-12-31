@@ -3,7 +3,7 @@ package com.morpheus.application.reference;
 import com.morpheus.application.operability.OperationalExecution;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.store.ExternalReferenceStore;
-import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -60,8 +60,7 @@ public final class LiveExternalReferenceResolutionService {
             KnowledgeSnapshotMetadata snapshot,
             ExternalReferenceId referenceId) {
         ExternalReference stored = referenceStore.findReference(snapshot.id(), referenceId)
-                .orElseThrow(() -> new KnowledgeStoreException(
-                        "external reference not found in snapshot " + snapshot.id() + ": " + referenceId));
+                .orElseThrow(() -> ProjectEntityNotFoundException.externalReference(referenceId));
         ExternalReference observed = resolutionService.resolve(stored);
         return new LiveExternalReferenceResolutionResult(snapshot, stored, observed);
     }

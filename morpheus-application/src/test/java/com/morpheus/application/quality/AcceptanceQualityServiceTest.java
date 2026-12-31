@@ -15,6 +15,7 @@ import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -99,7 +100,8 @@ class AcceptanceQualityServiceTest {
                 List.of(),
                 List.of(),
                 criteria,
-                fixture.evidence()));
+                fixture.evidence(),
+                0, RequirementHistory.none()));
         store.activateSnapshot(fixture.snapshotId(), Optional.empty());
     }
 

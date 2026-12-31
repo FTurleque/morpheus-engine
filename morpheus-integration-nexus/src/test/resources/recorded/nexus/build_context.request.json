@@ -1,0 +1,6 @@
+{
+  "project" : "neutral-greeting",
+  "query" : "Greeter greets the reader",
+  "requestedSources" : [ "FILE", "SYMBOL", "TEST" ],
+  "tokenBudget" : 30
+}

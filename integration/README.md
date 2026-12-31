@@ -7,7 +7,8 @@ morpheus mcp --stdio
 ```
 
 This command serves every tool, and it is the one the manager writes. To serve a shorter catalogue, add `--tools core`
-to the arguments of the client entry yourself: the manager never adds it, and an update at the same location keeps it. The
+to the arguments of the client entry yourself: the manager never adds it, and never replaces an entry completed this way. The
+client guide, `docs/user/MCP_CLIENTS.md`, lists the tools this profile leaves out. The
 profile only reduces what is offered to the model; it is not an access control.
 
 ## Windows
@@ -40,6 +41,12 @@ Remove only integrations still owned by MORPHEUS:
 ```
 
 The manager preserves unrelated servers, backs up JSON files before writes, refuses to overwrite unmanaged entries named `morpheus`, and preserves entries modified after installation.
+
+Configuring a client again updates an outdated entry that MORPHEUS wrote. For Copilot CLI and Claude Code, the entry is removed,
+added and read again through the commands of the client, and the previous one is put back when that fails. The entry of Codex,
+whose real behavior was not observed, is kept. Its public source hides the values of the variables: the entry is then said to be
+accepted, not configured, and the uninstallation leaves it (`codex mcp remove morpheus`). An entry that differs from what MORPHEUS wrote, or that cannot be read, is kept
+too. The log gives the command that updates it, to run in PowerShell.
 
 ## Linux
 

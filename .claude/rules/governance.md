@@ -77,9 +77,11 @@ Ce que les gates comparent réellement — des mécanismes à ne pas confondre :
   porteur de critères d'acceptation) dans une base temporaire, interroge les vraies surfaces HTTP, MCP et CLI, retire
   l'enveloppe que chacune nomme et compare clé par clé, par `id`, chaque type partagé de
   `SharedDomainProjectionArchitectureTest.SHARED_TYPES`. Ces formes sont écrites une fois, par `PublicPayloads`
-  (`com.morpheus.application.payload`), et une méthode d'adaptateur qui projette un type partagé est refusée. Hors
-  garde : les enveloppes elles-mêmes (page, membre de détail, contenu MCP), un type montré par un seul transport, une
-  forme construite dans une lambda que les fixtures n'atteignent pas. La CLI a ses propres formes de changement et de
+  (`com.morpheus.application.payload`), et une méthode d'adaptateur qui projette un type partagé est refusée. Un
+  résultat de l'application que HTTP et MCP montrent avec la même forme est dans `SHARED_RESULTS` : la `…PublicView`
+  voisine de son type le projette, et un adaptateur qui en lit une composante est refusé hors des formes nommées. Hors
+  garde : les enveloppes elles-mêmes (page, membre de détail, contenu MCP), un type montré par un seul transport, la
+  forme d'un type du domaine construite dans une lambda que les fixtures n'atteignent pas. La CLI a ses propres formes de changement et de
   critère d'acceptation : leurs écarts sont nommés (`CLI_OMITTED_KEYS`, `CLI_ABSENT_AS_NULL_KEYS`), pas égalisés.
 
 `MorpheusHttpRouteTable` est la seule liste des routes et de leurs méthodes : l'en-tête `Allow` local en est calculé,
@@ -108,7 +110,7 @@ servie qui manque à `MorpheusHttpRouteTable` n'est vue par aucun des deux (elle
 
 ## Version produit — source unique
 
-`ProductMetadata` est la **seule** source de vérité (actuellement `1.2.5`).
+`ProductMetadata` est la **seule** source de vérité (actuellement `1.2.6`).
 Toute version courante qu'une page de gouvernance énonce (gras ou span de code après « actuellement », « baseline »,
 « version courante », « version produit » ou les coordonnées `morpheus-engine`) est comparée à la version du POM racine
 par `GovernanceSurfaceCoherenceTest` (`CURRENT_PRODUCT_VERSION_CLAIM`) ; une release datée (« livré dans … ») ne l'est pas.
@@ -149,7 +151,7 @@ Toute spec `docs/developer/reference/openapi/*.yaml` doit porter :
 `config/m21-quality-ratchets.properties`. `scripts/validate-m21.*` lisent ce fichier et
 assertent le nombre de tests déclarés et le nombre de tests générés (deux clés, deux
 comptes : `rules/testing.md`), le nombre de tests d'architecture, la couverture ligne/branche
-et la version courante (`1.2.5`). `scripts/validate-d2.*` lisent aussi `testsMinimum`,
+et la version courante (`1.2.6`). `scripts/validate-d2.*` lisent aussi `testsMinimum`,
 `generatedTestsMinimum` et `architectureTestsMinimum` (aucun littéral : `D2RepositoryHardeningArchitectureTest` le refuse),
 et gardent la version courante et deux planchers absolus de couverture, nommés comme tels ;
 la couverture elle-même est conclue par les gates Java que D2 exécute dans son `clean verify`.

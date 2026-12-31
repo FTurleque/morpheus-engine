@@ -26,11 +26,6 @@ public enum SuppressedFailureFamily {
      */
     SQLITE_CONFLICT_READ("sqlite-conflict-read", OperationalEventLevel.WARNING),
     /**
-     * A change under a watched root could not be turned into a signal - a directory that could not be registered, a
-     * path outside the workspace - and was reported as an overflow, which only asks for a rescan.
-     */
-    SOURCE_WATCH("source-watch", OperationalEventLevel.WARNING),
-    /**
      * An MCP peer failed - it did not start, missed its deadline, answered something unusable - and the caller was
      * given a bare "unavailable", the same answer as a peer that has no active snapshot.
      */

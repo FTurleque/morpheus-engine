@@ -26,6 +26,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -324,7 +325,7 @@ class RequirementPageReadsCharacterisationTest {
             content.putSnapshotContent(new SnapshotBusinessContent(ACTIVE, ACTIVE_VERSION,
                     List.of(specification(SPEC_A, "SPEC-A"), specification(SPEC_B, "SPEC-B")),
                     List.of(PERCENT_SCENARIO), List.of(CHANGE_ON_A, CHANGE_ON_B), List.of(), List.of(), List.of(), List.of(),
-                    List.of(EVIDENCE)));
+                    List.of(EVIDENCE), 0, RequirementHistory.none()));
             traceability.putLinks(ACTIVE, List.of(
                     affects(920, CHANGE_ON_A, "f", 2),
                     affects(921, CHANGE_ON_B, "5", 9)));

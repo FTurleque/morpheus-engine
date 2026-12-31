@@ -1,5 +1,6 @@
 package com.morpheus.application.sync;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.operability.OperationalEventSink;
 import com.morpheus.application.operability.OperationalMetrics;
 import com.morpheus.application.operability.OperationalRecorder;
@@ -268,7 +269,7 @@ class SyncReliabilityFallbackTest {
                 capturedAt,
                 List.of(new SourceInventory.Entry(
                         new SourcePath("a.md"),
-                        SourceFingerprint.ofBytes(bytes),
+                        new SourceFingerprint(TextDigest.sha256(content)),
                         bytes.length)));
     }
 

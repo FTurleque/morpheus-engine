@@ -32,10 +32,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The default evidence bound is qualified on corpora larger than the projects it was measured on, and still refuses a
- * corpus beyond it. The measurement and the declared margin are written beside the bound, in
- * {@code ProviderIngestionBudget.DEFAULT}: the largest measured project, its archived changes included, sits under the
- * margin, which is half of the bound. The thresholds below are fractions of the bound that lie above that measurement, so
- * the bound is read, not restated.
+ * corpus beyond it. The declared margin is written beside the bound, in {@code ProviderIngestionBudget.DEFAULT}, and the
+ * measurement in {@code docs/developer/specifications/provider-ingestion-budget.md}: the largest measured project, its
+ * archived changes included, sits under the margin, which is half of the bound. The thresholds below are fractions of
+ * the bound that lie above that measurement, so the bound is read, not restated.
  */
 class OpenSpecEvidenceBudgetQualificationTest {
     private static final Set<ReadCategory> EVERY_READ_GROUP = EnumSet.of(
@@ -80,10 +80,12 @@ class OpenSpecEvidenceBudgetQualificationTest {
             int index = activeChanges + archivedChanges;
             fullyCitedBytes += writeChange(workspace, "openspec/changes/archive/2026-12-26-change-" + index, index);
         }
-        ProviderIngestionBudget.Session budget =
+        ProviderIngestionBudget.Session current =
+                ProviderIngestionBudget.DEFAULT.open(SafeWorkspaceFileResolver.rootedAt(workspace));
+        ProviderIngestionBudget.Session archive =
                 ProviderIngestionBudget.DEFAULT.open(SafeWorkspaceFileResolver.rootedAt(workspace));
 
-        ProviderReadResult result = read(workspace, budget);
+        ProviderReadResult result = read(workspace, current, archive);
 
         for (ReadCategory category : EVERY_READ_GROUP) {
             ReadCategoryReport report = result.report(category).orElseThrow();
@@ -94,17 +96,20 @@ class OpenSpecEvidenceBudgetQualificationTest {
         assertEquals(archivedChanges, result.content().orElseThrow().changes().stream()
                 .filter(change -> change.filing().archived()).count(), "the archived changes are part of the corpus");
         assertEquals(activeChanges + archivedChanges, result.content().orElseThrow().changes().size());
-        assertTrue(budget.evidenceBytes() > LARGEST_MEASURED_EVIDENCE_BYTES,
-                "the corpus cites more than the largest measured project: " + budget.evidenceBytes());
-        assertTrue(budget.evidenceBytes() >= fullyCitedBytes,
-                "every line of a specification and a proposal is cited: " + budget.evidenceBytes());
-        assertTrue(budget.evidenceBytes() <= bound - declaredMargin,
-                "the evidence counted stays under the bound by the declared margin: " + budget.evidenceBytes()
+        assertEquals(0, result.content().orElseThrow().archivedChangesLeftOut());
+        long evidenceBytes = current.evidenceBytes() + archive.evidenceBytes();
+        assertTrue(evidenceBytes > LARGEST_MEASURED_EVIDENCE_BYTES,
+                "the corpus cites more than the largest measured project: " + evidenceBytes);
+        assertTrue(evidenceBytes >= fullyCitedBytes,
+                "every line of a specification and a proposal is cited: " + evidenceBytes);
+        assertTrue(evidenceBytes <= bound - declaredMargin,
+                "the evidence counted by both sessions stays under the bound by the declared margin: " + evidenceBytes
                         + " of " + bound);
     }
 
+    /** The one archived change fits its own budget: what is beyond the limit is the current content. */
     @Test
-    void aCorpusBeyondTheLimitIsRefusedAndPublishesNothing(@TempDir Path workspace) throws Exception {
+    void aCorpusWhoseCurrentContentIsBeyondTheLimitIsRefusedAndPublishesNothing(@TempDir Path workspace) throws Exception {
         long bound = ProviderIngestionBudget.DEFAULT.maxEvidenceBytes();
         write(workspace, "openspec/config.yaml", "schema: spec-driven\n");
         long specificationBytes = 0;
@@ -112,9 +117,12 @@ class OpenSpecEvidenceBudgetQualificationTest {
             specificationBytes += write(workspace,
                     "openspec/specs/capability-" + index + "/spec.md", specification("Capability " + index));
         }
+        writeChange(workspace, "openspec/changes/archive/2026-12-26-change-0", 0);
 
         ProviderReadResult result = read(
-                workspace, ProviderIngestionBudget.DEFAULT.open(SafeWorkspaceFileResolver.rootedAt(workspace)));
+                workspace,
+                ProviderIngestionBudget.DEFAULT.open(SafeWorkspaceFileResolver.rootedAt(workspace)),
+                ProviderIngestionBudget.DEFAULT.open(SafeWorkspaceFileResolver.rootedAt(workspace)));
 
         assertTrue(result.content().isEmpty(), "nothing is published");
         for (ReadCategory category : EVERY_READ_GROUP) {
@@ -147,14 +155,16 @@ class OpenSpecEvidenceBudgetQualificationTest {
                 && "ingestion-budget".equals(diagnostic.details().get("group"));
     }
 
-    private static ProviderReadResult read(Path workspace, ProviderIngestionBudget.Session budget) {
+    private static ProviderReadResult read(
+            Path workspace, ProviderIngestionBudget.Session current, ProviderIngestionBudget.Session archive) {
         // Stable per external identity: a delta names its change by the identity the change reader resolved.
         Map<String, DomainIdentity> identities = new TreeMap<>();
         return new OpenSpecSpecificationContentReader().read(
                 new ProviderReadRequest(workspace, ProjectSpecificationId.generate(), EVERY_READ_GROUP),
                 (provider, entityType, externalId) -> identities.computeIfAbsent(
                         provider.value() + "|" + entityType + "|" + externalId, ignored -> DomainIdentity.generate()),
-                budget);
+                current,
+                archive);
     }
 
     private static String specification(String name) {

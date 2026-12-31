@@ -28,11 +28,6 @@ public record SourceFingerprint(String sha256) implements Comparable<SourceFinge
         }
     }
 
-    public static SourceFingerprint ofBytes(byte[] content) {
-        Objects.requireNonNull(content, "content");
-        return new SourceFingerprint(HexFormat.of().formatHex(digest().digest(content)));
-    }
-
     public static SourceFingerprint ofFile(Path path) throws IOException {
         return ofFile(path, Long.MAX_VALUE);
     }

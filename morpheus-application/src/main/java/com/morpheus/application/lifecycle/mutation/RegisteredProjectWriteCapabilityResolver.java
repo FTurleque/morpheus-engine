@@ -1,5 +1,6 @@
 package com.morpheus.application.lifecycle.mutation;
 
+import com.morpheus.application.provider.ProviderNotPackagedException;
 import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
@@ -7,6 +8,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderCapability;
 import com.morpheus.domain.provider.ProviderProbeResult;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Objects;
 
@@ -34,14 +36,22 @@ public final class RegisteredProjectWriteCapabilityResolver implements ChangeWri
             return ChangeWriteCapabilityObservation.denied(
                     "WRITE_CHANGE capability cannot be probed for non-file project root: " + root.scheme());
         }
-        PublishableProvider registered = catalog.find(project.providerId()).orElse(null);
-        if (registered == null) {
+        Path workspace;
+        try {
+            workspace = Path.of(root.value());
+        } catch (InvalidPathException writtenOnAnotherPlatform) {
             return ChangeWriteCapabilityObservation.denied(
-                    "WRITE_CHANGE is unavailable: the provider of this project is not packaged by this launcher: "
-                            + project.providerId());
+                    "WRITE_CHANGE capability cannot be probed: the registered project root is not a path of this platform");
+        }
+        PublishableProvider registered;
+        try {
+            registered = catalog.providerOf(project);
+        } catch (ProviderNotPackagedException notPackaged) {
+            return ChangeWriteCapabilityObservation.denied(
+                    "WRITE_CHANGE is unavailable: " + notPackaged.getMessage());
         }
 
-        ProviderProbeResult probe = registered.provider().probe(Path.of(root.value()));
+        ProviderProbeResult probe = registered.provider().probe(workspace);
         if (!probe.supported() || !probe.capabilities().contains(ProviderCapability.WRITE_CHANGE)) {
             return ChangeWriteCapabilityObservation.denied(
                     "The provider of this project does not explicitly expose WRITE_CHANGE: " + project.providerId());

@@ -29,6 +29,7 @@ public final class CliCommandPaths {
             "sync",
             "sync-status",
             "requirements find",
+            "requirements history",
             "changes list",
             "changes get",
             "constraints list",

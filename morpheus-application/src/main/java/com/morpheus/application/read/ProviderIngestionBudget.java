@@ -4,11 +4,16 @@ import com.morpheus.application.files.SafeWorkspaceFileResolver;
 import com.morpheus.application.files.WorkspaceFileTooLargeException;
 import com.morpheus.application.files.WorkspaceRelativePathText;
 import com.morpheus.application.files.WorkspaceUtf8Document;
+import com.morpheus.domain.diagnostic.Diagnostic;
+import com.morpheus.domain.diagnostic.DiagnosticCode;
+import com.morpheus.domain.provider.ProviderId;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /** Shared fail-closed work budget for provider-owned specification ingestion. */
@@ -24,11 +29,13 @@ public record ProviderIngestionBudget(
     /**
      * The bounds every provider reads under.
      *
-     * <p>The evidence bound is qualified on measured corpora. Measured on 2026-12-26 on three real OpenSpec workspaces,
-     * read in full with every cited line counted once per file and their archived changes included, the largest cites
-     * 5 201 825 bytes, most of them from 258 archived changes: 41 % of the bound. The declared margin is half of the
-     * bound: a corpus that cites more than half of it lies beyond what was qualified, and a read beyond the bound is
-     * refused. The other bounds are not qualified this way: the same corpus holds 72 % of the bound on lines.</p>
+     * <p>The evidence bound is qualified on measured corpora, archived changes included. The declared margin is half of
+     * the bound: a corpus that cites more than half of it lies beyond what was qualified, and a read beyond the bound is
+     * refused. The other bounds are not qualified this way. The measurements are in
+     * {@code docs/developer/specifications/provider-ingestion-budget.md}.</p>
+     *
+     * <p>A provider that reads an archive opens a second session with these bounds for it, so that an archive that grows
+     * takes no room from the current content.</p>
      */
     public static final ProviderIngestionBudget DEFAULT = new ProviderIngestionBudget(
             1L * 1024 * 1024,
@@ -38,6 +45,9 @@ public record ProviderIngestionBudget(
             100_000,
             100_000,
             12 * 1024 * 1024);
+
+    /** The name of the session that counts the current content, as a warning says it. */
+    public static final String CURRENT_SESSION = "current";
 
     public ProviderIngestionBudget {
         requirePositive(maxDocumentBytes, "maxDocumentBytes");
@@ -85,7 +95,10 @@ public record ProviderIngestionBudget(
     }
 
     /**
-     * One ingestion attempt. Counters advance only after every check for the current item succeeds.
+     * One ingestion attempt. Counters advance only after every check for the current item succeeds, but for the file and
+     * the bytes of a document: once read whole within the byte bounds they are counted, even when its lines or its
+     * evidence are then refused, so that a reader that goes on after an exceeded bound cannot read past the aggregate
+     * bytes. A document that is not UTF-8, or that changes while it is read, counts for nothing.
      *
      * <p>The {@code source} parameter of every method is the text of a refusal, not a locator: it says where the
      * budget was exceeded, as the operator will find it, and it is written by {@code WorkspaceRelativePathText} when
@@ -155,12 +168,13 @@ public record ProviderIngestionBudget(
             // measured, so that a budget never rests on the read bound alone. The line budget only this read checks.
             budget.requireDocumentBytes(bytes, source);
             budget.requireAggregateBytes(Math.addExact(aggregateBytes, bytes), source);
+            fileCount++;
+            aggregateBytes += bytes;
+            requireAdmissibleAlone(lines, lineCount, budget.maxLines, "line count", source);
             budget.requireLines(Math.addExact(lineCount, lines), source);
             if (evidence) {
                 budget.requireEvidenceBytes(Math.addExact(evidenceBytes, bytes), source);
             }
-            fileCount++;
-            aggregateBytes += bytes;
             lineCount += lines;
             if (evidence) evidenceBytes += bytes;
             return document.text();
@@ -168,12 +182,14 @@ public record ProviderIngestionBudget(
 
         public void addBlocks(long count, String source) {
             if (count < 0) throw new IllegalArgumentException("block count must not be negative");
+            requireAdmissibleAlone(count, blockCount, budget.maxBlocks, "block count", source);
             budget.requireBlocks(Math.addExact(blockCount, count), source);
             blockCount += count;
         }
 
         public void addEntities(long count, String source) {
             if (count < 0) throw new IllegalArgumentException("entity count must not be negative");
+            requireAdmissibleAlone(count, entityCount, budget.maxEntities, "entity count", source);
             budget.requireEntities(Math.addExact(entityCount, count), source);
             entityCount += count;
         }
@@ -224,6 +240,35 @@ public record ProviderIngestionBudget(
             return budget.maxFiles - fileCount;
         }
 
+        /**
+         * One warning for each cumulative bound of which this session, called {@code name}, used more than half, in the
+         * order the bounds are declared. It announces a refusal, or a truncated archive, before it happens; it is no
+         * failure and changes no category status.
+         */
+        public List<Diagnostic> halfUsedWarnings(ProviderId provider, String name) {
+            Objects.requireNonNull(provider, "provider");
+            Objects.requireNonNull(name, "name");
+            List<Diagnostic> warnings = new ArrayList<>();
+            warnWhenHalfUsed(warnings, provider, name, "file count", fileCount, budget.maxFiles);
+            warnWhenHalfUsed(warnings, provider, name, "aggregate bytes", aggregateBytes, budget.maxAggregateBytes);
+            warnWhenHalfUsed(warnings, provider, name, "line count", lineCount, budget.maxLines);
+            warnWhenHalfUsed(warnings, provider, name, "block count", blockCount, budget.maxBlocks);
+            warnWhenHalfUsed(warnings, provider, name, "entity count", entityCount, budget.maxEntities);
+            warnWhenHalfUsed(warnings, provider, name, "evidence bytes", evidenceBytes, budget.maxEvidenceBytes);
+            return List.copyOf(warnings);
+        }
+
+        private static void warnWhenHalfUsed(
+                List<Diagnostic> warnings, ProviderId provider, String name, String metric, long total, long maximum) {
+            if (total > maximum - total) {
+                warnings.add(Diagnostic.warning(
+                        DiagnosticCode.INGESTION_BUDGET_HALF_USED,
+                        "The " + name + " session of the read used more than half of its budget: " + metric + " "
+                                + total + " of " + maximum,
+                        Map.of("provider", provider.value(), "group", name)));
+            }
+        }
+
         public long fileCount() { return fileCount; }
         public long aggregateBytes() { return aggregateBytes; }
         public long lineCount() { return lineCount; }
@@ -245,6 +290,18 @@ public record ProviderIngestionBudget(
         }
     }
 
+    /**
+     * Refuses an item over a cumulative maximum by itself, which no order of reading would admit. The message states
+     * the total, as for any refusal of the whole read; the amount is the item's own.
+     */
+    private static void requireAdmissibleAlone(long item, long counted, long maximum, String metric, String source) {
+        if (item > maximum) {
+            String total = Math.addExact(counted, item) + " > " + maximum;
+            throw new ProviderIngestionLimitException(
+                    refusal(Scope.WHOLE_READ, metric, source, total).getMessage(), metric, item + " > " + maximum, true);
+        }
+    }
+
     private static ProviderIngestionLimitException unmeasured(
             Scope scope, String metric, String source, long maximum) {
         return refusal(scope, metric, source, "more than " + maximum);
@@ -253,11 +310,12 @@ public record ProviderIngestionBudget(
     private static ProviderIngestionLimitException refusal(
             Scope scope, String metric, String source, String amount) {
         String place = safeSource(source);
-        return new ProviderIngestionLimitException(switch (scope) {
+        String message = switch (scope) {
             case DOCUMENT -> "provider ingestion " + metric + " exceeds budget for " + place + ": " + amount;
             case WHOLE_READ -> "provider ingestion " + metric + " for the whole read exceeds the budget: " + amount
                     + ", reached while reading " + place;
-        });
+        };
+        return new ProviderIngestionLimitException(message, metric, amount, scope == Scope.DOCUMENT);
     }
 
     static long utf8Bytes(String value) {

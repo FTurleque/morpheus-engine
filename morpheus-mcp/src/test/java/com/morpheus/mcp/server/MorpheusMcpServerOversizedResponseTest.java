@@ -1,5 +1,6 @@
 package com.morpheus.mcp.server;
 
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
 import com.morpheus.domain.evidence.Evidence;
@@ -106,7 +107,8 @@ class MorpheusMcpServerOversizedResponseTest {
              SqliteSnapshotBusinessContentStore businessContent = new SqliteSnapshotBusinessContentStore(database);
              SqliteTraceabilityStore traceability = new SqliteTraceabilityStore(database)) {
             new ProjectSnapshotImportService(snapshots, requirements, businessContent, traceability)
-                    .publishFull(content, Optional.of("oversized-test"), Instant.parse("2026-09-23T10:00:00Z"));
+                    .publishFull(content, Optional.of("oversized-test"), Instant.parse("2026-09-23T10:00:00Z"),
+                            SnapshotPublicationSteps.none());
         }
         return projectId;
     }

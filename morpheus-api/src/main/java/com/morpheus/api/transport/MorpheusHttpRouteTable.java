@@ -59,6 +59,7 @@ public final class MorpheusHttpRouteTable {
             route("projects/{projectId}/requirements", GET),
             route("projects/{projectId}/requirements/{requirementId}", GET),
             route("projects/{projectId}/requirements/{requirementId}/trace", GET),
+            route("projects/{projectId}/requirements/{requirementId}/history", GET),
             route("projects/{projectId}/requirements/{requirementId}/augmented-context", POST),
 
             route("projects/{projectId}/changes", GET),
@@ -71,6 +72,7 @@ public final class MorpheusHttpRouteTable {
             route("projects/{projectId}/changes/{changeId}/design-decisions", GET),
             route("projects/{projectId}/changes/{changeId}/implementation-tasks", GET),
             route("projects/{projectId}/changes/{changeId}/context", GET),
+            route("projects/{projectId}/changes/{changeId}/analysis", GET),
             route("projects/{projectId}/changes/{changeId}/status", GET),
             route("projects/{projectId}/changes/{changeId}/blocking-conditions", GET),
             route("projects/{projectId}/changes/{changeId}/orchestration", GET),

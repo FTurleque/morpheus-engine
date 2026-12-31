@@ -1,9 +1,13 @@
 package com.morpheus.application.composition;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.provenance.Provenance;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
+import com.morpheus.domain.requirement.RequirementHistoryCoverage;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.specification.SpecificationId;
 
@@ -75,6 +79,10 @@ public final class MultiProviderCompositionService {
         var acceptance = new ArrayList<>(primary.acceptanceCriteria());
         var evidence = new ArrayList<>(primary.evidence());
         var diagnostics = new ArrayList<>(primary.diagnostics());
+        int archivedChangesLeftOut = primary.archivedChangesLeftOut();
+        var writings = new ArrayList<>(primary.requirementHistory().writings());
+        Map<ProviderId, RequirementHistoryCoverage> coverage =
+                new LinkedHashMap<>(primary.requirementHistory().coverageByProvider());
 
         for (int index = 1; index < contributions.size(); index++) {
             NormalizedProjectContent item = contributions.get(index).content().orElseThrow();
@@ -89,6 +97,10 @@ public final class MultiProviderCompositionService {
             acceptance.addAll(item.acceptanceCriteria());
             evidence.addAll(item.evidence());
             item.diagnostics().stream().filter(value -> !diagnostics.contains(value)).forEach(diagnostics::add);
+            archivedChangesLeftOut = Math.addExact(archivedChangesLeftOut, item.archivedChangesLeftOut());
+            writings.addAll(item.requirementHistory().writings());
+            item.requirementHistory().coverageByProvider()
+                    .forEach((provider, read) -> coverage.merge(provider, read, MultiProviderCompositionService::leastRead));
         }
 
         return new NormalizedProjectContent(
@@ -103,7 +115,14 @@ public final class MultiProviderCompositionService {
                 tasks,
                 acceptance,
                 evidence,
-                diagnostics);
+                diagnostics,
+                archivedChangesLeftOut,
+                new RequirementHistory(writings, coverage));
+    }
+
+    private static RequirementHistoryCoverage leastRead(
+            RequirementHistoryCoverage first, RequirementHistoryCoverage second) {
+        return first == RequirementHistoryCoverage.PARTIAL ? first : second;
     }
 
     private List<CompositionConflict> detectConflicts(List<ProviderContribution> contributions) {
@@ -196,9 +215,7 @@ public final class MultiProviderCompositionService {
         addRaw(target, contribution, "project", "project:" + key, CompositionEntityType.PROJECT, key, "displayName",
                 project.displayName());
         addRaw(target, contribution, "project", "project:" + key, CompositionEntityType.PROJECT, key, "rootLocator",
-                "sha256:" + com.morpheus.application.sync.SourceFingerprint
-                        .ofBytes(project.rootLocator().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))
-                        .sha256());
+                "sha256:" + TextDigest.sha256(project.rootLocator().toString()));
     }
 
     private void observeScenario(

@@ -7,6 +7,10 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
@@ -39,9 +43,9 @@ class McpPeerGatewayLifecycleArchitectureTest {
                 .orShould().dependOnClassesThat().haveFullyQualifiedName("io.modelcontextprotocol.client.McpSyncClient")
                 .orShould().dependOnClassesThat()
                 .haveFullyQualifiedName("com.morpheus.transport.mcp.BoundedStdioClientTransport")
-                .orShould().callMethod("com.morpheus.transport.mcp.PeerOperationDeadline", "arm",
-                        "java.time.Duration", "java.lang.Runnable")
-                .orShould().callMethod("java.nio.file.Files", "deleteIfExists", "java.nio.file.Path")
+                .orShould().accessTargetWhere(AccessRules.method("com.morpheus.transport.mcp.PeerOperationDeadline",
+                        "arm", Duration.class, Runnable.class))
+                .orShould().accessTargetWhere(AccessRules.method(Files.class, "deleteIfExists", Path.class))
                 .because("the life cycle of an MCP peer client -- the bounded client, the operation deadline and the "
                         + "clean-up of the verified copy -- exists once, in McpPeerSession; a gateway hands it its peer "
                         + "and keeps only its operations")
@@ -59,7 +63,7 @@ class McpPeerGatewayLifecycleArchitectureTest {
         noClasses()
                 .that().resideInAPackage(INTEGRATIONS)
                 .and(dependOn(PEER_LAUNCH))
-                .should().callMethod("java.lang.Throwable", "addSuppressed", "java.lang.Throwable")
+                .should().accessTargetWhere(AccessRules.method(Throwable.class, "addSuppressed", Throwable.class))
                 .because("a failure to close the peer or delete its verified copy is attached to the primary failure "
                         + "by McpPeerSession, the one implementation of the peer client's life cycle")
                 .check(PRODUCTION);

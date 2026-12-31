@@ -63,6 +63,7 @@ FABRICATED_RATCHETS = {
     "testsMinimum": str(FABRICATED_TESTS),
     "generatedTestsMinimum": str(FABRICATED_GENERATED_TESTS),
     "architectureTestsMinimum": str(FABRICATED_ARCHITECTURE_TESTS),
+    "presenceFloorMarginMaximum": "10",
     "aggregateLineCoverageMinimum": "0.900",
     "aggregateBranchCoverageMinimum": "0.800",
     "perModuleLineCoverageMinimum": "0.700",

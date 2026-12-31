@@ -1,6 +1,7 @@
 package com.morpheus.store.sqlite.runtime;
 
 import com.morpheus.application.files.LocalWritePermissionHardener;
+import com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePermissionException;
 import com.morpheus.application.store.KnowledgeStoreException;
 
 import java.io.IOException;
@@ -30,7 +31,11 @@ import java.util.function.Supplier;
  * <p>One copy is written per attempt, under a name no other attempt can hold. A fixed name per original version was
  * rejected: after an offline restore, or a return to an earlier program, the database at version N is no longer the
  * one an existing copy "of version N" was taken from, and reusing that copy would hand the operator the wrong way
- * back. A copy never replaces a file, because {@code VACUUM INTO} refuses an existing target.</p>
+ * back. A copy never replaces a file: its creation refuses a name already taken, even by an empty file.</p>
+ *
+ * <p>The copy holds everything the database holds, so it is created empty and private before SQLite writes into it:
+ * {@code VACUUM INTO} fills an empty target and keeps its permissions, and would create a missing one with those the
+ * process gives any file.</p>
  *
  * <p>The copy is checked for integrity and for the version it is named after, not for an accepted ledger: a
  * divergent history is the migration's refusal to give, under its own message.</p>
@@ -65,24 +70,26 @@ final class SqlitePreMigrationCopy {
     void keepUnlessMigratedMeanwhile(Connection connection, Path databasePath, int original) {
         Path copy = Path.of(databasePath.toAbsolutePath().normalize()
                 + String.format(".pre-migration-v%03d-%s.db", original, uniqueSuffix.get()));
-        boolean written = false;
+        boolean created = false;
         try {
+            new LocalWritePermissionHardener().createPrivateFile(copy);
+            created = true;
             try (PreparedStatement statement = connection.prepareStatement("VACUUM INTO ?")) {
                 statement.setString(1, copy.toString());
                 statement.execute();
             }
-            written = true;
-            new LocalWritePermissionHardener().hardenFile(copy);
             if (integrityCheckedVersion(copy) != original) {
                 Files.delete(copy);
             }
         } catch (SQLException | IOException | RuntimeException failure) {
-            if (written) {
+            if (created) {
                 discard(copy, failure);
             }
+            String reason = failure instanceof LocalWritePermissionException refused
+                    ? ": " + PrivateFileRefusal.of(refused).words() : "";
             throw new KnowledgeStoreException(
                     REFUSAL + ": cannot keep a copy of the database at schema version " + original
-                            + " before migrating it to " + SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION,
+                            + " before migrating it to " + SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION + reason,
                     failure);
         }
     }

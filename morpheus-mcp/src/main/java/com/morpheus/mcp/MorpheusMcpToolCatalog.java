@@ -43,7 +43,8 @@ public final class MorpheusMcpToolCatalog {
                     List.of(
                             projectId(),
                             McpToolProperty.flag("archived",
-                                    "True to list the archived changes instead of the current ones. Default false."),
+                                    "True to list the archived changes instead of the current ones, with archivedChangesLeftOut, "
+                                            + "how many the snapshot lacks. Default false."),
                             offset(),
                             limit()),
                     "projectId"),
@@ -63,6 +64,11 @@ public final class MorpheusMcpToolCatalog {
             tool("trace_requirement", "Return bounded deterministic traceability context for one CURRENT requirement.",
                     List.of(projectId(), requirementId(), depth("requirement")),
                     "projectId", "requirementId"),
+            tool("get_requirement_history",
+                    "Return what archived changes declare to have written to one CURRENT requirement, followed through "
+                            + "its renamings, oldest first, with the change it comes from when the history proves it.",
+                    List.of(projectId(), requirementId(), offset(), limit()),
+                    "projectId", "requirementId"),
             tool("get_change_context", "Return bounded deterministic context and traceability for one change.",
                     List.of(projectId(), changeId(), depth("change")),
                     "projectId", "changeId"),
@@ -75,10 +81,12 @@ public final class MorpheusMcpToolCatalog {
                             offset(),
                             limit()),
                     "projectId", "specificationId"),
-            tool("get_change_status", "Return observable lifecycle facts without inferring a lifecycle state that is not persisted.",
+            tool("get_change_status", "Return observable lifecycle facts of one change in progress without inferring a lifecycle "
+                            + "state that is not persisted. An archived change is refused.",
                     List.of(projectId(), changeId()),
                     "projectId", "changeId"),
-            tool("get_blocking_conditions", "Return deterministic completeness findings and observable blocker facts for one change.",
+            tool("get_blocking_conditions", "Return deterministic completeness findings and observable blocker facts for one "
+                            + "change in progress. An archived change is refused.",
                     List.of(projectId(), changeId()),
                     "projectId", "changeId"),
             tool("get_sync_status", "Return persisted synchronization freshness for one project.",

@@ -23,7 +23,7 @@
 | RT-03 | Limites de `jdk.httpserver` sous forte charge | 2 | 2 | **4** | Concurrence remote bornée, timeouts/budgets et inventaires filesystem bornés ; **harnais de charge reproductible** (`MorpheusRemoteLoadProfileTest`) et **critères objectifs de remplacement** documentés — mesurer avant substitution | Lors de load tests représentatifs |
 | RT-04 | Breaking change MCP SDK / clients MCP | 2 | 2 | **4** | Version épinglée, tests de contrat, budgets de frames/queues, cancellation serveur, cleanup fail-closed et diagnostics redacted | À chaque upgrade MCP |
 | RT-05 | Provider externe malformé, bloquant ou non fiable | 2 | 2 | **4** | Discovery metadata-only sans symlink avec revalidation d'identité avant/après lecture, activation explicite, SHA-256 obligatoire en remote, staging vérifié, budgets d'ingestion et environnement enfant minimisé | À chaque évolution du Provider SDK |
-| RT-13 | Le gate CVE dépend du NVD pour rafraîchir sa base : ses deux sources, l'API avec `NVD_API_KEY` et les flux de données JSON 2.0, sont publiées par le même service | 1 | 2 | **2** | Deux sources indépendantes de la clé l'une de l'autre (les flux ne demandent pas de clé et ne passent pas par le client API que casse l'amont #8715), sentinelle de fraîcheur fail-closed (`STALE_DATABASE` à 72 h), annotation `REFRESHED_FROM_DATA_FEED` quand la clé ne sert plus, alerte `REFRESH_KEY_UNUSABLE` quand les flux échouent aussi, alerte `REFRESH_OVERDUE` aux deux tiers du budget, rotation annuelle documentée dans [COLD_START_RECOVERY](../../developer/COLD_START_RECOVERY.md) | À chaque changement de version de Dependency-Check ou du format des flux du NVD, et à chaque rotation de la clé |
+| RT-13 | Le gate CVE dépend du NVD pour rafraîchir sa base : ses deux sources, l'API avec `NVD_API_KEY` et les flux de données JSON 2.0, sont publiées par le même service | 1 | 2 | **2** | Deux sources indépendantes de la clé l'une de l'autre (les flux ne demandent pas de clé et ne passent pas par le client API), sentinelle de fraîcheur fail-closed (`STALE_DATABASE` à 72 h), annotation `REFRESHED_FROM_DATA_FEED` quand la clé ne sert plus, alerte `REFRESH_KEY_UNUSABLE` quand les flux échouent aussi, alerte `REFRESH_OVERDUE` aux deux tiers du budget, rotation annuelle documentée dans [COLD_START_RECOVERY](../../developer/COLD_START_RECOVERY.md). **Risque résiduel accepté** par le mainteneur le 2026-12-27 : pas de troisième source | À chaque changement de version de Dependency-Check ou du format des flux du NVD, et à chaque rotation de la clé |
 | RT-12 | Peer MCP externe MINOS/NEXUS compromis | 2 | 2 | **4** | JAR optionnel/pinnable, environnement hérité réduit à une allowlist, descendants observés et terminés, frames/queues bornées, stderr et exceptions peer redacted ; la frontière n'est pas une sandbox OS | À chaque évolution du transport MCP |
 | RT-14 | Distribution Windows non signée : Windows présente l'installeur et le lanceur comme venant d'un éditeur inconnu, et l'utilisateur n'a aucun moyen natif de distinguer l'installeur officiel d'un substitut | 3 | 2 | **6** | Somme SHA-256 et attestation de provenance publiées avec chaque binaire ; la qualification refuse dès maintenant une signature invalide, non approuvée, d'un autre éditeur ou sans horodatage ; chemin de signature exercé chaque nuit avec une identité d'essai jetable ; `distribution/windows/authenticode-signing.properties` ne déclare encore ni éditeur ni version de base. **Risque accepté** par le mainteneur le 2026-10-31 : les releases restent non signées tant qu'aucun certificat gratuit n'est accessible | Si un certificat de signature sans coût devient accessible : la voie gratuite pour l'open source (SignPath Foundation) exige une licence approuvée par l'OSI, que la licence propriétaire de MORPHEUS n'est pas |
 | RT-15 | Expiration ou révocation du certificat de signature entre deux releases : le build de la release suivante échoue à l'étape de signature, le jour du tag. La répétition nocturne ne détient pas l'identité de release et ne peut pas le voir | 2 | 2 | **4** | Échec nommé (`WINDOWS_SIGNING_FAILED`) avant toute publication ; toute signature est horodatée, donc un binaire déjà publié reste vérifiable après l'expiration ; l'échéance du certificat est suivie par le mainteneur | À chaque renouvellement du certificat |
@@ -42,6 +42,12 @@
 > client API que l'amont cassait en 13.0.0 ([#8715](https://github.com/dependency-check/DependencyCheck/issues/8715)). Une clé
 > perdue ne fait donc plus échouer le gate. Le risque qui reste est que les deux sources viennent du même service : une
 > panne du NVD plus longue que le budget de 72 h arrête chaque scan en `STALE_DATABASE`, ce qui est voulu.
+>
+> **Risque résiduel accepté** par le mainteneur le 27/12/2026. Les sources restent ces deux-là : la mise à jour anonyme
+> par l'API interroge le même service et ne protégerait pas de sa panne. La sortie 2 de l'analyse du 09/09/2026
+> ci-dessous, qui la remettait en service, n'est donc pas retenue, bien que le correctif amont #8716 soit dans la
+> version épinglée. `DependencyCheckWorkflowContractTest` refuse une autre source dans `security.yml`. L'entrée reste
+> ouverte pour la surveillance et la rotation de la clé.
 >
 > **État de la clé.** La clé en service a été posée et activée le 11/11/2026, après le refus de la précédente par
 > le NVD (« Invalid API Key ») sur chaque `schedule` de `main` du 06/11/2026 (run `42162196141`) au 11/11/2026 (run
@@ -233,7 +239,7 @@ Ils restent traçables dans l'historique Git et les issues #154/#166, mais ne do
 
 | ID | Dette | Domaine | Priorité | Action |
 |----|-------|---------|----------|--------|
-| DT-10 | Couverture historique globale encore modeste malgré un changed-code gate strict | Qualité | **Moyenne** | Ratchets M21 actifs à `3801 / 1872 / 1141`, couverture `92,9% / 81,4%` agrégée et `91,4% / 78,3%` par module. Un ratchet ne monte que dans le plafond qualifié de son échelle, dont les preuves Linux et Windows sont dans `config/coverage-qualification/`. Les deux échelles et leurs deux clés se traitent séparément. Mesures passées : [requalifications de couverture](../../project/history/REQUALIFICATIONS_COUVERTURE.md) et [texte antérieur de cette ligne](../../project/history/DETTES_ET_RISQUES_CLOS.md) |
+| DT-10 | Couverture historique globale encore modeste malgré un changed-code gate strict | Qualité | **Moyenne** | Ratchets M21 actifs à `5071 / 2417 / 1538`, couverture `92,9% / 81,4%` agrégée et `91,4% / 78,3%` par module. Un ratchet ne monte que dans le plafond qualifié de son échelle, dont les preuves Linux et Windows sont dans `config/coverage-qualification/`. Les deux échelles et leurs deux clés se traitent séparément. Mesures passées : [requalifications de couverture](../../project/history/REQUALIFICATIONS_COUVERTURE.md) et [texte antérieur de cette ligne](../../project/history/DETTES_ET_RISQUES_CLOS.md) |
 | DT-19 | Interdits textuels de type sans intention écrite (`assertFalse(source.contains("UnType"))` sans message) : leur échec ne dit pas si c'est la mention ou la dépendance qui est refusée | Gouvernance des tests | Basse | Compteur : `UNEXPLAINED_TYPE_BAN_CEILING` dans `EnforcementMechanismAccountingTest`, égal à la mesure : la famille est vide et le plafond vaut 0, donc un interdit de type écrit sans message fait échouer le build. Un interdit dont la cible ne déclare aucune constante inlinable s'écrit en règle ArchUnit ; les autres portent leur message d'intention. La composition se lit dans `morpheus-architecture-tests/target/enforcement-composition-summary.txt` ; aucun chiffre n'est recopié ici |
 
 `DT-10` et `DT-19` dépendent du seul dépôt : la première avance par la remontée des ratchets, la seconde par chaque
@@ -451,9 +457,9 @@ L'analyse SonarQube Cloud tourne dans le job `sonar` de `ci.yml` sur chaque push
 Ratchets actifs :
 
 ```text
-Surefire written        >= 3801
-Surefire generated      >= 1872
-architecture            >= 1141
+Surefire written        >= 5071
+Surefire generated      >= 2417
+architecture            >= 1538
 aggregate line          >= 92.9%
 aggregate branch        >= 81.4%
 per-module line         >= 91.4%

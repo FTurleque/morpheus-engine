@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.provider.ProviderId;
@@ -190,7 +191,7 @@ class SyncStateRevisionContractTest {
     private static SourceInventory inventory(ProjectSpecificationId project, String revision) {
         byte[] bytes = "a".getBytes(StandardCharsets.UTF_8);
         return new SourceInventory(project, Optional.of(revision), T0, List.of(new SourceInventory.Entry(
-                new SourcePath("a.md"), SourceFingerprint.ofBytes(bytes), bytes.length)));
+                new SourcePath("a.md"), new SourceFingerprint(TextDigest.sha256("a")), bytes.length)));
     }
 
     private record Adapter(SyncStateStore store, Consumer<ProjectStoreEntry> registerProject) {

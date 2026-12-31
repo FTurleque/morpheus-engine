@@ -160,7 +160,9 @@ try {
             "morpheus-$version-sbom.cdx.json",
             "morpheus-$version-windows-x64.zip",
             "MORPHEUS-$version-windows-x64-setup.exe")) {
-        & gh attestation verify (Join-Path $assets $name) --repo $slug | Out-Null
+        & gh attestation verify (Join-Path $assets $name) --repo $slug `
+            --signer-workflow "$slug/.github/workflows/release.yml" `
+            --source-ref "refs/tags/$Tag" --source-digest $tagSha | Out-Null
         if ($LASTEXITCODE -ne 0) { Fail "provenance attestation did not verify for $name" }
         $attested++
     }

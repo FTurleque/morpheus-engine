@@ -36,6 +36,7 @@ import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
 import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -298,7 +299,8 @@ class JarvisOrchestrationContractTest {
                 List.of(),
                 List.of(completedTask),
                 List.of(),
-                evidenceList));
+                evidenceList,
+                0, RequirementHistory.none()));
         traceability.putLink(snapshotId, new TraceabilityLink(
                 TraceabilityLinkId.generate(),
                 new TraceabilityEntityRef(TraceabilityEntityKind.CHANGE, change.id().value()),

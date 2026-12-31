@@ -3,23 +3,36 @@ package com.morpheus.cli.command;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
+import com.morpheus.application.provider.PublishableProvider;
+import com.morpheus.application.provider.PublishableProviderCatalog;
+import com.morpheus.application.provider.SpecificationProvider;
 import com.morpheus.application.store.ProjectStoreEntry;
-import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.application.sync.SourceScanPolicy;
 import com.morpheus.cli.MorpheusMain;
 import com.morpheus.cli.RepositoryRoot;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.provider.ProviderProbeResult;
 import com.morpheus.domain.source.SourceLocator;
+import com.morpheus.provider.openspec.OpenSpecSpecificationContentReader;
+import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -56,13 +69,147 @@ class MorpheusCompositionCliTest {
         assertTrue(conflicts.stdout().contains("\"evidenceId\""), conflicts.stdout());
     }
 
+    @Test
+    void aCompositionIsFreshAndItsStateCountsTheSourcesOfEveryProviderUnderItsRevision() {
+        Path data = tempDirectory.resolve("composition-freshness");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        register(data, projectId, RepositoryRoot.fixture("openspec-basic"));
+
+        Invocation composed = invokeWithData(
+                data, "composition", "sync", "--project", projectId.toString(), "--revision", "C");
+        Invocation status = invokeWithData(data, "--json", "sync-status", "--project", projectId.toString());
+
+        assertEquals(0, composed.exitCode(), composed.stderr());
+        assertEquals(0, status.exitCode(), status.stderr());
+        assertTrue(status.stdout().contains("\"state\":\"FRESH\""), status.stdout());
+        assertTrue(status.stdout().contains("\"sourceRevision\":\"C\""), status.stdout());
+        assertTrue(status.stdout().contains("\"lastSuccessfulMode\":\"FULL_REBUILD\""), status.stdout());
+        assertTrue(status.stdout().contains("\"currentSourceCount\":11"),
+                "ten OpenSpec sources and the Markdown one: " + status.stdout());
+    }
+
+    @Test
+    void aCompositionWithAMalformedChangeIsRefusedAndKeepsTheActiveComposition() throws Exception {
+        Path workspace = Files.createDirectories(tempDirectory.resolve("malformed"));
+        copy(RepositoryRoot.fixture("openspec-basic"), workspace);
+        Path data = tempDirectory.resolve("malformed-data");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        register(data, projectId, workspace);
+        assertEquals(0, invokeWithData(data, "composition", "sync", "--project", projectId.toString()).exitCode());
+        Invocation before = invokeWithData(data, "--json", "composition", "status", "--project", projectId.toString());
+
+        Files.write(workspace.resolve("openspec/changes/add-remember-me/specs/auth-session/spec.md"),
+                new byte[] {(byte) 0xC3, 0x28});
+        Invocation refused = invokeWithData(data, "composition", "sync", "--project", projectId.toString());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("nothing was published: provider openspec did not read "
+                        + "REQUIREMENT_DELTAS=FAILED"),
+                refused.stderr());
+        assertEquals(before,
+                invokeWithData(data, "--json", "composition", "status", "--project", projectId.toString()));
+    }
+
+    @Test
+    void aProviderWhoseConfigurationIsBrokenDoesNotVanishFromTheComposition() throws Exception {
+        Path workspace = Files.createDirectories(tempDirectory.resolve("broken-configuration"));
+        copy(RepositoryRoot.fixture("openspec-basic"), workspace);
+        Path data = tempDirectory.resolve("broken-configuration-data");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        register(data, projectId, workspace);
+        assertEquals(0, invokeWithData(data, "composition", "sync", "--project", projectId.toString()).exitCode());
+        Invocation before = invokeWithData(data, "--json", "composition", "status", "--project", projectId.toString());
+
+        Files.writeString(workspace.resolve("openspec/config.yaml"), "context: no schema\n");
+        Invocation refused = invokeWithData(data, "composition", "sync", "--project", projectId.toString());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("openspec=INVALID")
+                && refused.stderr().contains("OpenSpec config.yaml does not declare a schema"), refused.stderr());
+        assertEquals(before,
+                invokeWithData(data, "--json", "composition", "status", "--project", projectId.toString()));
+    }
+
+    @Test
+    void openSpecLeavesTheCompositionOnlyOnceItsDirectoryIsRemoved() throws Exception {
+        Path workspace = Files.createDirectories(tempDirectory.resolve("withdrawn"));
+        copy(RepositoryRoot.fixture("openspec-basic"), workspace);
+        Path data = tempDirectory.resolve("withdrawn-data");
+        String projectId = ProjectSpecificationId.generate().toString();
+        register(data, ProjectSpecificationId.parse(projectId), workspace);
+        assertEquals(0, invokeWithData(data, "composition", "sync", "--project", projectId).exitCode());
+        Invocation composition = invokeWithData(data, "--json", "composition", "status", "--project", projectId);
+        Path config = workspace.resolve("openspec/config.yaml");
+
+        Files.writeString(config, "schema: another-schema\n");
+        Invocation unsupportedSchema = invokeWithData(data, "composition", "sync", "--project", projectId);
+        Files.delete(config);
+        Invocation withoutConfiguration = invokeWithData(data, "composition", "sync", "--project", projectId);
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), unsupportedSchema.exitCode(), unsupportedSchema.stderr());
+        assertTrue(unsupportedSchema.stderr().contains("openspec=UNSUPPORTED")
+                && unsupportedSchema.stderr().contains("OpenSpec schema 'another-schema' is not supported"),
+                unsupportedSchema.stderr());
+        assertEquals(CliExitCode.STATE_ERROR.code(), withoutConfiguration.exitCode(), withoutConfiguration.stderr());
+        assertTrue(withoutConfiguration.stderr().contains("is still there: openspec (openspec)"),
+                withoutConfiguration.stderr());
+        assertEquals(composition, invokeWithData(data, "--json", "composition", "status", "--project", projectId));
+
+        try (Stream<Path> sources = Files.walk(workspace.resolve("openspec"))) {
+            for (Path source : sources.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(source);
+            }
+        }
+        Invocation withdrawn = invokeWithData(data, "--json", "composition", "sync", "--project", projectId);
+
+        assertEquals(0, withdrawn.exitCode(), withdrawn.stderr());
+        assertTrue(withdrawn.stdout().contains("\"primaryProviderId\":\"structured-markdown\"")
+                && !withdrawn.stdout().contains("\"providerId\":\"openspec\""), withdrawn.stdout());
+    }
+
+    private static void copy(Path source, Path target) throws IOException {
+        try (Stream<Path> files = Files.walk(source)) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                Path copied = target.resolve(source.relativize(file).toString());
+                Files.createDirectories(copied.getParent());
+                Files.copy(file, copied);
+            }
+        }
+    }
+
+    @Test
+    void aCompositionWhoseSourcesCannotAllBeObservedIsRefusedWithTheReasonTheOperatorNeeds() throws Exception {
+        Path workspace = Files.createDirectories(tempDirectory.resolve("unscannable"));
+        Files.createDirectories(workspace.resolve("morpheus"));
+        Files.copy(RepositoryRoot.fixture("openspec-basic").resolve("morpheus/specification.md"),
+                workspace.resolve("morpheus/specification.md"));
+        try (RandomAccessFile oversized =
+                     new RandomAccessFile(workspace.resolve("morpheus/oversized.bin").toFile(), "rw")) {
+            oversized.setLength(SourceScanPolicy.safeDefaults().maxFileBytes() + 1);
+        }
+        Path data = tempDirectory.resolve("unscannable-data");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        register(data, projectId, workspace);
+
+        Invocation refused = invokeWithData(data, "composition", "sync", "--project", projectId.toString());
+        Invocation status = invokeWithData(data, "--json", "sync-status", "--project", projectId.toString());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("source scan is incomplete: ")
+                && refused.stderr().contains("SCAN_LIMIT_EXCEEDED")
+                && refused.stderr().contains("oversized.bin"), refused.stderr());
+        assertTrue(status.stdout().contains("\"pendingFullRebuildReason\":\"SCAN_INCOMPLETE\""), status.stdout());
+        assertEquals(CliExitCode.STATE_ERROR.code(),
+                invokeWithData(data, "composition", "status", "--project", projectId.toString()).exitCode());
+    }
+
     /** Only sync reads --revision; status and conflicts used to accept it and ignore it, exit code 0. */
     @Test
     void anOptionTheActionDoesNotReadIsRefusedBeforeTheProjectIsLookedUp() {
         Path data = tempDirectory.resolve("composition-options");
         String projectId = ProjectSpecificationId.generate().toString();
 
-        for (String action : java.util.List.of("status", "conflicts")) {
+        for (String action : List.of("status", "conflicts")) {
             Invocation refused = invokeWithData(data, "composition", action, "--project", projectId, "--revision", "r1");
             assertEquals(2, refused.exitCode(), refused.stderr());
             assertTrue(refused.stderr().contains("unknown option: --revision"), refused.stderr());
@@ -72,8 +219,8 @@ class MorpheusCompositionCliTest {
         assertEquals(2, misspelledAction.exitCode(), misspelledAction.stderr());
         assertTrue(misspelledAction.stderr().contains("unknown command: composition statsu"), misspelledAction.stderr());
         Invocation withoutIt = invokeWithData(data, "composition", "status", "--project", projectId);
-        assertEquals(4, withoutIt.exitCode(), withoutIt.stderr());
-        assertTrue(withoutIt.stderr().contains("project has no ACTIVE snapshot"), withoutIt.stderr());
+        assertEquals(3, withoutIt.exitCode(), withoutIt.stderr());
+        assertTrue(withoutIt.stderr().contains("project not found: " + projectId), withoutIt.stderr());
     }
 
     /**
@@ -120,13 +267,89 @@ class MorpheusCompositionCliTest {
         assertEquals(0, omitted.exitCode(), omitted.stderr());
     }
 
+    @Test
+    void aProjectWhoseDirectoryIsGoneIsRefusedByNameAndKeepsItsComposition() throws Exception {
+        Path workspace = Files.createDirectories(tempDirectory.resolve("composed/morpheus")).getParent();
+        Files.copy(RepositoryRoot.fixture("openspec-basic").resolve("morpheus/specification.md"),
+                workspace.resolve("morpheus/specification.md"));
+        Path data = tempDirectory.resolve("gone-directory-data");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        register(data, projectId, workspace);
+        assertEquals(0, invokeWithData(data, "composition", "sync", "--project", projectId.toString()).exitCode());
+        Invocation before = invokeWithData(data, "--json", "composition", "status", "--project", projectId.toString());
+
+        Files.move(workspace, tempDirectory.resolve("moved"));
+        Invocation refused = invokeWithData(data, "composition", "sync", "--project", projectId.toString());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("project workspace is no longer a directory: " + projectId),
+                refused.stderr());
+        assertTrue(refused.stderr().contains(SourceLocator.file(workspace.toAbsolutePath().normalize().toString()).value()),
+                refused.stderr());
+        assertEquals(before,
+                invokeWithData(data, "--json", "composition", "status", "--project", projectId.toString()));
+    }
+
+    @Test
+    void aProjectWhoseRootIsNotLocalIsRefusedByItsSchemeBeforeAnyProviderIsAsked() {
+        Path data = tempDirectory.resolve("remote-root-data");
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        register(data, projectId, new SourceLocator("git", "somewhere/specs"));
+        List<Path> probed = new ArrayList<>();
+        ByteArrayOutputStream written = new ByteArrayOutputStream();
+
+        int exitCode;
+        try (PrintStream stream = new PrintStream(written, true, StandardCharsets.UTF_8)) {
+            exitCode = new MorpheusCompositionCli(OperationalRecorder.noop(), recordingCatalog(probed)).run(
+                    new String[] {"--data-dir", data.toString(), "composition", "sync", "--project", projectId.toString()},
+                    stream, stream, Map.of(), properties());
+        }
+
+        String text = written.toString(StandardCharsets.UTF_8);
+        assertEquals(CliExitCode.STATE_ERROR.code(), exitCode, text);
+        assertTrue(text.contains("project workspace is not a local directory: " + projectId
+                + " is registered with the scheme git"), text);
+        assertEquals(List.of(), probed);
+    }
+
+    /** The OpenSpec provider, which writes down each root it is asked about. */
+    private static PublishableProviderCatalog recordingCatalog(List<Path> probed) {
+        SpecificationProvider openSpec = new OpenSpecSpecificationProvider();
+        SpecificationProvider recording = new SpecificationProvider() {
+            @Override
+            public ProviderId id() {
+                return openSpec.id();
+            }
+
+            @Override
+            public String version() {
+                return openSpec.version();
+            }
+
+            @Override
+            public boolean remote() {
+                return openSpec.remote();
+            }
+
+            @Override
+            public ProviderProbeResult probe(Path workspaceRoot) {
+                probed.add(workspaceRoot);
+                return openSpec.probe(workspaceRoot);
+            }
+        };
+        return new PublishableProviderCatalog(List.of(new PublishableProvider(recording,
+                new OpenSpecSpecificationContentReader(), OpenSpecSpecificationProvider.SOURCE_DIRECTORIES, 0)));
+    }
+
     private void register(Path data, ProjectSpecificationId projectId, Path workspace) {
+        register(data, projectId, SourceLocator.file(workspace.toAbsolutePath().normalize().toString()));
+    }
+
+    private void register(Path data, ProjectSpecificationId projectId, SourceLocator root) {
         CliLayout layout = CliLayout.resolve(
                 Optional.of(data), Optional.empty(), Optional.empty(), Map.of(), properties());
         try (CliRuntime runtime = CliRuntime.recovering(layout.databasePath(), OperationalRecorder.noop())) {
-            runtime.snapshots().putProject(new ProjectStoreEntry(
-                    projectId,
-                    SourceLocator.file(workspace.toAbsolutePath().normalize().toString()), new ProviderId("openspec")));
+            runtime.snapshots().putProject(new ProjectStoreEntry(projectId, root, new ProviderId("openspec")));
         }
     }
 

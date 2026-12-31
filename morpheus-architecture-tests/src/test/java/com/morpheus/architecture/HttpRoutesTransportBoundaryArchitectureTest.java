@@ -1,7 +1,7 @@
 package com.morpheus.architecture;
 
 import com.tngtech.archunit.base.DescribedPredicate;
-import com.tngtech.archunit.core.domain.JavaCall;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -76,10 +76,10 @@ class HttpRoutesTransportBoundaryArchitectureTest {
     private static final String ROUTERS_REGISTERING_THEIR_OWN_CONTEXT = ROUTES_PACKAGE + ".owncontext";
 
     private static final String REQUEST_DECODER = TRANSPORT_PACKAGE + ".MorpheusHttpRequestDecoder";
-    private static final DescribedPredicate<JavaCall<?>> ASKS_THE_DECODER_FOR_THE_PATH = DescribedPredicate.describe(
+    private static final DescribedPredicate<JavaAccess<?>> ASKS_THE_DECODER_FOR_THE_PATH = AccessRules.methodWhere(
             "asks MorpheusHttpRequestDecoder for the segments of the path",
-            call -> call.getTargetOwner().getName().equals(TRANSPORT_PACKAGE + ".MorpheusHttpRequestDecoder")
-                    && call.getName().startsWith("pathSegments"));
+            access -> access.getTargetOwner().getName().equals(TRANSPORT_PACKAGE + ".MorpheusHttpRequestDecoder")
+                    && access.getName().startsWith("pathSegments"));
     private static final String REQUEST_BODY_READER = TRANSPORT_PACKAGE + ".HttpRequestBodyReader";
     private static final String JDK_HTTP_SERVER = "com.sun.net.httpserver.HttpServer";
     private static final String RESPONSE_WRITER = TRANSPORT_PACKAGE + ".MorpheusHttpResponseWriter";
@@ -342,7 +342,7 @@ class HttpRoutesTransportBoundaryArchitectureTest {
         noClasses()
                 .that().resideInAPackage(ROUTES_PACKAGE + "..")
                 .and(DescribedPredicate.not(routersIn(ROUTERS_REGISTERING_THEIR_OWN_CONTEXT)))
-                .should().callMethodWhere(ASKS_THE_DECODER_FOR_THE_PATH)
+                .should().accessTargetWhere(ASKS_THE_DECODER_FOR_THE_PATH)
                 .because("the server already parsed the path of a router it holds; a second reading through the "
                         + "decoder is what the family ban on MorpheusHttpPathParser forbids")
                 .check(classes);

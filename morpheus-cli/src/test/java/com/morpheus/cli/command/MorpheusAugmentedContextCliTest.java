@@ -7,6 +7,7 @@ import com.morpheus.application.context.TechnicalContextProvider;
 import com.morpheus.application.context.TechnicalContextRequest;
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
@@ -16,6 +17,7 @@ import com.morpheus.application.reference.ExternalIntegrationStatusProvider;
 import com.morpheus.cli.MorpheusMain;
 import com.morpheus.cli.RepositoryRoot;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.provider.synthetic.SyntheticSpecificationContentReader;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -76,6 +78,7 @@ class MorpheusAugmentedContextCliTest {
         refusals.put(List.of("requirement", "--requirement", "r", "--project", " "),
                 "--project requires a non-blank value");
         refusals.put(List.of("requirement", "--requirement", "r", "--project", project), "--nexus-project is required");
+        refusals.put(with("requirement", valid), "Invalid UUID string: r");
         refusals.put(with("requirement", valid, "--budget", "ten"), "--budget must be an integer");
         refusals.put(with("requirement", valid, "--budget", "0"), "tokenBudget must be between 1 and 100000");
         refusals.put(with("requirement", valid, "--source", "nope"), "unsupported technical context sources: [NOPE]");
@@ -166,13 +169,13 @@ class MorpheusAugmentedContextCliTest {
     }
 
     @Test
-    void anUnknownProjectIsAStateErrorRatherThanAUsageError() {
+    void anUnknownProjectIsNotFoundRatherThanAUsageError() {
         String project = ProjectSpecificationId.generate().toString();
         Invocation invocation = invokeMain(tempDirectory.resolve("empty"),
-                "augmented-context", "requirement", "--project", project, "--requirement", "r",
+                "augmented-context", "requirement", "--project", project, "--requirement", RequirementId.generate().toString(),
                 "--nexus-project", "nexus");
 
-        assertEquals(CliExitCode.STATE_ERROR.code(), invocation.exitCode(), invocation.stderr());
+        assertEquals(CliExitCode.NOT_FOUND.code(), invocation.exitCode(), invocation.stderr());
         assertTrue(invocation.stderr().contains("project not found: " + project), invocation.stderr());
     }
 
@@ -192,14 +195,14 @@ class MorpheusAugmentedContextCliTest {
     }
 
     @Test
-    void anIdentityThatIsNotARequirementOfTheActiveSnapshotIsAStateError() {
+    void anIdentityThatIsNotARequirementOfTheActiveSnapshotIsNotFound() {
         Seed seed = seed(tempDirectory.resolve("not-a-requirement"));
         Invocation invocation = invokeMain(seed.data(),
                 "augmented-context", "requirement", "--project", seed.projectId(),
                 "--requirement", seed.changeId(), "--nexus-project", "nexus");
 
-        assertEquals(CliExitCode.STATE_ERROR.code(), invocation.exitCode(), invocation.stderr());
-        assertTrue(invocation.stderr().contains("requirement not found in ACTIVE snapshot"), invocation.stderr());
+        assertEquals(CliExitCode.NOT_FOUND.code(), invocation.exitCode(), invocation.stderr());
+        assertTrue(invocation.stderr().contains("requirement not found: " + seed.changeId()), invocation.stderr());
     }
 
     /** What the user typed is what the engine receives, normalized once: trimmed, sources upper-cased. */
@@ -258,19 +261,20 @@ class MorpheusAugmentedContextCliTest {
     private Seed seed(Path data) {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         try (CliRuntime runtime = CliRuntime.recovering(databasePath(data), OperationalRecorder.noop())) {
-            var normalized = new SyntheticSpecificationContentReader()
-                    .read(
-                            ProviderReadRequest.all(RepositoryRoot.fixture("synthetic-basic"), projectId),
-                            new PersistentEntityIdentityResolver(runtime.identities()))
-                    .content()
-                    .orElseThrow();
+            var normalized = PersistentEntityIdentityResolver.readAndRecord(
+                runtime.identities(), resolver -> new SyntheticSpecificationContentReader()
+                        .read(
+                                ProviderReadRequest.all(RepositoryRoot.fixture("synthetic-basic"), projectId),
+                                resolver)
+                        .content()
+                        .orElseThrow());
             new ProjectSnapshotImportService(
                     runtime.snapshots(),
                     runtime.requirements(),
                     runtime.content(),
                     runtime.traceability())
                     .publishFull(normalized, Optional.of("augmented-context-cli-test"),
-                            Instant.parse("2026-09-11T00:00:00Z"));
+                            Instant.parse("2026-09-11T00:00:00Z"), SnapshotPublicationSteps.none());
             return new Seed(
                     data,
                     projectId.toString(),

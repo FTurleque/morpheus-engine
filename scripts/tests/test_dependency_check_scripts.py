@@ -145,6 +145,16 @@ class CacheReportTest(DependencyCheckScriptCase):
         self.assertIn("::warning::", result.stdout)
         self.assertIn("24h 00m remain", result.stdout)
 
+    def test_the_warning_asks_only_for_the_two_refresh_sources(self) -> None:
+        result = self.report(48 * 3600)
+
+        warning = next(line for line in result.stdout.splitlines() if line.startswith("::warning::"))
+        self.assertIn("NVD_API_KEY", warning)
+        self.assertIn("NVD data feed refresh", warning)
+        self.assertIn("docs/developer/COLD_START_RECOVERY.md", warning)
+        for awaited in ("upgrad", "upstream", "released", "#8716", "anonymous"):
+            self.assertNotIn(awaited, warning, "no version of the tool is to be waited for")
+
     def test_an_expired_database_has_no_margin_left(self) -> None:
         result = self.report(80 * 3600)
 

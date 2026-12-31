@@ -3,12 +3,17 @@ param(
     [string]$Version = '1.0.0',
     # Builds the release test-signed with an identity created for this run and removed with it. Without it the
     # validator creates no certificate, builds unsigned, and says the signing path was not exercised.
-    [switch]$TestSigning
+    [switch]$TestSigning,
+    # Refuses a presence floor left further below its count than presenceFloorMarginMaximum, which is otherwise a
+    # warning. The release rehearsal requested by hand passes it: the last moment a refusal costs no version number.
+    [switch]$RefuseForgottenFloor
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\Get-SurefireTotals.ps1')
+. (Join-Path $PSScriptRoot 'lib\Read-QualityRatchets.ps1')
+. (Join-Path $PSScriptRoot 'lib\Test-PresenceFloor.ps1')
 $ProgressPreference = 'SilentlyContinue'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -32,6 +37,7 @@ $script:ValidationTag = $null
 $script:TagCreated = $false
 $script:FullTestSummary = $null
 $script:ArchitectureTestSummary = $null
+$script:PresenceFloorWarnings = @()
 $script:PowerShellExecutable = (Get-Process -Id $PID).Path
 $script:TestIdentity = $null
 $script:SigningExercised = $false
@@ -431,6 +437,7 @@ function Write-Summary([bool]$Success) {
             $script:ArchitectureTestSummary.Tests, $script:ArchitectureTestSummary.Failures,
             $script:ArchitectureTestSummary.Errors, $script:ArchitectureTestSummary.Skipped))
     }
+    foreach ($warning in $script:PresenceFloorWarnings) { $lines.Add($warning) }
     $lines.Add('')
     foreach ($entry in $script:Results.GetEnumerator()) {
         $lines.Add(('{0,-38} {1}' -f $entry.Key, $entry.Value))
@@ -455,6 +462,13 @@ try {
     Write-Host "Version: $projectVersion"
     $script:Results['Workspace / SHA / version'] = 'PASS'
 
+    # Read before the long build, so a missing key fails at once.
+    $ratchetsPath = Join-Path $repo 'config\m21-quality-ratchets.properties'
+    $testsMinimum = [int](Get-QualityRatchet -Path $ratchetsPath -Key 'testsMinimum' -Kind integer)
+    $generatedTestsMinimum = [int](Get-QualityRatchet -Path $ratchetsPath -Key 'generatedTestsMinimum' -Kind integer)
+    $architectureTestsMinimum = [int](Get-QualityRatchet -Path $ratchetsPath -Key 'architectureTestsMinimum' -Kind integer)
+    $presenceFloorMargin = [int](Get-QualityRatchet -Path $ratchetsPath -Key 'presenceFloorMarginMaximum' -Kind integer)
+
     Assert-Tool 'java'
     $mvnw = Join-Path $repo 'mvnw.cmd'
     # verify, not test: the architecture suite this reactor runs reads the JaCoCo reports and the packaged
@@ -466,6 +480,13 @@ try {
     if ($script:FullTestSummary.Failures -ne 0 -or $script:FullTestSummary.Errors -ne 0) {
         throw 'Full Maven reactor contains failures/errors'
     }
+    $script:CurrentStage = 'Presence floors'
+    $script:CurrentLog = $null
+    $script:PresenceFloorWarnings = @(Test-PresenceFloor -Margin $presenceFloorMargin -Refuse:$RefuseForgottenFloor -Floors @(
+        @{ Key = 'testsMinimum'; Count = $script:FullTestSummary.Written; Floor = $testsMinimum }
+        @{ Key = 'generatedTestsMinimum'; Count = $script:FullTestSummary.Generated; Floor = $generatedTestsMinimum }
+        @{ Key = 'architectureTestsMinimum'; Count = $script:ArchitectureTestSummary.Written; Floor = $architectureTestsMinimum }))
+    $script:Results[$script:CurrentStage] = if ($script:PresenceFloorWarnings.Count -eq 0) { 'PASS' } else { 'WARNING' }
     # A skipped test used to be refused whatever its cause, which made this validator fail on every current tree: some
     # tests are conditional on the operating system and are skipped on the other one. Those are accepted, by the reason
     # JUnit records, and counted in the summary; every other skip is still a refusal, and is named.

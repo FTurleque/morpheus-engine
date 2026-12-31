@@ -66,7 +66,9 @@ public final class MorpheusCompositionMcpTools implements McpToolFamily {
             Map<String, Object> arguments = McpArguments.orEmpty(rawArguments);
             ProjectSpecificationId projectId = ProjectSpecificationId.parse(McpArguments.requiredString(arguments, "projectId"));
             try (MorpheusMcpRuntime runtime = new MorpheusMcpRuntime(databasePath, recorder)) {
-                CompositionStateView state = new CompositionQueryService(runtime.snapshots(), runtime.compositions())
+                runtime.projects().requireProject(projectId);
+                CompositionStateView state = new CompositionQueryService(
+                        runtime.snapshots(), runtime.content(), runtime.compositions())
                         .findActive(projectId)
                         .orElseThrow(() -> new KnowledgeStoreException(
                                 "project has no ACTIVE snapshot composition state: " + projectId));

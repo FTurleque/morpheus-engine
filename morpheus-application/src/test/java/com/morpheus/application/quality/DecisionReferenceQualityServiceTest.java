@@ -30,6 +30,7 @@ import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.reference.ResolvedExternalTarget;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -246,7 +247,7 @@ class DecisionReferenceQualityServiceTest {
     private void publish() {
         contents.put(new SnapshotBusinessContent(active.id(), SpecificationVersionId.generate(), List.of(),
                 List.of(), List.of(change), List.of(), List.of(traced, untraced), List.of(), List.of(),
-                List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/r.md"), Optional.empty(), Optional.empty()))));
+                List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/r.md"), Optional.empty(), Optional.empty())), 0, RequirementHistory.none()));
         requirements.add(active.id(), requirement);
     }
 

@@ -1,0 +1,64 @@
+name: MORPHEUS Published installer trial
+
+# The release workflow exercises an installer its gate builds, then publishes another one. This workflow installs the
+# published one, on a machine that never had MORPHEUS, uses it and uninstalls it: once for each PowerShell, each on its own
+# runner. It builds nothing. A maintainer launches it with the tag of a published release; the release is qualified by a
+# green run, which its record names (docs/project/validation/RELEASE_QUALIFICATION.md).
+# PublishedInstallerTrialContractTest holds the shape of this file.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the published release to try, vX.Y.Z
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  # gh attestation verify reads the provenance attestation of the installer.
+  attestations: read
+
+jobs:
+  trial:
+    name: Published installer (PowerShell ${{ matrix.edition }})
+    runs-on: windows-latest
+    # Provisional: no run has been measured yet. The limits the script gives to the programs it launches add up to 42
+    # minutes, so a blocked one is stopped and reported by the script before GitHub cuts the job. To be set to twice the
+    # longest duration of the first runs, with the measure written here, and never under that sum.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edition: Core
+            shell: pwsh
+          - edition: Desktop
+            shell: powershell
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+
+    steps:
+      # The script reads the lifecycle verification and the sample project from the tag, so the tags are needed.
+      - name: Checkout with the tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Try the published installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          EXPECTED_EDITION: ${{ matrix.edition }}
+        run: ./scripts/verify-published-windows-installer.ps1 -Tag $env:TAG -ExpectedEdition $env:EXPECTED_EDITION
+
+      - name: Keep the record and the logs of the installer
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: published-installer-trial-${{ matrix.edition }}
+          path: validation-output/published-installer-trial/
+          if-no-files-found: error
+          retention-days: 14

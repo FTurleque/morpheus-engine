@@ -1,7 +1,11 @@
 package com.morpheus.cli;
 
+import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.source.SourceLocator;
+import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,9 +22,20 @@ class MorpheusMcpStdioIntegrationTest {
     @TempDir
     Path tempDirectory;
 
+    private static String registerWithoutSynchronizing(Path database) {
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        try (SqliteSpecificationKnowledgeStore snapshots = new SqliteSpecificationKnowledgeStore(database)) {
+            snapshots.putProject(new ProjectStoreEntry(
+                    projectId, SourceLocator.file("never-synchronized"), new ProviderId("openspec")));
+        }
+        return projectId.toString();
+    }
+
     @Test
     void negotiatesListsCallsAndRejectsInvalidArgumentsOverRealStdio() throws Exception {
-        try (McpStdioSession session = McpStdioSession.start(tempDirectory.resolve("morpheus.db"))) {
+        Path database = tempDirectory.resolve("morpheus.db");
+        String projectId = registerWithoutSynchronizing(database);
+        try (McpStdioSession session = McpStdioSession.start(database)) {
             session.send("""
                     {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"morpheus-m10-test","version":"1.0"}}}
                     """);
@@ -39,7 +54,6 @@ class MorpheusMcpStdioIntegrationTest {
             assertTrue(tools.contains("get_sync_status"), tools);
             assertTrue(tools.contains("get_blocking_conditions"), tools);
 
-            String projectId = ProjectSpecificationId.generate().toString();
             session.send("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"get_sync_status\",\"arguments\":{\"projectId\":\"" + projectId + "\"}}}");
             String sync = session.readLine(Duration.ofSeconds(10));
             assertTrue(sync.contains("\"id\":3"), sync);

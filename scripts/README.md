@@ -42,23 +42,23 @@ sont réservés au diagnostic et ne constituent jamais une qualification.
 
 ## M21 — gate durable exact-head
 
-La baseline corrective active est `1.2.5` :
+La baseline corrective active est `1.2.6` :
 
 ```powershell
-.\scripts\validate.cmd m21 -Version 1.2.5
+.\scripts\validate.cmd m21 -Version 1.2.6
 ```
 
 ```bash
-bash ./scripts/validate-m21.sh 1.2.5
+bash ./scripts/validate-m21.sh 1.2.6
 ```
 
 M21 applique notamment :
 
 ```text
 clean verify
-Surefire written     >= 3801
-Surefire generated   >= 1872
-architecture         >= 1141
+Surefire written     >= 5071
+Surefire generated   >= 2417
+architecture         >= 1538
 aggregate line coverage    >= 92.9%
 aggregate branch coverage  >= 81.4%
 per-module line coverage   >= 91.4%
@@ -66,7 +66,7 @@ per-module branch coverage >= 78.3%
 CycloneDX SBOM
 provenance
 portable smoke
-product/package version = 1.2.5
+product/package version = 1.2.6
 HEAD exact + workspace tracked clean
 ```
 
@@ -77,20 +77,20 @@ changed executable lines >= 80%
 changed branches         >= 70%
 ```
 
-Le même SHA doit réussir sur Windows et Linux.
+Une baseline M21 est durable quand le même SHA réussit avec les deux scripts. `MORPHEUS CI` n'exécute que `validate-m21.sh`, sur Linux ; `validate-m21.ps1` se lance en local et dans la lane nocturne `windows-validators`.
 
 ## D2 — Post-R3 Repository Hardening
 
 Windows :
 
 ```powershell
-.\scripts\validate.cmd d2 -Version 1.2.5 -BaseRef origin/main
+.\scripts\validate.cmd d2 -Version 1.2.6 -BaseRef origin/main
 ```
 
 Linux / WSL :
 
 ```bash
-MORPHEUS_D2_BASE_REF=origin/main bash ./scripts/validate-d2.sh 1.2.5
+MORPHEUS_D2_BASE_REF=origin/main bash ./scripts/validate-d2.sh 1.2.6
 ```
 
 D2 reste un gate **local spécialisé** :
@@ -146,6 +146,20 @@ Procédure complète et critère de clôture de l'issue #185 :
 
 Le dispatcher Windows sélectionne `scripts/validate-<target>.ps1`, lui transmet les arguments tels quels, et sort en échec dès que le validateur sort en échec (toujours avec le code 1, quel que soit celui du validateur).
 
+### Essai de l'installeur publié
+
+`verify-published-windows-installer.ps1` installe, emploie et désinstalle le Setup qu'une release a publié. Il ne construit rien.
+`published-installer-trial.yml` le lance à la demande, une fois sous PowerShell 7 et une fois sous Windows PowerShell 5.1 :
+
+```bash
+gh workflow run published-installer-trial.yml --ref main -f tag=vX.Y.Z
+```
+
+Lancé à la main, il écrit dans le profil de la machine : il ne sert que sur une machine jetable, et refuse avant tout téléchargement
+celle où MORPHEUS est enregistré ou a laissé un répertoire. `-UninstallRegistryKey`, `-ProfileRoot` et `-TestTimeLimits` sont réservés à ses tests :
+avec eux, il ne lance que leur double, jamais un installeur réel
+([page](../docs/developer/specifications/published-installer-trial.md)).
+
 ## Voie d'une pull request
 
 `classify-pull-request-lane.py` dit si une pull request ne change que de la documentation, d'après
@@ -153,6 +167,14 @@ Le dispatcher Windows sélectionne `scripts/validate-<target>.ps1`, lui transmet
 seule dont une étape en dépend ; écrit en Python, il n'a qu'une version pour les deux systèmes. Il sort toujours en
 succès et écrit `lane=documentation-only` ou `lane=full` dans `GITHUB_OUTPUT` : tout doute est `full`, avec sa raison dans
 le journal ([page](../docs/developer/specifications/documentation-only-change-lane.md)).
+
+## Reprise d'une nocturne
+
+`classify-nightly-failure.py` donne une cause à chaque job en échec de `nightly.yml` et décide si l'exécution est relancée.
+`nightly-retry.yml` le lance, après avoir écrit dans un dossier ce que GitHub lui a rendu ; le script ne parle pas au réseau.
+`failed` imprime les identifiants des jobs en échec ; `decide` écrit `decision=retry` ou `decision=leave` dans
+`GITHUB_OUTPUT`, et la raison dans le résumé. Il sort en 0 quand il a pu juger, en 2 quand les fichiers ne le permettent pas
+([page](../docs/developer/specifications/nightly-infrastructure-retry.md)).
 
 ## Tests des scripts
 
@@ -182,11 +204,14 @@ message qui nomme la cause, aucune ligne `PASS` pour le contrôle refusé, aucun
 |---|---|
 | `test_validator_verdicts.py` | le contrat commun de `m21`, `d2` et `m22` à `m27`, sur le `.sh` et le `.ps1` ; pour chacun, le verdict suit les minimums écrits dans le `config/m21-quality-ratchets.properties` du checkout fabriqué (`m22` à `m27` comparaient jusqu'au 15/10/2026 aux planchers littéraux de leur date) |
 | `test_validator_entry_refusals.py` | ce que `m19`, `m20`, `m28` et `r3` refusent avant d'avoir besoin d'un produit, le verdict complet de `r2`, et pour `r2` et `r3` le compte de POM qu'ils dérivent des `<module>` du POM racine |
+| `test_presence_floor.py` | l'avertissement de `m21` et `d2`, `.sh` et `.ps1`, quand un compte dépasse son plancher de présence de plus de `presenceFloorMarginMaximum` (`lib/presence-floor.sh`, `lib/Test-PresenceFloor.ps1`) ; le refus que demande `validate-m20.ps1 -RefuseForgottenFloor` est dans `test_validator_entry_refusals.py` |
+| `test_program_tree.py` | la photo du répertoire du programme (`lib/Get-ProgramTree.ps1`) que la fumée de l'installeur compare autour d'un refus : deux photos d'un arbre intact sont égales, tout ajout, suppression ou réécriture est refusé et nommé |
 | `test_validate_dispatcher.py` | `validate.ps1` et `validate.cmd` : cibles listées, cibles refusées, arguments transmis, échec propagé |
 | `test_write_build_provenance.py` | l'écrivain de provenance, `.sh` et `.ps1`, sur les mêmes cas : une branche, une tête détachée sans étiquette (`detached`), une étiquette, un SBOM absent |
 | `test_surefire_totals.py` | les deux bibliothèques de comptage (`lib/Get-SurefireTotals.ps1`, `lib/surefire-totals.sh`) sur **une** liste de cas : déclarées, générées `méthode()[N]`, échecs, erreurs, sautées, module sans rapports, copie sous `.claude/worktrees` |
 | `test_read_quality_ratchet.py`, `test_require_aggregate_coverage_evidence.py` | les bibliothèques de `lib/` écrites en deux langages, sur **une** liste de cas |
 | `test_classify_pull_request_lane.py` | le classement d'une pull request, sur un dépôt Git temporaire : ce qui obtient la voie courte, et chaque doute qui donne la voie complète |
+| `test_published_windows_installer.py` | l'essai de l'installeur publié, sous les deux PowerShell, avec un faux `gh`, un installeur factice, une clé de registre et un profil d'essai |
 | `test_script_inventory.py` | l'inventaire : tout script est lancé par quelque chose, et exécuté par un test ou excusé par son nom |
 
 Ce qu'un faux build peut prouver est borné : rien ici ne dit que Maven, le packaging ou l'installeur fonctionnent. Le
@@ -248,4 +273,4 @@ PR. `GateReachabilityArchitectureTest` refuse un validateur qu'aucun workflow ne
 python scripts/tests/test_script_inventory.py     # imprime la table : lancé par, exécuté par, non atteint
 ```
 
-Les documents et validateurs de preuve historiques (R2/R3/milestones) peuvent conserver les versions réellement exécutées à l’époque. Les guides et gates actifs utilisent `1.2.5`.
+Les documents et validateurs de preuve historiques (R2/R3/milestones) peuvent conserver les versions réellement exécutées à l’époque. Les guides et gates actifs utilisent `1.2.6`.

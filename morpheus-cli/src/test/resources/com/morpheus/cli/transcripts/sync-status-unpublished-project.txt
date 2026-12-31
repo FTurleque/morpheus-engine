@@ -1,0 +1,12 @@
+args: sync-status --project <project>
+exit: 0
+stdout:
+state=UNKNOWN
+lastSuccessfulSyncAt=unknown
+ageSeconds=unknown
+sourceRevision=unknown
+mode=unknown
+pendingFullRebuildReason=none
+sourceCount=0
+
+stderr:

@@ -1,10 +1,13 @@
 package com.morpheus.architecture;
 
 import com.morpheus.application.query.BusinessContentQueryService;
+import com.morpheus.application.query.NamedChangePage;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.SnapshotItemResult;
 import com.morpheus.application.query.SnapshotPage;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
@@ -23,6 +26,7 @@ import com.morpheus.domain.evidence.SourceRange;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -122,7 +126,7 @@ class BusinessContentQueryContractTest {
                 .toList();
         SnapshotPage<Constraint> constraints = query
                 .activeConstraints(fixture.projectId(), fixture.primaryChangeId(), new PageRequest(0, 1))
-                .orElseThrow();
+                .orElseThrow().requirePage();
         assertEquals(expectedConstraints.subList(0, 1), constraints.items());
         assertEquals(expectedConstraints.size(), constraints.totalMatches());
         assertEquals(expectedConstraints.size() > 1, constraints.hasMore());
@@ -132,7 +136,7 @@ class BusinessContentQueryContractTest {
                 .toList();
         SnapshotPage<DesignDecision> decisions = query
                 .activeDesignDecisions(fixture.projectId(), fixture.primaryChangeId(), new PageRequest(0, 100))
-                .orElseThrow();
+                .orElseThrow().requirePage();
         assertEquals(expectedDecisions, decisions.items());
 
         List<ImplementationTask> expectedTasks = fixture.content().tasks().stream()
@@ -140,7 +144,7 @@ class BusinessContentQueryContractTest {
                 .toList();
         SnapshotPage<ImplementationTask> tasks = query
                 .activeImplementationTasks(fixture.projectId(), fixture.primaryChangeId(), new PageRequest(0, 100))
-                .orElseThrow();
+                .orElseThrow().requirePage();
         assertEquals(expectedTasks, tasks.items());
     }
 
@@ -215,9 +219,22 @@ class BusinessContentQueryContractTest {
         ChangeId unknown = ChangeId.generate();
         PageRequest pageRequest = new PageRequest(0, 10);
 
-        SnapshotPage<Constraint> constraints = query.activeConstraints(fixture.projectId(), unknown, pageRequest).orElseThrow();
-        SnapshotPage<DesignDecision> decisions = query.activeDesignDecisions(fixture.projectId(), unknown, pageRequest).orElseThrow();
-        SnapshotPage<ImplementationTask> tasks = query.activeImplementationTasks(fixture.projectId(), unknown, pageRequest).orElseThrow();
+        NamedChangePage<Constraint> ofConstraints =
+                query.activeConstraints(fixture.projectId(), unknown, pageRequest).orElseThrow();
+        NamedChangePage<DesignDecision> ofDecisions =
+                query.activeDesignDecisions(fixture.projectId(), unknown, pageRequest).orElseThrow();
+        NamedChangePage<ImplementationTask> ofTasks =
+                query.activeImplementationTasks(fixture.projectId(), unknown, pageRequest).orElseThrow();
+        SnapshotPage<Constraint> constraints = ofConstraints.pageWhateverTheStanding();
+        SnapshotPage<DesignDecision> decisions = ofDecisions.pageWhateverTheStanding();
+        SnapshotPage<ImplementationTask> tasks = ofTasks.pageWhateverTheStanding();
+
+        for (NamedChangePage<?> read : List.of(ofConstraints, ofDecisions, ofTasks)) {
+            assertEquals(NamedChangeStanding.ABSENT, read.standing());
+            assertEquals(fixture.snapshotId(), read.snapshot().id());
+            assertEquals("change not found: " + unknown,
+                    assertThrows(ProjectEntityNotFoundException.class, read::requirePage).getMessage());
+        }
 
         assertEquals(List.of(), constraints.items());
         assertEquals(0, constraints.totalMatches());
@@ -253,7 +270,7 @@ class BusinessContentQueryContractTest {
                             .toList(),
                     query.activeImplementationTasks(
                                     fixture.projectId(), fixture.primaryChangeId(), new PageRequest(0, 100))
-                            .orElseThrow().items());
+                            .orElseThrow().requirePage().items());
         }
     }
 
@@ -270,7 +287,7 @@ class BusinessContentQueryContractTest {
         BusinessContentQueryService query = new BusinessContentQueryService(core, content);
         var allAcceptance = query.activeAcceptanceCriteria(fixture.projectId(), new PageRequest(0, 100)).orElseThrow();
         var changeAcceptance = query.activeAcceptanceCriteriaForChange(
-                fixture.projectId(), fixture.primaryChangeId(), new PageRequest(0, 100)).orElseThrow();
+                fixture.projectId(), fixture.primaryChangeId(), new PageRequest(0, 100)).orElseThrow().requirePage();
 
         assertTrue(allAcceptance.items().isEmpty());
         assertEquals(0, allAcceptance.totalMatches());
@@ -368,7 +385,8 @@ class BusinessContentQueryContractTest {
                 List.of(decisionTwo, otherDecision, decisionOne),
                 List.of(taskTwo, otherTask, taskOne),
                 List.of(),
-                List.of(evidence));
+                List.of(evidence),
+                0, RequirementHistory.none());
 
         return new Fixture(projectId, snapshotId, versionId, specification.id(), primary.id(), content);
     }
@@ -392,9 +410,9 @@ class BusinessContentQueryContractTest {
                 SpecificationId.generate(), projectId, "history", "History v2", Optional.empty(), activeProvenance);
 
         SnapshotBusinessContent retiredContent = new SnapshotBusinessContent(
-                retiredId, retiredVersionId, List.of(retiredSpecification), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(retiredEvidence));
+                retiredId, retiredVersionId, List.of(retiredSpecification), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(retiredEvidence), 0, RequirementHistory.none());
         SnapshotBusinessContent activeContent = new SnapshotBusinessContent(
-                activeId, activeVersionId, List.of(activeSpecification), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(activeEvidence));
+                activeId, activeVersionId, List.of(activeSpecification), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(activeEvidence), 0, RequirementHistory.none());
 
         KnowledgeSnapshotMetadata retiredSnapshot = readySnapshot(retiredId, projectId, Optional.empty(), "revision-1");
         KnowledgeSnapshotMetadata activeSnapshot = readySnapshot(activeId, projectId, Optional.of(retiredId), "revision-2");

@@ -3,6 +3,7 @@
 Spec de référence : [`openspec/specs/public-surface-convergence/spec.md`](../../../openspec/specs/public-surface-convergence/spec.md)
 · Relevé du 2026-11-03 sur `ef006fb7`.
 · Vues relevées le 2026-12-24 sur `9edf499a`.
+· R7 et ses deux vues relevées le 2026-12-29.
 
 ## Objet et périmètre
 
@@ -15,7 +16,7 @@ seul côté fait échouer le build.
   déclarés ↔ aide embarquée.
 - **Exclus** : le contenu des réponses (voir [`public-payload-convergence`](public-payload-convergence.md)) ; la colonne `mcp`, tenue par
   `PublicSurfaceManifestCoversEveryServedToolTest` (outils servis) sans exigence dans la spec archivée, hors les outils
-  de plugin provider (R6).
+  de plugin provider (R6) et de recherche de mise à jour (R7).
 
 ## Exigences
 
@@ -27,6 +28,7 @@ seul côté fait échouer le build.
 | R4 | The `cli` column of the manifest and the served commands SHALL agree in both directions | chaque cellule nomme un chemin déclaré ; chaque chemin est nommé une fois ou exclu avec raison | `[EXIGENCE]` |
 | R5 | The embedded help SHALL document every declared command path | chaque chemin déclaré apparaît dans une ligne d'usage de l'aide | `[EXIGENCE]` |
 | R6 | Le module MCP NE DOIT déclarer aucun outil de plugin provider | aucune source de `morpheus-mcp` ne nomme `discover_provider_plugins` ni `probe_provider_plugin`, câblée ou non | `[EXIGENCE]` |
+| R7 | Le module MCP NE DOIT déclarer aucun outil de recherche de mise à jour | aucune source de `morpheus-mcp` ne nomme `check_product_update` (un autre nom ne serait pas vu) ; la ligne `product.update-discovery` porte `EXPLICITLY_NOT_EXPOSED` en colonne `mcp` ; `update-check` et `get_product_info` restent servis | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -53,6 +55,8 @@ seul côté fait échouer le build.
 | Composants | flowchart (composants, adaptation UML) | Quelles sources sont comparées entre elles, et par quel test ? | API HTTP locale et distante, CLI et câblage, Gates et preuves | R1, R2, R3, R4, R5 | [ci-dessous](#quelles-sources-sont-comparées-entre-elles-et-par-quel-test-) |
 | Activité | flowchart (activité, adaptation UML) | Que décide le contrôle de la colonne `cli` pour une ligne et pour un chemin ? | Gates et preuves, CLI et câblage | R4 | [ci-dessous](#que-décide-le-contrôle-de-la-colonne-cli-pour-une-ligne-et-pour-un-chemin-) |
 | Activité | flowchart (activité, adaptation UML) | Comment le build voit-il un outil de plugin que le serveur MCP ne sert pas ? | Gates et preuves, Serveur MCP | R6 | [ci-dessous](#comment-le-build-voit-il-un-outil-de-plugin-que-le-serveur-mcp-ne-sert-pas-) |
+| Composants | flowchart (composants, adaptation UML) | Que perd le catalogue MCP, et qui garde la recherche de mise à jour ? | Serveur MCP, CLI et câblage, Gates et preuves | R7 | [ci-dessous](#que-perd-le-catalogue-mcp-et-qui-garde-la-recherche-de-mise-à-jour-) |
+| Séquence | sequenceDiagram (UML) | Que reçoit un client qui appelle encore l'ancien nom ? | Serveur MCP | R7 | [ci-dessous](#que-reçoit-un-client-qui-appelle-encore-lancien-nom-) |
 | Séquence | sequenceDiagram (UML) | Comment une invocation est-elle lue, et par où passe un refus ? | CLI et câblage | R3 | [`cli-argument-base`](cli-argument-base.md#comment-une-invocation-est-elle-lue-et-par-où-passe-un-refus-) |
 
 Non applicables : classes (deux tables déclaratives, sans type du domaine) ; états et persistance (le manifeste est un fichier lu,
@@ -134,6 +138,57 @@ flowchart TD
 Le second contrôle ne voit que les outils servis. Le premier lit les sources : il voit aussi une déclaration derrière un
 constructeur que rien n'appelle. Les deux noms refusés sont `discover_provider_plugins` et `probe_provider_plugin`.
 
+### Que perd le catalogue MCP, et qui garde la recherche de mise à jour ?
+
+Type : composants (organigramme, adaptation UML) · Existant vérifié (`McpDeclaresNoUpdateDiscoveryToolTest`) · Exigence R7.
+
+```mermaid
+flowchart LR
+    subgraph mcp["Serveur MCP"]
+        outils["MorpheusProductMcpTools"]
+        info["get_product_info"]
+        retire["check_product_update (retiré)"]
+    end
+    subgraph cli["CLI et câblage"]
+        commande["update-check --manifest"]
+    end
+    subgraph gates["Gates et preuves"]
+        manifeste["public-surfaces.tsv"]
+        gate["McpDeclaresNoUpdateDiscoveryToolTest"]
+    end
+    outils --> info
+    outils -.->|"ne sert plus"| retire
+    manifeste -->|"product.update-discovery, colonne cli"| commande
+    gate -->|"refuse le nom dans les sources"| outils
+    gate -->|"exige EXPLICITLY_NOT_EXPOSED en colonne mcp"| manifeste
+```
+
+La capacité garde un seul point d'entrée, la commande : elle ouvre l'URI du manifeste qu'on lui donne, ce qu'un serveur ne fait
+pas à la demande d'un modèle.
+
+### Que reçoit un client qui appelle encore l'ancien nom ?
+
+Type : séquence (UML) · Existant vérifié (`MorpheusMcpToolProfileStdioIntegrationTest`) · Exigence R7.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Client MCP
+    participant S as MorpheusMcpServer
+    C->>S: tools/list
+    S-->>C: catalogue du profil, sans check_product_update
+    alt outil servi
+        C->>S: tools/call get_product_info
+        S-->>C: identité du produit
+    else ancien nom
+        C->>S: tools/call check_product_update
+        S-->>C: erreur du SDK, Tool not found, avec le nom
+        Note over C,S: la session reste ouverte
+    end
+```
+
+Le refus vient du SDK : aucun code de MORPHEUS ne garde l'ancien nom.
+
 ## Écarts et questions ouvertes
 
 - `[EXISTANT VÉRIFIÉ]` **Écart avec R1.** La spec admet qu'une route servie soit exclue de l'OpenAPI « with a reason » ;
@@ -149,8 +204,6 @@ constructeur que rien n'appelle. Les deux noms refusés sont `discover_provider_
   locale de chaque route de la table, le classement d'un chemin non routé, le refus d'une cellule vide ou d'un
   sentinelle inventé, la colonne `mcp`.
 - `[EXISTANT VÉRIFIÉ]` Deux scénarios sont rédigés au passé : « on the corrected manifest », « as before this change ».
-- La javadoc de `PublicSurfaceManifestCoversEveryServedCliCommandTest` cite `CliCommandPathsAreRoutedTest`, qui
-  n'existe pas : le test réel est `CliCommandPathsTest`.
 
 ## Traçabilité
 
@@ -177,6 +230,11 @@ constructeur que rien n'appelle. Les deux noms refusés sont `discover_provider_
 | R6 | Le serveur MCP ne sert aucun outil de plugin | activité (R6) | archive `2026-12-23-remove-the-unserved-provider-plugin-mcp-tool` | [`MorpheusMcpServesNoProviderPluginToolTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusMcpServesNoProviderPluginToolTest.java) (câblage par défaut) ; [`PublicSurfaceManifestCoversEveryServedToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/PublicSurfaceManifestCoversEveryServedToolTest.java) |
 | R6 | Un outil de plugin déclaré mais non servi fait échouer le build | activité (R6) | idem | [`McpDeclaresNoProviderPluginToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/McpDeclaresNoProviderPluginToolTest.java)`#noMainSourceOfTheMcpModuleDeclaresAProviderPluginTool`, `#aToolDeclaredBehindAnUnwiredConstructorIsNamedWithItsSource` ; violation plantée : la classe retirée l'a fait échouer (rouge avant le retrait) |
 | R6 | Le contrôle voit les sources du module | activité (R6) | idem | `McpDeclaresNoProviderPluginToolTest#theScanReadsTheMainSourcesOfTheMcpModule` |
+| R7 | Le catalogue ne propose plus la recherche de mise à jour | composants (R7) | `2026-12-29-remove-the-update-stub-from-the-mcp-catalogue` | [`MorpheusProductMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusProductMcpToolsTest.java)`#noProfileServesAnUpdateDiscoveryTool` ; relevé `catalogue.txt` de `McpToolTranscriptTest` |
+| R7 | Un client appelle encore l'ancien nom | séquence (R7) | idem | [`MorpheusMcpToolProfileStdioIntegrationTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusMcpToolProfileStdioIntegrationTest.java)`#aClientThatStillCallsTheRetiredUpdateToolIsToldItIsUnknownAndKeepsItsSession` |
+| R7 | La commande de la CLI reste servie | composants (R7) | idem | [`MorpheusProductCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/MorpheusProductCliTest.java)`#updateCheckIsExplicitAndDoesNotApplyAnything` (manifeste local) |
+| R7 | Un outil redéclaré fait échouer le build | composants (R7) | idem | [`McpDeclaresNoUpdateDiscoveryToolTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/mcp/McpDeclaresNoUpdateDiscoveryToolTest.java)`#noMainSourceOfTheMcpModuleDeclaresAnUpdateDiscoveryTool`, `#aToolDeclaredBehindAnUnwiredConstructorIsNamedWithItsSource`, `#theManifestDeclaresTheAbsenceAndKeepsTheCommand` ; rouge avant le retrait |
+| R7 | Le contrôle prouve qu'il a lu des sources | composants (R7) | idem | `McpDeclaresNoUpdateDiscoveryToolTest#aScanThatReadsNoSourceIsRefused` |
 
 ## Sources
 

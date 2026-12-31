@@ -8,7 +8,8 @@ import com.morpheus.application.quality.QualityReport;
 import com.morpheus.application.quality.QualityReportService;
 import com.morpheus.application.quality.RequirementQualityService;
 import com.morpheus.application.quality.TaskQualityService;
-import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.read.NormalizedProjectContent;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.ChangeSourceFiling;
@@ -16,7 +17,10 @@ import com.morpheus.domain.change.lifecycle.ChangeLifecycle;
 import com.morpheus.domain.change.lifecycle.ChangeLifecyclePolicy;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.evidence.Evidence;
+import com.morpheus.domain.project.ProjectSpecification;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.source.SourceLocator;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -79,6 +83,35 @@ class ArchivedChangesStayOutOfCurrentWorkTest {
                 "an evidence a current item cites stays, even when an archived change cites it too");
     }
 
+    /** The current work of a snapshot says that the history beside it is truncated. */
+    @Test
+    void theContentWithoutArchivedChangesKeepsTheCountOfThoseTheSnapshotLacks() {
+        populated(archived("old", Optional.empty()));
+        SnapshotBusinessContent held = world.content();
+        SnapshotBusinessContent truncated = new SnapshotBusinessContent(
+                held.snapshotId(), held.specificationVersionId(), held.specifications(), held.scenarios(), held.changes(),
+                held.constraints(), held.designDecisions(), held.tasks(), held.acceptanceCriteria(), held.evidence(), 4, RequirementHistory.none());
+
+        SnapshotBusinessContent current = truncated.withoutArchivedChanges();
+
+        assertEquals(List.of(), current.changes());
+        assertEquals(4, current.archivedChangesLeftOut());
+    }
+
+    @Test
+    void neitherContentAcceptsANegativeCount() {
+        SnapshotBusinessContent held = world.content();
+        ProjectSpecification project =
+                new ProjectSpecification(world.projectId(), "workspace", SourceLocator.file("workspace"));
+
+        assertEquals("archivedChangesLeftOut must be >= 0", assertThrows(IllegalArgumentException.class,
+                () -> new SnapshotBusinessContent(held.snapshotId(), held.specificationVersionId(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1, RequirementHistory.none())).getMessage());
+        assertEquals("archivedChangesLeftOut must be >= 0", assertThrows(IllegalArgumentException.class,
+                () -> new NormalizedProjectContent(project, List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1, RequirementHistory.none())).getMessage());
+    }
+
     @Test
     void aCriterionOfARequirementAloneIsKept() {
         archived("old", Optional.empty());
@@ -101,11 +134,11 @@ class ArchivedChangesStayOutOfCurrentWorkTest {
         ChangeProposal old = populated(archived("old", Optional.empty()));
 
         assertEquals(Optional.of(old), service.activeChange(world.projectId(), old.id()).orElseThrow().item());
-        assertEquals(1, service.activeConstraints(world.projectId(), old.id(), PAGE).orElseThrow().totalMatches());
-        assertEquals(1, service.activeDesignDecisions(world.projectId(), old.id(), PAGE).orElseThrow().totalMatches());
-        assertEquals(1, service.activeImplementationTasks(world.projectId(), old.id(), PAGE).orElseThrow().totalMatches());
+        assertEquals(1, service.activeConstraints(world.projectId(), old.id(), PAGE).orElseThrow().requirePage().totalMatches());
+        assertEquals(1, service.activeDesignDecisions(world.projectId(), old.id(), PAGE).orElseThrow().requirePage().totalMatches());
+        assertEquals(1, service.activeImplementationTasks(world.projectId(), old.id(), PAGE).orElseThrow().requirePage().totalMatches());
         assertEquals(1, service.activeAcceptanceCriteriaForChange(world.projectId(), old.id(), PAGE)
-                .orElseThrow().totalMatches());
+                .orElseThrow().requirePage().totalMatches());
         ChangeContextResult context = new ChangeContextQueryService(world.snapshots(), world.contentStore(),
                 world.requirementStore(), world.traceabilityStore(), world.referenceStore())
                 .active(world.projectId(), old.id(), 2, Set.of()).orElseThrow();
@@ -133,11 +166,11 @@ class ArchivedChangesStayOutOfCurrentWorkTest {
         var evaluation = new ChangeTransitionEvaluationService(
                 world.snapshots(), world.contentStore(), world.requirementStore(), world.traceabilityStore());
 
-        KnowledgeStoreException refused = assertThrows(KnowledgeStoreException.class, () -> evaluation.evaluateActive(
+        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class, () -> evaluation.evaluateActive(
                 world.projectId(), ChangeLifecycle.of(old.id(), ChangeLifecycleState.DRAFT), ChangeLifecycleState.PROPOSED,
                 ChangeLifecyclePolicy.forwardOnly(), Optional.empty()));
 
-        assertEquals("change lifecycle references a change absent from snapshot " + world.active().id() + ": " + old.id(),
+        assertEquals("change not found: " + old.id(),
                 refused.getMessage());
     }
 

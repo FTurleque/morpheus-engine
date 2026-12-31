@@ -21,7 +21,7 @@
 | RT-08 | macOS non qualifié dans la baseline de distribution | 2 | 1 | **2** | Windows + Linux sont les plateformes qualifiées ; lane advisory `macos-smoke` de `nightly.yml` sur cadence quotidienne bornée (observation, pas qualification) ; ajouter macOS uniquement si support produit décidé |
 | RT-09 | Drift entre documents historiques et HEAD actuel | 2 | 2 | **4** | Sources de vérité hiérarchisées ; réconciliation documentaire et contrats d'architecture sur les invariants CI |
 | RT-12 | Peer MCP externe MINOS/NEXUS compromis | 2 | 2 | **4** | JAR optionnel/pinnable, environnement hérité réduit à une allowlist, descendants observés et terminés, frames/queues bornées, stderr et exceptions peer redacted ; la frontière n'est pas une sandbox OS |
-| RT-13 | Le gate CVE dépend du NVD : ses deux sources de rafraîchissement sont publiées par le même service | 1 | 2 | **2** | Deux chemins indépendants (API avec clé, flux JSON sans clé) ; refus d'une base trop ancienne ; alertes avant la limite |
+| RT-13 | Le gate CVE dépend du NVD : ses deux sources de rafraîchissement sont publiées par le même service | 1 | 2 | **2** | Deux chemins indépendants (API avec clé, flux JSON sans clé) ; refus d'une base trop ancienne ; alertes avant la limite. Risque résiduel **accepté** le 27/12/2026, sans troisième source |
 | RT-14 | Distribution Windows non signée : l'éditeur est inconnu pour Windows, et rien de natif ne distingue l'installeur officiel d'un substitut | 3 | 2 | **6** | Risque **accepté** : somme SHA-256 et attestation de provenance publiées avec chaque binaire ; la chaîne de signature est exercée chaque nuit avec une identité d'essai |
 | RT-15 | Expiration ou révocation du certificat de signature entre deux releases, une fois la signature en service | 2 | 2 | **4** | Échec nommé avant toute publication ; signatures horodatées ; échéance suivie par le mainteneur |
 
@@ -53,9 +53,9 @@ sont ceux des gates, pas ceux du dernier jalon livré.
 Les seuils actifs sont :
 
 ```text
-Surefire written        >= 3801
-Surefire generated      >= 1872
-architecture            >= 1141
+Surefire written        >= 5071
+Surefire generated      >= 2417
+architecture            >= 1538
 aggregate line          >= 92.9%
 aggregate branch        >= 81.4%
 per-module line         >= 91.4%

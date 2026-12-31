@@ -2,7 +2,7 @@
 
 Spec de référence : [`openspec/specs/project-ingestion-port/spec.md`](../../../openspec/specs/project-ingestion-port/spec.md)
 · Relevé du 2026-11-04 sur `2913fc30`.
-· Vues relevées le 2026-12-24 sur `9edf499a`.
+· Vues relevées le 2026-12-24 sur `9edf499a` ; la séquence et la vue de composants, le 2026-12-28.
 
 ## Objet et périmètre
 
@@ -11,13 +11,14 @@ par `ProjectContentIngestion`, celui du fournisseur avec lequel le projet a ét�
 ([`project-provider-binding.md`](project-provider-binding.md)). Ce chemin refuse par son nom une lecture incomplète,
 publie telle quelle une lecture complète, et laisse au module du fournisseur les répertoires qu'il lit.
 
-- **Acteurs** : la synchronisation (`ProjectSynchronization`, qu'appellent la route HTTP et la commande `sync` :
-  [`project-synchronization.md`](project-synchronization.md)), la commande CLI `analyze change` (`MorpheusChangeCli`), le catalogue `PublishableProviderCatalog` que le câblage du processus
-  construit, les fournisseurs OpenSpec, Markdown structuré et synthétique.
+- **Acteurs** : la synchronisation (`ProjectSynchronization`, qu'appellent la route HTTP, la commande `sync` et l'outil
+  MCP `sync_project` : [`project-synchronization.md`](project-synchronization.md)), l'analyse d'un changement
+  (`WorkspaceChangeAnalysis`, qu'appellent `analyze-change`, la route `analysis` et l'outil MCP `analyze_change`), le catalogue
+  `PublishableProviderCatalog` que le câblage du processus construit, les fournisseurs OpenSpec, Markdown structuré et synthétique.
 - **Inclus** : `ProjectContentIngestion`, `IncompleteProjectReadException`, l'enregistrement de l'échec de synchronisation,
   les deux règles de la frontière des transports.
 - **Exclus** : la publication d'un instantané (`ProjectSnapshotImportService`) ; la lecture du contenu d'OpenSpec
-  ([`openspec-provider-reading.md`](openspec-provider-reading.md)) ; le serveur MCP, qui ne lit aucun projet.
+  ([`openspec-provider-reading.md`](openspec-provider-reading.md)).
 
 ## Exigences
 
@@ -54,7 +55,7 @@ Un résultat sans contenu est refusé même si toutes les catégories sont rappo
 `project read is incomplete, nothing was published: provider <id> …` suivi des catégories non lues avec leur statut
 (`CATEGORIE=STATUT`, `UNREPORTED` si le fournisseur n'a rien rapporté), puis au plus cinq erreurs distinctes du
 fournisseur (`MAX_RELAYED_ERRORS`) et le compte du reste. Chaque surface la rend comme un échec d'état : HTTP `409`
-`STATE_CONFLICT`, CLI code de sortie `STATE_ERROR`.
+`STATE_CONFLICT`, CLI code de sortie `STATE_ERROR`, résultat d'outil MCP `isError: true`.
 
 `[EXISTANT VÉRIFIÉ]` Le refus porte aussi les diagnostics eux-mêmes (R5) : `providerErrors()` rend chaque diagnostic
 `ERROR` distinct, dans l'ordre du fournisseur, sans borne propre. Le texte ne reçoit pas leurs détails : il est relayé
@@ -74,11 +75,11 @@ l'instantané actif est celui d'avant. Côté HTTP, les diagnostics relayés pas
 `StructuredMarkdownSpecificationProvider.SOURCE_DIRECTORIES`) ; le catalogue les remet avec le lecteur, et la
 synchronisation passe ceux du fournisseur du projet au scanneur. Un transport ne construit aucun fournisseur ni lecteur : le câblage
 du processus construit le catalogue une fois (`PackagedProviders`), et la règle sur le bytecode de R8 le tient.
-`analyze change` lit aussi par l'ingestion, par le lecteur du fournisseur du projet, mais n'enregistre aucune
-synchronisation.
+`WorkspaceChangeAnalysis`, pour la commande `analyze-change`, la route HTTP `analysis` et l'outil MCP `analyze_change`, lit aussi par
+l'ingestion, par le lecteur du fournisseur du projet, sans demander l'archive, et n'enregistre aucune synchronisation.
 
 `[EXISTANT VÉRIFIÉ]` Un projet dont le fournisseur n'est pas dans le catalogue du launcher est refusé par son nom avant
-toute lecture : HTTP `409`, CLI `STATE_ERROR`. Le refus ne passe pas par la clôture d'un plan, qui exige l'inventaire
+toute lecture : HTTP `409`, CLI `STATE_ERROR`, résultat d'outil MCP `isError: true`. Le refus ne passe pas par la clôture d'un plan, qui exige l'inventaire
 scanné sous les répertoires du fournisseur : l'état de synchronisation n'enregistre pas ce refus.
 
 ## Diagrammes
@@ -86,8 +87,8 @@ scanné sous les répertoires du fournisseur : l'état de synchronisation n'enre
 | Vue | Type réel | Question | Parties | Exigences | Emplacement |
 |---|---|---|---|---|---|
 | Activité | flowchart (activité, adaptation UML) | Que devient une lecture, catégorie par catégorie ? | Ingestion et publication, Providers et plugins | R2, R3 | [ci-dessous](#que-devient-une-lecture-catégorie-par-catégorie-) |
-| Séquence | sequenceDiagram (UML) | Qui lit un projet, et par quel chemin ? | API HTTP locale et distante, CLI et câblage, Ingestion et publication, Providers et plugins | R1, R2, R4, R6 | [ci-dessous](#qui-lit-un-projet-et-par-quel-chemin-) |
-| Composants | flowchart (composants, adaptation UML) | Quelle partie nomme un fournisseur, et lesquelles n'en connaissent que le port ? | CLI et câblage, API HTTP locale et distante, Ingestion et publication, Providers et plugins | R1, R4, R7, R8 | [ci-dessous](#quelle-partie-nomme-un-fournisseur-et-lesquelles-nen-connaissent-que-le-port-) |
+| Séquence | sequenceDiagram (UML) | Qui lit un projet, et par quel chemin ? | API HTTP locale et distante, CLI et câblage, Serveur MCP, Ingestion et publication, Providers et plugins | R1, R2, R4, R6 | [ci-dessous](#qui-lit-un-projet-et-par-quel-chemin-) |
+| Composants | flowchart (composants, adaptation UML) | Quelle partie nomme un fournisseur, et lesquelles n'en connaissent que le port ? | CLI et câblage, API HTTP locale et distante, Serveur MCP, Ingestion et publication, Requêtes et analyse, Providers et plugins | R1, R4, R7, R8 | [ci-dessous](#quelle-partie-nomme-un-fournisseur-et-lesquelles-nen-connaissent-que-le-port-) |
 | Classes | classDiagram (UML) | Que se transmettent le port, l'ingestion et le refus ? | Ingestion et publication | R1, R2, R5, R7 | [ci-dessous](#que-se-transmettent-le-port-lingestion-et-le-refus-) |
 
 Non applicables : états (l'état de synchronisation appartient à une autre capacité) ; persistance (l'ingestion n'écrit rien, la publication
@@ -115,11 +116,11 @@ flowchart TD
 
 Type : sequenceDiagram (UML).
 Existant vérifié. Il répond à R1 et R4 : une synchronisation lit par l'ingestion, jamais par un type de fournisseur hors du
-port. `analyze change` lit par la même ingestion, sans scan ni plan.
+port. L'analyse d'un changement lit par la même ingestion, sans scan ni plan.
 
 ```mermaid
 sequenceDiagram
-    participant T as Transport (api ou cli)
+    participant T as Transport (api, cli ou mcp)
     participant K as PublishableProviderCatalog
     participant U as ProjectSynchronization
     participant I as ProjectContentIngestion
@@ -139,7 +140,7 @@ sequenceDiagram
     else lecture incomplète
         I-->>U: IncompleteProjectReadException
         U->>U: plan clos en échec
-        U-->>T: IncompleteProjectReadException (409 ou STATE_ERROR)
+        U-->>T: IncompleteProjectReadException (409, STATE_ERROR ou isError)
     end
 ```
 
@@ -156,12 +157,20 @@ flowchart LR
     end
     subgraph api["API HTTP locale et distante"]
         sync["MorpheusProjectSyncApiService"]
+        analyzeApi["MorpheusChangeAnalysisApiService"]
+    end
+    subgraph mcp["Serveur MCP"]
+        syncTool["MorpheusProjectMcpTools<br/>sync_project"]
+        analyzeTool["MorpheusChangeAnalysisMcpTools<br/>analyze_change"]
     end
     subgraph app["Ingestion et publication"]
         catalog["PublishableProviderCatalog<br/>PublishableProvider"]
         synchronization["ProjectSynchronization"]
         ingestion["ProjectContentIngestion"]
         port{{"port SpecificationContentReader"}}
+    end
+    subgraph requetes["Requêtes et analyse"]
+        analysis["WorkspaceChangeAnalysis"]
     end
     subgraph prov["Providers et plugins"]
         openspec["OpenSpecSpecificationContentReader"]
@@ -172,11 +181,18 @@ flowchart LR
     packaged -->|"construit"| markdown
     project -->|"providerOf(projet)"| catalog
     sync -->|"providerOf(projet)"| catalog
+    analyzeApi -->|"providerOf(projet)"| catalog
     change -->|"providerOf(projet)"| catalog
+    syncTool -->|"providerOf(projet)"| catalog
+    analyzeTool -->|"providerOf(projet)"| catalog
     project --> synchronization
     sync --> synchronization
+    syncTool --> synchronization
+    change --> analysis
+    analyzeTool --> analysis
+    analyzeApi --> analysis
     synchronization --> ingestion
-    change --> ingestion
+    analysis --> ingestion
     ingestion -->|"read"| port
     openspec -->|"implémente"| port
     markdown -->|"implémente"| port
@@ -184,7 +200,8 @@ flowchart LR
 
 `PackagedProviders` est le seul endroit des transports qui nomme un fournisseur. Les autres classes demandent au catalogue
 le fournisseur inscrit du projet, puis reçoivent son lecteur et ses répertoires. Le lecteur synthétique et celui du plugin
-de référence implémentent le même port sans être embarqués. Le serveur MCP n'ingère aucun projet.
+de référence implémentent le même port sans être embarqués. Le serveur MCP lit un projet par les mêmes cas d'usage que
+la CLI : `sync_project` par `ProjectSynchronization`, `analyze_change` par `WorkspaceChangeAnalysis`.
 
 ### Que se transmettent le port, l'ingestion et le refus ?
 
@@ -252,7 +269,8 @@ lecteur dont l'identifiant n'est pas celui de son fournisseur.
   câblage du processus ; le lecteur synthétique ne passe par l'ingestion que dans les tests.
 - **Preuve manquante : « the sync state records the failure » pour un fournisseur non embarqué** (voir le comportement
   détaillé) : le refus est nommé et ne publie rien, l'état de synchronisation n'est pas écrit.
-- La règle de dépendance (R1, scénario 2) vise `api`, `cli` et `mcp` ; `mcp` ne lit aucun projet aujourd'hui.
+- La règle de dépendance (R1, scénario 2) vise `api`, `cli` et `mcp` : les outils MCP `sync_project` et `analyze_change`
+  lisent un projet sans nommer un type de fournisseur.
 
 ## Traçabilité
 

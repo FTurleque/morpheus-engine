@@ -1,5 +1,6 @@
 package com.morpheus.store.memory;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
@@ -190,7 +191,8 @@ class MemorySyncStateStoreTest {
 
     private static SourceInventory.Entry entry(String path, String content) {
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-        return new SourceInventory.Entry(new SourcePath(path), SourceFingerprint.ofBytes(bytes), bytes.length);
+        return new SourceInventory.Entry(
+                new SourcePath(path), new SourceFingerprint(TextDigest.sha256(content)), bytes.length);
     }
 
     private static long attempt(

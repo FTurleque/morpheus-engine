@@ -46,12 +46,13 @@ rtk trust -y                              # accorde la confiance, machine par ma
 
 ### Ce qui n'est pas couvert
 
-La réécriture ne s'applique qu'aux formes que `rtk` sait reconnaître : `powershell -File
-scripts/validate-*.ps1` l'est, `bash scripts/validate-*.sh` ne l'est pas. Pour ces formes, ne
+La réécriture ne s'applique qu'aux formes que `rtk` sait reconnaître (`rtk rewrite "<commande>"` le dit) : `./mvnw …` devient
+`rtk mvn …` ; `powershell … -File scripts/validate-*.ps1` et `bash scripts/validate-*.sh` ne changent pas. Pour ces deux-là, ne
 pas chercher à filtrer la sortie : les validateurs écrivent déjà leur relevé dans
-`validation-output/<cible>/validation-summary.txt` ; un run refusé n'en laisse aucun (il retire celui du run
-précédent), et seuls `m19` et `m20` écrivent en plus leur échec dans `failure-summary.txt` et un relevé `Result: FAIL`.
-**Lire le relevé plutôt que la sortie.**
+`validation-output/<cible>/validation-summary.txt`. Un run refusé n'en laisse aucun et retire celui du run précédent, sauf
+`validate-m19.ps1`, `validate-m19.sh` et `validate-m20.ps1` : leur verdict est la ligne `Result:`, à rapprocher de l'horodatage
+et du SHA du run lancé. Seuls `m19` et `m20` écrivent leur échec dans `failure-summary.txt`. **Lire le relevé plutôt que la
+sortie.**
 
 ### Ne pas contourner
 
@@ -97,5 +98,19 @@ Un blocage écrit en `exit 1` ne bloque rien. Un avertissement destiné au modè
 Toujours passer la version courante, lue dans `ProductMetadata` : chaque validateur a une
 valeur par défaut datée de son milestone et échoue sur la version du lanceur sans cet argument.
 Le hook `pre-bash` avertit quand l'argument manque. **Exception : `m19`**, dont les budgets ne dépendent pas de la version —
-`validate-m19.ps1` n'a pas de paramètre `-Version` et le refuse (`NamedParameterNotFound`) ; la commande est
-`scripts\validate.cmd m19`.
+`validate-m19.ps1` n'a pas de paramètre `-Version` et le refuse (`NamedParameterNotFound`) ; il se lance sans argument.
+
+`.claude/settings.json` autorise, pour `d2`, `m19` et `m21` à `m27`, ces deux écritures et aucune autre. Sans réglage local, selon
+la documentation de Claude Code, elles s'exécutent sans confirmation :
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate-m21.ps1 -Version <version>
+bash scripts/validate-m21.sh <version>
+```
+
+- Ces règles visent l'outil `Bash`, pas l'outil `PowerShell`. Git Bash ne trouve pas toujours `powershell` dans son `PATH` : la
+  commande échoue alors sans rien lancer.
+- Une écriture voisine (`bash ./scripts/…`, `.\scripts\…`), `m20`, `m28`, `r2`, `r3` et le répartiteur `scripts/validate.cmd`
+  demandent une confirmation : c'est voulu, ne pas reformuler la commande pour l'éviter.
+- Un validateur ajouté aux règles y a une ligne par script, son nom en entier et le joker juste après
+  (`AgentConfigurationTrustTest`).

@@ -3,6 +3,8 @@ package com.morpheus.api;
 import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.PageRequest;
+import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -22,8 +24,6 @@ class MorpheusRequirementQueryApiServiceContractTest {
 
     @TempDir
     Path tempDirectory;
-
-    private final ApiTestSupport http = new ApiTestSupport();
 
     @Test
     void preservesSearchDetailTraceValidationAndActiveSnapshotContracts() throws Exception {
@@ -103,19 +103,20 @@ class MorpheusRequirementQueryApiServiceContractTest {
             String projectId,
             String missingRequirementId,
             String unsyncedProjectId) {
-        ApiFailure missingRequirement = assertThrows(
-                ApiFailure.class,
+        ProjectEntityNotFoundException missingRequirement = assertThrows(
+                ProjectEntityNotFoundException.class,
                 () -> service.requirement(projectId, missingRequirementId));
-        assertEquals(404, missingRequirement.status());
+        assertEquals("requirement not found: " + missingRequirementId, missingRequirement.getMessage());
 
-        ApiFailure missingProject = assertThrows(
-                ApiFailure.class,
-                () -> service.requirements(ProjectSpecificationId.generate().toString(), "", PageRequest.first(1)));
-        assertEquals(404, missingProject.status());
+        String missingProjectId = ProjectSpecificationId.generate().toString();
+        ProjectEntityNotFoundException missingProject = assertThrows(
+                ProjectEntityNotFoundException.class,
+                () -> service.requirements(missingProjectId, "", PageRequest.first(1)));
+        assertEquals("project not found: " + missingProjectId, missingProject.getMessage());
 
-        ApiFailure noActiveSnapshot = assertThrows(
-                ApiFailure.class,
+        KnowledgeStoreException noActiveSnapshot = assertThrows(
+                KnowledgeStoreException.class,
                 () -> service.requirements(unsyncedProjectId, "", PageRequest.first(1)));
-        assertEquals(409, noActiveSnapshot.status());
+        assertEquals("project has no ACTIVE snapshot: " + unsyncedProjectId, noActiveSnapshot.getMessage());
     }
 }

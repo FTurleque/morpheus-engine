@@ -103,9 +103,7 @@ public final class MorpheusAugmentedContextMcpTools implements McpToolFamily {
             ProjectSpecificationId projectId = ProjectSpecificationId.parse(McpArguments.requiredString(arguments, "projectId"));
             TechnicalContextOptions options = options(arguments);
             try (MorpheusMcpRuntime runtime = new MorpheusMcpRuntime(databasePath, recorder)) {
-                if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                    throw new KnowledgeStoreException("project not found: " + projectId);
-                }
+                runtime.projects().requireActiveSnapshot(projectId);
                 AugmentedContextService service = new AugmentedContextService(
                         runtime.snapshots(),
                         runtime.content(),
@@ -119,15 +117,13 @@ public final class MorpheusAugmentedContextMcpTools implements McpToolFamily {
                                     RequirementId.parse(McpArguments.requiredString(arguments, "requirementId")),
                                     options)
                             .map(IntegrationStatusDisclosure::project)
-                            .orElseThrow(() -> new KnowledgeStoreException(
-                                    "project has no ACTIVE snapshot: " + projectId));
+                            .orElseThrow();
                     case CHANGE_TOOL -> service.change(
                                     projectId,
                                     ChangeId.parse(McpArguments.requiredString(arguments, "changeId")),
                                     options)
                             .map(IntegrationStatusDisclosure::project)
-                            .orElseThrow(() -> new KnowledgeStoreException(
-                                    "project has no ACTIVE snapshot: " + projectId));
+                            .orElseThrow();
                     default -> throw new IllegalArgumentException("unknown M13 MCP tool: " + toolName);
                 };
                 McpSchema.TextContent content = McpSchema.TextContent.builder(json.toJson(result)).build();

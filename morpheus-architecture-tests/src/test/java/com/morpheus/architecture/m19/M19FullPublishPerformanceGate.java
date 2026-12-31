@@ -1,5 +1,11 @@
 package com.morpheus.architecture.m19;
 
+import com.morpheus.application.identity.EntityIdentityResolver;
+import com.morpheus.application.ingestion.ProjectContentIngestion;
+import com.morpheus.application.ingestion.ProjectSnapshotImportResult;
+import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
+import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.orchestration.ChangeLifecycleObservation;
 import com.morpheus.application.orchestration.ChangeOrchestrationStateService;
 import com.morpheus.application.policy.PolicyBudgets;
@@ -9,6 +15,7 @@ import com.morpheus.application.policy.PolicyPackService;
 import com.morpheus.application.policy.PolicyRule;
 import com.morpheus.application.policy.PolicyRuntimeServices;
 import com.morpheus.application.policy.PolicyScope;
+import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.quality.AcceptanceQualityService;
 import com.morpheus.application.quality.ChangeCompletenessService;
 import com.morpheus.application.quality.DecisionReferenceQualityService;
@@ -17,9 +24,16 @@ import com.morpheus.application.quality.QualityReportService;
 import com.morpheus.application.quality.RequirementQualityService;
 import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.read.NormalizedProjectContent;
-import com.morpheus.application.ingestion.ProjectSnapshotImportResult;
-import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.read.ProviderReadRequest;
+import com.morpheus.application.read.ProviderReadResult;
+import com.morpheus.application.read.ReadCategoryReport;
+import com.morpheus.application.read.ReadCategoryStatus;
+import com.morpheus.application.read.SpecificationContentReader;
+import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.SnapshotBusinessContent;
+import com.morpheus.application.sync.ProjectSynchronization;
+import com.morpheus.application.sync.ProjectSynchronizationReceipt;
+import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.acceptance.AcceptanceCriterionId;
 import com.morpheus.domain.acceptance.VerificationStatus;
@@ -35,17 +49,20 @@ import com.morpheus.domain.constraint.ConstraintSatisfaction;
 import com.morpheus.domain.constraint.ConstraintSeverity;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
+import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecification;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.specification.SpecificationId;
+import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 import com.morpheus.store.sqlite.adapter.SqliteCompositionStateStore;
 import com.morpheus.store.sqlite.adapter.SqliteExternalReferenceStore;
 import com.morpheus.store.sqlite.adapter.SqlitePolicyPackStore;
@@ -54,16 +71,20 @@ import com.morpheus.store.sqlite.adapter.SqliteSnapshotBusinessContentStore;
 import com.morpheus.store.sqlite.adapter.SqliteSpecificationKnowledgeStore;
 import com.morpheus.store.sqlite.adapter.SqliteTraceabilityStore;
 import com.morpheus.store.sqlite.adapter.SqliteVersionedRequirementStore;
+import com.morpheus.store.sqlite.runtime.SqliteOperationRuntime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -82,19 +103,26 @@ class M19FullPublishPerformanceGate {
     private static final long ORCHESTRATION_BUDGET_NANOS = 2_000_000_000L;
     private static final long QUALITY_REPORT_BUDGET_NANOS = 1_000_000_000L;
     private static final long POLICY_EVALUATION_BUDGET_NANOS = 2_000_000_000L;
+    private static final long FIRST_PUBLICATION_BUDGET_NANOS = 60_000_000_000L;
+    /** One specification, its requirements and scenarios, and one evidence for each of those. */
+    private static final int FIRST_PUBLICATION_IDENTITIES =
+            2 + 2 * (M19LargeFixtureSupport.GATE_REQUIREMENTS + SCENARIOS);
 
     @TempDir
     Path tempDir;
 
     @Test
     void fiveLargePublishedSnapshotsStayWithinFrozenPublicationRetentionAndReopenBudgets() throws Exception {
-        NormalizedProjectContent content = largeContent();
+        NormalizedProjectContent content = largeContent(
+                new ProviderId("m19-full-publish"),
+                new ProjectSpecificationId(M19LargeFixtureSupport.deterministicIdentity(1940, 1)),
+                (type, namespace, ordinal) -> M19LargeFixtureSupport.deterministicIdentity(namespace, ordinal));
 
         // Warmup is isolated so the measured retention database still contains exactly five published snapshots.
         Path warmupDatabase = tempDir.resolve("full-publish-warmup.db");
         try (Stores warmup = Stores.open(warmupDatabase)) {
             ProjectSnapshotImportResult result = warmup.publisher().publishFull(
-                    content, Optional.of("warmup"), T0.minusSeconds(1));
+                    content, Optional.of("warmup"), T0.minusSeconds(1), SnapshotPublicationSteps.none());
             assertCounts(result, warmup);
         }
 
@@ -109,7 +137,7 @@ class M19FullPublishPerformanceGate {
                 ProjectSnapshotImportResult result = stores.publisher().publishFull(
                         content,
                         Optional.of("revision-large-%d".formatted(index)),
-                        T0.plusSeconds(index));
+                        T0.plusSeconds(index), SnapshotPublicationSteps.none());
                 publishSamples.add(System.nanoTime() - started);
 
                 assertCounts(result, stores);
@@ -157,6 +185,82 @@ class M19FullPublishPerformanceGate {
     }
 
     /**
+     * The first publication of a project whose identities are recorded: {@code ProjectSynchronization} over the stores
+     * of one SQLite operation, each run on a database that knows no identity. The reader answers the full-publish
+     * fixture and asks the resolver for the identity of each of its entities.
+     *
+     * <p>Budget declared on 30/12/2026 (M19_PERFORMANCE_BUDGETS.md, section 4 bis), before the code it judges is
+     * changed.</p>
+     */
+    @Test
+    void firstPublicationWithPersistentIdentitiesStaysWithinItsDeclaredBudget() throws Exception {
+        Path workspace = tempDir.resolve("first-publication");
+        Files.createDirectories(workspace.resolve("openspec"));
+        Files.writeString(workspace.resolve("openspec").resolve("config.yaml"), "schema: spec-driven\n");
+        AtomicInteger runs = new AtomicInteger();
+
+        M19LargeFixtureSupport.Measurement measure = M19LargeFixtureSupport.measure(
+                () -> publishForTheFirstTime(workspace, tempDir.resolve("first-" + runs.incrementAndGet() + ".db")),
+                FIRST_PUBLICATION_BUDGET_NANOS);
+
+        measure.report("first_publication_identities");
+        assertTrue(measure.within(FIRST_PUBLICATION_BUDGET_NANOS),
+                () -> "first publication with persistent identities exceeded its declared 60s budget: "
+                        + measure.p95Nanos() / 1_000_000L + " ms");
+    }
+
+    private void publishForTheFirstTime(Path workspace, Path database) {
+        ProviderId providerId = OpenSpecSpecificationProvider.ID;
+        ProjectSpecificationId projectId =
+                new ProjectSpecificationId(M19LargeFixtureSupport.deterministicIdentity(1940, 1));
+        PublishableProvider provider = new PublishableProvider(new OpenSpecSpecificationProvider(),
+                largeContentReader(providerId), OpenSpecSpecificationProvider.SOURCE_DIRECTORIES, 0);
+        try (SqliteOperationRuntime runtime = SqliteOperationRuntime.open(database, OperationalRecorder.noop())) {
+            runtime.snapshots().putProject(new ProjectStoreEntry(
+                    projectId, SourceLocator.file("m19/full-publish"), providerId));
+            ProjectSynchronizationReceipt receipt = new ProjectSynchronization(
+                    runtime.snapshots(), runtime.requirements(), runtime.content(), runtime.traceability(),
+                    runtime.identities(), runtime.compositions(), runtime.syncState(), OperationalRecorder.noop(),
+                    Clock.fixed(T0, ZoneOffset.UTC))
+                    .synchronize(projectId, provider, workspace, Optional.empty(), SyncPlan.Trigger.manual().forced());
+            assertEquals(M19LargeFixtureSupport.GATE_REQUIREMENTS, receipt.requirementCount());
+        }
+        assertEquals(FIRST_PUBLICATION_IDENTITIES, count(database, "SELECT COUNT(*) FROM entity_identity_bindings"));
+    }
+
+    private SpecificationContentReader largeContentReader(ProviderId providerId) {
+        return new SpecificationContentReader() {
+            @Override
+            public ProviderId providerId() {
+                return providerId;
+            }
+
+            @Override
+            public ProviderReadResult read(ProviderReadRequest request, EntityIdentityResolver identities) {
+                NormalizedProjectContent content = largeContent(providerId, request.projectId(),
+                        (type, namespace, ordinal) ->
+                                identities.resolve(providerId, type, namespace + ":" + ordinal));
+                return new ProviderReadResult(providerId, Optional.of(content),
+                        ProjectContentIngestion.PUBLISHED_CATEGORIES.stream()
+                                .map(category -> new ReadCategoryReport(
+                                        category, ReadCategoryStatus.READ, 0, List.of(), Optional.empty()))
+                                .toList(),
+                        List.of());
+            }
+        };
+    }
+
+    private long count(Path database, String query) {
+        try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database.toAbsolutePath().normalize());
+             var statement = connection.prepareStatement(query);
+             var result = statement.executeQuery()) {
+            return result.next() ? result.getLong(1) : 0L;
+        } catch (java.sql.SQLException failure) {
+            throw new IllegalStateException("Cannot count the rows of the M19 database", failure);
+        }
+    }
+
+    /**
      * Reading back the business content of a large snapshot, in a database of its own.
      *
      * <p>Budget declared on 13/10/2026, before the read was changed (docs/developer/QUALITY_BUDGETS.md). The snapshot is
@@ -171,7 +275,7 @@ class M19FullPublishPerformanceGate {
 
         try (Stores stores = Stores.open(database)) {
             ProjectSnapshotImportResult published = stores.publisher().publishFull(
-                    content, Optional.of("revision-content-read"), T0);
+                    content, Optional.of("revision-content-read"), T0, SnapshotPublicationSteps.none());
 
             SnapshotBusinessContent warmUp =
                     stores.businessContent().findSnapshotContent(published.snapshot().id()).orElseThrow();
@@ -229,7 +333,7 @@ class M19FullPublishPerformanceGate {
              SqlitePortfolioStore portfolios = new SqlitePortfolioStore(database);
              SqlitePolicyPackStore policies = new SqlitePolicyPackStore(policyDatabase)) {
             ProjectSnapshotImportResult published = stores.publisher().publishFull(
-                    content, Optional.of("revision-profile-reads"), T0);
+                    content, Optional.of("revision-profile-reads"), T0, SnapshotPublicationSteps.none());
 
             SnapshotBusinessContent read =
                     stores.businessContent().findSnapshotContent(published.snapshot().id()).orElseThrow();
@@ -346,7 +450,8 @@ class M19FullPublishPerformanceGate {
                 base.tasks(),
                 base.acceptanceCriteria(),
                 evidence,
-                base.diagnostics());
+                base.diagnostics(),
+                0, RequirementHistory.none());
     }
 
     private NormalizedProjectContent contentWithEveryChildTableFilled() {
@@ -445,7 +550,8 @@ class M19FullPublishPerformanceGate {
                 List.of(),
                 criteria,
                 evidence,
-                List.of());
+                List.of(),
+                0, RequirementHistory.none());
     }
 
     private void assertCounts(ProjectSnapshotImportResult result, Stores stores) {
@@ -483,12 +589,9 @@ class M19FullPublishPerformanceGate {
         return total;
     }
 
-    private NormalizedProjectContent largeContent() {
-        ProviderId providerId = new ProviderId("m19-full-publish");
-        ProjectSpecificationId projectId = new ProjectSpecificationId(
-                M19LargeFixtureSupport.deterministicIdentity(1940, 1));
-        SpecificationId specificationId = new SpecificationId(
-                M19LargeFixtureSupport.deterministicIdentity(1940, 2));
+    private NormalizedProjectContent largeContent(
+            ProviderId providerId, ProjectSpecificationId projectId, FixtureIdentities identities) {
+        SpecificationId specificationId = new SpecificationId(identities.of("specification", 1940, 2));
         ProjectSpecification project = new ProjectSpecification(
                 projectId,
                 "M19 full publish fixture",
@@ -499,35 +602,36 @@ class M19FullPublishPerformanceGate {
                 "SPEC-M19-PUBLISH",
                 "M19 full publication specification",
                 Optional.of("Large deterministic publication fixture"),
-                provenance(providerId, 1941, 1, "specification.md", "SPEC-M19-PUBLISH"));
+                provenance(providerId, identities, 1941, 1, "specification.md", "SPEC-M19-PUBLISH"));
 
         List<Requirement> requirements = new ArrayList<>(M19LargeFixtureSupport.GATE_REQUIREMENTS);
         List<Evidence> evidence = new ArrayList<>(M19LargeFixtureSupport.GATE_TRACEABILITY_LINKS + 1);
-        evidence.add(evidence(1941, 1, "specification.md"));
+        evidence.add(evidence(identities, 1941, 1, "specification.md"));
         for (int index = 0; index < M19LargeFixtureSupport.GATE_REQUIREMENTS; index++) {
             String key = "REQ-%05d".formatted(index);
             requirements.add(new Requirement(
-                    new RequirementId(M19LargeFixtureSupport.deterministicIdentity(1942, index)),
+                    new RequirementId(identities.of("requirement", 1942, index)),
                     specificationId,
                     Optional.of(key),
                     "Requirement %05d".formatted(index),
                     "The M19 full-publish requirement %05d shall remain deterministic at scale.".formatted(index),
-                    provenance(providerId, 1943, index, "requirements/%s.md".formatted(key), key)));
-            evidence.add(evidence(1943, index, "requirements/%s.md".formatted(key)));
+                    provenance(providerId, identities, 1943, index, "requirements/%s.md".formatted(key), key)));
+            evidence.add(evidence(identities, 1943, index, "requirements/%s.md".formatted(key)));
         }
 
         List<Scenario> scenarios = new ArrayList<>(SCENARIOS);
         for (int index = 0; index < SCENARIOS; index++) {
             Requirement requirement = requirements.get(index % requirements.size());
             scenarios.add(new Scenario(
-                    new ScenarioId(M19LargeFixtureSupport.deterministicIdentity(1944, index)),
+                    new ScenarioId(identities.of("scenario", 1944, index)),
                     Optional.of(requirement.id()),
                     "Scenario %05d".formatted(index),
                     List.of("the deterministic M19 fixture is loaded"),
                     "the scenario %05d is evaluated".formatted(index),
                     "requirement %s remains traceable".formatted(requirement.key().orElseThrow()),
-                    provenance(providerId, 1945, index, "scenarios/scenario-%05d.md".formatted(index), "SCN-%05d".formatted(index))));
-            evidence.add(evidence(1945, index, "scenarios/scenario-%05d.md".formatted(index)));
+                    provenance(providerId, identities, 1945, index,
+                            "scenarios/scenario-%05d.md".formatted(index), "SCN-%05d".formatted(index))));
+            evidence.add(evidence(identities, 1945, index, "scenarios/scenario-%05d.md".formatted(index)));
         }
 
         return new NormalizedProjectContent(
@@ -542,12 +646,23 @@ class M19FullPublishPerformanceGate {
                 List.of(),
                 List.of(),
                 evidence,
-                List.of());
+                List.of(),
+                0, RequirementHistory.none());
+    }
+
+    /** The identity of one entity of the full-publish fixture, named by its type and its place in the fixture. */
+    private interface FixtureIdentities {
+        DomainIdentity of(String type, long namespace, long ordinal);
     }
 
     private Evidence evidence(long namespace, long ordinal, String source) {
+        return evidence((type, space, place) -> M19LargeFixtureSupport.deterministicIdentity(space, place),
+                namespace, ordinal, source);
+    }
+
+    private Evidence evidence(FixtureIdentities identities, long namespace, long ordinal, String source) {
         return new Evidence(
-                new EvidenceId(M19LargeFixtureSupport.deterministicIdentity(namespace, ordinal)),
+                new EvidenceId(identities.of("evidence", namespace, ordinal)),
                 SourceLocator.file(source),
                 Optional.empty(),
                 Optional.empty());
@@ -559,13 +674,25 @@ class M19FullPublishPerformanceGate {
             long ordinal,
             String source,
             String externalId) {
+        return provenance(providerId,
+                (type, space, place) -> M19LargeFixtureSupport.deterministicIdentity(space, place),
+                namespace, ordinal, source, externalId);
+    }
+
+    private Provenance provenance(
+            ProviderId providerId,
+            FixtureIdentities identities,
+            long namespace,
+            long ordinal,
+            String source,
+            String externalId) {
         return new Provenance(
                 providerId,
                 Optional.of("1"),
                 SourceLocator.file(source),
                 Optional.of(externalId),
                 Optional.of("revision-full-publish"),
-                new EvidenceId(M19LargeFixtureSupport.deterministicIdentity(namespace, ordinal)));
+                new EvidenceId(identities.of("evidence", namespace, ordinal)));
     }
 
     private record Stores(

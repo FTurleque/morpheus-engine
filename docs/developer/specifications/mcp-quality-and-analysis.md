@@ -12,7 +12,8 @@ CLI imprime.
 - **Acteurs** : client MCP et le modèle qu'il sert ; une personne ou un script qui lance `quality` ou `analyze-change`.
 - **Inclus** : les outils `get_quality_report` et `analyze_change` ; l'assembleur unique de chacune des deux lectures.
 - **Exclus** : le calcul du rapport ([`quality-report-traceability-cost.md`](quality-report-traceability-cost.md)) et
-  celui de l'analyse ([`../CHANGE_ANALYSIS.md`](../CHANGE_ANALYSIS.md)) ; une route HTTP pour l'analyse, qui n'existe pas.
+  celui de l'analyse ([`../CHANGE_ANALYSIS.md`](../CHANGE_ANALYSIS.md)) ; l'analyse servie en HTTP
+  ([`http-change-analysis`](http-change-analysis.md)).
 
 ## Exigences
 
@@ -49,7 +50,8 @@ HTTP sert le même rapport, entier, sous le nom `project.diagnostics` du manifes
 | `depth` | non | liens suivis depuis les exigences touchées : 2 par défaut, 20 au plus |
 
 `[EXISTANT VÉRIFIÉ]` L'outil lit le workspace enregistré par le provider enregistré, dans son état du moment, et rend le JSON
-de `CompactChangeAnalysisViewService`, celui de la CLI.
+de `CompactChangeAnalysisViewService`, celui de la CLI. L'archive du workspace n'est pas lue
+([`current-workspace-read`](current-workspace-read.md)).
 
 **L'analyse n'écrit rien.** Les identités passent par `ReadOnlyEntityIdentityResolver` : une entité que la base connaît
 garde son identité ; une entité inconnue reçoit une identité propre à l'appel, stable pendant la lecture, jamais
@@ -66,7 +68,8 @@ Chacun est un résultat d'outil `isError: true`, sans effet persisté, et laisse
 | les deux | projet inconnu | `project not found:` et l'identifiant |
 | les deux | projet jamais synchronisé | `project has no ACTIVE snapshot:` et l'identifiant ; le workspace n'est pas lu |
 | les deux | argument hors bornes ou inconnu | l'argument ; la base n'est pas ouverte |
-| `analyze_change` | changement absent du workspace | l'identifiant du changement |
+| `analyze_change` | changement absent du workspace, ou archivé | l'identifiant du changement |
+| `analyze_change` | exigence écrite sous deux sections du changement | le changement, l'exigence et les sections qui l'écrivent |
 | `analyze_change` | provider que le lanceur n'embarque pas | le provider enregistré et ceux qui sont disponibles |
 | `analyze_change` | racine absente, ou qui n'est pas un répertoire local | le projet, sans son chemin |
 | `analyze_change` | lecture refusée par le provider | la raison et ses diagnostics d'erreur, sans chemin du serveur |
@@ -162,7 +165,7 @@ sequenceDiagram
         T-->>C: échec d'outil
     else nominal
         T->>U: analyze
-        U->>R: lire, identités en lecture seule
+        U->>R: lire sans l'archive, identités en lecture seule
         U->>A: comparer au snapshot ACTIVE
         A-->>U: résultat
         U-->>T: résultat
@@ -175,14 +178,14 @@ sequenceDiagram
 
 - `[EXISTANT VÉRIFIÉ]` Le manifeste garde deux capacités, `quality.report` et `project.diagnostics`, pour un seul rapport ;
   leurs notes le disent.
-- `[EXISTANT VÉRIFIÉ]` `evidenceId`, dans une analyse, est donné à chaque lecture : c'est le seul champ, avec les identités
-  des entités inconnues, qui diffère entre deux analyses du même état.
+- `[EXISTANT VÉRIFIÉ]` Deux analyses du même état ne diffèrent que par les identités des entités que la base ne connaît pas,
+  `evidenceId` compris : celles d'une entité déjà synchronisée sont relues.
 
 ## Traçabilité
 
 | Exigence | Scénario | Diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Projet synchronisé | composants | changement actif | [`QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest.java)`#thePagesOfTheReportHoldTheReportTheCommandPrints` ; [`QualityAndChangeAnalysisMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/QualityAndChangeAnalysisMcpToolsTest.java)`#theReportIsReadFromTheSnapshotWithoutTheWorkspaceAndWritesNothing` |
+| R1 | Projet synchronisé | composants | `2026-12-26-serve-the-quality-report-and-change-analysis-to-mcp-clients` | [`QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest.java)`#thePagesOfTheReportHoldTheReportTheCommandPrints` ; [`QualityAndChangeAnalysisMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/QualityAndChangeAnalysisMcpToolsTest.java)`#theReportIsReadFromTheSnapshotWithoutTheWorkspaceAndWritesNothing` |
 | R1 | Projet dont les constats dépassent une page | composants | idem | `QualityAndChangeAnalysisMcpToolsTest#theReportCarriesItsMetricsWholeAndItsFindingsByPage` |
 | R1 | Projet sans snapshot | séquence | idem | `QualityAndChangeAnalysisMcpToolsTest#aProjectWithoutASnapshotIsToldSoByBothTools`, `#anUnknownProjectIsNamedByBothTools` |
 | R2 | Analyse d'un changement proposé | séquence | idem | `QualityAndAnalysisAreAnsweredAlikeByTheCliAndMcpTest#theAnalysisIsTheDocumentTheCommandPrints` |

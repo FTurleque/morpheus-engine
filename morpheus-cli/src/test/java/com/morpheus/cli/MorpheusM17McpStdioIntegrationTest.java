@@ -2,6 +2,7 @@ package com.morpheus.cli;
 
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.read.ProviderReadRequest;
@@ -68,12 +69,13 @@ class MorpheusM17McpStdioIntegrationTest {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         Path fixture = RepositoryRoot.fixture("synthetic-basic");
         try (CliRuntime runtime = CliRuntime.recovering(layout.databasePath(), OperationalRecorder.noop())) {
-            var normalized = new SyntheticSpecificationContentReader()
-                    .read(
-                            ProviderReadRequest.all(fixture, projectId),
-                            new PersistentEntityIdentityResolver(runtime.identities()))
-                    .content()
-                    .orElseThrow();
+            var normalized = PersistentEntityIdentityResolver.readAndRecord(
+                runtime.identities(), resolver -> new SyntheticSpecificationContentReader()
+                        .read(
+                                ProviderReadRequest.all(fixture, projectId),
+                                resolver)
+                        .content()
+                        .orElseThrow());
             new ProjectSnapshotImportService(
                     runtime.snapshots(),
                     runtime.requirements(),
@@ -82,7 +84,7 @@ class MorpheusM17McpStdioIntegrationTest {
                     .publishFull(
                             normalized,
                             Optional.of("m17-mcp-test"),
-                            Instant.parse("2026-07-26T15:00:00Z"));
+                            Instant.parse("2026-07-26T15:00:00Z"), SnapshotPublicationSteps.none());
             return new Seed(projectId.toString(), normalized.changes().getFirst().id().toString());
         }
     }

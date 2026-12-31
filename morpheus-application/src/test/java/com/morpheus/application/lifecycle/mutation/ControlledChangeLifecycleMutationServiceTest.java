@@ -3,7 +3,7 @@ package com.morpheus.application.lifecycle.mutation;
 import com.morpheus.domain.change.lifecycle.ChangeLifecyclePolicy;
 import com.morpheus.application.orchestration.ChangeTransitionEvaluationService;
 import com.morpheus.application.query.PageRequest;
-import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotBusinessContent;
@@ -27,6 +27,7 @@ import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -71,6 +72,7 @@ class ControlledChangeLifecycleMutationServiceTest {
     private final ChangeTransitionEvaluationService evaluation = new ChangeTransitionEvaluationService(
             snapshots, new Content(), new NoRequirements(), new NoLinks());
     private ChangeSourceFiling filing = ChangeSourceFiling.notArchived();
+    private boolean held = true;
     private ChangeWriteCapabilityResolver writeCapability =
             project -> ChangeWriteCapabilityObservation.allowed(WRITER, "Provider explicitly exposes WRITE_CHANGE");
 
@@ -109,6 +111,24 @@ class ControlledChangeLifecycleMutationServiceTest {
     }
 
     @Test
+    void aReplayKeepsItsAnswerOnceTheChangeHasLeftTheSnapshot() {
+        ChangeLifecycleMutationCommand command =
+                command("replay", 0, ChangeLifecycleState.PROPOSED, Optional.empty(), true);
+        ChangeLifecycleMutationResult first = service().apply(command, ChangeLifecycleMutationPolicy.strict());
+        held = false;
+
+        ChangeLifecycleMutationResult replay = service().apply(command, ChangeLifecycleMutationPolicy.strict());
+
+        assertEquals(ChangeLifecycleMutationResultState.ALREADY_APPLIED, replay.state());
+        assertEquals(first.audit(), replay.audit());
+        assertEquals(1, store.attempts.size(), "a replay never reaches the store");
+        ChangeLifecycleMutationCommand another =
+                command("another", 1, ChangeLifecycleState.SPECIFIED, Optional.empty(), true);
+        assertEquals("change not found: " + changeId, assertThrows(ProjectEntityNotFoundException.class,
+                () -> service().apply(another, ChangeLifecycleMutationPolicy.strict())).getMessage());
+    }
+
+    @Test
     void replayingAnAbandonmentRebuildsTheAbandonedLifecycleWithItsReason() {
         ChangeLifecycleMutationCommand command = command(
                 "abandon", 0, ChangeLifecycleState.ABANDONED, Optional.of(ChangeAbandonmentReason.OBSOLETE), true);
@@ -139,12 +159,46 @@ class ControlledChangeLifecycleMutationServiceTest {
     void aMutationOfAChangeTheSourceArchivedIsRefusedAsAnUnknownChangeAndPersistsNothing() {
         filing = ChangeSourceFiling.archived(Optional.empty());
 
-        KnowledgeStoreException refused = assertThrows(KnowledgeStoreException.class, () -> service().apply(
+        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class, () -> service().apply(
                 command("archived", 0, ChangeLifecycleState.PROPOSED, Optional.empty(), true),
                 ChangeLifecycleMutationPolicy.strict()));
 
-        assertEquals("change lifecycle references a change absent from snapshot " + snapshotId + ": " + changeId,
+        assertEquals("change not found: " + changeId,
                 refused.getMessage());
+        assertTrue(store.attempts.isEmpty());
+    }
+
+    /** The archived change exists: every guard of the mutation answers before the evaluation refuses it. */
+    @Test
+    void anArchivedChangeMeetsEveryGuardBeforeTheEvaluationRefusesIt() {
+        filing = ChangeSourceFiling.archived(Optional.empty());
+
+        assertEquals(ChangeLifecycleMutationResultState.REQUIRES_CONFIRMATION, service().apply(
+                command("archived", 0, ChangeLifecycleState.PROPOSED, Optional.empty(), false),
+                ChangeLifecycleMutationPolicy.strict()).state());
+        assertEquals(ChangeLifecycleMutationResultState.CONFLICT, service().apply(
+                command("archived", 3, ChangeLifecycleState.PROPOSED, Optional.empty(), true),
+                ChangeLifecycleMutationPolicy.strict()).state());
+
+        writeCapability = project -> ChangeWriteCapabilityObservation.denied("Project is not registered");
+        assertEquals(ChangeLifecycleMutationResultState.NOT_AUTHORIZED, service().apply(
+                command("archived", 0, ChangeLifecycleState.PROPOSED, Optional.empty(), true),
+                ChangeLifecycleMutationPolicy.strict()).state());
+        assertTrue(store.attempts.isEmpty());
+    }
+
+    @Test
+    void aChangeTheSnapshotDoesNotHoldIsNotFoundWhateverTheWriteCapabilitySays() {
+        writeCapability = project -> ChangeWriteCapabilityObservation.denied("Project is not registered");
+        ChangeId absent = ChangeId.generate();
+        ChangeLifecycleMutationCommand command = new ChangeLifecycleMutationCommand(
+                ChangeLifecycleMutationId.generate(), new ChangeLifecycleIdempotencyKey("absent"), projectId, absent,
+                ChangeLifecycleRevision.initial(), ChangeLifecycleState.PROPOSED, Optional.empty(), false, "maintainer", NOW);
+
+        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
+                () -> service().apply(command, ChangeLifecycleMutationPolicy.strict()));
+
+        assertEquals("change not found: " + absent, refused.getMessage());
         assertTrue(store.attempts.isEmpty());
     }
 
@@ -418,9 +472,9 @@ class ControlledChangeLifecycleMutationServiceTest {
             ChangeProposal change = new ChangeProposal(changeId, projectId, Optional.of("change"), "Change", "Intent",
                     List.of(), List.of(), List.of(), filing, provenance());
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(), List.of(), List.of(),
-                    List.of(change), List.of(), List.of(), List.of(), List.of(),
+                    held ? List.of(change) : List.of(), List.of(), List.of(), List.of(), List.of(),
                     List.of(new Evidence(EVIDENCE, SourceLocator.file("changes/c.md"), Optional.empty(),
-                            Optional.empty()))));
+                            Optional.empty())), 0, RequirementHistory.none()));
         }
 
         @Override public void putSnapshotContent(SnapshotBusinessContent snapshotContent) {

@@ -25,13 +25,9 @@ public final class FixtureBoundedMcpServer {
                 .serverInfo("fixture-bounded-transport", "1.0")
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
                 .validateToolInputs(true)
+                .tools(tool(TOOL_ECHO, arguments -> String.valueOf(arguments.getOrDefault("value", ""))),
+                        tool(TOOL_LARGE, FixtureBoundedMcpServer::large))
                 .build();
-        server.addTool(tool(TOOL_ECHO, arguments -> String.valueOf(arguments.getOrDefault("value", ""))));
-        server.addTool(tool(TOOL_LARGE, arguments -> {
-            Object requested = arguments.getOrDefault("size", 4096);
-            int size = requested instanceof Number number ? number.intValue() : Integer.parseInt(String.valueOf(requested));
-            return "x".repeat(Math.max(0, size));
-        }));
         try {
             Thread.currentThread().join();
         } catch (InterruptedException interrupted) {
@@ -39,6 +35,12 @@ public final class FixtureBoundedMcpServer {
         } finally {
             server.close();
         }
+    }
+
+    private static String large(Map<String, Object> arguments) {
+        Object requested = arguments.getOrDefault("size", 4096);
+        int size = requested instanceof Number number ? number.intValue() : Integer.parseInt(String.valueOf(requested));
+        return "x".repeat(Math.max(0, size));
     }
 
     private static McpServerFeatures.SyncToolSpecification tool(

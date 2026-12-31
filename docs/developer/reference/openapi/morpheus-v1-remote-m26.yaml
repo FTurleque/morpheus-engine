@@ -283,6 +283,29 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '504':
           $ref: '#/components/responses/RelayedWriteOutcomeUnknown'
+  /projects/{projectId}/changes/{changeId}/analysis:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ChangeId'
+    get:
+      summary: Remote overlay of the analysis of a change (morpheus-v1.yaml).
+      description: >-
+        Requires WRITE although it changes nothing: the server reads the whole workspace, unpublished files
+        included. Relayed to the local API on the writes' deadline: the deadline follows the role,
+        so this GET has it too. After a 504 the request can be sent again, since an analysis writes nothing.
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '502':
+          $ref: '#/components/responses/UpstreamResponseTooLarge'
+        '503':
+          $ref: '#/components/responses/RelayRefusedAsUnavailable'
+        '504':
+          $ref: '#/components/responses/RelayedWriteOutcomeUnknown'
   /projects/{projectId}/changes/{changeId}/lifecycle-transitions:
     parameters:
       - $ref: '#/components/parameters/ProjectId'
@@ -498,6 +521,25 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+    RelayRefusedAsUnavailable:
+      description: >-
+        ACCESS_JOURNAL_UNAVAILABLE: the access record of a WRITE or ADMIN request could not be written, so the request
+        was not relayed. AUTH_STORE_UNAVAILABLE: the identity file could not be read or trusted, so no caller was
+        authenticated.
+        UPSTREAM_INTERRUPTED: the facade was interrupted while it waited for the local answer or for a response slot; the
+        request may have been relayed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    UpstreamResponseTooLarge:
+      description: >-
+        UPSTREAM_LENGTH_REQUIRED: the local answer declares no bounded length. UPSTREAM_RESPONSE_TOO_LARGE: it is over
+        the facade's response bound. Either way it is refused whole, never cut.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
     Unauthenticated:
       description: Missing, invalid, rotated or revoked Bearer token
       content:
@@ -513,7 +555,8 @@ components:
     TooManyRequests:
       description: >-
         Explicit M26 concurrent request or aggregate proxy-response budget reached, or, for a backup,
-        DATABASE_WORKERS_BUSY: every database worker of the facade stayed taken for the admission wait
+        DATABASE_WORKERS_BUSY: every database worker of the facade stayed taken for the admission wait. The local API
+        behind the facade answers LOCAL_SERVER_BUSY, with Retry-After, when every database worker of its own did.
       content:
         application/json:
           schema:

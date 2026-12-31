@@ -60,8 +60,7 @@ preuve de soutien (fabrique dans
 constructeur public (le canonique), cite `RecordSingleConstructorArchitectureTest`, interdit un second constructeur
 public comme shim de compatibilité, et nomme les deux choses qui n'en sont pas : une méthode `default` qui donne à un
 port un repli correct (`VersionedRequirementStore.listCurrentRequirementVersions`) et un nom public conservé par une
-décision du manifeste de convergence (l'outil MCP `check_product_update`, ligne `product.update-discovery` de
-[`contracts/public-surfaces.tsv`](../../../contracts/public-surfaces.tsv)).
+décision du manifeste de convergence ([`contracts/public-surfaces.tsv`](../../../contracts/public-surfaces.tsv)).
 
 ## Diagrammes
 
@@ -116,7 +115,7 @@ classDiagram
     }
     class NormalizedProjectContent {
         <<record>>
-        +NormalizedProjectContent(douze composantes)
+        +NormalizedProjectContent(treize composantes)
         +currentSpecificationsOnly()$ NormalizedProjectContent
         +withoutAcceptanceCriteria()$ NormalizedProjectContent
     }
@@ -145,21 +144,22 @@ des deux fabriques de `NormalizedProjectContent` sont omis du dessin.
   dans son motif) : un second constructeur public que seuls les tests appellent reste refusé par
   `RecordSingleConstructorArchitectureTest`, pas par elle.
 - `[EXISTANT VÉRIFIÉ]` **Preuve manquante pour « No source claims compatibility… » (R3).** Aucun test ne parcourt les
-  Javadoc de `src/main/java`. Une recherche manuelle (2026-11-04) relève : la Javadoc de classe de `MorpheusApiService`
-  (« compatibility delegation only »), qui décrit une façade et ne justifie aucun élément (la même observation figure
-  dans les tâches du changement archivé), et le texte « Compatibility stub » de la description d'outil de
-  `MorpheusProductMcpTools`, qui est le stub déclaré au manifeste. Ces deux correspondances ne sont ni « disparues » ni
-  le seul stub : la lettre du scénario (« each match is either gone or is the declared stub ») n'est donc pas tenue à
-  la lettre pour la première. `[QUESTION]` Faut-il reformuler cette Javadoc ou assouplir le scénario ?
+  Javadoc de `src/main/java`. La recherche manuelle du 2026-11-04 relevait deux correspondances : la Javadoc de classe de
+  `MorpheusApiService` (« compatibility delegation only »), qui décrit une façade et ne justifie aucun élément (la même
+  observation figure dans les tâches du changement archivé), et le texte « Compatibility stub » de la description d'outil de
+  `MorpheusProductMcpTools`, alors stub déclaré au manifeste. Seule la première existe encore : l'outil de la seconde est
+  retiré, et le manifeste ne déclare plus aucun stub. La lettre du scénario (« each match is either gone or is the declared
+  stub ») n'est donc pas tenue pour la Javadoc de `MorpheusApiService`. `[QUESTION]` Faut-il reformuler cette Javadoc, ou
+  assouplir le scénario, qui cite encore un stub déclaré ?
 - `[EXISTANT VÉRIFIÉ]` Le test ne voit pas `morpheus-provider-testkit` (hors de l'ensemble importé,
   `ImportedClasspathCompletenessTest`) : son unique record a été lu à la main lors du changement archivé. La spec
   vise « un module du produit » sans nommer cette limite.
 - `[EXISTANT VÉRIFIÉ]` Aucun test ne lit la page de règle (R3, première phrase) : le texte de
   `.claude/rules/code-style.md` n'est pas comparé à l'exigence.
-- `[DÉCISION]` La version d'API du SDK reste `ProviderSdk.API_VERSION` : le retrait des constructeurs de `Constraint`
-  et `NormalizedProjectContent` est une rupture de source pour les auteurs de plugins, déclarée dans les notes de
-  version, sans nouvelle version d'API (réponse du mainteneur consignée à la tâche 0.1 du changement archivé). Voir
-  [`../PROVIDER_SDK.md`](../PROVIDER_SDK.md).
+- `[DÉCISION]` Le retrait des constructeurs de `Constraint` et `NormalizedProjectContent` est une rupture pour les auteurs de
+  plugins, déclarée dans les notes de version de 1.2.1, sans nouvelle version d'API (réponse du mainteneur consignée à la
+  tâche 0.1 du changement archivé). `ProviderSdk.API_VERSION` vaut 2 depuis 1.2.6, où `NormalizedProjectContent` gagne un
+  composant : toute rupture binaire d'un type exposé la fait monter. Voir [`../PROVIDER_SDK.md`](../PROVIDER_SDK.md).
 
 ## Traçabilité
 

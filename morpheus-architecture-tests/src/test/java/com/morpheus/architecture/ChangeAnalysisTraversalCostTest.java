@@ -19,6 +19,7 @@ import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
 import com.morpheus.domain.requirement.RequirementDeltaId;
 import com.morpheus.domain.requirement.RequirementDeltaKind;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -99,7 +100,8 @@ class ChangeAnalysisTraversalCostTest {
         snapshots.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
         content.putSnapshotContent(new SnapshotBusinessContent(
                 snapshotId, versionId, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of()));
+                List.of(),
+                0, RequirementHistory.none()));
 
         RequirementId rootId = RequirementId.generate();
         Requirement root = new Requirement(

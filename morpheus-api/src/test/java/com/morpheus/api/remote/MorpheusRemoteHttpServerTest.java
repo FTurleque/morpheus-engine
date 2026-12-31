@@ -22,6 +22,7 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
@@ -50,10 +51,23 @@ class MorpheusRemoteHttpServerTest {
         ApiTestProviders.openSpecWorkspace(allowedWorkspace);
         Path outsideWorkspace = Files.createDirectory(temp.resolve("outside-workspace"));
         ProjectSpecificationId persistedOutsideProject = ProjectSpecificationId.generate();
+        Path unpackagedWorkspace = Files.createDirectory(allowedWorkspaceRoot.resolve("unpackaged"));
+        ProjectSpecificationId persistedUnpackagedProject = ProjectSpecificationId.generate();
+        ProjectSpecificationId projectGoneInside = ProjectSpecificationId.generate();
+        ProjectSpecificationId projectGoneOutside = ProjectSpecificationId.generate();
         try (SqliteSpecificationKnowledgeStore store = new SqliteSpecificationKnowledgeStore(database)) {
             store.putProject(new ProjectStoreEntry(
                     persistedOutsideProject,
                     SourceLocator.file(outsideWorkspace.toString()), new ProviderId("openspec")));
+            store.putProject(new ProjectStoreEntry(
+                    persistedUnpackagedProject,
+                    SourceLocator.file(unpackagedWorkspace.toString()), new ProviderId("retired")));
+            store.putProject(new ProjectStoreEntry(
+                    projectGoneInside,
+                    SourceLocator.file(allowedWorkspaceRoot.resolve("gone").toString()), new ProviderId("openspec")));
+            store.putProject(new ProjectStoreEntry(
+                    projectGoneOutside,
+                    SourceLocator.file(temp.resolve("gone-outside").toString()), new ProviderId("openspec")));
         }
         // Make backup requests long enough for a deterministic maxConcurrent=1 saturation proof.
         try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
@@ -147,6 +161,16 @@ class MorpheusRemoteHttpServerTest {
             HttpResponse<String> outsideRegistration = send(
                     client, base.resolve("/api/v1/projects"), "POST", write.token(), registrationBody(outsideWorkspace));
             assertOutsideWorkspaceRegistrationRejected(outsideRegistration, outsideWorkspace);
+            HttpResponse<String> absentOutsideRegistration = send(client, base.resolve("/api/v1/projects"), "POST",
+                    write.token(), registrationBody(temp.resolve("never-created")));
+            assertEquals(400, absentOutsideRegistration.statusCode());
+            assertEquals(outsideRegistration.body(), absentOutsideRegistration.body());
+            for (String drive : List.of(unmountedDrive(), temp.getRoot().toString().substring(0, 1) + ":")) {
+                HttpResponse<String> driveRelativeRegistration = send(client, base.resolve("/api/v1/projects"), "POST",
+                        write.token(), registrationBody(Path.of(drive + "x")));
+                assertEquals(400, driveRelativeRegistration.statusCode(), driveRelativeRegistration.body());
+                assertEquals(outsideRegistration.body(), driveRelativeRegistration.body());
+            }
 
             Path traversingWorkspace = allowedWorkspace.resolve("..").resolve("project");
             HttpResponse<String> traversalRegistration = send(
@@ -160,6 +184,24 @@ class MorpheusRemoteHttpServerTest {
                     write.token(),
                     null);
             assertPersistedOutsideProjectSyncRejected(persistedOutsideSync, outsideWorkspace);
+
+            HttpResponse<String> goneOutsideSync = send(
+                    client, base.resolve("/api/v1/projects/" + projectGoneOutside + "/sync"), "POST", write.token(), null);
+            assertPersistedOutsideProjectSyncRejected(goneOutsideSync, temp.resolve("gone-outside"));
+            HttpResponse<String> goneInsideSync = send(
+                    client, base.resolve("/api/v1/projects/" + projectGoneInside + "/sync"), "POST", write.token(), null);
+            assertEquals(409, goneInsideSync.statusCode(), goneInsideSync.body());
+            assertTrue(goneInsideSync.body().contains("project workspace is no longer a directory: " + projectGoneInside),
+                    goneInsideSync.body());
+            assertFalse(goneInsideSync.body().contains("allowed-workspaces"), goneInsideSync.body());
+
+            HttpResponse<String> unpackagedProviderSync = send(
+                    client,
+                    base.resolve("/api/v1/projects/" + persistedUnpackagedProject + "/sync"),
+                    "POST",
+                    write.token(),
+                    null);
+            assertUnpackagedProviderSyncNamesTheProvidersOnly(unpackagedProviderSync);
 
             Path linkedWorkspace = allowedWorkspaceRoot.resolve("linked-outside");
             if (createSymlink(linkedWorkspace, outsideWorkspace)) {
@@ -193,6 +235,13 @@ class MorpheusRemoteHttpServerTest {
                     + "&sha256=" + trustedPin);
             HttpResponse<String> adminCannotProbeOutsideWorkspace = send(
                     client, outsideProbe, "POST", admin.token(), null);
+
+            HttpResponse<String> adminCannotProbeAbsentOutsideWorkspace = send(
+                    client, URI.create(base + "/provider-plugins/probe?pluginId=missing&workspace="
+                            + URLEncoder.encode(temp.resolve("never-created").toString(), StandardCharsets.UTF_8)
+                            + "&sha256=" + trustedPin), "POST", admin.token(), null);
+            assertEquals(400, adminCannotProbeAbsentOutsideWorkspace.statusCode());
+            assertEquals(adminCannotProbeOutsideWorkspace.body(), adminCannotProbeAbsentOutsideWorkspace.body());
 
             URI clientSelectedDirectory = URI.create(
                     pinnedProbe + "&directory=" + URLEncoder.encode(temp.resolve("attacker-plugins").toString(), StandardCharsets.UTF_8));
@@ -365,7 +414,18 @@ class MorpheusRemoteHttpServerTest {
 
     private void assertPersistedOutsideProjectSyncRejected(HttpResponse<String> persistedOutsideSync, Path outsideWorkspace) {
         assertEquals(400, persistedOutsideSync.statusCode(), persistedOutsideSync.body());
-        assertFalse(persistedOutsideSync.body().contains(outsideWorkspace.toString()));
+        assertTrue(persistedOutsideSync.body().contains("workspace is outside the server-configured allowed roots"),
+                () -> "the answer tells whether the directory exists: " + persistedOutsideSync.body());
+        assertFalse(persistedOutsideSync.body().contains(outsideWorkspace.getFileName().toString()),
+                persistedOutsideSync.body());
+    }
+
+    private void assertUnpackagedProviderSyncNamesTheProvidersOnly(HttpResponse<String> unpackagedProviderSync) {
+        String body = unpackagedProviderSync.body();
+        assertEquals(409, unpackagedProviderSync.statusCode(), body);
+        assertTrue(body.contains("the provider of this project is not packaged by this launcher: retired"
+                + "; packaged providers: openspec, structured-markdown"), body);
+        assertFalse(body.contains("allowed-workspaces"), body);
     }
 
     private void assertLinkedOutsideWorkspaceRejected(HttpResponse<String> linkedRegistration) {
@@ -493,6 +553,15 @@ class MorpheusRemoteHttpServerTest {
         assertEquals(401, revokedReader.statusCode(), revokedReader.body());
         assertEquals(200, finalStatus.statusCode());
         assertTrue(finalStatus.body().contains("\"throttledRequests\":"));
+    }
+
+    /** A drive no volume is mounted on, whatever this machine has. */
+    private static String unmountedDrive() {
+        List<String> mounted = new ArrayList<>();
+        FileSystems.getDefault().getRootDirectories().forEach(root -> mounted.add(root.toString().substring(0, 1)));
+        return "ZYXWVUTSRQPONMLKJIHGFED".chars().mapToObj(Character::toString)
+                .filter(letter -> !mounted.contains(letter))
+                .findFirst().orElseThrow() + ":";
     }
 
     private String registrationBody(Path workspace) {

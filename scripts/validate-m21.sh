@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-1.2.5}"
+VERSION="${1:-1.2.6}"
 SKIP_PORTABLE="${MORPHEUS_M21_SKIP_PORTABLE:-false}"
 BASE_REF="${MORPHEUS_M21_BASE_REF:-origin/main}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,6 +22,7 @@ RATCHETS="$REPO/config/m21-quality-ratchets.properties"
 TESTS_MINIMUM="$(read_quality_ratchet "$RATCHETS" testsMinimum integer)"
 GENERATED_TESTS_MINIMUM="$(read_quality_ratchet "$RATCHETS" generatedTestsMinimum integer)"
 ARCH_TESTS_MINIMUM="$(read_quality_ratchet "$RATCHETS" architectureTestsMinimum integer)"
+PRESENCE_FLOOR_MARGIN="$(read_quality_ratchet "$RATCHETS" presenceFloorMarginMaximum integer)"
 # Both scales are read so that a missing key fails here rather than in whichever gate happens to run first.
 # Only the aggregate pair is compared below: this validator concludes on the canonical measurement.
 PER_MODULE_LINE_COVERAGE_MINIMUM="$(read_quality_ratchet "$RATCHETS" perModuleLineCoverageMinimum ratio)"
@@ -69,6 +70,11 @@ if (( ARCH_TESTS < ARCH_TESTS_MINIMUM )); then
   exit 1
 fi
 printf '%s\n' "Architecture: PASS ($ARCH_TESTS written, baseline >= $ARCH_TESTS_MINIMUM)"
+. "$SCRIPT_DIR/lib/presence-floor.sh"
+warn_forgotten_presence_floors "$PRESENCE_FLOOR_MARGIN" \
+  testsMinimum "$WRITTEN" "$TESTS_MINIMUM" \
+  generatedTestsMinimum "$GENERATED" "$GENERATED_TESTS_MINIMUM" \
+  architectureTestsMinimum "$ARCH_TESTS" "$ARCH_TESTS_MINIMUM"
 
 COVERAGE="$REPO/morpheus-architecture-tests/target/m21-aggregate-coverage-summary.txt"
 bash "$SCRIPT_DIR/lib/require-aggregate-coverage-evidence.sh" "$COVERAGE"
@@ -217,4 +223,7 @@ provenance=PASS
 portable=$([[ "$SKIP_PORTABLE" == true ]] && echo false || echo true)
 postGateExecutableDelta=NONE
 EOF
+if (( ${#PRESENCE_FLOOR_WARNINGS[@]} > 0 )); then
+  printf '%s\n' "${PRESENCE_FLOOR_WARNINGS[@]}" >> "$OUTPUT/validation-summary.txt"
+fi
 cat "$OUTPUT/validation-summary.txt"

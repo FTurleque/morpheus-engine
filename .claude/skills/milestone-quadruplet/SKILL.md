@@ -29,8 +29,9 @@ touché. Le dispatcher est `scripts/validate.cmd` → `scripts/validate.ps1`.
 **Passer la version explicitement.** Chaque validateur a une version par défaut datée de son
 milestone : un appel sans argument valide contre une version morte et échoue sur la version du
 lanceur empaqueté. Lire la version courante avec [live-numbers](../live-numbers/SKILL.md) et la
-passer. Le hook `pre-bash` avertit quand l'argument manque. Exception : `m19` ne prend aucune version
-(`scripts\validate.cmd m19`).
+passer. Le hook `pre-bash` avertit quand l'argument manque. Exception : `m19` ne prend aucune version :
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate-m19.ps1` (Windows),
+`bash scripts/validate-m19.sh` (Linux).
 
 ## Écrire la suite ArchUnit
 

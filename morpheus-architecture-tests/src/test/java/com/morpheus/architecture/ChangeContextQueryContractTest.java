@@ -35,6 +35,7 @@ import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
 import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -490,7 +491,8 @@ class ChangeContextQueryContractTest {
                 source.designDecisions(),
                 source.tasks(),
                 List.of(),
-                source.evidence());
+                source.evidence(),
+                0, RequirementHistory.none());
     }
 
     private void assertActiveShape(ChangeContextResult result, Fixture fixture) {
@@ -675,7 +677,8 @@ class ChangeContextQueryContractTest {
                     List.of(decision),
                     List.of(task),
                     List.of(),
-                    List.of(evidence));
+                    List.of(evidence),
+                    0, RequirementHistory.none());
 
             return new Fixture(
                     projectId,

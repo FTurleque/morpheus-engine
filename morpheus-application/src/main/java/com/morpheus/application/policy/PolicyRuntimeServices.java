@@ -8,6 +8,7 @@ import com.morpheus.application.query.dsl.QueryExecutionService;
 import com.morpheus.application.composition.CompositionStateStore;
 import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.PortfolioStore;
+import com.morpheus.application.store.RegisteredProjects;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.store.TraceabilityStore;
@@ -57,6 +58,7 @@ public record PolicyRuntimeServices(PolicyPackService registry, PolicyEvaluation
                 new PolicyEvaluationService(
                         policies, new DefaultPolicyFactResolver(
                                 constraints, lifecycle, quality, queries,
-                                new CompositionQueryService(snapshots, compositions))));
+                                new CompositionQueryService(snapshots, content, compositions)),
+                        new RegisteredProjects(snapshots)));
     }
 }

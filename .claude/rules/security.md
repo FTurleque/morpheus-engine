@@ -10,6 +10,7 @@ paths:
   - ".github/workflows/**"
   - "distribution/**"
   - "SECURITY.md"
+  - ".claude/settings.json"
   - "**/ExternalJarIntegrity.java"
   - "**/PeerLaunchSettings*.java"
   - "**/UpdateDiscoveryService.java"
@@ -17,8 +18,9 @@ paths:
 
 # Règles — Sécurité (D2 + M22 + M26 + audit 2026-08-26)
 
-Toutes ces invariants sont **assertés textuellement** dans les sources par les tests d'architecture.
-Supprimer une de ces chaînes casse le build.
+Les chaînes des tables de `.claude/commands/security-audit.md` sont comparées aux sources par
+`SecurityAuditCommandAnchorsTest` : en supprimer une du code casse le build. Tout autre invariant de cette page est tenu par le
+test que sa ligne nomme ; sans test nommé, chercher le test avant de conclure qu'il est tenu par la revue.
 
 ## Secrets — règle absolue
 
@@ -44,7 +46,7 @@ Supprimer une de ces chaînes casse le build.
 
 ## Serveur local — loopback obligatoire
 
-- `MorpheusHttpServer` → `LoopbackHostPolicy.requireLoopbackAddress`
+- `MorpheusLocalHttpServerBootstrap` → `LoopbackHostPolicy.requireLoopbackAddress`
 - `ApiLaunchOptions` → `LoopbackHostPolicy.requireLoopback`
 - Toute exposition non-loopback **exige le mode remote explicite**
 - Toute réponse locale pose le même jeu d'en-têtes, déclaré une fois dans
@@ -141,7 +143,8 @@ Supprimer une de ces chaînes casse le build.
   le filtre de valeurs (`ServerLocationDisclosure`) les refuserait de toute façon. Le remote apprend **qu'une**
   résolution a eu lieu — le code et le détail `pathResolved`, seul ajouté à l'allowlist — **jamais vers quoi**. Ne
   pas ajouter une clé de chemin à `REMOTE_SAFE_DETAIL_KEYS`, ni une troisième vue « semi-remote » pour la faire passer
-- La copie vérifiée d'un JAR épinglé (`ExternalJarIntegrity.stageVerifiedCopy`) est marquée `deleteOnExit` et son
+- La copie vérifiée d'un JAR épinglé (`ExternalJarIntegrity.stageVerifiedCopy`) est créée vide par `createPrivateFile`,
+  remplie sans être recréée, puis vérifiée : **jamais** `Files.copy` vers elle. Elle est marquée `deleteOnExit` et son
   nom ne porte aucune partie du pin ; le résidu après `SIGKILL`/crash est documenté dans `SECURITY.md`, **jamais**
   balayé au démarrage (impossible de le distinguer de la copie vivante d'une autre instance)
 - Le probe (exécution de code tiers) est :
@@ -156,11 +159,28 @@ Supprimer une de ces chaînes casse le build.
 - Un manifeste distant utilise **uniquement `https:`** ; `http:` est refusé avant tout I/O réseau.
 - La découverte reste read-only : aucun téléchargement, installation ou exécution automatique de l'artefact annoncé.
 
+## Fichiers d'état et de journal — privés dès leur création
+
+- Un fichier d'état ou de journal est créé **vide et privé** par `LocalWritePermissionHardener.createPrivateFile` (ou
+  `createPrivateFileIfAbsent`), puis rempli. Les droits sont contrôlés à l'ouverture : **jamais** créer, écrire puis durcir.
+- Un répertoire absent est créé par `hardenDirectory`, **avant** l'ouverture du verrou ou de la base ; jamais de
+  `Files.createDirectories` devant lui.
+- Remplir par `FileChannel.open` sans `CREATE`, jamais par `Files.copy` : il recrée la cible avec les droits de la source.
+- `StateFileCreationArchitectureTest` refuse les créations du JDK dans `com.morpheus.store.sqlite`,
+  `com.morpheus.application.operability`, `com.morpheus.api.remote` et `com.morpheus.api.local`. `StandardOpenOption.CREATE`
+  y est réservé aux classes qui ouvrent un verrou, vide, et une connexion SQLite aux classes nommées. Dans une classe
+  nommée, elle ne dit pas quel fichier est ouvert, et elle ne voit pas ceux que SQLite crée lui-même.
+- Le `-journal` d'une base est créé privé par `SqliteDatabaseSecurity.preparePrivateJournal`, une fois les premières pages
+  écrites : SQLite supprime un journal trouvé à côté d'une base sans page.
+- Le refus d'une copie porte un motif fixe (`PrivateFileRefusal`), jamais le message du durcisseur, qui peut nommer un chemin.
+- La garantie et ses limites sont dans `SECURITY.md`, section « Files that hold the state ».
+
 ## Persistance SQLite
 
 - Schéma supporté : `SqliteSchemaManager.SUPPORTED_SCHEMA_VERSION` — lire la constante, ne jamais recopier sa valeur ici (cf. `rules/meta.md`) ; `SqliteServerMaintenance` doit la consommer, jamais restituer un littéral
-- Backup : `VACUUM INTO` + `PRAGMA integrity_check` + `tryLock` + `ATOMIC_MOVE`
-- Restore : exige une **`explicit confirmation`**, et reste `EXPLICITLY_OFFLINE_ONLY`
+- Backup : fichier créé privé, puis `VACUUM INTO` + `PRAGMA integrity_check`
+- Restore : exige une **`explicit confirmation`**, reste `EXPLICITLY_OFFLINE_ONLY`, prend le bail du serveur (`tryLock`) et
+  met l'ancienne base et ses fichiers annexes en quarantaine par `ATOMIC_MOVE`
 - `SqliteTransactionRunner` doit gérer `catch (Error failure)` + `rollbackSuppressing(connection, failure)`
 - Ouvrir les connexions via `SqliteConnectionScope.open(databasePath, recorder)` — il n'y a pas d'ouverture sans recorder, et la portée y compte sa connexion et sa vérification de schéma (plus aucun compteur statique, ADR-0115) : depuis le 15/10/2026 une seule classe,
   `SqliteOperationRuntime`, construit les stores d'une opération et ouvre la portée avant eux, pour les trois transports — une connexion et une vérification de
@@ -189,6 +209,14 @@ Supprimer une de ces chaînes casse le build.
 - La répétition signe avec une identité auto-signée créée pour l'exécution et retirée de **tous** les magasins
   (`New-SelfSignedCertificate` en dépose aussi une copie parmi les autorités intermédiaires) ; elle n'ajoute jamais de
   certificat à un magasin racine (`GateReachabilityArchitectureTest`).
+
+## Autorisations d'agent partagées
+
+- Une règle `allow` de `.claude/settings.json` vaut pour tout contributeur : elle nomme un script exact du dépôt, sans `..`, et son
+  seul joker est le dernier mot, juste après le nom de ce script (`AgentConfigurationTrustTest`).
+- **Jamais** un programme ou un interpréteur suivi d'un joker (`git *`, `bash *`, `powershell -Command *`) : le test le refuse aussi.
+- `./mvnw *` approuve tout but Maven, et un script autorisé exécute ce que contient l'arbre de travail : ces règles réduisent ce
+  qui évite la confirmation, elles ne sont pas un bac à sable. Limites : `docs/developer/specifications/agent-configuration-trust.md`.
 
 ## Chaîne d'approvisionnement CI
 

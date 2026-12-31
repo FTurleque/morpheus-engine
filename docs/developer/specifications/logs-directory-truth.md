@@ -31,8 +31,12 @@ soit pas annoncé.
 - **Borne** : `MAX_FILE_BYTES` par fichier ; l'événement qui franchirait la borne ouvre un nouveau fichier ; les
   générations précédentes sont `.1` (la plus récente) à `.<KEPT_GENERATIONS>` ; la plus ancienne est supprimée. Un
   événement plus grand que la borne est écrit seul. Les valeurs sont dans les constantes, pas recopiées ici.
-- **Privé** : répertoire et fichiers passent par `LocalWritePermissionHardener`.
-- **Refus** : répertoire non créable, non privé ou fichier non écrivable : `OperationalLogFileException` dont le message
+- **Privé** : répertoire et fichiers passent par `LocalWritePermissionHardener`. Un fichier est créé vide et privé, à
+  l'ouverture comme à chaque rotation, avant de recevoir un événement. À l'ouverture, le fichier courant et chaque
+  génération déjà présents sont restreints au compte, et leurs événements sont gardés ; ils ne le sont pas de nouveau à
+  chaque événement.
+- **Refus** : répertoire non créable, répertoire ou fichier non privé, autre chose qu'un fichier au nom du journal ou d'une
+  génération : `OperationalLogFileException` dont le message
   commence par `OPERATIONAL_LOG_FILE_UNUSABLE` (`REFUSAL`) et nomme `MORPHEUS_LOGS_DIR` ; le lanceur sort avec
   `CliExitCode.IO_ERROR` avant toute action, sans repli sur la sortie d'erreur.
 - **Écriture perdue après ouverture** : comptée dans `operational.log.write.failed`, l'événement est abandonné.
@@ -89,25 +93,30 @@ seule source. Le socle applicatif ne connaît pas la disposition du processus ; 
 
 ### Comment un événement arrive-t-il dans le fichier, et quand tourne-t-il ?
 
-Type : activité · Existant vérifié (`RotatingOperationalLogFile.write`, `rotate`) · Exigence R1, scénarios « The file is bounded » et
-« The file is private ».
+Type : activité · Existant vérifié (`RotatingOperationalLogFile.openFile`, `write`, `rotate`) · Exigence R1, scénarios « The file is
+bounded », « The file is private » et « A log file found open to other accounts ».
 
 ```mermaid
 flowchart TD
-    E["événement émis par le puits file"] --> C["créer le fichier privé s'il manque"]
+    O["ouverture du journal"] --> P["restreindre le fichier courant et les générations présents"]
+    P --> T{"tous privés ?"}
+    T -- non --> X["refus OPERATIONAL_LOG_FILE_UNUSABLE, lancement arrêté"]
+    T -- oui --> E["événement émis par le puits file"]
+    E --> C["créer le fichier, déjà privé, s'il manque"]
     C --> S{"taille actuelle > 0 et taille + ligne > borne ?"}
     S -- non --> A["ajouter la ligne"]
     S -- oui --> R["supprimer la plus ancienne génération"]
     R --> D["décaler N-1 vers N, ... 1 vers 2"]
     D --> M["fichier courant devient .1"]
-    M --> N["créer un nouveau fichier privé"]
+    M --> N["créer un nouveau fichier, déjà privé"]
     N --> A
     A --> OK["fin"]
     C -. "IOException" .-> F["compteur operational.log.write.failed, événement perdu"]
     A -. "IOException" .-> F
 ```
 
-La taille est relue à chaque événement : la borne tient sans fichier gardé ouvert. La génération la plus ancienne
+La restriction n'a lieu qu'à l'ouverture : la refaire coûterait une écriture de droits par ligne. La taille est relue à
+chaque événement : la borne tient sans fichier gardé ouvert. La génération la plus ancienne
 disparaît avant le décalage des autres. Un échec d'écriture ne remonte pas à l'appelant, il est compté.
 
 ### Que se passe-t-il au lancement en mode `file` ?
@@ -161,9 +170,8 @@ lancement : il n'y a pas de repli sur la sortie d'erreur. Une écriture perdue a
 
 ## Écarts et questions ouvertes
 
-- `[EXISTANT VÉRIFIÉ]` « The file is private » : le test des permissions
-  (`theDirectoryAndTheFilesArePrivateToTheAccount`) est `@EnabledOnOs({LINUX, MAC})`. Preuve manquante sous Windows
-  pour la valeur des permissions (la classe `LocalWritePermissionHardener` a ses propres tests, hors de cette page).
+- `[EXISTANT VÉRIFIÉ]` Un descripteur qu'un autre compte a ouvert avant la restriction d'un fichier trop ouvert lit ce fichier
+  jusqu'à sa rotation. Le fichier suivant naît privé.
 - `[EXISTANT VÉRIFIÉ]` La moitié négative de l'exigence (« otherwise the directory MUST NOT be resolved, printed or
   documented ») n'a pas de test propre : la commande `paths` imprime `logs=` dans tous les modes, et l'exigence est
   tenue parce qu'un mode, `file`, écrit là.
@@ -178,7 +186,8 @@ lancement : il n'y a pas de repli sur la sortie d'erreur. Une écriture perdue a
 |---|---|---|---|---|
 | R1 | The file mode writes where the layout says | composants, séquence de lancement | archive `2026-10-16-leave-a-trace-when-a-failure-is-swallowed` | [`OperationalLogFileLaunchTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/OperationalLogFileLaunchTest.java)`#theDirectoryNamedIsTheOneThePathsCommandPrintsForTheSameArguments` ; `#aProcessAskedForAFileRunsAndLeavesItInTheLogsDirectory` |
 | R1 | The file is bounded | organigramme de rotation | idem | [`RotatingOperationalLogFileTest`](../../../morpheus-application/src/test/java/com/morpheus/application/operability/RotatingOperationalLogFileTest.java)`#theEventThatWouldCrossTheBoundStartsANewFileAndOnlyTheKeptGenerationsRemain` ; `#anEventLargerThanTheBoundIsWrittenAloneRatherThanLost` |
-| R1 | The file is private | idem | idem | `RotatingOperationalLogFileTest#theDirectoryAndTheFilesArePrivateToTheAccount` (Linux et macOS seulement ; preuve manquante sous Windows) |
+| R1 | The file is private | idem | idem | création observée : [`LocalWritePermissionHardenerTest`](../../../morpheus-application/src/test/java/com/morpheus/application/files/LocalWritePermissionHardenerTest.java)`#createsAPrivateFileWithItsFinalPosixPermissionsInADirectoryOthersCanTraverse` (Linux, macOS) et `#createsAPrivateFileThatInheritsNoReadRightFromItsDirectory` (Windows) ; emploi par le journal : `StateFileCreationArchitectureTest` ; état final : `RotatingOperationalLogFileTest#theDirectoryAndTheFilesArePrivateToTheAccount` et `#aRotationInADirectoryOthersCanTraverseLeavesOnlyPrivateFiles` (Linux, macOS), `#theFilesThatInheritedAReadRightAreRestrictedAndTheNewOnesInheritNone` (Windows) |
+| R1 | A log file found open to other accounts | organigramme de rotation | `2026-12-29-create-every-state-and-journal-file-private` | `RotatingOperationalLogFileTest#theFilesFoundReadableByOthersAreRestrictedAtTheOpeningAndKeepTheirEvents` (Linux, macOS) ; `#theFilesThatInheritedAReadRightAreRestrictedAndTheNewOnesInheritNone` (Windows) ; refus : `#somethingElseThanAFileAtTheNameOfTheLogOrOfAGenerationRefusesTheOpening` |
 | R1 | A directory that cannot be written is refused by name | séquence de lancement, états | idem | `RotatingOperationalLogFileTest#aDirectoryThatCannotBeOneIsRefusedByNameWithWhatToDo` ; `OperationalLogFileLaunchTest#aProcessWhoseLogsDirectoryCannotBeOneStopsWithOneNamedLineBeforeAnythingRuns` |
 
 

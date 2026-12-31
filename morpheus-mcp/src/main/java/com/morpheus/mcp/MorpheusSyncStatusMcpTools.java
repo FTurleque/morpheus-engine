@@ -1,8 +1,7 @@
 package com.morpheus.mcp;
 
-import com.morpheus.application.foundation.PayloadMap;
 import com.morpheus.application.operability.OperationalRecorder;
-import com.morpheus.application.sync.SyncFreshness;
+import com.morpheus.application.sync.SyncFreshnessPublicView;
 import com.morpheus.application.sync.SyncFreshnessService;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import io.modelcontextprotocol.server.McpServerFeatures;
@@ -40,17 +39,8 @@ public final class MorpheusSyncStatusMcpTools {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         long maxAgeMinutes = McpArguments.optionalInteger(arguments, "maxAgeMinutes", MorpheusMcpToolCatalog.DEFAULT_MAX_AGE_MINUTES,
                 1L, MorpheusMcpToolCatalog.MAX_MAX_AGE_MINUTES);
-        SyncFreshness freshness = new SyncFreshnessService(runtime.syncState())
-                .assess(projectId, Instant.now(), Duration.ofMinutes(maxAgeMinutes));
-        return PayloadMap.of(
-                "projectId", projectId.toString(),
-                "state", freshness.state().name(),
-                "lastSuccessfulSyncAt", freshness.lastSuccessfulSyncAt().map(Instant::toString).orElse("unknown"),
-                "ageSeconds", freshness.ageSinceSuccessfulSync().map(Duration::toSeconds).map(Object::toString).orElse("unknown"),
-                "lastObservedChangeAt", freshness.lastObservedChangeAt().map(Instant::toString).orElse("unknown"),
-                "sourceRevision", freshness.sourceRevision().orElse("unknown"),
-                "lastSuccessfulMode", freshness.lastSuccessfulMode().map(Enum::name).orElse("unknown"),
-                "pendingFullRebuildReason", freshness.pendingFullRebuildReason().map(Enum::name).orElse("none"),
-                "currentSourceCount", freshness.currentSourceCount());
+        runtime.projects().requireProject(projectId);
+        return SyncFreshnessPublicView.of(new SyncFreshnessService(runtime.syncState())
+                .assess(projectId, Instant.now(), Duration.ofMinutes(maxAgeMinutes)));
     }
 }

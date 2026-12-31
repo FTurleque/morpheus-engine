@@ -1,0 +1,870 @@
+{
+  "tools" : [ {
+    "description" : "Inspect a registered MINOS project, its detected languages/builds and current index snapshot.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project" ],
+      "type" : "object"
+    },
+    "name" : "minos_project_structure"
+  }, {
+    "description" : "Read the active index status and factual last-success metadata known by MINOS.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project" ],
+      "type" : "object"
+    },
+    "name" : "minos_index_status"
+  }, {
+    "description" : "Build bounded compact code context from normalized MINOS knowledge.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "contextLines" : {
+          "maximum" : 50,
+          "minimum" : 0,
+          "type" : "integer"
+        },
+        "depth" : {
+          "maximum" : 3,
+          "minimum" : 0,
+          "type" : "integer"
+        },
+        "includeSource" : {
+          "type" : "boolean"
+        },
+        "kind" : {
+          "description" : "UTF-8 text; the server accepts at most 128 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 128,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "limit" : {
+          "maximum" : 20,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "maxTokens" : {
+          "maximum" : 32768,
+          "minimum" : 256,
+          "type" : "integer"
+        },
+        "module" : {
+          "description" : "UTF-8 text; the server accepts at most 512 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 512,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "qualifiedName" : {
+          "description" : "UTF-8 text; the server accepts at most 2048 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 2048,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "query" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "relationships" : {
+          "maximum" : 50,
+          "minimum" : 0,
+          "type" : "integer"
+        },
+        "usages" : {
+          "maximum" : 50,
+          "minimum" : 0,
+          "type" : "integer"
+        }
+      },
+      "required" : [ "project", "query" ],
+      "type" : "object"
+    },
+    "name" : "minos_search_code"
+  }, {
+    "description" : "Find normalized symbols in the active project snapshot.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "kind" : {
+          "description" : "UTF-8 text; the server accepts at most 128 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 128,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "module" : {
+          "description" : "UTF-8 text; the server accepts at most 512 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 512,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "qualifiedName" : {
+          "description" : "UTF-8 text; the server accepts at most 2048 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 2048,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "query" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "query" ],
+      "type" : "object"
+    },
+    "name" : "minos_find_symbols"
+  }, {
+    "description" : "Find resolved usages of a normalized symbol.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "symbolId" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "symbolId" ],
+      "type" : "object"
+    },
+    "name" : "minos_find_usages"
+  }, {
+    "description" : "Find implementations of a normalized symbol.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "symbolId" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "symbolId" ],
+      "type" : "object"
+    },
+    "name" : "minos_find_implementations"
+  }, {
+    "description" : "Find incoming CALLS relations when the provider exposes them.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "symbolId" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "symbolId" ],
+      "type" : "object"
+    },
+    "name" : "minos_find_callers"
+  }, {
+    "description" : "Find outgoing CALLS relations when the provider exposes them.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "symbolId" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "symbolId" ],
+      "type" : "object"
+    },
+    "name" : "minos_find_callees"
+  }, {
+    "description" : "Find outgoing derived DEPENDS_ON relations.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "symbolId" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "symbolId" ],
+      "type" : "object"
+    },
+    "name" : "minos_dependencies"
+  }, {
+    "description" : "Find incoming derived DEPENDS_ON relations.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "symbolId" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "symbolId" ],
+      "type" : "object"
+    },
+    "name" : "minos_dependents"
+  }, {
+    "description" : "Find tests related to a production symbol with MINOS evidence and confidence.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "symbolId" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "symbolId" ],
+      "type" : "object"
+    },
+    "name" : "minos_related_tests"
+  }, {
+    "description" : "Build one-root compact context for a symbol query, including bounded usages, relationships and relevant source.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "contextLines" : {
+          "maximum" : 50,
+          "minimum" : 0,
+          "type" : "integer"
+        },
+        "depth" : {
+          "maximum" : 3,
+          "minimum" : 0,
+          "type" : "integer"
+        },
+        "includeSource" : {
+          "type" : "boolean"
+        },
+        "kind" : {
+          "description" : "UTF-8 text; the server accepts at most 128 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 128,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "maxTokens" : {
+          "maximum" : 32768,
+          "minimum" : 256,
+          "type" : "integer"
+        },
+        "module" : {
+          "description" : "UTF-8 text; the server accepts at most 512 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 512,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "qualifiedName" : {
+          "description" : "UTF-8 text; the server accepts at most 2048 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 2048,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "query" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "query" ],
+      "type" : "object"
+    },
+    "name" : "minos_symbol_context"
+  }, {
+    "description" : "Read the compact M6 architecture context for one module.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "module" : {
+          "description" : "UTF-8 text; the server accepts at most 512 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 512,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "module" ],
+      "type" : "object"
+    },
+    "name" : "minos_module_context"
+  }, {
+    "description" : "Read the composed M6 architecture intelligence view for a project, including explicit module dependency edges.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project" ],
+      "type" : "object"
+    },
+    "name" : "minos_architecture"
+  }, {
+    "description" : "Render the observed inter-module dependency graph as JSON, Mermaid or Graphviz DOT; optionally focus on one module and its direct neighbours.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "format" : {
+          "enum" : [ "json", "mermaid", "dot" ],
+          "type" : "string"
+        },
+        "module" : {
+          "description" : "UTF-8 text; the server accepts at most 512 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 512,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project" ],
+      "type" : "object"
+    },
+    "name" : "minos_architecture_graph"
+  }, {
+    "description" : "Estimate direct and indirect potential impact with deterministic explanatory paths and explicit limitations.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "depth" : {
+          "maximum" : 32,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "limit" : {
+          "maximum" : 10000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "symbolId" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "symbolId" ],
+      "type" : "object"
+    },
+    "name" : "minos_impact"
+  }, {
+    "description" : "Read the bounded M19 program graph with explicit capabilities, nature, provenance and limitations.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "maxEdges" : {
+          "maximum" : 50000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "maxNodes" : {
+          "maximum" : 10000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project" ],
+      "type" : "object"
+    },
+    "name" : "minos_program_graph"
+  }, {
+    "description" : "Enrich M8 impact with bounded call/data-flow paths while reporting baseline and advanced additions separately.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "depth" : {
+          "maximum" : 32,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "limit" : {
+          "maximum" : 10000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "symbolId" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "symbolId" ],
+      "type" : "object"
+    },
+    "name" : "minos_impact_v2"
+  }, {
+    "description" : "Find bounded observed source-to-sink paths and sanitizers; never claims exhaustive vulnerability presence or absence.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "depth" : {
+          "maximum" : 32,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "sourceNodeId" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project" ],
+      "type" : "object"
+    },
+    "name" : "minos_security_paths"
+  }, {
+    "description" : "Read optional M20 semantic index state, active snapshot alignment, model identity, size and limitations.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project" ],
+      "type" : "object"
+    },
+    "name" : "minos_semantic_index_status"
+  }, {
+    "description" : "Search the ready semantic index by intent. Vector scores are heuristic ranking signals, never structural code facts.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "minimumScore" : {
+          "maximum" : 1,
+          "minimum" : -1,
+          "type" : "number"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "query" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "query" ],
+      "type" : "object"
+    },
+    "name" : "minos_semantic_search"
+  }, {
+    "description" : "Fuse structured lexical/graph signals with optional semantic ranking while exposing every signal and its nature.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 500,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "minimumScore" : {
+          "maximum" : 1,
+          "minimum" : 0,
+          "type" : "number"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "query" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "query" ],
+      "type" : "object"
+    },
+    "name" : "minos_hybrid_search"
+  }, {
+    "description" : "Build bounded M20 hybrid context under explicit document and token budgets.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "maxDocuments" : {
+          "maximum" : 100,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "maxTokens" : {
+          "maximum" : 65536,
+          "minimum" : 128,
+          "type" : "integer"
+        },
+        "maxTokensPerDocument" : {
+          "maximum" : 65536,
+          "minimum" : 32,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "query" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "query" ],
+      "type" : "object"
+    },
+    "name" : "minos_hybrid_context"
+  }, {
+    "description" : "List immutable partial runtime observation sessions and their active-snapshot alignment.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 128,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project" ],
+      "type" : "object"
+    },
+    "name" : "minos_runtime_sessions"
+  }, {
+    "description" : "Read observed runtime coverage ratios, hot paths and calls; absence never proves non-execution.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "sessionId" : {
+          "description" : "UTF-8 text; the server accepts at most 256 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 256,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project" ],
+      "type" : "object"
+    },
+    "name" : "minos_runtime_report"
+  }, {
+    "description" : "Read partial runtime observations for one static symbol without claiming exhaustive execution.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 1000,
+          "minimum" : 1,
+          "type" : "integer"
+        },
+        "project" : {
+          "description" : "UTF-8 text; the server accepts at most 65536 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 65536,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "sessionId" : {
+          "description" : "UTF-8 text; the server accepts at most 256 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 256,
+          "minLength" : 1,
+          "type" : "string"
+        },
+        "symbolId" : {
+          "description" : "UTF-8 text; the server accepts at most 4096 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "maxLength" : 4096,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "project", "symbolId" ],
+      "type" : "object"
+    },
+    "name" : "minos_runtime_symbol"
+  }, {
+    "description" : "Read the authenticated tenant summary. Authentication comes only from MINOS_TEAM_TOKEN.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : { },
+      "type" : "object"
+    },
+    "name" : "minos_team_tenant"
+  }, {
+    "description" : "List tenant-isolated shared workspaces without exposing credentials.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : { },
+      "type" : "object"
+    },
+    "name" : "minos_team_workspaces"
+  }, {
+    "description" : "Read one workspace and its exact project/snapshot bindings in the authenticated tenant.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "workspaceId" : {
+          "description" : "UTF-8 text; the server accepts at most 256 UTF-8 bytes, which is fewer characters than maxLength when the value is not ASCII.",
+          "format" : "uuid",
+          "maxLength" : 256,
+          "minLength" : 1,
+          "type" : "string"
+        }
+      },
+      "required" : [ "workspaceId" ],
+      "type" : "object"
+    },
+    "name" : "minos_team_workspace"
+  }, {
+    "description" : "List tenant members, roles and permissions for the authenticated tenant.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : { },
+      "type" : "object"
+    },
+    "name" : "minos_team_members"
+  }, {
+    "description" : "Read a bounded newest-first view of the authenticated tenant audit chain.",
+    "inputSchema" : {
+      "$schema" : "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties" : false,
+      "properties" : {
+        "limit" : {
+          "maximum" : 10000,
+          "minimum" : 1,
+          "type" : "integer"
+        }
+      },
+      "type" : "object"
+    },
+    "name" : "minos_team_audit"
+  } ]
+}

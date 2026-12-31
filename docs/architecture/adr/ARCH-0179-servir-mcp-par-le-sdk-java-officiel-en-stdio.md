@@ -45,9 +45,9 @@ tri-état de qualité (ADR-0124).
 ### Profils du catalogue
 
 `morpheus mcp --stdio --tools core|all` choisit les outils servis. `all`, le défaut, sert tout le catalogue ; `core` en
-sert une partie, sans l'administration des portefeuilles, des vues enregistrées et des packs de règles. Un profil réduit
-ce qu'un modèle se voit proposer, ce n'est pas un contrôle d'accès. Le comportement est spécifié dans
-`openspec/specs/mcp-tool-profile/spec.md`.
+sert une partie, et le [guide des clients](../../user/MCP_CLIENTS.md#outils-absents-de-core) liste les outils qu'il ne
+sert pas. Un profil réduit ce qu'un modèle se voit proposer, ce n'est pas un contrôle d'accès. Le comportement est
+spécifié dans `openspec/specs/mcp-tool-profile/spec.md`.
 
 ## Decision
 

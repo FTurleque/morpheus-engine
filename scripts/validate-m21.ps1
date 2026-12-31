@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = '1.2.5',
+    [string]$Version = '1.2.6',
     [string]$BaseRef = 'origin/main',
     [switch]$SkipPortable
 )
@@ -9,6 +9,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\Read-QualityRatchets.ps1')
 . (Join-Path $PSScriptRoot 'lib\Get-SurefireTotals.ps1')
+. (Join-Path $PSScriptRoot 'lib\Test-PresenceFloor.ps1')
 $ProgressPreference = 'SilentlyContinue'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -38,6 +39,7 @@ function Get-M21QualityRatchets([string]$Path) {
     $tests = Get-QualityRatchet -Path $Path -Key 'testsMinimum' -Kind integer
     $generatedTests = Get-QualityRatchet -Path $Path -Key 'generatedTestsMinimum' -Kind integer
     $architectureTests = Get-QualityRatchet -Path $Path -Key 'architectureTestsMinimum' -Kind integer
+    $presenceFloorMargin = Get-QualityRatchet -Path $Path -Key 'presenceFloorMarginMaximum' -Kind integer
     $perModuleLine = Get-QualityRatchet -Path $Path -Key 'perModuleLineCoverageMinimum' -Kind ratio
     $perModuleBranch = Get-QualityRatchet -Path $Path -Key 'perModuleBranchCoverageMinimum' -Kind ratio
     $aggregateLine = Get-QualityRatchet -Path $Path -Key 'aggregateLineCoverageMinimum' -Kind ratio
@@ -47,6 +49,7 @@ function Get-M21QualityRatchets([string]$Path) {
         Tests = [int]$tests
         GeneratedTests = [int]$generatedTests
         ArchitectureTests = [int]$architectureTests
+        PresenceFloorMargin = [int]$presenceFloorMargin
         LineCoverage = [double]::Parse($aggregateLine, $invariant)
         BranchCoverage = [double]::Parse($aggregateBranch, $invariant)
         LineCoverageText = [string]$aggregateLine
@@ -158,6 +161,10 @@ if ($architectureWritten -lt $ratchets.ArchitectureTests) {
     throw "M21 architecture baseline regression: $architectureWritten < $($ratchets.ArchitectureTests) (architectureTestsMinimum in $ratchetsPath)"
 }
 Write-Host "Architecture: PASS ($architectureWritten written, baseline >= $($ratchets.ArchitectureTests))"
+$presenceFloorWarnings = @(Test-PresenceFloor -Margin $ratchets.PresenceFloorMargin -Floors @(
+    @{ Key = 'testsMinimum'; Count = $writtenTests; Floor = $ratchets.Tests }
+    @{ Key = 'generatedTestsMinimum'; Count = $totals.Generated; Floor = $ratchets.GeneratedTests }
+    @{ Key = 'architectureTestsMinimum'; Count = $architectureWritten; Floor = $ratchets.ArchitectureTests }))
 
 $coverageSummary = Join-Path $repo 'morpheus-architecture-tests\target\m21-aggregate-coverage-summary.txt'
 & (Join-Path $PSScriptRoot 'lib\Require-AggregateCoverageEvidence.ps1') -EvidencePath $coverageSummary
@@ -239,6 +246,6 @@ $summary = @(
     'provenance=PASS'
     "portable=$(-not $SkipPortable)"
     'postGateExecutableDelta=NONE'
-)
+) + $presenceFloorWarnings
 $summary | Set-Content -Encoding UTF8 (Join-Path $outputRoot 'validation-summary.txt')
 $summary | ForEach-Object { Write-Host $_ }

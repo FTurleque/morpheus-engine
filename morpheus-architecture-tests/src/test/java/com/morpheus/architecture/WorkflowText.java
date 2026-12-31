@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * The text of a GitHub Actions workflow, cut along its top-level keys and its jobs, for the contracts that read
@@ -20,6 +21,12 @@ public final class WorkflowText {
     private static final Pattern JOB_KEY = Pattern.compile("^ {2}([A-Za-z0-9_-]+):[ \\t]*(?:#.*)?$");
 
     private WorkflowText() {
+    }
+
+    /** The workflow without its comments, in {@code \n} line ends: a mention in a comment configures nothing. */
+    public static String executableText(String workflow) {
+        return workflow.lines().filter(line -> !line.stripLeading().startsWith("#"))
+                .map(line -> line.replaceFirst("\\s+#.*$", "")).collect(Collectors.joining("\n", "", "\n"));
     }
 
     /** The lines of the top-level {@code concurrency:} block, key included, or an empty string when there is none. */

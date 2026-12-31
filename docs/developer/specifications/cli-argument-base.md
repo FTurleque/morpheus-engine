@@ -48,11 +48,12 @@ ce qui refuse une sous-commande qui en garde sa propre copie.
   Un démarrage refusé d'un lanceur s'écrit `MORPHEUS error [10]: MCP startup failed: …` (de même `API`, `remote API`).
 - **Codes de sortie** (`CliExitCode`) : `SUCCESS` 0, `USAGE` 2, `NOT_FOUND` 3, `STATE_ERROR` 4, `IO_ERROR` 5,
   `INTERNAL_ERROR` 10.
-- **Cadre d'exécution** (`CliCommandRun`) : `CliFailure` → son propre code ; `IllegalArgumentException` → `USAGE` ;
-  `KnowledgeStoreException`, `IllegalStateException` ou l'un des six refus de l'application qui ne sont ni l'un ni
-  l'autre (`PolicyConflictException`, `SyncStateConflictException`, `PublishedHistoryException`,
-  `IdentityCollisionException`, `IdentityContinuityException`, `SnapshotValidationException`) → `STATE_ERROR` ; autre `RuntimeException` → `INTERNAL_ERROR`,
-  compté sur le recorder du processus sous `cli-internal-error` (R8). Cette classification est écrite une fois, dans
+- **Cadre d'exécution** (`CliCommandRun`) : `CliFailure` → son propre code ; `EntityNotFoundException` → `NOT_FOUND` et
+  `EntityStateException` → `STATE_ERROR`, examinées avant l'`IllegalArgumentException` qu'elles étendent ;
+  `IllegalArgumentException` → `USAGE` ;
+  `KnowledgeStoreException` ou `IllegalStateException`, que tout refus d'état de l'application étend
+  ([`http-failure-status-mapping`](http-failure-status-mapping.md#à-quelle-famille-appartient-chaque-refus-)) → `STATE_ERROR` ;
+  autre `RuntimeException` → `INTERNAL_ERROR`, compté sur le recorder du processus sous `cli-internal-error` (R8). Cette classification est écrite une fois, dans
   `CliCommandRun.refuse` : `run` et le dernier `catch (RuntimeException)` des familles qui gardent leurs refus nommés
   (`acceptance-criteria`, `augmented-context`, `composition`, `constraints evaluate`, `lifecycle`,
   `external-references`, `change-orchestration`, `policy`, `portfolio`, `version`/`product-info`/`update-check`,
@@ -164,22 +165,28 @@ Type : activité (organigramme, adaptation UML) · Existant vérifié (`CliComma
 flowchart TD
     A["échec d'une commande"] --> B{"CliFailure ?"}
     B -- oui --> B1["son propre code"]
-    B -- non --> C{"IllegalArgumentException ?"}
+    B -- non --> N{"EntityNotFoundException ?"}
+    N -- oui --> N1["NOT_FOUND"]
+    N -- non --> S{"EntityStateException ?"}
+    S -- oui --> S1["STATE_ERROR"]
+    S -- non --> C{"IllegalArgumentException ?"}
     C -- oui --> C1["USAGE"]
     C -- non --> D{"IncompleteProjectReadException ?"}
     D -- oui --> D1["STATE_ERROR<br/>et diagnostics du provider"]
-    D -- non --> F{"KnowledgeStoreException,<br/>IllegalStateException ou<br/>refus nommé de l'application ?"}
+    D -- non --> F{"KnowledgeStoreException ou<br/>IllegalStateException ?"}
     F -- oui --> F1["STATE_ERROR"]
     F -- non --> G["INTERNAL_ERROR,<br/>compté cli-internal-error"]
     B1 --> E["CliErrorLine : une ligne ou un objet JSON"]
+    N1 --> E
+    S1 --> E
     C1 --> E
     D1 --> E
     F1 --> E
     G --> E
 ```
 
-Les questions sont posées dans cet ordre, une seule fois. Les refus nommés sont les six types que cite le comportement
-détaillé. La valeur numérique de chaque code se lit dans `CliExitCode`.
+Les questions sont posées dans cet ordre, une seule fois. Un refus d'état que l'application nomme est une
+`IllegalStateException`. La valeur numérique de chaque code se lit dans `CliExitCode`.
 
 ## Écarts et questions ouvertes
 
@@ -210,7 +217,7 @@ détaillé. La valeur numérique de chaque code se lit dans `CliExitCode`.
 | R7 | Any other failure | — | idem | `CliErrorLineTest#theJsonLineCarriesTheExitCodeItsNameAndTheMessage` |
 | R8 | Un défaut interne sous une famille qui le rendait en 4 ; Le même défaut sur deux familles ; Un défaut interne sous la sortie JSON | séquence, activité | archive `2026-12-15-answer-an-unforeseen-cli-failure-as-an-internal-error` | [`UnforeseenFailureExitCodeTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/UnforeseenFailureExitCodeTest.java)`#everyFamilyAnswersAnUnforeseenFailureWithTheInternalCodeAndCountsIt` ; [`CliInternalErrorCountTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/CliInternalErrorCountTest.java) |
 | R8 | Un refus d'état garde son code | séquence | idem | [`MorpheusStateRefusalExitCodeTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/MorpheusStateRefusalExitCodeTest.java) ; `UnforeseenFailureExitCodeTest#aRefusalOfAnotherCodeIsNotCountedOnAnyFamilyThatTakesOptions` ; `CliInternalErrorCountTest#aRefusalOfAnotherCodeIsNotCounted` |
-| R8 | Un refus nommé de l'application garde le code 4 | activité | idem | `CliInternalErrorCountTest#aRefusalTheApplicationNamesIsAStateErrorAndIsNotCounted` (les six types) ; [`MorpheusPolicyCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/MorpheusPolicyCliTest.java)`#policyPackVersioningAndStaleCasAreVisibleOnCli` (révision périmée, code `4`) |
+| R8 | Un refus nommé de l'application garde le code 4 | activité | idem | `CliInternalErrorCountTest#aRefusalTheApplicationNamesIsAStateErrorAndIsNotCounted`, `#aRefusalTheFrameDoesNotKnowIsAStateErrorByItsFamilyAndIsNotCounted` ; [`MorpheusPolicyCliTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/command/MorpheusPolicyCliTest.java)`#policyPackVersioningAndStaleCasAreVisibleOnCli` (révision périmée, code `4`) |
 | R8 | (délégation, aucune copie de la classification) | — | idem | `CliArgumentBaseArchitectureTest#noCommandClassWritesAnExitCodeInTheCatchOfARuntimeFailure`, `#aCatchOfARuntimeFailureThatNamesAnExitCodeIsRecognisedAndAnotherIsNot` |
 | R6 | Un préfixe propre réintroduit ; Une ligne d'information n'est pas un préfixe d'erreur | — | archive `2026-11-04-report-every-cli-failure-through-one-error-line` | [`CliArgumentBaseArchitectureTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/CliArgumentBaseArchitectureTest.java)`#noCliSourceButTheWriterOfTheErrorLineSpellsAnErrorPrefix`, `#aFamilyPrefixIsAnErrorPrefixAndAnInformationLineIsNot` |
 | R2 | Global flags before the command | séquence | idem | **partielle** : [`BlankOptionValueRefusalTest`](../../../morpheus-cli/src/test/java/com/morpheus/cli/BlankOptionValueRefusalTest.java)`#aNonBlankLayoutIsStillAcceptedByEveryParser` ; `CliArgumentBaseArchitectureTest#noCliTypeButTheOwnerReadsTheCommandTokenFromTheRawArguments` ; aucun test unitaire de `GlobalArgs` |

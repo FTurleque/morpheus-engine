@@ -8,6 +8,7 @@ import com.morpheus.domain.decision.DesignDecision;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.specification.Specification;
@@ -21,7 +22,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 
-/** Immutable snapshot-owned projection for non-Requirement normalized business content. */
+/**
+ * Immutable snapshot-owned projection for non-Requirement normalized business content. {@code archivedChangesLeftOut}
+ * counts the archived changes the source held at the publication and this content does not, because they exceeded the
+ * read budget of the archive. {@code requirementHistory} holds what its archived changes declare to have written.
+ */
 public record SnapshotBusinessContent(
         KnowledgeSnapshotId snapshotId,
         SpecificationVersionId specificationVersionId,
@@ -32,7 +37,9 @@ public record SnapshotBusinessContent(
         List<DesignDecision> designDecisions,
         List<ImplementationTask> tasks,
         List<AcceptanceCriterion> acceptanceCriteria,
-        List<Evidence> evidence) {
+        List<Evidence> evidence,
+        int archivedChangesLeftOut,
+        RequirementHistory requirementHistory) {
 
     public SnapshotBusinessContent {
         Objects.requireNonNull(snapshotId, "snapshotId");
@@ -46,6 +53,9 @@ public record SnapshotBusinessContent(
         acceptanceCriteria = canonical(
                 acceptanceCriteria, item -> item.id().toString(), "acceptanceCriteria");
         evidence = canonical(evidence, item -> item.id().toString(), "evidence");
+        if (archivedChangesLeftOut < 0) {
+            throw new IllegalArgumentException("archivedChangesLeftOut must be >= 0");
+        }
 
         Set<EvidenceId> evidenceIds = new HashSet<>();
         evidence.forEach(item -> evidenceIds.add(item.id()));
@@ -70,11 +80,23 @@ public record SnapshotBusinessContent(
         tasks.forEach(item -> requireKnownChange(item.changeId(), changeIds, "task", item.id()));
         acceptanceCriteria.forEach(item -> item.changeId().ifPresent(changeId ->
                 requireKnownChange(changeId, changeIds, "acceptance criterion", item.id())));
+
+        Set<ChangeId> archivedIds = new HashSet<>();
+        changes.stream().filter(change -> change.filing().archived()).forEach(change -> archivedIds.add(change.id()));
+        Objects.requireNonNull(requirementHistory, "requirementHistory").writings().forEach(writing -> {
+            requireKnownChange(writing.changeId(), changeIds, "requirement writing", writing.title());
+            if (!archivedIds.contains(writing.changeId())) {
+                throw new IllegalArgumentException(
+                        "requirement writing belongs to a change that is not archived: " + writing.changeId());
+            }
+        });
     }
 
     /**
      * This content without the changes the source keeps as archived, the constraints, design decisions, tasks and
-     * acceptance criteria those changes own, and the evidence that only they cite.
+     * acceptance criteria those changes own, the evidence that only they cite, and the requirement writings they declare.
+     * The count of the archived changes the publication left out and the history coverage of each provider are kept: they
+     * say what the publication read, not what this copy sets aside.
      */
     public SnapshotBusinessContent withoutArchivedChanges() {
         Set<ChangeId> archived = new HashSet<>();
@@ -96,7 +118,9 @@ public record SnapshotBusinessContent(
                 acceptanceCriteria.stream()
                         .filter(item -> item.changeId().filter(archived::contains).isEmpty())
                         .toList(),
-                evidence.stream().filter(item -> !citedByArchived.contains(item.id())).toList());
+                evidence.stream().filter(item -> !citedByArchived.contains(item.id())).toList(),
+                archivedChangesLeftOut,
+                new RequirementHistory(List.of(), requirementHistory.coverageByProvider()));
     }
 
     /** The evidence cited by the matching changes and by what they own. */

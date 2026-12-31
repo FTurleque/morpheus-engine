@@ -3,6 +3,8 @@ package com.morpheus.application.orchestration;
 import com.morpheus.application.quality.ChangeCompletenessAssessment;
 import com.morpheus.application.quality.ChangeCompletenessService;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.domain.change.ChangeId;
@@ -20,9 +22,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Transition evaluations of the changes of one published snapshot. The business content, the current requirements and
- * the completeness of each change are read when first needed and kept, so that a caller which evaluates many
- * transitions of the snapshot reads each of them once. It lives as long as the operation that opened it and is not
+ * Transition evaluations of the changes of one published snapshot. The business content, the current requirements, and
+ * the standing and completeness of each change are read when first needed and kept, so that a caller which evaluates
+ * many transitions of the snapshot reads each of them once. It lives as long as the operation that opened it and is not
  * shared between threads.
  */
 public final class SnapshotTransitionEvaluations {
@@ -31,6 +33,7 @@ public final class SnapshotTransitionEvaluations {
     private final SnapshotBusinessContentStore contentStore;
     private final KnowledgeSnapshotMetadata snapshot;
     private final Map<ChangeId, ChangeCompletenessAssessment> assessed = new HashMap<>();
+    private final Map<ChangeId, NamedChangeStanding> standings = new HashMap<>();
     private SnapshotBusinessContent content;
     private Set<DomainIdentity> currentRequirements;
 
@@ -57,6 +60,22 @@ public final class SnapshotTransitionEvaluations {
                 policy, targetAbandonmentReason);
     }
 
+    /** Where the change stands in this snapshot, for a caller that names a change it does not know to be held. */
+    public NamedChangeStanding standingOf(ChangeId changeId) {
+        NamedChangeStanding known = standings.get(changeId);
+        if (known != null) {
+            return known;
+        }
+        NamedChangeStanding standing = NamedChangeStanding.of(changeId, content(), contentStore);
+        standings.put(changeId, standing);
+        return standing;
+    }
+
+    /** How many archived changes the publication of this snapshot left out: an absent change may be one of them. */
+    public int archivedChangesLeftOut() {
+        return content().archivedChangesLeftOut();
+    }
+
     private SnapshotBusinessContent content() {
         if (content == null) {
             content = contentStore.findUnarchivedContent(snapshot.id())
@@ -73,9 +92,8 @@ public final class SnapshotTransitionEvaluations {
         }
         ChangeCompletenessAssessment assessment = completeness
                 .assessChange(snapshot, snapshotContent, changeId, this::currentRequirements)
-                .orElseThrow(() -> new KnowledgeStoreException(
-                        "change lifecycle references a change absent from snapshot "
-                                + snapshot.id() + ": " + changeId));
+                .orElseThrow(() -> ProjectEntityNotFoundException.change(
+                        changeId, snapshotContent.archivedChangesLeftOut()));
         assessed.put(changeId, assessment);
         return assessment;
     }

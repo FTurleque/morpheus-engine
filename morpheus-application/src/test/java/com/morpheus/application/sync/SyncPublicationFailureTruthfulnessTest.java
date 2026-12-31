@@ -1,5 +1,6 @@
 package com.morpheus.application.sync;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -53,7 +54,7 @@ class SyncPublicationFailureTruthfulnessTest {
                 capturedAt,
                 List.of(new SourceInventory.Entry(
                         new SourcePath("a.md"),
-                        SourceFingerprint.ofBytes(bytes),
+                        new SourceFingerprint(TextDigest.sha256(content)),
                         bytes.length)));
     }
 

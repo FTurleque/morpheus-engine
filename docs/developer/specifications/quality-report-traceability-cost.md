@@ -46,8 +46,9 @@ liens, et ce que le rapport établit pour chaque sujet est ce que les liens du s
   le même résultat (`QualityReportReadCostTest`, `morpheus-application`).
   Les éléments de chaque changement sont indexés en un passage (`ChangeOwnedContent`).
 - **Un changement seul** `[EXISTANT VÉRIFIÉ]` : `ChangeCompletenessService.assessChange`, que l'état d'orchestration
-  appelle pour un seul changement (`AUD-PRF-21`), garde la lecture `outgoing` de ce changement ; seul le rapport complet
-  passe par la lecture par ensemble.
+  appelle pour un seul changement (`AUD-PRF-21`), et `assessActiveChange`, que l'état et les conditions bloquantes d'un
+  changement appellent, gardent la lecture `outgoing` de ce changement ; seul le rapport complet passe par la lecture par
+  ensemble.
 - **SQLite** `[EXISTANT VÉRIFIÉ]`
   ([store](../../../morpheus-store-sqlite/src/main/java/com/morpheus/store/sqlite/adapter/SqliteTraceabilityStore.java)) :
   `linksBetweenKinds` prépare deux énoncés, les liens puis leurs preuves de la même sélection, par le mécanisme de

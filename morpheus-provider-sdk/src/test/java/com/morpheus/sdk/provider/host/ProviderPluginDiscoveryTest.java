@@ -27,8 +27,8 @@ class ProviderPluginDiscoveryTest {
 
     @Test
     void discoveryIsMetadataOnlyDeterministicAndDoesNotRequireLoadablePluginClasses() throws Exception {
-        writeMetadataOnlyJar(directory.resolve("b-provider.jar"), metadata("b-plugin", 1, "1.0.0"));
-        writeMetadataOnlyJar(directory.resolve("a-provider.jar"), metadata("a-plugin", 1, "1.0.0"));
+        writeMetadataOnlyJar(directory.resolve("b-provider.jar"), metadata("b-plugin", ProviderSdk.API_VERSION, "1.0.0"));
+        writeMetadataOnlyJar(directory.resolve("a-provider.jar"), metadata("a-plugin", ProviderSdk.API_VERSION, "1.0.0"));
 
         ProviderPluginDiscoveryResult result = new ProviderPluginDiscovery().discover(directory);
 
@@ -57,7 +57,7 @@ class ProviderPluginDiscoveryTest {
     void symbolicJarCannotEscapePluginDirectoryDuringDiscovery() throws Exception {
         Path plugins = Files.createDirectory(directory.resolve("plugins"));
         Path external = directory.resolve("external.jar");
-        writeMetadataOnlyJar(external, metadata("external-plugin", 1, "1.0.0"));
+        writeMetadataOnlyJar(external, metadata("external-plugin", ProviderSdk.API_VERSION, "1.0.0"));
         Path link = plugins.resolve("linked.jar");
         assumeTrue(createSymlink(link, external), "symbolic links cannot be created in this environment");
 
@@ -68,7 +68,7 @@ class ProviderPluginDiscoveryTest {
     @Test
     void symbolicPluginDirectoryIsRejected() throws Exception {
         Path real = Files.createDirectory(directory.resolve("real-plugins"));
-        writeMetadataOnlyJar(real.resolve("provider.jar"), metadata("provider", 1, "1.0.0"));
+        writeMetadataOnlyJar(real.resolve("provider.jar"), metadata("provider", ProviderSdk.API_VERSION, "1.0.0"));
         Path link = directory.resolve("linked-plugins");
         assumeTrue(createSymlink(link, real), "symbolic links cannot be created in this environment");
 
@@ -84,7 +84,7 @@ class ProviderPluginDiscoveryTest {
     @Test
     void aLinkedAncestorIsResolvedAndTheEnumeratedDirectoryIsDeclared() throws Exception {
         Path real = Files.createDirectories(directory.resolve("real").resolve("plugins"));
-        writeMetadataOnlyJar(real.resolve("provider.jar"), metadata("provider", 1, "1.0.0"));
+        writeMetadataOnlyJar(real.resolve("provider.jar"), metadata("provider", ProviderSdk.API_VERSION, "1.0.0"));
         Path alias = directory.resolve("alias");
         assumeTrue(createSymlink(alias, real.getParent()) || createJunction(alias, real.getParent()),
                 "neither a symbolic link nor a junction can be created in this environment");
@@ -118,7 +118,7 @@ class ProviderPluginDiscoveryTest {
     @Test
     void theRemoteProjectionOfAResolutionCarriesTheFactAndNoServerLocation() throws Exception {
         Path real = Files.createDirectories(directory.resolve("real").resolve("plugins"));
-        writeMetadataOnlyJar(real.resolve("provider.jar"), metadata("provider", 1, "1.0.0"));
+        writeMetadataOnlyJar(real.resolve("provider.jar"), metadata("provider", ProviderSdk.API_VERSION, "1.0.0"));
         Path alias = directory.resolve("alias");
         assumeTrue(createSymlink(alias, real.getParent()) || createJunction(alias, real.getParent()),
                 "neither a symbolic link nor a junction can be created in this environment");
@@ -143,7 +143,7 @@ class ProviderPluginDiscoveryTest {
     @Test
     void aDirectoryReachedWithoutAnyLinkDeclaresNoResolution() throws Exception {
         Path real = directory.toRealPath();
-        writeMetadataOnlyJar(real.resolve("provider.jar"), metadata("provider", 1, "1.0.0"));
+        writeMetadataOnlyJar(real.resolve("provider.jar"), metadata("provider", ProviderSdk.API_VERSION, "1.0.0"));
 
         ProviderPluginDiscoveryResult result = new ProviderPluginDiscovery().discover(real);
 
@@ -160,6 +160,24 @@ class ProviderPluginDiscoveryTest {
         assertTrue(candidate.diagnostics().stream().anyMatch(d -> d.code().equals("SDK_API_VERSION_MISMATCH")));
     }
 
+    /** Built against 1.2.5, a plugin calls constructors 1.2.6 does not have: it is refused by name, never loaded. */
+    @Test
+    void aPluginBuiltForTheFirstSdkApiIsRefusedByNameBeforeAnyOfItIsLoaded() throws Exception {
+        // The real path: a temporary directory named in its 8.3 form adds its own diagnostic ahead of the refusal.
+        Path plugins = directory.toRealPath();
+        Path jar = plugins.resolve("first-api.jar");
+        writeMetadataOnlyJar(jar, metadata("first-api", 1, "1.0.0"));
+
+        ProviderPluginProbeOutcome outcome = new ProviderPluginService(OperationalRecorder.noop())
+                .probe(plugins, "first-api", plugins, ExternalJarIntegrity.sha256(jar));
+
+        assertFalse(outcome.success());
+        ProviderPluginDiagnostic refusal = outcome.diagnostics().getFirst();
+        assertEquals("SDK_API_VERSION_MISMATCH", refusal.code());
+        assertEquals("1", refusal.details().get("pluginSdkApiVersion"));
+        assertEquals("2", refusal.details().get("runtimeSdkApiVersion"));
+    }
+
     @Test
     void missingOptionalPluginDirectoryIsNonFatal() {
         ProviderPluginDiscoveryResult result = new ProviderPluginDiscovery().discover(directory.resolve("missing"));
@@ -170,7 +188,7 @@ class ProviderPluginDiscoveryTest {
     @Test
     void activationFailureIsReturnedAsDiagnosticInsteadOfEscaping() throws Exception {
         Path jar = directory.resolve("metadata-only.jar");
-        writeMetadataOnlyJar(jar, metadata("metadata-only", 1, "1.0.0"));
+        writeMetadataOnlyJar(jar, metadata("metadata-only", ProviderSdk.API_VERSION, "1.0.0"));
 
         ProviderPluginProbeOutcome outcome = new ProviderPluginService(OperationalRecorder.noop())
                 .probe(directory, "metadata-only", directory, ExternalJarIntegrity.sha256(jar));
@@ -182,8 +200,8 @@ class ProviderPluginDiscoveryTest {
 
     @Test
     void duplicatePluginIdIsRejectedInsteadOfSelectingFirstJarSilently() throws Exception {
-        writeMetadataOnlyJar(directory.resolve("a-duplicate.jar"), metadata("duplicate-plugin", 1, "1.0.0"));
-        writeMetadataOnlyJar(directory.resolve("b-duplicate.jar"), metadata("duplicate-plugin", 1, "1.0.0"));
+        writeMetadataOnlyJar(directory.resolve("a-duplicate.jar"), metadata("duplicate-plugin", ProviderSdk.API_VERSION, "1.0.0"));
+        writeMetadataOnlyJar(directory.resolve("b-duplicate.jar"), metadata("duplicate-plugin", ProviderSdk.API_VERSION, "1.0.0"));
 
         ProviderPluginProbeOutcome outcome = new ProviderPluginService(OperationalRecorder.noop())
                 .probe(directory, "duplicate-plugin", directory, "0".repeat(64));

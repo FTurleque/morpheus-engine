@@ -1,7 +1,5 @@
 package com.morpheus.architecture;
 
-import com.tngtech.archunit.core.domain.AccessTarget;
-import com.tngtech.archunit.core.domain.JavaCall;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -44,8 +42,8 @@ class WorkspaceBoundaryRefusalArchitectureTest {
     void theScanBoundaryRefusesOnlyThroughItsNamedException() {
         noClasses()
                 .that().haveFullyQualifiedName(SCAN_BOUNDARY)
-                .should().callConstructorWhere(JavaCall.Predicates.target(
-                        AccessTarget.Predicates.declaredIn(IOException.class)))
+                .should().accessTargetWhere(AccessRules.constructorOf("the constructor of a bare IOException",
+                        owner -> owner.isEquivalentTo(IOException.class)))
                 .because("a boundary refusal thrown as a bare IOException is reported SOURCE_UNREADABLE and the scan "
                         + "goes on; every refusal of the boundary is a WorkspaceBoundaryEscapeException (ADR-0157)")
                 .check(SYNC_CLASSES);

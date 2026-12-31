@@ -72,7 +72,7 @@ class ProviderPluginProbeDiagnosticsTest {
 
     @Test
     void theDiagnosticOrderIsStableAcrossOutcomes() throws Exception {
-        writeMetadataOnlyJar(directory.resolve("a-compatible.jar"), metadata("compatible-plugin", 1));
+        writeMetadataOnlyJar(directory.resolve("a-compatible.jar"), metadata("compatible-plugin", ProviderSdk.API_VERSION));
         writeMetadataOnlyJar(directory.resolve("a-incompatible.jar"), metadata("incompatible-plugin", 999));
         fillBeyondScanLimit();
         ProviderPluginService service = new ProviderPluginService(OperationalRecorder.noop());

@@ -9,11 +9,13 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -27,7 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Guards the AI governance surfaces -- {@code AGENTS.md}, {@code CLAUDE.md}, {@code .github/AI_GOVERNANCE.md}, the rules,
  * commands, agents and skills -- against stating a perishable fact: a SQLite schema version, an ADR or module
  * total. A fact that has a source a test can read is compared to it instead: a version written as a root POM
- * property, a ratchet copied under its key, the current product version stated in prose. The surfaces are declared, and a declared surface that is missing fails
+ * property, a ratchet copied under its key, the current product version stated in prose, the number of a decision
+ * record. The surfaces are declared, and a declared surface that is missing fails
  * instead of shrinking the scan.
  */
 class GovernanceSurfaceCoherenceTest {
@@ -118,6 +121,14 @@ class GovernanceSurfaceCoherenceTest {
      */
     private static final Pattern RATCHET_ROW = Pattern.compile(
             "(?m)^\\|\\s*`([a-z][A-Za-z]*(?:Minimum|Maximum))`\\s*\\|\\s*([0-9]+(?:\\.[0-9]+)?)");
+    private static final String REGISTRY = "docs/architecture/adr/";
+    private static final String ARCHIVE = "docs/project/history/adr/";
+    /** The prefix a page may write for any record, whatever the prefix of its file. */
+    private static final String ANY_RECORD = "ADR";
+    private static final Pattern RECORD_FILE = Pattern.compile("(?:([A-Z]+)-)?(\\d{4})-.*\\.md");
+    private static final Pattern RECORD_COLUMN = Pattern.compile("[*`\\s]*ADRs?[*`\\s]*");
+    /** A number of four digits that is neither the end of a prefixed citation nor the year of a date. */
+    private static final Pattern BARE_RECORD_NUMBER = Pattern.compile("(?<![\\w/-])\\d{4}(?!\\w|-\\d)");
 
     @Test
     void activeGovernanceDocumentationNeverPinsTheSqliteSchemaVersion() throws Exception {
@@ -540,6 +551,176 @@ class GovernanceSurfaceCoherenceTest {
                 () -> requireAgreement(statedRatchets("page.md", "`testsMinimum` vaut 2876."), file, RATCHETS,
                         "the scan reads nothing"));
         assertEquals("the scan reads nothing", empty.getMessage());
+    }
+
+    /**
+     * Every decision record a governance page cites is in force.
+     *
+     * <p>The stack table of {@code .claude/rules/build.md} cited five records that had left the registry: a column of
+     * bare numbers follows nothing when a record is archived. A citation is {@code ADR-NNNN}, the number under the
+     * prefix of its record, or a bare number in a table column titled "ADR"; any other number of four digits is not
+     * read. A page cites a retired record by its path under the archive, never by its number alone.</p>
+     */
+    @Test
+    void everyDecisionRecordAGovernancePageCitesIsInForce() throws Exception {
+        Path root = RepositoryRoot.locate();
+        requireRecordsInForce(root, activeGovernanceSurfaces(root));
+    }
+
+    @Test
+    void anArchivedRecordAndAnUnknownNumberAreRefusedWhileAnOrdinaryNumberIsNotRead(@TempDir Path corpus)
+            throws IOException {
+        plantDecisionRecords(corpus);
+        Path rule = Files.writeString(corpus.resolve("rule.md"), """
+                Voir ADR-0065 et SEC-0188 ; le port 8080, CVE-2026-1234 et ISO-8601 ne sont pas des ADR.
+
+                | Domaine | Choix | ADR |
+                |---|---|---|
+                | HTTP | `jdk.httpserver` | 0065 |
+                | JSON | Jackson, choisi le 2026-12-22 | — |
+
+                | Clé | Valeur |
+                |---|---|
+                | `architectureTestsMinimum` | 1538 |
+
+                Retiré : `docs/project/history/adr/DATA-0018-sqlite.md`.
+                """);
+        requireRecordsInForce(corpus, List.of(rule));
+
+        Path stale = Files.writeString(corpus.resolve("stale.md"), """
+                | Domaine | ADR | Choix |
+                |---|---|---|
+                | Persistance | 0018 | `sqlite-jdbc` 3055 |
+                | Distribution | 0027, 0065 | natif |
+
+                Voir ADR-0018, ADR-9999, GEN-0188 et `docs/project/history/adr/SEC-0188-journal.md`.
+                """);
+        AssertionError refusal = assertThrows(AssertionError.class,
+                () -> requireRecordsInForce(corpus, List.of(rule, stale)));
+        assertEquals("""
+                a governance page cites a decision record that is not in force; cite the record of \
+                docs/architecture/adr that holds the decision now:
+                  stale.md:3 cites 0018, which is archived as DATA-0018
+                  stale.md:4 cites 0027, which is archived as ADR-0027
+                  stale.md:6 cites ADR-0018, which is archived as DATA-0018
+                  stale.md:6 cites ADR-9999, a number no record carries
+                  stale.md:6 cites GEN-0188, whose record is SEC-0188
+                  stale.md:6 cites docs/project/history/adr/SEC-0188, which is in force and not archived""",
+                refusal.getMessage());
+    }
+
+    @Test
+    void pagesThatCiteNoDecisionRecordFailInsteadOfPassing(@TempDir Path corpus) throws IOException {
+        plantDecisionRecords(corpus);
+        Path page = Files.writeString(corpus.resolve("page.md"), "| Clé | Valeur |\n|---|---|\n| `a` | 1538 |\n");
+        AssertionError refusal = assertThrows(AssertionError.class, () -> requireRecordsInForce(corpus, List.of(page)));
+        assertEquals("no governance page cites a decision record: the scan reads nothing", refusal.getMessage());
+    }
+
+    private static void plantDecisionRecords(Path corpus) throws IOException {
+        for (String record : List.of(REGISTRY + "ARCH-0065-http.md", REGISTRY + "SEC-0188-journal.md",
+                REGISTRY + "GEN-0185-native.md", REGISTRY + "README.md", ARCHIVE + "DATA-0018-sqlite.md",
+                ARCHIVE + "0027-native.md")) {
+            Path file = corpus.resolve(record);
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "# record\n");
+        }
+    }
+
+    /** A decision record a page cites: as written, its prefix (empty for a bare number), its number. */
+    private record Citation(String page, int line, String text, String prefix, String number) {
+    }
+
+    private static void requireRecordsInForce(Path root, List<Path> pages) throws IOException {
+        Map<String, String> inForce = recordPrefixes(root.resolve(REGISTRY));
+        Map<String, String> archived = recordPrefixes(root.resolve(ARCHIVE));
+        Set<String> prefixes = new TreeSet<>(inForce.values());
+        prefixes.addAll(archived.values());
+        List<Citation> citations = new ArrayList<>();
+        for (Path page : pages) {
+            citations.addAll(citations(relative(root, page), Files.readString(page), prefixes));
+        }
+        if (citations.isEmpty()) {
+            throw new AssertionError("no governance page cites a decision record: the scan reads nothing");
+        }
+        List<String> refusals = new ArrayList<>();
+        for (Citation citation : citations) {
+            refusal(citation, inForce, archived).ifPresent(reason -> refusals.add(
+                    citation.page() + ":" + citation.line() + " cites " + citation.text() + ", " + reason));
+        }
+        if (!refusals.isEmpty()) {
+            throw new AssertionError("a governance page cites a decision record that is not in force; cite the record "
+                    + "of docs/architecture/adr that holds the decision now:\n  " + String.join("\n  ", refusals));
+        }
+    }
+
+    private static Optional<String> refusal(Citation citation, Map<String, String> inForce,
+            Map<String, String> archived) {
+        String number = citation.number();
+        boolean byArchivePath = citation.text().startsWith(ARCHIVE);
+        String prefix = inForce.getOrDefault(number, archived.get(number));
+        if (prefix == null) {
+            return Optional.of("a number no record carries");
+        }
+        if (byArchivePath && inForce.containsKey(number)) {
+            return Optional.of("which is in force and not archived");
+        }
+        if (!byArchivePath && !inForce.containsKey(number)) {
+            return Optional.of("which is archived as " + prefix + "-" + number);
+        }
+        if (!List.of("", ANY_RECORD, prefix).contains(citation.prefix())) {
+            return Optional.of("whose record is " + prefix + "-" + number);
+        }
+        return Optional.empty();
+    }
+
+    /** The citations of a page, in the order of its lines. */
+    private static List<Citation> citations(String page, String content, Set<String> prefixes) {
+        Pattern prefixed = Pattern.compile("(?<![\\w-])(?:" + Pattern.quote(ARCHIVE) + ")?("
+                + String.join("|", prefixes) + "|" + ANY_RECORD + ")-(\\d{4})(?!\\d)");
+        List<Citation> citations = new ArrayList<>();
+        int number = 0;
+        for (String line : content.split("\\R", -1)) {
+            number++;
+            Matcher citation = prefixed.matcher(line);
+            while (citation.find()) {
+                citations.add(new Citation(page, number, citation.group(), citation.group(1), citation.group(2)));
+            }
+        }
+        for (MarkdownTables.Table table : MarkdownTables.tables(content)) {
+            for (int column = 0; column < table.header().size(); column++) {
+                if (RECORD_COLUMN.matcher(table.header().get(column)).matches()) {
+                    citations.addAll(bareCitations(page, table, column));
+                }
+            }
+        }
+        citations.sort(Comparator.comparingInt(Citation::line));
+        return citations;
+    }
+
+    private static List<Citation> bareCitations(String page, MarkdownTables.Table table, int column) {
+        List<Citation> citations = new ArrayList<>();
+        for (MarkdownTables.Row row : table.rows()) {
+            Matcher bare = BARE_RECORD_NUMBER.matcher(column < row.cells().size() ? row.cells().get(column) : "");
+            while (bare.find()) {
+                citations.add(new Citation(page, row.line(), bare.group(), "", bare.group()));
+            }
+        }
+        return citations;
+    }
+
+    /** The prefix of each record of a directory, by number; a record archived before the prefixes existed has none. */
+    private static Map<String, String> recordPrefixes(Path directory) throws IOException {
+        Map<String, String> prefixes = new TreeMap<>();
+        try (var files = Files.list(directory)) {
+            for (Path file : files.toList()) {
+                Matcher name = RECORD_FILE.matcher(file.getFileName().toString());
+                if (name.matches()) {
+                    prefixes.put(name.group(2), name.group(1) == null ? ANY_RECORD : name.group(1));
+                }
+            }
+        }
+        return prefixes;
     }
 
     /** A value a page states, under the name of the key that holds it at its source. */

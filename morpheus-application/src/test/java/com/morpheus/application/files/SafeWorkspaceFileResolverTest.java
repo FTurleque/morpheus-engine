@@ -28,6 +28,13 @@ class SafeWorkspaceFileResolverTest {
     Path temp;
 
     @Test
+    void onlyADirectoryThatIsThereIsAnExistingDirectory() throws Exception {
+        assertTrue(SafeWorkspaceFileResolver.isExistingDirectory(temp));
+        assertFalse(SafeWorkspaceFileResolver.isExistingDirectory(temp.resolve("missing")));
+        assertFalse(SafeWorkspaceFileResolver.isExistingDirectory(Files.writeString(temp.resolve("file"), "text")));
+    }
+
+    @Test
     void readsRegularFileInsideWorkspace() throws Exception {
         Path workspace = Files.createDirectory(temp.resolve("workspace"));
         Files.writeString(workspace.resolve("spec.md"), "safe");

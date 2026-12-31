@@ -133,9 +133,9 @@ class MorpheusProjectMcpToolsTest {
         assertEquals(1, receipt.get("sourceCount"));
         assertEquals(2, receipt.get("requirementCount"));
         assertEquals(0, receipt.get("diagnosticCount"));
-        assertEquals(java.util.Set.of("projectId", "snapshotId", "mode", "fullRebuildReason", "sourceCount",
-                "requirementCount", "traceabilityLinkCount", "diagnosticCount", "published", "diagnostics"),
-                receipt.keySet());
+        assertEquals(java.util.Set.of("projectId", "snapshotId", "mode", "fullRebuildReason", "unattachedRevision",
+                "sourceCount", "requirementCount", "traceabilityLinkCount", "archivedChangesLeftOut", "diagnosticCount", "published",
+                "diagnostics"), receipt.keySet());
         assertEquals(2, answered("find_requirements", Map.of("projectId", projectId)).get("totalMatches"));
         Map<String, Object> status = answered("get_sync_status", Map.of("projectId", projectId));
         assertEquals("FRESH", status.get("state"));
@@ -247,13 +247,15 @@ class MorpheusProjectMcpToolsTest {
     }
 
     @Test
-    void aProviderTheLauncherDoesNotPackageIsNamed() {
+    void aProviderTheLauncherDoesNotPackageIsNamedWithThePackagedOnesAndNothingIsRead() {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         store(new ProjectStoreEntry(projectId, SourceLocator.file(workspace.toString()), new ProviderId("absent-provider")));
 
         String refusal = refused("sync_project", Map.of("projectId", projectId.toString()));
 
-        assertTrue(refusal.contains("absent-provider"), refusal);
+        assertEquals("the provider of this project is not packaged by this launcher: absent-provider"
+                + "; packaged providers: scripted", refusal);
+        assertEquals(0, provider.reads);
     }
 
     /** Each named failure of a synchronization is a tool result, and one that names a path of the server loses it. */

@@ -2,8 +2,8 @@ package com.morpheus.architecture;
 
 import com.sun.net.httpserver.HttpServer;
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
@@ -24,13 +24,12 @@ class RemoteHttpServerBootstrapArchitectureTest {
             .importPackages("com.morpheus.api");
 
     /** The calls that create a JDK server or the executor serving it: the bootstrap's, never the server's. */
-    private static final DescribedPredicate<JavaMethodCall> STARTS_A_SERVER_OR_ITS_EXECUTOR =
-            DescribedPredicate.describe(
+    private static final DescribedPredicate<JavaAccess<?>> STARTS_A_SERVER_OR_ITS_EXECUTOR = AccessRules.methodWhere(
             "creates a JDK HTTP server or an executor",
-            call -> call.getTargetOwner().getName().equals(Executors.class.getName())
-                    || call.getName().equals("create") && call.getTargetOwner().isAssignableTo(HttpServer.class)
-                    || call.getName().equals("startRemote")
-                    && call.getTargetOwner().getName().equals("com.morpheus.api.local.MorpheusHttpServer"));
+            access -> access.getTargetOwner().getName().equals(Executors.class.getName())
+                    || access.getName().equals("create") && access.getTargetOwner().isAssignableTo(HttpServer.class)
+                    || access.getName().equals("startRemote")
+                    && access.getTargetOwner().getName().equals("com.morpheus.api.local.MorpheusHttpServer"));
 
     @Test
     void remoteServerKeepsRequestPolicyWhileBootstrapOwnsTlsAndRuntimeStartup() throws IOException {
@@ -149,7 +148,7 @@ class RemoteHttpServerBootstrapArchitectureTest {
                         .or(simpleNameContaining("SSLContext"))
                         .or(simpleNameContaining("LocalWritePermissionHardener"))
                         .or(simpleNameContaining("SafeWorkspaceFileResolver")))
-                .orShould().callMethodWhere(STARTS_A_SERVER_OR_ITS_EXECUTOR)
+                .orShould().accessTargetWhere(STARTS_A_SERVER_OR_ITS_EXECUTOR)
                 .because("TLS set-up and file hardening happen once, at start-up, in the bootstrap; the server serves "
                 + "requests")
                 .check(PRODUCTION);

@@ -16,7 +16,7 @@ Le mode d'emploi du schéma qui produit les specs est dans [`../OPENSPEC_SCHEMA.
 
 ## Pages disponibles
 
-Chaque capacité de `openspec/specs/` a sa page, et chaque page ouvre ses diagrammes par le tableau de ses vues. Le relevé
+Chaque capacité de `openspec/specs/` a sa page, une capacité qu'un changement ajoute a la sienne avant son archivage, et chaque page ouvre ses diagrammes par le tableau de ses vues. Le relevé
 de couverture du 2026-11-03 est dans [`AUDIT_SPECIFICATIONS_OPENSPEC_2026-11-03.md`](../../project/audits/AUDIT_SPECIFICATIONS_OPENSPEC_2026-11-03.md).
 
 ### Frontière HTTP locale et distante
@@ -32,6 +32,9 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `scheduler-availability` | [disponibilité de l'ordonnanceur pendant une attente SQLite](scheduler-availability.md) | [spec](../../../openspec/specs/scheduler-availability/spec.md) |
 | `http-failure-disclosure` | [texte d'un échec rendu à un appelant HTTP](http-failure-disclosure.md) | [spec](../../../openspec/specs/http-failure-disclosure/spec.md) |
 | `http-failure-status-mapping` | [statut et code de chaque échec HTTP](http-failure-status-mapping.md) | [spec](../../../openspec/specs/http-failure-status-mapping/spec.md) |
+| `named-entity-resolution` | [réponse à un projet, un changement ou une exigence absents](named-entity-resolution.md) | [spec](../../../openspec/specs/named-entity-resolution/spec.md) |
+| `registered-workspace-resolution` | [répertoire d'un projet enregistré](registered-workspace-resolution.md) | [spec](../../../openspec/specs/registered-workspace-resolution/spec.md) |
+| `http-change-analysis` | [analyse d'un changement servie en HTTP](http-change-analysis.md) | [spec](../../../openspec/specs/http-change-analysis/spec.md) |
 | `http-service-answer-types` | [réponses typées des services de l'adaptateur HTTP](http-service-answer-types.md) | [spec](../../../openspec/specs/http-service-answer-types/spec.md) |
 | `remote-access-journal` | [journal d'accès du serveur distant](remote-access-journal.md) | [spec](../../../openspec/specs/remote-access-journal/spec.md) |
 | `remote-proxy-upstream-bounds` | [bornes des appels du proxy distant](remote-proxy-upstream-bounds.md) | [spec](../../../openspec/specs/remote-proxy-upstream-bounds/spec.md) |
@@ -60,12 +63,14 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `mcp-peer-launch-command` | [commande de lancement d'un pair MCP](mcp-peer-launch-command.md) | [spec](../../../openspec/specs/mcp-peer-launch-command/spec.md) |
 | `mcp-peer-settings-resolution` | [résolution des réglages d'un pair MCP](mcp-peer-settings-resolution.md) | [spec](../../../openspec/specs/mcp-peer-settings-resolution/spec.md) |
 | `mcp-peer-gateway-lifecycle` | [cycle de vie d'un client de pair MCP](mcp-peer-gateway-lifecycle.md) | [spec](../../../openspec/specs/mcp-peer-gateway-lifecycle/spec.md) |
+| `mcp-peer-response-contract` | [réponses réelles des pairs MCP rejouées](mcp-peer-response-contract.md) | [spec](../../../openspec/specs/mcp-peer-response-contract/spec.md) |
 | `launch-environment-disclosure` | [variables d'environnement documentées](launch-environment-disclosure.md) | [spec](../../../openspec/specs/launch-environment-disclosure/spec.md) |
 
 ### Persistance SQLite et stores
 
 | Capacité | Page | Spec de référence |
 |---|---|---|
+| `local-state-file-privacy` | [fichiers d'état privés](local-state-file-privacy.md) | [spec](../../../openspec/specs/local-state-file-privacy/spec.md) |
 | `sqlite-connection-policy` | [politique de connexion SQLite d'une opération](sqlite-connection-policy.md) | [spec](../../../openspec/specs/sqlite-connection-policy/spec.md) |
 | `sqlite-index-coverage` | [couverture des index SQLite](sqlite-index-coverage.md) | [spec](../../../openspec/specs/sqlite-index-coverage/spec.md) |
 | `sqlite-read-shaping` | [filtre et ordre des lectures SQLite](sqlite-read-shaping.md) | [spec](../../../openspec/specs/sqlite-read-shaping/spec.md) |
@@ -110,7 +115,11 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `project-ingestion-port` | [ingestion d'un projet par le port de fournisseur](project-ingestion-port.md) | [spec](../../../openspec/specs/project-ingestion-port/spec.md) |
 | `project-provider-binding` | [provider d'un projet enregistré](project-provider-binding.md) | [spec](../../../openspec/specs/project-provider-binding/spec.md) |
 | `historical-change-reading` | [lecture des changements historiques](historical-change-reading.md) | [spec](../../../openspec/specs/historical-change-reading/spec.md) |
+| `requirement-change-history` | [historique des écritures d'une exigence](requirement-change-history.md) | [spec](../../../openspec/specs/requirement-change-history/spec.md) |
+| `current-workspace-read` | [lecture courante d'un workspace](current-workspace-read.md) | [spec](../../../openspec/specs/current-workspace-read/spec.md) |
 | `project-synchronization` | [synchronisation d'un projet par un seul cas d'usage](project-synchronization.md) | [spec](../../../openspec/specs/project-synchronization/spec.md) |
+| `composed-snapshot-publication` | [publication d'un snapshot composé](composed-snapshot-publication.md) | [spec](../../../openspec/specs/composed-snapshot-publication/spec.md) |
+| `entity-identity-persistence` | [enregistrement des identités d'une lecture](entity-identity-persistence.md) | [spec](../../../openspec/specs/entity-identity-persistence/spec.md) |
 | `text-digest-and-key-derivation` | [empreinte d'un texte et clé stable d'un titre](text-digest-and-key-derivation.md) | [spec](../../../openspec/specs/text-digest-and-key-derivation/spec.md) |
 | `dead-code-refusal` | [refus du code mort et des branches inatteignables](dead-code-refusal.md) | [spec](../../../openspec/specs/dead-code-refusal/spec.md) |
 
@@ -123,6 +132,8 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `single-integration-branch` | [une seule branche longue, `main`](single-integration-branch.md) | [spec](../../../openspec/specs/single-integration-branch/spec.md) |
 | `documentation-only-change-lane` | [voie courte d'une pull request de documentation seule](documentation-only-change-lane.md) | [spec](../../../openspec/specs/documentation-only-change-lane/spec.md) |
 | `release-gate-rehearsal` | [répétition du gate d'installeur avant le tag](release-gate-rehearsal.md) | [spec](../../../openspec/specs/release-gate-rehearsal/spec.md) |
+| `published-installer-trial` | [essai de l'installeur publié sur une machine neuve](published-installer-trial.md) | [spec](../../../openspec/specs/published-installer-trial/spec.md) |
+| `nightly-infrastructure-retry` | [reprise d'une nocturne tombée sur l'infrastructure](nightly-infrastructure-retry.md) | [spec](../../../openspec/specs/nightly-infrastructure-retry/spec.md) |
 | `workflow-job-time-limit` | [limite de durée de chaque job de workflow](workflow-job-time-limit.md) | [spec](../../../openspec/specs/workflow-job-time-limit/spec.md) |
 | `skipped-test-justification` | [test sauté : justification et publication](skipped-test-justification.md) | [spec](../../../openspec/specs/skipped-test-justification/spec.md) |
 | `test-jvm-state-isolation` | [isolation de l'état de la JVM entre tests](test-jvm-state-isolation.md) | [spec](../../../openspec/specs/test-jvm-state-isolation/spec.md) |
@@ -137,6 +148,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `reactor-module-documentation` | [modules du reactor dans la documentation courante](reactor-module-documentation.md) | [spec](../../../openspec/specs/reactor-module-documentation/spec.md) |
 | `repository-root-location` | [localisation de la racine du dépôt par les tests](repository-root-location.md) | [spec](../../../openspec/specs/repository-root-location/spec.md) |
 | `repository-credential-hygiene` | [hygiène des fichiers d'identité et de clés](repository-credential-hygiene.md) | [spec](../../../openspec/specs/repository-credential-hygiene/spec.md) |
+| `agent-configuration-trust` | [autorisations d'agent partagées](agent-configuration-trust.md) | [spec](../../../openspec/specs/agent-configuration-trust/spec.md) |
 | `warning-suppression-justification` | [justification des avertissements supprimés](warning-suppression-justification.md) | [spec](../../../openspec/specs/warning-suppression-justification/spec.md) |
 | `dependency-line-currency` | [dépendance tenue sur une ligne de versions](dependency-line-currency.md) | [spec](../../../openspec/specs/dependency-line-currency/spec.md) |
 | `dependency-version-management` | [gestion des versions de dépendances et de plugins](dependency-version-management.md) | [spec](../../../openspec/specs/dependency-version-management/spec.md) |
@@ -148,7 +160,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `dependency-check-suppression-contract` | [contrat du fichier de suppressions du gate CVE](dependency-check-suppression-contract.md) | [spec](../../../openspec/specs/dependency-check-suppression-contract/spec.md) |
 | `release-attestation-isolation` | [attestation de release dans un job sans code du dépôt](release-attestation-isolation.md) | [spec](../../../openspec/specs/release-attestation-isolation/spec.md) |
 | `sonar-quality-gate-classification` | [rapport lu et hôte du jeton du classificateur Sonar](sonar-quality-gate-classification.md) | [spec](../../../openspec/specs/sonar-quality-gate-classification/spec.md) |
-| `maven-artifact-integrity` | [sommes de contrôle des artefacts Maven résolus](maven-artifact-integrity.md) | [spec](../../../openspec/specs/maven-artifact-integrity/spec.md) |
+| `maven-artifact-integrity` | [sommes de contrôle des artefacts Maven résolus, archive Maven partagée](maven-artifact-integrity.md) | [spec](../../../openspec/specs/maven-artifact-integrity/spec.md) |
 
 ### Exploitation, providers et coûts
 
@@ -170,6 +182,9 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
 | `policy-findings-metric` | [constats comptés par une règle de politique](policy-findings-metric.md) | [spec](../../../openspec/specs/policy-findings-metric/spec.md) |
 | `release-component-disclosure` | [divulgation des composants d'une release](release-component-disclosure.md) | [spec](../../../openspec/specs/release-component-disclosure/spec.md) |
 | `installer-held-program-recovery` | [programmes qui tiennent une installation ouverte](installer-held-program-recovery.md) | [spec](../../../openspec/specs/installer-held-program-recovery/spec.md) |
+| `installer-program-data-separation` | [données persistantes et répertoire du programme](installer-program-data-separation.md) | [spec](../../../openspec/specs/installer-program-data-separation/spec.md) |
+| `installer-chosen-roots` | [racines retenues par l'installeur](installer-chosen-roots.md) | [spec](../../../openspec/specs/installer-chosen-roots/spec.md) |
+| `installer-mcp-client-repair` | [réparation des clients MCP en ligne de commande par l'installeur](installer-mcp-client-repair.md) | [spec](../../../openspec/specs/installer-mcp-client-repair/spec.md) |
 
 ## Conventions
 
@@ -181,7 +196,7 @@ Vue commune : la séquence de la façade distante, dans [`remote-access-journal.
   est signalé comme tel.
 - **Diagrammes** : Mermaid. Chaque diagramme suit la question à laquelle il répond, dit s'il montre l'existant ou une
   cible, et nomme les exigences concernées. Un `flowchart` est un organigramme, pas un diagramme UML.
-- **Preuve** : un test cité par chemin de fichier et nom de méthode. « Preuve manquante » est écrit en clair.
+- **Preuve** : un test cité par chemin de fichier et nom de méthode. « Preuve manquante » est écrit en clair. Le build refuse une classe, une méthode ou un changement cité en span de code que le dépôt ne déclare pas ([`stated-fact-currency`](stated-fact-currency.md)) : un nom qui n'est pas un test reçoit une mention et sa raison dans `SpecificationPageCitationTest.MENTIONS`.
 - **Changements** : un changement actif est cité par son nom en code, sans lien (l'archivage déplace son dossier) ;
   un changement archivé par son dossier daté sous `openspec/changes/archive/`.
 - **Chiffres** : une borne citée renvoie à la constante ou au fichier qui la porte.

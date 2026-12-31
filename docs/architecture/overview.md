@@ -662,7 +662,6 @@ Sources possibles de changement :
 - empreintes de fichiers ;
 - révision Git ;
 - timestamp ;
-- watcher local ;
 - mécanisme natif du provider.
 
 Un provider peut exposer `INCREMENTAL_READ`.

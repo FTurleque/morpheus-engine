@@ -116,10 +116,7 @@ class UserGuideInstallerNamesTest {
         String current = ReleasedSchemaLevelsDeclarationTest.productVersion(root);
         List<String> stale = new ArrayList<>();
         int read = 0;
-        for (Path page : UserDocumentationSpeaksOfTheInstalledProductTest.activePages(root)) {
-            if (isUpgradeGuide(page) || isReleaseNote(page)) {
-                continue;
-            }
+        for (Path page : undatedPages(root)) {
             List<String> lines = Files.readAllLines(page);
             for (int index = 0; index < lines.size(); index++) {
                 Matcher name = ASSET_NAME.matcher(lines.get(index));
@@ -135,6 +132,12 @@ class UserGuideInstallerNamesTest {
         assertTrue(read > 0, EMPTY_SCAN);
         assertTrue(stale.isEmpty(), () -> "the root POM declares " + current + "; bring these names to it:\n"
                 + String.join("\n", stale));
+    }
+
+    static List<Path> undatedPages(Path root) throws IOException {
+        return UserDocumentationSpeaksOfTheInstalledProductTest.activePages(root).stream()
+                .filter(page -> !isUpgradeGuide(page) && !isReleaseNote(page))
+                .toList();
     }
 
     private static boolean isUpgradeGuide(Path page) {

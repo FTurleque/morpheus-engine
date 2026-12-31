@@ -1,5 +1,6 @@
 package com.morpheus.store.sqlite.adapter;
 
+import com.morpheus.application.foundation.TextDigest;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
@@ -121,7 +122,7 @@ class SqliteSyncStateStorePersistenceTest {
             assertEquals(1, current.entries().size(), "a replaced inventory must not leave its predecessor behind");
             assertEquals(new SourcePath("spec/b.md"), current.entries().get(0).path());
             assertEquals(Optional.of("revision-2"), current.sourceRevision());
-            assertEquals(SourceFingerprint.ofBytes("beta-2".getBytes(StandardCharsets.UTF_8)),
+            assertEquals(new SourceFingerprint(TextDigest.sha256("beta-2")),
                     current.entries().get(0).fingerprint());
         }
     }
@@ -252,7 +253,7 @@ class SqliteSyncStateStorePersistenceTest {
     private static SourceInventory.Entry entry(String path, String content) {
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
         return new SourceInventory.Entry(
-                new SourcePath(path), SourceFingerprint.ofBytes(bytes), bytes.length);
+                new SourcePath(path), new SourceFingerprint(TextDigest.sha256(content)), bytes.length);
     }
 
     private static long attempt(

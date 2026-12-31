@@ -15,6 +15,7 @@ import com.morpheus.domain.acceptance.VerificationStatus;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.ChangeSourceFiling;
+import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
 import com.morpheus.domain.constraint.ConstraintBlockingMode;
@@ -37,6 +38,7 @@ import com.morpheus.domain.reference.ExternalReferenceResolutionReason;
 import com.morpheus.domain.reference.ExternalReferenceResolutionState;
 import com.morpheus.domain.reference.ExternalReferenceTarget;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -97,6 +99,8 @@ public final class PublishedSnapshotWorld {
     private final SpecificationVersionId specificationVersionId;
     private final Evidence definition;
     private int sequence;
+    private int archivedLeftOut;
+    private RequirementHistory history = RequirementHistory.none();
     private boolean contentPublished = true;
     private Optional<KnowledgeSnapshotId> contentSnapshotOverride = Optional.empty();
 
@@ -129,6 +133,15 @@ public final class PublishedSnapshotWorld {
                 new KnowledgeSnapshotId(next()), projectId, Optional.empty(), state, Optional.of("rev-1"), CREATED_AT);
         snapshots.put(snapshot.id(), snapshot);
         return snapshot;
+    }
+
+    /** The publication kept no trace of that many archived changes but their count. */
+    public void leaveOutArchivedChanges(int count) {
+        archivedLeftOut = count;
+    }
+
+    public void history(RequirementHistory published) {
+        history = published;
     }
 
     public void withoutContent() {
@@ -205,6 +218,16 @@ public final class PublishedSnapshotWorld {
         return created;
     }
 
+    /** A violated constraint whose explicit policy blocks the change from the given state. */
+    public Constraint blockingConstraint(ChangeId changeId, ChangeLifecycleState target) {
+        Constraint created = new Constraint(new ConstraintId(next()), changeId, "Violated constraint",
+                ConstraintApplicability.APPLICABLE, ConstraintSeverity.CRITICAL, ConstraintSatisfaction.VIOLATED,
+                new ConstraintBlockingPolicy(ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(target)),
+                List.of(definition.id()), provenance());
+        constraints.add(created);
+        return created;
+    }
+
     public DesignDecision decision(ChangeId changeId) {
         DesignDecision created = new DesignDecision(new DesignDecisionId(next()), changeId, "Decision", "Use a port",
                 provenance());
@@ -265,7 +288,8 @@ public final class PublishedSnapshotWorld {
 
     public SnapshotBusinessContent content() {
         return new SnapshotBusinessContent(contentSnapshotOverride.orElse(active.id()), specificationVersionId,
-                specifications, scenarios, changes, constraints, decisions, tasks, criteria, evidence);
+                specifications, scenarios, changes, constraints, decisions, tasks, criteria, evidence, archivedLeftOut,
+                history);
     }
 
     public SpecificationKnowledgeStore snapshots() {
@@ -306,7 +330,9 @@ public final class PublishedSnapshotWorld {
 
         @Override
         public Optional<ProjectStoreEntry> findProject(ProjectSpecificationId requested) {
-            throw new UnsupportedOperationException("not read by a query");
+            return requested.equals(projectId)
+                    ? Optional.of(new ProjectStoreEntry(projectId, SourceLocator.file("workspace"), new ProviderId("world-provider")))
+                    : Optional.empty();
         }
 
         @Override

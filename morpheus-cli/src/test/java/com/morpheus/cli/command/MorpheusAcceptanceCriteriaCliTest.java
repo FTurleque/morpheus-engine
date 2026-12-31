@@ -2,6 +2,7 @@ package com.morpheus.cli.command;
 
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
@@ -100,18 +101,20 @@ class MorpheusAcceptanceCriteriaCliTest {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         Path fixture = RepositoryRoot.fixture("synthetic-basic");
         try (CliRuntime runtime = CliRuntime.recovering(layout.databasePath(), OperationalRecorder.noop())) {
-            var normalized = new SyntheticSpecificationContentReader()
-                    .read(
-                            ProviderReadRequest.all(fixture, projectId),
-                            new PersistentEntityIdentityResolver(runtime.identities()))
-                    .content()
-                    .orElseThrow();
+            var normalized = PersistentEntityIdentityResolver.readAndRecord(
+                runtime.identities(), resolver -> new SyntheticSpecificationContentReader()
+                        .read(
+                                ProviderReadRequest.all(fixture, projectId),
+                                resolver)
+                        .content()
+                        .orElseThrow());
             new ProjectSnapshotImportService(
                     runtime.snapshots(),
                     runtime.requirements(),
                     runtime.content(),
                     runtime.traceability())
-                    .publishFull(normalized, Optional.of("m15-cli-test"), Instant.parse("2026-07-26T00:00:00Z"));
+                    .publishFull(normalized, Optional.of("m15-cli-test"), Instant.parse("2026-07-26T00:00:00Z"),
+                            SnapshotPublicationSteps.none());
             return new Seed(
                     data,
                     projectId.toString(),

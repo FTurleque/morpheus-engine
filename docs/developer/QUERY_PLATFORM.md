@@ -124,7 +124,8 @@ L’absence/null reste distincte de chaîne vide. `EXISTS` teste la présence, s
 
 - valide la requête avant tout accès store ;
 - lit l’état publié CURRENT ;
-- supporte scope projet et scope portfolio ;
+- supporte scope projet et scope portfolio ; un scope projet absent, ou sans snapshot `ACTIVE`, est refusé avant de lire une ligne
+  ([`named-entity-resolution`](specifications/named-entity-resolution.md)) ; un membre de portfolio sans snapshot n'apporte aucune ligne ;
 - préserve `ProjectSpecificationId` dans les résultats portfolio ;
 - applique les filtres booléens ;
 - applique un tri stable ;
@@ -264,10 +265,13 @@ export != mutation
 MAX_ENCODED_EXPRESSION_BYTES = 16 KiB
 MAX_AST_NODES                = 128
 MAX_BOOLEAN_DEPTH            = 8
-MAX_FILTERS                  = 64
+MAX_PREDICATES               = 64
+MAX_PREDICATE_VALUES         = 256
 MAX_SORT_FIELDS              = 8
 MAX_PROJECTION_FIELDS        = 32
 MAX_PAGE_SIZE                = 500
+MAX_SOURCE_ROWS              = 50_000
+MAX_PORTFOLIO_PROJECTS       = 1_000
 MAX_EXPORT_ROWS              = 10_000
 MAX_EXPORT_BYTES             = 10 MiB
 MAX_SAVED_VIEWS_PER_SCOPE    = 250

@@ -1,7 +1,9 @@
 package com.morpheus.api.routes.owncontext;
 
 import com.morpheus.api.ApiTestProviders;
+import com.morpheus.api.EmptyPublishedProject;
 import com.morpheus.api.local.MorpheusHttpServer;
+import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
@@ -93,6 +95,7 @@ class ExtensionRoutesResponseWritingParityTest {
      */
     @Test
     void queryRoutesKeepTheirResponsesIncludingTheRawExport() throws Exception {
+        EmptyPublishedProject.publish(temporaryDirectory.resolve("query.db"), ProjectSpecificationId.parse(PROJECT));
         run("query.db", (client, base) -> {
             List<Recorded> recorded = new ArrayList<>();
             recorded.add(expect(client, "GET", base + "/saved-views?scopeKind=PROJECT&scopeId=" + PROJECT, null, null,

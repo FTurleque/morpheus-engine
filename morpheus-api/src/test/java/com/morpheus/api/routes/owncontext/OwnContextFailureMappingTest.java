@@ -5,6 +5,7 @@ import com.morpheus.api.transport.MorpheusHttpFailureResponses;
 import com.morpheus.api.transport.MorpheusHttpPathParser;
 import com.morpheus.application.history.PublishedHistoryException;
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.policy.PolicyConflictException;
 import com.morpheus.application.store.KnowledgeStoreException;
 import org.junit.jupiter.api.Test;
 
@@ -53,6 +54,18 @@ class OwnContextFailureMappingTest {
             assertEquals(409, state.status(), router);
             assertEquals("STATE_CONFLICT", state.body().error().code(), router);
         });
+    }
+
+    /** A policy conflict is also a refusal of state: the routers that name it answer their code, not the one of the family. */
+    @Test
+    void thePolicyRoutersKeepTheirOwnCodeForAStaleRevision() {
+        for (String router : List.of("policy", "policy management")) {
+            MorpheusHttpFailureResponses.Answer answer = table(ROUTERS.get(router))
+                    .answer(new PolicyConflictException("stale policy pack revision: expected 1 but current is 2"), PATH);
+
+            assertEquals(409, answer.status(), router);
+            assertEquals("REVISION_CONFLICT", answer.body().error().code(), router);
+        }
     }
 
     @Test

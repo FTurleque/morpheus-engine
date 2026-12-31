@@ -111,12 +111,12 @@ Tout plugin qu'un workflow ou un validateur appelle par coordonnées (`groupe:ar
 
 | Domaine | Choix | ADR |
 |---|---|---|
-| HTTP | `jdk.httpserver` (JDK built-in) | 0065 |
-| MCP | `io.modelcontextprotocol.sdk` + `mcp-json-jackson3` | 0062 |
-| Persistance | SQLite (`sqlite-jdbc`) | 0018 |
-| JSON | Jackson 3 (`tools.jackson`) | — |
-| Distribution | `jpackage` natif + Inno Setup, **pas Docker** | 0027, 0061 |
-| Build | Maven multi-module | 0017 |
+| HTTP | `jdk.httpserver` (JDK built-in) | ADR-0065 |
+| MCP | `io.modelcontextprotocol.sdk` + `mcp-json-jackson3` | ADR-0179 |
+| Persistance | SQLite (`sqlite-jdbc`) | ADR-0182 |
+| JSON | Jackson 3 (`tools.jackson`) | ADR-0123 |
+| Distribution | `jpackage` natif + Inno Setup, **pas Docker** | ADR-0185 |
+| Build | Maven multi-module | ADR-0133 |
 
 ## Commandes
 
@@ -136,6 +136,13 @@ Tout plugin qu'un workflow ou un validateur appelle par coordonnées (`groupe:ar
 - `nightly.yml` — lanes planifiées et à la demande. Son job `release-rehearsal` lance le gate M28 avec la commande et le
   `shell` de `release.yml` : modifier l'un modifie l'autre (`ReleaseGateRehearsalContractTest`). Un tag de release ne se
   crée que sur un commit dont la répétition est verte (`docs/project/validation/RELEASE_QUALIFICATION.md`)
+- `nightly-retry.yml` — relance une fois les jobs en échec d'une nocturne dont tous les échecs sont des pannes d'infrastructure
+  connues. Jamais un verdict ni une cause inconnue ; une signature ajoutée à `scripts/classify-nightly-failure.py` nomme
+  l'exécution qui la prouve ; `actions: write` reste sur son seul job (`NightlyRetryWorkflowContractTest`)
+- `published-installer-trial.yml` — à la demande, avec un tag : essaie l'installeur publié sous les deux PowerShell, chacun sur un
+  runner neuf. N'en construit jamais un, et ne masque aucun échec (`PublishedInstallerTrialContractTest`)
+- Cache Maven : `verify` de `ci.yml` est le seul job qui écrit l'archive partagée ; tout autre job avec `cache: maven` porte
+  `cache-read-only: true` (`MavenArtifactIntegrityContractTest`)
 - `security.yml` — OWASP **quotidien** (04:17 UTC), sur `main`, `timeout-minutes: 90`
   — la cadence est journalière parce que le refresh de confiance doit tourner plus souvent que
   `DEPENDENCY_CHECK_MAX_CACHE_AGE_HOURS` (72 h) ; un cron hebdomadaire violerait ce budget et est

@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Before the store advances the schema an existing database records, it keeps a copy of that database as it was;
@@ -362,6 +363,55 @@ class SqlitePreMigrationCopyTest {
                 assertEquals("project-12", projectIn(copy));
             }
         }
+    }
+
+    /**
+     * Permissions are checked when a file is opened: another account that opens the copy before its restriction reads
+     * all of it. The permissions are read around the statement that writes the copy, not once it is over.
+     */
+    @Test
+    void theCopyIsPrivateBeforeSqliteWritesIntoItAndStaysSo() throws Exception {
+        Path directory = OtherAccounts.canReadWhatIsCreatedIn(tempDir.resolve("readable"));
+        Path database = Files.move(outdatedDatabase("source.db"), directory.resolve("outdated.db"));
+        Path copy = Path.of(database.toAbsolutePath() + COPY_MARKER + "watched.db");
+        String directoryBefore = OtherAccounts.permissions(directory);
+
+        try (Connection connection = connect(database)) {
+            Connection watched = VacuumWatch.around(connection, () -> {
+                assertTrue(Files.exists(copy), "SQLite would create the copy with the permissions of any file");
+                assertEquals(0, Files.size(copy));
+                assertFalse(OtherAccounts.canOpen(copy), "another account can open the copy before it is written");
+            }, () -> assertFalse(OtherAccounts.canOpen(copy), "writing the copy opened it to another account"));
+            new SqlitePreMigrationCopy(() -> "watched")
+                    .keepUnlessMigratedMeanwhile(watched, database, ORIGINAL_VERSION);
+        }
+
+        assertFalse(OtherAccounts.canOpen(copy));
+        assertEquals(ORIGINAL_VERSION, ledgerVersionOf(copy));
+        assertEquals("project-12", projectIn(copy));
+        assertEquals(directoryBefore, OtherAccounts.permissions(directory));
+    }
+
+    /** Another account that can write in the directory can replace the copy, whatever the permissions of the file. */
+    @Test
+    void aCopyThatCannotBeKeptPrivateIsRefusedWithoutAPathAndLeavesNoFile() throws Exception {
+        Path directory = Files.createDirectory(tempDir.resolve("shared"));
+        Path database = Files.move(outdatedDatabase("source.db"), directory.resolve("outdated.db"));
+        OtherAccounts.letWriteIn(directory);
+
+        KnowledgeStoreException refused;
+        try (Connection connection = connect(database)) {
+            Connection watched = VacuumWatch.around(connection,
+                    () -> fail("nothing may be written into a copy that is not private"), () -> { });
+            refused = assertThrows(KnowledgeStoreException.class, () -> new SqlitePreMigrationCopy(() -> "refused")
+                    .keepIfTheSchemaWillAdvance(watched, database));
+            assertEquals(ORIGINAL_VERSION, ledgerVersion(connection), "nothing may have been migrated");
+        }
+
+        assertTrue(refused.getMessage().startsWith(SqlitePreMigrationCopy.REFUSAL), refused::getMessage);
+        assertTrue(refused.getMessage().endsWith(": " + PrivateFileRefusal.NOT_PRIVATE.words()), refused::getMessage);
+        assertFalse(refused.getMessage().contains(tempDir.getFileName().toString()), refused::getMessage);
+        assertFalse(Files.exists(Path.of(database.toAbsolutePath() + COPY_MARKER + "refused.db")));
     }
 
     private static Process openInAnotherProcess(Path database) throws IOException {

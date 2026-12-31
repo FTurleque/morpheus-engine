@@ -1,0 +1,5 @@
+tool: find_requirements
+arguments: {"projectId":"01920000-0000-7000-8000-00000000010c","query":"session"}
+isError: true
+text:
+project has no ACTIVE snapshot: 01920000-0000-7000-8000-00000000010c

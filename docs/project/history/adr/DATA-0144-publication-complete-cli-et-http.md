@@ -7,7 +7,7 @@ rules: false
 
 # Publication complète d'un snapshot, en CLI comme en HTTP
 
-> **Archivé.** Cette décision est reprise par [ADR-0193](../../../architecture/adr/DATA-0193-publication-complete-par-un-seul-cas-d-usage.md). Ce texte n'est plus en vigueur et n'est pas tenu à jour.
+> **Archivé.** Cette décision est reprise par [ADR-0193](DATA-0193-publication-complete-par-un-seul-cas-d-usage.md). Ce texte n'est plus en vigueur et n'est pas tenu à jour.
 
 - Statut : **Remplacée par ADR-0193**
 - Date : 2026-10-24
@@ -154,7 +154,7 @@ sens de `mode` romprait le contrat des reçus CLI et HTTP.
 - Étude ou PR : [VALIDATION_M9](../../validation/VALIDATION_M9.md),
   [VALIDATION_M11](../../validation/VALIDATION_M11.md).
 - Remplace : [ADR-0126](0126-publication-complete-d-un-snapshot.md),
-  [ADR-0067](0067-explicit-conservative-http-sync.md) · Remplacé par : [ADR-0193](../../../architecture/adr/DATA-0193-publication-complete-par-un-seul-cas-d-usage.md)
+  [ADR-0067](0067-explicit-conservative-http-sync.md) · Remplacé par : [ADR-0193](DATA-0193-publication-complete-par-un-seul-cas-d-usage.md)
 - Voir aussi : [ADR-0143](../../../architecture/adr/DATA-0143-snapshots-versionnes-et-concurrence-bornee.md) (activation),
   [ADR-0175](../../../architecture/adr/DATA-0175-detection-de-changement-des-sources-sans-watcher.md) (détection),
   [ADR-0141](../../../architecture/adr/DATA-0141-contenu-metier-par-snapshot.md) (contenu),

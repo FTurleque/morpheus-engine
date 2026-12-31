@@ -24,7 +24,9 @@ import com.morpheus.application.quality.TaskQualityService;
 import com.morpheus.application.query.ConstraintEvaluationQueryService;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.dsl.QueryExecutionService;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.application.store.RegisteredProjects;
 import com.morpheus.application.store.RequirementPage;
 import com.morpheus.application.store.RequirementPageCriteria;
 import com.morpheus.application.store.RequirementPageOrder;
@@ -47,6 +49,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -102,9 +105,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@link #aPackOfQualityRulesComputesOneReport} and {@link #manyPacksOfQualityRulesComputeOneReport} red, each naming
  * the two read counts it compared; opening the transition evaluations of the snapshot again for each lifecycle guard
  * turns {@link #lifecycleGuardsOnOneChangeShareTheirInputs} and
- * {@link #lifecycleGuardsOnTwoChangesReadTheContentAndTheRequirementsOnce} red.</p>
+ * {@link #lifecycleGuardsOnTwoChangesReadTheContentAndTheRequirementsOnce} red; reading the standing of a change again for
+ * each lifecycle guard turns {@link #lifecycleGuardsOnOneAbsentChangeReadItsStandingOnce} red.</p>
  */
 class PolicyEvaluationCostTest {
+    /** Registered in every world, and never synchronized. */
+    private static final ProjectSpecificationId UNPUBLISHED = ProjectSpecificationId.generate();
     private static final Instant T0 = Instant.parse("2026-12-17T08:00:00Z");
     private static final String ACTOR = "operator";
     private static final String BECAUSE = "accepted risk";
@@ -247,6 +253,21 @@ class PolicyEvaluationCostTest {
     }
 
     @Test
+    void lifecycleGuardsOnOneAbsentChangeReadItsStandingOnce() {
+        ChangeId absent = ChangeId.generate();
+        PolicyPack.Version every = world.activePack(TARGETS.stream().map(target -> guard(absent, target)).toList());
+        world.content.standingReads.set(0);
+
+        StoreReads reads = world.measureStores(() -> world.evaluation().evaluatePack(world.scope(), every.packId()));
+
+        assertEquals(1, world.content.standingReads.get(),
+                "the standing of a change is read once for " + TARGETS.size() + " guards");
+        assertEquals(1, reads.contentReads(), "the business content is read once: " + reads);
+        assertEquals(0, reads.requirementReads() + reads.traceabilityReads(),
+                "a change that is not evaluated reads neither requirements nor traceability: " + reads);
+    }
+
+    @Test
     void everyRuleOfASharedPackReportsWhatItReportsAlone() {
         List<PolicyRule> rules = new ArrayList<>(qualityRules(16));
         rules.add(guard(world.changeA(), ChangeLifecycleState.SPECIFIED));
@@ -273,7 +294,7 @@ class PolicyEvaluationCostTest {
 
     @Test
     void aProjectWithoutAnActiveSnapshotStaysUnknownForQualityAndLifecycleRules() {
-        PolicyScope unpublished = new PolicyScope.Project(ProjectSpecificationId.generate());
+        PolicyScope unpublished = new PolicyScope.Project(UNPUBLISHED);
         List<PolicyRule> rules = new ArrayList<>(qualityRules(4));
         rules.add(guard(ChangeId.generate(), ChangeLifecycleState.SPECIFIED));
         rules.add(guard(ChangeId.generate(), ChangeLifecycleState.DESIGNED));
@@ -413,6 +434,7 @@ class PolicyEvaluationCostTest {
                     Optional.of("PRF-22"), Optional.of("revision-1"), evidenceId);
 
             core.putProject(new ProjectStoreEntry(projectId, SourceLocator.file("workspace-prf-22"), new ProviderId("openspec")));
+            core.putProject(new ProjectStoreEntry(UNPUBLISHED, SourceLocator.file("workspace-unpublished"), new ProviderId("openspec")));
             core.putSpecificationVersion(new SpecificationVersion(
                     versionId, projectId, Optional.of(1L), Optional.of("provider-v1"), Optional.of("revision-1"), T0,
                     Optional.empty()));
@@ -451,7 +473,8 @@ class PolicyEvaluationCostTest {
                             specificationId, projectId, "prf-22", "PRF-22", Optional.empty(), provenance)),
                     List.of(), changes, constraints, List.of(), tasks, List.of(),
                     List.of(new Evidence(evidenceId, SourceLocator.file("specs/core.md"), Optional.empty(),
-                            Optional.of("sha256:prf-22")))));
+                            Optional.of("sha256:prf-22"))),
+                            0, RequirementHistory.none()));
             core.activateSnapshot(snapshotId, Optional.empty());
 
             var content = new CountingContentStore(memoryContent);
@@ -472,10 +495,10 @@ class PolicyEvaluationCostTest {
                     new ChangeTransitionEvaluationService(core, content, requirements, traceability),
                     quality,
                     new QueryExecutionService(core, requirements, content, new MemoryPortfolioStore()),
-                    new CompositionQueryService(core, compositions));
+                    new CompositionQueryService(core, content, compositions));
             return new World(
                     projectId, changeA, changeB, new PolicyPackService(memoryPolicies),
-                    new PolicyEvaluationService(policies, resolver),
+                    new PolicyEvaluationService(policies, resolver, new RegisteredProjects(core)),
                     content, requirements, traceability, compositions, policies);
         }
 
@@ -723,6 +746,7 @@ class PolicyEvaluationCostTest {
     private static final class CountingContentStore implements SnapshotBusinessContentStore {
         private final SnapshotBusinessContentStore delegate;
         private final AtomicInteger reads = new AtomicInteger();
+        private final AtomicInteger standingReads = new AtomicInteger();
 
         private CountingContentStore(SnapshotBusinessContentStore delegate) {
             this.delegate = delegate;
@@ -737,6 +761,12 @@ class PolicyEvaluationCostTest {
         public Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId snapshotId) {
             reads.incrementAndGet();
             return delegate.findSnapshotContent(snapshotId);
+        }
+
+        @Override
+        public NamedChangeStanding standingOf(KnowledgeSnapshotId snapshotId, ChangeId changeId) {
+            standingReads.incrementAndGet();
+            return delegate.standingOf(snapshotId, changeId);
         }
     }
 

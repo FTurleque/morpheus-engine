@@ -1,10 +1,13 @@
-# Démarrage rapide MORPHEUS 1.2.5
+# Démarrage rapide MORPHEUS 1.2.6
 
 Ce guide conduit un utilisateur depuis l’installation jusqu’à une première interrogation de spécification, puis présente les principales surfaces de composition, lifecycle, HTTP et MCP.
 
 ## 1. Installer ou extraire MORPHEUS
 
 La distribution embarque son runtime Java : aucun JDK, Maven ou Git n’est requis chez l’utilisateur final.
+
+> 1.2.6 est en préparation. La version stable publiée est 1.2.5 : tant que 1.2.6 n'est pas publiée, les fichiers à
+> télécharger portent `1.2.5` à la place de `1.2.6`.
 
 Télécharger le fichier de sa plateforme sur la page de la dernière version : <https://github.com/FTurleque/morpheus-engine/releases/latest>.
 
@@ -13,7 +16,7 @@ Télécharger le fichier de sa plateforme sur la page de la dernière version : 
 Installer :
 
 ```text
-MORPHEUS-1.2.5-windows-x64-setup.exe
+MORPHEUS-1.2.6-windows-x64-setup.exe
 ```
 
 Le setup est per-user et installe par défaut dans :
@@ -39,7 +42,7 @@ morpheus help
 
 ### Windows — portable
 
-Après extraction de `morpheus-1.2.5-windows-x64.zip` :
+Après extraction de `morpheus-1.2.6-windows-x64.zip` :
 
 ```powershell
 .\morpheus\morpheus.exe --version
@@ -49,8 +52,8 @@ Après extraction de `morpheus-1.2.5-windows-x64.zip` :
 ### Linux x64
 
 ```bash
-sha256sum -c morpheus-1.2.5-linux-x64.tar.gz.sha256
-tar -xzf morpheus-1.2.5-linux-x64.tar.gz
+sha256sum -c morpheus-1.2.6-linux-x64.tar.gz.sha256
+tar -xzf morpheus-1.2.6-linux-x64.tar.gz
 ./morpheus/bin/morpheus --version
 ./morpheus/bin/morpheus help
 ```
@@ -219,6 +222,9 @@ Révision source optionnelle :
 morpheus sync --revision <revision>
 ```
 
+La révision est enregistrée avec le snapshot publié. Si aucune source n’a changé, rien n’est publié ; quand le snapshot
+`ACTIVE` porte une autre révision, le reçu nomme dans `unattachedRevision` celle qui était demandée. Ajouter `--force` pour publier quand même.
+
 Un snapshot candidat ne remplace l’`ACTIVE` qu’après validation réussie. Si le candidat échoue, l’ancien `ACTIVE` reste publié.
 
 ## 6. Composer plusieurs providers
@@ -228,6 +234,8 @@ morpheus composition sync --project <projectId>   # publie : le projet est toujo
 morpheus --json composition status
 morpheus --json composition conflicts
 ```
+
+Un projet composé se rafraîchit par `composition sync` : `sync` refuse de le remplacer ([CLI.md, § 6](CLI.md#6-synchronisation-publiée)).
 
 La composition conserve ownership, identité provider-scoped, precedence, provenance, candidats non sélectionnés et conflits explicites.
 

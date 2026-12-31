@@ -15,6 +15,7 @@ import com.morpheus.domain.source.SourceLocator;
 
 import java.lang.Object;
 import java.lang.String;
+import java.io.IOError;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -73,8 +74,7 @@ public final class MorpheusProjectRegistryApiService {
     public Map<String, Object> project(String projectIdValue) {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            ProjectStoreEntry entry = runtime.snapshots().findProject(projectId)
-                    .orElseThrow(() -> ApiFailure.notFound("project not found: " + projectId));
+            ProjectStoreEntry entry = runtime.projects().requireProject(projectId);
             return project(runtime, entry);
         }
     }
@@ -141,6 +141,9 @@ public final class MorpheusProjectRegistryApiService {
             path = Path.of(workspace).toAbsolutePath().normalize();
         } catch (RuntimeException failure) {
             throw ApiFailure.badRequest("workspace is not a valid path: " + workspace);
+        } catch (IOError driveNotMounted) {
+            // Windows resolves Q:x against the current directory of drive Q.
+            throw ApiFailure.badRequest("workspace is not a directory: " + workspace);
         }
         if (!Files.isDirectory(path)) {
             // Echo what the caller sent, not what the server resolved it to: a relative request would otherwise

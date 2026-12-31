@@ -1,11 +1,15 @@
 package com.morpheus.application.files;
 
+import java.io.Closeable;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryFlag;
 import java.nio.file.attribute.AclEntryPermission;
@@ -24,10 +28,20 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/** Applies and verifies owner-controlled permissions for local sensitive storage. */
+/**
+ * Applies and verifies permissions reserved for the account that runs MORPHEUS, for local sensitive storage.
+ *
+ * <p>On a POSIX file system that account is the owner. On an ACL one the access is given to the account itself, whoever
+ * owns the entry: an elevated Windows process creates files the Administrators group owns, and the other processes of
+ * the same account cannot use that group. The owner is then a trusted principal, checked before any restriction, and
+ * keeps the right Windows gives every owner to change the permissions back.</p>
+ */
 public final class LocalWritePermissionHardener {
     private static final Set<PosixFilePermission> OWNER_DIRECTORY = PosixFilePermissions.fromString("rwx------");
     private static final Set<PosixFilePermission> OWNER_FILE = PosixFilePermissions.fromString("rw-------");
+    private static final String CANNOT_CREATE_PRIVATE_FILE = "Cannot create a private local file";
+    private static final String CLOSED_TO_THIS_PROCESS =
+            "Local storage restricted to the account running MORPHEUS is closed to this process";
     private static final int UNIX_STICKY_BIT = 01000;
     private static final Set<AclEntryPermission> TARGET_DIRECTORY_MUTATION_PERMISSIONS = EnumSet.of(
             AclEntryPermission.WRITE_DATA,
@@ -88,7 +102,8 @@ public final class LocalWritePermissionHardener {
                 return Result.PREEXISTING_PRESERVED;
             }
             for (Path path : created) {
-                requireHardened(path, true, Files.getOwner(path, LinkOption.NOFOLLOW_LINKS));
+                requireTrustedSensitiveOwner(path, Files.getOwner(path, LinkOption.NOFOLLOW_LINKS));
+                requireHardened(path, true);
             }
             requireWriteProtectedDirectory(normalized);
             return Result.HARDENED;
@@ -98,42 +113,86 @@ public final class LocalWritePermissionHardener {
     }
 
     /**
-     * Creates an empty file that its owner alone can open from the moment it exists. Permissions are checked when a
+     * Creates an empty file that the account alone can open from the moment it exists. Permissions are checked when a
      * file is opened: a descriptor obtained before a later restriction would read whatever is written afterwards. An
-     * existing file is refused, and so is a location where the file does not come out private: a file system may accept
-     * the permissions and ignore them.
-     *
-     * <p>On an ACL file system the access stays with the account that runs MORPHEUS, whoever owns the file: an elevated
-     * Windows process creates files the Administrators group owns, and the other processes of the same account cannot
-     * use that group. An access given to an account resolved by mistake would shut this process out of its own file.</p>
+     * existing file is refused and left unchanged. A location where the file does not come out private is refused too,
+     * and the file this call created is removed: a file system may accept the permissions and ignore them.
      */
     public Result createPrivateFile(Path file) {
-        Objects.requireNonNull(file, "file");
-        Path normalized = file.toAbsolutePath().normalize();
+        Path normalized = Objects.requireNonNull(file, "file").toAbsolutePath().normalize();
         try {
-            Files.createFile(normalized, ownerOnlyFileAttribute(supportsPosix(normalized), runtimePrincipal));
-            fileCreationObserver.afterCreate(normalized);
-            requirePrivateFile(normalized);
-            return hardenExistingFile(normalized, runtimePrincipal);
-        } catch (IOException | UnsupportedOperationException exception) {
-            throw new LocalWritePermissionException("Cannot create a private local file", exception);
+            return createPrivate(normalized, false);
+        } catch (FileAlreadyExistsException present) {
+            throw new LocalWritePermissionException(CANNOT_CREATE_PRIVATE_FILE, present);
         }
     }
 
-    private void requirePrivateFile(Path file) throws IOException {
-        boolean isPrivate = supportsPosix(file)
-                ? OWNER_FILE.containsAll(Files.getPosixFilePermissions(file, LinkOption.NOFOLLOW_LINKS))
-                : grantsAccessOnlyTo(runtimePrincipal, Files.getFileAttributeView(
-                        file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS).getAcl());
-        if (!isPrivate) {
-            throw new LocalWritePermissionException("A private local file is open to other accounts after its creation");
+    /**
+     * Creates the file as {@link #createPrivateFile} does, or leaves the one already there as it is, whether it was
+     * there before this call or another process created it meanwhile. The permissions of a file already there are not
+     * read: the caller restricts it when it must be private. Another process may use the file as soon as it exists, so
+     * a creation refused afterwards removes it only while it is empty.
+     */
+    public Result createPrivateFileIfAbsent(Path file) {
+        Path normalized = Objects.requireNonNull(file, "file").toAbsolutePath().normalize();
+        if (Files.exists(normalized, LinkOption.NOFOLLOW_LINKS)) {
+            return Result.PREEXISTING_PRESERVED;
         }
+        try {
+            return createPrivate(normalized, true);
+        } catch (FileAlreadyExistsException createdMeanwhile) {
+            return Result.PREEXISTING_PRESERVED;
+        }
+    }
+
+    private Result createPrivate(Path file, boolean shared) throws FileAlreadyExistsException {
+        try {
+            fileCreationObserver.beforeCreate(file);
+            Files.createFile(file, ownerOnlyFileAttribute(supportsPosix(file), runtimePrincipal));
+        } catch (FileAlreadyExistsException present) {
+            throw present;
+        } catch (IOException | UnsupportedOperationException failure) {
+            throw new LocalWritePermissionException(CANNOT_CREATE_PRIVATE_FILE, failure);
+        }
+        try {
+            fileCreationObserver.afterCreate(file);
+            if (!isPrivate(file)) {
+                throw new LocalWritePermissionException(
+                        "A private local file is open to other accounts after its creation");
+            }
+            return hardenExistingFile(file);
+        } catch (IOException failure) {
+            removeRefused(file, shared, failure);
+            throw new LocalWritePermissionException(CANNOT_CREATE_PRIVATE_FILE, failure);
+        } catch (RuntimeException failure) {
+            removeRefused(file, shared, failure);
+            throw failure;
+        }
+    }
+
+    private static void removeRefused(Path file, boolean shared, Exception refusal) {
+        try {
+            if (!shared || Files.size(file) == 0) {
+                Files.deleteIfExists(file);
+            }
+        } catch (IOException unremovable) {
+            refusal.addSuppressed(unremovable);
+        }
+    }
+
+    private boolean isPrivate(Path file) throws IOException {
+        if (supportsPosix(file)) {
+            return OWNER_FILE.containsAll(Files.getPosixFilePermissions(file, LinkOption.NOFOLLOW_LINKS));
+        }
+        AclFileAttributeView view = Files.getFileAttributeView(
+                file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        return view != null && grantsAccessOnlyTo(Set.of(runtimePrincipal), view.getAcl());
     }
 
     /** An empty list is refused: it is also what a file without any access control reads as. */
-    static boolean grantsAccessOnlyTo(UserPrincipal owner, List<AclEntry> acl) {
+    static boolean grantsAccessOnlyTo(Set<UserPrincipal> accounts, List<AclEntry> acl) {
         List<AclEntry> grants = acl.stream().filter(entry -> entry.type() == AclEntryType.ALLOW).toList();
-        return !grants.isEmpty() && grants.stream().allMatch(entry -> entry.principal().equals(owner));
+        return !grants.isEmpty() && grants.stream().allMatch(entry -> accounts.contains(entry.principal()));
     }
 
     static FileAttribute<?> ownerOnlyFileAttribute(boolean posix, UserPrincipal owner) {
@@ -141,11 +200,14 @@ public final class LocalWritePermissionHardener {
             return PosixFilePermissions.asFileAttribute(OWNER_FILE);
         }
         if (owner == null) {
-            throw new LocalWritePermissionException(
-                    "Cannot create a private local file: the account running MORPHEUS cannot be resolved");
+            throw new UnusableAccountException(
+                    "Cannot create a private local file: the account running MORPHEUS cannot be resolved", null);
         }
-        List<AclEntry> acl = ownerOnlyAcl(owner, false);
-        return new FileAttribute<List<AclEntry>>() {
+        return aclAttribute(ownerOnlyAcl(owner, false));
+    }
+
+    private static FileAttribute<List<AclEntry>> aclAttribute(List<AclEntry> acl) {
+        return new FileAttribute<>() {
             @Override
             public String name() {
                 return "acl:acl";
@@ -158,6 +220,11 @@ public final class LocalWritePermissionHardener {
         };
     }
 
+    /**
+     * Restricts an existing file to the account that runs MORPHEUS, then reads its permissions back: a file system that
+     * accepts the restriction and ignores it is refused. On an ACL file system a restriction that closes the file to
+     * this process, whose account was then resolved by mistake, is undone and refused.
+     */
     public Result hardenFile(Path file) {
         Objects.requireNonNull(file, "file");
         if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
@@ -165,19 +232,23 @@ public final class LocalWritePermissionHardener {
         }
         Path normalized = file.toAbsolutePath().normalize();
         try {
-            return hardenExistingFile(normalized, Files.getOwner(normalized, LinkOption.NOFOLLOW_LINKS));
+            return hardenExistingFile(normalized);
         } catch (IOException exception) {
             throw new LocalWritePermissionException("Cannot harden local file permissions", exception);
         }
     }
 
-    private Result hardenExistingFile(Path file, UserPrincipal aclHolder) throws IOException {
+    private Result hardenExistingFile(Path file) throws IOException {
         rejectSymbolicLink(file);
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             throw new LocalWritePermissionException("Refusing to harden a non-regular file");
         }
         requireTrustedSensitiveOwner(file, Files.getOwner(file, LinkOption.NOFOLLOW_LINKS));
-        requireHardened(file, false, aclHolder);
+        requireHardened(file, false);
+        fileCreationObserver.afterRestriction(file);
+        if (!isPrivate(file)) {
+            throw new LocalWritePermissionException("A local file stays open to other accounts after its restriction");
+        }
         Path parent = file.getParent();
         if (parent != null) {
             // A POSIX sticky parent (for example /tmp) protects an owner-controlled file entry from
@@ -310,7 +381,14 @@ public final class LocalWritePermissionHardener {
         for (Path path : missing) {
             try {
                 creationObserver.beforeCreate(path);
-                Files.createDirectory(path);
+                Files.createDirectory(path, ownerOnlyDirectoryAttributes(path));
+                if (!supportsPosix(path) && isClosedToThisProcess(path, true)) {
+                    Files.getFileAttributeView(path, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS)
+                            .setAcl(ownerOnlyAcl(Files.getOwner(path, LinkOption.NOFOLLOW_LINKS), true));
+                    Files.delete(path);
+                    throw new UnusableAccountException(CLOSED_TO_THIS_PROCESS, null);
+                }
+                creationObserver.afterCreate(path);
             } catch (FileAlreadyExistsException concurrentCreation) {
                 rejectSymbolicLink(path);
                 if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
@@ -322,19 +400,34 @@ public final class LocalWritePermissionHardener {
         return List.copyOf(createdOrRaced);
     }
 
-    private void requireHardened(Path path, boolean directory, UserPrincipal aclHolder) throws IOException {
-        if (!harden(path, directory, aclHolder)) {
+    /**
+     * The permissions a directory is created with, so that no other account opens it before it is restricted. A file
+     * system without permission controls receives none here, and the restriction that follows refuses it.
+     */
+    private FileAttribute<?>[] ownerOnlyDirectoryAttributes(Path directory) {
+        if (supportsPosix(directory)) {
+            return new FileAttribute<?>[]{PosixFilePermissions.asFileAttribute(OWNER_DIRECTORY)};
+        }
+        if (Files.getFileAttributeView(directory, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS) == null) {
+            return new FileAttribute<?>[0];
+        }
+        requireResolvedAccount();
+        return new FileAttribute<?>[]{aclAttribute(ownerOnlyAcl(runtimePrincipal, true))};
+    }
+
+    private void requireHardened(Path path, boolean directory) throws IOException {
+        if (!harden(path, directory)) {
             throw new LocalWritePermissionException(
                     "Sensitive local storage requires POSIX or ACL permission controls: " + path);
         }
     }
 
-    private boolean harden(Path path, boolean directory, UserPrincipal aclHolder) throws IOException {
+    private boolean harden(Path path, boolean directory) throws IOException {
         if (supportsPosix(path)) {
             Files.setPosixFilePermissions(path, directory ? OWNER_DIRECTORY : OWNER_FILE);
             return true;
         }
-        return hardenAcl(path, directory, aclHolder);
+        return hardenAcl(path, directory);
     }
 
     private boolean supportsPosix(Path path) {
@@ -345,6 +438,7 @@ public final class LocalWritePermissionHardener {
     private void requireTrustedSensitiveOwner(Path path, UserPrincipal owner) {
         if (isTrustedOwnerIdentity(owner, runtimePrincipal, trustedAclPrincipals)) return;
         if (supportsPosix(path) && isTrustedPosixAdministrator(owner)) return;
+        requireResolvedAccount();
         throw new LocalWritePermissionException(
                 "Sensitive local storage is owned by an untrusted principal: " + path + " (" + owner.getName() + ")");
     }
@@ -510,23 +604,61 @@ public final class LocalWritePermissionHardener {
         return null;
     }
 
-    private boolean hardenAcl(Path path, boolean directory, UserPrincipal aclHolder) throws IOException {
+    private boolean hardenAcl(Path path, boolean directory) throws IOException {
         AclFileAttributeView view = Files.getFileAttributeView(path, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         if (view == null) {
             return false;
         }
-        view.setAcl(ownerOnlyAcl(aclHolder, directory));
+        requireResolvedAccount();
+        List<AclEntry> before = view.getAcl();
+        view.setAcl(ownerOnlyAcl(runtimePrincipal, directory));
+        if (isClosedToThisProcess(path, directory)) {
+            throw closedToThisProcess(view::setAcl, before);
+        }
         return true;
     }
 
-    private static List<AclEntry> ownerOnlyAcl(UserPrincipal owner, boolean directory) {
+    /**
+     * Any other failure to open comes after the access check, such as a file another process holds for itself. Asked on
+     * an ACL file system only: closing a descriptor on a POSIX one would release the locks this process has on the file.
+     */
+    private static boolean isClosedToThisProcess(Path path, boolean directory) {
+        try (Closeable ignored = directory ? Files.newDirectoryStream(path)
+                : FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        } catch (AccessDeniedException denied) {
+            return true;
+        } catch (IOException openedByAnother) {
+            return false;
+        }
+    }
+
+    /** The owner alone may write the permissions once the account they name is not the one this process runs as. */
+    static UnusableAccountException closedToThisProcess(AclWriter writer, List<AclEntry> before) {
+        try {
+            writer.write(before);
+            return new UnusableAccountException(CLOSED_TO_THIS_PROCESS, null);
+        } catch (IOException kept) {
+            return new UnusableAccountException(
+                    CLOSED_TO_THIS_PROCESS + ", and its former permissions cannot be given back", kept);
+        }
+    }
+
+    private void requireResolvedAccount() {
+        if (runtimePrincipal == null) {
+            throw new UnusableAccountException(
+                    "Cannot restrict local storage: the account running MORPHEUS cannot be resolved", null);
+        }
+    }
+
+    private static List<AclEntry> ownerOnlyAcl(UserPrincipal account, boolean directory) {
         EnumSet<AclEntryPermission> permissions = EnumSet.allOf(AclEntryPermission.class);
         if (!directory) {
             permissions.remove(AclEntryPermission.DELETE_CHILD);
         }
         return List.of(AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW)
-                .setPrincipal(owner)
+                .setPrincipal(account)
                 .setPermissions(permissions)
                 .build());
     }
@@ -538,10 +670,18 @@ public final class LocalWritePermissionHardener {
     }
 
     @FunctionalInterface
+    interface AclWriter {
+        void write(List<AclEntry> acl) throws IOException;
+    }
+
+    @FunctionalInterface
     interface DirectoryCreationObserver {
         DirectoryCreationObserver NONE = ignored -> { };
 
         void beforeCreate(Path path) throws IOException;
+
+        default void afterCreate(Path path) throws IOException {
+        }
     }
 
     @FunctionalInterface
@@ -549,6 +689,12 @@ public final class LocalWritePermissionHardener {
         FileCreationObserver NONE = ignored -> { };
 
         void afterCreate(Path path) throws IOException;
+
+        default void beforeCreate(Path path) throws IOException {
+        }
+
+        default void afterRestriction(Path path) throws IOException {
+        }
     }
 
     public enum Result {
@@ -558,12 +704,19 @@ public final class LocalWritePermissionHardener {
         UNSUPPORTED
     }
 
-    public static final class LocalWritePermissionException extends RuntimeException {
+    public static class LocalWritePermissionException extends RuntimeException {
         public LocalWritePermissionException(String message) {
             super(message);
         }
 
         public LocalWritePermissionException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
+    /** The account that runs MORPHEUS has no resolvable name, or the one resolved is not the one of this process. */
+    public static final class UnusableAccountException extends LocalWritePermissionException {
+        public UnusableAccountException(String message, Throwable cause) {
             super(message, cause);
         }
     }

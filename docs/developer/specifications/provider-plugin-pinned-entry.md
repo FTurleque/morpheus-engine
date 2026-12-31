@@ -53,7 +53,8 @@ refuse avant toute lecture, ce que le chargeur de classes voit, et comment le bu
 ### Classpath du worker (R6, R7)
 
 `[EXISTANT VÉRIFIÉ]` `ProviderPluginProbeProcess.command` compose
-`java.home/bin/java -cp <classpath> ProviderPluginProbeWorker <jar> <espace> <pin> <résultat>`. Le classpath vient d'un
+`java.home/bin/java -Djava.io.tmpdir=<valeur du parent> -cp <classpath> ProviderPluginProbeWorker <jar> <espace> <pin> <résultat>`.
+Le worker prépare ainsi sa copie du JAR dans le répertoire temporaire de MORPHEUS. Le classpath vient d'un
 `Supplier<String>` que reçoit le constructeur complet de la classe (paquet seulement) ; les constructeurs de production
 lui passent `java.class.path`, et une valeur nulle ou blanche lève `ProviderPluginProbeProcessException` « current JVM
 classpath is unavailable » avant tout processus. Il n'y a plus de lecture de `surefire.test.class.path` dans le code
@@ -197,7 +198,7 @@ sequenceDiagram
   alt classpath absent ou vide
     P-->>S: ProviderPluginProbeProcessException "current JVM classpath is unavailable"
   else classpath présent
-    P->>C: java.home/bin/java -cp classpath ProviderPluginProbeWorker ...
+    P->>C: java.home/bin/java -Djava.io.tmpdir=... -cp classpath ProviderPluginProbeWorker ...
     C-->>P: fichier de résultat
   end
 ```
@@ -227,8 +228,10 @@ La règle de bytecode tient la forme ; le texte tient ce qu'une règle ne voit p
 - `[EXISTANT VÉRIFIÉ]` Le scénario « A public activator fails the build » (le build échoue et nomme la classe ou la
   méthode) est tenu par les messages de `ProviderPluginTrustBoundaryContractTest#theOnlyPublicEntryToPluginCodeIsThePinnedProbe` ;
   aucun test ne produit la violation pour constater l'échec (c'est la preuve manuelle exigée par `.claude/rules/architecture-enforcement.md`).
-- `[EXISTANT VÉRIFIÉ]` R5 est tenue par la revue : aucun test ne compare le texte de `.claude/rules/security.md` ou de
-  `.claude/commands/security-audit.md` aux messages produits. Les deux pages citent les tests et les deux messages
+- `[EXISTANT VÉRIFIÉ]` R5 : [`SecurityAuditCommandAnchorsTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/SecurityAuditCommandAnchorsTest.java)
+  tient les deux messages que `.claude/commands/security-audit.md` attend de `ProviderPluginService` et de
+  `ProviderPluginActivator`. Aucun test ne compare le texte de `.claude/rules/security.md` aux messages produits : la revue
+  le lit. Les deux pages citent les tests et les deux messages
   exacts, et `ProviderPluginServicePinTest` / `ProviderPluginActivatorTest` obtiennent ces messages de l'entrée épinglée.
 - `[EXISTANT VÉRIFIÉ]` Le nom de l'activateur dans R1 désigne une classe non publique ; sa méthode `activate` n'est
   donc atteinte que par les tests du paquet et par le worker.
@@ -249,7 +252,7 @@ La règle de bytecode tient la forme ; le texte tient ce qu'une règle ne voit p
 | R6 | Non-régression : un vrai probe | séquence | idem | `ProviderPluginProcessRoundTripTest`, `ProviderPluginProcessIsolationTest` (fournisseur de test) |
 | R7 | Une lecture de propriété Surefire dans le code principal fait échouer le build | — | idem (D2) | `MainSourcesReadNoTestHarnessPropertyArchitectureTest#noMainSourceReadsASurefireProperty` ; rouge avant le correctif sur `ProviderPluginProbeProcess.java:260` |
 | R7 | Les sources de test gardent leur lecture | — | idem | `#aMainSourceNamingASurefirePropertyIsReportedWithItsLineAndATestSourceIsNot` |
-| R5 | The cited message is one the product says | — | idem | `ProviderPluginServicePinTest#aProbeWithoutAPinIsRefusedByName` et `ProviderPluginActivatorTest#aMissingPinIsRefusedByNameBeforeAnyCopyIsStaged` ; [`ProviderPluginPlatformContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m22/ProviderPluginPlatformContractTest.java) sur le JAR de référence ; citation dans la règle : revue |
+| R5 | The cited message is one the product says | — | idem | `ProviderPluginServicePinTest#aProbeWithoutAPinIsRefusedByName` et `ProviderPluginActivatorTest#aMissingPinIsRefusedByNameBeforeAnyCopyIsStaged` ; [`ProviderPluginPlatformContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m22/ProviderPluginPlatformContractTest.java) sur le JAR de référence ; citation dans la commande : `SecurityAuditCommandAnchorsTest` ; dans la règle : revue |
 
 ## Sources
 

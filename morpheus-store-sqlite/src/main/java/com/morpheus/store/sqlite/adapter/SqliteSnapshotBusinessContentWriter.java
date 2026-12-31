@@ -10,6 +10,7 @@ import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.requirement.RequirementWriting;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.specification.Specification;
@@ -40,13 +41,54 @@ final class SqliteSnapshotBusinessContentWriter {
         insertDesignDecisions(content);
         insertTasks(content);
         insertAcceptanceCriteria(content);
+        insertRequirementHistory(content);
+    }
+
+    private void insertRequirementHistory(SnapshotBusinessContent content) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO snapshot_requirement_writings(
+                    snapshot_id, change_id, ordinal, kind, requirement_id, previous_requirement_id, previous_title,
+                    title, source_scheme, source_value
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """)) {
+            for (RequirementWriting writing : content.requirementHistory().writings()) {
+                statement.setString(1, content.snapshotId().toString());
+                statement.setString(2, writing.changeId().toString());
+                statement.setInt(3, writing.ordinal());
+                statement.setString(4, writing.kind().name());
+                statement.setString(5, writing.requirementId().toString());
+                statement.setString(6, writing.previousRequirementId().map(RequirementId::toString).orElse(null));
+                statement.setString(7, writing.previousTitle().orElse(null));
+                statement.setString(8, writing.title());
+                statement.setString(9, writing.source().scheme());
+                statement.setString(10, writing.source().value());
+                statement.addBatch();
+            }
+            statement.executeBatch();
+        }
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO snapshot_requirement_history_coverage(snapshot_id, provider_id, coverage)
+                VALUES (?, ?, ?)
+                """)) {
+            for (var read : content.requirementHistory().coverageByProvider().entrySet()) {
+                statement.setString(1, content.snapshotId().toString());
+                statement.setString(2, read.getKey().value());
+                statement.setString(3, read.getValue().name());
+                statement.addBatch();
+            }
+            statement.executeBatch();
+        }
     }
 
     private void insertManifest(SnapshotBusinessContent content) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "INSERT INTO snapshot_business_content(snapshot_id, specification_version_id) VALUES (?, ?)")) {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                INSERT INTO snapshot_business_content(
+                    snapshot_id, specification_version_id, archived_changes_left_out
+                ) VALUES (?, ?, ?)
+                """)) {
             statement.setString(1, content.snapshotId().toString());
             statement.setString(2, content.specificationVersionId().toString());
+            statement.setInt(3, content.archivedChangesLeftOut());
             statement.executeUpdate();
         }
     }

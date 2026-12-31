@@ -16,6 +16,9 @@ import com.morpheus.application.query.dsl.PortfolioQueryScope;
 import com.morpheus.application.query.dsl.ProjectQueryScope;
 import com.morpheus.application.query.dsl.QueryExecutionService;
 import com.morpheus.application.query.dsl.QueryScope;
+import com.morpheus.application.store.AbsentChange;
+import com.morpheus.application.store.NamedChangeStanding;
+import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycle;
 import com.morpheus.domain.constraint.ConstraintEvaluationState;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -61,71 +64,21 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
         return new Evaluation();
     }
 
-    private PolicyEvaluation.Fact constraint(PolicyScope scope, PolicyRule.ConstraintGuard config) {
-        if (!(scope instanceof PolicyScope.Project project)) {
-            return PolicyEvaluation.Fact.notApplicable("constraint guard requires project scope");
-        }
-        int budget = PolicyBudgets.MAX_CONSTRAINT_EVALUATIONS_PER_FACT;
-        int offset = 0;
-        boolean unknown = false;
-        List<String> evidence = new ArrayList<>();
-        while (true) {
-            int limit = Math.min(PageRequest.MAX_LIMIT, budget - evidence.size() + 1);
-            var page = constraints.activeEvaluations(
-                    project.projectId(), config.changeId(), config.targetState(), new PageRequest(offset, limit));
-            if (page.isEmpty()) {
-                return PolicyEvaluation.Fact.unknown("no ACTIVE snapshot is available for constraint evaluation", List.of());
-            }
-            var value = page.orElseThrow();
-            for (var evaluation : value.items()) {
-                if (evidence.size() == budget) {
-                    return PolicyEvaluation.Fact.unknown(
-                            "EVALUATION_BUDGET_REACHED:" + budget
-                                    + " constraints observed without an explicit blocking constraint; the rest of change "
-                                    + config.changeId() + " was not observed",
-                            evidence);
-                }
-                evidence.add("constraint:" + evaluation.constraintId());
-                if (evaluation.state() == ConstraintEvaluationState.BLOCKING) {
-                    return PolicyEvaluation.Fact.fail(
-                            "explicit blocking constraint observed for lifecycle state " + config.targetState(), evidence);
-                }
-                if (evaluation.state() == ConstraintEvaluationState.UNKNOWN) {
-                    unknown = true;
-                }
-            }
-            if (!value.hasMore()) {
-                break;
-            }
-            offset += value.items().size();
-        }
-        return unknown
-                ? PolicyEvaluation.Fact.unknown("constraint blocking semantics are unknown", evidence)
-                : PolicyEvaluation.Fact.pass("no explicit blocking constraint observed", evidence);
-    }
-
-    private PolicyEvaluation.Fact query(PolicyScope scope, PolicyRule.QueryAssertion config) {
-        QueryScope expected = switch (scope) {
-            case PolicyScope.Project project -> new ProjectQueryScope(project.projectId());
-            case PolicyScope.Portfolio portfolio -> new PortfolioQueryScope(portfolio.portfolioId());
-        };
-        if (!config.query().scope().equals(expected)) {
-            return PolicyEvaluation.Fact.notApplicable("query assertion scope does not match policy evaluation scope");
-        }
-        var result = queries.execute(config.query());
-        double actual = result.totalMatches();
-        boolean pass = config.comparison().test(actual, config.expectedCount());
-        return PolicyEvaluation.Fact.measured(
-                pass,
-                actual,
-                "query totalMatches=" + result.totalMatches() + " " + config.comparison() + " " + config.expectedCount(),
-                List.of("query:" + config.query().entityType().name()));
+    private static PolicyEvaluation.Fact notCurrentWork(
+            ChangeId changeId, NamedChangeStanding standing, int archivedLeftOut, String notObserved) {
+        return PolicyEvaluation.Fact.unknown(
+                standing == NamedChangeStanding.ARCHIVED
+                        ? "change " + changeId
+                                + " is archived in the ACTIVE snapshot: an archived change is not evaluated as current work"
+                        : AbsentChange.refusal("change " + changeId + " is absent from the ACTIVE snapshot: " + notObserved,
+                                archivedLeftOut),
+                List.of());
     }
 
     /**
      * What one evaluation reads of the ACTIVE snapshot of a project, once: the snapshot, the quality report, the
-     * composition state and the transition evaluations of its changes. The quality and lifecycle rules of an
-     * evaluation share them; the constraint and query rules read their own, through their own services.
+     * composition state and the transition evaluations of its changes. The quality, lifecycle and constraint rules of an
+     * evaluation conclude on that snapshot, whatever is published meanwhile; the query rules read their own.
      */
     private final class Evaluation implements PolicyFactResolver {
         private final Map<ProjectSpecificationId, Optional<ActiveSnapshot>> activeSnapshots = new HashMap<>();
@@ -135,10 +88,10 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
             Objects.requireNonNull(scope, "scope");
             Objects.requireNonNull(rule, "rule");
             return switch (rule.kind()) {
-                case CONSTRAINT_GUARD -> constraint(scope, (PolicyRule.ConstraintGuard) rule.config());
+                case CONSTRAINT_GUARD -> constraintFact(scope, (PolicyRule.ConstraintGuard) rule.config());
                 case LIFECYCLE_GUARD -> lifecycleFact(scope, (PolicyRule.LifecycleGuard) rule.config());
                 case QUALITY_THRESHOLD -> qualityFact(scope, (PolicyRule.QualityThreshold) rule.config());
-                case QUERY_ASSERTION -> query(scope, (PolicyRule.QueryAssertion) rule.config());
+                case QUERY_ASSERTION -> queryFact(scope, (PolicyRule.QueryAssertion) rule.config());
             };
         }
 
@@ -152,6 +105,77 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
                     projectId, id -> lifecycle.activeSnapshot(id).map(ActiveSnapshot::new));
         }
 
+        private PolicyEvaluation.Fact queryFact(PolicyScope scope, PolicyRule.QueryAssertion config) {
+            QueryScope expected = switch (scope) {
+                case PolicyScope.Project project -> new ProjectQueryScope(project.projectId());
+                case PolicyScope.Portfolio portfolio -> new PortfolioQueryScope(portfolio.portfolioId());
+            };
+            if (!config.query().scope().equals(expected)) {
+                return PolicyEvaluation.Fact.notApplicable("query assertion scope does not match policy evaluation scope");
+            }
+            if (scope instanceof PolicyScope.Project project && activeSnapshot(project.projectId()).isEmpty()) {
+                return PolicyEvaluation.Fact.unknown("no ACTIVE snapshot is available for query evaluation", List.of());
+            }
+            var result = queries.execute(config.query());
+            double actual = result.totalMatches();
+            boolean pass = config.comparison().test(actual, config.expectedCount());
+            return PolicyEvaluation.Fact.measured(
+                    pass,
+                    actual,
+                    "query totalMatches=" + result.totalMatches() + " " + config.comparison() + " " + config.expectedCount(),
+                    List.of("query:" + config.query().entityType().name()));
+        }
+
+        private PolicyEvaluation.Fact constraintFact(PolicyScope scope, PolicyRule.ConstraintGuard config) {
+            if (!(scope instanceof PolicyScope.Project project)) {
+                return PolicyEvaluation.Fact.notApplicable("constraint guard requires project scope");
+            }
+            Optional<ActiveSnapshot> active = activeSnapshot(project.projectId());
+            if (active.isEmpty()) {
+                return PolicyEvaluation.Fact.unknown("no ACTIVE snapshot is available for constraint evaluation", List.of());
+            }
+            KnowledgeSnapshotMetadata snapshot = active.orElseThrow().snapshot;
+            int budget = PolicyBudgets.MAX_CONSTRAINT_EVALUATIONS_PER_FACT;
+            int offset = 0;
+            boolean unknown = false;
+            List<String> evidence = new ArrayList<>();
+            while (true) {
+                int limit = Math.min(PageRequest.MAX_LIMIT, budget - evidence.size() + 1);
+                var evaluations = constraints.evaluations(
+                        snapshot, config.changeId(), config.targetState(), new PageRequest(offset, limit));
+                NamedChangeStanding standing = evaluations.change();
+                if (standing != NamedChangeStanding.UNARCHIVED) {
+                    return notCurrentWork(config.changeId(), standing, evaluations.archivedChangesLeftOut(),
+                            "its constraints were not observed");
+                }
+                var value = evaluations.page();
+                for (var evaluation : value.items()) {
+                    if (evidence.size() == budget) {
+                        return PolicyEvaluation.Fact.unknown(
+                                "EVALUATION_BUDGET_REACHED:" + budget
+                                        + " constraints observed without an explicit blocking constraint; the rest of change "
+                                        + config.changeId() + " was not observed",
+                                evidence);
+                    }
+                    evidence.add("constraint:" + evaluation.constraintId());
+                    if (evaluation.state() == ConstraintEvaluationState.BLOCKING) {
+                        return PolicyEvaluation.Fact.fail(
+                                "explicit blocking constraint observed for lifecycle state " + config.targetState(), evidence);
+                    }
+                    if (evaluation.state() == ConstraintEvaluationState.UNKNOWN) {
+                        unknown = true;
+                    }
+                }
+                if (!value.hasMore()) {
+                    break;
+                }
+                offset += value.items().size();
+            }
+            return unknown
+                    ? PolicyEvaluation.Fact.unknown("constraint blocking semantics are unknown", evidence)
+                    : PolicyEvaluation.Fact.pass("no explicit blocking constraint observed", evidence);
+        }
+
         private PolicyEvaluation.Fact lifecycleFact(PolicyScope scope, PolicyRule.LifecycleGuard config) {
             if (!(scope instanceof PolicyScope.Project project)) {
                 return PolicyEvaluation.Fact.notApplicable("lifecycle guard requires project scope");
@@ -161,7 +185,13 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
                 return PolicyEvaluation.Fact.unknown(
                         "no ACTIVE snapshot is available for lifecycle evaluation", List.of());
             }
-            var value = active.orElseThrow().transitions().evaluate(
+            SnapshotTransitionEvaluations transitions = active.orElseThrow().transitions();
+            NamedChangeStanding standing = transitions.standingOf(config.changeId());
+            if (standing != NamedChangeStanding.UNARCHIVED) {
+                return notCurrentWork(config.changeId(), standing, transitions.archivedChangesLeftOut(),
+                        "its transition was not evaluated");
+            }
+            var value = transitions.evaluate(
                     ChangeLifecycle.of(config.changeId(), config.sourceState()),
                     config.targetState(),
                     ChangeLifecyclePolicy.forwardOnly(),

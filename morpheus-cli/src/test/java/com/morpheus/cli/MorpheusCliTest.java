@@ -4,6 +4,7 @@ import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.query.RequirementSearchQuery;
+import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.sync.ProjectSyncState;
 import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.cli.command.CliExitCode;
@@ -14,7 +15,9 @@ import com.morpheus.cli.launch.RemoteApiLaunchOptions;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
+import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.traceability.TraceabilityEntityKind;
 import com.morpheus.domain.traceability.TraceabilityEntityRef;
 import com.morpheus.domain.traceability.TraceabilityLink;
@@ -25,15 +28,19 @@ import com.morpheus.domain.traceability.TraceabilityResolutionState;
 import com.morpheus.store.sqlite.adapter.SqliteTraceabilityStore;
 import com.morpheus.store.sqlite.runtime.SqliteOperationRuntime;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -202,6 +209,25 @@ class MorpheusCliTest {
             assertEquals("", refused.stdout());
             assertEquals("MORPHEUS error [2]: unknown command: " + String.join(" ", words) + "\n", refused.stderr());
         }
+    }
+
+    @Test
+    void theHelpOfThePolicyAuditShowsItsPagination() {
+        Invocation help = invoke("help", "policy", "audit");
+
+        assertEquals(0, help.exitCode(), help.stderr());
+        assertEquals("  morpheus [--json] policy audit --id ID [--offset N] [--limit N]\n", help.stdout());
+    }
+
+    @Test
+    void aGlobalOptionIsReadAfterTheCommandAsBeforeIt() {
+        String data = tempDir.resolve("data").toString();
+
+        Invocation before = invoke("--json", "--data-dir", data, "paths");
+
+        assertEquals(0, before.exitCode(), before.stderr());
+        assertTrue(before.stdout().startsWith("{"), before.stdout());
+        assertEquals(before, invoke("paths", "--data-dir", data, "--json"));
     }
 
     @Test
@@ -641,7 +667,8 @@ class MorpheusCliTest {
         Invocation missing = invokeWithData(
                 data, "changes", "list", "--project", "01900000-0000-7000-8000-000000000001");
         assertEquals(CliExitCode.NOT_FOUND.code(), missing.exitCode());
-        assertTrue(missing.stderr().contains("ACTIVE snapshot"));
+        assertTrue(missing.stderr().contains(
+                "project not found: 01900000-0000-7000-8000-000000000001"), missing.stderr());
 
         Invocation badDepth = invokeWithData(
                 data, "trace-requirement", "--project", "x", "--requirement", "y", "--depth", "0");
@@ -740,7 +767,8 @@ class MorpheusCliTest {
         }
         assertEquals(0, json.exitCode(), json.stderr());
         assertTrue(json.stdout().contains("\"requirementCount\":" + value(first.stdout(), "requirements")
-                + ",\"traceabilityLinkCount\":" + value(first.stdout(), "traceLinks") + ",\"diagnosticCount\":0,\"published\":false"),
+                + ",\"traceabilityLinkCount\":" + value(first.stdout(), "traceLinks")
+                + ",\"archivedChangesLeftOut\":0,\"diagnosticCount\":0,\"published\":false"),
                 json.stdout());
     }
 
@@ -768,6 +796,110 @@ class MorpheusCliTest {
         assertEquals(before.revision() + 2, after.revision(), "the plan of a refused sync is closed in failure");
         Invocation changes = invokeWithData(data, "changes", "list", "--project", projectId.toString());
         assertTrue(changes.stdout().contains("snapshotId=" + value(published.stdout(), "snapshotId")), changes.stdout());
+    }
+
+    @Test
+    void aProjectWhoseDirectoryIsGoneIsAStateErrorThatNamesTheProjectAndItsPathAndChangesNothing() throws Exception {
+        Path data = tempDir.resolve("gone-directory-data");
+        Path workspace = copyOfFixture("openspec-basic");
+        Invocation added = invokeWithData(data, "projects", "add", "--workspace", workspace.toString());
+        String projectId = value(added.stdout(), "projectId");
+        assertEquals(0, invokeWithData(data, "sync", "--project", projectId).exitCode());
+        Invocation changes = invokeWithData(data, "changes", "list", "--project", projectId);
+        ProjectSyncState before = syncState(data, ProjectSpecificationId.parse(projectId));
+
+        Files.move(workspace, tempDir.resolve("moved-directory"));
+        Map<String, Invocation> refusals = Map.of(
+                "sync", invokeWithData(data, "sync", "--project", projectId),
+                "analyze-change", invokeWithData(data, "analyze-change", "--project", projectId,
+                        "--change", firstIdLine(changes.stdout())));
+
+        refusals.forEach((command, refused) -> {
+            assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), command + ": " + refused.stderr());
+            assertEquals("", refused.stdout(), command);
+            assertTrue(refused.stderr().contains("project workspace is no longer a directory: " + projectId),
+                    command + ": " + refused.stderr());
+            assertTrue(refused.stderr().contains(value(added.stdout(), "workspace")), command + ": " + refused.stderr());
+        });
+        assertEquals(before, syncState(data, ProjectSpecificationId.parse(projectId)));
+        assertEquals(changes, invokeWithData(data, "changes", "list", "--project", projectId));
+    }
+
+    @Test
+    void aProjectWhoseRootIsNotLocalIsAStateErrorThatNamesItsScheme() throws Exception {
+        Path data = Files.createDirectory(tempDir.resolve("remote-root-data"));
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        try (SqliteOperationRuntime runtime =
+                     SqliteOperationRuntime.open(data.resolve("morpheus.db"), OperationalRecorder.noop())) {
+            runtime.snapshots().putProject(new ProjectStoreEntry(
+                    projectId, new SourceLocator("git", "somewhere/specs"), new ProviderId("openspec")));
+        }
+
+        Invocation refused = invokeWithData(data, "sync", "--project", projectId.toString());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("project workspace is not a local directory: " + projectId
+                + " is registered with the scheme git"), refused.stderr());
+        assertTrue(refused.stderr().contains("somewhere/specs"), refused.stderr());
+    }
+
+    /** The caller gave this path: the call is what is wrong, not the state of a project. */
+    @Test
+    void aRegistrationOfADirectoryThatDoesNotExistIsAUsageErrorAndRegistersNothing() {
+        Path data = tempDir.resolve("absent-workspace-data");
+        Path absent = tempDir.resolve("never-created-workspace");
+
+        Invocation refused = invokeWithData(data, "projects", "add", "--workspace", absent.toString());
+
+        assertEquals(CliExitCode.USAGE.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("workspace is not a directory: " + absent.toAbsolutePath().normalize()),
+                refused.stderr());
+        assertTrue(invokeWithData(data, "projects", "list").stdout().contains("No projects registered."));
+    }
+
+    /** Windows raises an {@link java.io.IOError} when it resolves a path relative to a drive that is not mounted. */
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "drive-relative paths exist only on Windows")
+    void aRegistrationRelativeToADriveThatIsNotMountedIsAUsageErrorLikeAnAbsentDirectory() {
+        String workspace = unmountedDrive() + "x";
+
+        Invocation refused = invokeWithData(
+                tempDir.resolve("unmounted-drive-data"), "projects", "add", "--workspace", workspace);
+
+        assertEquals(CliExitCode.USAGE.code(), refused.exitCode(), refused.stderr());
+        assertTrue(refused.stderr().contains("workspace is not a directory: " + workspace), refused.stderr());
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "drive-relative paths exist only on Windows")
+    void aRegistrationRelativeToTheCurrentDriveIsTheDirectoryItLeadsTo() {
+        Path data = tempDir.resolve("current-drive-data");
+        Path directory = RepositoryRoot.fixture("openspec-basic");
+        Invocation registered = invokeWithData(data, "projects", "add", "--workspace", directory.toString());
+        assertEquals(0, registered.exitCode(), registered.stderr());
+
+        for (String workspace : relativeToTheCurrentDrive(directory)) {
+            Invocation again = invokeWithData(data, "projects", "add", "--workspace", workspace);
+
+            assertEquals(0, again.exitCode(), again.stderr());
+            assertEquals(value(registered.stdout(), "projectId"), value(again.stdout(), "projectId"), workspace);
+        }
+    }
+
+    /** The same directory, given relative to the current directory of the current drive, then to the root of that drive. */
+    private static List<String> relativeToTheCurrentDrive(Path directory) {
+        Path current = Path.of("").toAbsolutePath();
+        String drive = current.toString().substring(0, 2);
+        return List.of(drive + current.relativize(directory), directory.toString().substring(drive.length()));
+    }
+
+    /** A drive no volume is mounted on, whatever this machine has. */
+    private static String unmountedDrive() {
+        List<String> mounted = new ArrayList<>();
+        FileSystems.getDefault().getRootDirectories().forEach(root -> mounted.add(root.toString().substring(0, 1)));
+        return "ZYXWVUTSRQPONMLKJIHGFED".chars().mapToObj(Character::toString)
+                .filter(letter -> !mounted.contains(letter))
+                .findFirst().orElseThrow() + ":";
     }
 
     private static ProjectSyncState syncState(Path data, ProjectSpecificationId projectId) {
@@ -1080,6 +1212,27 @@ class MorpheusCliTest {
         assertEquals(0, changed.exitCode(), changed.stderr());
         assertEquals("true", value(changed.stdout(), "published"),
                 "the source of a Structured Markdown project is scanned under the directory its provider states");
+    }
+
+    @Test
+    void aProjectWhoseProviderTheLauncherDoesNotPackageIsRefusedWithTheProvidersItPackages() throws Exception {
+        Path data = Files.createDirectory(tempDir.resolve("retired-data"));
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        try (SqliteOperationRuntime runtime =
+                     SqliteOperationRuntime.open(data.resolve("morpheus.db"), OperationalRecorder.noop())) {
+            runtime.snapshots().putProject(new ProjectStoreEntry(projectId,
+                    SourceLocator.file(tempDir.resolve("retired-workspace").toString()), new ProviderId("retired")));
+        }
+
+        for (Invocation refused : List.of(
+                invokeWithData(data, "sync", "--project", projectId.toString()),
+                invokeWithData(data, "analyze-change", "--project", projectId.toString(),
+                        "--change", DomainIdentity.generate().toString()))) {
+            assertEquals(CliExitCode.STATE_ERROR.code(), refused.exitCode(), refused.stderr());
+            assertTrue(refused.stderr().contains("the provider of this project is not packaged by this launcher: retired"
+                    + "; packaged providers: openspec, structured-markdown"), refused.stderr());
+            assertFalse(refused.stderr().contains("retired-workspace"), refused.stderr());
+        }
     }
 
     private Invocation invokeWithData(Path data, String... command) {

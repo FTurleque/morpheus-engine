@@ -71,6 +71,12 @@ Sur Windows, la distribution per-user utilise notamment :
 %LOCALAPPDATA%\MORPHEUS\logs       # journaux
 ```
 
+L'installeur refuse une racine persistante placée sous le répertoire du programme, et la mise à jour refuse de remplacer un
+répertoire qui porte un état
+([`installer-program-data-separation`](../../developer/specifications/installer-program-data-separation.md)). Il retient les
+racines choisies d'une version à l'autre et les donne au terminal par deux variables de l'utilisateur
+([`installer-chosen-roots`](../../developer/specifications/installer-chosen-roots.md)).
+
 Sous Linux, l'état suit les conventions XDG définies par la distribution.
 
 ---
@@ -133,7 +139,8 @@ Une release est un tag `v*` posé sur `main`. Les versions publiées et leurs ch
 Un client IA garde ouvert le serveur MCP qu'il a lancé, et Windows refuse de remplacer un programme ouvert. L'installeur
 nomme donc les programmes lancés depuis l'installation et propose trois choix : réessayer, les fermer, ou annuler. Il ne
 ferme rien sans ce choix, et jamais en mode silencieux. La mise à jour aboutit entière ou laisse la version précédente
-([`installer-held-program-recovery`](../../developer/specifications/installer-held-program-recovery.md)).
+([`installer-held-program-recovery`](../../developer/specifications/installer-held-program-recovery.md)). La désinstallation
+ne retire que les entrées du programme : tout autre fichier reste en place.
 
 ---
 

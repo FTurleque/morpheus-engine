@@ -77,8 +77,7 @@ public record DomainIdentity(UUID value) implements Comparable<DomainIdentity> {
   constructeur public sur un record en est un, et le build le refuse (`RecordSingleConstructorArchitectureTest`,
   dont la liste d'exceptions ne fait que rétrécir). Deux choses n'en sont pas : une méthode `default` qui donne
   à un port un repli correct (`VersionedRequirementStore.listCurrentRequirementVersions`), et un nom public
-  conservé par une décision inscrite dans `contracts/public-surfaces.tsv` (l'outil MCP `check_product_update`,
-  ligne `product.update-discovery`) — c'est un contrat
+  conservé par une décision inscrite dans `contracts/public-surfaces.tsv` — c'est un contrat
 - Jamais de code mort (variables inutilisées, re-exports vides, blocs commentés)
 - Jamais de `last-write-wins` silencieux — un conflit se signale
 - Jamais de dégradation silencieuse — préférer l'échec explicite au fallback implicite

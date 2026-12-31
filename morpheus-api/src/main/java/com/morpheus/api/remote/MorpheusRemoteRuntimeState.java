@@ -17,10 +17,11 @@ import java.util.concurrent.atomic.LongAdder;
  * <p>This component deliberately contains no authentication or authorization policy. It only records
  * transport/runtime outcomes already decided by {@link MorpheusRemoteHttpServer}.</p>
  *
- * <p>Privileged operations are tracked apart from ordinary requests. A mutation carries no upstream deadline
- * by design, so a blocked one stays active indefinitely and is invisible inside an aggregate request count
- * that also moves with normal read traffic. The privileged gauge and the age of the oldest privileged
- * operation are what separate a busy facade from a stuck one.</p>
+ * <p>Privileged operations are tracked apart from ordinary requests. A relayed one may stay active until the
+ * upstream deadline of the writes ({@link MorpheusRemoteProxyTransport.UpstreamDeadline#WRITE}), and a
+ * blocked one is invisible inside an aggregate request count that also moves with normal read
+ * traffic. The privileged gauge and the age of the oldest privileged operation are what separate a busy facade
+ * from a stuck one.</p>
  */
 final class MorpheusRemoteRuntimeState {
     private final Instant startedAt;

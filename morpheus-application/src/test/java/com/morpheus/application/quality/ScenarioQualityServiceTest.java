@@ -6,6 +6,7 @@ import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.domain.diagnostic.DiagnosticSeverity;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -117,7 +118,7 @@ class ScenarioQualityServiceTest {
         SnapshotBusinessContent activeContent = new SnapshotBusinessContent(
                 seen.snapshotId(), seen.specificationVersionId(), seen.specifications(),
                 List.of(world.scenario(Optional.of(covered.id()))), List.of(), List.of(), List.of(), List.of(),
-                List.of(), seen.evidence());
+                List.of(), seen.evidence(), 0, RequirementHistory.none());
 
         QualityReport report = report(contents(retiredContent, activeContent));
 

@@ -1,6 +1,7 @@
 package com.morpheus.cli.command;
 
 import com.morpheus.application.operability.OperationalRecorder;
+import com.morpheus.application.query.ChangeConstraintEvaluations;
 import com.morpheus.application.query.ConstraintEvaluationQueryService;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.SnapshotPage;
@@ -53,19 +54,15 @@ public final class MorpheusConstraintSemanticsCli {
             PageRequest pageRequest = options.page();
 
             try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
-                ProjectSpecificationId projectId = project.in(runtime);
-                if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                    throw new IllegalStateException("project not found: " + projectId);
-                }
-                SnapshotPage<ConstraintEvaluation> page = new ConstraintEvaluationQueryService(
+                ProjectSpecificationId projectId = project.publishedIn(runtime);
+                ChangeConstraintEvaluations evaluations = new ConstraintEvaluationQueryService(
                                 runtime.snapshots(), runtime.content())
                         .activeEvaluations(projectId, changeId, target, pageRequest)
-                        .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId));
-                write(page, parsed.json(), out);
+                        .orElseThrow();
+                evaluations.change().requireUnarchived(changeId, evaluations.archivedChangesLeftOut());
+                write(evaluations.page(), parsed.json(), out);
                 return CliExitCode.SUCCESS.code();
             }
-        } catch (IllegalArgumentException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
             return CliCommandRun.refuse(args, err, recorder, failure);
         }

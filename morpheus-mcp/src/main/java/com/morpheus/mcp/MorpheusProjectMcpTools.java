@@ -1,7 +1,5 @@
 package com.morpheus.mcp;
 
-import com.morpheus.application.identity.IdentityCollisionException;
-import com.morpheus.application.identity.IdentityContinuityException;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.payload.PublicPayloads;
@@ -9,13 +7,11 @@ import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.provider.PublishableProviderCatalog;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.security.ServerLocationDisclosure;
-import com.morpheus.application.snapshot.SnapshotValidationException;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.sync.IncompleteSourceScanException;
 import com.morpheus.application.sync.ProjectSynchronization;
 import com.morpheus.application.sync.ProjectSynchronizationPublicView;
 import com.morpheus.application.sync.SyncPlan;
-import com.morpheus.application.sync.SyncStateConflictException;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -68,12 +64,16 @@ public final class MorpheusProjectMcpTools implements McpToolFamily {
                 "Read again the workspace a project was registered with and publish a new ACTIVE snapshot "
                         + "if its sources changed; published is false when nothing changed. It writes to "
                         + "the MORPHEUS database only, never to the workspace. A refusal leaves the "
-                        + "previous ACTIVE snapshot in place.",
+                        + "previous ACTIVE snapshot in place. A project whose ACTIVE snapshot was composed of other "
+                        + "providers than its own is always refused: do not call again, ask the user to run "
+                        + "`morpheus composition sync --project <projectId>`.",
                 List.of(
                         SharedToolProperties.projectId(),
                         McpToolProperty.nonEmptyText("revision",
-                                "Source revision the workspace is at, such as a Git commit, recorded "
-                                        + "with the snapshot; MORPHEUS does not check it.")),
+                                "Source revision the workspace is at, such as a Git commit. It is recorded with the "
+                                        + "snapshot this call publishes; when the call publishes nothing and the ACTIVE "
+                                        + "snapshot carries another revision, the receipt returns it as "
+                                        + "unattachedRevision. MORPHEUS does not check it.")),
                 List.of("projectId"), McpToolIntent.WRITE, McpToolProfile.CORE);
     }
 
@@ -105,8 +105,7 @@ public final class MorpheusProjectMcpTools implements McpToolFamily {
             return McpToolFailure.refusal("source scan is incomplete: " + incomplete.publicFailures());
         } catch (IncompleteProjectReadException refused) {
             return McpToolFailure.incompleteRead(refused);
-        } catch (IllegalStateException | SyncStateConflictException | IdentityCollisionException
-                | IdentityContinuityException | SnapshotValidationException refused) {
+        } catch (IllegalStateException refused) {
             return McpToolFailure.refusal(ServerLocationDisclosure.relayableText(refused));
         }
     }
@@ -115,7 +114,7 @@ public final class MorpheusProjectMcpTools implements McpToolFamily {
         ProjectSpecificationId projectId = McpCatalogTool.projectId(arguments);
         Optional<String> revision = McpArguments.optionalString(arguments, "revision");
         return (runtime, ignored) -> {
-            ProjectStoreEntry project = McpProjectWorkspace.requireProject(runtime, projectId);
+            ProjectStoreEntry project = runtime.projects().requireProject(projectId);
             PublishableProvider provider = providers.providerOf(project);
             Path workspace = McpProjectWorkspace.of(project);
             SyncPlan.Trigger trigger = runtime.snapshots().activeSnapshot(projectId).isEmpty()
@@ -127,6 +126,7 @@ public final class MorpheusProjectMcpTools implements McpToolFamily {
                     runtime.content(),
                     runtime.traceability(),
                     runtime.identities(),
+                    runtime.compositions(),
                     runtime.syncState(),
                     recorder,
                     Clock.systemUTC())

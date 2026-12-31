@@ -15,6 +15,7 @@ import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
 import com.morpheus.domain.change.ChangeSourceFiling;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.identity.DomainIdentity;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -46,6 +47,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,18 +71,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * database is still writable.</p>
  *
  * <p>Those rows are written by this test, in the shape of the insert statements of the stores at the tags
- * ({@code v1.0.0}, {@code v1.1.0}, {@code v1.2.0}, {@code v1.2.1}, {@code v1.2.4}), so every family a later migration touches is
- * populated at every level. The second factory starts from what the released program itself wrote: one database per
- * level under {@code published-databases/}, produced by the CLI of the tag that shipped the level
- * ({@link PublishedDatabaseUpgrade}). The single-migration tests ({@code SqliteSchemaMigrationTest} and its neighbours)
- * replay one migration on a current schema and cover what neither baseline holds, a duplicate sequence.</p>
+ * ({@code v1.0.0}, {@code v1.1.0}, {@code v1.2.0}, {@code v1.2.1}, {@code v1.2.4}, {@code v1.2.5}), so every
+ * family a later migration touches is populated at every level. The second factory starts from what the released
+ * program itself wrote: one database per level under {@code published-databases/}, produced by the CLI of the tag that
+ * shipped the level ({@link PublishedDatabaseUpgrade}). The single-migration tests ({@code SqliteSchemaMigrationTest}
+ * and its neighbours) replay one migration on a current schema and cover what neither baseline holds, a duplicate sequence.</p>
  *
  * <p>A released level above {@link #ROW_SHAPES_KNOWN_THROUGH}, or without its published database, is refused by name:
  * its rows have to be written from the insert statements of its tag, and its database produced by its CLI, before the
  * level is accepted.</p>
  */
 class ReleasedSchemaUpgradeTest {
-    static final int ROW_SHAPES_KNOWN_THROUGH = 28;
+    static final int ROW_SHAPES_KNOWN_THROUGH = 29;
 
     private static final String LEDGER_SQL = "SELECT version, name, checksum, applied_at FROM schema_migrations ORDER BY version";
     private static final Instant T0 = Instant.parse("2026-06-01T10:00:00Z");
@@ -238,8 +240,14 @@ class ReleasedSchemaUpgradeTest {
             var active = content.findSnapshotContent(fixture.activeSnapshot).orElseThrow();
             assertEquals(List.of(fixture.change), active.changes().stream().map(ChangeProposal::id).toList(),
                     "SqliteSnapshotBusinessContentStore.findSnapshotContent lost the change");
-            assertEquals(ChangeSourceFiling.notArchived(), active.changes().getFirst().filing(),
-                    "a change published before its source filing was recorded must read back as not archived");
+            assertEquals(fixture.expectedFiling(), active.changes().getFirst().filing(),
+                    "SqliteSnapshotBusinessContentStore.findSnapshotContent: a change published before its source filing "
+                            + "was recorded reads back as not archived, and one published since keeps its filing");
+            assertEquals(RequirementHistory.none(), active.requirementHistory(),
+                    "a snapshot published before the history tables has read no history");
+            assertEquals(0, active.archivedChangesLeftOut(),
+                    "a snapshot published before the count was recorded holds every archived change it was given");
+            assertEquals(0, content.findArchivedChangesLeftOut(fixture.activeSnapshot));
         }
     }
 
@@ -461,6 +469,12 @@ class ReleasedSchemaUpgradeTest {
             return level >= 19 ? 3L : 1L;
         }
 
+        ChangeSourceFiling expectedFiling() {
+            return level >= 29
+                    ? ChangeSourceFiling.archived(Optional.of(LocalDate.parse("2026-05-30")))
+                    : ChangeSourceFiling.notArchived();
+        }
+
         PolicyPack.Definition packDefinition() {
             return new PolicyPack.Definition(pack, "pack", 1L, 1L, T0, T0);
         }
@@ -574,7 +588,16 @@ class ReleasedSchemaUpgradeTest {
                 insert.setString(2, evidence);
                 insert.executeUpdate();
             }
-            try (PreparedStatement insert = connection.prepareStatement("""
+            boolean filed = level >= 29;
+            try (PreparedStatement insert = connection.prepareStatement(filed
+                    ? """
+                    INSERT INTO snapshot_changes(
+                        snapshot_id, change_id, project_id, change_key, title, intent,
+                        provider_id, source_scheme, source_value, evidence_id, archived_in_source, archived_on
+                    ) VALUES (?, ?, ?, 'add-login', 'Add login', 'Let a user sign in.',
+                        'openspec', 'file', 'changes/add-login/proposal.md', ?, 1, ?)
+                    """
+                    : """
                     INSERT INTO snapshot_changes(
                         snapshot_id, change_id, project_id, change_key, title, intent,
                         provider_id, source_scheme, source_value, evidence_id
@@ -585,6 +608,9 @@ class ReleasedSchemaUpgradeTest {
                 insert.setString(2, change.toString());
                 insert.setString(3, project.toString());
                 insert.setString(4, evidence);
+                if (filed) {
+                    insert.setString(5, expectedFiling().archivedOn().orElseThrow().toString());
+                }
                 insert.executeUpdate();
             }
         }

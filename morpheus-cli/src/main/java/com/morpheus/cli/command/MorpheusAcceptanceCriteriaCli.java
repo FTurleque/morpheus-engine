@@ -5,10 +5,12 @@ import com.morpheus.application.query.BusinessContentQueryService;
 import com.morpheus.application.query.PageRequest;
 import com.morpheus.application.query.SnapshotPage;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.domain.acceptance.AcceptanceCriterion;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 
 import java.io.PrintStream;
 import java.util.List;
@@ -53,26 +55,28 @@ public final class MorpheusAcceptanceCriteriaCli {
             PageRequest pageRequest = options.page();
 
             try (CliRuntime runtime = CliRuntime.recovering(parsed.layout().databasePath(), recorder)) {
-                ProjectSpecificationId projectId = project.in(runtime);
-                if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                    throw new IllegalStateException("project not found: " + projectId);
-                }
+                ProjectSpecificationId projectId = project.publishedIn(runtime);
                 BusinessContentQueryService query = new BusinessContentQueryService(runtime.snapshots(), runtime.content());
                 SnapshotPage<AcceptanceCriterion> page = changeId.isPresent()
                         ? query.activeAcceptanceCriteriaForChange(projectId, changeId.orElseThrow(), pageRequest)
-                                .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId))
+                                .orElseThrow().requirePage()
                         : requirementId.isPresent()
                                 ? query.activeAcceptanceCriteriaForRequirement(projectId, requirementId.orElseThrow(), pageRequest)
-                                        .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId))
-                                : query.activeAcceptanceCriteria(projectId, pageRequest)
-                                        .orElseThrow(() -> new IllegalStateException("project has no ACTIVE snapshot: " + projectId));
+                                        .orElseThrow()
+                                : query.activeAcceptanceCriteria(projectId, pageRequest).orElseThrow();
+                requirementId.ifPresent(named -> requireRequirement(runtime, page.snapshot().id(), named));
                 write(page, parsed.json(), out);
                 return CliExitCode.SUCCESS.code();
             }
-        } catch (IllegalArgumentException failure) {
-            return CliErrorLine.refuse(args, err, CliExitCode.USAGE, failure);
         } catch (RuntimeException failure) {
             return CliCommandRun.refuse(args, err, recorder, failure);
+        }
+    }
+
+    private static void requireRequirement(
+            CliRuntime runtime, KnowledgeSnapshotId snapshotId, RequirementId requirementId) {
+        if (runtime.requirements().currentRequirement(snapshotId, requirementId.value()).isEmpty()) {
+            throw ProjectEntityNotFoundException.requirement(requirementId);
         }
     }
 

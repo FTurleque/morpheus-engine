@@ -108,6 +108,12 @@ GET  /api/v1/projects/{projectId}/sync-status
 ```
 
 La synchronisation publie des snapshots. Un candidat ne devient `ACTIVE` qu’après validation et activation atomique.
+La révision facultative du corps est attachée au snapshot publié. Cette route publie à chaque appel qu'elle accepte, donc le champ
+`unattachedRevision` de son reçu, qui nomme une révision demandée mais non attachée, y vaut toujours `none`.
+
+Elle refuse un projet dont l'`ACTIVE` est composé avec un autre provider que le sien : `409 STATE_CONFLICT`. Ne pas relancer : le
+refus reste le même, et aucun champ de requête ne le lève
+([`project-synchronization`, R6](specifications/project-synchronization.md#une-composition-nest-pas-remplacée-r6)).
 
 ```mermaid
 sequenceDiagram
@@ -118,6 +124,9 @@ sequenceDiagram
     participant Store
 
     Client->>API: POST /projects/{id}/sync
+    opt ACTIVE composé avec un autre provider
+        API-->>Client: 409 STATE_CONFLICT, ne pas relancer
+    end
     API->>Provider: lire workspace
     Provider-->>App: contenu normalisé
     App->>Store: BUILDING -> VALIDATING
@@ -142,7 +151,11 @@ GET /api/v1/projects/{projectId}/specifications/{specificationId}/context
 GET /api/v1/projects/{projectId}/requirements
 GET /api/v1/projects/{projectId}/requirements/{requirementId}
 GET /api/v1/projects/{projectId}/requirements/{requirementId}/trace
+GET /api/v1/projects/{projectId}/requirements/{requirementId}/history?offset=&limit=
 ```
+
+`history` rend les écritures que l'archive déclare pour une exigence courante, et son changement d'origine quand
+l'historique le prouve ([contrat](specifications/requirement-change-history.md)).
 
 Contexte NEXUS live :
 
@@ -160,13 +173,24 @@ GET /api/v1/projects/{projectId}/changes/{changeId}/acceptance-criteria
 GET /api/v1/projects/{projectId}/changes/{changeId}/design-decisions
 GET /api/v1/projects/{projectId}/changes/{changeId}/implementation-tasks
 GET /api/v1/projects/{projectId}/changes/{changeId}/context
+GET /api/v1/projects/{projectId}/changes/{changeId}/analysis?depth=
 GET /api/v1/projects/{projectId}/changes/{changeId}/status
 GET /api/v1/projects/{projectId}/changes/{changeId}/blocking-conditions
 ```
 
 La liste des changements rend ceux qui sont en cours ; `archived=true` rend à la place ceux que la source range parmi ses
 archives. Chaque changement porte `archived` et `archivedOn` (chaîne vide sans date). Une valeur autre que `true` ou
-`false` est refusée (`400`) avant toute lecture.
+`false` est refusée (`400`) avant toute lecture. Avec `archived=true`, la page porte aussi `archivedChangesLeftOut`, le nombre de
+changements archivés que le snapshot n'a pas parce que l'archive dépasse son budget de lecture ; `totalMatches` ne les compte
+pas. Quand ce nombre n'est pas nul, le `404` d'un changement introuvable le dit dans son message.
+
+`status` et `blocking-conditions` n'évaluent que le travail en cours : un changement archivé y reçoit `409 STATE_CONFLICT` avec
+`change is archived: <id>; only changes in progress are assessed`. Les autres lectures de ce bloc, sauf `analysis`, rendent un changement archivé.
+
+`analysis` compare un changement en cours, lu dans le workspace enregistré tel qu'il est, au snapshot `ACTIVE`. La réponse est celle
+de `analyze-change --json` et de l'outil MCP `analyze_change` ; rien n'est écrit. `depth` va de 1 à 20 et vaut 2 par défaut. Un changement absent
+du workspace ou archivé y reçoit `404 NOT_FOUND` avec `change not found in the workspace: <id>`. Sur le serveur distant, cette route demande le
+rôle `WRITE`. Refus, bornes et mesures : [`http-change-analysis`](specifications/http-change-analysis.md).
 
 Contexte NEXUS live :
 
@@ -263,7 +287,7 @@ GET /api/v1/projects/{projectId}/composition/conflicts
 
 Ils exposent des projections **provider-neutral** et JSON-safe.
 
-Le premier endpoint expose l’état de composition : providers observés, priorités, snapshot scope et informations de composition disponibles.
+Le premier endpoint expose l’état de composition : providers observés, priorités, snapshot scope et informations de composition disponibles. `archivedChangesLeftOut`, toujours présent, dit combien de changements archivés le snapshot n’a pas.
 
 Le second expose les conflits explicites et leurs candidats/provenances.
 
@@ -358,13 +382,21 @@ MORPHEUS validates state invariants and may apply an explicit authorized command
 | Catégorie | Interprétation |
 |---|---|
 | argument/body invalide | corriger la requête |
-| `NOT_FOUND` | identité inexistante dans la base/snapshot ciblé |
-| erreur HTTP `STATE_CONFLICT` | précondition de lecture/runtime non satisfaisable ; conflit de stockage, d'historique publié ou d'état, rendu de même sur toutes les routes |
+| `NOT_FOUND` (404) | le projet, le changement, l'exigence ou la référence nommés n'existent pas ; le message nomme l'identifiant : le corriger |
+| erreur HTTP `STATE_CONFLICT` (409) | projet enregistré sans snapshot `ACTIVE` : lancer `sync` ; projet composé de plusieurs providers : ne pas relancer, l'utilisateur lance `morpheus composition sync` sur la machine qui tient la base ; autre synchronisation refusée : lire le message ; validation du snapshot en échec : relancer, puis consulter le journal opérationnel si le refus revient ; état déplacé par une autre synchronisation : relire l'état, puis relancer ; refus d'identité : corriger la source ; tout autre conflit de stockage, d'historique publié ou d'état, rendu de même sur toutes les routes |
 | `data.state=CONFLICT` | conflit métier/CAS/idempotency d’une commande valide |
 | `data.state=NOT_AUTHORIZED` | aucun provider n’expose explicitement `WRITE_CHANGE` |
 | `data.state=REQUIRES_CONFIRMATION` | confirmer explicitement avant retry |
 | intégration/provider optionnel indisponible | capacité optionnelle absente, pas panne globale |
 | erreur interne | conserver réponse + logs pour diagnostic |
+
+Une réponse vide veut dire que ce que la route nomme existe et ne porte rien. `sync-status` rend l'état `UNKNOWN` en 200 pour un projet
+enregistré, et un 404 pour un projet absent. Une requête, une vue ou un export à portée projet suit la même règle ; à portée portefeuille, un
+membre sans snapshot ne compte aucune ligne. `policies/evaluate` et `policies/dry-run` rendent un 404 pour un projet absent, et leur rapport
+pour un projet enregistré sans snapshot. `lifecycle-transitions` ne rend pas de 409 faute de snapshot : elle répond 200 avec son propre
+`data.state`. Un policy pack, un portefeuille ou une vue inconnus restent un 400 `BAD_REQUEST`, sauf pour
+`policies/evaluate` et `policies/dry-run`, qui ne vérifient pas qu'un portefeuille existe. Détail :
+[`named-entity-resolution`](specifications/named-entity-resolution.md).
 
 Ne pas convertir `UNAVAILABLE` ou `UNKNOWN` en `false`, ni `ALLOWED` en mutation implicite.
 

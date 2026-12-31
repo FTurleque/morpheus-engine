@@ -6,7 +6,7 @@ Cette documentation distingue deux états :
 release publiée         MORPHEUS 1.2.5 / tag v1.2.5
 release commit           109464f8ccdede3015cc767f18638d20aecc3a33
 release précédente       MORPHEUS 1.2.4 / tag v1.2.4 / 97e5a39abc74b4dda1bb9946c71c62d9beddd5a1
-version du reactor       1.2.5
+version du reactor       1.2.6
 branche d'intégration    main (seule branche longue)
 ```
 
@@ -64,7 +64,7 @@ Le domaine et l’application ne dépendent ni des transports ni des clients MCP
 ## Baseline technique active
 
 ```text
-product                    1.2.5
+product                    1.2.6
 Java                       21
 Jackson                    3.3.1
 sqlite-jdbc                3.55.0.0
@@ -74,9 +74,9 @@ JaCoCo aggregate line ratchet     >= 92.9%
 JaCoCo aggregate branch ratchet   >= 81.4%
 JaCoCo per-module line ratchet    >= 91.4%
 JaCoCo per-module branch ratchet  >= 78.3%
-Surefire written floor     >= 3801
-Surefire generated floor   >= 1872
-Architecture floor         >= 1141
+Surefire written floor     >= 5071
+Surefire generated floor   >= 2417
+Architecture floor         >= 1538
 Changed-line gate          80%
 Changed-branch gate        70%
 dependency analyze         failOnWarning=true
@@ -105,18 +105,18 @@ Linux :
 Windows :
 
 ```powershell
-.\scripts\validate.cmd m21 -Version 1.2.5
+.\scripts\validate.cmd m21 -Version 1.2.6
 ```
 
 Linux :
 
 ```bash
-bash ./scripts/validate-m21.sh 1.2.5
+bash ./scripts/validate-m21.sh 1.2.6
 ```
 
-M21 exige le même SHA exact sur Windows et Ubuntu/Linux, vérifie les ratchets de tests/couverture, le SBOM, la provenance, le portable et la convergence de version CLI/API/update.
+M21 qualifie un SHA exact : il vérifie les ratchets de tests/couverture, le SBOM, la provenance, le portable et la convergence de version CLI/API/update.
 
-La CI canonique exécute M21 sur les pull requests ainsi que sur les pushes sur `main`. Les PR Java de production doivent en plus conserver `>= 80%` de changed-line coverage et `>= 70%` de changed-branch coverage.
+Sur les pull requests et les pushes sur `main`, la CI canonique exécute M21 sur Ubuntu et le gate M28 sur Windows (`clean verify` seul pour une pull request de documentation) ; M21 sous Windows se lance en local et dans la lane nocturne `windows-validators` ([détail](BUILD_AND_TEST.md#gate-durable-m21)). Les PR Java de production doivent en plus conserver `>= 80%` de changed-line coverage et `>= 70%` de changed-branch coverage.
 
 ## Audit de code : SpotBugs et PIT
 
@@ -130,13 +130,13 @@ dépannage, sources officielles) : [SpotBugs](SPOTBUGS.md).
 Windows :
 
 ```powershell
-.\scripts\validate.cmd d2 -Version 1.2.5 -BaseRef origin/main
+.\scripts\validate.cmd d2 -Version 1.2.6 -BaseRef origin/main
 ```
 
 Linux / WSL :
 
 ```bash
-MORPHEUS_D2_BASE_REF=origin/main bash ./scripts/validate-d2.sh 1.2.5
+MORPHEUS_D2_BASE_REF=origin/main bash ./scripts/validate-d2.sh 1.2.6
 ```
 
 D2 conserve sa règle historique de périmètre local : il refuse une PR qui modifie `.github/workflows/**`. Il ne doit donc pas être utilisé comme preuve principale d'une PR dont l'objet est précisément de faire évoluer la CI ; M21 est le gate durable de ce cas.
@@ -182,18 +182,18 @@ workflow_dispatch
 
 ## Packaging et release
 
-Les builders actifs produisent `1.2.5` par défaut :
+Les builders actifs produisent `1.2.6` par défaut :
 
 ```powershell
-.\distribution\build-portable.ps1 -Version 1.2.5
-.\distribution\build-installer.ps1 -Version 1.2.5
+.\distribution\build-portable.ps1 -Version 1.2.6
+.\distribution\build-installer.ps1 -Version 1.2.6
 ```
 
 ```bash
-bash ./distribution/build-portable.sh 1.2.5
+bash ./distribution/build-portable.sh 1.2.6
 ```
 
-Les builders de release refusent de publier si le workspace n'est pas propre ou si le tag attendu `v1.2.5` ne pointe pas exactement sur HEAD.
+Les builders de release refusent de publier si le workspace n'est pas propre ou si le tag attendu `v1.2.6` ne pointe pas exactement sur HEAD.
 
 Le workflow `MORPHEUS Release` ajoute une chaîne de publication attestée : tag `vX.Y.Z` atteignable depuis `main`, builds Linux + Windows, attestation GitHub/OIDC pour les artefacts, puis création unique de la GitHub Release sans écrasement d'assets existants.
 
@@ -258,7 +258,8 @@ Contrats machine — [`reference/`](reference/README.md) :
 
 - [Surfaces publiques](reference/PUBLIC_SURFACES.md) et [`contracts/public-surfaces.tsv`](../../contracts/public-surfaces.tsv)
 - [OpenAPI](reference/openapi/)
-- [Contrats de ports](reference/contracts/) — provider et knowledge store
-- [Modèle de domaine](reference/domain/MODEL.md) · [cycle de vie des changements](reference/domain/CHANGE_LIFECYCLE.md)
+- [Ports courants de l'application](reference/contracts/CURRENT_PORTS.md)
+- [Modèle de domaine courant](reference/domain/CURRENT_MODEL.md)
+- Cadrage C0 (historique) : [provider](reference/contracts/SPECIFICATION_PROVIDER.md) · [knowledge store](reference/contracts/SPECIFICATION_KNOWLEDGE_STORE.md) · [modèle](reference/domain/MODEL.md) · [cycle de vie des changements](reference/domain/CHANGE_LIFECYCLE.md)
 
 Les plans, preuves de validation et audits ne sont pas ici : voir le [suivi du projet](../project/README.md). La documentation d'usage est dans [`../user/`](../user/README.md).

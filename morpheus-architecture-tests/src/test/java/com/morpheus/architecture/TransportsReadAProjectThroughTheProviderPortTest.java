@@ -5,7 +5,7 @@ import com.morpheus.application.read.SpecificationContentReader;
 import com.morpheus.provider.openspec.OpenSpecSpecificationProvider;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaCall;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -60,6 +60,10 @@ class TransportsReadAProjectThroughTheProviderPortTest {
      */
     static final String PROVIDER_WIRING = "com.morpheus.cli.launch.PackagedProviders";
 
+    private static final DescribedPredicate<JavaAccess<?>> CONSTRUCTS_A_PROVIDER_TYPE = AccessRules.constructorOf(
+            "the constructor of a type of a provider module",
+            owner -> owner.getPackageName().startsWith("com.morpheus.provider"));
+
     /**
      * Violation planted on 18 December 2026 and withdrawn: {@code new OpenSpecSpecificationContentReader()} written in
      * {@code MorpheusProjectCli} failed this rule, naming that class and the constructed type.
@@ -69,9 +73,7 @@ class TransportsReadAProjectThroughTheProviderPortTest {
         noClasses()
                 .that().resideInAnyPackage("com.morpheus.api..", "com.morpheus.cli..", "com.morpheus.mcp..")
                 .and().doNotHaveFullyQualifiedName(PROVIDER_WIRING)
-                .should().callConstructorWhere(DescribedPredicate.describe(
-                        "the constructor of a type of a provider module",
-                        (JavaCall<?> call) -> call.getTargetOwner().getPackageName().startsWith("com.morpheus.provider")))
+                .should().accessTargetWhere(CONSTRUCTS_A_PROVIDER_TYPE)
                 .because("a project is published through the provider it was registered with, which the process "
                         + "wiring hands to every transport in the catalogue; a transport that builds a provider "
                         + "chooses it for the project")
@@ -81,9 +83,9 @@ class TransportsReadAProjectThroughTheProviderPortTest {
     @Test
     void theNamedWiringStillConstructsEveryPackagedProvider() {
         JavaClass wiring = PRODUCTION.get(PROVIDER_WIRING);
-        List<String> constructed = wiring.getConstructorCallsFromSelf().stream()
-                .map(call -> call.getTargetOwner().getName())
-                .filter(name -> name.startsWith("com.morpheus.provider"))
+        List<String> constructed = wiring.getAccessesFromSelf().stream()
+                .filter(CONSTRUCTS_A_PROVIDER_TYPE)
+                .map(access -> access.getTargetOwner().getName())
                 .sorted()
                 .toList();
         assertFalse(constructed.isEmpty(), "the named wiring constructs no provider: remove it from the rule");

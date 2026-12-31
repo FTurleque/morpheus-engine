@@ -62,8 +62,8 @@ appartiennent à `morpheus-application`. `MorpheusMain` s'appuie sur `MorpheusCl
 `CliExitCode`. Il lit `--data-dir`, `--config-dir`, `--db` et les variables `MORPHEUS_DATA_DIR`, `MORPHEUS_CONFIG_DIR`,
 `MORPHEUS_DB`, `MORPHEUS_LOGS_DIR`, `MORPHEUS_BACKUPS_DIR`. Toute commande vérifie la disposition, même celle qui ne la
 lit pas : un même préfixe `morpheus --data-dir "$D"` échoue partout de la même façon. Les deux exceptions de refus sont
-dans `com.morpheus.application.store`. L'aide se demande par `morpheus help` et `morpheus reason help`. Le manifeste est
-`contracts/public-surfaces.tsv` (ADR-0089).
+dans `com.morpheus.application.store`. L'aide se demande par `morpheus help`, `morpheus help <commande>`,
+`<commande> --help` ou `-h`, et `morpheus reason help`. Le manifeste est `contracts/public-surfaces.tsv` (ADR-0089).
 
 ### Ordre des sorties
 
@@ -161,7 +161,8 @@ Périmètre : `morpheus-cli`. Hors périmètre : classes de capacité (ADR-0149)
   écrites à la main.
 - L'espace insécable, `U+200B` et `U+FEFF` restent des valeurs ; MCP et HTTP ont leur propre définition du blanc.
 - Une liste faite de séparateurs (`--providers ","`) vaut l'omission.
-- La garde de l'aide ne passe pas les options facultatives et n'exerce que la première valeur d'une alternative.
+- La garde de l'aide n'exerce que la première valeur d'une alternative et ne voit pas une option acceptée qu'aucune
+  table ne déclare et que l'aide n'écrit nulle part.
 - Deux exécutions dans une même JVM ne prouvent rien sur l'ordre : un test asserte l'ordre attendu.
 
 ### Réversibilité

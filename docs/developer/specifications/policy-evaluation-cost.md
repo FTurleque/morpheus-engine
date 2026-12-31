@@ -2,6 +2,7 @@
 
 Spec de référence : [`spec.md`](../../../openspec/specs/policy-evaluation-cost/spec.md) · Relevé du 2026-12-17 sur `7da873b2`.
 · Vues relevées le 2026-12-24 sur `9edf499a`.
+· Rangement du changement nommé par une garde ajouté par `2026-12-30-answer-unknown-when-a-guarded-change-is-absent-or-archived`.
 
 ## Objet et périmètre
 
@@ -17,15 +18,15 @@ observée ni une preuve.
 - **Inclus** : lectures des overrides de la portée, rapport qualité, état de composition, contenu métier, requirements
   CURRENT et complétude d'un changement, partagés entre les règles de qualité et de cycle de vie d'une évaluation.
 - **Exclus** : le coût interne du rapport qualité (`AUD-PRF-23`) ; la lecture des candidats d'un conflit de
-  composition (`AUD-PRF-26`) ; les budgets de `PolicyBudgets` ; les règles de contrainte et de requête, qui relisent
-  chacune leur propre lecture du snapshot actif (voir Écarts).
+  composition (`AUD-PRF-26`) ; les budgets de `PolicyBudgets` ; les lectures des règles de contrainte, qui relisent le contenu à
+  chaque page, et de requête, qui relisent aussi le snapshot actif (voir Écarts).
 
 ## Exigences
 
 | Alias | Exigence (titre exact) | En bref | Nature |
 |---|---|---|---|
 | R1 | An evaluation SHALL read the overrides of its scope once | une lecture `listOverrides(scope)` par appel public, jamais un `findOverride` par règle ; chaque règle reçoit l'override de son pack et de son identité | `[EXIGENCE]` |
-| R2 | An evaluation SHALL compute each report its quality and lifecycle rules share once | rapport qualité, état de composition, contenu, requirements CURRENT calculés au plus une fois ; complétude une fois par changement nommé | `[EXIGENCE]` |
+| R2 | An evaluation SHALL compute each report its quality and lifecycle rules share once | rapport qualité, état de composition, contenu, requirements CURRENT calculés au plus une fois ; complétude et rangement une fois par changement nommé | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -39,7 +40,7 @@ observée ni une preuve.
   snapshot actif d'un projet une fois (`ChangeTransitionEvaluationService.activeSnapshot`) et garde, par projet, le
   rapport qualité (`QualityReportService.assess`), l'état de composition (`CompositionQueryService.findFor`) et les
   évaluations de transition du snapshot (`ChangeTransitionEvaluationService.onSnapshot`, classe
-  `SnapshotTransitionEvaluations`), qui lisent le contenu et les requirements CURRENT une fois et évaluent la complétude
+  `SnapshotTransitionEvaluations`), qui lisent le contenu et les requirements CURRENT une fois, et le rangement et la complétude
   de chaque changement une fois. L'implémentation par défaut du port rend le résolveur lui-même : une lambda de test
   reste valide. `DefaultPolicyFactResolver.resolve` ouvre une session pour la règle qu'on lui donne : appelé seul, il
   coûte ce qu'il coûtait.
@@ -87,18 +88,24 @@ sequenceDiagram
         alt QUALITY_THRESHOLD, premier besoin
             R->>Q: assess(snapshot actif), gardé
         else LIFECYCLE_GUARD
-            R->>T: evaluate(source, cible), contenu et requirements gardés, complétude par changement
-        else CONSTRAINT_GUARD, QUERY_ASSERTION
+            R->>T: standingOf(changement), contenu gardé, rangement gardé par changement
+            opt changement en cours
+                R->>T: evaluate(source, cible), requirements gardés, complétude par changement
+            end
+        else CONSTRAINT_GUARD
+            R->>R: evaluations, rangement et pages du snapshot gardé
+        else QUERY_ASSERTION
             R->>R: inchangé
         end
     end
-    alt aucun snapshot ACTIVE
-        R-->>E: Fact.unknown (raison existante)
+    alt aucun snapshot ACTIVE, changement absent ou archivé
+        R-->>E: Fact.unknown (raison du cas)
     end
 ```
 
-La session vit le temps d'un appel public. Les règles de contrainte et de requête passent par leurs services, qui
-relisent le snapshot actif chacun.
+La session vit le temps d'un appel public. Les règles de contrainte lisent leurs pages dans le snapshot gardé ; celles de requête
+passent par leur service, qui relit le snapshot actif. Ce qu'une garde conclut d'un changement absent ou archivé est décrit dans
+[`historical-change-reading`](historical-change-reading.md#une-garde-qui-nomme-un-changement-absent-ou-archivé-r6-r7).
 
 ### Quels services une évaluation de policy fait-elle travailler ?
 
@@ -180,9 +187,9 @@ Les deux classes privées `Evaluation` naissent et meurent avec l'appel public :
 
 ## Écarts et questions ouvertes
 
-- `[EXISTANT VÉRIFIÉ]` **Cohérence d'ensemble non promise.** Les règles `CONSTRAINT_GUARD` et `QUERY_ASSERTION`
-  relisent le snapshot actif par `ConstraintEvaluationQueryService` et `QueryExecutionService` : un snapshot publié
-  entre deux règles d'une même évaluation peut être vu par elles et pas par les règles de qualité et de cycle de vie.
+- `[EXISTANT VÉRIFIÉ]` **Cohérence d'ensemble non promise pour les requêtes.** Une règle `QUERY_ASSERTION` relit le
+  snapshot actif par `QueryExecutionService` : un snapshot publié
+  entre deux règles d'une même évaluation peut être vu par elle et pas par les règles de contrainte, de qualité et de cycle de vie.
   Hors périmètre du constat, signalé, non traité.
 - `[EXISTANT VÉRIFIÉ]` **Lectures qui restent par rapport.** Le rapport qualité lit lui-même le contenu et les
   requirements plusieurs fois (quatre lectures de chaque dans le banc de mesure) : `AUD-PRF-23`. La lecture de
@@ -201,7 +208,7 @@ Les deux classes privées `Evaluation` naissent et meurent avec l'appel public :
 | R1 | Many rules, one override read | séquence, classes | `resolve-each-governance-report-once-per-evaluation` | [`PolicyEvaluationCostTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/PolicyEvaluationCostTest.java)`#manyRulesReadTheOverridesOfTheScopeOnce` (évaluation de la portée, d'un pack et essai à blanc ; rien n'est écrit) |
 | R1 | Each rule receives its own override | classes | idem | `PolicyEvaluationCostTest#eachRuleReceivesItsOwnOverride` ; [`PolicyEvaluationServiceTest`](../../../morpheus-application/src/test/java/com/morpheus/application/policy/PolicyEvaluationServiceTest.java)`#aRuleOfTheSameIdentityInTwoPacksReceivesTheOverrideOfItsOwnPack` et `#anOverrideOfAnotherScopeIsNotApplied` |
 | R2 | A pack of quality rules computes one report | séquence, classes, composants | idem | `PolicyEvaluationCostTest#aPackOfQualityRulesComputesOneReport` et `#manyPacksOfQualityRulesComputeOneReport` ; égalité règle par règle : `#everyRuleOfASharedPackReportsWhatItReportsAlone` |
-| R2 | Lifecycle guards on one change share their inputs | séquence, classes | idem | `PolicyEvaluationCostTest#lifecycleGuardsOnOneChangeShareTheirInputs` et `#lifecycleGuardsOnTwoChangesReadTheContentAndTheRequirementsOnce` |
+| R2 | Lifecycle guards on one change share their inputs | séquence, classes | idem | `PolicyEvaluationCostTest#lifecycleGuardsOnOneChangeShareTheirInputs` et `#lifecycleGuardsOnTwoChangesReadTheContentAndTheRequirementsOnce` ; rangement d'un changement absent : `#lifecycleGuardsOnOneAbsentChangeReadItsStandingOnce` |
 | R2 | No active snapshot stays unknown | séquence | idem | `PolicyEvaluationCostTest#aProjectWithoutAnActiveSnapshotStaysUnknownForQualityAndLifecycleRules` ; [`QualityThresholdFactTest`](../../../morpheus-application/src/test/java/com/morpheus/application/policy/QualityThresholdFactTest.java)`#aProjectWithoutAnActiveSnapshotIsUnknownAndAPortfolioDoesNotApply` ; portefeuille : `PolicyEvaluationCostTest#aPortfolioScopeStillDoesNotApplyToQualityAndLifecycleRules` |
 | R2 | The count is checked on every build | séquence | idem | les tests de comptage ci-dessus, rouges quand `findOverride` revient dans la boucle, quand le rapport qualité est refait par règle et quand les évaluations de transition sont rouvertes par règle (violations plantées, Javadoc du test) |
 

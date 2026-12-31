@@ -1,6 +1,5 @@
 package com.morpheus.api;
 
-import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.reference.ExternalIntegrationStatusProvider;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
@@ -44,13 +43,11 @@ public final class MorpheusExternalReferenceApiService {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         DomainIdentity ownerId = DomainIdentity.parse(ownerIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                throw ApiFailure.notFound("project not found: " + projectId);
-            }
+            runtime.projects().requireActiveSnapshot(projectId);
             List<ExternalReference> references = new LiveExternalReferenceResolutionService(
                     runtime.snapshots(), runtime.externalReferences(), resolverRegistry, Clock.systemUTC(), recorder)
                     .listActive(projectId, ownerId)
-                    .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
             return Map.of(
                     "projectId", projectId.toString(),
                     "ownerId", ownerId.toString(),
@@ -62,13 +59,11 @@ public final class MorpheusExternalReferenceApiService {
         ProjectSpecificationId projectId = ProjectSpecificationId.parse(projectIdValue);
         ExternalReferenceId referenceId = ExternalReferenceId.parse(referenceIdValue);
         try (ApiRuntime runtime = new ApiRuntime(databasePath, recorder)) {
-            if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                throw ApiFailure.notFound("project not found: " + projectId);
-            }
+            runtime.projects().requireActiveSnapshot(projectId);
             var service = new LiveExternalReferenceResolutionService(
                     runtime.snapshots(), runtime.externalReferences(), resolverRegistry, Clock.systemUTC(), recorder);
             var result = service.resolveActive(projectId, referenceId)
-                    .orElseThrow(() -> ApiFailure.conflict("project has no ACTIVE snapshot: " + projectId));
+                    .orElseThrow();
             Map<String, Object> view = new LinkedHashMap<>();
             view.put("snapshotId", result.snapshot().id().toString());
             view.put("stored", reference(result.storedReference()));

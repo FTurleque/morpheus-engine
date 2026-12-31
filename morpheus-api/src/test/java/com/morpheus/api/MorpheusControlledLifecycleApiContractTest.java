@@ -4,6 +4,7 @@ import com.morpheus.api.local.MorpheusHttpServer;
 import com.morpheus.application.context.DisabledTechnicalContextProvider;
 import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
@@ -94,11 +95,7 @@ class MorpheusControlledLifecycleApiContractTest {
         }
     }
 
-    /**
-     * An omitted required field is a client fault. It used to reach {@code Objects.requireNonNull} and surface
-     * as 500 "internal MORPHEUS API error", telling the caller nothing, while the CLI and the MCP tool refused
-     * the identical command by naming the argument.
-     */
+    /** A missing required field is the caller's fault: {@code 400 BAD_REQUEST}, naming the field, as the CLI and the MCP tool do. */
     @Test
     void anOmittedRequiredFieldIsRefusedAsABadRequestNamingTheField() {
         Path database = tempDirectory.resolve("m17-omitted-field-api.db");
@@ -141,12 +138,13 @@ class MorpheusControlledLifecycleApiContractTest {
         ProjectSpecificationId projectId = ProjectSpecificationId.generate();
         Path fixture = RepositoryRoot.fixture("synthetic-basic");
         try (ApiRuntime runtime = new ApiRuntime(database, OperationalRecorder.noop())) {
-            var normalized = new SyntheticSpecificationContentReader()
-                    .read(
-                            ProviderReadRequest.all(fixture, projectId),
-                            new PersistentEntityIdentityResolver(runtime.identities()))
-                    .content()
-                    .orElseThrow();
+            var normalized = PersistentEntityIdentityResolver.readAndRecord(
+                runtime.identities(), resolver -> new SyntheticSpecificationContentReader()
+                        .read(
+                                ProviderReadRequest.all(fixture, projectId),
+                                resolver)
+                        .content()
+                        .orElseThrow());
             new ProjectSnapshotImportService(
                     runtime.snapshots(),
                     runtime.requirements(),
@@ -155,7 +153,7 @@ class MorpheusControlledLifecycleApiContractTest {
                     .publishFull(
                             normalized,
                             Optional.of("m17-api-test"),
-                            Instant.parse("2026-07-26T14:30:00Z"));
+                            Instant.parse("2026-07-26T14:30:00Z"), SnapshotPublicationSteps.none());
             return new Seed(projectId.toString(), normalized.changes().getFirst().id().toString());
         }
     }

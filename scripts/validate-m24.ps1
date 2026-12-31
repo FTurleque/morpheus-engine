@@ -60,7 +60,13 @@ function Assert-PackagedM24([string]$Launcher) {
     # exercised. Under the repository that inheritance is what the hardener refuses, which made a packaged
     # product gate depend on the permissions of a development checkout.
     $data = Join-Path ([IO.Path]::GetTempPath()) ('morpheus-m24-query-' + [Guid]::NewGuid().ToString('N'))
-    $projectId = '01890f7a-36d4-7c1e-8000-000000000071'
+    # A project that was never registered is refused as NOT_FOUND, so the smoke registers a copy of a fixture and
+    # publishes it: a query needs an ACTIVE snapshot, and no change of the fixture mentions security.
+    $workspace = Join-Path ([IO.Path]::GetTempPath()) ('morpheus-m24-workspace-' + [Guid]::NewGuid().ToString('N'))
+    Copy-Item -LiteralPath (Join-Path $repo 'experiments\m0\fixtures\openspec-basic') -Destination $workspace -Recurse
+    $registeredText = Invoke-LauncherText $Launcher @('--data-dir', $data, '--json', 'projects', 'add', '--workspace', $workspace)
+    $projectId = ($registeredText | ConvertFrom-Json).projectId
+    Invoke-LauncherText $Launcher @('--data-dir', $data, 'sync', '--project', $projectId) | Out-Null
 
     $queryText = Invoke-LauncherText $Launcher @(
         '--data-dir', $data, '--json', 'query', 'execute',
@@ -157,7 +163,7 @@ function Assert-PackagedM24([string]$Launcher) {
         if (-not $apiOk) { throw 'Packaged API M24 query/saved-view check timed out' }
     } finally {
         # Best effort, and deliberately not allowed to replace whatever failure is already unwinding.
-        Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $data, $workspace -Recurse -Force -ErrorAction SilentlyContinue
         if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
         try { $process.WaitForExit(5000) | Out-Null } catch { }
     }

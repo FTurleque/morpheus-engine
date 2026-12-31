@@ -8,6 +8,7 @@ import com.morpheus.application.identity.PersistentEntityIdentityResolver;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
 import com.morpheus.application.ingestion.ProjectContentIngestion;
 import com.morpheus.application.ingestion.ProjectSnapshotImportService;
+import com.morpheus.application.ingestion.SnapshotPublicationSteps;
 import com.morpheus.application.provider.FixedPublishableProvider;
 import com.morpheus.application.provider.PublishableProvider;
 import com.morpheus.application.read.NormalizedProjectContent;
@@ -19,6 +20,7 @@ import com.morpheus.application.read.SpecificationContentReader;
 import com.morpheus.application.store.InMemorySnapshotStores;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.ChangeSourceFiling;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.identity.DomainIdentity;
@@ -30,6 +32,7 @@ import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
 import com.morpheus.domain.requirement.RequirementDeltaId;
 import com.morpheus.domain.requirement.RequirementDeltaKind;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.source.SourceLocator;
@@ -39,12 +42,15 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -53,6 +59,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WorkspaceChangeAnalysisTest {
     private static final Path WORKSPACE = Path.of("workspace").toAbsolutePath();
     private static final ProviderId PROVIDER = new ProviderId("scripted");
+    private static final String ARCHIVED = "2026-01-01-sessions";
 
     private final ProjectSpecificationId projectId = ProjectSpecificationId.generate();
     private final InMemorySnapshotStores stores = new InMemorySnapshotStores();
@@ -110,13 +117,59 @@ class WorkspaceChangeAnalysisTest {
         assertTrue(refused.getMessage().contains("scripted"), refused::getMessage);
     }
 
+    @Test
+    void theAnalysisAsksForNoArchivedChangeAndItsResultIsTheOneOfAWholeRead() {
+        reader.archived = Archive.READABLE;
+        ChangeId changeId = publish();
+        assertTrue(reader.request.includesArchivedChanges(), "a publication keeps the archive");
+        identities.searched.clear();
+
+        ChangeAnalysisResult current = analyze(changeId).orElseThrow();
+
+        assertFalse(reader.request.includesArchivedChanges());
+        assertEquals(List.of(), identities.searched.stream()
+                .filter(key -> key.externalId().equals(ARCHIVED)).toList());
+        reader.ignoresTheRequest = true;
+        ChangeAnalysisResult whole = analyze(changeId).orElseThrow();
+        assertEquals(1, identities.searched.stream().filter(key -> key.externalId().equals(ARCHIVED)).count());
+        assertEquals(List.of("R-1"), current.requirementImpacts().stream()
+                .map(item -> item.delta().key().orElseThrow()).toList());
+        assertEquals(whole, current);
+    }
+
+    @Test
+    void anUnreadableArchiveRefusesAPublicationAndNotTheAnalysisOfACurrentChange() {
+        ChangeId changeId = publish();
+        reader.archived = Archive.UNREADABLE;
+
+        assertEquals(changeId, analyze(changeId).orElseThrow().change().id());
+        IncompleteProjectReadException refused = assertThrows(IncompleteProjectReadException.class, this::publish);
+        assertTrue(refused.getMessage().contains("scripted"), refused::getMessage);
+    }
+
+    /** Whether or not the provider honours the request, an archived change proposes nothing. */
+    @Test
+    void anArchivedChangeIsUnknownToTheAnalysisEvenFromAProviderThatReturnsIt() {
+        reader.archived = Archive.READABLE;
+        publish();
+        ChangeId archived = new ChangeId(identities.bindings.get(key("change", ARCHIVED)));
+
+        for (boolean ignored : new boolean[] {false, true}) {
+            reader.ignoresTheRequest = ignored;
+            UnknownChangeException refused = assertThrows(UnknownChangeException.class, () -> analyze(archived));
+            assertEquals("change not found in the workspace: " + archived, refused.getMessage());
+        }
+    }
+
     /** Publishes the workspace with the one proposed requirement {@code R-1}; answers the identity of its change. */
     private ChangeId publish() {
         reader.proposed = List.of("R-1");
-        NormalizedProjectContent content = new ProjectContentIngestion(reader)
-                .read(WORKSPACE, projectId, new PersistentEntityIdentityResolver(identities));
+        NormalizedProjectContent content = PersistentEntityIdentityResolver.readAndRecord(
+                identities, resolver -> new ProjectContentIngestion(reader)
+                    .read(WORKSPACE, projectId, resolver));
         new ProjectSnapshotImportService(stores, stores, stores, stores)
-                .publishFull(content, Optional.empty(), Instant.parse("2026-12-26T08:00:00Z"));
+                .publishFull(content, Optional.empty(), Instant.parse("2026-12-26T08:00:00Z"),
+                        SnapshotPublicationSteps.none());
         reader.reads = 0;
         return content.changes().getFirst().id();
     }
@@ -137,11 +190,16 @@ class WorkspaceChangeAnalysisTest {
         return new EntityIdentityKey(PROVIDER, entityType, externalId);
     }
 
-    /** One requirement, and one change that adds the {@code proposed} ones. */
+    private enum Archive { NONE, READABLE, UNREADABLE }
+
+    /** One requirement, one change that adds the {@code proposed} ones, and an archived change when there is an archive. */
     private static final class ScriptedReader implements SpecificationContentReader {
         private List<String> proposed = List.of();
         private ReadCategoryStatus status = ReadCategoryStatus.READ;
         private int reads;
+        private Archive archived = Archive.NONE;
+        private boolean ignoresTheRequest;
+        private ProviderReadRequest request;
 
         @Override
         public ProviderId providerId() {
@@ -151,14 +209,22 @@ class WorkspaceChangeAnalysisTest {
         @Override
         public ProviderReadResult read(ProviderReadRequest request, EntityIdentityResolver resolver) {
             reads++;
+            this.request = request;
+            boolean archiveRead = request.includesArchivedChanges() || ignoresTheRequest;
+            ReadCategoryStatus reported =
+                    archiveRead && archived == Archive.UNREADABLE ? ReadCategoryStatus.FAILED : status;
             List<ReadCategoryReport> reports = ProjectContentIngestion.PUBLISHED_CATEGORIES.stream()
-                    .map(category -> ReadCategoryReport.of(category, status, 0)).toList();
-            return new ProviderReadResult(PROVIDER, Optional.of(content(request, resolver)), reports, List.of());
+                    .map(category -> ReadCategoryReport.of(category, reported, 0)).toList();
+            NormalizedProjectContent content =
+                    content(request, resolver, archiveRead && archived == Archive.READABLE);
+            return new ProviderReadResult(PROVIDER, Optional.of(content), reports, List.of());
         }
 
-        private NormalizedProjectContent content(ProviderReadRequest request, EntityIdentityResolver resolver) {
+        private NormalizedProjectContent content(
+                ProviderReadRequest request, EntityIdentityResolver resolver, boolean withArchive) {
             SourceLocator source = SourceLocator.file("sources/auth.md");
-            Evidence evidence = new Evidence(EvidenceId.generate(), source, Optional.empty(), Optional.empty());
+            Evidence evidence = new Evidence(
+                    new EvidenceId(resolver.resolve(PROVIDER, "evidence", "auth")), source, Optional.empty(), Optional.empty());
             Provenance provenance = new Provenance(
                     PROVIDER, Optional.of("1"), source, Optional.of("auth"), Optional.empty(), evidence.id());
             Specification specification = new Specification(
@@ -171,6 +237,13 @@ class WorkspaceChangeAnalysisTest {
                     new ChangeId(resolver.resolve(PROVIDER, "change", "remember-me")), request.projectId(),
                     Optional.of("remember-me"), "Remember me", "Keep a session", List.of(), List.of(), List.of(),
                     provenance);
+            List<ChangeProposal> changes = new ArrayList<>(List.of(change));
+            if (withArchive) {
+                changes.add(new ChangeProposal(
+                        new ChangeId(resolver.resolve(PROVIDER, "change", ARCHIVED)), request.projectId(),
+                        Optional.of(ARCHIVED), "Archived", "Done", List.of(), List.of(), List.of(),
+                        ChangeSourceFiling.archived(Optional.empty()), provenance));
+            }
             List<RequirementDelta> deltas = proposed.stream()
                     .map(key -> new RequirementDelta(
                             new RequirementDeltaId(resolver.resolve(PROVIDER, "requirement-delta", key)), change.id(),
@@ -180,22 +253,24 @@ class WorkspaceChangeAnalysisTest {
                     .toList();
             return new NormalizedProjectContent(
                     new ProjectSpecification(request.projectId(), "analyzed", SourceLocator.file("workspace")),
-                    List.of(specification), List.of(current), List.of(), List.of(change), deltas, List.of(), List.of(),
-                    List.of(), List.of(), List.of(evidence), List.of());
+                    List.of(specification), List.of(current), List.of(), changes, deltas, List.of(), List.of(),
+                    List.of(), List.of(), List.of(evidence), List.of(), 0, RequirementHistory.none());
         }
     }
 
     private static final class Identities implements EntityIdentityStore {
         private final Map<EntityIdentityKey, DomainIdentity> bindings = new HashMap<>();
+        private final List<EntityIdentityKey> searched = new ArrayList<>();
 
         @Override
         public Optional<DomainIdentity> find(EntityIdentityKey key) {
+            searched.add(key);
             return Optional.ofNullable(bindings.get(key));
         }
 
         @Override
-        public void put(EntityIdentityBinding binding) {
-            bindings.put(binding.key(), binding.identity());
+        public void putAll(Collection<EntityIdentityBinding> batch) {
+            batch.forEach(binding -> bindings.put(binding.key(), binding.identity()));
         }
     }
 }

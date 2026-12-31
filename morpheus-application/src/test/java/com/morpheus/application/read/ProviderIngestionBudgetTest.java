@@ -2,13 +2,20 @@ package com.morpheus.application.read;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.function.Executable;
 
 import com.morpheus.application.files.SafeWorkspaceFileResolver;
 import com.morpheus.application.security.ServerLocationDisclosure;
+import com.morpheus.domain.diagnostic.Diagnostic;
+import com.morpheus.domain.diagnostic.DiagnosticCode;
+import com.morpheus.domain.diagnostic.DiagnosticSeverity;
+import com.morpheus.domain.provider.ProviderId;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -130,6 +137,45 @@ class ProviderIngestionBudgetTest {
         assertEquals(1, session.fileCount());
     }
 
+    /** The exact half of a bound is not announced; one unit more of any of them is, by one warning. */
+    @Test
+    void aSessionAnnouncesEachBoundOfWhichItUsedMoreThanHalf(@TempDir Path workspace) throws Exception {
+        Files.writeString(workspace.resolve("a.md"), "1\n2\n");
+        Files.writeString(workspace.resolve("b.md"), "3\n");
+        var session = new ProviderIngestionBudget(10, 10, 100, 4, 10, 10, 10)
+                .open(SafeWorkspaceFileResolver.rootedAt(workspace));
+        ProviderId provider = new ProviderId("some");
+
+        session.readDocument(Path.of("a.md"));
+        assertEquals(2, session.lineCount());
+        assertEquals(List.of(), session.halfUsedWarnings(provider, "current"), "two of four lines");
+
+        session.readDocument(Path.of("b.md"));
+        assertEquals(List.of(new Diagnostic(DiagnosticCode.INGESTION_BUDGET_HALF_USED, DiagnosticSeverity.WARNING,
+                        "The current session of the read used more than half of its budget: line count 3 of 4",
+                        Map.of("provider", "some", "group", "current"), Optional.empty())),
+                session.halfUsedWarnings(provider, "current"));
+    }
+
+    @Test
+    void everyCumulativeBoundIsAnnouncedUnderItsNameInTheOrderTheyAreDeclared(@TempDir Path workspace)
+            throws Exception {
+        Files.writeString(workspace.resolve("a.md"), "12345");
+        var session = new ProviderIngestionBudget(5, 1, 5, 1, 1, 1, 10)
+                .open(SafeWorkspaceFileResolver.rootedAt(workspace));
+        session.readDocument(Path.of("a.md"));
+        session.addBlocks(1, "a.md");
+        session.addEntities(1, "a.md");
+        session.addEvidenceLines(List.of("12345"), 1, 1);
+
+        assertEquals(List.of("file count 1 of 1", "aggregate bytes 5 of 5", "line count 1 of 1", "block count 1 of 1",
+                        "entity count 1 of 1", "evidence bytes 6 of 10"),
+                session.halfUsedWarnings(new ProviderId("some"), "archive").stream()
+                        .map(warning -> warning.message().replace(
+                                "The archive session of the read used more than half of its budget: ", ""))
+                        .toList());
+    }
+
     /** The line budget alone, across two reads: one line short of it after the first, two lines past it after. */
     @Test
     void theLineBudgetAloneRefusesTheReadPastIt(@TempDir Path workspace) throws Exception {
@@ -145,6 +191,60 @@ class ProviderIngestionBudgetTest {
         assertEquals("provider ingestion line count for the whole read exceeds the budget: "
                 + "4 > 3, reached while reading b.md", refused.getMessage());
         assertEquals(2, session.lineCount());
+    }
+
+    /** A reader that may leave an item out needs to know whether it would fit in an empty session. */
+    @Test
+    void aRefusalSaysWhetherTheItemExceedsTheBoundByItselfAndThenGivesItsOwnAmount(@TempDir Path workspace)
+            throws Exception {
+        Files.writeString(workspace.resolve("a.md"), "1\n2\n");
+        Files.writeString(workspace.resolve("long.md"), "1\n2\n3\n4\n");
+        var session = new ProviderIngestionBudget(10, 10, 100, 3, 3, 3, 10)
+                .open(SafeWorkspaceFileResolver.rootedAt(workspace));
+        session.readDocument(Path.of("a.md"));
+        session.addBlocks(2, "a.md");
+        session.addEntities(2, "a.md");
+
+        assertAlone("line count", () -> session.readDocument(Path.of("long.md")));
+        assertAlone("block count", () -> session.addBlocks(4, "long.md"));
+        assertAlone("entity count", () -> session.addEntities(4, "long.md"));
+        for (Executable fitting : List.<Executable>of(
+                () -> session.readDocument(Path.of("a.md")),
+                () -> session.addBlocks(3, "a.md"),
+                () -> session.addEntities(3, "a.md"))) {
+            assertFalse(assertThrows(ProviderIngestionLimitException.class, fitting).exceededAlone());
+        }
+    }
+
+    /** Each document was read whole before its lines were counted: refusing it does not give its bytes back. */
+    @Test
+    void documentsRefusedForTheirOwnLinesStillUseUpTheAggregateBytes(@TempDir Path workspace) throws Exception {
+        Files.writeString(workspace.resolve("long.md"), "1\n2\n3\n4\n");
+        var session = new ProviderIngestionBudget(10, 10, 20, 3, 3, 3, 10)
+                .open(SafeWorkspaceFileResolver.rootedAt(workspace));
+
+        assertTrue(refusedLongDocument(session).exceededAlone());
+        assertEquals(1, session.fileCount());
+        assertEquals(8, session.aggregateBytes());
+        assertTrue(refusedLongDocument(session).exceededAlone());
+
+        ProviderIngestionLimitException stop = refusedLongDocument(session);
+        assertFalse(stop.exceededAlone());
+        assertEquals("aggregate bytes", stop.metric());
+        assertEquals(16, session.aggregateBytes());
+    }
+
+    private static ProviderIngestionLimitException refusedLongDocument(ProviderIngestionBudget.Session session) {
+        return assertThrows(ProviderIngestionLimitException.class, () -> session.readDocument(Path.of("long.md")));
+    }
+
+    private static void assertAlone(String metric, Executable read) {
+        ProviderIngestionLimitException refused = assertThrows(ProviderIngestionLimitException.class, read);
+        assertTrue(refused.exceededAlone(), metric);
+        assertEquals(metric, refused.metric());
+        assertEquals("4 > 3", refused.amount());
+        assertEquals("provider ingestion " + metric + " for the whole read exceeds the budget: 6 > 3, "
+                + "reached while reading long.md", refused.getMessage());
     }
 
     @Test

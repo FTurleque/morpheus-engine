@@ -152,3 +152,9 @@ emprunté    Windows  469 / 469 lignes   308 / 308 branches
 Chaque ratchet monte au plus haut millième qui garde trois fois la plus grande dispersion : par module `0.914` et
 `0.783`, agrégé `0.929` et `0.814`. Les trois ratchets de présence passent à `3801 / 1872 / 1141`, dix sous les
 exécutions mesurées. Les deux maxima du crédit emprunté descendent à `542 / 342`, le haut de leur fenêtre.
+
+Le 31/12/2026, les seuls ratchets de présence sont relevés de `3801 / 1872 / 1141` à `5071 / 2417 / 1538`, dix sous la
+mesure. Un `clean verify` vert sous Windows et un sous Linux (WSL), sur le commit b0e1555af d'une branche de campagne,
+exécutent les mêmes comptes : 5 081 écrites, 2 427 générées et 1 548 exécutions d'architecture ; sautés, 30 sous Windows
+et 31 sous Linux, dont 0 et 2 dans le module d'architecture. Aucun ratchet de couverture, aucun plafond et aucun maximum
+du crédit emprunté ne change.

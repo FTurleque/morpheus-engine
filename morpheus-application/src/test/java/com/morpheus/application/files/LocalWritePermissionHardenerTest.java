@@ -3,16 +3,16 @@ package com.morpheus.application.files;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.AclEntry;
-import java.nio.file.attribute.AclEntryFlag;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
@@ -22,20 +22,20 @@ import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.UserPrincipal;
-import java.nio.file.attribute.UserPrincipalNotFoundException;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.abort;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class LocalWritePermissionHardenerTest {
@@ -63,8 +63,9 @@ class LocalWritePermissionHardenerTest {
                     Files.getPosixFilePermissions(file, LinkOption.NOFOLLOW_LINKS));
         } else {
             AclFileAttributeView acl = Files.getFileAttributeView(file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
-            UserPrincipal owner = Files.getOwner(file, LinkOption.NOFOLLOW_LINKS);
-            assertTrue(acl != null && acl.getAcl().stream().allMatch(entry -> entry.principal().equals(owner)));
+            UserPrincipal account = FileSystems.getDefault().getUserPrincipalLookupService()
+                    .lookupPrincipalByName(System.getProperty("user.name"));
+            assertTrue(acl != null && acl.getAcl().stream().allMatch(entry -> entry.principal().equals(account)));
         }
     }
 
@@ -76,11 +77,13 @@ class LocalWritePermissionHardenerTest {
         Path link = tempDir.resolve("link.txt");
         try {
             Files.createSymbolicLink(link, target);
-        } catch (Exception unavailable) {
-            return;
+        } catch (UnsupportedOperationException | IOException | SecurityException unavailable) {
+            abort("symbolic links cannot be created in this environment");
         }
 
-        assertThrows(LocalWritePermissionHardener.LocalWritePermissionException.class, () -> hardener.hardenFile(link));
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class, () -> hardener.hardenFile(link));
+        assertEquals("Refusing to harden a symbolic-link path", refused.getMessage());
     }
 
     @Test
@@ -184,8 +187,7 @@ class LocalWritePermissionHardenerTest {
         Files.createDirectory(existing);
         AclFileAttributeView view = Files.getFileAttributeView(existing, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         assertTrue(view != null, "an NTFS directory exposes an ACL view");
-        GroupPrincipal broad = broadGroupPrincipal();
-        assumeTrue(broad != null, "no broad group could be resolved from its well-known SID");
+        GroupPrincipal broad = BroadGroup.principal();
 
         List<AclEntry> acl = new ArrayList<>(view.getAcl());
         acl.add(0, AclEntry.newBuilder()
@@ -236,21 +238,10 @@ class LocalWritePermissionHardenerTest {
     @Test
     @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
     void createsAPrivateFileThatInheritsNoReadRightFromItsDirectory() throws Exception {
-        Path directory = Files.createDirectory(tempDir.resolve("acl-readable"));
-        GroupPrincipal broad = broadGroupPrincipal();
-        assumeTrue(broad != null, "no broad group could be resolved from its well-known SID");
-        AclFileAttributeView view = Files.getFileAttributeView(
-                directory, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
-        List<AclEntry> acl = new ArrayList<>(view.getAcl());
-        acl.add(AclEntry.newBuilder()
-                .setType(AclEntryType.ALLOW)
-                .setPrincipal(broad)
-                .setPermissions(AclEntryPermission.READ_DATA, AclEntryPermission.READ_ATTRIBUTES)
-                .setFlags(AclEntryFlag.FILE_INHERIT)
-                .build());
-        view.setAcl(acl);
+        Path directory = tempDir.resolve("acl-readable");
+        GroupPrincipal broad = BroadGroup.readsWhatIsCreatedIn(directory);
         Path control = Files.createFile(directory.resolve("control"));
-        assertTrue(grantsAnythingTo(broad, control), "an ordinary file inherits the read right of its directory");
+        assertTrue(BroadGroup.isGrantedAnythingOn(broad, control), "an ordinary file inherits the read right of its directory");
         AtomicReference<List<AclEntry>> atCreation = new AtomicReference<>();
         LocalWritePermissionHardener hardener = new LocalWritePermissionHardener(
                 LocalWritePermissionHardener.DirectoryCreationObserver.NONE,
@@ -275,8 +266,7 @@ class LocalWritePermissionHardenerTest {
     @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
     void aPrivateFileStaysOpenToTheRuntimeAccountWhenAnotherTrustedPrincipalOwnsIt() throws Exception {
         UserPrincipal owner = Files.getOwner(Files.createFile(tempDir.resolve("control")));
-        GroupPrincipal runtime = broadGroupPrincipal();
-        assumeTrue(runtime != null, "no broad group could be resolved from its well-known SID");
+        GroupPrincipal runtime = BroadGroup.principal();
         LocalWritePermissionHardener hardener = new LocalWritePermissionHardener(
                 LocalWritePermissionHardener.DirectoryCreationObserver.NONE,
                 LocalWritePermissionHardener.FileCreationObserver.NONE,
@@ -304,12 +294,6 @@ class LocalWritePermissionHardenerTest {
         return trusted;
     }
 
-    private static boolean grantsAnythingTo(UserPrincipal principal, Path file) throws IOException {
-        return Files.getFileAttributeView(file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS)
-                .getAcl().stream()
-                .anyMatch(entry -> entry.type() == AclEntryType.ALLOW && entry.principal().equals(principal));
-    }
-
     /** The observer plays a file system that accepts the permissions of a new file and does not apply them. */
     @Test
     @EnabledOnOs(value = {OS.LINUX, OS.MAC}, disabledReason = "the JDK exposes no POSIX permission view on Windows")
@@ -323,6 +307,7 @@ class LocalWritePermissionHardenerTest {
                 () -> hardener.createPrivateFile(tempDir.resolve("secret")));
 
         assertEquals("A private local file is open to other accounts after its creation", refused.getMessage());
+        assertFalse(Files.exists(tempDir.resolve("secret")), "a refused creation leaves no file");
     }
 
     @Test
@@ -333,9 +318,9 @@ class LocalWritePermissionHardenerTest {
         AclEntry forOther = AclEntry.newBuilder().setType(AclEntryType.ALLOW).setPrincipal(other).build();
         AclEntry denied = AclEntry.newBuilder().setType(AclEntryType.DENY).setPrincipal(other).build();
 
-        assertTrue(LocalWritePermissionHardener.grantsAccessOnlyTo(owner, List.of(denied, forOwner)));
-        assertFalse(LocalWritePermissionHardener.grantsAccessOnlyTo(owner, List.of(forOwner, forOther)));
-        assertFalse(LocalWritePermissionHardener.grantsAccessOnlyTo(owner, List.of()));
+        assertTrue(LocalWritePermissionHardener.grantsAccessOnlyTo(Set.of(owner), List.of(denied, forOwner)));
+        assertFalse(LocalWritePermissionHardener.grantsAccessOnlyTo(Set.of(owner), List.of(forOwner, forOther)));
+        assertFalse(LocalWritePermissionHardener.grantsAccessOnlyTo(Set.of(owner), List.of()));
     }
 
     @Test
@@ -429,8 +414,7 @@ class LocalWritePermissionHardenerTest {
         Files.writeString(file, "content");
         AclFileAttributeView view = Files.getFileAttributeView(file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
         assertTrue(view != null, "an NTFS file exposes an ACL view");
-        GroupPrincipal broad = broadGroupPrincipal();
-        assumeTrue(broad != null, "no broad group could be resolved from its well-known SID");
+        GroupPrincipal broad = BroadGroup.principal();
         List<AclEntry> acl = new ArrayList<>(view.getAcl());
         acl.add(0, AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW)
@@ -470,51 +454,298 @@ class LocalWritePermissionHardenerTest {
                 () -> new LocalWritePermissionHardener().hardenFile(directory));
     }
 
+    @Test
+    void createsAnAbsentFilePrivateAndLeavesAPresentOneAsItIs() throws Exception {
+        LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
+        Path file = tempDir.resolve("state");
+
+        assertEquals(LocalWritePermissionHardener.Result.HARDENED, hardener.createPrivateFileIfAbsent(file));
+        String created = permissionsOf(file);
+        Path ordinary = Files.writeString(tempDir.resolve("ordinary"), "content");
+        String before = permissionsOf(ordinary);
+
+        assertEquals(LocalWritePermissionHardener.Result.PREEXISTING_PRESERVED,
+                hardener.createPrivateFileIfAbsent(file));
+        assertEquals(created, permissionsOf(file));
+        assertEquals(LocalWritePermissionHardener.Result.PREEXISTING_PRESERVED,
+                hardener.createPrivateFileIfAbsent(ordinary));
+        assertEquals("content", Files.readString(ordinary));
+        assertEquals(before, permissionsOf(ordinary));
+    }
+
+    @Test
+    void aFileAnotherProcessCreatesMeanwhileIsPreservedWhenItMayExistAndRefusedWhenItMayNot() throws Exception {
+        LocalWritePermissionHardener hardener = withFileObserver(new LocalWritePermissionHardener.FileCreationObserver() {
+            @Override
+            public void beforeCreate(Path path) throws IOException {
+                Files.writeString(path, "the other process");
+            }
+
+            @Override
+            public void afterCreate(Path path) {
+                throw new AssertionError("this process created nothing");
+            }
+        });
+        Path shared = tempDir.resolve("shared");
+        Path exclusive = tempDir.resolve("exclusive");
+
+        assertEquals(LocalWritePermissionHardener.Result.PREEXISTING_PRESERVED,
+                hardener.createPrivateFileIfAbsent(shared));
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> hardener.createPrivateFile(exclusive));
+
+        assertEquals("Cannot create a private local file", refused.getMessage());
+        assertEquals("the other process", Files.readString(shared));
+        assertEquals("the other process", Files.readString(exclusive), "a file this call did not create is not removed");
+    }
+
+    @Test
+    void aCreationWhoseVerificationFailsLeavesNoFile() {
+        LocalWritePermissionHardener hardener = withFileObserver(path -> {
+            throw new IOException("permissions cannot be read");
+        });
+        Path file = tempDir.resolve("secret");
+
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> hardener.createPrivateFileIfAbsent(file));
+
+        assertEquals("Cannot create a private local file", refused.getMessage());
+        assertFalse(Files.exists(file));
+    }
+
+    @Test
+    void aRefusedCreationKeepsASharedFileThatAnotherProcessAlreadyFilled() throws Exception {
+        LocalWritePermissionHardener hardener = withFileObserver(path -> {
+            Files.writeString(path, "the other process");
+            throw new IOException("permissions cannot be read");
+        });
+        Path shared = tempDir.resolve("shared");
+        Path exclusive = tempDir.resolve("exclusive");
+
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> hardener.createPrivateFileIfAbsent(shared));
+        assertThrows(LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> hardener.createPrivateFile(exclusive));
+
+        assertEquals("Cannot create a private local file", refused.getMessage());
+        assertEquals("the other process", Files.readString(shared));
+        assertFalse(Files.exists(exclusive));
+    }
+
+    /** The observer plays a file system that accepts the restriction of an existing file and does not apply it. */
+    @Test
+    @EnabledOnOs(value = {OS.LINUX, OS.MAC}, disabledReason = "the JDK exposes no POSIX permission view on Windows")
+    void refusesAnExistingFileThatStaysReadableAfterItsRestriction() throws Exception {
+        Path file = Files.writeString(tempDir.resolve("existing"), "content");
+        LocalWritePermissionHardener hardener = withFileObserver(new LocalWritePermissionHardener.FileCreationObserver() {
+            @Override
+            public void afterCreate(Path path) {
+                throw new AssertionError("nothing is created");
+            }
+
+            @Override
+            public void afterRestriction(Path path) throws IOException {
+                Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-r--r--"));
+            }
+        });
+
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class, () -> hardener.hardenFile(file));
+
+        assertEquals("A local file stays open to other accounts after its restriction", refused.getMessage());
+        assertEquals("content", Files.readString(file));
+    }
+
     /**
-     * A broad group, found by its well-known SID rather than its name: "Everyone" is "Tout le monde" on a French
-     * Windows, where looking it up by its English name resolved nothing and the test passed having verified nothing.
-     * The JDK looks principals up by name only, so the SID is translated to the local name by the platform.
+     * An elevated process creates files the Administrators group owns. Restricting such a file to its owner would shut
+     * the other processes of the account out; the runtime account is played by a group, as above.
      */
-    private GroupPrincipal broadGroupPrincipal() throws IOException {
-        for (String sid : List.of("S-1-1-0", "S-1-5-32-545")) {
-            String localName = localNameOfSid(sid);
-            if (localName == null) continue;
-            try {
-                return FileSystems.getDefault().getUserPrincipalLookupService().lookupPrincipalByGroupName(localName);
-            } catch (UserPrincipalNotFoundException ignored) {
-                // Try the next well-known SID.
-            }
-        }
-        return null;
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
+    void aFileAlreadyPrivateToTheRuntimeAccountIsNotGivenToItsOwner() throws Exception {
+        UserPrincipal owner = Files.getOwner(Files.createFile(tempDir.resolve("control")));
+        GroupPrincipal runtime = BroadGroup.principal();
+        LocalWritePermissionHardener hardener = runningAs(runtime, owner, LocalWritePermissionHardener.FileCreationObserver.NONE);
+        Path file = tempDir.resolve("journal");
+        hardener.createPrivateFile(file);
+        String before = permissionsOf(file);
+
+        assertEquals(LocalWritePermissionHardener.Result.HARDENED, hardener.hardenFile(file));
+        assertEquals(before, permissionsOf(file));
+
+        Path open = Files.writeString(tempDir.resolve("open"), "content");
+        assertEquals(LocalWritePermissionHardener.Result.HARDENED, hardener.hardenFile(open));
+        assertEquals(List.of(runtime).toString(), permissionsOf(open));
+        assertEquals("content", Files.readString(open));
+        assertEquals(owner, Files.getOwner(open, LinkOption.NOFOLLOW_LINKS));
     }
 
-    /** Windows PowerShell ships with Windows, at a fixed place under the system root; the PATH is not relied on. */
-    private static String windowsPowerShell() {
-        String systemRoot = System.getenv("SystemRoot");
-        if (systemRoot == null) return "powershell";
-        Path shipped = Path.of(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-        return Files.isRegularFile(shipped) ? shipped.toString() : "powershell";
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
+    void theDirectoriesCreatedAreOpenToTheRuntimeAccountWhoeverOwnsThem() throws Exception {
+        UserPrincipal owner = Files.getOwner(Files.createFile(tempDir.resolve("control")));
+        GroupPrincipal runtime = BroadGroup.principal();
+        LocalWritePermissionHardener hardener = runningAs(runtime, owner, LocalWritePermissionHardener.FileCreationObserver.NONE);
+        Path state = tempDir.resolve("owned-state");
+        Path backups = state.resolve("backups");
+
+        assertEquals(LocalWritePermissionHardener.Result.HARDENED, hardener.hardenDirectory(backups));
+
+        assertEquals(List.of(runtime).toString(), permissionsOf(state));
+        assertEquals(List.of(runtime).toString(), permissionsOf(backups));
     }
 
-    private static String localNameOfSid(String sid) {
-        try {
-            Process process = new ProcessBuilder(windowsPowerShell(), "-NoProfile", "-NonInteractive", "-Command",
-                    "(New-Object System.Security.Principal.SecurityIdentifier('" + sid + "'))"
-                            + ".Translate([System.Security.Principal.NTAccount]).Value")
-                    .redirectErrorStream(true)
-                    .start();
-            // Bounded before reading: reading first would wait on the stream of a hung PowerShell without limit.
-            if (!process.waitFor(30, TimeUnit.SECONDS)) {
-                process.destroyForcibly();
-                return null;
-            }
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
-            return process.exitValue() != 0 || output.isEmpty() ? null : output;
-        } catch (IOException interruptedOrMissing) {
-            return null;
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return null;
+    /** The observer plays a second process of the account, which opens the file and restricts it in between. */
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
+    void aSecondOpenerThatRestrictsTheFileMeanwhileDoesNotMakeTheCreationFail() throws Exception {
+        UserPrincipal owner = Files.getOwner(Files.createFile(tempDir.resolve("control")));
+        GroupPrincipal runtime = BroadGroup.principal();
+        LocalWritePermissionHardener second = runningAs(runtime, owner, LocalWritePermissionHardener.FileCreationObserver.NONE);
+        LocalWritePermissionHardener first = runningAs(runtime, owner, second::hardenFile);
+        Path file = tempDir.resolve("shared.db");
+
+        assertEquals(LocalWritePermissionHardener.Result.HARDENED, first.createPrivateFileIfAbsent(file));
+
+        assertTrue(Files.exists(file));
+        assertEquals(List.of(runtime).toString(), permissionsOf(file));
+    }
+
+    /** An account resolved by mistake is played by one this process does not run as. */
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
+    void anExistingFileTheRestrictionWouldCloseToThisProcessKeepsItsPermissionsAndIsRefused() throws Exception {
+        Path file = Files.writeString(tempDir.resolve("existing.db"), "content");
+        UserPrincipal owner = Files.getOwner(file);
+        GroupPrincipal mistaken = BroadGroup.localService();
+        AclFileAttributeView view = Files.getFileAttributeView(
+                file, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+        List<AclEntry> before = view.getAcl();
+        LocalWritePermissionHardener hardener = runningAs(mistaken, owner, LocalWritePermissionHardener.FileCreationObserver.NONE);
+
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class, () -> hardener.hardenFile(file));
+
+        assertEquals("Local storage restricted to the account running MORPHEUS is closed to this process",
+                refused.getMessage());
+        assertEquals(before, view.getAcl());
+        assertEquals("content", Files.readString(file));
+    }
+
+    /** The last directory is created by another process meanwhile, so its permissions are given back instead. */
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
+    void whatIsCreatedClosedToThisProcessIsRefusedAndNotLeftBehind() throws Exception {
+        UserPrincipal owner = Files.getOwner(Files.createFile(tempDir.resolve("control")));
+        GroupPrincipal mistaken = BroadGroup.localService();
+        String closed = "Local storage restricted to the account running MORPHEUS is closed to this process";
+        Path absent = tempDir.resolve("absent");
+
+        assertEquals(closed, assertThrows(LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> runningAs(mistaken, owner, LocalWritePermissionHardener.FileCreationObserver.NONE)
+                        .hardenDirectory(absent.resolve("child"))).getMessage());
+        assertFalse(Files.exists(absent));
+        assertEquals(closed, assertThrows(LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> runningAs(mistaken, owner, LocalWritePermissionHardener.FileCreationObserver.NONE)
+                        .createPrivateFile(absent)).getMessage());
+        assertFalse(Files.exists(absent));
+
+        Path raced = tempDir.resolve("raced");
+        LocalWritePermissionHardener hardener = new LocalWritePermissionHardener(
+                Files::createDirectory, LocalWritePermissionHardener.FileCreationObserver.NONE,
+                trustedOnTheWayTo(tempDir, owner), mistaken);
+        assertEquals(closed, assertThrows(LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> hardener.hardenDirectory(raced)).getMessage());
+        try (var entries = Files.list(raced)) {
+            assertEquals(0, entries.count());
         }
+    }
+
+    @Test
+    @EnabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK exposes no ACL view on Linux or macOS")
+    void anAccountThatCannotBeResolvedRefusesTheRestrictionAndLeavesTheFileAsItIs() throws Exception {
+        Path file = Files.writeString(tempDir.resolve("existing.db"), "content");
+        UserPrincipal owner = Files.getOwner(file);
+        String before = permissionsOf(file);
+        LocalWritePermissionHardener hardener = runningAs(null, owner, LocalWritePermissionHardener.FileCreationObserver.NONE);
+
+        for (Executable restriction : List.<Executable>of(
+                () -> hardener.hardenFile(file), () -> hardener.hardenDirectory(tempDir.resolve("absent")))) {
+            assertEquals("Cannot restrict local storage: the account running MORPHEUS cannot be resolved", assertThrows(
+                    LocalWritePermissionHardener.LocalWritePermissionException.class, restriction).getMessage());
+        }
+
+        assertEquals(before, permissionsOf(file));
+        assertFalse(Files.exists(tempDir.resolve("absent")));
+    }
+
+    /** Without elevation, this process may not write the permissions of a file the Administrators group owns. */
+    @Test
+    void permissionsThatCannotBeGivenBackAreNamedInTheRefusal() {
+        List<AclEntry> given = new ArrayList<>();
+        AccessDeniedException denied = new AccessDeniedException("file");
+
+        assertEquals("Local storage restricted to the account running MORPHEUS is closed to this process",
+                LocalWritePermissionHardener.closedToThisProcess(ignored -> given.add(null), List.of()).getMessage());
+        assertEquals(1, given.size());
+
+        LocalWritePermissionHardener.UnusableAccountException stuck =
+                LocalWritePermissionHardener.closedToThisProcess(ignored -> {
+                    throw denied;
+                }, List.of());
+        assertEquals("Local storage restricted to the account running MORPHEUS is closed to this process, and its former"
+                + " permissions cannot be given back", stuck.getMessage());
+        assertSame(denied, stuck.getCause());
+    }
+
+    private LocalWritePermissionHardener runningAs(
+            UserPrincipal runtime, UserPrincipal owner, LocalWritePermissionHardener.FileCreationObserver observer)
+            throws IOException {
+        return new LocalWritePermissionHardener(LocalWritePermissionHardener.DirectoryCreationObserver.NONE, observer,
+                trustedOnTheWayTo(tempDir, owner), runtime);
+    }
+
+    /** Every missing directory is private when it appears, not only once the last one has been restricted. */
+    @Test
+    void createsEachMissingDirectoryWithItsFinalPermissions() throws Exception {
+        List<String> atCreation = new ArrayList<>();
+        LocalWritePermissionHardener hardener = new LocalWritePermissionHardener(
+                new LocalWritePermissionHardener.DirectoryCreationObserver() {
+                    @Override
+                    public void beforeCreate(Path path) {
+                        assertFalse(Files.exists(path));
+                    }
+
+                    @Override
+                    public void afterCreate(Path path) throws IOException {
+                        atCreation.add(permissionsOf(path));
+                    }
+                });
+
+        assertEquals(LocalWritePermissionHardener.Result.HARDENED,
+                hardener.hardenDirectory(tempDir.resolve("state").resolve("backups")));
+
+        String ownerOnly = Files.getFileAttributeView(tempDir, PosixFileAttributeView.class) != null
+                ? "rwx------"
+                : List.of(FileSystems.getDefault().getUserPrincipalLookupService()
+                        .lookupPrincipalByName(System.getProperty("user.name"))).toString();
+        assertEquals(List.of(ownerOnly, ownerOnly), atCreation);
+    }
+
+    private static LocalWritePermissionHardener withFileObserver(
+            LocalWritePermissionHardener.FileCreationObserver observer) {
+        return new LocalWritePermissionHardener(LocalWritePermissionHardener.DirectoryCreationObserver.NONE, observer);
+    }
+
+    /** The POSIX mode, or the principals the ACL grants something to. */
+    private static String permissionsOf(Path path) throws IOException {
+        if (Files.getFileAttributeView(path, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS) != null) {
+            return PosixFilePermissions.toString(Files.getPosixFilePermissions(path, LinkOption.NOFOLLOW_LINKS));
+        }
+        return Files.getFileAttributeView(path, AclFileAttributeView.class, LinkOption.NOFOLLOW_LINKS).getAcl().stream()
+                .filter(entry -> entry.type() == AclEntryType.ALLOW).map(AclEntry::principal).toList().toString();
     }
 }

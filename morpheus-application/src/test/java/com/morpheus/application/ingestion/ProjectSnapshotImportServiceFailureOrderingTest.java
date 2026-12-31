@@ -1,6 +1,7 @@
 package com.morpheus.application.ingestion;
 
 import com.morpheus.application.read.NormalizedProjectContent;
+import com.morpheus.application.store.InMemorySnapshotStores;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.RequirementVersionRecord;
@@ -29,6 +30,7 @@ import com.morpheus.domain.version.SpecificationVersionId;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,9 +41,11 @@ import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ProjectSnapshotImportServiceFailureOrderingTest {
+    private static final Instant AT = Instant.parse("2026-08-17T20:00:00Z");
 
     @Test
     void snapshotRegistrationFailureCannotLeaveOrphanSpecificationVersion() {
@@ -51,7 +55,8 @@ class ProjectSnapshotImportServiceFailureOrderingTest {
 
         assertThrows(
                 KnowledgeStoreException.class,
-                () -> service.publishFull(content(), Optional.of("rev-1"), Instant.parse("2026-08-17T20:00:00Z")));
+                () -> service.publishFull(content(), Optional.of("rev-1"), Instant.parse("2026-08-17T20:00:00Z"),
+                        SnapshotPublicationSteps.none()));
 
         assertFalse(versions.versionWritten,
                 "specification version must not be persisted when the candidate snapshot cannot be registered");
@@ -66,7 +71,8 @@ class ProjectSnapshotImportServiceFailureOrderingTest {
 
         assertThrows(
                 KnowledgeStoreException.class,
-                () -> service.publishFull(content(), Optional.of("rev-2"), Instant.parse("2026-08-17T20:00:00Z")));
+                () -> service.publishFull(content(), Optional.of("rev-2"), Instant.parse("2026-08-17T20:00:00Z"),
+                        SnapshotPublicationSteps.none()));
 
         assertFalse(versions.versionWritten,
                 "version persistence must remain after successful candidate registration");
@@ -83,7 +89,8 @@ class ProjectSnapshotImportServiceFailureOrderingTest {
 
         assertThrows(
                 KnowledgeStoreException.class,
-                () -> service.publishFull(content(), Optional.of("rev-7"), Instant.parse("2026-08-17T20:00:00Z")));
+                () -> service.publishFull(content(), Optional.of("rev-7"), Instant.parse("2026-08-17T20:00:00Z"),
+                        SnapshotPublicationSteps.none()));
 
         SpecificationVersion captured = versions.capturedVersion.orElseThrow();
         assertEquals(Optional.of(7L), captured.sequence());
@@ -102,7 +109,8 @@ class ProjectSnapshotImportServiceFailureOrderingTest {
 
         KnowledgeStoreException failure = assertThrows(
                 KnowledgeStoreException.class,
-                () -> service.publishFull(content(), Optional.of("rev-default"), Instant.parse("2026-08-17T20:00:00Z")));
+                () -> service.publishFull(content(), Optional.of("rev-default"), Instant.parse("2026-08-17T20:00:00Z"),
+                        SnapshotPublicationSteps.none()));
 
         assertEquals(
                 "versioned requirement store does not support durable specification-version sequence allocation",
@@ -111,6 +119,59 @@ class ProjectSnapshotImportServiceFailureOrderingTest {
         assertEquals(
                 KnowledgeSnapshotState.FAILED,
                 snapshots.snapshots.values().stream().findFirst().orElseThrow().state());
+    }
+
+    /** What a step stores before validation is stored on a candidate that can still be abandoned. */
+    @Test
+    void aStepThatFailsBeforeValidationLeavesTheCandidateFailedAndTheActiveSnapshotInPlace() {
+        InMemorySnapshotStores stores = new InMemorySnapshotStores();
+        ProjectSnapshotImportService service = new ProjectSnapshotImportService(stores, stores, stores, stores);
+        NormalizedProjectContent content = registered(stores);
+        KnowledgeSnapshotId active = service.publishFull(content, Optional.empty(), AT,
+                SnapshotPublicationSteps.none()).snapshot().id();
+        IllegalStateException refusal = new IllegalStateException("the state cannot be stored");
+        List<KnowledgeSnapshotMetadata> candidates = new ArrayList<>();
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> service.publishFull(
+                content, Optional.empty(), AT, SnapshotPublicationSteps.beforeValidation(candidate -> {
+                    candidates.add(stores.findSnapshot(candidate).orElseThrow());
+                    throw refusal;
+                })));
+
+        assertSame(refusal, failure);
+        assertEquals(KnowledgeSnapshotState.BUILDING, candidates.getFirst().state());
+        assertEquals(KnowledgeSnapshotState.FAILED,
+                stores.findSnapshot(candidates.getFirst().id()).orElseThrow().state());
+        assertEquals(active, stores.activeSnapshot(content.project().id()).orElseThrow().id());
+    }
+
+    /** A READY candidate cannot become FAILED: one refused at the last moment stays READY and is never activated. */
+    @Test
+    void aStepThatRefusesTheActivationLeavesTheCandidateReadyAndTheActiveSnapshotInPlace() {
+        InMemorySnapshotStores stores = new InMemorySnapshotStores();
+        List<KnowledgeSnapshotId> registered = new ArrayList<>();
+        ProjectSnapshotImportService service = new ProjectSnapshotImportService(stores, stores, stores, stores);
+        NormalizedProjectContent content = registered(stores);
+        KnowledgeSnapshotId active = service.publishFull(content, Optional.empty(), AT,
+                SnapshotPublicationSteps.none()).snapshot().id();
+        IllegalStateException refusal = new IllegalStateException("another snapshot must be kept");
+        SnapshotPublicationSteps refusing = new SnapshotPublicationSteps(registered::add, () -> {
+            throw refusal;
+        });
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> service.publishFull(content, Optional.empty(), AT, refusing));
+
+        assertSame(refusal, failure);
+        assertEquals(KnowledgeSnapshotState.READY, stores.findSnapshot(registered.getFirst()).orElseThrow().state());
+        assertEquals(active, stores.activeSnapshot(content.project().id()).orElseThrow().id());
+    }
+
+    private NormalizedProjectContent registered(InMemorySnapshotStores stores) {
+        NormalizedProjectContent content = content();
+        stores.putProject(new ProjectStoreEntry(
+                content.project().id(), content.project().rootLocator(), new ProviderId("openspec")));
+        return content;
     }
 
     private ProjectSnapshotImportService service(

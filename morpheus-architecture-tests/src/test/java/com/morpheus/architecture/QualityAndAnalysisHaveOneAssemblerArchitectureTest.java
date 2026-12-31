@@ -57,7 +57,8 @@ class QualityAndAnalysisHaveOneAssemblerArchitectureTest {
         assertEquals(Set.of("com.morpheus.api.MorpheusDiagnosticsApiService",
                 "com.morpheus.cli.command.MorpheusQualityCli",
                 "com.morpheus.mcp.MorpheusQualityMcpTools"), dependingOn(QualityReportService.class));
-        assertEquals(Set.of("com.morpheus.cli.command.MorpheusChangeCli",
+        assertEquals(Set.of("com.morpheus.api.MorpheusChangeAnalysisApiService",
+                "com.morpheus.cli.command.MorpheusChangeCli",
                 "com.morpheus.mcp.MorpheusChangeAnalysisMcpTools"), dependingOn(WorkspaceChangeAnalysis.class));
     }
 

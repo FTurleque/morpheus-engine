@@ -19,6 +19,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -187,7 +188,7 @@ record QualityReportPopulation(
         }
         content.putSnapshotContent(new SnapshotBusinessContent(
                 snapshotId, versionId, List.of(specification), List.of(), changes, List.of(), decisions, tasks,
-                List.of(), List.of(evidence)));
+                List.of(), List.of(evidence), 0, RequirementHistory.none()));
         traceability.putLinks(snapshotId, links);
         core.activateSnapshot(snapshotId, Optional.empty());
     }

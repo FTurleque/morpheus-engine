@@ -200,15 +200,17 @@ final class SqliteDatabaseLease {
     /**
      * Opens the lock channel and hands it to the caller only once hardening has succeeded.
      *
-     * <p>Hardening runs after the channel exists and refuses fail-closed on a permissive ancestor, which is a
-     * {@link com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePermissionException} --
-     * unchecked, so the {@code IOException} handler never saw it and the descriptor stayed open for the life of
-     * the process. Ownership is explicit until the channel is returned.</p>
+     * <p>The directory comes first: a missing one is created private, and a permissive one is refused before the lock
+     * file exists. The lock file is hardened after its channel is open, and its refusal is a
+     * {@link com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePermissionException} -- unchecked,
+     * so the {@code IOException} handler does not see it. Ownership is explicit until the channel is returned, so that
+     * no refusal leaves the descriptor open.</p>
      */
     private static FileChannel openLockChannel(Path lockPath) {
         try (StartupOwnership owned = new StartupOwnership()) {
             Path parent = lockPath.getParent();
-            if (parent != null) Files.createDirectories(parent);
+            LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
+            if (parent != null) hardener.hardenDirectory(parent);
             rejectUnsafeLockEntry(lockPath);
             FileChannel channel = owned.keep(
                     FileChannel.open(
@@ -217,8 +219,6 @@ final class SqliteDatabaseLease {
                             StandardOpenOption.READ,
                             StandardOpenOption.WRITE),
                     SqliteDatabaseLease::closeQuietly);
-            LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
-            if (parent != null) hardener.hardenDirectory(parent);
             hardener.hardenFile(lockPath);
             owned.transferred();
             return channel;

@@ -125,38 +125,38 @@ les releases sont alors construites non signées, le manifeste le déclare (`"st
 le dit. À partir de la version de base déclarée, `build-release.ps1` refuse un état autre que `release`
 (`WINDOWS_SIGNING_REQUIRED`). L'état `release` échoue tant que le fournisseur de signature n'est pas configuré.
 
-## Build actif 1.2.5
+## Build actif 1.2.6
 
 Portable Windows :
 
 ```powershell
-.\distribution\build-portable.ps1 -Version 1.2.5
+.\distribution\build-portable.ps1 -Version 1.2.6
 ```
 
 Setup Windows :
 
 ```powershell
-.\distribution\build-installer.ps1 -Version 1.2.5
+.\distribution\build-installer.ps1 -Version 1.2.6
 ```
 
 Portable Linux :
 
 ```bash
-bash distribution/build-portable.sh 1.2.5
+bash distribution/build-portable.sh 1.2.6
 ```
 
-Les builders portables/installateur utilisent `1.2.5` par défaut.
+Les builders portables/installateur utilisent `1.2.6` par défaut.
 
 ## Construire une release
 
-Les builders de release actifs utilisent `1.2.5` par défaut mais sont fail-closed :
+Les builders de release actifs utilisent `1.2.6` par défaut mais sont fail-closed :
 
 ```powershell
-.\distribution\build-release.ps1 -Version 1.2.5 -ExpectedTag v1.2.5
+.\distribution\build-release.ps1 -Version 1.2.6 -ExpectedTag v1.2.6
 ```
 
 ```bash
-bash distribution/build-release.sh 1.2.5 v1.2.5
+bash distribution/build-release.sh 1.2.6 v1.2.6
 ```
 
 Ils refusent l'exécution si :
@@ -180,7 +180,7 @@ Par conséquent, un bump de version ne crée pas une release et ne peut pas écr
 
 ## Reproduction historique 1.2.0
 
-Pour reproduire exactement la release 1.2.0, checkout le tag immuable `v1.2.0` puis utilisez les commandes/version présentes sur ce tag. Ne tentez pas de reconstruire le HEAD `1.2.5` avec `-Version 1.2.0`.
+Pour reproduire exactement la release 1.2.0, checkout le tag immuable `v1.2.0` puis utilisez les commandes/version présentes sur ce tag. Ne tentez pas de reconstruire le HEAD `1.2.6` avec `-Version 1.2.0`.
 
 Preuve autoritative :
 
@@ -194,19 +194,19 @@ docs/project/validation/VALIDATION_R3.md
 Le gate durable M21 qualifie la baseline active :
 
 ```powershell
-.\scripts\validate.cmd m21 -Version 1.2.5
+.\scripts\validate.cmd m21 -Version 1.2.6
 ```
 
 ```bash
-bash ./scripts/validate-m21.sh 1.2.5
+bash ./scripts/validate-m21.sh 1.2.6
 ```
 
 Ratchets :
 
 ```text
-Surefire written     >= 3801
-Surefire generated   >= 1872
-architecture         >= 1141
+Surefire written     >= 5071
+Surefire generated   >= 2417
+architecture         >= 1538
 aggregate line coverage    >= 92.9%
 aggregate branch coverage  >= 81.4%
 per-module line coverage   >= 91.4%
@@ -215,7 +215,7 @@ changed-line         >= 80%
 changed-branch       >= 70%
 ```
 
-Le gate D2 spécialisé peut toujours être lancé en `1.2.5` sur un périmètre ne modifiant pas `.github/workflows/**`.
+Le gate D2 spécialisé peut toujours être lancé en `1.2.6` sur un périmètre ne modifiant pas `.github/workflows/**`.
 
 Le workflow `MORPHEUS Security` exécute OWASP Dependency-Check sur `main`, avec refresh trusted quotidien et cache PR limité à 72 h. `.github/dependabot.yml` maintient les dépendances Maven/GitHub Actions via PR vers `main`.
 
@@ -236,9 +236,22 @@ MORPHEUS_DB
 
 Linux respecte aussi `XDG_DATA_HOME`, `XDG_CONFIG_HOME` et `XDG_STATE_HOME`.
 
+Paramètres du setup Windows, en plus de ceux d'Inno Setup :
+
+```text
+/MORPHEUSDATADIR="D:\donnees"       répertoire de données
+/MORPHEUSCONFIGDIR="D:\config"      répertoire de configuration
+/MORPHEUSMCPCLIENTS="id1,id2"       en silencieux, les seuls clients IA à configurer
+```
+
+Le setup retient les deux répertoires d'une version à l'autre et écrit `MORPHEUS_DATA_DIR` et `MORPHEUS_CONFIG_DIR` pour
+l'utilisateur quand l'un d'eux n'est pas celui par défaut :
+[racines retenues par l'installeur](../docs/developer/specifications/installer-chosen-roots.md).
+
 ## Documentation
 
-- [Installation de la release publiée 1.2.5](../docs/user/INSTALLATION.md)
+- [Installation](../docs/user/INSTALLATION.md)
+- [Upgrade 1.2.6](../docs/user/UPGRADE_1_2_6.md)
 - [Upgrade 1.2.5](../docs/user/UPGRADE_1_2_5.md)
 - [Upgrade 1.2.4](../docs/user/UPGRADE_1_2_4.md)
 - [Upgrade 1.2.1](../docs/user/UPGRADE_1_2_1.md)

@@ -1,8 +1,8 @@
 package com.morpheus.api;
 
-import com.morpheus.api.transport.ApiFailure;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.query.PageRequest;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,8 +20,6 @@ class MorpheusDiagnosticsApiServiceContractTest {
 
     @TempDir
     Path tempDirectory;
-
-    private final ApiTestSupport http = new ApiTestSupport();
 
     @Test
     void preservesChangeCompletenessAndAggregateDiagnosticsContracts() {
@@ -50,14 +48,15 @@ class MorpheusDiagnosticsApiServiceContractTest {
 
         assertNotNull(service.diagnostics(projectId));
 
-        ApiFailure missingChange = assertThrows(
-                ApiFailure.class,
-                () -> service.changeStatus(projectId, "00000000-0000-7000-8000-000000000000"));
-        assertEquals(404, missingChange.status());
+        String absentId = "00000000-0000-7000-8000-000000000000";
+        ProjectEntityNotFoundException missingChange = assertThrows(
+                ProjectEntityNotFoundException.class,
+                () -> service.changeStatus(projectId, absentId));
+        assertEquals("change not found: " + absentId, missingChange.getMessage());
 
-        ApiFailure missingProject = assertThrows(
-                ApiFailure.class,
-                () -> service.diagnostics("00000000-0000-7000-8000-000000000000"));
-        assertEquals(404, missingProject.status());
+        ProjectEntityNotFoundException missingProject = assertThrows(
+                ProjectEntityNotFoundException.class,
+                () -> service.diagnostics(absentId));
+        assertEquals("project not found: " + absentId, missingProject.getMessage());
     }
 }

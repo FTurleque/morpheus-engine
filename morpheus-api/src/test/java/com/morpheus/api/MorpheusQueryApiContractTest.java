@@ -26,7 +26,7 @@ class MorpheusQueryApiContractTest {
     void executesProviderNeutralQueryAndRejectsUnknownRequestProperties() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
                 temporaryDirectory.resolve("morpheus.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
-            ProjectSpecificationId project = ProjectSpecificationId.generate();
+            ProjectSpecificationId project = EmptyPublishedProject.in(temporaryDirectory.resolve("morpheus.db"));
             URI endpoint = URI.create(server.baseUri() + "/queries/execute");
 
             HttpResponse<String> ok = postJson(endpoint, """
@@ -106,7 +106,7 @@ class MorpheusQueryApiContractTest {
     void csvExportUsesRawMediaTypeAndDoesNotMutateSavedView() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
                 temporaryDirectory.resolve("export.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
-            ProjectSpecificationId project = ProjectSpecificationId.generate();
+            ProjectSpecificationId project = EmptyPublishedProject.in(temporaryDirectory.resolve("export.db"));
             URI root = URI.create(server.baseUri() + "/saved-views");
             HttpResponse<String> created = postJson(root, """
                     {
@@ -139,7 +139,7 @@ class MorpheusQueryApiContractTest {
     void anExportRequestCarriesNoPageAndOneThatDoesIsRefused() throws Exception {
         try (MorpheusHttpServer server = MorpheusHttpServer.start(
                 temporaryDirectory.resolve("export-page.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
-            ProjectSpecificationId project = ProjectSpecificationId.generate();
+            ProjectSpecificationId project = EmptyPublishedProject.in(temporaryDirectory.resolve("export-page.db"));
             URI endpoint = URI.create(server.baseUri() + "/exports");
             String template = """
                     {"scopeKind":"PROJECT","scopeId":"%s","format":"JSON","query":{"entity":"change"%s}}

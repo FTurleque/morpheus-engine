@@ -6,7 +6,10 @@ import com.morpheus.application.operability.OperationalMetrics;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.read.NormalizedProjectContent;
 import com.morpheus.application.store.InMemorySnapshotStores;
+import com.morpheus.application.snapshot.SnapshotValidationException;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectStoreEntry;
+import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.domain.diagnostic.Diagnostic;
 import com.morpheus.domain.diagnostic.DiagnosticCode;
 import com.morpheus.domain.evidence.Evidence;
@@ -17,6 +20,8 @@ import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
 import com.morpheus.domain.source.SourceLocator;
 import com.morpheus.domain.specification.Specification;
@@ -30,6 +35,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,7 +54,8 @@ class ObservedProjectSnapshotPublisherTest {
 
     @Test
     void aPublicationIsTimedAndCountedAndReturnsTheDelegatesReceipt() {
-        ProjectSnapshotImportResult result = publisher.publishFull(content(List.of()), Optional.of("rev-1"), AT);
+        ProjectSnapshotImportResult result =
+                publisher.publishFull(content(List.of()), Optional.of("rev-1"), AT, SnapshotPublicationSteps.none());
 
         assertEquals(KnowledgeSnapshotState.ACTIVE, result.snapshot().state());
         assertEquals(1, result.requirementCount());
@@ -72,19 +80,44 @@ class ObservedProjectSnapshotPublisherTest {
         Optional<String> revision = Optional.of("rev-2");
 
         KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
-                () -> publisher.publishFull(content, revision, AT));
+                () -> publisher.publishFull(content, revision, AT, SnapshotPublicationSteps.none()));
 
         assertTrue(refusal.getMessage().startsWith("normalized content contains blocking diagnostics"),
                 refusal.getMessage());
         assertEquals(1L, metrics.snapshot().counters().get("snapshot.publish.failure"));
         assertEquals(OperationalEventCode.SNAPSHOT_PUBLISH_FAILED, events.getLast().code());
         assertEquals("KnowledgeStoreException", events.getLast().attributes().get("errorType"));
+        assertFalse(events.getLast().attributes().containsKey("causeType"), events.getLast().attributes().toString());
         assertEquals(Optional.empty(), stores.activeSnapshot(projectId));
+    }
+
+    /**
+     * A validation that fails is refused under one type whatever broke it, so the event names what did: its type only,
+     * because the message of a cause may name a location.
+     */
+    @Test
+    void aFailedValidationIsRecordedWithTheTypeOfItsCauseAndNeverItsMessage() {
+        IllegalStateException broken = new IllegalStateException("cannot write /home/someone/morpheus.db");
+        ObservedProjectSnapshotPublisher failing = new ObservedProjectSnapshotPublisher(
+                new ProjectSnapshotImportService(new StoreWhoseValidationBreaks(stores, broken), stores, stores, stores),
+                new OperationalRecorder(events::add, metrics));
+        NormalizedProjectContent content = content(List.of());
+        Optional<String> revision = Optional.of("rev-3");
+
+        SnapshotValidationException refusal = assertThrows(SnapshotValidationException.class,
+                () -> failing.publishFull(content, revision, AT, SnapshotPublicationSteps.none()));
+
+        assertSame(broken, refusal.getCause());
+        OperationalEvent failed = events.getLast();
+        assertEquals(OperationalEventCode.SNAPSHOT_PUBLISH_FAILED, failed.code());
+        assertEquals("SnapshotValidationException", failed.attributes().get("errorType"));
+        assertEquals("IllegalStateException", failed.attributes().get("causeType"));
+        assertFalse(failed.attributes().toString().contains("someone"), failed.attributes().toString());
     }
 
     @Test
     void aReceiptRefusesNegativeCounts() {
-        ProjectSnapshotImportResult published = publisher.publishFull(content(List.of()), Optional.empty(), AT);
+        ProjectSnapshotImportResult published = publisher.publishFull(content(List.of()), Optional.empty(), AT, SnapshotPublicationSteps.none());
 
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
                 () -> new ProjectSnapshotImportResult(
@@ -105,5 +138,61 @@ class ObservedProjectSnapshotPublisherTest {
         return NormalizedProjectContent.currentSpecificationsOnly(
                 new ProjectSpecification(projectId, "observed", SourceLocator.file("workspace")),
                 List.of(specification), List.of(requirement), List.of(), List.of(evidence), diagnostics);
+    }
+
+    /** The stores of the test, except that a snapshot under validation never becomes READY. */
+    private record StoreWhoseValidationBreaks(InMemorySnapshotStores stores, RuntimeException failure)
+            implements SpecificationKnowledgeStore {
+        @Override
+        public void putProject(ProjectStoreEntry project) {
+            stores.putProject(project);
+        }
+
+        @Override
+        public Optional<ProjectStoreEntry> findProject(ProjectSpecificationId projectId) {
+            return stores.findProject(projectId);
+        }
+
+        @Override
+        public Optional<ProjectStoreEntry> findProjectByRoot(SourceLocator rootLocator) {
+            return stores.findProjectByRoot(rootLocator);
+        }
+
+        @Override
+        public List<ProjectStoreEntry> listProjects() {
+            return stores.listProjects();
+        }
+
+        @Override
+        public void putSnapshot(KnowledgeSnapshotMetadata snapshot) {
+            stores.putSnapshot(snapshot);
+        }
+
+        @Override
+        public Optional<KnowledgeSnapshotMetadata> findSnapshot(KnowledgeSnapshotId snapshotId) {
+            return stores.findSnapshot(snapshotId);
+        }
+
+        @Override
+        public Optional<KnowledgeSnapshotMetadata> activeSnapshot(ProjectSpecificationId projectId) {
+            return stores.activeSnapshot(projectId);
+        }
+
+        @Override
+        public KnowledgeSnapshotMetadata transitionSnapshotState(
+                KnowledgeSnapshotId snapshotId,
+                KnowledgeSnapshotState expectedState,
+                KnowledgeSnapshotState targetState) {
+            if (targetState == KnowledgeSnapshotState.READY) {
+                throw failure;
+            }
+            return stores.transitionSnapshotState(snapshotId, expectedState, targetState);
+        }
+
+        @Override
+        public KnowledgeSnapshotMetadata activateSnapshot(
+                KnowledgeSnapshotId snapshotId, Optional<KnowledgeSnapshotId> expectedActiveSnapshotId) {
+            return stores.activateSnapshot(snapshotId, expectedActiveSnapshotId);
+        }
     }
 }

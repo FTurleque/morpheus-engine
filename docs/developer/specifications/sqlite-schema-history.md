@@ -15,7 +15,7 @@ il accepte à l'ouverture et à la restauration, ce qu'il refuse, et la copie qu
   version attendue dans les tests de store, la copie avant migration, le coût de la vérification d'une opération
   (une lecture du registre, aucune relecture des migrations) et son refus à chaque opération.
 - **Exclus** : la preuve de mise à niveau depuis chaque niveau publié ([`released-schema-upgrade.md`](released-schema-upgrade.md)),
-  le guide de mise à niveau utilisateur (`docs/user/UPGRADE_1_2_5.md`).
+  le guide de mise à niveau utilisateur (`docs/user/UPGRADE_1_2_6.md`).
 
 ## Exigences
 
@@ -64,11 +64,11 @@ côté de la base vive.
 portée dont le schéma est prêt, et si la base n'est pas à la version supportée, `SqliteStoreConnection` prend le tour
 exclusif de `SqliteInitializationGate` et appelle `SqlitePreMigrationCopy.keepIfTheSchemaWillAdvance`
 avant `SqliteSchemaManager.migrate`. Si la version la plus haute enregistrée est comprise entre 1 et la constante
-exclue, `VACUUM INTO` écrit `<base>.pre-migration-v<NNN>-<horodatage>-<suffixe>.db` (NNN sur trois chiffres), le
-fichier est durci, son `integrity_check` doit répondre `ok` et sa version la plus haute doit être celle d'origine,
-sinon il est supprimé. Tout échec lève `KnowledgeStoreException` dont le message commence par
+exclue, le fichier `<base>.pre-migration-v<NNN>-<horodatage>-<suffixe>.db` (NNN sur trois chiffres) est créé vide et
+privé ([`local-state-file-privacy.md`](local-state-file-privacy.md)), puis `VACUUM INTO` le remplit. Son
+`integrity_check` doit répondre `ok` et sa version la plus haute doit être celle d'origine, sinon il est supprimé. Tout échec lève `KnowledgeStoreException` dont le message commence par
 `PRE_MIGRATION_BACKUP_FAILED: cannot keep a copy of the database at schema version <n> before migrating it to <m>`,
-sans chemin. `VACUUM INTO` refuse une cible existante : une copie ne remplace aucun fichier.
+sans chemin. La création refuse un nom déjà pris : une copie ne remplace aucun fichier.
 
 ## Diagrammes
 
@@ -136,7 +136,7 @@ flowchart TD
     V -->|"non"| G["Tour exclusif : préparer seul, version relue"]
     G --> K{"Version enregistrée entre 1 et la version supportée exclue ?"}
     K -->|"non : base neuve, déjà migrée ou plus récente"| M
-    K -->|"oui"| C["VACUUM INTO, puis integrity_check et version de la copie"]
+    K -->|"oui"| C["Fichier créé vide et privé, VACUUM INTO, puis integrity_check et version de la copie"]
     C -->|"version différente de l'origine : copie supprimée"| M
     C -->|"échec d'écriture ou de contrôle"| R["Refus PRE_MIGRATION_BACKUP_FAILED, aucune migration"]
     C -->|"copie valide"| M
@@ -369,6 +369,6 @@ celle du texte en CRLF.
 - Archives OpenSpec : `openspec/changes/archive/2026-10-09-fix-sqlite-migration-checksum-portability/`,
   `openspec/changes/archive/2026-10-10-derive-schema-replay-expectations-from-the-constant/`,
   `openspec/changes/archive/2026-10-16-back-up-before-a-schema-migration/`.
-- Guide utilisateur de la mise à niveau : `docs/user/UPGRADE_1_2_5.md` ; cohérence code et guide :
+- Guide utilisateur de la mise à niveau : `docs/user/UPGRADE_1_2_6.md` ; cohérence code et guide :
   `UpgradeGuideCoherenceTest` (module `morpheus-architecture-tests`).
 - Page liée : [`released-schema-upgrade.md`](released-schema-upgrade.md).

@@ -322,6 +322,37 @@ Mesures par les validateurs, même jour, `b3904a1c`, verdict PASS sur les deux p
 | `policy_pack_evaluation_p95_ms` | 749 | 712 | 2,000 ms |
 | `orchestration_state_p95_ms` | 408 | 288 | 2,000 ms |
 
+#### Ligne du 30 décembre 2026 : première publication avec identités persistantes
+
+L'audit du 27 décembre 2026 relève qu'une première synchronisation valide chaque identité neuve dans sa propre transaction
+(AUD-PRF-32), et aucune ligne ne mesurait ce chemin : « publication full snapshot » publie un contenu dont les identités
+existent déjà. La ligne ci-dessous est écrite **avant** la correction qu'elle jugera, avec la borne que le mainteneur a fixée
+avant toute mesure.
+
+| Opération | Fixture | Budget | Raison de la valeur |
+|---|---|---|---|
+| première publication avec identités persistantes | le contenu de la publication full snapshot (10,000 requirements, 15,000 scénarios, 25,000 liens), lu par `ProjectSynchronization` avec les stores SQLite d'une opération, dans une base qui ne connaît aucune identité : 50,002 identités demandées au résolveur et enregistrées | p95 <= 60 s | la borne de la publication full snapshot, dont cette opération est le premier passage |
+
+Le gate est la méthode `firstPublicationWithPersistentIdentitiesStaysWithinItsDeclaredBudget` de
+`M19FullPublishPerformanceGate`. La mesure comprend l'ouverture et la migration de la base neuve, la construction du contenu
+par le lecteur et le scan du workspace. Aucune ligne existante ne change.
+
+**Première mesure, code non corrigé, 30 décembre 2026** (Windows 10, 16 processeurs logiques, JDK 21.0.12, tas de 768 MiB, le
+gate lancé seul, un autre build Maven en cours sur la machine) : manque.
+
+```text
+M19_METRIC first_publication_identities_first_ms=296522
+M19_METRIC first_publication_identities_p95_ms=533186
+```
+
+**Mesure après correction, 30 décembre 2026**, même machine et même commande, les identités neuves enregistrées en une
+transaction : tenu.
+
+```text
+M19_METRIC first_publication_identities_first_ms=5868
+M19_METRIC first_publication_identities_p95_ms=5695
+```
+
 ## 5. Budgets de comportement non temporels
 
 Ces contraintes sont également bloquantes :

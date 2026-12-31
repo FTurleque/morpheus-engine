@@ -43,6 +43,11 @@ forcée, rien n'est publié et le reçu décrit le snapshot actif. La CLI force 
 force toujours, donc publie toujours
 ([`project-synchronization`](../../developer/specifications/project-synchronization.md)).
 
+La même séquence publie le contenu réuni de plusieurs providers, par `composition sync` seulement : le scan couvre leurs sources à tous,
+chacun est lu, et l'état de composition est persisté avec le candidat, avant l'activation. Une demande ordinaire est refusée quand un
+autre provider que celui du projet a contribué au snapshot actif ; seule la CLI le remplace, par `sync --replace-composition`
+([`composed-snapshot-publication`](../../developer/specifications/composed-snapshot-publication.md)).
+
 Garanties :
 
 - Une source lue ne devient un fait publié qu'après validation.
@@ -148,8 +153,9 @@ changement relit le workspace sans rien écrire
 ([`mcp-quality-and-analysis`](../../developer/specifications/mcp-quality-and-analysis.md)).
 
 Au lancement, `--tools` choisit le profil d'outils servi. `all`, la valeur par défaut, sert tous les outils. `core` sert
-ceux qui lisent et synchronisent un projet, sans l'administration des portfolios, des vues enregistrées et des policy
-packs. Un outil hors du profil servi n'est pas appelable. Un profil réduit ce qui est proposé au modèle ; ce n'est pas un
+ceux qui lisent et synchronisent un projet ; le
+[guide des clients](../../user/MCP_CLIENTS.md#outils-absents-de-core) liste ceux qu'il ne sert pas. Un outil hors du
+profil servi n'est pas appelable. Un profil réduit ce qui est proposé au modèle ; ce n'est pas un
 contrôle d'accès, et un outil qui écrit vérifie sa propre autorisation dans tous les profils
 ([`mcp-tool-profile`](../../developer/specifications/mcp-tool-profile.md)).
 

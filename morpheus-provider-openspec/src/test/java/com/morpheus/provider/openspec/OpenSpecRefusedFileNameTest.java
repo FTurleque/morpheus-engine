@@ -183,7 +183,8 @@ class OpenSpecRefusedFileNameTest {
                 new ProviderReadRequest(workspace, ProjectSpecificationId.generate(),
                         EnumSet.of(ReadCategory.CURRENT_SPECIFICATIONS)),
                 resolver(),
-                budget);
+                budget,
+                ProviderIngestionBudget.DEFAULT.open(SafeWorkspaceFileResolver.rootedAt(workspace)));
 
         assertTrue(result.content().isEmpty(), "nothing is published");
         String message = singleInvalidSource(result).message();

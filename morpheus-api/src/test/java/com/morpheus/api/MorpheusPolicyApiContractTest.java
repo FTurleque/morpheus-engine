@@ -1,7 +1,7 @@
 package com.morpheus.api;
 
 import com.morpheus.api.local.MorpheusHttpServer;
-import com.morpheus.domain.project.ProjectSpecificationId;
+import com.morpheus.domain.change.ChangeId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -83,7 +83,7 @@ class MorpheusPolicyApiContractTest {
             List<String> ids = uuids(versions.body());
             String versionId = ids.get(1);
             String ruleId = ids.get(2);
-            String projectId = ProjectSpecificationId.generate().toString();
+            String projectId = UnsynchronizedProject.in(temporaryDirectory.resolve("dry-run.db")).toString();
 
             HttpResponse<String> dryRun = postJson(URI.create(server.baseUri() + "/policies/dry-run"), """
                     {"scopeKind":"PROJECT","scopeId":"%s","id":"%s","versionId":"%s"}
@@ -129,6 +129,61 @@ class MorpheusPolicyApiContractTest {
                    "qualityMetric":"FINDINGS","comparison":"LTE","threshold":0}
                 ],"actor":"alice","reason":"update"}
                 """.formatted(revision, name);
+    }
+
+    /** A guard of either kind on an absent or archived change is UNKNOWN in a report answered with 200. */
+    @Test
+    void aGuardOnAnAbsentOrArchivedChangeIsAReportThatSaysUnknown() throws Exception {
+        ApiTestSupport http = new ApiTestSupport();
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(
+                temporaryDirectory.resolve("guards.db"), "127.0.0.1", 0, ApiTestProviders.catalog())) {
+            String projectId = http.field(http.postJson(server, "/projects", "{\"workspace\":"
+                    + http.jsonString(RepositoryRoot.fixture("openspec-basic").toString()) + "}").body(), "projectId");
+            assertEquals(200, http.post(server, "/projects/" + projectId + "/sync").status());
+            String archived = http.field(
+                    http.get(server, "/projects/" + projectId + "/changes?archived=true").body(), "id");
+            String absent = ChangeId.generate().toString();
+
+            URI root = URI.create(server.baseUri() + "/policy-packs");
+            HttpResponse<String> created = postJson(root, """
+                    {"name":"Guards","rules":[
+                      {"description":"absent","kind":"CONSTRAINT_GUARD","severity":"BLOCKER",
+                       "changeId":"%1$s","targetState":"IMPLEMENTING"},
+                      {"description":"absent","kind":"LIFECYCLE_GUARD","severity":"BLOCKER",
+                       "changeId":"%1$s","sourceState":"PROPOSED","targetState":"SPECIFIED"},
+                      {"description":"archived","kind":"CONSTRAINT_GUARD","severity":"BLOCKER",
+                       "changeId":"%2$s","targetState":"IMPLEMENTING"},
+                      {"description":"archived","kind":"LIFECYCLE_GUARD","severity":"BLOCKER",
+                       "changeId":"%2$s","sourceState":"PROPOSED","targetState":"SPECIFIED"}
+                    ],"actor":"alice","reason":"baseline"}
+                    """.formatted(absent, archived));
+            assertEquals(201, created.statusCode(), created.body());
+            String packId = uuids(created.body()).getFirst();
+            String versionId = uuids(get(URI.create(root + "/" + packId + "/versions")).body()).get(1);
+            HttpResponse<String> dryRun = postJson(URI.create(server.baseUri() + "/policies/dry-run"), """
+                    {"scopeKind":"PROJECT","scopeId":"%s","id":"%s","versionId":"%s"}
+                    """.formatted(projectId, packId, versionId));
+            HttpResponse<String> activated = postJson(URI.create(root + "/" + packId + "/activate"), """
+                    {"versionId":"%s","scopeKind":"PROJECT","scopeId":"%s","expectedRevision":0,
+                     "actor":"alice","reason":"enable"}
+                    """.formatted(versionId, projectId));
+            assertEquals(200, activated.statusCode(), activated.body());
+            HttpResponse<String> evaluated = postJson(URI.create(server.baseUri() + "/policies/evaluate"), """
+                    {"scopeKind":"PROJECT","scopeId":"%s"}
+                    """.formatted(projectId));
+
+            for (HttpResponse<String> response : List.of(dryRun, evaluated)) {
+                assertEquals(200, response.statusCode(), response.body());
+                assertEquals(4, response.body().split("\"originalDecision\":\"UNKNOWN\"", -1).length - 1, response.body());
+                assertTrue(response.body().contains("\"decision\":\"UNKNOWN\""), response.body());
+                assertTrue(response.body().contains("change " + absent
+                        + " is absent from the ACTIVE snapshot: its constraints were not observed"), response.body());
+                assertTrue(response.body().contains("change " + absent
+                        + " is absent from the ACTIVE snapshot: its transition was not evaluated"), response.body());
+                assertEquals(2, response.body().split("change " + archived + " is archived in the ACTIVE snapshot: "
+                        + "an archived change is not evaluated as current work", -1).length - 1, response.body());
+            }
+        }
     }
 
     private HttpResponse<String> postJson(URI uri, String body) throws Exception {

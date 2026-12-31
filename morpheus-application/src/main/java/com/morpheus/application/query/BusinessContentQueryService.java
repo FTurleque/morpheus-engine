@@ -1,6 +1,7 @@
 package com.morpheus.application.query;
 
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
@@ -22,6 +23,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /** Deterministic business-content queries over published snapshot projections. */
@@ -78,7 +80,7 @@ public final class BusinessContentQueryService {
                 .map(snapshot -> changes(snapshot, archived, pageRequest));
     }
 
-    public Optional<SnapshotPage<Constraint>> activeConstraints(
+    public Optional<NamedChangePage<Constraint>> activeConstraints(
             ProjectSpecificationId projectId,
             ChangeId changeId,
             PageRequest pageRequest) {
@@ -89,7 +91,7 @@ public final class BusinessContentQueryService {
                 .map(snapshot -> constraints(snapshot, changeId, pageRequest));
     }
 
-    public Optional<SnapshotPage<DesignDecision>> activeDesignDecisions(
+    public Optional<NamedChangePage<DesignDecision>> activeDesignDecisions(
             ProjectSpecificationId projectId,
             ChangeId changeId,
             PageRequest pageRequest) {
@@ -100,7 +102,7 @@ public final class BusinessContentQueryService {
                 .map(snapshot -> designDecisions(snapshot, changeId, pageRequest));
     }
 
-    public Optional<SnapshotPage<ImplementationTask>> activeImplementationTasks(
+    public Optional<NamedChangePage<ImplementationTask>> activeImplementationTasks(
             ProjectSpecificationId projectId,
             ChangeId changeId,
             PageRequest pageRequest) {
@@ -120,7 +122,7 @@ public final class BusinessContentQueryService {
                 .map(snapshot -> acceptanceCriteria(snapshot, pageRequest));
     }
 
-    public Optional<SnapshotPage<AcceptanceCriterion>> activeAcceptanceCriteriaForChange(
+    public Optional<NamedChangePage<AcceptanceCriterion>> activeAcceptanceCriteriaForChange(
             ProjectSpecificationId projectId,
             ChangeId changeId,
             PageRequest pageRequest) {
@@ -170,37 +172,31 @@ public final class BusinessContentQueryService {
         return page(snapshot, matches.sorted(CHANGE_ORDER).toList(), pageRequest);
     }
 
-    private SnapshotPage<Constraint> constraints(
+    private NamedChangePage<Constraint> constraints(
             KnowledgeSnapshotMetadata snapshot,
             ChangeId changeId,
             PageRequest pageRequest) {
-        List<Constraint> matches = everyContent(snapshot).constraints().stream()
+        return ownedBy(snapshot, changeId, content -> content.constraints().stream()
                 .filter(candidate -> candidate.changeId().equals(changeId))
-                .sorted(CONSTRAINT_ORDER)
-                .toList();
-        return page(snapshot, matches, pageRequest);
+                .sorted(CONSTRAINT_ORDER), pageRequest);
     }
 
-    private SnapshotPage<DesignDecision> designDecisions(
+    private NamedChangePage<DesignDecision> designDecisions(
             KnowledgeSnapshotMetadata snapshot,
             ChangeId changeId,
             PageRequest pageRequest) {
-        List<DesignDecision> matches = everyContent(snapshot).designDecisions().stream()
+        return ownedBy(snapshot, changeId, content -> content.designDecisions().stream()
                 .filter(candidate -> candidate.changeId().equals(changeId))
-                .sorted(DECISION_ORDER)
-                .toList();
-        return page(snapshot, matches, pageRequest);
+                .sorted(DECISION_ORDER), pageRequest);
     }
 
-    private SnapshotPage<ImplementationTask> implementationTasks(
+    private NamedChangePage<ImplementationTask> implementationTasks(
             KnowledgeSnapshotMetadata snapshot,
             ChangeId changeId,
             PageRequest pageRequest) {
-        List<ImplementationTask> matches = everyContent(snapshot).tasks().stream()
+        return ownedBy(snapshot, changeId, content -> content.tasks().stream()
                 .filter(candidate -> candidate.changeId().equals(changeId))
-                .sorted(TASK_ORDER)
-                .toList();
-        return page(snapshot, matches, pageRequest);
+                .sorted(TASK_ORDER), pageRequest);
     }
 
     private SnapshotPage<AcceptanceCriterion> acceptanceCriteria(
@@ -209,15 +205,13 @@ public final class BusinessContentQueryService {
         return page(snapshot, content(snapshot).acceptanceCriteria().stream().sorted(ACCEPTANCE_ORDER).toList(), pageRequest);
     }
 
-    private SnapshotPage<AcceptanceCriterion> acceptanceCriteriaForChange(
+    private NamedChangePage<AcceptanceCriterion> acceptanceCriteriaForChange(
             KnowledgeSnapshotMetadata snapshot,
             ChangeId changeId,
             PageRequest pageRequest) {
-        List<AcceptanceCriterion> matches = everyContent(snapshot).acceptanceCriteria().stream()
+        return ownedBy(snapshot, changeId, content -> content.acceptanceCriteria().stream()
                 .filter(candidate -> candidate.changeId().filter(changeId::equals).isPresent())
-                .sorted(ACCEPTANCE_ORDER)
-                .toList();
-        return page(snapshot, matches, pageRequest);
+                .sorted(ACCEPTANCE_ORDER), pageRequest);
     }
 
     private SnapshotPage<AcceptanceCriterion> acceptanceCriteriaForRequirement(
@@ -229,6 +223,20 @@ public final class BusinessContentQueryService {
                 .sorted(ACCEPTANCE_ORDER)
                 .toList();
         return page(snapshot, matches, pageRequest);
+    }
+
+    /** The page and the standing of the change come from the same content, read once with its archived changes. */
+    private <T> NamedChangePage<T> ownedBy(
+            KnowledgeSnapshotMetadata snapshot,
+            ChangeId changeId,
+            Function<SnapshotBusinessContent, Stream<T>> owned,
+            PageRequest pageRequest) {
+        SnapshotBusinessContent content = everyContent(snapshot);
+        return new NamedChangePage<>(
+                changeId,
+                NamedChangeStanding.heldBy(content, changeId).orElse(NamedChangeStanding.ABSENT),
+                content.archivedChangesLeftOut(),
+                page(snapshot, owned.apply(content).toList(), pageRequest));
     }
 
     private SnapshotBusinessContent content(KnowledgeSnapshotMetadata snapshot) {

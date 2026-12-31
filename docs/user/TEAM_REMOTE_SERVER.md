@@ -157,7 +157,7 @@ Le refus anti-lockout est la contrainte structurante : un fichier dont **toutes*
 2. migrer tout le reste ;
 3. la liste `retainedNonExpiring` du rapport nomme précisément ce qui a été laissé en l'état.
 
-**Le format à trois champs reste supporté en 1.2.1.** Le retirer est une évolution explicitement incompatible, pas un patch : cette commande existe pour qu'un parc soit déjà migré le jour où cette décision sera prise. Suivi : DT-12.
+**Le format à trois champs reste supporté.** Le retirer est une évolution explicitement incompatible, pas un patch : cette commande existe pour qu'un parc soit déjà migré le jour où cette décision sera prise.
 
 Le fichier conserve également un audit **sans secret** des mutations. Cet historique est une fenêtre roulante bornée aux **512 événements les plus récents**. Cette compaction fait partie de l'écriture atomique du snapshot : la croissance de l'audit ne peut donc pas remplir indéfiniment le fichier de 256 KiB et empêcher une rotation ou une révocation urgente.
 
@@ -204,7 +204,7 @@ trace. Les lectures restent servies ; celles que le fichier des lectures ne peut
 
 **Limite connue de 1.2.4 et 1.2.5.** Quand le disque qui porte le journal est lent, le serveur distant peut cesser de
 répondre à toutes les requêtes jusqu'à ce que l'écriture aboutisse. Placer le fichier
-d'identités, et donc le journal, sur un disque local rapide réduit le risque. La version qui suit 1.2.5 corrige ce défaut.
+d'identités, et donc le journal, sur un disque local rapide réduit le risque. 1.2.6 corrige ce défaut.
 
 Pour retrouver ce qu'un client a fait, lui demander l'`X-Request-Id` de sa réponse et le chercher dans le journal.
 La ligne `completed` est écrite juste après l'envoi de la réponse : elle peut apparaître un instant après que le
@@ -215,7 +215,7 @@ client a reçu la sienne.
 | Rôle | Autorisations |
 |---|---|
 | `READ` | endpoints explicitement déclarés read-only, Query DSL, exports, policy evaluate/dry-run, transition-check |
-| `WRITE` | READ + mutations métier/configuration explicitement déclarées |
+| `WRITE` | READ + mutations métier/configuration explicitement déclarées + analyse d’un changement en cours |
 | `ADMIN` | WRITE + métriques remote + création de backups serveur + probe de plugin externe |
 
 `READ != WRITE != ADMIN`. Un `principal` fourni dans un JSON n’est jamais une authentification.
@@ -227,6 +227,8 @@ route inconnue                 -> 404 NOT_FOUND
 route connue, méthode inconnue -> 405 METHOD_NOT_ALLOWED
 route + méthode connues        -> rôle minimum déclaré explicitement
 ```
+
+**L’analyse d’un changement demande `WRITE` sans rien écrire.** `GET /api/v1/projects/{projectId}/changes/{changeId}/analysis` fait lire au serveur les fichiers non publiés du workspace, ce qui coûte bien plus qu’une lecture de la base. Elle compte donc dans la capacité privilégiée, a l’échéance de 300 secondes et laisse les traces d’une écriture dans le journal d’accès. Un principal `READ` garde toutes les lectures du snapshot publié.
 
 Ainsi, l’ajout futur d’un endpoint GET ne l’expose jamais automatiquement à un principal READ. Toute nouvelle route distante doit être ajoutée explicitement à la politique d’autorisation et couverte par les tests.
 
@@ -273,7 +275,9 @@ source renseignée l'emporte :
 
 La propriété protégée équivalente est `morpheus.server.workspaceRoots`. Les racines sont configurées uniquement au démarrage du serveur. Elles doivent exister, être des répertoires réels et ne pas être des liens symboliques. Le mode remote refuse de démarrer sans racine valide, keystore, mot de passe TLS ou identité ADMIN.
 
-Un rôle `WRITE` peut enregistrer ou synchroniser uniquement la racine exacte ou un descendant réel de cette allowlist. MORPHEUS refuse les traversals, sorties de racine et chemins utilisant un symlink/junction. La même politique est réappliquée aux workspaces déjà persistés avant chaque synchronisation. Les erreurs remote ne renvoient pas les chemins serveur refusés.
+Un rôle `WRITE` peut enregistrer, synchroniser ou analyser uniquement la racine exacte ou un descendant réel de cette allowlist. MORPHEUS refuse les traversals, sorties de racine et chemins utilisant un symlink/junction. La même politique est réappliquée aux workspaces déjà persistés avant chaque synchronisation et chaque analyse d’un changement. Les erreurs remote ne renvoient pas les chemins serveur refusés.
+
+Aucun rôle ne synchronise à distance un projet composé de plusieurs providers : `409 STATE_CONFLICT`. L’exploitant lance `morpheus composition sync --project <projectId>` sur la machine du serveur, avec la base du serveur ([CLI.md, § 7](CLI.md#7-composition-multi-provider)).
 
 Le scan de synchronisation est borné **avant** fingerprint SHA-256. Les valeurs par défaut sont :
 
@@ -341,13 +345,13 @@ Aucune file non bornée n’est créée. Toute requête relayée au traitement i
 
 Les 300 secondes des écritures se lisent contre la seule durée que MORPHEUS fixe pour le travail le plus long qu'une écriture peut déclencher : le budget figé d'une publication complète sur sa grande fixture de performance, 60 secondes au 95e centile. L'échéance des écritures lui en laisse cinq fois.
 
-**Une écriture expirée a un résultat inconnu, pas un échec.** Le traitement interne ne sait pas annuler une opération commencée : à l'échéance, la façade abandonne l'attente, mais l'opération peut encore aboutir, voire avoir déjà abouti. C'est pourquoi `UPSTREAM_WRITE_TIMEOUT` est distinct de `UPSTREAM_TIMEOUT` : une lecture expirée se rejoue sans risque, une écriture expirée se **relit avant d'être rejouée**. Le message de la réponse le dit.
+**Une écriture expirée a un résultat inconnu, pas un échec.** Le traitement interne ne sait pas annuler une opération commencée : à l'échéance, la façade abandonne l'attente, mais l'opération peut encore aboutir, voire avoir déjà abouti. C'est pourquoi `UPSTREAM_WRITE_TIMEOUT` est distinct de `UPSTREAM_TIMEOUT` : une lecture expirée se rejoue sans risque, une écriture expirée se **relit avant d'être rejouée**. Le message de la réponse le dit. L'analyse d'un changement est l'exception : elle reçoit la même réponse et le même message, mais n'écrit rien et se rejoue sans risque.
 
 **Une écriture répondue sans créneau de réponse a aussi un résultat inconnu.** Le serveur distant ne garde en mémoire qu'un nombre borné de réponses à la fois. Une lecture qui n'en trouve pas est refusée avant tout travail (`429 RESPONSE_BUDGET_EXHAUSTED`) ; une écriture, elle, attend son créneau une fois que le traitement interne a répondu, dans la même échéance de 300 secondes, comptée depuis son envoi. Si aucun créneau ne se libère à temps, elle reçoit `504 RESPONSE_BUDGET_WRITE_TIMEOUT` : l'opération a pu aboutir, la réponse interne n'est pas relayée, et la règle est la même que pour `UPSTREAM_WRITE_TIMEOUT` — **relire l'état avant de rejouer**. Un client ou un répartiteur placé devant le serveur se règle donc sur cette borne : la réponse à une écriture commence au plus tard 300 secondes après son envoi au traitement interne et se termine au plus tard 420 secondes après cet envoi, l'échéance des écritures puis la durée totale d'écriture d'une réponse (120 secondes, voir plus bas).
 
 **Le slot privilégié est rendu quand la façade abandonne.** La requête expirée libère son slot de requête et son slot privilégié, alors que l'opération interne peut tourner encore et tenir la base. Le plafond privilégié borne donc les requêtes que la façade attend, pas le travail en cours ; c'est le contrôle d'admission du serveur interne qui borne ce travail. Une mutation lancée derrière une mutation expirée mais encore active se trouve en concurrence avec elle sur la base, exactement comme deux mutations simultanées.
 
-La capacité privilégiée est plafonnée au quart du budget de requêtes (`maxConcurrentPrivilegedRequests`). Des mutations lentes ne confisquent donc jamais plus d'un quart de la capacité, et jamais au-delà de la borne d'une écriture décrite ci-dessus : les lectures conservent les trois quarts restants, et une saturation de la voie privilégiée refuse les mutations suivantes en `429` sans les mettre en file.
+La capacité privilégiée est plafonnée au quart du budget de requêtes (`maxConcurrentPrivilegedRequests`, 16 par défaut). Au-delà, une mutation ou une analyse de plus est refusée en `429`, sans être mise en file, et la façade garde des places pour les lectures. Ce plafond ne leur réserve rien dans le traitement interne, qui a huit exécutants de base de données pour toutes les requêtes : une lecture est servie tant que l'un d'eux est libre. Huit synchronisations ou analyses en cours les prennent tous ; une lecture attend alors au plus dix secondes, puis reçoit `429 LOCAL_SERVER_BUSY` avec `Retry-After`.
 
 Le probe de plugin externe est une route ADMIN : il a l'échéance des écritures. Son processus de sondage est par ailleurs borné à 45 secondes et terminé par MORPHEUS au-delà ; l'échéance de la façade n'est atteinte que si ce mécanisme lui-même ne répond pas. Un administrateur doit alors considérer le plugin comme défectueux et intervenir sur le processus si nécessaire.
 
@@ -359,8 +363,9 @@ MORPHEUS utilise le serveur HTTP du JDK (ADR-0065). C'est un choix assumé, pas 
 
 Ce que le serveur **garantit** sous charge n'est délibérément pas une latence : un chiffre absolu dépend de la machine qui héberge le serveur, pas de MORPHEUS. Les garanties portent sur les propriétés qui tiennent à n'importe quelle vitesse, et qu'un exploitant constate depuis un client et sur `GET /api/v1/server/status` :
 
-- toute requête reçoit une réponse ;
-- cette réponse n'est **jamais** un 5xx : la saturation s'exprime en `429` explicite, jamais en drop ni en attente ;
+- toute requête reçoit une réponse, dans les délais d'écriture décrits [plus bas](#clients-lents-et-clients-qui-cessent-de-lire) : un client qui cesse de la lire voit sa connexion fermée ;
+- un plafond de requêtes ou d'écritures atteint s'exprime en `429` explicite, jamais en `500` ni en requête perdue. Seule une écriture déjà exécutée qui ne trouve aucun créneau de réponse à temps reçoit `504 RESPONSE_BUDGET_WRITE_TIMEOUT` (voir plus haut) ;
+- les autres `5xx` disent notamment une échéance dépassée (`504`), un journal d'accès ou un fichier d'identités inutilisable, un traitement interne interrompu ou une base qui n'est pas prête (`503`), une réponse interne trop grande ou sans longueur annoncée (`502`), une erreur imprévue (`500`) ;
 - `server/status` reste répondable pendant toute une charge mixte lecture + mutation ;
 - un corps surdimensionné (`413`) ne laisse **aucun** slot derrière lui : `activeRequests` revient à sa valeur d'avant ;
 - arrêter le serveur libère réellement son port d'écoute.
@@ -487,7 +492,8 @@ Par défaut, les backups sont écrits dans le `backupsDirectory` du layout MORPH
 
 Chaque backup :
 
-- est créé par SQLite `VACUUM INTO` ;
+- est privé dès sa création : seul le compte qui exécute MORPHEUS peut l'ouvrir ;
+- est rempli par SQLite `VACUUM INTO` ;
 - reçoit un SHA-256 ;
 - passe `PRAGMA integrity_check` ;
 - contient un ledger `schema_migrations` reconnu ;

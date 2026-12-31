@@ -1,7 +1,7 @@
 package com.morpheus.application.orchestration;
 
 import com.morpheus.application.store.ExternalReferenceStore;
-import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotBusinessContent;
@@ -12,6 +12,8 @@ import com.morpheus.application.store.TraceabilityStore;
 import com.morpheus.application.store.VersionedRequirementStore;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.change.lifecycle.ChangeLifecycle;
+import com.morpheus.domain.change.lifecycle.ChangeLifecyclePolicy;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.constraint.ConstraintApplicability;
@@ -28,6 +30,7 @@ import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.reference.ExternalReference;
 import com.morpheus.domain.reference.ExternalReferenceId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -77,16 +80,46 @@ class ChangeOrchestrationStateServiceTest {
         assertTrue(service.active(projectId, changeId, ChangeLifecycleObservation.unavailable()).isEmpty());
 
         snapshots.active = true;
-        KnowledgeStoreException unknown = assertThrows(KnowledgeStoreException.class,
-                () -> service.active(projectId, ChangeId.generate(), ChangeLifecycleObservation.unavailable()));
-        assertTrue(unknown.getMessage().startsWith("change not found in ACTIVE snapshot"), unknown::getMessage);
+        ChangeId absent = ChangeId.generate();
+        ProjectEntityNotFoundException unknown = assertThrows(ProjectEntityNotFoundException.class,
+                () -> service.active(projectId, absent, ChangeLifecycleObservation.unavailable()));
+        assertEquals("change not found: " + absent, unknown.getMessage());
 
-        KnowledgeStoreException refusedWithAnObservedState = assertThrows(KnowledgeStoreException.class,
-                () -> service.active(projectId, ChangeId.generate(),
+        ProjectEntityNotFoundException refusedWithAnObservedState = assertThrows(ProjectEntityNotFoundException.class,
+                () -> service.active(projectId, absent,
                         ChangeLifecycleObservation.callerSupplied(ChangeLifecycleState.PROPOSED, Optional.empty())));
-        assertTrue(refusedWithAnObservedState.getMessage().startsWith("change not found in ACTIVE snapshot"),
-                "an unknown change is refused by name before any transition is evaluated: "
-                        + refusedWithAnObservedState.getMessage());
+        assertEquals("change not found: " + absent, refusedWithAnObservedState.getMessage(),
+                "an unknown change is refused by name before any transition is evaluated");
+    }
+
+    @Test
+    void anUnknownChangeOfATruncatedHistoryIsRefusedWithTheCountOfTheArchivedChangesLeftOut() {
+        snapshots.active = true;
+        content.archivedChangesLeftOut = 3;
+        ChangeId unknown = ChangeId.generate();
+
+        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
+                () -> service.active(projectId, unknown, ChangeLifecycleObservation.unavailable()));
+
+        assertEquals("change not found: " + unknown
+                + "; archived changes left out of this snapshot: 3", refused.getMessage());
+    }
+
+    @Test
+    void aTransitionOfAChangeATruncatedHistoryLacksIsRefusedWithTheSameCount() {
+        snapshots.active = true;
+        content.archivedChangesLeftOut = 3;
+        ChangeId unknown = ChangeId.generate();
+        ChangeTransitionEvaluationService transitions =
+                new ChangeTransitionEvaluationService(snapshots, content, new NoRequirements(), links);
+
+        ProjectEntityNotFoundException refused = assertThrows(
+                ProjectEntityNotFoundException.class, () -> transitions.evaluateActive(
+                projectId, ChangeLifecycle.of(unknown, ChangeLifecycleState.DRAFT), ChangeLifecycleState.PROPOSED,
+                ChangeLifecyclePolicy.forwardOnly(), Optional.empty()));
+
+        assertTrue(refused.getMessage().endsWith(
+                ": " + unknown + "; archived changes left out of this snapshot: 3"), refused.getMessage());
     }
 
     @Test
@@ -209,6 +242,7 @@ class ChangeOrchestrationStateServiceTest {
 
     private final class Content implements SnapshotBusinessContentStore {
         private final List<Constraint> constraints = new ArrayList<>();
+        private int archivedChangesLeftOut;
 
         @Override public Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId id) {
             ChangeProposal change = ChangeProposal.notArchived(changeId, projectId, Optional.of("change"), "Change", "Intent",
@@ -216,7 +250,7 @@ class ChangeOrchestrationStateServiceTest {
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(), List.of(), List.of(),
                     List.of(change), constraints, List.of(), List.of(), List.of(),
                     List.of(new Evidence(EVIDENCE, SourceLocator.file("changes/c.md"), Optional.empty(),
-                            Optional.empty()))));
+                            Optional.empty())), archivedChangesLeftOut, RequirementHistory.none()));
         }
 
         @Override public void putSnapshotContent(SnapshotBusinessContent snapshotContent) {

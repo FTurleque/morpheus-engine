@@ -184,8 +184,8 @@ class D2RepositoryHardeningArchitectureTest {
         String windows = Files.readString(root.resolve("scripts/validate-m21.ps1"));
         assertTrue(linux.contains("config/m21-quality-ratchets.properties"));
         assertTrue(windows.contains("config\\m21-quality-ratchets.properties"));
-        assertTrue(linux.contains("1.2.5"));
-        assertTrue(windows.contains("1.2.5"));
+        assertTrue(linux.contains("1.2.6"));
+        assertTrue(windows.contains("1.2.6"));
     }
 
     /**
@@ -231,19 +231,24 @@ class D2RepositoryHardeningArchitectureTest {
                     () -> entry.getKey() + " must read the generatedTestsMinimum key");
             assertTrue(Pattern.compile("\\barchitectureTestsMinimum\\b").matcher(script).find(),
                     () -> entry.getKey() + " must read the architectureTestsMinimum key");
-            assertTrue(script.contains("1.2.5"), () -> entry.getKey() + " must still name the product version");
+            assertTrue(script.contains("1.2.6"), () -> entry.getKey() + " must still name the product version");
         }
     }
 
     @Test
     void activeWorkflowsUsePinnedNode24GenerationActions() throws IOException {
         Path root = RepositoryRoot.locate();
-        for (String workflow : List.of("ci.yml", "security.yml", "codeql.yml", "nightly.yml")) {
+        for (String workflow : List.of("ci.yml", "security.yml", "codeql.yml", "nightly.yml", "nightly-retry.yml",
+                "published-installer-trial.yml")) {
             String text = Files.readString(root.resolve(".github/workflows").resolve(workflow));
             assertPinnedNode24(text, CHECKOUT_NODE24, "checkout", workflow);
+        }
+        // The two others set up no Java; the guard on every workflow, below, would hold the pin of one they gained.
+        for (String workflow : List.of("ci.yml", "security.yml", "codeql.yml", "nightly.yml")) {
+            String text = Files.readString(root.resolve(".github/workflows").resolve(workflow));
             assertPinnedNode24(text, SETUP_JAVA_NODE24, "setup-java", workflow);
         }
-        for (String workflow : List.of("ci.yml", "security.yml", "nightly.yml")) {
+        for (String workflow : List.of("ci.yml", "security.yml", "nightly.yml", "published-installer-trial.yml")) {
             String text = Files.readString(root.resolve(".github/workflows").resolve(workflow));
             assertPinnedNode24(text, UPLOAD_ARTIFACT_NODE24, "upload-artifact", workflow);
         }

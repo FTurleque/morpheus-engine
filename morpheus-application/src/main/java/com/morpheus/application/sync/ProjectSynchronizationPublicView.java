@@ -7,7 +7,8 @@ import java.util.Map;
 
 /**
  * The receipt of a synchronization as the servers relay it: one set of keys for HTTP and for MCP, which differ only in
- * what they may say of a diagnostic. An absent rebuild reason is written {@code none}.
+ * what they may say of a diagnostic. An absent rebuild reason or unattached revision is written
+ * {@code none}.
  */
 public final class ProjectSynchronizationPublicView {
     private ProjectSynchronizationPublicView() {
@@ -29,9 +30,11 @@ public final class ProjectSynchronizationPublicView {
                 "snapshotId", receipt.snapshotId().toString(),
                 "mode", receipt.mode().name(),
                 "fullRebuildReason", receipt.fullRebuildReason().map(Enum::name).orElse("none"),
+                "unattachedRevision", receipt.unattachedRevision().orElse("none"),
                 "sourceCount", receipt.sourceCount(),
                 "requirementCount", receipt.requirementCount(),
                 "traceabilityLinkCount", receipt.traceabilityLinkCount(),
+                "archivedChangesLeftOut", receipt.archivedChangesLeftOut(),
                 "diagnosticCount", receipt.diagnostics().size(),
                 "published", receipt.published(),
                 "diagnostics", diagnostics);

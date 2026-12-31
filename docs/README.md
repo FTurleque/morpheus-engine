@@ -2,7 +2,7 @@
 
 MORPHEUS est un **Specification & Intent Intelligence Engine** local-first : il normalise des spécifications, compose des providers sans effacer provenance ni conflits, publie des snapshots versionnés et les expose par CLI, MCP STDIO et API HTTP.
 
-Version stable publiée : **MORPHEUS 1.2.5** (tag `v1.2.5`, 26 décembre 2026). La précédente, 1.2.4, reste disponible sous son tag.
+Version stable publiée : **MORPHEUS 1.2.5** (tag `v1.2.5`, 26 décembre 2026). La précédente, 1.2.4, reste disponible sous son tag. Le code de `main` porte **1.2.6**, en préparation et non publiée.
 
 La documentation est rangée en trois espaces, un par lecteur, plus le dossier d'architecture, qui porte le registre des ADR. Chaque page n'appartient qu'à un seul endroit.
 
@@ -32,7 +32,7 @@ La documentation est rangée en trois espaces, un par lecteur, plus le dossier d
 | produire du reasoning assisté | [Assisted Reasoning](user/ASSISTED_REASONING.md) |
 | configurer MINOS/NEXUS | [Intégrations](user/INTEGRATIONS.md) |
 | vérifier la version et les mises à jour | [Intégrité produit](user/PRODUCT_INTEGRITY.md) |
-| migrer depuis une version antérieure | [Upgrade 1.2.5](user/UPGRADE_1_2_5.md) · [1.2.4](user/UPGRADE_1_2_4.md) · [1.2.1](user/UPGRADE_1_2_1.md) · [1.2](user/UPGRADE_1_2.md) · [1.1](user/UPGRADE_1_1.md) |
+| migrer depuis une version antérieure | [Upgrade 1.2.6](user/UPGRADE_1_2_6.md) · [1.2.5](user/UPGRADE_1_2_5.md) · [1.2.4](user/UPGRADE_1_2_4.md) · [1.2.1](user/UPGRADE_1_2_1.md) · [1.2](user/UPGRADE_1_2.md) · [1.1](user/UPGRADE_1_1.md) |
 | lire ce qui change dans une version | [Notes de version](user/release-notes/) |
 
 Les distributions Windows/Linux embarquent leur runtime Java.

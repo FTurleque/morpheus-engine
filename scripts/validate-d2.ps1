@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = '1.2.5',
+    [string]$Version = '1.2.6',
     [string]$BaseRef = 'origin/main',
     [switch]$SkipSecurityScan,
     [switch]$SkipPortable
@@ -10,6 +10,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib\Read-QualityRatchets.ps1')
 . (Join-Path $PSScriptRoot 'lib\Get-SurefireTotals.ps1')
+. (Join-Path $PSScriptRoot 'lib\Test-PresenceFloor.ps1')
 $ProgressPreference = 'SilentlyContinue'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $repo
@@ -26,6 +27,7 @@ $ratchetsPath = Join-Path $repo 'config\m21-quality-ratchets.properties'
 $testsMinimum = [int](Get-QualityRatchet -Path $ratchetsPath -Key 'testsMinimum' -Kind integer)
 $generatedTestsMinimum = [int](Get-QualityRatchet -Path $ratchetsPath -Key 'generatedTestsMinimum' -Kind integer)
 $architectureTestsMinimum = [int](Get-QualityRatchet -Path $ratchetsPath -Key 'architectureTestsMinimum' -Kind integer)
+$presenceFloorMargin = [int](Get-QualityRatchet -Path $ratchetsPath -Key 'presenceFloorMarginMaximum' -Kind integer)
 
 function Assert-NativeSuccess([string]$Label) {
     if ($LASTEXITCODE -ne 0) { throw "$Label failed with exit code $LASTEXITCODE" }
@@ -145,6 +147,10 @@ if ($architectureTests -lt $architectureTestsMinimum) {
     throw "D2 architecture baseline regression: $architectureTests < $architectureTestsMinimum (architectureTestsMinimum in $ratchetsPath)"
 }
 Write-Host "D2 tests: PASS ($writtenTests written >= $testsMinimum, $generatedTests generated >= $generatedTestsMinimum, architecture=$architectureTests >= $architectureTestsMinimum, skipped=$skipped)"
+$presenceFloorWarnings = @(Test-PresenceFloor -Margin $presenceFloorMargin -Floors @(
+    @{ Key = 'testsMinimum'; Count = $writtenTests; Floor = $testsMinimum }
+    @{ Key = 'generatedTestsMinimum'; Count = $generatedTests; Floor = $generatedTestsMinimum }
+    @{ Key = 'architectureTestsMinimum'; Count = $architectureTests; Floor = $architectureTestsMinimum }))
 
 $coveragePath = Join-Path $repo 'morpheus-architecture-tests\target\m21-aggregate-coverage-summary.txt'
 & (Join-Path $PSScriptRoot 'lib\Require-AggregateCoverageEvidence.ps1') -EvidencePath $coveragePath
@@ -237,6 +243,6 @@ $summary = @(
     "portable=$portable",
     'ciUsed=false',
     'ciWorkflowDelta=NONE',
-    'workspaceTrackedClean=PASS')
+    'workspaceTrackedClean=PASS') + $presenceFloorWarnings
 $summary | Set-Content -Encoding UTF8 (Join-Path $outputRoot 'validation-summary.txt')
 $summary | ForEach-Object { Write-Host $_ }

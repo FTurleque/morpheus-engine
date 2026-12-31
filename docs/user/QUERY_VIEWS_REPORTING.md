@@ -43,6 +43,9 @@ project   -> ProjectSpecificationId
 portfolio -> PortfolioId
 ```
 
+Un projet absent est refusé (code de sortie `3`), un projet jamais synchronisé aussi (code `4` : lancer `sync`). Un résultat vide veut donc
+dire que le projet a été lu et que rien ne correspond. Un membre de portfolio jamais synchronisé n’apporte aucune ligne, sans refus.
+
 Une ligne issue d’un portfolio conserve son `ProjectSpecificationId`, afin que l’origine projet reste observable.
 
 ## Filtres
@@ -67,16 +70,17 @@ or(...)
 not(...)
 ```
 
-Exemples conceptuels :
+Un filtre se lit toujours avec une entité, qui dit quels champs il peut citer :
 
-```text
-title contains "session"
-status eq CURRENT
-and(title contains "session", status eq CURRENT)
-or(priority eq HIGH, priority eq CRITICAL)
-not(description exists)
-status in [CURRENT,PROPOSED]
+```bash
+morpheus query execute --project <projectId> --entity requirement --filter 'and(title contains "session", providerId eq openspec)'
+morpheus query execute --project <projectId> --entity requirement --filter 'or(title starts-with "Import", title starts-with "Export")'
+morpheus query execute --project <projectId> --entity specification --filter 'not(description exists)'
+morpheus query execute --project <projectId> --entity task --filter 'completed eq false'
+morpheus query execute --portfolio <portfolioId> --entity portfolio_membership --filter 'status in [ACTIVE,MISSING]'
 ```
+
+Sans `--fields`, une requête rend tous les champs de son entité : c’est la façon la plus simple de voir leurs noms.
 
 Les valeurs absentes/nulles restent distinctes d’une chaîne vide. `exists` teste la présence du champ.
 
@@ -90,7 +94,7 @@ morpheus query execute \
   --entity requirement \
   --filter 'title contains "session"' \
   --sort title:asc \
-  --fields id,title,status \
+  --fields id,title,providerId \
   --offset 0 \
   --limit 50
 ```
@@ -101,7 +105,7 @@ Portfolio :
 morpheus query execute \
   --portfolio <portfolioId> \
   --entity requirement \
-  --filter 'status eq CURRENT' \
+  --filter 'providerId eq openspec' \
   --sort title:asc \
   --limit 100
 ```
@@ -135,12 +139,12 @@ Créer une vue :
 
 ```bash
 morpheus views create \
-  --name "Requirements courants" \
+  --name "Exigences de session" \
   --project <projectId> \
   --entity requirement \
-  --filter 'status eq CURRENT' \
+  --filter 'title contains "session"' \
   --sort title:asc \
-  --fields id,title,status
+  --fields id,title,providerId
 ```
 
 Lister les vues :
@@ -167,11 +171,11 @@ Mettre à jour avec CAS :
 morpheus views update \
   --id <savedViewId> \
   --expected-revision <revision> \
-  --name "Requirements courants — triés" \
+  --name "Exigences de session, triées" \
   --entity requirement \
-  --filter 'status eq CURRENT' \
+  --filter 'title contains "session"' \
   --sort title:asc \
-  --fields id,title,status
+  --fields id,title,providerId
 ```
 
 `--entity` est obligatoire. La mise à jour remplace toute la définition de la vue, sauf son scope (projet ou portfolio) : un filtre, un tri, des champs ou une page qui ne sont pas répétés reviennent à leur valeur par défaut.
@@ -209,7 +213,7 @@ morpheus export query \
   --format json \
   --project <projectId> \
   --entity requirement \
-  --filter 'status eq CURRENT'
+  --filter 'title contains "session"'
 ```
 
 Exporter une saved view :

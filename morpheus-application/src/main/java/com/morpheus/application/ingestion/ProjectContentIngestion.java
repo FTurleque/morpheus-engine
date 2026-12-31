@@ -60,9 +60,37 @@ public final class ProjectContentIngestion {
             Path workspaceRoot,
             ProjectSpecificationId projectId,
             EntityIdentityResolver identityResolver) {
+        return read(new ProviderReadRequest(workspaceRoot, projectId, PUBLISHED_CATEGORIES), identityResolver);
+    }
+
+    /**
+     * The same content, asked for without the archived changes of the source, for a use that ignores them. It is not
+     * publishable: it does not count the changes it lacks. A provider may return archived changes all the same.
+     *
+     * @throws IncompleteProjectReadException when the provider returned no content, or a category was not read
+     */
+    public NormalizedProjectContent readWithoutArchivedChanges(
+            Path workspaceRoot,
+            ProjectSpecificationId projectId,
+            EntityIdentityResolver identityResolver) {
+        return read(
+                new ProviderReadRequest(workspaceRoot, projectId, PUBLISHED_CATEGORIES).withoutArchivedChanges(),
+                identityResolver);
+    }
+
+    private NormalizedProjectContent read(ProviderReadRequest request, EntityIdentityResolver identityResolver) {
         Objects.requireNonNull(identityResolver, "identityResolver");
-        ProviderReadResult result = reader.read(
-                new ProviderReadRequest(workspaceRoot, projectId, PUBLISHED_CATEGORIES), identityResolver);
+        return completeContentOf(reader.read(request, identityResolver));
+    }
+
+    /**
+     * The content of {@code result} when every category a publication stores was read, whoever asked for the read and
+     * whatever other categories it asked for: those are not judged.
+     *
+     * @throws IncompleteProjectReadException when the provider returned no content, or a published category was not read
+     */
+    public static NormalizedProjectContent completeContentOf(ProviderReadResult result) {
+        Objects.requireNonNull(result, "result");
         List<IncompleteProjectReadException.UnreadCategory> unread = new ArrayList<>();
         List<ReadCategory> unsupported = new ArrayList<>();
         for (ReadCategory category : ReadCategory.values()) {
@@ -114,18 +142,6 @@ public final class ProjectContentIngestion {
         if (diagnostics.size() == content.diagnostics().size()) {
             return content;
         }
-        return new NormalizedProjectContent(
-                content.project(),
-                content.specifications(),
-                content.requirements(),
-                content.scenarios(),
-                content.changes(),
-                content.requirementDeltas(),
-                content.constraints(),
-                content.designDecisions(),
-                content.tasks(),
-                content.acceptanceCriteria(),
-                content.evidence(),
-                diagnostics);
+        return content.withDiagnostics(diagnostics);
     }
 }

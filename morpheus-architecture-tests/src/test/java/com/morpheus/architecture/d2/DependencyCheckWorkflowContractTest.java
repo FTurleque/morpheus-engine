@@ -1,5 +1,6 @@
 package com.morpheus.architecture.d2;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -10,6 +11,8 @@ import com.morpheus.architecture.WorkflowText;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
@@ -44,7 +47,7 @@ class DependencyCheckWorkflowContractTest {
     }
 
     @Test
-    void trustedUpdateUsesApiKeyWhenPresentAndFreshCacheWhenUpstreamAnonymousUpdateIsBroken() throws IOException {
+    void trustedUpdateUsesTheApiKeyWhenPresentAndAFreshCacheWhenNoSourceRefreshed() throws IOException {
         String security = Files.readString(RepositoryRoot.locate().resolve(".github/workflows/security.yml"));
 
         int updateStart = security.indexOf("- name: Update Dependency-Check vulnerability database (trusted events)");
@@ -67,14 +70,15 @@ class DependencyCheckWorkflowContractTest {
         assertFalse(trustedUpdate.contains("-DnvdApiKey=${NVD_API_KEY}"),
                 "the NVD secret value must never appear on the Maven command line");
 
-        assertTrue(trustedUpdate.contains("upstream bug #8715"),
-                "the refusal to refresh anonymously must name the upstream defect that motivated it");
-        assertTrue(trustedUpdate.contains("upstream fix #8716"),
-                "the workflow must name the upstream fix that makes the anonymous path worth qualifying");
+        assertTrue(trustedUpdate.contains("# By decision, the anonymous API update is never attempted"),
+                "the branch without a key must state that leaving out the anonymous update is a decision");
+        assertFalse(trustedUpdate.contains("#8716") || trustedUpdate.contains("not qualified"),
+                "the anonymous update is ruled out, so nothing may present it as waiting for an upstream fix or for "
+                        + "a qualification");
         assertTrue(trustedUpdate.contains("No trusted Dependency-Check database is available"),
-                "missing cache must fail closed when the anonymous update cannot run");
+                "missing cache must fail closed when neither source refreshed the database");
         assertTrue(trustedUpdate.contains("Trusted Dependency-Check database is stale"),
-                "stale cache must fail closed when the anonymous update cannot run");
+                "stale cache must fail closed when neither source refreshed the database");
         assertTrue(trustedUpdate.contains("DEPENDENCY_CHECK_MAX_CACHE_AGE_HOURS"),
                 "the trusted fallback must use the same freshness budget as pull-request scans");
 
@@ -87,13 +91,13 @@ class DependencyCheckWorkflowContractTest {
      * A fail-closed gate that nobody can see coming fails everything at once, with no warning and no diagnosis.
      *
      * <p>The refusal itself is correct and is asserted above; what this test adds is that the refusal is legible.
-     * Without NVD_API_KEY the workflow cannot refresh the vulnerability feed at all, only reuse a cache some
-     * earlier trusted event produced. While that cache is fresh nothing looks wrong, and the first visible symptom
-     * is every pull request failing simultaneously the moment the freshness budget runs out. Three properties turn
-     * that cliff into a slope, and each is pinned here because each is the kind of thing a later edit removes
-     * without noticing: the age and remaining margin are published in the job summary along with which path
-     * produced the database, an approaching expiry is announced before it fails, and the failure names its own
-     * reason so an infrastructure outage cannot be read as a vulnerability.</p>
+     * When both refresh sources fail, the workflow can only reuse a cache some earlier trusted event produced. While
+     * that cache is fresh nothing looks wrong, and the first visible symptom is every pull request failing
+     * simultaneously the moment the freshness budget runs out. Three properties turn that cliff into a slope, and
+     * each is pinned here because each is the kind of thing a later edit removes without noticing: the age
+     * and remaining margin are published in the job summary along with which path produced the database, an
+     * approaching expiry is announced before it fails, and the failure names its own reason so an infrastructure
+     * outage cannot be read as a vulnerability.</p>
      */
     @Test
     void databaseFreshnessAndFailureReasonsAreObservableBeforeAndWhenTheyStopTheBuild() throws IOException {
@@ -165,28 +169,13 @@ class DependencyCheckWorkflowContractTest {
      * A summary that names where the scanned database came from is the only continuous evidence that
      * {@code NVD_API_KEY} is still being read.
      *
-     * <p>The sentinel has recorded {@code refreshedBy} from the start, and its writer states why: so a summary can
-     * name the path without re-deriving it. Nothing read it. All three call sites of the freshness report passed a
-     * literal instead, and the pull-request one -- the only summary anyone opens daily -- passed a literal that
-     * describes how the database reached the run rather than how it was produced. It said {@code trusted cache
-     * restored for this pull request} whether the refresh behind that cache had used the key or not. The key
-     * disappearing would therefore have changed nothing visible until the 72h budget expired three days later,
-     * under {@code STALE_DATABASE} -- the same reason a legitimately old cache produces.</p>
+     * <p>If the pull-request summary said how the database reached the run and not how it was produced, a key that
+     * disappears would change nothing visible until the freshness budget expires, under {@code STALE_DATABASE}, the reason
+     * a legitimately old cache gives too.</p>
      *
-     * <p>The assertion that should have caught this was green on the wrong subject: it checked that the template
-     * {@code | Obtained via | ${source_label} |} existed in the reporting script, while its own message promised
-     * that the summary tells an API-key refresh apart from the fallback. A template accepts any string. What
-     * follows pins the chain end to end -- the writer records the provenance, the reader re-emits it on the only
-     * path the pull-request step reads, and that step extracts it and passes it on -- because a break anywhere
-     * along that chain degrades into {@code unknown} without failing anything.</p>
-     *
-     * <p>Every rule below was broken and its failure observed before this test was accepted, because the
-     * assertion it replaces was green on the very literal its message claimed to forbid. Measured on
-     * 2026-09-17: removing the extraction line, letting the literal reappear anywhere in the step, renaming the
-     * key the writer records, pointing the reader at another key, and deleting the reader OK-path re-emission
-     * each failed exactly one assertion. Putting the literal back at the call site, dropping the
-     * {@code :-unknown} default, and drifting the API-key label each failed two, the second being in
-     * {@link #databaseFreshnessAndFailureReasonsAreObservableBeforeAndWhenTheyStopTheBuild()}.</p>
+     * <p>The chain is pinned end to end: the writer records the provenance, the reader re-emits it on the only path the
+     * pull-request step reads, and that step extracts it and passes it on. A break anywhere along it degrades into
+     * {@code unknown} without failing anything, and a check of the summary template alone accepts any string.</p>
      */
     @Test
     void theProvenancePublishedOnAPullRequestIsReadFromTheSentinelNotFromALiteral() throws IOException {
@@ -229,27 +218,20 @@ class DependencyCheckWorkflowContractTest {
                 "- name: Save trusted Dependency-Check database");
         assertTrue(trustedUpdate.contains("\"${DEPENDENCY_CHECK_SCHEMA_VERSION}\" \"NVD API key refresh\""),
                 "the API-key path must keep writing this exact label into the sentinel: it is the string a later "
-                        + "pull-request summary echoes to prove the secret was read, and the branch pinned to "
-                        + "12.2.2 writes the same one, so one literal identifies the key path on both");
+                        + "pull-request summary echoes to prove the secret was read");
     }
 
     /**
-     * A provenance this branch cannot have produced is a deviation worth naming and never worth refusing.
+     * A provenance the update step cannot have produced is a deviation worth naming and never worth refusing.
      *
-     * <p>Pinned to Dependency-Check 13.1.0, a refresh performed here carries one of two labels: the API-key
-     * refresh or the data-feed refresh. Anything else was written somewhere else, and there are exactly two ways
-     * that happens. One is legitimate: the branch still pinned to 12.2.2 refreshes anonymously and writes the same
-     * H2 schema. The other is that the sentinel writer of this branch stopped running and nobody knows it yet.</p>
+     * <p>A refresh performed by the update step carries one of two labels: the API-key refresh or the data-feed
+     * refresh. Any other provenance means that something else wrote the sentinel, or that the sentinel carries
+     * none.</p>
      *
-     * <p>The two are indistinguishable from the sentinel alone, so the step warns and lets the scan proceed.
-     * Refusing would close the documented bootstrap and discard a database that is perfectly readable and
-     * still inside its freshness budget -- and that budget already bounds how long the deviation can last.
-     * What the step may not do is pass over it in silence, which is what it did before: the lost-key case
-     * would then surface three days later as STALE_DATABASE, the same reason an honestly old cache gives.</p>
-     *
-     * <p>Each rule below was broken and its failure observed on 2026-09-17: removing the guard, downgrading the
-     * annotation to a plain log line, dropping the analyzer and ref from its text, dropping the RT-13 pointer,
-     * and adding an {@code exit 1} inside the block each failed exactly one assertion, this one.</p>
+     * <p>The step warns and lets the scan proceed. Refusing would discard a database that is perfectly readable and
+     * still inside its freshness budget -- and that budget already bounds how long the deviation can last. What the
+     * step may not do is pass over it in silence: the deviation would then surface only as STALE_DATABASE, the same
+     * reason an honestly old cache gives.</p>
      */
     @Test
     void aProvenanceThisBranchCannotHaveProducedIsWarnedAboutAndNeverRefused() throws IOException {
@@ -262,9 +244,8 @@ class DependencyCheckWorkflowContractTest {
                 "if [[ \"${refreshed_by:-unknown}\" != 'NVD API key refresh' "
                         + "&& \"${refreshed_by:-unknown}\" != 'NVD data feed refresh' ]]; then");
         assertTrue(deviation >= 0,
-                "the pull-request step must compare the provenance it publishes against the two labels a "
-                        + "refresh performed on this branch can produce, the API-key refresh and the data-feed "
-                        + "refresh");
+                "the pull-request step must compare the provenance it publishes against the two labels the update "
+                        + "step can write, the API-key refresh and the data-feed refresh");
 
         String warning = freshnessStep.substring(deviation, freshnessStep.indexOf("\n          fi", deviation));
         assertTrue(warning.contains("::warning::Dependency-Check database was obtained via"),
@@ -272,7 +253,11 @@ class DependencyCheckWorkflowContractTest {
         assertTrue(warning.contains("${plugin_version:-unknown}")
                         && warning.contains("${refreshed_on_ref:-unknown}"),
                 "the annotation must name which analyzer wrote the sentinel and on which ref, because that is "
-                        + "what tells the legitimate bootstrap apart from a secret that stopped being read");
+                        + "where the search for what wrote it starts");
+        assertTrue(warning.contains("read the update step of the last trusted run"),
+                "the annotation must say what to read next");
+        assertFalse(warning.contains("12.2.2") || warning.contains("bootstrapping"),
+                "main is the only long-lived branch, so no other branch may be given as the expected origin");
         assertTrue(warning.contains("RT-13"),
                 "the annotation must point at the risk it is the standing evidence for");
         assertFalse(warning.contains("exit "),
@@ -282,25 +267,13 @@ class DependencyCheckWorkflowContractTest {
     /**
      * A refresh that failed is not a refresh -- and it is also not, by itself, a reason to refuse the scan.
      *
-     * <p>The budget is the refusal, and it is already there: a database past
-     * {@code DEPENDENCY_CHECK_MAX_CACHE_AGE_HOURS} stops every scan, and a database with no sentinel at all
-     * stops it too. The no-key branch has always relied on exactly that -- it refreshes nothing, says so, and
-     * lets the budget decide. The key branch did not. It ran the refresh as a bare command under an exiting
-     * shell, so a key the NVD refuses killed the step outright while a trusted cache 15h old sat unused, and
-     * the failure surfaced as a raw Maven error rather than under a MORPHEUS reason. Observed on 2026-09-17:
-     * run 35269719882 on {@code develop}, {@code Error updating the NVD Data: Invalid API Key}.</p>
+     * <p>The budget is the refusal: a database past {@code DEPENDENCY_CHECK_MAX_CACHE_AGE_HOURS} stops every scan, and a
+     * database with no sentinel at all stops it too. A key the NVD refuses and an absent key both mean that the NVD API
+     * refreshed nothing: the data feeds are tried next, and nothing here refreshed the database only when they fail too.
+     * The causes get one handling, and stay distinguishable in every message through {@code refresh_skipped_because}.</p>
      *
-     * <p>An invalid or unactivated key is epistemically the same as an absent one: nothing here refreshed the
-     * feed. The two now converge on one handling and stay distinguishable in every message through
-     * {@code refresh_skipped_because}. What must not converge is what a failed refresh is allowed to leave
-     * behind -- no sentinel, and {@code updated=false}, so nothing downstream can mistake this run for a
-     * refresh or publish a cache in its name.</p>
-     *
-     * <p>Each rule below was broken and its failure observed on 2026-09-17: the refresh back as a bare
-     * command, the two causes collapsed into one string, the missing MORPHEUS reason, the literal back in the
-     * fallback summary, and the budget refusal removed each failed exactly one assertion. Moving
-     * {@code updated=true} out of the success branch failed two, the second in
-     * {@link #freshnessIsReadFromARefreshSentinelAndNeverFromAFileModificationTime()}.</p>
+     * <p>When both sources fail, the run writes no sentinel and leaves {@code updated=false}, so nothing downstream can
+     * mistake it for a refresh or publish a cache in its name.</p>
      */
     @Test
     void aRefreshThatFailedIsNotARefreshAndIsAlsoNotByItselfARefusal() throws IOException {
@@ -341,24 +314,14 @@ class DependencyCheckWorkflowContractTest {
     /**
      * A failed refresh names the key only when the log says the key was refused.
      *
-     * <p>Until 2026-09-22 every non-zero exit of the key-path refresh became "NVD_API_KEY was refused by the
-     * NVD" and a warning telling the operator to replace the key: an NVD outage, a 5xx, a quota, a network cut
-     * or an unreachable Maven repository all read as a bad key, and the recovery guide had to warn its reader not
-     * to believe the annotation before reading the log (finding CI-1). The step now captures its output the way
-     * both scan steps of the same file already do, and classifies on the marker the NVD printed when it did
-     * refuse the key: {@code Invalid API Key}, run 35269719882 on 2026-09-17. Everything else keeps the same
-     * fallback and the same budget, but under a cause that does not accuse the key.</p>
+     * <p>An NVD outage, a 5xx, a quota, a network cut and an unreachable Maven repository also end the refresh with a
+     * non-zero exit, and none of them is cured by replacing the key. The step classifies on the marker the NVD prints when
+     * it refuses the key, {@code Invalid API Key}; everything else gets the same fallback and the same budget, under a cause
+     * that does not accuse the key.</p>
      *
      * <p>Capturing through {@code tee} is only safe under {@code pipefail}: without it the condition would test
      * {@code tee}, which always succeeds, and a failed refresh would write the sentinel and publish a cache.
-     * The step sets it explicitly rather than relying on the default {@code shell: bash} flags.</p>
-     *
-     * <p>Each rule below was broken and its failure observed on 2026-09-22, each failing exactly its own
-     * assertion: the single attribution restored (no {@code grep}, one {@code else} naming the key), the other
-     * cause renamed to the refused-key string, the generic message told to replace the key, and
-     * {@code set -o pipefail} removed. The step itself was also run under {@code bash -eo pipefail} against a
-     * stub {@code mvnw} printing the 2026-09-17 marker, a 503, and a success: each took its own branch, and only
-     * the success wrote the sentinel and {@code updated=true}.</p>
+     * The step sets it explicitly, so it does not rely on the default {@code shell: bash} flags.</p>
      */
     @Test
     void aFailedRefreshNamesTheKeyOnlyWhenTheLogSaysTheKeyWasRefused() throws IOException {
@@ -399,8 +362,8 @@ class DependencyCheckWorkflowContractTest {
      *
      * <p>The goal coordinates in {@code security.yml} carry the version explicitly, so a POM bump that forgets
      * the workflow leaves CI scanning with a different analyzer than the one the build declares -- and what
-     * the workflow assumes of its refresh paths was established for the pinned version. Deriving the expectation from the POM is what keeps
-     * the two from drifting apart the way the D2 validators already did.</p>
+     * the workflow assumes of its refresh paths was established for the pinned version. The expectation is derived
+     * from the POM, so the two cannot drift apart.</p>
      */
     @Test
     void everyDependencyCheckInvocationUsesTheVersionTheRootPomPins() throws IOException {
@@ -429,19 +392,13 @@ class DependencyCheckWorkflowContractTest {
     /**
      * The cache key must answer whether this analyzer can read this database, and only the schema decides that.
      *
-     * <p>The key used to carry the plugin version, with a restore-key falling back to the previous one. That
-     * pair contradicted itself: if the version in the key meant anything the fallback discarded the meaning,
-     * and if it meant nothing the key was decoration. Measured rather than assumed, it meant nothing --
-     * Dependency-Check 12.2.2 and 13.0.0 both declare {@code data.version=5.6} and ship byte-identical
-     * {@code data/initialize.sql} and {@code data/dbStatements.properties}, because upstream changed the schema
-     * at 12.2.2 and not at 13.0.0. So the fallback was not the defect it looked like, and the plugin-versioned
-     * key was: a routine bump orphaned a readable database, and the fallback added to compensate would have
-     * matched an unreadable one just as willingly had the schema really moved.</p>
+     * <p>The plugin version does not: Dependency-Check 12.2.2 and 13.0.0 both declare {@code data.version=5.6} and ship
+     * byte-identical {@code data/initialize.sql} and {@code data/dbStatements.properties}. A key that carried it would orphan
+     * a readable database at each routine bump.</p>
      *
-     * <p>Keyed on the schema the key means exactly one thing, and nothing is left to fall back to: a schema
-     * change yields a different key, no match, and an honest cold start. That is also the only outcome a
-     * fallback could have produced anyway, since every scan runs {@code -DautoUpdate=false}, under which
-     * Dependency-Check refuses a mismatched schema rather than migrating it.</p>
+     * <p>Keyed on the schema the key means exactly one thing, and nothing is left to fall back to: a schema change yields a
+     * different key, no match, and an honest cold start. A fallback could produce no other outcome, since every scan runs
+     * {@code -DautoUpdate=false}, under which Dependency-Check refuses a mismatched schema.</p>
      */
     @Test
     void theTrustedCacheIsKeyedOnTheSchemaVersionAndNeverFallsBackAcrossSchemas() throws IOException {
@@ -481,12 +438,9 @@ class DependencyCheckWorkflowContractTest {
     /**
      * Freshness must be a fact a refresh recorded, never an mtime the filesystem happened to leave behind.
      *
-     * <p>The previous probe read {@code stat -c %Y} on whichever file {@code find ... -print -quit} reached
-     * first, which is neither the database nor the newest file, and compared it to now. Two further mechanisms
-     * made that number meaningless even had it picked the right file: {@code actions/cache} restores through
-     * tar, which preserves mtimes, so the timestamp describes the last write by Dependency-Check rather than
-     * the restore; and an incremental {@code update-only} that rewrites nothing leaves an old mtime on a
-     * current database. The 54h age the first freshness report published was that artefact, not an age.</p>
+     * <p>An mtime says nothing here: {@code actions/cache} restores through tar, which preserves mtimes, so the timestamp
+     * describes the last write by Dependency-Check and not the restore; and an incremental {@code update-only} that rewrites
+     * nothing leaves an old mtime on a current database.</p>
      *
      * <p>The sentinel is written by the refresh itself, so its presence is evidence and its absence is the
      * absence of evidence -- which is not freshness. It carries the writing plugin version, which is what makes
@@ -670,11 +624,11 @@ class DependencyCheckWorkflowContractTest {
     /**
      * The gate has two refresh sources, so no single secret can stop it.
      *
-     * <p>The anonymous NVD API refresh is never attempted (broken in Dependency-Check 13.0.0, #8715), which leaves
-     * {@code NVD_API_KEY} as the only possible writer of the trusted sentinel through the API: a refused, revoked or
-     * removed key would alone stop every scan 72 hours later (AUD-DEP-07, RT-13). The data-feed path of the same analyzer
-     * reads the CVE JSON 2.0 feeds the NVD publishes, needs no key, and never reaches the API client the upstream
-     * defect broke.</p>
+     * <p>The anonymous NVD API refresh is never attempted, by decision
+     * ({@link #theWorkflowRefreshesTheDatabaseFromExactlyTheTwoNamedSources()}), which leaves {@code NVD_API_KEY} as
+     * the only possible writer of the trusted sentinel through the API: a refused, revoked or removed key would alone
+     * stop every scan 72 hours later (AUD-DEP-07, RT-13). The data-feed path of the same analyzer reads the CVE JSON
+     * 2.0 feeds the NVD publishes, needs no key, and never reaches the API client.</p>
      *
      * <p>What is pinned: the data-feed refresh runs whenever the key path did not refresh -- whatever the cause --
      * and before the cache fallback; it never reads the key; a success is a refresh like the other, with the
@@ -725,6 +679,127 @@ class DependencyCheckWorkflowContractTest {
                 "a data-feed refresh that failed must neither date the database nor publish a cache");
         assertTrue(onFailure.contains("MORPHEUS_DEPENDENCY_CHECK_REFRESH=REFRESH_FAILED"),
                 "a data-feed refresh that failed keeps the failed-refresh reason code");
+    }
+
+    /**
+     * Intent: the security workflow has no refresh source other than the two named ones, the NVD API with the key and
+     * the NVD data feeds. The anonymous API update is ruled out by decision: it queries the same service, so it survives
+     * no outage the other two do not. The mechanism is textual because the target is a workflow file.
+     *
+     * <p>Every Dependency-Check command written in the workflow is read, with all its goals and whatever the spelling of
+     * its version. Only a command whose goals are all {@code aggregate}, with {@code -DautoUpdate=false}, is no refresh:
+     * without that option a scan refreshes the database too, from the API and without the key. What is not read: a
+     * script the workflow calls, the other workflows, and a command whose coordinates and goal are both variables.</p>
+     */
+    @Test
+    void theWorkflowRefreshesTheDatabaseFromExactlyTheTwoNamedSources() throws IOException {
+        assertEquals(List.of(), refreshSourceProblems(securityWorkflow()),
+                "security.yml must refresh the database once with NVD_API_KEY, once from the NVD data feeds, and from "
+                        + "nowhere else (RT-13)");
+    }
+
+    /** Plants each way of adding or losing a source in the real workflow, and expects the command to be named. */
+    @Test
+    void aRefreshSourceAddedToOrRemovedFromTheWorkflowIsRefusedNamingTheCommand() throws IOException {
+        String security = securityWorkflow();
+        String fallback = "          if [[ -n \"${refresh_skipped_because}\" ]]; then\n            facts=";
+        String anonymous = "./mvnw -Pd2-security org.owasp:dependency-check-maven:13.1.0:update-only";
+
+        assertEquals(List.of("neither the key nor the data feeds: " + anonymous),
+                refreshSourceProblems(replaceOnce(security, fallback,
+                        "          " + anonymous.replace(" org.owasp", " \\\n            org.owasp") + "\n" + fallback)),
+                "an anonymous update after the data feeds");
+        assertEquals(List.of("neither the key nor the data feeds: ./mvnw dependency-check:update-only"),
+                refreshSourceProblems(replaceOnce(security, fallback,
+                        "          true && ./mvnw dependency-check:update-only\n" + fallback)),
+                "an anonymous update by the plugin prefix, chained to another command");
+
+        String key = "-DnvdApiKeyEnvironmentVariable=NVD_API_KEY ";
+        assertEquals(List.of("2 commands refresh with the key, expected 1"),
+                refreshSourceProblems(replaceOnce(security, fallback,
+                        "          " + anonymous.replace("org.owasp", key + "org.owasp") + "\n" + fallback)),
+                "a second update with the key");
+        assertEquals(List.of("0 commands refresh from the data feeds, expected 1",
+                        "neither the key nor the data feeds: ./mvnw -Pd2-security \"-DdataDirectory=${data_dir}\" "
+                                + "org.owasp:dependency-check-maven:13.1.0:update-only 2>&1"),
+                refreshSourceProblems(replaceOnce(security,
+                        "              \"-DnvdDatafeedUrl=${NVD_DATAFEED_URL}\" \\\n", "")),
+                "the data-feed update that lost its address");
+
+        List<String> scan = refreshSourceProblems(security.replaceFirst(" +-DautoUpdate=false \\\\\\n", ""));
+        assertEquals(1, scan.size(), scan::toString);
+        assertTrue(scan.getFirst().startsWith("neither the key nor the data feeds: ")
+                && scan.getFirst().contains("dependency-check-maven:13.1.0:aggregate"), scan::toString);
+    }
+
+    /** Plants the spellings that hide a refresh: a version or a goal that is not a literal, and a second goal. */
+    @Test
+    void aRefreshIsRefusedHoweverItsVersionAndItsGoalsAreWritten() throws IOException {
+        String security = securityWorkflow();
+        String fallback = "          if [[ -n \"${refresh_skipped_because}\" ]]; then\n            facts=";
+        List<String> hidden = List.of(
+                "./mvnw org.owasp:dependency-check-maven:${DEPENDENCY_CHECK_PLUGIN_VERSION}:update-only",
+                "./mvnw org.owasp:dependency-check-maven:LATEST:update-only",
+                "./mvnw -DautoUpdate=false org.owasp:dependency-check-maven:13.1.0:${goal}",
+                "./mvnw -DautoUpdate=false dependency-check:aggregate dependency-check:update-only",
+                "./mvnw \"${PLUGIN}:update-only\"",
+                "./mvnw \"-Dx=a # b\" dependency-check:update-only");
+
+        List<String> accepted = new ArrayList<>();
+        for (String command : hidden) {
+            List<String> problems = refreshSourceProblems(
+                    replaceOnce(security, fallback, "          " + command + "\n" + fallback));
+            if (!problems.equals(List.of("neither the key nor the data feeds: " + command))) {
+                accepted.add(command + " -> " + problems);
+            }
+        }
+        assertEquals(List.of(), accepted, "each planted command must be the one problem reported");
+    }
+
+    private static String securityWorkflow() throws IOException {
+        return Files.readString(RepositoryRoot.locate().resolve(".github/workflows/security.yml"))
+                .replace("\r\n", "\n");
+    }
+
+    private static String replaceOnce(String text, String target, String replacement) {
+        assertEquals(1, text.split(Pattern.quote(target), -1).length - 1,
+                () -> "security.yml must hold this text once for the violation to be planted: " + target);
+        return text.replace(target, replacement);
+    }
+
+    private static List<String> refreshSourceProblems(String workflow) {
+        String commands = workflow.replaceAll("(?m)^\\s*#.*$|\\s#[^\"'\\n]*$", "").replaceAll("\\\\\\n\\s*", "");
+        Pattern coordinates = Pattern.compile("\\S*dependency-check(?:-maven)?:\\S+|\\S*:update-only\\S*");
+        int withTheKey = 0;
+        int fromTheDataFeeds = 0;
+        List<String> neither = new ArrayList<>();
+        for (String command : commands.split("\\n|&&|\\|\\|?|;")) {
+            List<String> goals = coordinates.matcher(command).results()
+                    .map(found -> found.group().replaceAll("[\"']", ""))
+                    .map(found -> found.substring(found.lastIndexOf(':') + 1))
+                    .toList();
+            boolean scansOnly = goals.stream().allMatch("aggregate"::equals) && command.contains("-DautoUpdate=false");
+            if (goals.isEmpty() || scansOnly) {
+                continue;
+            }
+            if (command.contains("-DnvdApiKeyEnvironmentVariable=NVD_API_KEY")) {
+                withTheKey++;
+            } else if (command.contains("\"-DnvdDatafeedUrl=${NVD_DATAFEED_URL}\"")) {
+                fromTheDataFeeds++;
+            } else {
+                neither.add("neither the key nor the data feeds: "
+                        + command.strip().replaceFirst("^(?:run: |if )", ""));
+            }
+        }
+        List<String> problems = new ArrayList<>();
+        if (withTheKey != 1) {
+            problems.add(withTheKey + " commands refresh with the key, expected 1");
+        }
+        if (fromTheDataFeeds != 1) {
+            problems.add(fromTheDataFeeds + " commands refresh from the data feeds, expected 1");
+        }
+        problems.addAll(neither);
+        return problems;
     }
 
     /**

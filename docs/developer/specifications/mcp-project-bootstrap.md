@@ -36,14 +36,16 @@ projet sans son chemin : le dernier nom du répertoire (`workspaceName`) et le s
 | Argument | Obligatoire | Sens |
 |---|---|---|
 | `projectId` | oui | le projet, tel que `list_projects` le rend |
-| `revision` | non | la révision des sources, enregistrée avec le snapshot, jamais vérifiée |
+| `revision` | non | la révision des sources, jamais vérifiée ; enregistrée avec le snapshot si l'appel publie, sinon rendue par `unattachedRevision` quand le snapshot `ACTIVE` en porte une autre |
 
 `[EXISTANT VÉRIFIÉ]` L'outil relit le workspace enregistré par le provider enregistré. Il force la publication dans un seul
 cas, un projet sans snapshot `ACTIVE` ; sinon un appel sans changement rend `published=false` et les décomptes du snapshot
-en vigueur. Un client ne peut pas forcer : c'est un geste de la CLI (`sync --force`).
+en vigueur. Un client ne peut pas forcer : c'est un geste de la CLI (`sync --force`). Il ne peut pas non plus remplacer un snapshot
+composé avec un autre provider : l'outil refuse, et sa description comme les instructions du serveur disent de ne pas réessayer et de
+demander à l'utilisateur `morpheus composition sync` ([`project-synchronization`](project-synchronization.md), R6).
 
 Le reçu a les clés de HTTP, écrites une fois par `ProjectSynchronizationPublicView` : `projectId`, `snapshotId`, `mode`,
-`fullRebuildReason`, `sourceCount`, `requirementCount`, `traceabilityLinkCount`, `diagnosticCount`, `published`,
+`fullRebuildReason`, `unattachedRevision`, `sourceCount`, `requirementCount`, `traceabilityLinkCount`, `archivedChangesLeftOut`, `diagnosticCount`, `published`,
 `diagnostics`. Les diagnostics sont ceux que la lecture a produits, sans filtre : le serveur MCP n'est servi qu'en STDIO, à
 un client du même poste (ADR-0179).
 
@@ -56,6 +58,7 @@ un client du même poste (ADR-0179).
 | provider que le lanceur n'embarque pas | le provider enregistré et ceux qui sont disponibles |
 | racine qui n'est pas un répertoire local | le projet et le schéma de sa racine |
 | répertoire absent ou déplacé | le projet, et que `list_projects` rend son chemin |
+| snapshot `ACTIVE` composé avec un autre provider | les providers, `morpheus composition sync --project <id>`, et que réessayer donne le même refus |
 | scan incomplet | les échecs, sans chemin du serveur |
 | lecture refusée par le provider | la raison et ses diagnostics d'erreur, sans chemin du serveur |
 | état déplacé par une autre synchronisation, contenu ou identités refusés | la raison |
@@ -85,7 +88,7 @@ planificateur et de la reprise, chacun testé de son côté.
 
 ### Aucun enregistrement (R3)
 
-`[DÉCISION]` Quel répertoire du poste MORPHEUS lit est le choix d'une personne, pas du modèle (ADR-0193). Un projet absent
+`[DÉCISION]` Quel répertoire du poste MORPHEUS lit est le choix d'une personne, pas du modèle (ADR-0194). Un projet absent
 de `list_projects` s'enregistre par `morpheus projects add --workspace <répertoire>`, et les instructions du serveur le
 disent.
 
@@ -173,7 +176,7 @@ sequenceDiagram
         Frame-->>Client: échec d'outil, base non ouverte
     else projet, provider ou répertoire introuvable
         Tools-->>Client: échec d'outil qui le nomme
-    else scan incomplet ou lecture refusée
+    else ACTIVE composé, scan incomplet ou lecture refusée
         Tools->>UC: synchronize
         UC-->>Tools: refus avec ses raisons
         Tools-->>Client: échec d'outil, ACTIVE inchangé
@@ -198,7 +201,7 @@ Aucune de ces branches ne ferme la session.
 
 | Exigence | Scénario | Diagramme | Changement | Preuve |
 |---|---|---|---|---|
-| R1 | Base avec deux projets | composants | changement actif | [`RegisteredProjectsAreListedAlikeByTheCliAndMcpTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/RegisteredProjectsAreListedAlikeByTheCliAndMcpTest.java) ; [`MorpheusProjectMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusProjectMcpToolsTest.java)`#theRegisteredProjectsAreListedInTheOrderOfTheStoreWithTheirWorkspaceAndProvider`, `#listingReadsNoWorkspaceAndWritesNothing` |
+| R1 | Base avec deux projets | composants | `2026-12-26-let-an-mcp-client-list-projects-and-synchronize-one` | [`RegisteredProjectsAreListedAlikeByTheCliAndMcpTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/cli/RegisteredProjectsAreListedAlikeByTheCliAndMcpTest.java) ; [`MorpheusProjectMcpToolsTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/MorpheusProjectMcpToolsTest.java)`#theRegisteredProjectsAreListedInTheOrderOfTheStoreWithTheirWorkspaceAndProvider`, `#listingReadsNoWorkspaceAndWritesNothing` |
 | R1 | Base sans projet | — | idem | `MorpheusProjectMcpToolsTest#aDatabaseWithoutAProjectAnswersAnEmptyPage` |
 | R1 | Page suivante | — | idem | `MorpheusProjectMcpToolsTest#twoPagesOfThreeProjectsNameEachProjectOnce`, `#aPageOutOfBoundsIsRefusedBeforeTheDatabaseIsOpened` |
 | R1 | Argument inconnu | séquence | idem | [`McpFailureContractTest`](../../../morpheus-mcp/src/test/java/com/morpheus/mcp/McpFailureContractTest.java)`#anUnknownArgumentIsRefusedBeforeAnyHandlerSeesIt` (tous les outils servis) |
@@ -210,7 +213,7 @@ Aucune de ces branches ne ferme la session.
 
 ## Sources
 
-- Décisions : [DATA-0193](../../architecture/adr/DATA-0193-publication-complete-par-un-seul-cas-d-usage.md) (points 6 et 8),
+- Décisions : [DATA-0194](../../architecture/adr/DATA-0194-publication-complete-simple-ou-composee-par-les-cas-d-usage-de-l-application.md) (points 8 et 10),
   [ARCH-0149](../../architecture/adr/ARCH-0149-une-commande-et-un-outil-sont-servis-par-une-classe-de-capacite.md),
   [ARCH-0179](../../architecture/adr/ARCH-0179-servir-mcp-par-le-sdk-java-officiel-en-stdio.md), BE-0151 (page commune),
   BE-0106 (échéance).

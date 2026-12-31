@@ -3,6 +3,7 @@ package com.morpheus.cli;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.cli.command.CliExitCode;
+import com.morpheus.cli.command.DeclaredActionOptions;
 import com.morpheus.cli.launch.ApiLaunchOptions;
 import com.morpheus.cli.launch.McpLaunchOptions;
 import com.morpheus.cli.launch.RemoteApiLaunchOptions;
@@ -22,13 +23,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -52,13 +58,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * not exist, a policy pack that is not active in the scope, a server identity command run where no auth file exists
  * yet -- exits 3 or 4, never 2. Any usage refusal fails the guard, with no exemption list.</p>
  *
- * <p>What it does not prove. It proves that no documented invocation is refused <em>as usage</em>; an exit code other
- * than 2 counts as acceptance. So it cannot see a documented invocation that a command refuses only after resolving
- * state, when the store is empty: a command that looks an entity up before validating its options fails with 3 or 4
- * whatever the options are, and hides what the parser would have said next. Optional groups are never passed, so a
- * bracketed option the parser does not recognise stays invisible; value alternatives ({@code --role READ|WRITE|ADMIN})
- * are exercised on their first branch only, and any word that follows an option is taken for its value, so a command
- * alternative written after a boolean flag would be exercised on its first branch too.</p>
+ * <p>A usage line and the options of its command are held equal both ways. Each bracketed option is added to the
+ * documented invocation, alone or with the state it depends on, and must not be refused as usage; {@code [query
+ * options]} stands for the bracketed options of the {@code query execute} line, and any other reference fails. Each
+ * option the help writes, or a per-action table declares, that a line does not carry is added too, and the command
+ * must refuse the option itself: any other answer means it was read. The global options, {@code [layout]} and the help
+ * commands are not judged.</p>
+ *
+ * <p>What it does not prove. An exit code other than 2 counts as acceptance, so it cannot see a documented invocation
+ * that a command refuses only after resolving state, when the store is empty: a command that looks an entity up before
+ * validating its options fails with 3 or 4 whatever the options are, and hides what the parser would have said next.
+ * An option that a command accepts, that no table declares and that the whole help never writes is not tried. Value
+ * alternatives ({@code --role READ|WRITE|ADMIN}) are exercised on their first branch only, and any word that follows an
+ * option is taken for its value, so a command alternative written after a boolean flag would be exercised on its first
+ * branch too.</p>
  */
 class MorpheusHelpInvocationsParseTest {
     private static final String PROBE_WITHOUT_PIN =
@@ -75,6 +88,24 @@ class MorpheusHelpInvocationsParseTest {
     private static final List<String> PROJECT_ALWAYS_GIVEN = List.of("--expected-revision", "--confirm", "--portfolio");
 
     private static final String IDENTITY = "[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+    private static final Pattern BRACKETED = Pattern.compile("\\[([^\\[\\]]*)\\]");
+    private static final String QUERY_OPTIONS = "[query options]";
+    private static final Set<String> GLOBAL_OPTIONS = Set.of("--json", "--data-dir", "--config-dir", "--db");
+    /** An option accepted only with the state {@code ABANDONED} of another option of its line, and that option. */
+    private static final Map<String, String> ACCEPTED_ONLY_WITH_ABANDONED = Map.of(
+            "change-orchestration state --abandonment-reason", "--lifecycle",
+            "change-orchestration transition-check --abandonment-reason", "--to",
+            "change-orchestration transition-check --from-abandonment-reason", "--from",
+            "lifecycle apply --abandonment-reason", "--to");
+    /** A value the command accepts, where what the help writes after the option names a shape rather than a value. */
+    private static final Map<String, String> EXAMPLE_VALUES = Map.of("--sort", "title:asc", "--fields", "title");
+    /** No reasoning adapter is packaged: refusing an unknown one is the proof that the option is read. */
+    private static final Map<String, String> VALUE_REFUSAL_THAT_PROVES_THE_OPTION =
+            Map.of("--adapter", "unknown reasoning adapter: ");
+
+    /** The analysis options whose value is read before the action refuses them. */
+    private static final Map<String, String> ABSENT_VALUES = Map.of("--max-claims", "1", "--param", "k=v");
 
     private int runs;
 
@@ -179,6 +210,94 @@ class MorpheusHelpInvocationsParseTest {
     }
 
     @Test
+    void noCommandAcceptsAnOptionItsUsageLineDoesNotCarry() throws IOException {
+        assertEquals(List.of(), undocumentedOptions(help()), "options accepted and absent from the usage line");
+    }
+
+    @Test
+    void everyBracketedOptionOfTheHelpIsAccepted() throws IOException {
+        assertEquals(List.of(), refusedOptionalOptions(help()), "bracketed options the command refuses");
+    }
+
+    @Test
+    void theGuardNamesTheOptionsAUsageLineLeavesOut() throws IOException {
+        String line = "morpheus [--json] policy audit --id ID";
+
+        assertEquals(List.of(line + " -> --limit is accepted and not on the line",
+                line + " -> --offset is accepted and not on the line"), undocumentedOptions("  " + line + "\n"));
+    }
+
+    @Test
+    void theGuardRefusesAHelpItReadsNoOptionFrom() {
+        AssertionError failure = assertThrows(AssertionError.class, () -> undocumentedOptions(""));
+
+        assertTrue(failure.getMessage().contains("no option was tried"), failure.getMessage());
+    }
+
+    @Test
+    void theGuardRefusesABracketedOptionTheCommandDoesNotKnow() throws IOException {
+        String planted = "morpheus [--json] projects list [--page N]";
+        String valid = "morpheus [--json] requirements find [--offset N]";
+
+        List<String> refused = refusedOptionalOptions("  " + planted + "\n  " + valid + "\n");
+
+        assertEquals(1, refused.size(), refused.toString());
+        assertTrue(refused.getFirst().startsWith(planted + " -> --page is refused: "), refused.getFirst());
+        assertTrue(refused.getFirst().contains("unknown option: --page"), refused.getFirst());
+    }
+
+    @Test
+    void theGuardRefusesAHelpItReadsNoBracketedOptionFrom() {
+        AssertionError failure = assertThrows(AssertionError.class,
+                () -> refusedOptionalOptions("  morpheus [--json] projects list\n"));
+
+        assertTrue(failure.getMessage().contains("no bracketed option was tried"), failure.getMessage());
+    }
+
+    /** A per-action table the guard does not read would leave its options out of the vocabulary. */
+    @Test
+    void everyPerActionTableOfTheAdaptersFeedsTheVocabulary() throws IOException {
+        Path commands = RepositoryRoot.locate().resolve("morpheus-cli/src/main/java/com/morpheus/cli/command");
+        Pattern declaration = Pattern.compile("static final [^=;(]*?\\b(\\w*ACTION_OPTIONS)\\s*=");
+        Set<String> declared = new TreeSet<>();
+        try (Stream<Path> sources = Files.list(commands)) {
+            for (Path source : sources.toList()) {
+                String name = source.getFileName().toString().replace(".java", "");
+                declaration.matcher(Files.readString(source)).results()
+                        .forEach(table -> declared.add(name + "." + table.group(1)));
+            }
+        }
+
+        assertFalse(declared.isEmpty(), "no per-action table found under " + commands);
+        assertEquals(declared, DeclaredActionOptions.actionTables());
+    }
+
+    @Test
+    void theGuardRefusesAReferenceTheHelpDoesNotDescribe() {
+        String help = "  morpheus [--json] views archive --id ID --expected-revision N [view options]\n";
+
+        AssertionError failure = assertThrows(AssertionError.class, () -> refusedOptionalOptions(help));
+
+        assertTrue(failure.getMessage().contains("[view options]"), failure.getMessage());
+    }
+
+    @Test
+    void theReasonOfAnAbandonmentIsTriedWithTheStateThatAcceptsIt() {
+        assertEquals("morpheus change-orchestration state --change ID --lifecycle ABANDONED --abandonment-reason REASON",
+                withOption("morpheus change-orchestration state --change ID", "--abandonment-reason REASON"));
+        assertEquals("morpheus lifecycle apply --to ABANDONED --abandonment-reason REASON",
+                withOption("morpheus lifecycle apply --to STATE", "--abandonment-reason REASON"));
+    }
+
+    @Test
+    void theQueryOptionsReferenceStandsForTheOptionsOfTheQueryLine() {
+        List<String> lines = resolvedLines("  morpheus query execute --entity TYPE [--filter DSL] [--limit N]\n"
+                + "  morpheus views create --name NAME [query options]\n");
+
+        assertEquals("morpheus views create --name NAME [--filter DSL] [--limit N]", lines.get(1));
+    }
+
+    @Test
     void anInvocationExpandsEveryCommandAlternativeAndKeepsTheFirstValue() {
         assertEquals(List.of("morpheus policy override list --project ID", "morpheus policy override list --portfolio ID"),
                 invocations("morpheus [--json] policy override list (--project ID | --portfolio ID)"));
@@ -198,6 +317,140 @@ class MorpheusHelpInvocationsParseTest {
 
         assertEquals(List.of("morpheus version", "morpheus paths"), usages.invocations());
         assertEquals(2, usages.commandBlock());
+    }
+
+    /**
+     * Tries on every documented command each option the help writes, or a per-action table declares, that its usage
+     * line does not carry. Only a refusal of the option itself clears it: any other answer, a usage refusal about its
+     * value included, means the command read it.
+     */
+    private List<String> undocumentedOptions(String help) throws IOException {
+        Set<String> vocabulary = new TreeSet<>(options(help));
+        vocabulary.addAll(DeclaredActionOptions.all());
+        vocabulary.removeAll(GLOBAL_OPTIONS);
+        List<String> found = new ArrayList<>();
+        int tried = 0;
+        for (String line : resolvedLines(help)) {
+            Set<String> written = options(line);
+            for (String invocation : judged(line)) {
+                for (String option : vocabulary) {
+                    if (written.contains(option) || isAnotherLineOfTheSameCommand(invocation, option)) {
+                        continue;
+                    }
+                    tried++;
+                    // A flag refused after its parsing is only seen without the value that precedes that refusal.
+                    String withValue = invocation + " " + option + " " + ABSENT_VALUES.getOrDefault(option, "value");
+                    if (!isRefused(withValue, option) && !isRefused(invocation + " " + option, option)) {
+                        found.add(line + " -> " + option + " is accepted and not on the line");
+                    }
+                }
+            }
+        }
+        assertTrue(tried > 0, "no option was tried: the guard judged nothing");
+        return found.stream().distinct().toList();
+    }
+
+    /** Tries on every documented command each option its usage line writes between brackets. */
+    private List<String> refusedOptionalOptions(String help) throws IOException {
+        List<String> refused = new ArrayList<>();
+        int tried = 0;
+        for (String line : resolvedLines(help)) {
+            for (String invocation : judged(line)) {
+                for (String written : bracketed(line)) {
+                    tried++;
+                    String option = written.split(" ")[0];
+                    refusal(withOption(invocation, written))
+                            .filter(reason -> !VALUE_REFUSAL_THAT_PROVES_THE_OPTION.containsKey(option)
+                                    || !reason.contains(VALUE_REFUSAL_THAT_PROVES_THE_OPTION.get(option)))
+                            .ifPresent(reason -> refused.add(line + " -> " + option + " is refused: " + reason));
+                }
+            }
+        }
+        assertTrue(tried > 0, "no bracketed option was tried: the guard judged nothing");
+        return refused.stream().distinct().toList();
+    }
+
+    /** The invocations of a line that the two option guards judge: the help commands are not. */
+    private static List<String> judged(String line) {
+        return invocations(line.replace(OPTIONAL_PROJECT, "")).stream()
+                .filter(invocation -> !invocation.startsWith("morpheus help") && !invocation.equals("morpheus reason help"))
+                .toList();
+    }
+
+    /** {@code api --remote} has its own usage line: the flag selects it rather than being an option of {@code api}. */
+    private static boolean isAnotherLineOfTheSameCommand(String invocation, String option) {
+        return option.equals("--remote") && invocation.startsWith("morpheus api");
+    }
+
+    /** Whether the answer is a usage refusal of the option itself, rather than of its value or of anything else. */
+    private boolean isRefused(String invocation, String option) throws IOException {
+        String name = Pattern.quote(option) + "(?![a-z-])";
+        Pattern refusalOfTheOption = Pattern.compile("unknown option: " + name
+                + "|" + name + " is not (valid for |accepted by )"
+                + "|does not accept (" + name + "|command options|analysis options)"
+                + "|unknown (API launcher|MCP launcher|remote API) arguments: \\[.*" + name
+                + "|discover accepts only ");
+        return refusal(invocation).filter(message -> refusalOfTheOption.matcher(message).find()).isPresent();
+    }
+
+    /** The bracketed option, added to the invocation with the option of the same line it depends on. */
+    private static String withOption(String invocation, String written) {
+        String[] words = written.split(" ");
+        List<String> tokens = new ArrayList<>(List.of(invocation.split(" ")));
+        ACCEPTED_ONLY_WITH_ABANDONED.forEach((dependent, companion) -> {
+            String command = dependent.substring(0, dependent.lastIndexOf(' '));
+            if (dependent.endsWith(" " + words[0]) && invocation.startsWith("morpheus " + command + " ")) {
+                int at = tokens.indexOf(companion);
+                if (at >= 0) {
+                    tokens.set(at + 1, "ABANDONED");
+                } else {
+                    tokens.addAll(List.of(companion, "ABANDONED"));
+                }
+            }
+        });
+        tokens.add(words[0]);
+        if (words.length > 1) {
+            tokens.add(EXAMPLE_VALUES.getOrDefault(words[0], words[1].split("\\|")[0]));
+        }
+        return String.join(" ", tokens);
+    }
+
+    /** Every option written between brackets, one per alternative, as {@code --name} or {@code --name VALUE}. */
+    private static List<String> bracketed(String line) {
+        List<String> written = new ArrayList<>();
+        Matcher group = BRACKETED.matcher(line);
+        while (group.find()) {
+            String content = group.group(1);
+            if (content.equals("layout") || content.equals("COMMAND ...")) {
+                continue;
+            }
+            assertTrue(content.startsWith("--"), "the help refers to options it does not describe: [" + content + "]");
+            for (String alternative : content.split(" \\| ")) {
+                if (!GLOBAL_OPTIONS.contains(alternative.split(" ")[0])) {
+                    written.add(alternative.replace(" ...", ""));
+                }
+            }
+        }
+        return written;
+    }
+
+    /** The usage lines, {@code [query options]} replaced by the bracketed options of the {@code query execute} line. */
+    private static List<String> resolvedLines(String help) {
+        List<String> lines = documentedLines(help);
+        String queryOptions = lines.stream()
+                .filter(line -> line.contains(" query execute "))
+                .flatMap(line -> BRACKETED.matcher(line).results())
+                .map(MatchResult::group)
+                .filter(group -> !group.equals("[--json]"))
+                .collect(Collectors.joining(" "));
+        return queryOptions.isEmpty() ? lines
+                : lines.stream().map(line -> line.replace(QUERY_OPTIONS, queryOptions)).toList();
+    }
+
+    private static Set<String> options(String text) {
+        return Pattern.compile("--[a-z][a-z0-9-]*").matcher(text).results()
+                .map(MatchResult::group)
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     private static List<String> with(List<String> first, String... others) {
@@ -334,8 +587,23 @@ class MorpheusHelpInvocationsParseTest {
                 return "FRESH";
             case "--rules":
                 return "new|No findings|QUALITY_THRESHOLD|BLOCKER|FINDINGS|LTE|0";
+            case "--filter":
+                return "title contains \"security\"";
+            case "--evidence":
+                if (placeholder.equals("ID")) {
+                    break;
+                }
+                return "e1|OBSERVATION|subject|statement";
+            case "--repository", "--source-locator":
+                return "git:value";
+            case "--source":
+                return "FILE";
+            case "--abandonment-reason", "--from-abandonment-reason":
+                return "OBSOLETE";
             case "--tls-keystore", "--file":
                 return Files.writeString(tempDir.resolve("file-" + option.substring(2)), "x").toString();
+            case "--auth-file":
+                return tempDir.resolve("auth-file").toString();
             default:
                 break;
         }
@@ -344,7 +612,9 @@ class MorpheusHelpInvocationsParseTest {
             case "PATH" -> Files.createDirectories(tempDir.resolve("dir" + option)).toString();
             case "N", "PORT" -> option.equals("--port") ? "8765" : "1";
             case "HOST" -> "127.0.0.1";
-            case "NAME", "TEXT", "KEY", "ID_OR_NAME" -> "value";
+            case "NAME", "TEXT", "KEY", "ID_OR_NAME", "REV" -> "value";
+            case "BOTH" -> "BOTH";
+            case "ABANDONED" -> "ABANDONED";
             case "STATE" -> "PROPOSED";
             case "HEX" -> "0".repeat(64);
             case "READ" -> "READ";

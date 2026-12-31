@@ -8,6 +8,7 @@ import com.morpheus.application.quality.QualityFactValue;
 import com.morpheus.application.quality.QualityFinding;
 import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
@@ -79,7 +80,8 @@ public final class ChangeOrchestrationStateService {
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + active.id()));
         ChangeCompletenessAssessment assessment = completenessService.assessChange(active, content, changeId)
-                .orElseThrow(() -> new KnowledgeStoreException("change not found in ACTIVE snapshot: " + changeId));
+                .orElseThrow(() -> ProjectEntityNotFoundException.change(
+                        changeId, content.archivedChangesLeftOut()));
 
         List<Constraint> constraints = content.constraints().stream()
                 .filter(item -> item.changeId().equals(changeId))

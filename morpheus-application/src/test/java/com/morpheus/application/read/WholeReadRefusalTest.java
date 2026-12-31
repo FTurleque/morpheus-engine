@@ -27,7 +27,7 @@ class WholeReadRefusalTest {
 
     @Test
     void aBudgetRefusalFailsEveryRequestedCategoryUnderTheIngestionBudgetGroupAndReturnsNoContent() {
-        ProviderIngestionLimitException limit = new ProviderIngestionLimitException("too many lines");
+        ProviderIngestionLimitException limit = new ProviderIngestionLimitException("too many lines", "line count", "11 > 10", false);
 
         ProviderReadResult result = WholeReadRefusal.budgetExceeded(PROVIDER, "Some", REQUEST, limit);
 
@@ -63,7 +63,7 @@ class WholeReadRefusalTest {
                 PROVIDER, "Some source read failed", "some/source.md", REQUEST,
                 new IOException("cannot read C:\\Users\\someone\\secret\\source.md"));
         ProviderReadResult budget = WholeReadRefusal.budgetExceeded(
-                PROVIDER, "Some", REQUEST, new ProviderIngestionLimitException("over /home/someone/secret"));
+                PROVIDER, "Some", REQUEST, new ProviderIngestionLimitException("over /home/someone/secret", "line count", "11 > 10", false));
 
         assertEquals("Some source read failed: IOException", onlyDiagnostic(unreadable).message());
         assertEquals("Some content reader failed for group ingestion-budget: ProviderIngestionLimitException",
@@ -72,7 +72,7 @@ class WholeReadRefusalTest {
 
     @Test
     void aRefusalNeedsItsProviderItsRequestAndItsCause() {
-        ProviderIngestionLimitException limit = new ProviderIngestionLimitException("over");
+        ProviderIngestionLimitException limit = new ProviderIngestionLimitException("over", "line count", "11 > 10", false);
 
         assertEquals("provider", assertThrows(NullPointerException.class,
                 () -> WholeReadRefusal.budgetExceeded(null, "Some", REQUEST, limit)).getMessage());

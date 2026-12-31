@@ -16,8 +16,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
-import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -114,7 +112,7 @@ class HttpRoutesFamilyArchitectureTest {
     void noRouterWritesTheResponseItself() throws IOException {
         noClasses()
                 .that().resideInAPackage(ROUTES_PACKAGE + "..")
-                .should().callMethodWhere(target(name("sendResponseHeaders")))
+                .should().accessTargetWhere(AccessRules.methodNamed("sendResponseHeaders"))
                 .because("a router decides a route and hands the outcome on; setting the response headers and "
                         + "pushing the bytes belongs to MorpheusHttpResponseWriter, which owns them for the whole "
                         + "local facade")

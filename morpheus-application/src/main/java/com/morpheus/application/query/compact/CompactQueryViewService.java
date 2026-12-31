@@ -19,7 +19,6 @@ import com.morpheus.application.query.compact.CompactQueryTypes.TraceNodeView;
 import com.morpheus.application.query.compact.CompactQueryTypes.WarningView;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.store.RequirementVersionRecord;
-import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.traceability.ExternalTraceabilityView;
 import com.morpheus.application.traceability.TraceRequirementResult;
@@ -28,8 +27,10 @@ import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.decision.DesignDecision;
 import com.morpheus.domain.diagnostic.DiagnosticSeverity;
 import com.morpheus.domain.evidence.Evidence;
+import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.reference.ExternalReference;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.task.ImplementationTask;
 import com.morpheus.domain.traceability.TraceabilityEntityRef;
@@ -263,7 +264,7 @@ public final class CompactQueryViewService {
     }
 
     private TraceLinkView traceLink(TraceabilityLink link, Collector collector) {
-        link.evidenceIds().forEach(id -> collector.referenceEvidence(id.toString()));
+        link.evidenceIds().forEach(collector::referenceEvidence);
         return new TraceLinkView(
                 link.id().toString(),
                 traceNode(link.source()),
@@ -275,7 +276,7 @@ public final class CompactQueryViewService {
     }
 
     private ExternalReferenceView externalReference(ExternalTraceabilityView view, Collector collector) {
-        view.link().evidenceIds().forEach(id -> collector.referenceEvidence(id.toString()));
+        view.link().evidenceIds().forEach(collector::referenceEvidence);
         collector.externalWarning(view);
 
         Optional<ExternalReference> reference = view.reference();
@@ -294,32 +295,27 @@ public final class CompactQueryViewService {
     }
 
     private Collector collector(KnowledgeSnapshotMetadata snapshot) {
-        SnapshotBusinessContent content = contentStore.findSnapshotContent(snapshot.id())
-                .orElseThrow(() -> new KnowledgeStoreException(
-                        "published snapshot has no business-content projection for compact view: " + snapshot.id()));
-        if (!content.snapshotId().equals(snapshot.id())) {
-            throw new KnowledgeStoreException("business-content projection belongs to another snapshot: " + content.snapshotId());
-        }
-        return new Collector(content);
+        return new Collector(snapshot.id(), contentStore);
     }
 
     private static final Comparator<TraceNodeView> TRACE_NODE_ORDER = Comparator
             .comparing(TraceNodeView::kind)
             .thenComparing(TraceNodeView::identity);
 
+    /** Gathers what an answer cites, then reads that evidence and no other. */
     private static final class Collector {
-        private final Map<String, Evidence> evidenceById;
-        private final Set<String> referencedEvidenceIds = new TreeSet<>();
+        private final KnowledgeSnapshotId snapshotId;
+        private final SnapshotBusinessContentStore contentStore;
+        private final Set<EvidenceId> referencedEvidenceIds = new TreeSet<>(Comparator.comparing(EvidenceId::toString));
         private final Map<String, WarningView> warningsByKey = new TreeMap<>();
 
-        private Collector(SnapshotBusinessContent content) {
-            this.evidenceById = content.evidence().stream().collect(Collectors.toUnmodifiableMap(
-                    evidence -> evidence.id().toString(),
-                    evidence -> evidence));
+        private Collector(KnowledgeSnapshotId snapshotId, SnapshotBusinessContentStore contentStore) {
+            this.snapshotId = snapshotId;
+            this.contentStore = contentStore;
         }
 
         private ProvenanceView provenance(Provenance provenance) {
-            referenceEvidence(provenance.evidenceId().toString());
+            referenceEvidence(provenance.evidenceId());
             return new ProvenanceView(
                     provenance.providerId().toString(),
                     provenance.providerVersion(),
@@ -329,19 +325,24 @@ public final class CompactQueryViewService {
                     provenance.evidenceId().toString());
         }
 
-        private void referenceEvidence(String evidenceId) {
+        private void referenceEvidence(EvidenceId evidenceId) {
             referencedEvidenceIds.add(Objects.requireNonNull(evidenceId, "evidenceId"));
         }
 
         private List<EvidenceView> evidence() {
+            Map<EvidenceId, Evidence> held = contentStore.findEvidence(snapshotId, referencedEvidenceIds)
+                    .orElseThrow(() -> new KnowledgeStoreException(
+                            "published snapshot has no business-content projection for compact view: " + snapshotId))
+                    .stream()
+                    .collect(Collectors.toUnmodifiableMap(Evidence::id, evidence -> evidence));
             List<EvidenceView> result = new java.util.ArrayList<>();
-            for (String evidenceId : referencedEvidenceIds) {
-                Evidence evidence = evidenceById.get(evidenceId);
+            for (EvidenceId evidenceId : referencedEvidenceIds) {
+                Evidence evidence = held.get(evidenceId);
                 if (evidence == null) {
                     warning(
                             CompactWarningCode.EVIDENCE_NOT_FOUND,
                             "Referenced evidence is not available in the snapshot business-content projection",
-                            Map.of("evidenceId", evidenceId));
+                            Map.of("evidenceId", evidenceId.toString()));
                     continue;
                 }
                 result.add(new EvidenceView(

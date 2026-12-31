@@ -65,7 +65,7 @@ MORPHEUS_CONFIG_DIR
 MORPHEUS_DB
 ```
 
-Les options globales doivent précéder la commande.
+Une option globale s’écrit avant ou après la commande. Les serveurs `api` et `mcp` refusent `--json`.
 
 ## 3. Utilitaires
 
@@ -145,15 +145,36 @@ Le reçu dit ce qui a été fait. `published=true` : un snapshot vient d’être
 n’est publié, `mode=INCREMENTAL`. Dans les deux cas, `snapshotId`, `requirements` et `traceLinks` décrivent le snapshot
 `ACTIVE`, donc ce que les autres commandes rendent. `--force` publie même quand rien n’a changé.
 
+`sync` lit le projet par le seul provider avec lequel il est enregistré. Quand un autre provider a contribué au snapshot `ACTIVE`
+(§ 7), la commande est refusée avant toute lecture, même avec `--force` : code de sortie 4, `STATE_ERROR`. Deux remèdes :
+
+```bash
+morpheus composition sync --project <projectId>            # rafraîchir la composition
+morpheus sync --project <projectId> --replace-composition  # ne garder que le provider du projet
+```
+
+`--replace-composition` publie toujours. Le contenu des autres providers quitte le projet ; le snapshot composé reste dans
+l’historique.
+
+`--revision` nomme l’état des sources, par exemple un commit Git ; MORPHEUS ne la vérifie pas. Elle est enregistrée avec le
+snapshot que la commande publie. Quand rien n’est publié, le snapshot `ACTIVE` garde la sienne, `sync-status` continue de la
+rendre, et `unattachedRevision` nomme la révision demandée si elle en diffère (`none` sinon, `null` en JSON). Pour l’attacher sans
+changement de source : `sync --force --revision <revision>`, ou `composition sync --project <projectId> --revision <revision>` pour un projet composé. Un projet synchronisé avec une révision, puis sans, est publié une
+fois de plus (`REVISION_SIGNAL_LOST`).
+
+`archivedChangesLeftOut` est le nombre de changements archivés que ce snapshot n’a pas, parce que l’archive dépasse son budget
+de lecture (voir plus bas). Zéro : l’historique est complet.
+
 Quand une source ne peut pas être lue ou que son dossier manque, la commande est refusée (`source scan is incomplete`, code
 de sortie 4, `STATE_ERROR`) avant toute lecture. L’échec est enregistré, l’ancien snapshot `ACTIVE` reste en service et la
 synchronisation suivante publie en entier.
 
 La lecture d’un workspace est bornée en volume : taille d’un document, nombre de fichiers, octets lus, lignes, blocs,
-entités et évidence citée, comptés sur toute la lecture. Une ligne citée plusieurs fois dans un même fichier (par la
+entités et évidence citée. Le contenu courant (spécifications, changements en cours et leurs deltas) et l’archive OpenSpec
+(`openspec/changes/archive/`) ont chacun leur budget, aux mêmes bornes : l’archive ne prend rien au contenu courant. Une ligne citée plusieurs fois dans un même fichier (par la
 spécification, son exigence et son scénario) ne compte qu’une fois. Les bornes sont fixes et ne se règlent pas.
 
-Au-delà d’une borne, la synchronisation est refusée en bloc : toutes les catégories demandées sont `FAILED`, rien
+Quand le contenu courant dépasse une borne, la synchronisation est refusée en bloc : toutes les catégories demandées sont `FAILED`, rien
 n’est publié, et un diagnostic `INVALID_SOURCE` du groupe `ingestion-budget` dit quelle grandeur a dépassé sa borne.
 Son message prend l’une de deux formes :
 
@@ -164,8 +185,26 @@ Son message prend l’une de deux formes :
   seulement celui qu’on lisait quand le total a été atteint.
 
 Quand la lecture s’arrête avant de connaître la taille exacte, le message dit `more than <maximum>` au lieu de
-`<valeur> > <maximum>`. Réduire le volume lu (par exemple archiver des changements terminés) fait passer le total sous
-la borne.
+`<valeur> > <maximum>`. Le remède est de réduire le contenu courant : archiver un changement terminé retire ses fichiers et
+ses deltas du total ; une spécification trop longue se découpe si un seul document dépasse sa borne.
+
+Quand c’est l’archive qui dépasse une borne, la synchronisation publie : le contenu courant en entier, et les changements
+archivés les plus récents qui tiennent, chacun entier. Les autres sont laissés de côté et comptés dans
+`archivedChangesLeftOut`, et un avertissement `PARTIAL_INGESTION` nomme la borne atteinte. Un changement qui
+dépasse une borne à lui seul, par exemple par un document trop grand, est laissé de côté sans arrêter la lecture des plus anciens. Archiver un changement de plus ne réduit pas ce qui
+est lu d’une archive déjà trop grande : il en fait sortir un plus ancien. Un changement laissé de côté garde son identifiant
+et revient s’il tient de nouveau.
+
+L’avertissement `INGESTION_BUDGET_HALF_USED` annonce qu’une lecture a pris plus de la moitié d’une borne. Il nomme la session
+(`current` ou `archive`), la grandeur, le total et le maximum, et ne change rien à ce qui est publié. Pour `current`, le remède
+est le même que pour un refus ; pour `archive`, il annonce que les changements archivés les plus anciens cesseront d’être publiés.
+
+`sync` relève les fichiers du workspace, archive comprise, avant de les lire. Plus de 50 000 fichiers ou répertoires, un fichier de
+plus de 64 Mio ou plus de 2 Gio en tout refusent toujours la synchronisation.
+
+Quand le répertoire du projet a été déplacé, supprimé ou démonté, `sync` sort en `4` avec
+`project workspace is no longer a directory: <projectId>` et la racine enregistrée ; rien n’est modifié. Remettre le répertoire à cet
+emplacement, puis relancer. `analyze-change` et `composition sync` répondent de même.
 
 ## 7. Composition multi-provider
 
@@ -186,6 +225,17 @@ morpheus --json composition conflicts --project <projectId>
 ```
 
 `composition sync` construit la vue à partir des providers réels compatibles. **OpenSpec** et **Structured Markdown** peuvent être composés dans un même projet.
+
+La commande publie à chaque appel et met à jour `sync-status` : la révision, et le nombre de sources de tous les providers. Elle est
+refusée en entier, code de sortie 4, et le snapshot `ACTIVE` reste en service, dans trois cas :
+
+- un provider ne prend plus en charge le répertoire alors que ses sources sont là : `openspec/config.yaml` sans schéma, au schéma non
+  pris en charge, ou supprimé après une composition. Le message donne le provider et la raison, rien n’est écrit ;
+- une source ne peut pas être relevée : le message donne la source et la raison ;
+- un provider ne lit pas une catégorie : le message donne le provider, les catégories et l’erreur.
+
+Corriger la source, puis relancer. Pour retirer un provider de la composition, supprimer son répertoire (`openspec/` ou `morpheus/`) : la
+commande publie alors sans lui, et la sortie liste les providers publiés. Ensuite, `sync` ne remplace pas la composition sans `--replace-composition` (§ 6).
 
 La composition conserve toutes les observations nécessaires et rend explicites :
 
@@ -209,7 +259,7 @@ conflict != silent last-write-wins
 optional provider absence != project failure when optional
 ```
 
-L’état de composition est enregistré dans la base et reste attaché au snapshot qu’il décrit.
+L’état de composition est enregistré dans la base et reste attaché au snapshot qu’il décrit. `composition sync` et `composition status` rendent aussi `archivedChangesLeftOut`, le nombre de changements archivés que ce snapshot n’a pas (§ 6).
 
 ## 8. Requirements
 
@@ -222,6 +272,21 @@ morpheus --json requirements find --project <projectId> --query "session"
 dans la clé, le titre et l'énoncé de l'exigence, et dans le titre, l'action et le résultat attendu de ses scénarios ; les
 termes d'une même recherche peuvent être répartis entre ces textes. La casse et les accents sont ignorés : `specification`
 trouve « spécification », et inversement ; le texte rendu garde ses accents.
+
+Pour savoir quels changements archivés disent avoir écrit une exigence :
+
+```bash
+morpheus requirements history --project <projectId> --requirement <requirementId> [--offset N] [--limit N]
+```
+
+Les écritures vont de la plus ancienne à la plus récente, à travers les renommages déclarés. La ligne `origin=` nomme le
+changement d'origine seulement quand l'archive le prouve ; sinon elle vaut `UNKNOWN` avec une raison. Une ligne de renommage
+ajoute `from=<ancien titre>`, et une écriture que les dates d'archivage ne placent pas avec certitude ajoute `position=UNKNOWN`.
+`HISTORY_NOT_READ` veut dire que la dernière publication n'a pas lu d'historique pour le provider de l'exigence. Pour une
+publication antérieure à la 1.2.6, lancer `morpheus sync --project <projectId> --force`, ou
+`morpheus composition sync --project <projectId>` pour un projet composé. Un provider sans archive, comme Structured Markdown,
+n'en lit jamais : resynchroniser n'y change rien.
+Une écriture est ce qu'un changement déclare, pas une preuve qu'il a été appliqué.
 
 Une recherche rend d'abord les exigences dont le titre ou la clé contient tous les termes, puis celles qui ont aussi besoin
 de leur énoncé, puis celles qui ont besoin de leurs scénarios. À l'intérieur de chaque groupe, et quand `--query` est absent
@@ -255,7 +320,11 @@ morpheus tasks list --project <projectId> --change <changeId>
 morpheus changes list --project <projectId> --archived
 ```
 
-`--archived` est un drapeau : il ne prend pas de valeur. `changes get` et les listes `constraints`, `decisions`, `tasks` acceptent aussi l’identifiant d’un changement archivé. En JSON, chaque changement porte `archived` et `archivedOn` (`null` sans date). Le rapport `quality`, `policy evaluate`, `query execute` et `analyze-change` ne comptent jamais un changement archivé, et une transition de cycle de vie sur l’un d’eux est refusée comme sur un changement inconnu.
+Avec `--archived`, l’en-tête de la page et sa forme JSON portent aussi `archivedChangesLeftOut`, le nombre de changements archivés que le snapshot n’a pas (§ 6) ; `total` ne les compte pas. Un changement introuvable est refusé (code de sortie 3) ; dans un tel snapshot, le message dit combien de changements archivés manquent : le changement demandé peut être l’un d’eux. Les listes `constraints`, `decisions`, `tasks` et `acceptance-criteria` d’un changement introuvable, et `constraints evaluate`, sont refusées de même : une page vide veut dire que le changement existe et ne porte rien.
+
+`constraints evaluate` ne porte que sur un changement en cours. Un changement archivé y est refusé avec le code `4` et `change is archived: <changeId>; only changes in progress are assessed`, sans page. Ses contraintes se lisent par `constraints list`. Archiver un changement OpenSpec lui donne un nouvel identifiant : l’ancien est introuvable (code `3`), et le nouveau se lit par `changes list --archived`.
+
+`--archived` est un drapeau : il ne prend pas de valeur. `changes get` et les listes `constraints`, `decisions`, `tasks` acceptent aussi l’identifiant d’un changement archivé. En JSON, chaque changement porte `archived` et `archivedOn` (`null` sans date). Le rapport `quality`, `policy evaluate`, `query execute` et `analyze-change` ne comptent jamais un changement archivé, et évaluer une transition de cycle de vie sur l’un d’eux est refusé comme sur un changement inconnu. `lifecycle apply` rend d’abord ses propres refus (`NOT_AUTHORIZED`, `REQUIRES_CONFIRMATION`, `CONFLICT`, code `4`), puis `change not found` (code `3`).
 
 `Scenario != AcceptanceCriterion`.
 
@@ -509,9 +578,10 @@ est celui de la colonne `mcp` du manifeste des surfaces publiques
 
 En mode MCP, `--json` n’est pas applicable : `stdout` est réservé au protocole MCP.
 
-`--tools core` sert un catalogue d'outils plus court, sans l'administration des portefeuilles, des vues et des packs de
-règles ; `--tools all`, le défaut, sert tous les outils. Une autre valeur est une erreur d'usage (code 2). Ce que chaque
-valeur sert et comment la demander dans un client : [MCP_CLIENTS.md](MCP_CLIENTS.md#servir-un-catalogue-doutils-plus-court).
+`--tools core` sert un catalogue d'outils plus court, dont la [liste des outils
+absents](MCP_CLIENTS.md#outils-absents-de-core) donne les noms ; `--tools all`, le défaut, sert tous les outils. Une autre
+valeur est une erreur d'usage (code 2). Ce que chaque valeur sert et comment la demander dans un client :
+[MCP_CLIENTS.md](MCP_CLIENTS.md#servir-un-catalogue-doutils-plus-court).
 
 Codes de sortie de `morpheus mcp --stdio` (ADR-0106), alignés sur la table du §19 :
 
@@ -535,8 +605,8 @@ La requête suivante est servie normalement.
 |---:|---|---|---|
 | 0 | `SUCCESS` | commande réussie | consommer la sortie |
 | 2 | `USAGE` | option, identité ou argument invalide | corriger l’appel |
-| 3 | `NOT_FOUND` | projet, snapshot ou entité absente | vérifier DB, projet, sync et identifiants |
-| 4 | `STATE_ERROR` | état incompatible ou résultat métier non applicable | inspecter le JSON |
+| 3 | `NOT_FOUND` | projet ou entité absente : ce que l’appel nomme n’existe pas | corriger l’identifiant, vérifier la base |
+| 4 | `STATE_ERROR` | état incompatible, dont un projet sans snapshot `ACTIVE`, ou résultat métier non applicable | lancer `sync` si le message dit `no ACTIVE snapshot`, remettre le répertoire en place s'il dit `no longer a directory`, désigner un changement en cours s'il dit `change is archived`, sinon inspecter le JSON |
 | 5 | `IO_ERROR` | erreur d’I/O classifiée | vérifier chemins, droits, processus externe |
 | 10 | `INTERNAL_ERROR` | erreur inattendue | conserver stderr et contexte |
 
@@ -545,8 +615,26 @@ reste celui d'un état refusé ; l'échec est compté dans le journal opération
 
 Un code `4` peut s'accompagner d'un JSON valide : `policy evaluate` et `policy dry-run` rendent `4` sur une décision `BLOCK` ou `UNKNOWN` (`0` sur `PASS` et `WARN`) et impriment toujours la décision.
 
-`2` est réservé à un appel mal formé. Un refus qui porte sur l'état rend `3` ou `4` : `3` quand un identifiant passé
-en argument ne désigne rien (projet, changement, policy pack ou version de pack, override, règle absente de la version active, saved view,
+Une règle `CONSTRAINT_GUARD` ou `LIFECYCLE_GUARD` dont le changement est absent ou archivé rend `UNKNOWN`, donc le code `4` sans override : le rapport est imprimé avec la raison. Que faire : [POLICY_PACKS.md](POLICY_PACKS.md#une-garde-dont-le-changement-est-absent-ou-archivé).
+
+Un projet enregistré jamais synchronisé n'a pas de snapshot `ACTIVE` : chaque commande qui lit ce snapshot sort en `4`, avec
+`project has no ACTIVE snapshot`. `sync-status` sort en `0` avec l'état `UNKNOWN`, `sync` publie le premier snapshot, et `policy evaluate`
+imprime son rapport, dont les règles qui auraient lu ce snapshot rendent `UNKNOWN`. `lifecycle apply` sort en `4` et imprime son propre
+état de résultat, par exemple `NOT_AUTHORIZED`.
+
+Un projet enregistré dont le répertoire n'existe plus sort aussi en `4` sur `sync`, `analyze-change` et `composition sync`, avec
+`project workspace is no longer a directory` et la racine enregistrée. `projects add --workspace` avec un répertoire absent sort en `2` :
+c'est l'appel qui est faux.
+
+`analyze-change` sort en `4` quand le changement écrit la même exigence sous deux sections, par exemple `ADDED` et `MODIFIED` :
+`change <changeId> has more than one delta for the requirement <clé> (ADDED, MODIFIED); write one`. Garder une seule des deux sections, puis
+relancer.
+
+`policy evaluate` et `policy dry-run` sur un projet qui n'existe pas sortent en `3` sans rapport : sans politique active, la décision serait
+`PASS`, et une faute de frappe passerait pour un succès.
+
+`2` est réservé à un appel mal formé, et passe avant la recherche du projet : une option malformée sort en `2` même quand le projet n'existe pas. Un refus qui porte sur l'état rend `3` ou `4` : `3` quand un identifiant passé
+en argument ne désigne rien (projet, changement, exigence, référence externe, policy pack ou version de pack, override, règle absente de la version active, saved view,
 portefeuille, fichier d'identités distant, principal) ; `4` quand ce qui est désigné existe mais que la relation ou
 l'état résultant exigé par l'opération est refusé (pack non actif dans le scope, projet non membre du portefeuille,
 principal déjà présent, dernier `ADMIN` actif révoqué, rétrogradé ou laissé expiré par `migrate-legacy`).

@@ -1,0 +1,90 @@
+name: MORPHEUS Nightly retry
+
+# A nightly run fails for two reasons that look the same: a verdict (a test, a budget, a gate) and a failure of the
+# infrastructure (a lost runner, a Maven repository that refuses). This workflow reads a first attempt that failed and
+# runs its failed jobs again, once, when every one of them carries a signature of an infrastructure failure seen in a
+# real run. One verdict or one unknown cause, and the run stays red.
+#
+# It is a workflow of its own because a run cannot be run again before it ends. workflow_run executes this file as the
+# default branch has it, and the checkout below takes that branch too: no code of the judged run is executed. The end of
+# the second attempt starts it again, and the condition on run_attempt stops it. NightlyRetryWorkflowContractTest holds
+# all of this; the page is docs/developer/specifications/nightly-infrastructure-retry.md.
+
+on:
+  workflow_run:
+    workflows: [MORPHEUS Nightly]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: morpheus-nightly-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Retry a nightly run that only the infrastructure failed
+    # The event is named so that a workflow a pull request brings under the same name never reaches this job.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.run_attempt == 1
+      && (github.event.workflow_run.event == 'schedule'
+      || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    # Two short requests for each failed job, and one to run them again.
+    timeout-minutes: 10
+    permissions:
+      # To run the failed jobs again; it also reads the run, its jobs and their logs. No narrower permission exists.
+      actions: write
+      # To read the annotations, the only trace a lost runner leaves.
+      checks: read
+      contents: read
+
+    steps:
+      - name: Checkout the default branch, never the judged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A lost runner has no log, so a log or annotations that cannot be read are information: the file is left out and
+      # the script says so. The run or its list of jobs is another matter, without which no decision is possible.
+      - name: Read the failed jobs, their annotations and their logs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          evidence="${RUNNER_TEMP}/nightly-evidence"
+          mkdir -p "${evidence}"
+          gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}" > "${evidence}/run.json"
+          gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}/attempts/1/jobs?per_page=100" > "${evidence}/jobs.json"
+          python3 scripts/classify-nightly-failure.py failed "${evidence}" > "${evidence}/failed.txt"
+          while read -r job; do
+            gh api "repos/${REPOSITORY}/check-runs/${job}/annotations?per_page=100" \
+              > "${evidence}/annotations-${job}.json" || rm "${evidence}/annotations-${job}.json"
+            gh api "repos/${REPOSITORY}/actions/jobs/${job}/logs" \
+              > "${evidence}/log-${job}.txt" || rm "${evidence}/log-${job}.txt"
+          done < "${evidence}/failed.txt"
+
+      - name: Give each failed job a cause
+        id: classify
+        shell: bash
+        run: python3 scripts/classify-nightly-failure.py decide "${RUNNER_TEMP}/nightly-evidence"
+
+      - name: Run the failed jobs again, once
+        if: steps.classify.outputs.decision == 'retry'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          if refusal="$(gh api --method POST "repos/${REPOSITORY}/actions/runs/${RUN_ID}/rerun-failed-jobs" 2>&1 >/dev/null)"; then
+            echo "GitHub accepted the request: attempt 2 of run ${RUN_ID} is on its way." >> "${GITHUB_STEP_SUMMARY}"
+          else
+            refusal="$(tr -s '\r\n' ' ' <<< "${refusal}")"
+            echo "GitHub refused to run the jobs again: ${refusal} The run stays failed." >> "${GITHUB_STEP_SUMMARY}"
+            echo "::error::GitHub refused to run the jobs of run ${RUN_ID} again: ${refusal}"
+            exit 1
+          fi

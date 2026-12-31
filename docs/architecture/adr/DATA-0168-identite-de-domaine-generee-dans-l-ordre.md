@@ -102,7 +102,7 @@ silencieuse.
 4. **Résolution** : `RESOLVED` si explicite (A) ou structurelle documentée (B, ou `PARTIALLY_RESOLVED`) ; `HEURISTIC`
    (C), sans fusion hors politique explicite ; sinon nouvelle identité (D).
 5. **Clé scopée** : `(providerId, entityType, externalId)` -> `DomainIdentity` (`PersistentEntityIdentityResolver`,
-   `EntityIdentityStore`). `resolve` rend ou persiste le binding ; la contrainte persistante arbitre, le perdant relit.
+   `EntityIdentityStore`). Un lot par publication, en une transaction ; la contrainte persistante arbitre, le perdant relit.
    Seul `continueIdentity` relie deux external IDs. Un triplet lié ailleurs lève `IdentityCollisionException`
    (`IDENTITY_COLLISION`).
 6. **`ProviderId`** refuse en constructeur compact tout `Character.isISOControl` après retrait des blancs, en nommant
@@ -170,6 +170,8 @@ dans les contrats publics et peut évoluer.
   recul d'horloge.
 - `ProviderIdTest` (`morpheus-domain`) : caractères de contrôle et message.
 - `PersistentEntityIdentityResolverTest` (`morpheus-application`) : stabilité, alias, collision.
+- `IdentityBatchArchitectureTest` (`morpheus-architecture-tests`) : le store n'écrit que par lot, et seul le résolveur
+  d'une lecture l'appelle en production ; `SqliteEntityIdentityBatchCostTest` compte les transactions.
 - `EntityIdentityStoreContractTest` et `ProviderAntiLockInTest` (`morpheus-architecture-tests`) : même contrat sur les
   deux stores, identités distinctes par provider.
 - `SqliteEntityIdentityStoreTest` (`morpheus-store-sqlite`) et `PersistentIdentityOpenSpecIntegrationTest`

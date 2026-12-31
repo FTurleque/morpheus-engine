@@ -24,7 +24,8 @@ public final class ObservedProjectSnapshotPublisher {
     public ProjectSnapshotImportResult publishFull(
             NormalizedProjectContent content,
             Optional<String> sourceRevision,
-            Instant createdAt) {
+            Instant createdAt,
+            SnapshotPublicationSteps steps) {
         Objects.requireNonNull(content, "content");
         Objects.requireNonNull(sourceRevision, "sourceRevision");
         Objects.requireNonNull(createdAt, "createdAt");
@@ -33,7 +34,7 @@ public final class ObservedProjectSnapshotPublisher {
                 OperationalEventCode.SNAPSHOT_PUBLISH_STARTED,
                 Map.of("projectId", content.project().id().toString()));
         try {
-            ProjectSnapshotImportResult result = delegate.publishFull(content, sourceRevision, createdAt);
+            ProjectSnapshotImportResult result = delegate.publishFull(content, sourceRevision, createdAt, steps);
             recorder.metrics().add("snapshot.publish.requirement_count", result.requirementCount());
             recorder.metrics().add("snapshot.publish.traceability_link_count", result.traceabilityLinkCount());
             operation.success(
@@ -44,10 +45,19 @@ public final class ObservedProjectSnapshotPublisher {
                             "traceabilityLinkCount", Integer.toString(result.traceabilityLinkCount())));
             return result;
         } catch (RuntimeException failure) {
-            operation.failure(
-                    OperationalEventCode.SNAPSHOT_PUBLISH_FAILED,
-                    Map.of("errorType", failure.getClass().getSimpleName()));
+            operation.failure(OperationalEventCode.SNAPSHOT_PUBLISH_FAILED, typesOf(failure));
             throw failure;
         }
+    }
+
+    /**
+     * The type of a failure and of its cause, never their messages, which may name a location. The cause tells a defect
+     * from a refusal when the validation of the snapshot wraps both alike.
+     */
+    private static Map<String, String> typesOf(RuntimeException failure) {
+        String errorType = failure.getClass().getSimpleName();
+        return failure.getCause() == null
+                ? Map.of("errorType", errorType)
+                : Map.of("errorType", errorType, "causeType", failure.getCause().getClass().getSimpleName());
     }
 }

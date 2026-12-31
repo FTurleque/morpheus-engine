@@ -18,7 +18,8 @@ import java.util.Optional;
 
 /**
  * The one analysis of a change proposed in a workspace, whatever surface asks for it: read the workspace through the
- * provider of the project, keep what belongs to the change, and compare it with the ACTIVE snapshot.
+ * provider of the project, keep what belongs to the change, and compare it with the ACTIVE snapshot. The archive of the
+ * workspace is not asked for: an archived change proposes nothing, so a defect of the archive refuses no analysis.
  *
  * <p>It is a read: it publishes nothing, leaves the synchronization state alone and records no identity.</p>
  */
@@ -57,7 +58,8 @@ public final class WorkspaceChangeAnalysis {
         }
         ProposedChangeSet proposal = ProposedChangeSet.from(
                 new ProjectContentIngestion(provider.reader())
-                        .read(workspace, projectId, new ReadOnlyEntityIdentityResolver(identities)),
+                        .readWithoutArchivedChanges(
+                                workspace, projectId, new ReadOnlyEntityIdentityResolver(identities)),
                 changeId);
         return analysis.analyzeActive(proposal, maxDepth);
     }

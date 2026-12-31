@@ -1,6 +1,6 @@
 # Build, tests et validation
 
-Ce guide décrit l’environnement de développement et les gates actifs sur la baseline corrective **MORPHEUS 1.2.5**. La dernière release publiée est `v1.2.5` (26 décembre 2026), qualifiée par les scripts de relecture publique.
+Ce guide décrit l’environnement de développement et les gates actifs sur la baseline corrective **MORPHEUS 1.2.6**. La dernière release publiée est `v1.2.5` (26 décembre 2026), qualifiée par les scripts de relecture publique.
 
 ## Toolchain
 
@@ -37,7 +37,7 @@ morpheus-architecture-tests
 morpheus-coverage-report
 ```
 
-Les POMs actifs du reactor, parent compris, portent tous la même version MORPHEUS `1.2.5`. Les preuves de release historiques `1.2.0` ne sont pas réécrites.
+Les POMs actifs du reactor, parent compris, portent tous la même version MORPHEUS `1.2.6`. Les preuves de release historiques `1.2.0` ne sont pas réécrites.
 
 ## Gate Maven canonique
 
@@ -57,12 +57,19 @@ Linux :
 
 ## Gate durable M21
 
-Le workflow `MORPHEUS CI` exécute le même gate exact-head sur Windows et Ubuntu pour les pull requests ainsi que sur les pushes sur `main`.
+Pour les pull requests et les pushes sur `main`, le workflow `MORPHEUS CI` qualifie le même commit sur deux plateformes, chacune avec son gate :
+
+| Plateforme | Gate de `MORPHEUS CI` |
+|---|---|
+| Ubuntu | M21 : `bash ./scripts/validate-m21.sh 1.2.6` |
+| Windows | M28 : `.\scripts\validate-m28.ps1 -Version 1.2.6`, ou `.\mvnw.cmd -B -ntp clean verify` pour une [pull request de documentation seule](#voie-courte-dune-pull-request-de-documentation-seule) |
+
+Sous Windows, M21 (`.\scripts\validate.cmd m21 -Version 1.2.6`) se lance en local ; la lane `windows-validators` de `nightly.yml` le lance aussi. Les minimums de M21 sont :
 
 ```text
-baseline Surefire écrits       >= 3801
-baseline Surefire générés     >= 1872
-baseline architecture          >= 1141
+baseline Surefire écrits       >= 5071
+baseline Surefire générés     >= 2417
+baseline architecture          >= 1538
 JaCoCo aggregate line ratchet     >= 92.9%
 JaCoCo aggregate branch ratchet   >= 81.4%
 JaCoCo per-module line ratchet    >= 91.4%
@@ -72,7 +79,7 @@ D2 absolute branch floor       35%
 maven dependency analyze       failOnWarning=true
 maven dependency convergence   required
 CycloneDX SBOM                  JSON + XML
-product/package version         1.2.5
+product/package version         1.2.6
 ```
 
 La source normative des ratchets M21 et des deux maxima du crédit emprunté est `config/m21-quality-ratchets.properties`. Les deux échelles de couverture y sont déclarées séparément : `aggregate*` pour la mesure canonique (`morpheus-coverage-report/target/site/jacoco-aggregate/jacoco.xml`, qui fusionne aussi l'exécution cross-module des tests d'architecture) et `perModule*` pour la somme des rapports JaCoCo de chaque module pris isolément. `AggregateCoverageGateTest` et les deux validateurs `validate-m21.*` consomment la première, `CoverageQualityGateTest` la seconde ; aucun gate ne lit les clés de l'autre échelle, et `CoverageScaleSeparationTest` fait échouer le build si l'un d'eux s'y essaie. Les deux échelles portent sur la même population de modules — tout module du réacteur qui porte une classe sous `src/main/java`, outillage de vérification compris (`morpheus-store-memory`, `morpheus-provider-synthetic`, `morpheus-provider-testkit`, `morpheus-provider-reference`) — et ne diffèrent que par les exécutions autorisées à créditer une ligne : `AggregateCoverageGateTest` dérive cette population du POM racine et refuse un rapport agrégé qui en mesure une autre.
@@ -96,6 +103,14 @@ python scripts/classify-pull-request-lane.py --event=pull_request --base="$(git 
 La lane `Release rehearsal` de `nightly.yml` exécute chaque nuit, et à la demande, ce que le workflow de release exécute avant de publier : sur Windows, le gate d'installeur du tag (`scripts/validate-m28.ps1 -Version <version> -BaseRef origin/main`), puis sur les deux plateformes le build de release (`scripts/validate-m20.*`). Un tag de release ne se crée que sur un commit dont la répétition est verte ([procédure](../project/validation/RELEASE_QUALIFICATION.md)).
 
 Modifier l'invocation du gate dans `release.yml` ou dans `nightly.yml` se fait dans les deux fichiers : `ReleaseGateRehearsalContractTest` refuse un écart d'argument ou d'interpréteur ([page](specifications/release-gate-rehearsal.md)).
+
+## Reprise d'une nocturne tombée sur l'infrastructure
+
+Quand la première tentative de `nightly.yml` échoue, `nightly-retry.yml` donne une cause à chaque job en échec. Si toutes sont une panne d'infrastructure connue (runner perdu, refus 429 de Maven Central avant tout test), les jobs en échec sont relancés une fois. Un test en échec, un budget M19 manqué, un gate refusé ou une cause inconnue laissent l'exécution rouge ; une panne que la liste ne connaît pas se relance à la main. La raison est dans le résumé de l'exécution « MORPHEUS Nightly retry » ([page](specifications/nightly-infrastructure-retry.md)).
+
+GitHub signale l'échec de la première tentative avant la reprise : une alerte suivie d'un vert à la tentative 2 est une panne reprise si le résumé de « MORPHEUS Nightly retry » dit que la relance a été demandée ; sinon, une personne l'a relancée.
+
+Un job qui restaure le cache Maven porte `cache-read-only: true`, sauf `verify` de `ci.yml`, seul à écrire l'archive partagée : `MavenArtifactIntegrityContractTest` refuse un autre écrivain ([page](specifications/maven-artifact-integrity.md)).
 
 ## Couverture différentielle des pull requests
 
@@ -160,7 +175,7 @@ Le remède est un test dans le module qui porte la ligne. `morpheus-application`
 
 ## Frontière HTTP des corps de requête
 
-Toutes les routes HTTP locales lisent leur corps par `MorpheusHttpRequestDecoder`, celui du serveur : les treize routeurs construits par `MorpheusHttpServer` le reçoivent à la construction, les contextes Query/Saved Views/Export, Policy, Policy Management et Reasoning le reçoivent à `register(...)`. Le décodeur lit par la primitive partagée `HttpRequestBodyReader`, qui délègue à `TimedBoundedInputReader`. La politique active est :
+Toutes les routes HTTP locales lisent leur corps par `MorpheusHttpRequestDecoder`, celui du serveur : les routeurs construits par `MorpheusHttpServer` qui lisent un corps le reçoivent à la construction, les contextes Query/Saved Views/Export, Policy, Policy Management et Reasoning le reçoivent à `register(...)`. Le décodeur lit par la primitive partagée `HttpRequestBodyReader`, qui délègue à `TimedBoundedInputReader`. La politique active est :
 
 ```text
 request body max size     65 536 bytes
@@ -245,13 +260,13 @@ D2 reste un gate local spécialisé avec interdiction de modifier `.github/workf
 Windows :
 
 ```powershell
-.\scripts\validate.cmd d2 -Version 1.2.5 -BaseRef origin/main
+.\scripts\validate.cmd d2 -Version 1.2.6 -BaseRef origin/main
 ```
 
 Linux / WSL :
 
 ```bash
-MORPHEUS_D2_BASE_REF=origin/main bash ./scripts/validate-d2.sh 1.2.5
+MORPHEUS_D2_BASE_REF=origin/main bash ./scripts/validate-d2.sh 1.2.6
 ```
 
 D2 conserve ses minima absolus de couverture `40% / 35%`, exécute Dependency-Check et exige le portable de la plateforme pour une qualification finale sans skip.
@@ -261,19 +276,19 @@ D2 conserve ses minima absolus de couverture `40% / 35%`, exécute Dependency-Ch
 Windows portable :
 
 ```powershell
-.\distribution\build-portable.ps1 -Version 1.2.5
+.\distribution\build-portable.ps1 -Version 1.2.6
 ```
 
 Windows setup :
 
 ```powershell
-.\distribution\build-installer.ps1 -Version 1.2.5
+.\distribution\build-installer.ps1 -Version 1.2.6
 ```
 
 Linux portable :
 
 ```bash
-bash distribution/build-portable.sh 1.2.5
+bash distribution/build-portable.sh 1.2.6
 ```
 
 `.mvn/maven.config` porte `--strict-checksums` : toute exécution du wrapper échoue sur une somme de contrôle absente ou
@@ -325,7 +340,7 @@ morpheus-architecture-tests/.../AuditHardeningWorkflowContractTest.java
 
 `ReleasedSchemaUpgradeTest` ouvre avec le store courant une base construite par les seules migrations de chaque niveau de schéma publié, garnie de lignes dans toutes les tables qu'une migration ultérieure lit ou réécrit, puis relit ces lignes par les opérations des stores. Les niveaux sont déclarés une fois dans `morpheus-store-sqlite/src/test/resources/released-schema-levels.properties` ; une release y déclare son niveau dans la version qui la suit, et `ReleasedSchemaLevelsDeclarationTest` fait échouer le build tant qu'une version publiée dont les notes existent n'a pas sa ligne. Ces lignes sont écrites par le test, d'après les requêtes d'insertion des stores aux tags. Une seconde fabrique part des bases que les programmes publiés ont eux-mêmes écrites, une par niveau, sous `morpheus-store-sqlite/src/test/resources/published-databases/` (le `README.md` du répertoire dit quel tag, quel commit et quelle commande a produit chacune) : elle les fait monter, retrouve chaque ligne écrite à l'identique, hors la valeur que V020 renomme, et relit identités et historique par les stores. `validate-r2` exige un cas par niveau déclaré pour chaque fabrique, compte lu dans la déclaration.
 
-Windows et Linux doivent qualifier exactement le même SHA pour considérer une baseline M21 comme durable.
+Une baseline M21 n'est durable que si `validate-m21.ps1` et `validate-m21.sh` ont qualifié exactement le même SHA. `MORPHEUS CI` n'apporte que la preuve Linux ; celle de Windows vient d'une exécution locale ou de la lane nocturne `windows-validators`.
 
 ## Parallélisme JUnit
 
@@ -352,4 +367,4 @@ Activer le parallélisme dans un autre module est un changement à part, précé
 - D2 historique : [`../project/validation/VALIDATION_D2.md`](../project/validation/VALIDATION_D2.md)
 - plan D2 : [`../project/roadmap/D2_EXECUTION.md`](../project/roadmap/D2_EXECUTION.md)
 
-Ces documents historiques conservent les commandes et versions réellement utilisées lors de leur qualification ; ils ne doivent pas être réécrits pour faire croire qu'ils validaient `1.2.5`.
+Ces documents historiques conservent les commandes et versions réellement utilisées lors de leur qualification ; ils ne doivent pas être réécrits pour faire croire qu'ils validaient `1.2.6`.

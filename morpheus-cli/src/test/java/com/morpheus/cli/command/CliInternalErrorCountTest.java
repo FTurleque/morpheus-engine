@@ -11,6 +11,8 @@ import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.StructuredOperationalEventSink;
 import com.morpheus.application.policy.PolicyConflictException;
 import com.morpheus.application.snapshot.SnapshotValidationException;
+import com.morpheus.application.store.EntityNotFoundException;
+import com.morpheus.application.store.EntityStateException;
 import com.morpheus.application.store.KnowledgeStoreException;
 import com.morpheus.application.sync.SyncStateConflictException;
 import org.junit.jupiter.api.Test;
@@ -93,7 +95,9 @@ class CliInternalErrorCountTest {
         assertEquals(CliExitCode.STATE_ERROR.code(),
                 run(recorder, new KnowledgeStoreException("store is unreadable")).exitCode());
         assertEquals(CliExitCode.USAGE.code(), run(recorder, new IllegalArgumentException("bad option")).exitCode());
-        assertEquals(CliExitCode.NOT_FOUND.code(), run(recorder, CliFailure.notFound("no such project")).exitCode());
+        assertEquals(CliExitCode.NOT_FOUND.code(), run(recorder, new EntityNotFoundException("no such project")).exitCode());
+        assertEquals(CliExitCode.STATE_ERROR.code(),
+                run(recorder, new EntityStateException("project is not a member")).exitCode());
 
         assertNull(metrics.snapshot().counters().get(COUNTER));
         assertEquals(List.of(), events);
@@ -117,6 +121,23 @@ class CliInternalErrorCountTest {
             assertEquals(CliExitCode.STATE_ERROR.code(), outcome.exitCode(), refusal.getClass().getSimpleName());
             assertTrue(outcome.err().startsWith("MORPHEUS error [4]: "), outcome.err());
         }
+        assertNull(metrics.snapshot().counters().get(COUNTER));
+    }
+
+    /** A refusal of state this frame does not name is answered by its family. */
+    @Test
+    void aRefusalTheFrameDoesNotKnowIsAStateErrorByItsFamilyAndIsNotCounted() {
+        final class RefusalNoTransportKnows extends IllegalStateException {
+            RefusalNoTransportKnows() {
+                super("a refusal added to the application");
+            }
+        }
+        OperationalMetrics metrics = new OperationalMetrics();
+
+        Outcome outcome = run(new OperationalRecorder(events -> { }, metrics), new RefusalNoTransportKnows());
+
+        assertEquals(CliExitCode.STATE_ERROR.code(), outcome.exitCode());
+        assertEquals("MORPHEUS error [4]: a refusal added to the application" + System.lineSeparator(), outcome.err());
         assertNull(metrics.snapshot().counters().get(COUNTER));
     }
 

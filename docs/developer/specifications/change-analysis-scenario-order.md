@@ -41,8 +41,8 @@ vient de la source, pas de l'identité que MORPHEUS leur a générée : la même
 - **Pourquoi pas l'identité** `[EXISTANT VÉRIFIÉ]` : une `DomainIdentity` est un UUIDv7 généré. Son ordre dit quand
   l'identité a été créée, pas où le scénario se trouve dans la source ; il change d'une base à l'autre.
 - **Surface** `[EXISTANT VÉRIFIÉ]` : la ligne `change.analysis` de
-  [`contracts/public-surfaces.tsv`](../../../contracts/public-surfaces.tsv) ne nomme que la CLI. La sortie JSON porte les deux
-  listes ; la sortie texte n'affiche que des comptes et des codes d'avertissement, où l'ordre ne se voit pas.
+  [`contracts/public-surfaces.tsv`](../../../contracts/public-surfaces.tsv) nomme la CLI, MCP et HTTP, qui rendent la même vue. Le JSON porte les deux
+  listes ; la sortie texte de la CLI n'affiche que des comptes et des codes d'avertissement, où l'ordre ne se voit pas.
 
 ## Diagrammes
 

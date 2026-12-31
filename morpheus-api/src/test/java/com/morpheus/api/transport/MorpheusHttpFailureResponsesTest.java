@@ -6,7 +6,10 @@ import com.morpheus.application.operability.SuppressedFailureFamily;
 import com.morpheus.application.query.dsl.QueryDiagnostic;
 import com.morpheus.application.query.dsl.QueryValidationException;
 import com.morpheus.application.query.export.QueryExportBudgetException;
+import com.morpheus.application.store.EntityNotFoundException;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
+import com.morpheus.domain.change.ChangeId;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -69,6 +72,28 @@ class MorpheusHttpFailureResponsesTest {
     }
 
     @Test
+    void anAbsentEntityOfAProjectIsNotFoundWithItsIdentifier() {
+        ChangeId absent = ChangeId.generate();
+
+        MorpheusHttpFailureResponses.Answer answer =
+                common.answer(ProjectEntityNotFoundException.change(absent, 0), ROUTABLE_PATH);
+
+        assertEquals(404, answer.status());
+        assertEquals(new ApiErrorEnvelope("v1", new ApiError("NOT_FOUND", "change not found: " + absent, Map.of())),
+                answer.body());
+        assertEquals(Optional.empty(), answer.allow());
+    }
+
+    @Test
+    void anAbsentPolicyPackKeepsItsBadRequest() {
+        MorpheusHttpFailureResponses.Answer answer =
+                common.answer(new EntityNotFoundException("policy pack not found: p"), ROUTABLE_PATH);
+
+        assertEquals(400, answer.status());
+        assertEquals("BAD_REQUEST", answer.body().error().code());
+    }
+
+    @Test
     void aStorageFailureIsAStateConflict() {
         assertStateConflict(common.answer(new KnowledgeStoreException("store is busy"), ROUTABLE_PATH), "store is busy");
     }
@@ -82,6 +107,19 @@ class MorpheusHttpFailureResponsesTest {
     void anIllegalStateIsAStateConflict() {
         assertStateConflict(common.answer(new IllegalStateException("saved view is archived"), ROUTABLE_PATH),
                 "saved view is archived");
+    }
+
+    /** A refusal of state no branch of the table names is answered by its family. */
+    @Test
+    void aRefusalTheTableDoesNotKnowIsAnsweredByItsFamilyAndNotCounted() {
+        final class RefusalNoTransportKnows extends IllegalStateException {
+            RefusalNoTransportKnows() {
+                super("a refusal added to the application");
+            }
+        }
+
+        assertStateConflict(common.answer(new RefusalNoTransportKnows(), ROUTABLE_PATH), "a refusal added to the application");
+        assertEquals(0L, counter());
     }
 
     @Test

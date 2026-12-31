@@ -1,6 +1,10 @@
 package com.morpheus.application.quality;
 
+import com.morpheus.application.store.ArchivedChangeException;
 import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.NamedChangeStanding;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
+import com.morpheus.application.store.RegisteredProjects;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
@@ -40,6 +44,7 @@ public final class ChangeCompletenessService {
     private final SnapshotBusinessContentStore contentStore;
     private final VersionedRequirementStore requirementStore;
     private final TraceabilityStore traceabilityStore;
+    private final RegisteredProjects projects;
 
     public ChangeCompletenessService(
             SpecificationKnowledgeStore snapshotStore,
@@ -50,11 +55,7 @@ public final class ChangeCompletenessService {
         this.contentStore = Objects.requireNonNull(contentStore, "contentStore");
         this.requirementStore = Objects.requireNonNull(requirementStore, "requirementStore");
         this.traceabilityStore = Objects.requireNonNull(traceabilityStore, "traceabilityStore");
-    }
-
-    public Optional<ChangeCompletenessReport> assessActive(ProjectSpecificationId projectId) {
-        Objects.requireNonNull(projectId, "projectId");
-        return snapshotStore.activeSnapshot(projectId).map(this::assessPublished);
+        this.projects = new RegisteredProjects(snapshotStore);
     }
 
     public ChangeCompletenessReport assessSnapshot(KnowledgeSnapshotId snapshotId) {
@@ -63,6 +64,25 @@ public final class ChangeCompletenessService {
                 .orElseThrow(() -> new KnowledgeStoreException("unknown knowledge snapshot: " + snapshotId));
         requirePublished(snapshot);
         return assessPublished(snapshot);
+    }
+
+    /**
+     * Assesses one change of the current work on the snapshot that is ACTIVE when it is read, and names that snapshot:
+     * one published meanwhile changes neither. No other change is assessed.
+     *
+     * @throws ProjectEntityNotFoundException when the project does not exist, or its ACTIVE snapshot does not hold the
+     *                                        change
+     * @throws ArchivedChangeException        when its ACTIVE snapshot holds the change as archived
+     * @throws KnowledgeStoreException        when the project has no ACTIVE snapshot
+     */
+    public ActiveChangeCompleteness assessActiveChange(ProjectSpecificationId projectId, ChangeId changeId) {
+        KnowledgeSnapshotMetadata snapshot = projects.requireActiveSnapshot(projectId);
+        SnapshotBusinessContent content = unarchivedContent(snapshot);
+        NamedChangeStanding.of(changeId, content, contentStore)
+                .requireUnarchived(changeId, content.archivedChangesLeftOut());
+        return assessChange(snapshot, content, changeId)
+                .map(assessment -> new ActiveChangeCompleteness(snapshot.id(), assessment))
+                .orElseThrow();
     }
 
     /**
@@ -107,11 +127,19 @@ public final class ChangeCompletenessService {
                 });
     }
 
+    /** The refusal of a change the current work of the snapshot does not hold. */
+    ProjectEntityNotFoundException absent(KnowledgeSnapshotId snapshotId, ChangeId changeId) {
+        return ProjectEntityNotFoundException.change(changeId, contentStore, snapshotId);
+    }
+
     private ChangeCompletenessReport assessPublished(KnowledgeSnapshotMetadata snapshot) {
-        SnapshotBusinessContent content = contentStore.findUnarchivedContent(snapshot.id())
+        return assess(snapshot, unarchivedContent(snapshot), currentRequirementIdentities(snapshot));
+    }
+
+    private SnapshotBusinessContent unarchivedContent(KnowledgeSnapshotMetadata snapshot) {
+        return contentStore.findUnarchivedContent(snapshot.id())
                 .orElseThrow(() -> new KnowledgeStoreException(
                         "published snapshot has no business-content projection: " + snapshot.id()));
-        return assess(snapshot, content, currentRequirementIdentities(snapshot));
     }
 
     /** Assesses every change of a published snapshot whose content and current requirements the caller has read. */

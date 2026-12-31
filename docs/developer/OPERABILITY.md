@@ -156,6 +156,13 @@ enregistrements `INFO` et au-dessus sortent en texte sur la sortie d'erreur, dan
 sur `stderr`, la sortie d'erreur mêle donc des lignes JSON et ce texte ; avec le journal en fichier, ce texte reste sur
 la sortie d'erreur et n'est pas dans le fichier (ADR-0146, décision 9).
 
+### Ce que dit une publication en échec
+
+`SNAPSHOT_PUBLISH_FAILED` porte `errorType`, le type de l'échec, et, quand l'échec a une cause, `causeType`, le type de celle-ci. Ni l'un
+ni l'autre message n'y figure. Une validation de snapshot en échec porte toujours `SnapshotValidationException` et se rend comme un refus
+d'état, qui n'est pas compté comme erreur interne : `causeType` est ce qui distingue une panne du store (`KnowledgeStoreException`) d'un
+défaut du produit.
+
 ## Redaction
 
 `SensitiveValueRedactor` masque avant écriture :
@@ -223,7 +230,6 @@ sans quelque chose :
 | `sqlite-lease-release` | `failure.suppressed.sqlite-lease-release` | le verrou ou le canal d'un bail de base n'a pas pu être relâché ou fermé ; le bail est rendu alors que le système peut encore tenir le verrou, et la prochaine ouverture de cette base peut être refusée comme occupée |
 | `sqlite-post-commit-cleanup` | `failure.suppressed.sqlite-post-commit-cleanup` | la remise d'une connexion en auto-commit a échoué après le commit d'une transaction ; la mutation est durable et rapportée réussie, et la connexion a été retentée, remplacée par sa portée ou mise en quarantaine (sa transaction suivante est refusée). Compté une fois par transaction, quelle que soit l'issue ; les lignes `System.Logger` disent l'issue |
 | `cli-internal-error` | `failure.suppressed.cli-internal-error` | une commande de la CLI est morte d'un échec qu'aucun de ses refus ne classe et a répondu le code de sortie `10` ; c'est un défaut du produit à signaler, pas une erreur de l'appelant. Un processus CLI ne sert pas de route `metrics` : le compteur se lit dans le journal opérationnel (mode JSON ou fichier) |
-| `source-watch` | `failure.suppressed.source-watch` | un changement sous une racine surveillée n'a pas pu devenir un signal - un répertoire impossible à enregistrer, un chemin hors du workspace - et a été rendu comme un débordement ; un nouveau répertoire peut rester non surveillé |
 
 Ces compteurs sont servis avec les autres par `GET /api/v1/metrics`, en local comme à travers la façade remote
 (rôle `ADMIN`). La projection ne porte aucune liste de noms : une famille est servie dès qu'elle a compté une fois, et
@@ -324,12 +330,12 @@ sans devenir une instruction de navigation réseau : l'application n'atteint pas
 ```text
 POSIX directory rwx------
 POSIX file      rw-------
-Windows ACL     owner-only
+Windows ACL     compte d'exécution seul
 ```
 
-Les chemins symboliques sont refusés.
+Les chemins symboliques sont refusés. Un fichier d'état ou de journal est créé vide avec ces droits, avant qu'on y écrive ; les droits d'un fichier déjà présent sont relus après sa restriction. Le détail est dans [`specifications/local-state-file-privacy.md`](specifications/local-state-file-privacy.md).
 
-Les neuf adapters SQLite publics passent par `SqliteDatabaseSecurity`. Le factory refuse les chemins symboliques/non réguliers, durcit le fichier principal et ne remplace pas les ACL d'un parent utilisateur préexistant. Les PRAGMA locales imposent notamment :
+Les neuf adapters SQLite publics passent par `SqliteDatabaseSecurity`. Le factory refuse les chemins symboliques/non réguliers, crée un fichier principal absent vide et privé avant la première connexion, durcit celui qui existe et ne remplace pas les ACL d'un parent utilisateur préexistant. Les PRAGMA locales imposent notamment :
 
 ```text
 foreign_keys = ON
@@ -339,7 +345,7 @@ locking_mode = NORMAL
 journal_mode = PERSIST
 ```
 
-Un probe sans donnée crée une fois le rollback journal `-journal`, puis ce fichier réutilisable est durci owner-only avant toute donnée métier. Les sidecars symboliques ou non réguliers sont refusés. Le contrat exécutable vérifie ses permissions pendant et après une transaction ainsi que l'absence de WAL/SHM. Les gates de taille incluent le fichier principal et les sidecars présents.
+Un probe sans donnée écrit une fois les premières pages de la base ; le rollback journal `-journal`, réutilisable, est ensuite créé vide et privé avant toute donnée métier, et durci à chaque ouverture. Les sidecars symboliques ou non réguliers sont refusés. Le contrat exécutable vérifie ses permissions pendant et après une transaction ainsi que l'absence de WAL/SHM. Les gates de taille incluent le fichier principal et les sidecars présents.
 
 ## Diagnostics SQLite
 

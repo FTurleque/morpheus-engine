@@ -31,6 +31,7 @@ import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotState;
@@ -346,7 +347,7 @@ class ControlledLifecycleMutationContractTest {
         core.bindSnapshotVersion(new SnapshotSpecificationVersionBinding(snapshotId, versionId));
         content.putSnapshotContent(new SnapshotBusinessContent(
                 snapshotId, versionId, List.of(), List.of(), List.of(change), List.of(),
-                List.of(), List.of(), List.of(), List.of(evidence)));
+                List.of(), List.of(), List.of(), List.of(evidence), 0, RequirementHistory.none()));
         core.activateSnapshot(snapshotId, Optional.empty());
 
         MemoryChangeLifecycleMutationStore mutations = new MemoryChangeLifecycleMutationStore(core);

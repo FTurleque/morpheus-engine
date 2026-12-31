@@ -114,9 +114,7 @@ public final class MorpheusControlledLifecycleMcpTools implements McpToolFamily 
                     McpArguments.optionalString(arguments, "abandonmentReason"));
 
             try (MorpheusMcpRuntime runtime = new MorpheusMcpRuntime(databasePath, recorder)) {
-                if (runtime.snapshots().findProject(projectId).isEmpty()) {
-                    throw new KnowledgeStoreException("project not found: " + projectId);
-                }
+                runtime.projects().requireProject(projectId);
                 var service = new ControlledChangeLifecycleMutationService(
                         new ChangeTransitionEvaluationService(
                                 runtime.snapshots(),

@@ -27,14 +27,20 @@ a-t-elle changé ? Un total Surefire ne peut répondre qu'à l'une des deux. Les
 compare à l'autre clé ni à leur somme. `validate-m22.*` à `validate-m27.*` comparent le compte déclaré à `testsMinimum`.
 `architectureTestsMinimum` borne les exécutions déclarées du module d'architecture.
 
+**L'écart entre un compte et son plancher est borné** par `presenceFloorMarginMaximum`, dans le même fichier de ratchets :
+au-delà, le plancher est oublié. `validate-m21.*` et `validate-d2.*` l'avertissent sans échouer, pour chacune des trois
+clés, en donnant la valeur à écrire (le compte moins cet écart) ; `validate-m20.ps1` avertit de même et refuse avec
+`-RefuseForgottenFloor`, que `nightly.yml` ne passe qu'à la répétition demandée à la main. Aucun script n'écrit le
+fichier : un plancher se relève par un commit relu (`scripts/lib/presence-floor.sh`, `scripts/lib/Test-PresenceFloor.ps1`).
+
 **Gouvernance des deux clés.** `testsMinimum` ne fait que monter. `generatedTestsMinimum` suit la matrice d'options : il
 peut baisser dans le lot qui retire l'option ou la commande qui produisait ces exécutions, et ce lot le dit dans sa
 description de PR ; sinon il ne fait que monter lui aussi. Aucun test ne distingue une réduction justifiée d'une
 réduction injustifiée — ce que le build garantit est qu'elle est refusée sous son propre nom. Ne jamais compter un
 ratchet de présence par `grep -c '@Test'` : une annotation n'est pas une exécution.
 
-**Une fabrique qui ne génère rien échoue.** Chaque `@TestFactory` passe son flux par `GeneratedCases.nonEmpty` (module
-`morpheus-cli`, qui seul en porte), et `TestFactoryAssertsItsSourceTest` refuse une fabrique qui ne le fait pas. Une
+**Une fabrique qui ne génère rien échoue.** Chaque `@TestFactory` passe son flux par `GeneratedCases.nonEmpty` (une
+copie dans `morpheus-cli`, une dans `morpheus-api`), et `TestFactoryAssertsItsSourceTest` refuse une fabrique qui ne le fait pas. Une
 fabrique ajoutée ailleurs porte sa propre assertion `assertFalse(…isEmpty())` : la règle la reconnaît.
 
 ## TOUJOURS
@@ -68,6 +74,9 @@ fabrique ajoutée ailleurs porte sa propre assertion `assertFalse(…isEmpty())`
 - Jamais mocker SQLite — utiliser le store mémoire
 - Jamais JUnit 4 (`org.junit.Test`, `@RunWith`, `@Rule`)
 - Jamais `@Disabled` sans commentaire justificatif + ticket
+- Jamais de `return;` sous un `if` qui nomme le système, ni un tel `if` sans `else` à la fin d'un test
+  (`OperatingSystemEarlyReturnTest`) : le rapport compterait le test comme réussi. Un test propre à un système
+  le déclare par `@EnabledOnOs` ou `@DisabledOnOs` ; sa raison, `disabledReason`, relève de la revue
 - Jamais casser un gate passant (M19–M28, D2) — c'est un bloqueur prioritaire
 
 ## Anatomie d'un gate milestone
@@ -89,8 +98,9 @@ Un milestone sans ses 4 artefacts est incomplet — `McpClientIntegrationArchite
 `M19TraceabilityPerformanceGate`, `M19FullPublishPerformanceGate`, `M19PortfolioPerformanceGate` sont des budgets **prédéclarés**
 sur fixtures larges déterministes (docs/developer/QUALITY_BUDGETS.md). Leurs noms ne correspondent à aucun motif Surefire : `clean verify` ne les
 exécute **pas**. Une régression de perf casse la lane nocturne `M19 performance budgets` de `nightly.yml` (Linux et Windows,
-via `validate-m19`), qui ne tourne seule qu'une fois ce workflow sur `main` — avant cela, `workflow_dispatch` ou
-`scripts\validate.cmd m19` (sans `-Version`). `GateReachabilityArchitectureTest` refuse une classe de test hors sélection
+via `validate-m19`), qui ne tourne seule qu'une fois ce workflow sur `main` — avant cela, `workflow_dispatch`, ou en
+local, sans argument, `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/validate-m19.ps1` (Windows)
+ou `bash scripts/validate-m19.sh` (Linux). `GateReachabilityArchitectureTest` refuse une classe de test hors sélection
 Surefire qu'aucun validateur lancé par un workflow ne nomme.
 
 ## Fixtures disponibles

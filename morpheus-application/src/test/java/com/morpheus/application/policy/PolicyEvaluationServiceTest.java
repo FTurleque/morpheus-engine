@@ -2,8 +2,11 @@ package com.morpheus.application.policy;
 
 import com.morpheus.application.store.EntityNotFoundException;
 import com.morpheus.application.store.EntityStateException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
+import com.morpheus.domain.portfolio.PortfolioId;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import java.time.Instant;
 import java.util.List;
@@ -26,9 +29,11 @@ class PolicyEvaluationServiceTest {
 
     private final HandWrittenPolicyPackStore store = new HandWrittenPolicyPackStore();
     private final Map<PolicyIds.RuleId, PolicyEvaluation.Fact> facts = new TreeMap<>();
+    private final ProjectSpecificationId projectId = ProjectSpecificationId.generate();
     private final PolicyEvaluationService service = new PolicyEvaluationService(store,
-            (scope, rule) -> facts.getOrDefault(rule.id(), PolicyEvaluation.Fact.pass("held", List.of())));
-    private final PolicyScope scope = new PolicyScope.Project(ProjectSpecificationId.generate());
+            (scope, rule) -> facts.getOrDefault(rule.id(), PolicyEvaluation.Fact.pass("held", List.of())),
+            RegisteredProjectsOf.these(projectId));
+    private final PolicyScope scope = new PolicyScope.Project(projectId);
 
     @Test
     void aFailingFactBlocksUnderABlockerAndWarnsUnderAnyOtherSeverity() {
@@ -97,6 +102,24 @@ class PolicyEvaluationServiceTest {
         assertTrue(off.appliedOverride().isPresent());
         assertEquals(PolicyEvaluation.Decision.WARN, result(report, warned).effectiveDecision());
         assertEquals(PolicyEvaluation.Decision.BLOCK, result(report, forced).effectiveDecision());
+        assertEquals(PolicyEvaluation.Decision.BLOCK, report.decision());
+    }
+
+    /** Only the explicit override blocks: the origin still says that nothing was observed. */
+    @Test
+    void anOverrideOnAnUnknownGuardKeepsUnknownAsTheOriginalDecision() {
+        PolicyRule guard = rule("guard", PolicyRule.Severity.BLOCKER);
+        facts.put(guard.id(), PolicyEvaluation.Fact.unknown("change is archived", List.of()));
+        PolicyPack.Version version = active(guard);
+        override(version, guard, PolicyConfiguration.OverrideMode.FORCE_BLOCK);
+
+        PolicyEvaluation.GovernanceReport report = service.evaluate(scope);
+
+        PolicyEvaluation.RuleResult forced = result(packReport(report, version), guard);
+        assertEquals(PolicyEvaluation.Decision.UNKNOWN, forced.originalDecision());
+        assertEquals(PolicyEvaluation.Decision.BLOCK, forced.effectiveDecision());
+        assertEquals(PolicyEvaluation.Applicability.UNKNOWN, forced.applicability());
+        assertEquals("change is archived; override=FORCE_BLOCK by operator because accepted risk", forced.reason());
         assertEquals(PolicyEvaluation.Decision.BLOCK, report.decision());
     }
 
@@ -186,6 +209,33 @@ class PolicyEvaluationServiceTest {
 
         assertEquals("policy pack is not active in scope: " + packId, inactive.getMessage());
         assertEquals("unknown policy pack version: " + packId + "/" + versionId, unknown.getMessage());
+    }
+
+    /** Nothing is active in the scope of a project that does not exist: evaluated, it would read as PASS. */
+    @Test
+    void aScopeOnAnAbsentProjectIsRefusedByNameBeforeAnyRuleOrPackIsRead() {
+        ProjectSpecificationId absent = ProjectSpecificationId.generate();
+        PolicyScope absentScope = new PolicyScope.Project(absent);
+        PolicyPack.Version version = version(rule("held", PolicyRule.Severity.BLOCKER));
+        store.putVersion(version);
+
+        List<Executable> evaluations = List.of(
+                () -> service.evaluate(absentScope),
+                () -> service.evaluatePack(absentScope, version.packId()),
+                () -> service.dryRun(absentScope, version.packId(), version.versionId()),
+                () -> service.dryRun(absentScope, PolicyIds.PackId.generate(), version.versionId()));
+
+        for (Executable evaluation : evaluations) {
+            assertEquals("project not found: " + absent,
+                    assertThrows(ProjectEntityNotFoundException.class, evaluation).getMessage());
+        }
+    }
+
+    @Test
+    void aPortfolioScopeNamesNoProjectToLookFor() {
+        PolicyScope portfolio = new PolicyScope.Portfolio(PortfolioId.generate());
+
+        assertEquals(PolicyEvaluation.Decision.PASS, service.evaluate(portfolio).decision());
     }
 
     @Test

@@ -28,6 +28,9 @@ import com.morpheus.domain.provider.ProviderProbeResult;
 import com.morpheus.domain.provider.ProviderProbeStatus;
 import com.morpheus.domain.requirement.Requirement;
 import com.morpheus.domain.requirement.RequirementDelta;
+import com.morpheus.domain.requirement.RequirementHistory;
+import com.morpheus.domain.requirement.RequirementHistoryCoverage;
+import com.morpheus.domain.requirement.RequirementWriting;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.specification.Specification;
 import com.morpheus.domain.task.ImplementationTask;
@@ -44,27 +47,38 @@ import java.util.Set;
 
 /** Unified M2 OpenSpec read adapter with explicit per-category outcomes. */
 public final class OpenSpecSpecificationContentReader implements SpecificationContentReader {
+    private static final String ARCHIVE_LEFT_OUT = "at least one archived change exceeds the budget of the archive";
+    private static final String ARCHIVE_EXCLUDED = "the request excludes the archived changes, which were not read";
+
     private final OpenSpecSpecificationProvider provider;
     private final OpenSpecCurrentSpecificationReader currentReader;
     private final OpenSpecChangeMetadataReader changeReader;
+    private final OpenSpecArchiveReader archiveReader;
     private final OpenSpecRequirementDeltaReader deltaReader;
 
     public OpenSpecSpecificationContentReader() {
+        this(OpenSpecWorkspaceListing.MAX_ARCHIVED_DIRECTORIES);
+    }
+
+    OpenSpecSpecificationContentReader(int maxArchivedDirectories) {
         this(
                 new OpenSpecSpecificationProvider(),
                 new OpenSpecCurrentSpecificationReader(),
                 new OpenSpecChangeMetadataReader(),
-                new OpenSpecRequirementDeltaReader());
+                new OpenSpecRequirementDeltaReader(),
+                maxArchivedDirectories);
     }
 
     OpenSpecSpecificationContentReader(
             OpenSpecSpecificationProvider provider,
             OpenSpecCurrentSpecificationReader currentReader,
             OpenSpecChangeMetadataReader changeReader,
-            OpenSpecRequirementDeltaReader deltaReader) {
+            OpenSpecRequirementDeltaReader deltaReader,
+            int maxArchivedDirectories) {
         this.provider = Objects.requireNonNull(provider, "provider");
         this.currentReader = Objects.requireNonNull(currentReader, "currentReader");
         this.changeReader = Objects.requireNonNull(changeReader, "changeReader");
+        this.archiveReader = new OpenSpecArchiveReader(changeReader, maxArchivedDirectories);
         this.deltaReader = Objects.requireNonNull(deltaReader, "deltaReader");
     }
 
@@ -77,16 +91,23 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
     public ProviderReadResult read(ProviderReadRequest request, EntityIdentityResolver identityResolver) {
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(identityResolver, "identityResolver");
-        return read(request, identityResolver, OpenSpecIngestionBudgets.open(request.workspaceRoot()));
+        return read(
+                request,
+                identityResolver,
+                OpenSpecIngestionBudgets.open(request.workspaceRoot()),
+                OpenSpecIngestionBudgets.open(request.workspaceRoot()));
     }
 
+    /** Reads the current content on {@code budget} and the archive on {@code archiveBudget}, which share no count. */
     ProviderReadResult read(
             ProviderReadRequest request,
             EntityIdentityResolver identityResolver,
-            ProviderIngestionBudget.Session budget) {
+            ProviderIngestionBudget.Session budget,
+            ProviderIngestionBudget.Session archiveBudget) {
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(identityResolver, "identityResolver");
         Objects.requireNonNull(budget, "budget");
+        Objects.requireNonNull(archiveBudget, "archiveBudget");
 
         Path root = request.workspaceRoot();
         ProviderProbeResult probe = provider.probe(root, budget);
@@ -107,7 +128,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
 
         ReadState state;
         try {
-            state = readAvailableGroups(request, identityResolver, probe, diagnostics, budget);
+            state = readAvailableGroups(request, identityResolver, probe, diagnostics, budget, archiveBudget);
         } catch (ProviderIngestionLimitException exception) {
             addDistinct(diagnostics, List.of(invalidSource("ingestion-budget", exception)));
             List<ReadCategoryReport> reports = ordered(request.requestedCategories()).stream()
@@ -121,6 +142,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
 
         addUnsupportedDiagnostics(reports, diagnostics);
         addPartialDiagnosticWhenNeeded(reports, diagnostics);
+        addDistinct(diagnostics, budget.halfUsedWarnings(providerId(), ProviderIngestionBudget.CURRENT_SESSION));
 
         String displayName = root.getFileName() == null ? root.toString() : root.getFileName().toString();
         ProjectSpecification project = new ProjectSpecification(
@@ -128,7 +150,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
                 displayName,
                 ProviderProjectRoot.locator(root));
 
-        NormalizedProjectContent content = NormalizedProjectContent.withoutAcceptanceCriteria(
+        NormalizedProjectContent content = new NormalizedProjectContent(
                 project,
                 state.specifications,
                 state.requirements,
@@ -138,8 +160,11 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
                 state.constraints,
                 state.designDecisions,
                 state.tasks,
+                List.of(),
                 state.evidence,
-                diagnostics);
+                diagnostics,
+                state.archivesLeftOut,
+                state.requirementHistory());
 
         return new ProviderReadResult(providerId(), Optional.of(content), reports, diagnostics);
     }
@@ -149,7 +174,8 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
             EntityIdentityResolver identityResolver,
             ProviderProbeResult probe,
             List<Diagnostic> diagnostics,
-            ProviderIngestionBudget.Session budget) {
+            ProviderIngestionBudget.Session budget,
+            ProviderIngestionBudget.Session archiveBudget) {
         ReadState state = new ReadState();
         Set<ReadCategory> requested = request.requestedCategories();
 
@@ -172,24 +198,27 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
             } catch (ProviderIngestionLimitException exception) {
                 throw exception;
             } catch (RuntimeException exception) {
-                requireAttributedToASource(exception);
+                OpenSpecSourceAttribution.requireAttributed(exception);
                 state.currentFailed = true;
                 addDistinct(diagnostics, List.of(invalidSource("current", exception)));
             }
         }
 
-        List<OpenSpecChangeRoot> activeRoots = (needChangeMetadata || needDeltas)
+        OpenSpecChangeListing active = (needChangeMetadata || needDeltas)
                 && probe.capabilities().contains(ProviderCapability.READ_CHANGES)
                 ? OpenSpecWorkspaceListing.activeChangeRoots(request.workspaceRoot(), budget)
-                : List.of();
-        List<OpenSpecChangeRoot> archivedRoots = (needChangeMetadata || requested.contains(ReadCategory.ARCHIVES))
-                && probe.capabilities().contains(ProviderCapability.READ_ARCHIVES)
-                ? OpenSpecWorkspaceListing.archivedChangeRoots(request.workspaceRoot(), budget)
-                : List.of();
-        int rejectedActive = readChanges(activeRoots, request, identityResolver, probe, diagnostics, budget, state);
-        state.rejectedArchives = readChanges(
-                archivedRoots, request, identityResolver, probe, diagnostics, budget, state);
-        state.rejectedChanges = rejectedActive + state.rejectedArchives;
+                : new OpenSpecChangeListing(List.of(), List.of());
+        addRejected(active.refusals(), diagnostics);
+        state.refusedActiveChanges = active.refusals().size();
+        int rejectedActive = readActiveChanges(active.roots(), request, identityResolver, probe, diagnostics, budget, state);
+        state.archiveExcluded = !request.includesArchivedChanges();
+        // A workspace without an archive directory has an archive read whole, which holds nothing.
+        state.historyRead = !state.archiveExcluded
+                && (needChangeMetadata || requested.contains(ReadCategory.ARCHIVES));
+        if (state.historyRead && probe.capabilities().contains(ProviderCapability.READ_ARCHIVES)) {
+            readArchive(request, identityResolver, probe, diagnostics, archiveBudget, state);
+        }
+        state.rejectedChanges = state.refusedActiveChanges + rejectedActive + state.rejectedArchives;
         state.changeFailed = state.rejectedChanges > 0 && state.changes.isEmpty();
 
         if (needDeltas
@@ -197,7 +226,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
                 && probe.capabilities().contains(ProviderCapability.READ_CHANGES)) {
             try {
                 OpenSpecRequirementDeltaReader.ReadResult deltas = deltaReader.read(
-                        request.workspaceRoot(), identityResolver, budget, probe, activeRoots);
+                        request.workspaceRoot(), identityResolver, budget, probe, active.roots());
                 // A delta of a rejected change would reference a change that is not published.
                 Set<ChangeId> readChanges = new HashSet<>();
                 state.changes.forEach(change -> readChanges.add(change.id()));
@@ -220,7 +249,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
             } catch (ProviderIngestionLimitException exception) {
                 throw exception;
             } catch (RuntimeException exception) {
-                requireAttributedToASource(exception);
+                OpenSpecSourceAttribution.requireAttributed(exception);
                 state.deltaFailed = true;
                 addDistinct(diagnostics, List.of(invalidSource("requirement-deltas", exception)));
             }
@@ -229,8 +258,8 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         return state;
     }
 
-    /** Adds what the changes of the given directories state, and returns how many of them were rejected. */
-    private int readChanges(
+    /** Adds what the active changes state, and returns how many of them were rejected. */
+    private int readActiveChanges(
             List<OpenSpecChangeRoot> changeRoots,
             ProviderReadRequest request,
             EntityIdentityResolver identityResolver,
@@ -243,27 +272,44 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         }
         OpenSpecChangeMetadataReader.ContainedRead read = changeReader.readContained(
                 request.workspaceRoot(), request.projectId(), identityResolver, budget, probe, changeRoots);
-        NormalizedProjectContent changes = read.content();
+        addChanges(read.content(), diagnostics, state);
+        addRejected(read.rejectedChanges(), diagnostics);
+        return read.rejectedChanges().size();
+    }
+
+    private void readArchive(
+            ProviderReadRequest request,
+            EntityIdentityResolver identityResolver,
+            ProviderProbeResult probe,
+            List<Diagnostic> diagnostics,
+            ProviderIngestionBudget.Session archiveBudget,
+            ReadState state) {
+        OpenSpecArchiveReader.ArchiveRead read = archiveReader.read(
+                request.workspaceRoot(), request.projectId(), identityResolver, archiveBudget, probe);
+        read.changes().forEach(change -> addChanges(change, diagnostics, state));
+        addRejected(read.rejectedChanges(), diagnostics);
+        // A receipt relays the first warnings only: the one that says where the history stops goes before the others.
+        read.truncation().ifPresent(truncation -> diagnostics.add(0, truncation));
+        addDistinct(diagnostics, read.warnings());
+        state.rejectedArchives = read.rejectedChanges().size();
+        state.archivesLeftOut = read.leftOut();
+        state.writings.addAll(read.writings());
+        state.writingsLeftAside = read.writingsLeftAside();
+    }
+
+    private void addChanges(NormalizedProjectContent changes, List<Diagnostic> diagnostics, ReadState state) {
         state.changes.addAll(changes.changes());
         state.constraints.addAll(changes.constraints());
         state.designDecisions.addAll(changes.designDecisions());
         state.tasks.addAll(changes.tasks());
         state.evidence.addAll(changes.evidence());
         addDistinct(diagnostics, changes.diagnostics());
-        for (RuntimeException rejected : read.rejectedChanges()) {
-            addDistinct(diagnostics, List.of(invalidSource("changes", rejected)));
-        }
-        return read.rejectedChanges().size();
     }
 
-    /**
-     * A failure of a file fails its group; any other failure is a defect or a failure of a collaborator such as the
-     * identity store, which no category status describes, and leaves the read.
-     */
-    private static void requireAttributedToASource(RuntimeException exception) {
-        if (!(exception instanceof OpenSpecSourceAttribution.AttributedFailure)) {
-            throw exception;
-        }
+    private void addRejected(List<RuntimeException> rejectedChanges, List<Diagnostic> diagnostics) {
+        addDistinct(diagnostics, rejectedChanges.stream()
+                .map(rejected -> invalidSource("changes", rejected))
+                .toList());
     }
 
     private ReadCategoryReport report(ReadCategory category, ProviderProbeResult probe, ReadState state) {
@@ -291,6 +337,9 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
 
     private ReadCategoryReport archiveReport(ReadCategory category, ReadState state) {
         int count = Math.toIntExact(state.changes.stream().filter(change -> change.filing().archived()).count());
+        if (state.rejectedArchives == 0 && state.archivesLeftOut > 0) {
+            return partialByTheArchiveBudget(category, count);
+        }
         if (state.rejectedArchives == 0) {
             return ReadCategoryReport.of(
                     category,
@@ -305,6 +354,16 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
                         count,
                         List.of(DiagnosticCode.PARTIAL_INGESTION, DiagnosticCode.INVALID_SOURCE),
                         Optional.of("at least one archived change was rejected"));
+    }
+
+    /** What a change left out holds is unknown, so even an empty count is PARTIAL, never ABSENT. */
+    private static ReadCategoryReport partialByTheArchiveBudget(ReadCategory category, int count) {
+        return new ReadCategoryReport(
+                category,
+                ReadCategoryStatus.PARTIAL,
+                count,
+                List.of(DiagnosticCode.PARTIAL_INGESTION),
+                Optional.of(ARCHIVE_LEFT_OUT));
     }
 
     private ReadCategoryReport currentReport(
@@ -361,10 +420,15 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
                     List.of(DiagnosticCode.PARTIAL_INGESTION, DiagnosticCode.INVALID_SOURCE),
                     Optional.of("at least one change was rejected"));
         }
-        return ReadCategoryReport.of(
+        if (state.archivesLeftOut > 0) {
+            return partialByTheArchiveBudget(category, count);
+        }
+        return new ReadCategoryReport(
                 category,
                 count == 0 ? ReadCategoryStatus.ABSENT : ReadCategoryStatus.READ,
-                count);
+                count,
+                List.of(),
+                state.archiveExcluded ? Optional.of(ARCHIVE_EXCLUDED) : Optional.empty());
     }
 
     private ReadCategoryReport deltaReport(
@@ -378,12 +442,18 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
             return ReadCategoryReport.of(category, ReadCategoryStatus.ABSENT, 0);
         }
         int count = state.requirementDeltas.size();
-        if (state.skippedRequirementDeltas > 0 || state.unclosedCodeFences > 0 || state.droppedRequirementDeltas > 0) {
+        if (state.skippedRequirementDeltas > 0 || state.unclosedCodeFences > 0 || state.droppedRequirementDeltas > 0
+                || state.refusedActiveChanges > 0) {
             List<DiagnosticCode> codes = new ArrayList<>(List.of(DiagnosticCode.PARTIAL_INGESTION));
             List<String> details = new ArrayList<>();
-            if (state.droppedRequirementDeltas > 0) {
+            if (state.droppedRequirementDeltas > 0 || state.refusedActiveChanges > 0) {
                 codes.add(DiagnosticCode.INVALID_SOURCE);
+            }
+            if (state.droppedRequirementDeltas > 0) {
                 details.add("at least one delta belongs to a rejected change");
+            }
+            if (state.refusedActiveChanges > 0) {
+                details.add("at least one change directory is a link and was not read");
             }
             if (state.skippedRequirementDeltas > 0) {
                 details.add("at least one requirement was not normalized");
@@ -449,7 +519,9 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
     }
 
     private void addPartialDiagnosticWhenNeeded(List<ReadCategoryReport> reports, List<Diagnostic> diagnostics) {
-        boolean partial = reports.stream().anyMatch(report -> report.status() == ReadCategoryStatus.PARTIAL);
+        // The archive names its own truncation; this warning is for the categories nothing else explains.
+        boolean partial = reports.stream().anyMatch(report -> report.status() == ReadCategoryStatus.PARTIAL
+                && !report.detail().equals(Optional.of(ARCHIVE_LEFT_OUT)));
         boolean failed = reports.stream().anyMatch(report -> report.status() == ReadCategoryStatus.FAILED);
         boolean read = reports.stream().anyMatch(report -> report.status() == ReadCategoryStatus.READ
                 || report.status() == ReadCategoryStatus.PARTIAL);
@@ -488,8 +560,12 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
     }
 
     private void addDistinct(List<Diagnostic> target, List<Diagnostic> additions) {
+        if (additions.isEmpty()) {
+            return;
+        }
+        Set<Diagnostic> present = new HashSet<>(target);
         for (Diagnostic diagnostic : additions) {
-            if (!target.contains(diagnostic)) {
+            if (present.add(diagnostic)) {
                 target.add(diagnostic);
             }
         }
@@ -520,10 +596,26 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         private int currentUnclosedCodeFences;
         private boolean changeFailed;
         private boolean deltaFailed;
+        private int refusedActiveChanges;
         private int rejectedChanges;
         private int rejectedArchives;
+        private boolean archiveExcluded;
+        private int archivesLeftOut;
         private int droppedRequirementDeltas;
         private int skippedRequirementDeltas;
         private int unclosedCodeFences;
+        private final List<RequirementWriting> writings = new ArrayList<>();
+        private boolean historyRead;
+        private boolean writingsLeftAside;
+
+        /** What a change left out, rejected or half attributed declares is unknown: the history is then partial. */
+        private RequirementHistory requirementHistory() {
+            if (!historyRead) {
+                return RequirementHistory.none();
+            }
+            boolean partial = writingsLeftAside || archivesLeftOut > 0 || rejectedArchives > 0;
+            return new RequirementHistory(writings, Map.of(OpenSpecSpecificationProvider.ID,
+                    partial ? RequirementHistoryCoverage.PARTIAL : RequirementHistoryCoverage.COMPLETE));
+        }
     }
 }

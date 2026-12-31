@@ -3,6 +3,7 @@ package com.morpheus.integration.minos;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.SuppressedFailureFamily;
 import com.morpheus.application.security.ExternalJarIntegrity;
+import com.morpheus.application.security.StagedCopyUnavailableException;
 import com.morpheus.transport.mcp.McpPeerAdmission;
 import com.morpheus.transport.mcp.McpPeerLaunch;
 import com.morpheus.transport.mcp.McpPeerSession;
@@ -163,6 +164,8 @@ public final class MinosMcpCodeGateway implements MinosCodeGateway {
             arguments.addAll(List.of("-cp", launchJar.toString(), MINOS_SERVER_CLASS));
             return new McpPeerSession.Launch(new McpPeerLaunch(settings.javaCommand(), arguments, Map.of()),
                     settings.timeout(), PeerOperationDeadline.of(settings.timeout(), REQUESTS_PER_OPERATION), staged);
+        } catch (StagedCopyUnavailableException uncopied) {
+            throw new MinosIntegrationException("MINOS was not launched: " + uncopied.getMessage(), uncopied);
         } catch (IllegalArgumentException integrityFailure) {
             observers(recorder).deleteStagedCounting(staged);
             throw new MinosIntegrationException(

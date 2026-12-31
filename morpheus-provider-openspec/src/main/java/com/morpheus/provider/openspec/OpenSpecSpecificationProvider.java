@@ -48,7 +48,8 @@ public final class OpenSpecSpecificationProvider implements SpecificationProvide
 
     /** A schema name is one path segment: it names the directory of its definition under {@code openspec/schemas}. */
     private static final Pattern SCHEMA_NAME = Pattern.compile("[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9_-])?");
-    private static final SourceLocator CONFIG_LOCATOR = SourceLocator.file("openspec/config.yaml");
+    private static final String CONFIG = "openspec/config.yaml";
+    private static final SourceLocator CONFIG_LOCATOR = SourceLocator.file(CONFIG);
 
     @Override
     public ProviderId id() {
@@ -75,6 +76,12 @@ public final class OpenSpecSpecificationProvider implements SpecificationProvide
         Path openspecRoot = root.resolve("openspec");
         Path config = openspecRoot.resolve("config.yaml");
 
+        Optional<ProviderProbeResult> linked = OpenSpecDirectoryBoundary.linkRefusal(root, config)
+                .map(refusal -> invalid(refusal.source(), refusal.getMessage()));
+        if (linked.isPresent()) {
+            return linked.orElseThrow();
+        }
+
         if (!Files.isDirectory(openspecRoot) || !Files.exists(config)) {
             return result(
                     ProviderProbeStatus.UNSUPPORTED,
@@ -85,20 +92,20 @@ public final class OpenSpecSpecificationProvider implements SpecificationProvide
         }
 
         if (!Files.isRegularFile(config) || !Files.isReadable(config)) {
-            return invalid(config, "OpenSpec config.yaml is not a readable regular file.");
+            return invalid(CONFIG, "OpenSpec config.yaml is not a readable regular file.");
         }
 
         final Optional<String> schema;
         try {
-            schema = declaredValue(SCHEMA_PATTERN, readDocument(root, Path.of("openspec/config.yaml"), budget));
+            schema = declaredValue(SCHEMA_PATTERN, readDocument(root, Path.of(CONFIG), budget));
         } catch (ProviderIngestionLimitException limit) {
             throw limit;
         } catch (IOException | IllegalArgumentException exception) {
-            return invalid(config, "OpenSpec config.yaml could not be read.");
+            return invalid(CONFIG, "OpenSpec config.yaml could not be read.");
         }
 
         if (schema.isEmpty()) {
-            return invalid(config, "OpenSpec config.yaml does not declare a schema.");
+            return invalid(CONFIG, "OpenSpec config.yaml does not declare a schema.");
         }
 
         String declaredSchema = schema.orElseThrow();
@@ -113,7 +120,7 @@ public final class OpenSpecSpecificationProvider implements SpecificationProvide
                 ProviderProbeStatus.SUPPORTED,
                 schema,
                 Optional.of(CONFIG_LOCATOR),
-                detectCapabilities(openspecRoot),
+                detectCapabilities(root),
                 List.of());
     }
 
@@ -138,6 +145,11 @@ public final class OpenSpecSpecificationProvider implements SpecificationProvide
         }
         String relativeDefinition = definitionOf(schema);
         Path definition = Path.of(relativeDefinition);
+        Optional<ProviderProbeResult> linked = OpenSpecDirectoryBoundary.linkRefusal(root, root.resolve(definition))
+                .map(refusal -> invalidDefinition(schema, refusal.source()));
+        if (linked.isPresent()) {
+            return linked;
+        }
         if (!Files.exists(root.resolve(definition), LinkOption.NOFOLLOW_LINKS)) {
             return Optional.of(unsupportedSchema(schema, SchemaRefusal.DEFINITION_MISSING, Optional.empty()));
         }
@@ -236,23 +248,24 @@ public final class OpenSpecSpecificationProvider implements SpecificationProvide
                 List.of(diagnostic));
     }
 
-    private ProviderCapabilitySet detectCapabilities(Path openspecRoot) {
+    /** A link counts as the directory it stands for, without looking where it leads: the read then refuses it by name. */
+    private ProviderCapabilitySet detectCapabilities(Path root) {
         Set<ProviderCapability> capabilities = EnumSet.of(ProviderCapability.DISCOVER_PROJECT);
 
-        if (Files.isDirectory(openspecRoot.resolve("specs"))) {
+        if (OpenSpecDirectoryBoundary.holdsDirectoryOrLink(root, root.resolve("openspec/specs"))) {
             capabilities.add(ProviderCapability.READ_CURRENT_SPECIFICATIONS);
             capabilities.add(ProviderCapability.READ_REQUIREMENTS);
             capabilities.add(ProviderCapability.READ_SCENARIOS);
         }
 
-        Path changesRoot = openspecRoot.resolve("changes");
-        if (Files.isDirectory(changesRoot)) {
+        Path changesRoot = root.resolve("openspec/changes");
+        if (OpenSpecDirectoryBoundary.holdsDirectoryOrLink(root, changesRoot)) {
             capabilities.add(ProviderCapability.READ_CHANGES);
             capabilities.add(ProviderCapability.READ_DESIGN_DECISIONS);
             capabilities.add(ProviderCapability.READ_IMPLEMENTATION_TASKS);
         }
 
-        if (Files.isDirectory(changesRoot.resolve("archive"))) {
+        if (OpenSpecDirectoryBoundary.holdsDirectoryOrLink(root, changesRoot.resolve("archive"))) {
             capabilities.add(ProviderCapability.READ_HISTORY);
             capabilities.add(ProviderCapability.READ_ARCHIVES);
         }
@@ -281,13 +294,13 @@ public final class OpenSpecSpecificationProvider implements SpecificationProvide
         return quoted != null ? quoted : matcher.group(3);
     }
 
-    private ProviderProbeResult invalid(Path source, String message) {
+    private ProviderProbeResult invalid(String source, String message) {
         Diagnostic diagnostic = new Diagnostic(
                 DiagnosticCode.INVALID_SOURCE,
                 DiagnosticSeverity.ERROR,
                 message,
                 Map.of("provider", ID.value()),
-                Optional.of(source.toString()));
+                Optional.of(source));
         return result(
                 ProviderProbeStatus.INVALID,
                 Optional.empty(),

@@ -3,7 +3,6 @@ package com.morpheus.cli.command;
 import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.cli.MorpheusMain;
-import com.morpheus.domain.project.ProjectSpecificationId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -40,7 +39,7 @@ class MorpheusPolicyManagementCliTest {
         List<String> ids = uuids(versions.out());
         String versionId = ids.get(1);
         String ruleId = ids.get(2);
-        String projectId = ProjectSpecificationId.generate().toString();
+        String projectId = UnsynchronizedProject.in(temporaryDirectory.resolve("morpheus.db")).toString();
 
         Result activated = run(
                 "--json", "policy", "activate", "--id", packId, "--version", versionId,

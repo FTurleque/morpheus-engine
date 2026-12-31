@@ -97,7 +97,7 @@ Périmètre : `distribution/`, `morpheus-cli`, release. Hors périmètre : clien
 - Garder dans `$requiredEntries` les classes d'entrée du serveur MCP et de l'API.
 - Classer chaque outil MCP `READ` (lecture seule, ADR-0179) ou `WRITE` (il écrit) dans `contracts/public-surfaces.tsv`.
   La confirmation et la révision attendue sont exigées par la mutation du cycle de vie (ADR-0187) et là où la note du
-  manifeste les demande ; `sync_project` écrit sans elles (ADR-0193).
+  manifeste les demande ; `sync_project` écrit sans elles (ADR-0194).
 - Figer dans `.gitattributes` `mvnw` et `*.sh` en LF, `mvnw.cmd` et `*.ps1` en CRLF.
 - Versionner les plugins Maven dans le `<pluginManagement>` racine.
 

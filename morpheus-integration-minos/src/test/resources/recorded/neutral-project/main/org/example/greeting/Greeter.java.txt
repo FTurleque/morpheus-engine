@@ -1,0 +1,13 @@
+package org.example.greeting;
+
+public final class Greeter {
+    private final String salutation;
+
+    public Greeter(String salutation) {
+        this.salutation = salutation;
+    }
+
+    public String greet(String reader) {
+        return salutation + ", " + reader + "!";
+    }
+}

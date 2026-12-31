@@ -12,6 +12,7 @@ import com.morpheus.application.query.saved.SavedViewService;
 import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.policy.PolicyPackStore;
 import com.morpheus.application.store.PortfolioStore;
+import com.morpheus.application.store.RegisteredProjects;
 import com.morpheus.application.store.SnapshotBusinessContentStore;
 import com.morpheus.application.store.SpecificationKnowledgeStore;
 import com.morpheus.application.sync.SyncStateStore;
@@ -36,6 +37,10 @@ public final class ApiRuntime implements AutoCloseable {
     public ApiRuntime(Path databasePath, OperationalRecorder recorder) {
         this.operation = SqliteOperationRuntime.open(
                 Objects.requireNonNull(databasePath, "databasePath"), Objects.requireNonNull(recorder, "recorder"));
+    }
+
+    RegisteredProjects projects() {
+        return operation.projects();
     }
 
     public SpecificationKnowledgeStore snapshots() {

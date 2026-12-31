@@ -6,9 +6,14 @@ import com.morpheus.application.operability.OperationalLogMode;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.OperationalRuntime;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
+import com.morpheus.application.sync.ProjectSyncState;
+import com.morpheus.application.sync.SourceInventory;
+import com.morpheus.application.sync.SyncPlan;
 import com.morpheus.architecture.McpServerTestDefaults;
 import com.morpheus.architecture.RepositoryRoot;
+import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.mcp.server.MorpheusMcpServer;
+import com.morpheus.store.sqlite.adapter.SqliteSyncStateStore;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,13 +31,14 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * ADR-0193: a sync receipt names what was executed, on the CLI, the HTTP API and the MCP server alike, over one
+ * ADR-0194: a sync receipt names what was executed, on the CLI, the HTTP API and the MCP server alike, over one
  * database. A receipt that says {@code published=true} says {@code FULL_REBUILD}; a sync that publishes nothing says
  * {@code INCREMENTAL}. The surfaces differ on one point only, a sync without change: the CLI and the MCP server publish
  * nothing, the HTTP sync always publishes.
@@ -80,9 +86,12 @@ class SyncReceiptSaysWhatRanOnEverySurfaceTest {
         assertTrue(cliStatus.contains("\"lastSuccessfulMode\":\"FULL_REBUILD\""), cliStatus);
     }
 
-    /** Two publications of one workspace: the snapshot is new each time, everything else the receipts say is equal. */
+    /**
+     * Two publications of one workspace: the project, the mode, its reason, the counts and the publication are equal. The
+     * snapshot is new each time, and of the diagnostics only the number is compared.
+     */
     @Test
-    void theTwoSurfacesAnswerTheSameReceiptForOneStateOfTheWorkspace() throws Exception {
+    void theCliAndTheHttpReceiptsAgreeOnWhatWasExecuted() throws Exception {
         Path dataDirectory = temp.resolve("same-receipt-data");
         String projectId = value(cli(dataDirectory, "projects", "add", "--workspace",
                 copyOfFixture("openspec-basic").toString()), "projectId");
@@ -95,8 +104,10 @@ class SyncReceiptSaysWhatRanOnEverySurfaceTest {
                 dataDirectory.resolve("morpheus.db"), "127.0.0.1", 0, PackagedProviders.catalog())) {
             String http = post(server, "/api/v1/projects/" + projectId + "/sync");
             Map<String, String> sharedFields = Map.of("projectId", "projectId", "mode", "mode",
-                    "fullRebuildReason", "fullRebuildReason", "sources", "sourceCount",
+                    "fullRebuildReason", "fullRebuildReason", "unattachedRevision", "unattachedRevision",
+                    "sources", "sourceCount",
                     "requirements", "requirementCount", "traceLinks", "traceabilityLinkCount",
+                    "archivedChangesLeftOut", "archivedChangesLeftOut",
                     "diagnostics", "diagnosticCount", "published", "published");
             sharedFields.forEach((cliKey, httpKey) -> assertTrue(
                     http.replace("\"", "").replace('}', ',').contains(httpKey + ":" + value(forced, cliKey) + ","),
@@ -133,6 +144,76 @@ class SyncReceiptSaysWhatRanOnEverySurfaceTest {
                 "{\"apiVersion\":\"v1\",\"data\":" + withoutWhatOnePublicationOwns(changed) + "}");
     }
 
+    /**
+     * A revision is attached to a snapshot when that snapshot is published. A sync that publishes nothing says which
+     * requested revision it did not attach; the HTTP sync publishes at each call, so it attaches the revision.
+     */
+    @Test
+    void aRevisionRequestedWithoutAChangeIsNamedByTheReceiptAndNotByTheSyncStatus() throws Exception {
+        Path dataDirectory = temp.resolve("revision-data");
+        Path database = dataDirectory.resolve("morpheus.db");
+        String projectId = value(cli(dataDirectory, "projects", "add", "--workspace",
+                copyOfFixture("openspec-basic").toString()), "projectId");
+        String published = cli(dataDirectory, "sync", "--project", projectId, "--revision", "A");
+        assertEquals("none", value(published, "unattachedRevision"), published);
+
+        String text = cli(dataDirectory, "sync", "--project", projectId, "--revision", "B");
+        assertEquals("false", value(text, "published"), text);
+        assertEquals("B", value(text, "unattachedRevision"), text);
+        assertEquals(value(published, "snapshotId"), value(text, "snapshotId"), text);
+        assertEquals("A", value(cli(dataDirectory, "sync-status", "--project", projectId), "sourceRevision"));
+        String json = cli(dataDirectory, "--json", "sync", "--project", projectId, "--revision", "B");
+        assertTrue(json.contains("\"unattachedRevision\":\"B\""), json);
+        String same = cli(dataDirectory, "--json", "sync", "--project", projectId, "--revision", "A");
+        assertTrue(same.contains("\"published\":false"), same);
+        assertTrue(same.contains("\"unattachedRevision\":null"), same);
+
+        String mcp = mcpSync(database, Map.of("projectId", projectId, "revision", "B"));
+        assertTrue(mcp.contains("\"published\":false"), mcp);
+        assertTrue(mcp.contains("\"unattachedRevision\":\"B\""), mcp);
+        assertTrue(mcp.contains("\"snapshotId\":\"" + value(published, "snapshotId") + "\""), mcp);
+        assertEquals("A", value(cli(dataDirectory, "sync-status", "--project", projectId), "sourceRevision"));
+
+        try (MorpheusHttpServer server = MorpheusHttpServer.start(database, "127.0.0.1", 0, PackagedProviders.catalog())) {
+            String http = send(HttpRequest.newBuilder(uri(server, "/api/v1/projects/" + projectId + "/sync"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"revision\":\"B\"}")).build());
+            assertTrue(http.contains("\"published\":true"), http);
+            assertTrue(http.contains("\"unattachedRevision\":\"none\""), http);
+        }
+        assertEquals("B", value(cli(dataDirectory, "sync-status", "--project", projectId), "sourceRevision"));
+    }
+
+    /** 1.2.5 recorded any requested revision: its database names {@code B} over an ACTIVE snapshot of {@code A}. */
+    @Test
+    void aDatabaseWhoseStateNamesAnotherRevisionThanItsActiveSnapshotIsRealignedByASyncWithoutChange() throws Exception {
+        Path dataDirectory = temp.resolve("diverged-data");
+        String projectId = value(cli(dataDirectory, "projects", "add", "--workspace",
+                copyOfFixture("openspec-basic").toString()), "projectId");
+        String published = cli(dataDirectory, "sync", "--project", projectId, "--revision", "A");
+        recordRevisionWithoutPublishing(dataDirectory.resolve("morpheus.db"), projectId, "B");
+        assertEquals("B", value(cli(dataDirectory, "sync-status", "--project", projectId), "sourceRevision"));
+
+        String realigned = cli(dataDirectory, "sync", "--project", projectId, "--revision", "B");
+
+        assertEquals("false", value(realigned, "published"), realigned);
+        assertEquals("B", value(realigned, "unattachedRevision"), realigned);
+        assertEquals(value(published, "snapshotId"), value(realigned, "snapshotId"), realigned);
+        assertEquals("A", value(cli(dataDirectory, "sync-status", "--project", projectId), "sourceRevision"));
+    }
+
+    private static void recordRevisionWithoutPublishing(Path database, String projectId, String revision) {
+        ProjectSpecificationId project = ProjectSpecificationId.parse(projectId);
+        try (SqliteSyncStateStore store = new SqliteSyncStateStore(database)) {
+            ProjectSyncState state = store.findSyncState(project).orElseThrow();
+            SourceInventory observed = store.findCurrentInventory(project).orElseThrow();
+            store.commitSuccessfulSync(
+                    new SourceInventory(project, Optional.of(revision), observed.capturedAt(), observed.entries()),
+                    state.revision(), SyncPlan.SyncMode.INCREMENTAL, state.lastAttemptAt().orElseThrow(),
+                    state.lastSuccessfulSyncAt().orElseThrow(), state.lastObservedChangeAt(), List.of());
+        }
+    }
+
     /** The snapshot is new at each publication, and its reason tells why that one was made. */
     private static String withoutWhatOnePublicationOwns(String receipt) {
         return receipt.trim()
@@ -141,6 +222,10 @@ class SyncReceiptSaysWhatRanOnEverySurfaceTest {
     }
 
     private static String mcpSync(Path database, String projectId) {
+        return mcpSync(database, Map.of("projectId", projectId));
+    }
+
+    private static String mcpSync(Path database, Map<String, Object> arguments) {
         McpSchema.CallToolResult result = MorpheusMcpServer.toolSpecifications(
                         database,
                         new ExternalReferenceResolverRegistry(List.of()),
@@ -152,7 +237,7 @@ class SyncReceiptSaysWhatRanOnEverySurfaceTest {
                 .filter(specification -> specification.tool().name().equals("sync_project"))
                 .findFirst().orElseThrow()
                 .callHandler().apply(null, McpSchema.CallToolRequest.builder("sync_project")
-                        .arguments(Map.of("projectId", projectId)).build());
+                        .arguments(arguments).build());
         String text = ((McpSchema.TextContent) result.content().getFirst()).text();
         assertEquals(false, result.isError(), text);
         return text;

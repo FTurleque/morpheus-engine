@@ -7,7 +7,7 @@ import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.reference.ExternalIntegrationStatus;
 import com.morpheus.application.store.ExternalReferenceStore;
 import com.morpheus.application.store.InMemorySnapshotStores;
-import com.morpheus.application.store.KnowledgeStoreException;
+import com.morpheus.application.store.ProjectEntityNotFoundException;
 import com.morpheus.application.store.RequirementVersionRecord;
 import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.domain.change.ChangeId;
@@ -22,6 +22,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -119,10 +120,10 @@ class AugmentedContextServiceTest {
         RequirementId missing = RequirementId.generate();
         TechnicalContextOptions options = TechnicalContextOptions.defaults("engine-project");
 
-        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
+        ProjectEntityNotFoundException refusal = assertThrows(ProjectEntityNotFoundException.class,
                 () -> service.requirement(projectId, missing, options));
 
-        assertEquals("requirement not found in ACTIVE snapshot: " + missing, refusal.getMessage());
+        assertEquals("requirement not found: " + missing, refusal.getMessage());
     }
 
     @Test
@@ -156,7 +157,7 @@ class AugmentedContextServiceTest {
                 TaskId.generate(), change.id(), Optional.empty(), "Document TTL", true, provenance());
         stores.putSnapshotContent(new SnapshotBusinessContent(
                 snapshot.id(), versionId, List.of(), List.of(), List.of(change), List.of(constraint),
-                List.of(decision), List.of(pending, done), List.of(), List.of(evidence)));
+                List.of(decision), List.of(pending, done), List.of(), List.of(evidence), 0, RequirementHistory.none()));
         stores.putLink(snapshot.id(), new TraceabilityLink(
                 TraceabilityLinkId.generate(),
                 new TraceabilityEntityRef(TraceabilityEntityKind.CHANGE, change.id().value()),
@@ -192,14 +193,30 @@ class AugmentedContextServiceTest {
         stores.putSnapshot(snapshot);
         stores.putSnapshotContent(new SnapshotBusinessContent(
                 snapshot.id(), versionId, List.of(), List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of()));
+                List.of(), List.of(), List.of(), List.of(), 0, RequirementHistory.none()));
         ChangeId missing = ChangeId.generate();
         TechnicalContextOptions options = TechnicalContextOptions.defaults("engine-project");
 
-        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
+        ProjectEntityNotFoundException refusal = assertThrows(ProjectEntityNotFoundException.class,
                 () -> service.change(projectId, missing, options));
 
-        assertEquals("change not found in ACTIVE snapshot: " + missing, refusal.getMessage());
+        assertEquals("change not found: " + missing, refusal.getMessage());
+    }
+
+    @Test
+    void aChangeAbsentFromATruncatedHistoryIsRefusedWithTheCountOfTheMissingOnes() {
+        stores.putSnapshot(snapshot);
+        stores.putSnapshotContent(new SnapshotBusinessContent(
+                snapshot.id(), versionId, List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), 3, RequirementHistory.none()));
+        ChangeId missing = ChangeId.generate();
+        TechnicalContextOptions options = TechnicalContextOptions.defaults("engine-project");
+
+        ProjectEntityNotFoundException refusal = assertThrows(ProjectEntityNotFoundException.class,
+                () -> service.change(projectId, missing, options));
+
+        assertEquals("change not found: " + missing
+                + "; archived changes left out of this snapshot: 3", refusal.getMessage());
     }
 
     @Test

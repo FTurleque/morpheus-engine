@@ -58,6 +58,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-read-only: true
           check-latest: false
 
       - name: Restore Dependency-Check database
@@ -114,16 +115,15 @@ jobs:
           refreshed_by="$(sed -n 's/^refreshedBy=//p' <<< "${facts}" | head -n 1)"
           bash ./scripts/report-dependency-check-cache.sh "${age_seconds}" "${refreshed_by:-unknown}"
 
-          # A database this branch produced carries one of two labels: the API-key refresh or the data-feed
-          # refresh. Any other provenance was written elsewhere -- most plausibly the branch still pinned to
-          # 12.2.2, whose anonymous refresh works and whose database uses the same H2 schema. That case is
-          # legitimate, so this warns and never refuses: the freshness budget bounds the deviation regardless.
-          # What it must not do is stay quiet, because a sentinel writer that stopped running on this branch
-          # reads exactly the same way and nothing else would say so before the budget expired three days later.
+          # A database the update step refreshed carries one of two labels: the API-key refresh or the data-feed
+          # refresh. Any other provenance means that something else wrote the sentinel, or that the sentinel
+          # carries none. This warns and never refuses: the database is readable and the freshness budget bounds
+          # the deviation. What it must not do is stay quiet, because nothing else would say so before the budget
+          # expires.
           if [[ "${refreshed_by:-unknown}" != 'NVD API key refresh' && "${refreshed_by:-unknown}" != 'NVD data feed refresh' ]]; then
             plugin_version="$(sed -n 's/^pluginVersion=//p' <<< "${facts}" | head -n 1)"
             refreshed_on_ref="$(sed -n 's/^refreshedOnRef=//p' <<< "${facts}" | head -n 1)"
-            echo "::warning::Dependency-Check database was obtained via ${refreshed_by:-unknown}, neither of the two refresh sources of a branch pinned to Dependency-Check ${DEPENDENCY_CHECK_PLUGIN_VERSION} (NVD API key refresh, NVD data feed refresh). The sentinel was written by Dependency-Check ${plugin_version:-unknown} on ${refreshed_on_ref:-unknown}. Expected while bootstrapping from the branch pinned to 12.2.2; otherwise the sentinel writer of this branch has stopped running. See RT-13 in docs/architecture/risks/register.md."
+            echo "::warning::Dependency-Check database was obtained via ${refreshed_by:-unknown}, neither of the two refresh sources (NVD API key refresh, NVD data feed refresh). The sentinel records Dependency-Check ${plugin_version:-unknown} on ${refreshed_on_ref:-unknown}: something other than the update step wrote it, or it carries no provenance. The scan proceeds within the freshness budget; read the update step of the last trusted run. See RT-13 in docs/architecture/risks/register.md."
           fi
 
           if (( age_seconds < 0 || age_seconds > max_age_seconds )); then
@@ -192,9 +192,9 @@ jobs:
               echo "::warning::MORPHEUS_DEPENDENCY_CHECK_REFRESH=REFRESH_FAILED. The trusted Dependency-Check refresh did not complete, and its log does not report a refused key: the cause is in the log of this step (NVD outage, quota, network, Maven repository). Do not rotate the key on this evidence alone. The NVD API path refreshed nothing; the NVD data feed refresh is tried next. See docs/developer/COLD_START_RECOVERY.md."
             fi
           else
-            # The anonymous API update is never attempted: the data-feed refresh below is the key-less source.
-            # Dependency-Check 13.0.0 could not run it (upstream bug #8715: a blank nvd.api.key read as a real
-            # key); 13.1.0 contains upstream fix #8716, and the anonymous path is not qualified here.
+            # By decision, the anonymous API update is never attempted: the data-feed refresh below is the key-less
+            # source. The anonymous update queries the same NVD service, so it would survive no outage that stops
+            # the other two. That remaining risk is accepted: see RT-13 in docs/architecture/risks/register.md.
             refresh_skipped_because='NVD_API_KEY is not configured'
             echo "::warning::NVD_API_KEY is not configured; the NVD API refresh cannot run. Trying the NVD data feed refresh."
           fi

@@ -9,7 +9,8 @@ Spec de référence : [`openspec/specs/single-integration-branch/spec.md`](../..
 analyse statique, et une release est un tag `v*` posé sur un commit atteignable depuis `main`.
 
 - **Acteurs** : le mainteneur, qui ouvre et fusionne les pull requests et règle le ruleset GitHub ; GitHub Actions
-  (`ci.yml`, `codeql.yml`, `security.yml`, `nightly.yml`, `release.yml`) ; Dependabot ; les validateurs
+  (`ci.yml`, `codeql.yml`, `security.yml`, `nightly.yml`, `nightly-retry.yml`, `release.yml`,
+  `published-installer-trial.yml`) ; Dependabot ; les validateurs
   `scripts/validate-*` ; Archgate.
 - **Inclus** : la configuration versionnée qui nomme une branche (filtres des workflows, base de la garde de
   couverture des lignes modifiées, branche cible de Dependabot, base par défaut des validateurs, `baseBranch`
@@ -41,7 +42,9 @@ analyse statique, et une release est un tag `v*` posé sur un commit atteignable
 - **Fusion.** Le push sur `main` relance `ci.yml` (dont le job `sonar`), `codeql.yml` et `security.yml`. Ce dernier
   rafraîchit la base Dependency-Check et publie le cache que les pull requests suivantes restaurent.
 - **Planification.** `security.yml` et `nightly.yml` tournent chaque jour sur la tête de `main`, la branche par
-  défaut. Un `workflow_dispatch` de `nightly.yml` sur une autre branche analyse cette branche.
+  défaut. Un `workflow_dispatch` de `nightly.yml` sur une autre branche analyse la tête de cette branche au
+  lancement, et une relance garde ce commit. `nightly-retry.yml` s'exécute
+  toujours tel que `main` le porte, quelle que soit la branche de la nocturne qu'il juge.
 - **Release.** Un tag `v*` déclenche `release.yml`, qui refuse un tag non atteignable depuis `main` avant tout build.
 - **Protection.** Le ruleset « Protect main » interdit suppression et force-push sur `main`, exige une pull request et
   quatre checks requis : `exact-head (ubuntu-latest)`, `exact-head (windows-latest)`, `dependency-check (ubuntu-latest)`

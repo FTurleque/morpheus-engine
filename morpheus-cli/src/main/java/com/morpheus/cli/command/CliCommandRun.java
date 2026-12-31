@@ -1,18 +1,14 @@
 package com.morpheus.cli.command;
 
 import com.morpheus.application.foundation.FailureText;
-import com.morpheus.application.history.PublishedHistoryException;
-import com.morpheus.application.identity.IdentityCollisionException;
-import com.morpheus.application.identity.IdentityContinuityException;
 import com.morpheus.application.ingestion.BoundedDiagnostics;
 import com.morpheus.application.ingestion.IncompleteProjectReadException;
 import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.operability.SuppressedFailureFamily;
-import com.morpheus.application.policy.PolicyConflictException;
 import com.morpheus.application.query.compact.CanonicalJsonSerializer;
-import com.morpheus.application.snapshot.SnapshotValidationException;
+import com.morpheus.application.store.EntityNotFoundException;
+import com.morpheus.application.store.EntityStateException;
 import com.morpheus.application.store.KnowledgeStoreException;
-import com.morpheus.application.sync.SyncStateConflictException;
 
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -27,11 +23,11 @@ import java.util.function.Function;
  * The frame of the commands that answer {@code MORPHEUS error [code]: message}: the global options and the layout are
  * read, the command runs, and a refusal becomes its exit code and its error line, in text or in JSON.
  *
- * <p>A {@link CliFailure} answers its own code; an {@link IllegalArgumentException} is a usage error; a
- * {@link KnowledgeStoreException}, an {@link IllegalStateException} or a refusal the application names a state error;
- * any other runtime failure an
- * internal error, which is counted on the recorder of the process under {@code cli-internal-error}. The line names the
- * failure's message, or its type when it has none. An
+ * <p>A {@link CliFailure} answers its own code; an {@link EntityNotFoundException} is not found and an
+ * {@link EntityStateException} a state error; any other {@link IllegalArgumentException} is a usage error; a
+ * {@link KnowledgeStoreException} or an {@link IllegalStateException}, which every refusal of state the application names
+ * extends, a state error; any other runtime failure an internal error, which is counted on the recorder of the process
+ * under {@code cli-internal-error}. The line names the failure's message, or its type when it has none. An
  * {@link IncompleteProjectReadException} is a state error whose line is followed by the error diagnostics of the
  * provider, which carry what the message does not: the reason of a refusal and the values it read.</p>
  */
@@ -83,8 +79,8 @@ public final class CliCommandRun {
 
     /**
      * Answers a failure no refusal of a command classified, with the code of its class: the one a {@link CliFailure}
-     * carries, usage, state, or the internal error, which is counted on {@code recorder}. The invocation is read raw
-     * for {@code --json}, as a refusal often comes before the arguments are parsed.
+     * carries, not found, usage, state, or the internal error, which is counted on {@code recorder}. The invocation is
+     * read raw for {@code --json}, as a refusal often comes before the arguments are parsed.
      */
     public static int refuse(String[] args, PrintStream err, OperationalRecorder recorder, RuntimeException failure) {
         Objects.requireNonNull(args, "args");
@@ -109,6 +105,14 @@ public final class CliCommandRun {
             CliErrorLine.write(err, json, cli.exitCode(), FailureText.of(cli));
             return cli.exitCode().code();
         }
+        if (failure instanceof EntityNotFoundException) {
+            CliErrorLine.write(err, json, CliExitCode.NOT_FOUND, FailureText.of(failure));
+            return CliExitCode.NOT_FOUND.code();
+        }
+        if (failure instanceof EntityStateException) {
+            CliErrorLine.write(err, json, CliExitCode.STATE_ERROR, FailureText.of(failure));
+            return CliExitCode.STATE_ERROR.code();
+        }
         if (failure instanceof IllegalArgumentException) {
             CliErrorLine.write(err, json, CliExitCode.USAGE, FailureText.of(failure));
             return CliExitCode.USAGE.code();
@@ -118,23 +122,11 @@ public final class CliCommandRun {
                     BoundedDiagnostics.local(incomplete.providerErrors()));
             return CliExitCode.STATE_ERROR.code();
         }
-        if (failure instanceof KnowledgeStoreException
-                || failure instanceof IllegalStateException
-                || isNamedApplicationRefusal(failure)) {
+        if (failure instanceof KnowledgeStoreException || failure instanceof IllegalStateException) {
             CliErrorLine.write(err, json, CliExitCode.STATE_ERROR, FailureText.of(failure));
             return CliExitCode.STATE_ERROR.code();
         }
         return internalError(err, json, recorder, failure);
-    }
-
-    /** The refusals of the application that are neither an {@link IllegalStateException} nor a store failure. */
-    private static boolean isNamedApplicationRefusal(RuntimeException failure) {
-        return failure instanceof PolicyConflictException
-                || failure instanceof SyncStateConflictException
-                || failure instanceof PublishedHistoryException
-                || failure instanceof IdentityCollisionException
-                || failure instanceof IdentityContinuityException
-                || failure instanceof SnapshotValidationException;
     }
 
     private static int internalError(
@@ -187,11 +179,21 @@ public final class CliCommandRun {
     /** A page in canonical JSON, or its snapshot line and one line per item as text. */
     public <T> void printPage(String snapshotId, int totalMatches, boolean hasMore, List<T> items, Object page,
                               Function<T, String> human) {
+        printPage(pageLine(snapshotId, totalMatches, hasMore), items, page, human);
+    }
+
+    /** The line that opens a page as text: the snapshot, how many items match, and whether more follow. */
+    static String pageLine(String snapshotId, int totalMatches, boolean hasMore) {
+        return KEY_SNAPSHOT_ID + snapshotId + " total=" + totalMatches + " hasMore=" + hasMore;
+    }
+
+    /** A page in canonical JSON, or {@code firstLine} and one line per item as text. */
+    <T> void printPage(String firstLine, List<T> items, Object page, Function<T, String> human) {
         if (json) {
             out.println(JSON.toJson(page));
             return;
         }
-        out.println(KEY_SNAPSHOT_ID + snapshotId + " total=" + totalMatches + " hasMore=" + hasMore);
+        out.println(firstLine);
         items.forEach(item -> out.println(human.apply(item)));
     }
 }

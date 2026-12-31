@@ -34,6 +34,7 @@ import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -140,7 +141,8 @@ class ChangeCompletenessAbsentObservationContractTest {
     }
 
     private com.morpheus.application.quality.ChangeLifecycleFactAssessment facts(ChangeProposal change) {
-        ChangeCompletenessAssessment assessment = completeness().assessActive(scenario.projectId).orElseThrow()
+        ChangeCompletenessAssessment assessment = completeness()
+                .assessSnapshot(scenario.core.activeSnapshot(scenario.projectId).orElseThrow().id())
                 .changes().stream().filter(item -> item.change().id().equals(change.id())).findFirst().orElseThrow();
         return assessment.lifecycleFacts();
     }
@@ -231,7 +233,7 @@ class ChangeCompletenessAbsentObservationContractTest {
             content.putSnapshotContent(new SnapshotBusinessContent(
                     snapshotId, versionId, List.of(specification), List.of(),
                     List.of(noConstraints, knownConstraints, unknownConstraint, changeCriterionOnly, noCriteria, unlinked),
-                    constraints, List.of(), List.of(), criteria, List.of(evidence)));
+                    constraints, List.of(), List.of(), criteria, List.of(evidence), 0, RequirementHistory.none()));
             for (ChangeProposal linked : List.of(noConstraints, knownConstraints, unknownConstraint)) {
                 traceability.putLink(snapshotId, affects(linked.id(), requirementId, evidence.id()));
             }

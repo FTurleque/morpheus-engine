@@ -18,6 +18,7 @@ import com.morpheus.domain.evidence.SourceRange;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provenance.Provenance;
 import com.morpheus.domain.provider.ProviderId;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.scenario.Scenario;
 import com.morpheus.domain.scenario.ScenarioId;
@@ -106,7 +107,8 @@ class SqliteSnapshotBusinessContentProjectionTest {
                 List.of(decision),
                 List.of(task),
                 List.of(verified, changeCriterion),
-                List.of(evidence, verificationEvidence));
+                List.of(evidence, verificationEvidence),
+                0, RequirementHistory.none());
 
         try (var snapshots = new SqliteSpecificationKnowledgeStore(database);
              var versions = new SqliteVersionedRequirementStore(database);

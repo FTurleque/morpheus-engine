@@ -23,6 +23,7 @@ import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.reference.ExternalReference;
 import com.morpheus.domain.reference.ExternalReferenceId;
 import com.morpheus.domain.requirement.Requirement;
+import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.snapshot.KnowledgeSnapshotMetadata;
@@ -162,7 +163,7 @@ class QualityReportServiceTest {
             return Optional.of(new SnapshotBusinessContent(id, SpecificationVersionId.generate(),
                     List.of(specification), List.of(), List.of(change), List.of(), List.of(), List.of(), List.of(),
                     List.of(new Evidence(EVIDENCE, SourceLocator.file("specs/r.md"), Optional.empty(),
-                            Optional.empty()))));
+                            Optional.empty())), 0, RequirementHistory.none()));
         }
 
         @Override public void putSnapshotContent(SnapshotBusinessContent content) {

@@ -6,6 +6,7 @@ import com.morpheus.application.files.LocalWritePermissionHardener;
 import com.morpheus.application.store.EntityNotFoundException;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
@@ -16,6 +17,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Filesystem custody of the remote identity snapshot.
@@ -55,7 +57,6 @@ final class RemoteIdentityFileStore {
             Path parent = requireParent(file);
             Path lockFile = mutationLockPath(file);
             try {
-                Files.createDirectories(parent);
                 LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
                 hardener.hardenDirectory(parent);
                 rejectSymbolic(lockFile, "remote auth mutation lock");
@@ -130,8 +131,9 @@ final class RemoteIdentityFileStore {
      * Replaces the snapshot as a single atomic move from a private temporary file.
      *
      * <p>Writing in place would expose a truncated identity file to a concurrent reader, and to a crash. The
-     * temporary file is hardened before the move so the published file is never briefly readable by anyone but its
-     * owner, and it is deleted whatever happens, so a failed write leaves no partially rendered snapshot behind.</p>
+     * temporary file is private from the moment it exists, before it receives the snapshot, so neither it nor the
+     * published file is ever readable by anyone but its owner. It is deleted whatever happens, so a failed write leaves
+     * no partially rendered snapshot behind.</p>
      */
     static void writeAtomically(Path file, String content) {
         Objects.requireNonNull(file, "file");
@@ -141,14 +143,12 @@ final class RemoteIdentityFileStore {
         }
         Path parent = requireParent(file);
         try {
-            Files.createDirectories(parent);
+            LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
+            hardener.hardenDirectory(parent);
             rejectSymbolic(file, "remote auth file");
-            Path temp = Files.createTempFile(parent, ".morpheus-auth-", ".tmp");
+            Path temp = createPrivateTemporaryFile(hardener, parent);
             try {
-                Files.writeString(temp, content, StandardCharsets.UTF_8,
-                        StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
-                LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
-                hardener.hardenDirectory(parent);
+                fill(temp, content);
                 hardener.hardenFile(temp);
                 Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                 hardener.hardenFile(file);
@@ -157,6 +157,26 @@ final class RemoteIdentityFileStore {
             }
         } catch (IOException failure) {
             throw new IllegalArgumentException("cannot update remote auth file", failure);
+        }
+    }
+
+    static Path createPrivateTemporaryFile(LocalWritePermissionHardener hardener, Path parent)
+            throws IOException {
+        Path temp = parent.resolve(".morpheus-auth-" + UUID.randomUUID() + ".tmp");
+        try {
+            hardener.createPrivateFile(temp);
+        } catch (LocalWritePermissionHardener.LocalWritePermissionException refused) {
+            throw new IOException("the replacement of the remote auth file cannot be created private", refused);
+        }
+        return temp;
+    }
+
+    private static void fill(Path privateFile, String content) throws IOException {
+        try (FileChannel channel = FileChannel.open(privateFile, StandardOpenOption.WRITE)) {
+            ByteBuffer remaining = ByteBuffer.wrap(content.getBytes(StandardCharsets.UTF_8));
+            while (remaining.hasRemaining()) {
+                channel.write(remaining);
+            }
         }
     }
 

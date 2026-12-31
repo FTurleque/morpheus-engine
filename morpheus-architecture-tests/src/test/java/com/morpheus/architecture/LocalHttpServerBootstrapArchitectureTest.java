@@ -2,8 +2,8 @@ package com.morpheus.architecture;
 
 import com.sun.net.httpserver.HttpServer;
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
@@ -25,11 +25,10 @@ class LocalHttpServerBootstrapArchitectureTest {
             .importPackages("com.morpheus.api");
 
     /** The calls that create a JDK server or the executor serving it: the bootstrap's, never the server's. */
-    private static final DescribedPredicate<JavaMethodCall> STARTS_A_SERVER_OR_ITS_EXECUTOR =
-            DescribedPredicate.describe(
+    private static final DescribedPredicate<JavaAccess<?>> STARTS_A_SERVER_OR_ITS_EXECUTOR = AccessRules.methodWhere(
             "creates a JDK HTTP server or an executor",
-            call -> call.getTargetOwner().getName().equals(Executors.class.getName())
-                    || call.getName().equals("create") && call.getTargetOwner().isAssignableTo(HttpServer.class));
+            access -> access.getTargetOwner().getName().equals(Executors.class.getName())
+                    || access.getName().equals("create") && access.getTargetOwner().isAssignableTo(HttpServer.class));
 
     @Test
     void localServerKeepsDispatchWhileBootstrapOwnsRuntimeStartup() throws IOException {
@@ -96,7 +95,7 @@ class LocalHttpServerBootstrapArchitectureTest {
                 .should().dependOnClassesThat(simpleNameContaining("RuntimeSnapshotRecovery")
                         .or(simpleNameContaining("LoopbackRequestProtectedHttpServer"))
                         .or(simpleNameContaining("CapabilityProtectedHttpServer")))
-                .orShould().callMethodWhere(STARTS_A_SERVER_OR_ITS_EXECUTOR)
+                .orShould().accessTargetWhere(STARTS_A_SERVER_OR_ITS_EXECUTOR)
                 .because("binding, protecting and recovering at start-up are the bootstrap's; the server only dispatches")
                 .check(PRODUCTION);
     }

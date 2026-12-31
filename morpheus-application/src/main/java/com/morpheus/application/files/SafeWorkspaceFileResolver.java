@@ -40,6 +40,11 @@ public final class SafeWorkspaceFileResolver {
         this.realRoot = lexicalRoot.toRealPath();
     }
 
+    /** Whether {@code path} leads to a directory now, a link to one included. It says nothing of what may be read there. */
+    public static boolean isExistingDirectory(Path path) {
+        return Files.isDirectory(Objects.requireNonNull(path, "path"));
+    }
+
     public static SafeWorkspaceFileResolver rootedAt(Path workspaceRoot) throws IOException {
         return new SafeWorkspaceFileResolver(workspaceRoot, ReadObserver.NONE);
     }

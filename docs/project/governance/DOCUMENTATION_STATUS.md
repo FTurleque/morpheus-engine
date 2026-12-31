@@ -1,8 +1,8 @@
 # Statut et autorité de la documentation MORPHEUS
 
-Statut : **ACTIF — MORPHEUS 1.2.5 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.5**
+Statut : **ACTIF — MORPHEUS 1.2.5 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.6**
 
-Dernière mise à jour : 26 décembre 2026
+Dernière mise à jour : 28 décembre 2026
 
 ## Hiérarchie d’autorité
 
@@ -64,6 +64,7 @@ docs/user/QUICKSTART.md
 docs/user/CLI.md
 docs/user/GLOSSAIRE.md
 docs/user/MCP_CLIENTS.md
+docs/user/UPGRADE_1_2_6.md
 docs/user/UPGRADE_1_2_5.md
 docs/developer/README.md
 docs/developer/BUILD_AND_TEST.md
@@ -131,10 +132,10 @@ dependency hygiene         blocking
 
 La règle « CI NOT USED » appartient exclusivement au protocole historique D2. Elle ne s’applique pas aux protections continues actuelles.
 
-## Baseline développement 1.2.5
+## Baseline développement 1.2.6
 
 ```text
-Version                    1.2.5
+Version                    1.2.6
 Java                       21
 Maven Wrapper              3.10.3
 Maven modules              18
@@ -150,9 +151,9 @@ Qualité continue :
 MORPHEUS CI                exact-head Windows + Ubuntu
 MORPHEUS Security          OWASP Dependency-Check
 MORPHEUS CodeQL            security-extended
-Surefire written ratchet   >= 3801
-Surefire generated ratchet >= 1872
-Architecture ratchet       >= 1141
+Surefire written ratchet   >= 5071
+Surefire generated ratchet >= 2417
+Architecture ratchet       >= 1538
 Aggregate line ratchet     >= 92.9%
 Aggregate branch ratchet   >= 81.4%
 Per-module line ratchet    >= 91.4%
@@ -180,7 +181,7 @@ Le dispatcher actif est :
 Pour la baseline courante :
 
 ```powershell
-.\scripts\validate.cmd m21 -Version 1.2.5
+.\scripts\validate.cmd m21 -Version 1.2.6
 ```
 
 Les anciens wrappers `validate-*.cmd` à la racine ne font plus partie de la documentation active.
@@ -197,7 +198,7 @@ Les anciens wrappers `validate-*.cmd` à la racine ne font plus partie de la doc
 Les éléments suivants ne doivent pas être déclarés terminés sans preuve externe ou événement réel :
 
 ```text
-RT-13 deux sources de rafraîchissement (NVD_API_KEY, flux JSON 2.0 du NVD) toutes deux publiées par le NVD ; adopter Dependency-Check 13.0.1+ (correctif amont #8716) à sa publication
+RT-13 rotation de NVD_API_KEY au plus tard le 11/11/2027 ; risque résiduel accepté le 27/12/2026 (deux sources, toutes deux publiées par le NVD, sans troisième)
 ```
 
 ## Suivis clos
@@ -219,4 +220,5 @@ D2             ✅ qualifié / intégré
 1.2.1          ✅ publié
 1.2.4          ✅ publié
 1.2.5          ✅ publié
+1.2.6          🔧 baseline de développement active, non publiée
 ```
