@@ -42,6 +42,9 @@ Un défaut n'est jamais effacé par une relance.
   jamais le commit jugé. Les journaux et les annotations passent par des fichiers ; aucun de leurs textes n'est recopié, et le
   nom d'un job perd les caractères que Markdown interprète. Une demande que GitHub refuse fait échouer le job avec son motif ;
   elle n'est pas répétée.
+- **Séquences d'échappement** : un journal porte les séquences qui le colorent. Un `gh` récent ne l'écrit qu'avec
+  `--allow-escape-sequences`, option qu'un `gh` plus ancien refuse : le workflow la donne au `gh` dont l'aide la cite. Le script
+  retire ces séquences avant de chercher une signature, un test démarré ou un test en échec.
 
 ### Les causes
 
@@ -158,7 +161,7 @@ Changement : `2026-12-29-retry-a-nightly-lane-that-failed-on-infrastructure`. CN
 | R2 | Journal ou annotations illisibles | activité | CNF `test_an_unreadable_log_is_unknown_and_the_summary_says_so`, `test_annotations_that_are_not_what_github_returns_are_unreadable` |
 | R2 | Runner perdu après un test en échec | activité | CNF `test_a_runner_lost_after_a_failed_test_is_a_verdict` |
 | R3 | Runner perdu | activité ; D4 | CNF `test_a_lost_runner_is_retried_without_a_log`, `test_a_lost_runner_annotation_beside_a_failed_step_is_not_a_lost_runner` |
-| R3 | Dépôt Maven qui refuse | activité ; D4 | CNF `test_a_refused_artifact_before_any_test_is_retried` |
+| R3 | Dépôt Maven qui refuse | activité ; D4 | CNF `test_a_refused_artifact_before_any_test_is_retried`, `test_the_escape_sequences_of_a_log_hide_neither_a_failure_nor_a_verdict` ; lecture du journal : `test_a_log_with_escape_sequences_is_read_whether_or_not_gh_asks_to_be_told_so`, NRW `#aLogRequestThatDoesNotAllowTheEscapeSequencesOfALogIsRefused` |
 | R3 | Panne jamais observée | activité ; D4 | CNF `test_a_failure_never_seen_is_unknown` |
 | R3 | Signature sans exécution | D4 | CNF `test_every_signature_names_the_run_that_proves_it` |
 | R4 | Reprise lancée | composants | CNF `test_a_refused_artifact_before_any_test_is_retried` (résumé et lien vers la tentative 1) ; résumé réel **manuel**, après la fusion |

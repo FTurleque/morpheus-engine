@@ -63,6 +63,13 @@ PASSED_TESTS = "2026-12-16T04:30:00.1000000Z [INFO] Tests run: 786, Failures: 0,
 EXIT_CODE = "Process completed with exit code 1."
 
 
+def coloured(log: str) -> str:
+    """The excerpt as a log carries it when its programs colour what they print."""
+    text = re.sub(r"\[(ERROR|WARNING|INFO)\]", "[\x1b[1;31m\\1\x1b[m]", log)
+    text = re.sub(r"(Tests run|Failures|Errors): (\d+)", "\\1: \x1b[0;1m\\2\x1b[m", text)
+    return "\x1b]0;mvnw\x07\x1b[36;1m./mvnw verify\x1b[0m\n" + text
+
+
 def script_module():
     specification = importlib.util.spec_from_file_location("classify_nightly_failure", SCRIPT)
     module = importlib.util.module_from_spec(specification)
@@ -192,6 +199,17 @@ class ClassifyNightlyFailureTest(unittest.TestCase):
             with self.subTest(before=before):
                 self.assert_left(self.evidence().job("Validator r3 (Windows)", before + THROTTLED),
                                  ("Validator r3 (Windows)", "VERDICT"))
+
+    def test_the_escape_sequences_of_a_log_hide_neither_a_failure_nor_a_verdict(self) -> None:
+        name = "Validator r3 (Windows)"
+        self.assertIn("\x1b[1;31mERROR", coloured(THROTTLED))
+        decision, summary = self.decide(self.evidence().job(name, coloured(THROTTLED)))
+        self.assertEqual("retry", decision, summary)
+        for log in (FAILED_TEST, PASSED_TESTS + THROTTLED):
+            with self.subTest(log=log):
+                self.assert_left(self.evidence().job(name, coloured(log)), (name, "VERDICT"))
+        self.assert_left(self.evidence().job(name, coloured(FAILED_TEST), annotation=RUNNER_LOST, step=None),
+                         (name, "VERDICT"))
 
     def test_one_verdict_among_failures_of_the_infrastructure_prevents_the_retry(self) -> None:
         summary = self.assert_left(self.evidence().lost_runner("Validator d2 (Windows)")
@@ -377,6 +395,38 @@ class NightlyRetryStepsTest(unittest.TestCase):
 
         unreadable, _, _ = self.run_step("Read the failed jobs, their annotations and their logs", "  return 1")
         self.assertNotEqual(0, unreadable.returncode, "a run that cannot be read gives no decision")
+
+    def test_a_log_with_escape_sequences_is_read_whether_or_not_gh_asks_to_be_told_so(self) -> None:
+        source = Evidence(self.root / "answers").job("Validator r3 (Windows)", coloured(THROTTLED))
+        source.write()
+        job = source.jobs[1]["id"]
+        common = f"""  case "$2" in
+    */runs/{RUN}) cat "$ANSWERS/run.json" ;;
+    */runs/{RUN}/attempts/1/jobs*) cat "$ANSWERS/jobs.json" ;;
+    */check-runs/{job}/annotations*) cat "$ANSWERS/annotations-{job}.json" ;;
+"""
+        current = common + f"""    --help) printf '      --allow-escape-sequences   Allow them\\n' ;;
+    */actions/jobs/{job}/logs)
+      if [[ "$*" != *" --allow-escape-sequences"* ]]; then
+        echo 'the response contains terminal escape sequences; pass --allow-escape-sequences' >&2; return 1
+      fi
+      cat "$ANSWERS/log-{job}.txt" ;;
+    *) return 1 ;;
+  esac"""
+        older = common + f"""    --help) printf '      --cache duration   Cache the response\\n' ;;
+    */actions/jobs/{job}/logs)
+      if [[ "$*" == *--allow-escape-sequences* ]]; then
+        echo 'unknown flag: --allow-escape-sequences' >&2; return 1
+      fi
+      cat "$ANSWERS/log-{job}.txt" ;;
+    *) return 1 ;;
+  esac"""
+        for gh in (current, older):
+            with self.subTest(gh=gh):
+                completed, _, _ = self.run_step("Read the failed jobs, their annotations and their logs", gh)
+                self.assertEqual(0, completed.returncode, completed.stdout + completed.stderr)
+                self.assertEqual((self.root / "answers" / f"log-{job}.txt").read_bytes(),
+                                 (self.root / "nightly-evidence" / f"log-{job}.txt").read_bytes())
 
     def test_the_failed_jobs_are_run_again_by_one_request(self) -> None:
         completed, summary, calls = self.run_step("Run the failed jobs again, once", "  echo '{}'")

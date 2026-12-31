@@ -204,9 +204,9 @@ bash ./scripts/validate-m21.sh 1.2.6
 Ratchets :
 
 ```text
-Surefire written     >= 5071
+Surefire written     >= 5079
 Surefire generated   >= 2417
-architecture         >= 1538
+architecture         >= 1539
 aggregate line coverage    >= 92.9%
 aggregate branch coverage  >= 81.4%
 per-module line coverage   >= 91.4%

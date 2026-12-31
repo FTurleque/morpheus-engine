@@ -158,3 +158,7 @@ mesure. Un `clean verify` vert sous Windows et un sous Linux (WSL), sur le commi
 exécutent les mêmes comptes : 5 081 écrites, 2 427 générées et 1 548 exécutions d'architecture ; sautés, 30 sous Windows
 et 31 sous Linux, dont 0 et 2 dans le module d'architecture. Aucun ratchet de couverture, aucun plafond et aucun maximum
 du crédit emprunté ne change.
+
+À la même date, les planchers des exécutions déclarées montent de `5071 / 1538` à `5079 / 1539`, dix sous la mesure d'un
+`clean verify` vert sous Windows sur la branche fix/post-merge-1227 : 5 089 écrites, 2 427 générées et 1 549 exécutions
+d'architecture. La mesure Linux est celle de la CI. `generatedTestsMinimum` reste à `2417`.

@@ -59,6 +59,8 @@ A_TEST_HAD_FAILED = re.compile(r"(?:Failures|Errors): [1-9]")
 # The jobs nightly.yml declares continue-on-error: they cannot fail the run.
 ADVISORY_JOBS = ("macOS smoke (advisory, not a supported platform)",)
 NOT_A_FAILURE = ("success", "skipped", "neutral")
+# A log keeps the escape sequences that colour it, and one of them inside "[ERROR]" or "Tests run: 3" would hide both.
+ESCAPE_SEQUENCE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b\n]*(?:\x07|\x1b\\)|[@-Z\\^_])")
 RUN_PAGE = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+")
 
 
@@ -105,9 +107,10 @@ def annotations(directory: Path, job: int) -> list[str] | None:
 
 def log(directory: Path, job: int) -> str | None:
     try:
-        return (directory / f"log-{job}.txt").read_text(encoding="utf-8", errors="replace")
+        text = (directory / f"log-{job}.txt").read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
+    return ESCAPE_SEQUENCE.sub("", text)
 
 
 def cause(job: dict, messages: list[str] | None, text: str | None) -> tuple[str, str]:

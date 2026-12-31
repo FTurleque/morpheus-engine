@@ -23,10 +23,12 @@ jobs:
   trial:
     name: Published installer (PowerShell ${{ matrix.edition }})
     runs-on: windows-latest
-    # Provisional: no run has been measured yet. The limits the script gives to the programs it launches add up to 42
-    # minutes, so a blocked one is stopped and reported by the script before GitHub cuts the job. To be set to twice the
-    # longest duration of the first runs, with the measure written here, and never under that sum.
-    timeout-minutes: 60
+    # Twice the longest duration measured, never under the limits the script gives to the programs it launches, so that a
+    # blocked one is stopped and reported by the script before GitHub cuts the job. Measured on 2026-12-31, run
+    # 52937897919 on v1.2.5: 1 min 43 s (PowerShell Core) and 1 min 28 s (Desktop). The limits add up to 42 minutes, far
+    # above twice that: they set the floor, with the ten minutes scripts/tests/test_published_windows_installer.py keeps
+    # for the other steps of the job.
+    timeout-minutes: 52
     strategy:
       fail-fast: false
       matrix:

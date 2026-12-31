@@ -21,9 +21,9 @@ relire ce fichier, pas cette page.** La table ci-dessous est comparée clé par 
 
 | Clé | Valeur constatée |
 |---|---|
-| `testsMinimum` | 5071 (exécutions de méthodes déclarées) |
+| `testsMinimum` | 5079 (exécutions de méthodes déclarées) |
 | `generatedTestsMinimum` | 2417 (exécutions générées par une fabrique) |
-| `architectureTestsMinimum` | 1538 (exécutions déclarées du module d'architecture) |
+| `architectureTestsMinimum` | 1539 (exécutions déclarées du module d'architecture) |
 | `aggregateLineCoverageMinimum` | 0.929 (92.9%) |
 | `aggregateBranchCoverageMinimum` | 0.814 (81.4%) |
 | `perModuleLineCoverageMinimum` | 0.914 (91.4%) |

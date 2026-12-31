@@ -102,9 +102,9 @@ aggregate line ratchet           >= 92.9%
 aggregate branch ratchet         >= 81.4%
 per-module line ratchet          >= 91.4%
 per-module branch ratchet        >= 78.3%
-Surefire written ratchet         >= 5071
+Surefire written ratchet         >= 5079
 Surefire generated ratchet       >= 2417
-architecture ratchet             >= 1538
+architecture ratchet             >= 1539
 ```
 
 **Détail** : [fournisseurs](../../user/PROVIDER_PLUGINS.md), [portefeuilles](../../user/PORTFOLIOS.md), [requêtes et rapports](../../user/QUERY_VIEWS_REPORTING.md), [règles](../../user/POLICY_PACKS.md).
@@ -239,7 +239,6 @@ Ce qui marche déjà et pourrait marcher mieux. Rien n'est engagé ni daté.
 
 | Amélioration | Ce qu'elle change | Condition de départ | Origine |
 |---|---|---|---|
-| Essayer l'installateur publié | Preuve sur une machine propre, pas seulement en répétition | Machine ou runner dédié | [Projet](../history/ROADMAP_2026-12-27.md) |
 | Signer l'installateur Windows | Plus d'avertissement au lancement | Décision n° 2 | [Projet](../research/signature-authenticode-gratuite-2026-10-30.md) |
 
 ## Idées de fonctionnalités

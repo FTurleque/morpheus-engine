@@ -1,3 +1,4 @@
 - [Local build and shell traps](local-build-and-shell-traps.md) — no Bash heredoc with apostrophes; no edit during clean verify (coverage gates refuse stale reports).
 - [Condensing ADR Decision sections](condensing-adr-decision-sections.md) — keep rules briefed, check lost literals, fix renumbered `§N` pointers repo-wide.
 - [archgate check needs an LF tree](archgate-check-needs-an-lf-tree.md) — `total: 0` on a CRLF checkout proves nothing; check an LF clone.
+- [Décisions après AUDIT-1227](audit-1227-open-decisions.md) — NEXUS plus tard, origine et saturation gardées.

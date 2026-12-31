@@ -311,6 +311,38 @@ class LocalWritePermissionHardenerTest {
     }
 
     @Test
+    void aTemporaryFileIsEmptyPrivateAndNamedAfterWhatWasAsked() throws Exception {
+        AtomicReference<String> atCreation = new AtomicReference<>();
+        LocalWritePermissionHardener hardener = withFileObserver(path -> atCreation.set(permissionsOf(path)));
+
+        Path file = hardener.createPrivateTemporaryFile("morpheus-private-", ".tmp");
+        try {
+            String name = file.getFileName().toString();
+            assertTrue(name.startsWith("morpheus-private-") && name.endsWith(".tmp"), name);
+            assertEquals(0L, Files.size(file));
+            assertEquals(permissionsOf(file), atCreation.get(), "private from its creation, not restricted afterwards");
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    @Test
+    void aTemporaryFileWhosePrivacyCannotBeVerifiedIsRefusedAndRemoved() {
+        AtomicReference<Path> created = new AtomicReference<>();
+        LocalWritePermissionHardener hardener = withFileObserver(path -> {
+            created.set(path);
+            throw new IOException("permissions cannot be read");
+        });
+
+        LocalWritePermissionHardener.LocalWritePermissionException refused = assertThrows(
+                LocalWritePermissionHardener.LocalWritePermissionException.class,
+                () -> hardener.createPrivateTemporaryFile("morpheus-private-", ".tmp"));
+
+        assertEquals("Cannot create a private local file", refused.getMessage());
+        assertFalse(Files.exists(created.get()), "a refused creation leaves no file");
+    }
+
+    @Test
     void anAclIsPrivateOnlyWhenItGrantsAccessToItsOwnerAndNoOther() {
         UserPrincipal owner = () -> "owner";
         UserPrincipal other = () -> "other";
