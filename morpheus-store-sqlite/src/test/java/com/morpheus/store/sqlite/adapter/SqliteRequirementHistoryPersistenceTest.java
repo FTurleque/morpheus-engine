@@ -120,10 +120,10 @@ class SqliteRequirementHistoryPersistenceTest {
             assertEquals("CHECK", refused(connection, change, 13, "RENAMED", "former", null));
             assertEquals("CHECK", refused(connection, change, 14, "RENAMED", "requirement", "Former"));
             assertEquals("FOREIGNKEY", refused(connection, "unknown-change", 15, "ADDED", null, null));
-            try (Statement statement = connection.createStatement()) {
-                SQLException coverage = assertThrows(SQLException.class, () -> statement.executeUpdate(
-                        "INSERT INTO snapshot_requirement_history_coverage VALUES ('" + snapshotId
-                                + "', 'other', 'UNKNOWN')"));
+            try (var statement = connection.prepareStatement(
+                    "INSERT INTO snapshot_requirement_history_coverage VALUES (?, 'other', 'UNKNOWN')")) {
+                statement.setString(1, snapshotId.toString());
+                SQLException coverage = assertThrows(SQLException.class, statement::executeUpdate);
                 assertTrue(coverage.getMessage().contains("CHECK"), coverage.getMessage());
             }
         }

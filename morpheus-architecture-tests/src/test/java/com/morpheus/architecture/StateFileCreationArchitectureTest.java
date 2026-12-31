@@ -220,7 +220,7 @@ class StateFileCreationArchitectureTest {
         private static void javaIo(File file, OutputStream stream) throws IOException {
             file.createNewFile();
             file.mkdirs();
-            File.createTempFile("state", ".db");
+            File.createTempFile("state", ".db", file);
             new PrintWriter(file).close();
             new PrintStream(file.getPath()).close();
             new PrintStream(stream).close();
