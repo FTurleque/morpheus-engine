@@ -67,9 +67,9 @@ Pour les pull requests et les pushes sur `main`, le workflow `MORPHEUS CI` quali
 Sous Windows, M21 (`.\scripts\validate.cmd m21 -Version 1.2.6`) se lance en local ; la lane `windows-validators` de `nightly.yml` le lance aussi. Les minimums de M21 sont :
 
 ```text
-baseline Surefire écrits       >= 3801
-baseline Surefire générés     >= 1872
-baseline architecture          >= 1141
+baseline Surefire écrits       >= 5071
+baseline Surefire générés     >= 2417
+baseline architecture          >= 1538
 JaCoCo aggregate line ratchet     >= 92.9%
 JaCoCo aggregate branch ratchet   >= 81.4%
 JaCoCo per-module line ratchet    >= 91.4%

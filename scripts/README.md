@@ -56,9 +56,9 @@ M21 applique notamment :
 
 ```text
 clean verify
-Surefire written     >= 3801
-Surefire generated   >= 1872
-architecture         >= 1141
+Surefire written     >= 5071
+Surefire generated   >= 2417
+architecture         >= 1538
 aggregate line coverage    >= 92.9%
 aggregate branch coverage  >= 81.4%
 per-module line coverage   >= 91.4%
@@ -204,6 +204,7 @@ message qui nomme la cause, aucune ligne `PASS` pour le contrôle refusé, aucun
 |---|---|
 | `test_validator_verdicts.py` | le contrat commun de `m21`, `d2` et `m22` à `m27`, sur le `.sh` et le `.ps1` ; pour chacun, le verdict suit les minimums écrits dans le `config/m21-quality-ratchets.properties` du checkout fabriqué (`m22` à `m27` comparaient jusqu'au 15/10/2026 aux planchers littéraux de leur date) |
 | `test_validator_entry_refusals.py` | ce que `m19`, `m20`, `m28` et `r3` refusent avant d'avoir besoin d'un produit, le verdict complet de `r2`, et pour `r2` et `r3` le compte de POM qu'ils dérivent des `<module>` du POM racine |
+| `test_presence_floor.py` | l'avertissement de `m21` et `d2`, `.sh` et `.ps1`, quand un compte dépasse son plancher de présence de plus de `presenceFloorMarginMaximum` (`lib/presence-floor.sh`, `lib/Test-PresenceFloor.ps1`) ; le refus que demande `validate-m20.ps1 -RefuseForgottenFloor` est dans `test_validator_entry_refusals.py` |
 | `test_validate_dispatcher.py` | `validate.ps1` et `validate.cmd` : cibles listées, cibles refusées, arguments transmis, échec propagé |
 | `test_write_build_provenance.py` | l'écrivain de provenance, `.sh` et `.ps1`, sur les mêmes cas : une branche, une tête détachée sans étiquette (`detached`), une étiquette, un SBOM absent |
 | `test_surefire_totals.py` | les deux bibliothèques de comptage (`lib/Get-SurefireTotals.ps1`, `lib/surefire-totals.sh`) sur **une** liste de cas : déclarées, générées `méthode()[N]`, échecs, erreurs, sautées, module sans rapports, copie sous `.claude/worktrees` |

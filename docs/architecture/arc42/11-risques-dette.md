@@ -53,9 +53,9 @@ sont ceux des gates, pas ceux du dernier jalon livré.
 Les seuils actifs sont :
 
 ```text
-Surefire written        >= 3801
-Surefire generated      >= 1872
-architecture            >= 1141
+Surefire written        >= 5071
+Surefire generated      >= 2417
+architecture            >= 1538
 aggregate line          >= 92.9%
 aggregate branch        >= 81.4%
 per-module line         >= 91.4%

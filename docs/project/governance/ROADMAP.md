@@ -102,9 +102,9 @@ aggregate line ratchet           >= 92.9%
 aggregate branch ratchet         >= 81.4%
 per-module line ratchet          >= 91.4%
 per-module branch ratchet        >= 78.3%
-Surefire written ratchet         >= 3801
-Surefire generated ratchet       >= 1872
-architecture ratchet             >= 1141
+Surefire written ratchet         >= 5071
+Surefire generated ratchet       >= 2417
+architecture ratchet             >= 1538
 ```
 
 **Détail** : [fournisseurs](../../user/PROVIDER_PLUGINS.md), [portefeuilles](../../user/PORTFOLIOS.md), [requêtes et rapports](../../user/QUERY_VIEWS_REPORTING.md), [règles](../../user/POLICY_PACKS.md).

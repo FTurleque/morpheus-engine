@@ -74,9 +74,9 @@ JaCoCo aggregate line ratchet     >= 92.9%
 JaCoCo aggregate branch ratchet   >= 81.4%
 JaCoCo per-module line ratchet    >= 91.4%
 JaCoCo per-module branch ratchet  >= 78.3%
-Surefire written floor     >= 3801
-Surefire generated floor   >= 1872
-Architecture floor         >= 1141
+Surefire written floor     >= 5071
+Surefire generated floor   >= 2417
+Architecture floor         >= 1538
 Changed-line gate          80%
 Changed-branch gate        70%
 dependency analyze         failOnWarning=true

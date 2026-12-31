@@ -257,13 +257,15 @@ jobs:
           version="$(python3 scripts/check-release-rehearsal-assets.py version pom.xml)"
           bash ./scripts/validate-m20.sh "${version}"
 
+      # A rehearsal requested by hand, the one a tag needs, refuses a presence floor left behind; the scheduled run only
+      # warns, or it would stay red between two releases.
       - name: Rehearse the Windows release build with the version the POM declares
         if: runner.os == 'Windows'
         shell: powershell
         run: |
           $version = python scripts/check-release-rehearsal-assets.py version pom.xml
           if ($LASTEXITCODE -ne 0) { throw 'Cannot read the product version from pom.xml' }
-          .\scripts\validate-m20.ps1 -Version $version -TestSigning
+          .\scripts\validate-m20.ps1 -Version $version -TestSigning -RefuseForgottenFloor:($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch')
           if ($LASTEXITCODE -ne 0) { throw "M20 release rehearsal failed with exit code $LASTEXITCODE" }
 
       # The comparison looks at names and sizes only, so the legs send a listing, not the binaries.

@@ -14,4 +14,4 @@ Suivi local déclaré par le pilote. CI et fusion non vérifiées.
 | see-method-references-in-snapshot-reader-rules | 17 | 15/15 | Intégré localement | architect |
 | make-two-silent-tests-fail-or-skip-visibly | 9 | 14/14 | Intégré localement | architect |
 | check-the-tests-specification-pages-cite | 18 | 11/11 | Intégré localement | fury:reviewer |
-| refuse-a-forgotten-presence-floor | 19 | 0/12 | Prêt | — |
+| refuse-a-forgotten-presence-floor | 19 | 12/12 | Intégré localement | security-reviewer, fury:reviewer |

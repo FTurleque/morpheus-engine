@@ -581,7 +581,7 @@ class GovernanceSurfaceCoherenceTest {
 
                 | Clé | Valeur |
                 |---|---|
-                | `architectureTestsMinimum` | 1141 |
+                | `architectureTestsMinimum` | 1538 |
 
                 Retiré : `docs/project/history/adr/DATA-0018-sqlite.md`.
                 """);
@@ -612,7 +612,7 @@ class GovernanceSurfaceCoherenceTest {
     @Test
     void pagesThatCiteNoDecisionRecordFailInsteadOfPassing(@TempDir Path corpus) throws IOException {
         plantDecisionRecords(corpus);
-        Path page = Files.writeString(corpus.resolve("page.md"), "| Clé | Valeur |\n|---|---|\n| `a` | 1141 |\n");
+        Path page = Files.writeString(corpus.resolve("page.md"), "| Clé | Valeur |\n|---|---|\n| `a` | 1538 |\n");
         AssertionError refusal = assertThrows(AssertionError.class, () -> requireRecordsInForce(corpus, List.of(page)));
         assertEquals("no governance page cites a decision record: the scan reads nothing", refusal.getMessage());
     }

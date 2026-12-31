@@ -45,6 +45,12 @@ sont construites non signées : `release.yml` ne porte aucune identité de signa
 Un tag `vX.Y.Z` est immuable : un refus du workflow de release consomme le numéro. Le tag ne se crée donc qu'après une
 répétition verte sur le commit exact à taguer.
 
+Les planchers de présence se relèvent sur `main` avant la répétition. La répétition demandée refuse, sur sa jambe
+Windows, un compte qui dépasse son plancher de plus de `presenceFloorMarginMaximum`
+(`config/m21-quality-ratchets.properties`) : son échec nomme chaque clé et la valeur à écrire, que porte une pull request,
+puis la répétition se relance sur la nouvelle tête. L'exécution planifiée avertit sans échouer, et `release.yml` ne juge
+pas cet écart. La jambe Linux ne lit aucun compte de tests.
+
 1. Lancer la lane nocturne sur `main`, dont la tête est le commit à taguer :
 
    ```bash

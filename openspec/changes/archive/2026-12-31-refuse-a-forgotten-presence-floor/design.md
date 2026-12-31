@@ -189,9 +189,10 @@ La régression garde la priorité : un compte ne peut pas être à la fois sous 
 
 | Exigence | Scénario | Preuve | État |
 |---|---|---|---|
-| Un plancher de présence en retard est signalé par les validateurs qui le comparent | les cinq | `scripts/tests/test_presence_floor.py`, mêmes cas dans les deux langages | à écrire |
-| La répétition de release demandée refuse un plancher de présence en retard | Plancher en retard, Planchers à jour | le même test, mode refus, et `test_validator_verdicts.py` | à écrire, à étendre |
-| idem | Plancher en retard pendant la nocturne ; Le refus cesse d'être demandé | `ReleaseGateRehearsalContractTest` | à étendre |
+| Un plancher de présence en retard est signalé par les validateurs qui le comparent | les cinq | `scripts/tests/test_presence_floor.py`, mêmes cas dans les deux langages | écrite |
+| La répétition de release demandée refuse un plancher de présence en retard | Plancher en retard, Planchers à jour | `scripts/tests/test_validator_entry_refusals.py`, classe `M20PowerShellCases` | écrite |
+| idem | Plancher en retard pendant la nocturne | la même classe (avertissement sans l'option) et `ReleaseGateRehearsalContractTest` (l'option absente de l'exécution planifiée) | écrite |
+| idem | Le refus cesse d'être demandé | `ReleaseGateRehearsalContractTest` | écrite |
 
 ## Documentation durable et diagrammes à mettre à jour
 

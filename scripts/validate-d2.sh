@@ -23,6 +23,7 @@ RATCHETS="$REPO/config/m21-quality-ratchets.properties"
 TESTS_MINIMUM="$(read_quality_ratchet "$RATCHETS" testsMinimum integer)"
 GENERATED_TESTS_MINIMUM="$(read_quality_ratchet "$RATCHETS" generatedTestsMinimum integer)"
 ARCH_TESTS_MINIMUM="$(read_quality_ratchet "$RATCHETS" architectureTestsMinimum integer)"
+PRESENCE_FLOOR_MARGIN="$(read_quality_ratchet "$RATCHETS" presenceFloorMarginMaximum integer)"
 
 printf '%s\n' "D2 exact-head validation SHA: $VALIDATION_SHA"
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
@@ -118,6 +119,11 @@ if (( ARCH_TESTS < ARCH_TESTS_MINIMUM )); then
   exit 1
 fi
 printf '%s\n' "D2 tests: PASS ($WRITTEN written >= $TESTS_MINIMUM, $GENERATED generated >= $GENERATED_TESTS_MINIMUM, architecture=$ARCH_TESTS >= $ARCH_TESTS_MINIMUM, skipped=$SKIPPED)"
+. "$SCRIPT_DIR/lib/presence-floor.sh"
+warn_forgotten_presence_floors "$PRESENCE_FLOOR_MARGIN" \
+  testsMinimum "$WRITTEN" "$TESTS_MINIMUM" \
+  generatedTestsMinimum "$GENERATED" "$GENERATED_TESTS_MINIMUM" \
+  architectureTestsMinimum "$ARCH_TESTS" "$ARCH_TESTS_MINIMUM"
 
 COVERAGE="$REPO/morpheus-architecture-tests/target/m21-aggregate-coverage-summary.txt"
 bash "$SCRIPT_DIR/lib/require-aggregate-coverage-evidence.sh" "$COVERAGE"
@@ -226,4 +232,7 @@ ciUsed=false
 ciWorkflowDelta=NONE
 workspaceTrackedClean=PASS
 EOF
+if (( ${#PRESENCE_FLOOR_WARNINGS[@]} > 0 )); then
+  printf '%s\n' "${PRESENCE_FLOOR_WARNINGS[@]}" >> "$OUTPUT/validation-summary.txt"
+fi
 cat "$OUTPUT/validation-summary.txt"

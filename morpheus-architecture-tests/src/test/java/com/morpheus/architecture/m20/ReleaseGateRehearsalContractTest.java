@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -42,6 +43,14 @@ class ReleaseGateRehearsalContractTest {
     private static final String GATE_COMMAND = "& ./scripts/validate-m28.ps1 -Version $version -BaseRef origin/main";
     private static final String REHEARSAL_GROUP =
             "morpheus-nightly-${{ github.event_name == 'schedule' && 'schedule' || github.run_id }}";
+
+    private static final String WORKFLOWS = ".github/workflows";
+    private static final String CI = WORKFLOWS + "/ci.yml";
+    private static final Pattern SWITCH = Pattern.compile("(?<![\\w-])-([A-Za-z]++)(?![\\w-])");
+    private static final String REQUESTED_REFUSAL_SWITCH =
+            " -RefuseForgottenFloor:($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch')";
+    private static final String REQUESTED_REFUSAL =
+            ".\\scripts\\validate-m20.ps1 -Version $version -TestSigning" + REQUESTED_REFUSAL_SWITCH;
 
     private static final String RECORDS = "docs/project/validation";
     private static final Pattern RECORD = Pattern.compile("VALIDATION_RELEASE_(\\d+)\\.(\\d+)\\.(\\d+)\\.md");
@@ -119,6 +128,51 @@ class ReleaseGateRehearsalContractTest {
                 "validation-output/m28/validation-summary.txt",
                 workflow.replace("            validation-output/m28/validation-summary.txt\n", "")));
         planted.forEach((named, text) -> assertRefused(named, workflow, text, laneViolations(text)));
+    }
+
+    /**
+     * Intent: a forgotten presence floor is refused by the rehearsal requested before a tag, and by neither the
+     * scheduled run nor the gate of a pushed tag, where the refusal would stay red between releases or cost a version.
+     */
+    @Test
+    void theRequestedRehearsalAloneAsksTheReleaseBuildToRefuseAForgottenFloor() throws IOException {
+        assertEquals(List.of(), floorRefusalViolations(workflows()));
+    }
+
+    @Test
+    void aFloorRefusalThatIsNoLongerAskedOrIsAskedElsewhereIsRefused() throws IOException {
+        Map<String, String> workflows = workflows();
+        String rehearsal = workflows.get(REHEARSAL);
+        String step = step(WorkflowText.jobs(rehearsal).get(REHEARSAL_JOB), "validate-m20.ps1 ");
+
+        Map<String, String> rehearsals = new TreeMap<>(Map.of(
+                "got '.\\scripts\\validate-m20.ps1 -Version $version -TestSigning'",
+                rehearsal.replace(REQUESTED_REFUSAL_SWITCH, ""),
+                "-TestSigning -RefuseForgottenFloor'",
+                rehearsal.replace(REQUESTED_REFUSAL_SWITCH, " -RefuseForgottenFloor"),
+                "-eq 'schedule'", rehearsal.replace(REQUESTED_REFUSAL, REQUESTED_REFUSAL.replace("workflow_dispatch", "schedule")),
+                "0 steps", rehearsal.replace(REQUESTED_REFUSAL, "# " + REQUESTED_REFUSAL),
+                "conditioned on runner.os", rehearsal.replace(step, step.replace("if: runner.os == 'Windows'",
+                        "if: runner.os == 'Windows' && github.event_name == 'schedule'"))));
+        rehearsals.forEach((named, planted) -> assertRefused(named, rehearsal, planted,
+                floorRefusalViolations(with(workflows, REHEARSAL, planted))));
+
+        String release = workflows.get(RELEASE);
+        String tagged = release.replace(GATE + " ", GATE + " -RefuseForgottenFloor ");
+        assertRefused(RELEASE, release, tagged, floorRefusalViolations(with(workflows, RELEASE, tagged)));
+
+        String ci = workflows.get(CI);
+        for (String invocation : List.of(".\\scripts\\validate-m20.ps1 -RefuseForgottenFloor",
+                ".\\scripts\\validate-m20.ps1 -Version 1.0.0 -refuse", ".\\scripts\\validate-m20.ps1 -R",
+                ".\\scripts\\validate.cmd m20 -Re", ".\\scripts\\validate-m20.ps1 `\n          -Ref:$true",
+                "$arguments += '-RefuseForgotten'", "$options = @{ RefuseForgottenFloor = $true }")) {
+            String planted = ci + "\n      - run: |\n          " + invocation + "\n";
+            assertRefused(CI, ci, planted, floorRefusalViolations(with(workflows, CI, planted)));
+        }
+        String anotherJob = rehearsal.replace("          bash \"./scripts/${VALIDATOR}\" \"${version}\"",
+                "          bash \"./scripts/${VALIDATOR}\" \"${version}\" -RefuseForgottenFloor");
+        assertRefused("-RefuseForgottenFloor outside", rehearsal, anotherJob,
+                floorRefusalViolations(with(workflows, REHEARSAL, anotherJob)));
     }
 
     /**
@@ -237,6 +291,77 @@ class ReleaseGateRehearsalContractTest {
             }
         });
         return violations;
+    }
+
+    /** The refusal of a forgotten floor is asked by the release build of a requested rehearsal, and nowhere else. */
+    private static List<String> floorRefusalViolations(Map<String, String> workflows) {
+        List<String> violations = new ArrayList<>();
+        workflows.forEach((file, workflow) -> {
+            String text = WorkflowText.executableText(workflow);
+            if (REHEARSAL.equals(file)) {
+                text = text.replaceFirst(Pattern.quote(REQUESTED_REFUSAL), "");
+            }
+            List<String> asked = refusalSwitches(text);
+            if (asked.isEmpty() && text.contains("RefuseForgottenFloor")) {
+                // A splatted option binds the switch without its dash.
+                asked = List.of("RefuseForgottenFloor");
+            }
+            asked.forEach(word -> violations.add(file + " asks " + word + " outside the release build "
+                    + "of a requested rehearsal: elsewhere the refusal stays red or costs a version number"));
+        });
+        String rehearsal = workflows.get(REHEARSAL);
+        String job = WorkflowText.jobs(WorkflowText.executableText(rehearsal)).getOrDefault(REHEARSAL_JOB, "");
+        List<String> steps = Stream.of(job.split("\n      - "))
+                .filter(step -> settings(step).getOrDefault("run", "").contains("validate-m20.ps1 ")).toList();
+        if (steps.size() != 1) {
+            violations.add(steps.size() + " steps of the job " + REHEARSAL_JOB + " of " + REHEARSAL
+                    + " run validate-m20.ps1 instead of one");
+            return violations;
+        }
+        String invocation = settings(steps.get(0)).get("run").lines().map(String::strip)
+                .filter(line -> line.contains("validate-m20.ps1 ")).findFirst().orElseThrow();
+        if (!REQUESTED_REFUSAL.equals(invocation)) {
+            violations.add(REHEARSAL + " must pass -RefuseForgottenFloor to validate-m20.ps1 on workflow_dispatch and on "
+                    + "nothing else, as '" + REQUESTED_REFUSAL + "', and got '" + invocation + "'");
+        }
+        if (!"runner.os == 'Windows'".equals(settings(steps.get(0)).get("if"))) {
+            violations.add("the release build of " + REHEARSAL + " must be conditioned on runner.os == 'Windows' and on "
+                    + "nothing else");
+        }
+        return violations;
+    }
+
+    /**
+     * The words PowerShell would bind to {@code -RefuseForgottenFloor}: it accepts any unambiguous prefix. On a line that
+     * runs m20 every prefix counts; elsewhere, where {@code -R} belongs to other commands, three letters or more.
+     */
+    private static List<String> refusalSwitches(String text) {
+        List<String> found = new ArrayList<>();
+        text.replaceAll("`[ \\t]*\n[ \\t]*", " ").lines().forEach(line -> {
+            int shortest = line.contains("validate") && line.contains("m20") ? 1 : 3;
+            SWITCH.matcher(line).results()
+                    .filter(word -> word.group(1).length() >= shortest
+                            && "refuseforgottenfloor".startsWith(word.group(1).toLowerCase(Locale.ROOT)))
+                    .forEach(word -> found.add(word.group()));
+        });
+        return found;
+    }
+
+    private static Map<String, String> workflows() throws IOException {
+        Map<String, String> workflows = new TreeMap<>();
+        try (Stream<Path> files = Files.list(RepositoryRoot.locate().resolve(WORKFLOWS))) {
+            for (Path file : files.filter(path -> path.toString().matches(".*\\.ya?ml")).toList()) {
+                workflows.put(WORKFLOWS + "/" + file.getFileName(), read(WORKFLOWS + "/" + file.getFileName()));
+            }
+        }
+        assertTrue(workflows.keySet().containsAll(List.of(CI, RELEASE, REHEARSAL)), "the workflows were not all read");
+        return workflows;
+    }
+
+    private static Map<String, String> with(Map<String, String> workflows, String file, String text) {
+        Map<String, String> planted = new TreeMap<>(workflows);
+        planted.put(file, text);
+        return planted;
     }
 
     /** The gate as one workflow runs it: the keys of its step, its arguments with the version neutralised. */

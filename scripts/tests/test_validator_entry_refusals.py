@@ -12,9 +12,10 @@ from __future__ import annotations
 import unittest
 import xml.etree.ElementTree as ET
 
-from validator_harness import (FABRICATED_GENERATED_TESTS, FABRICATED_TESTS, FABRICATED_TOTAL_TESTS, RELEASED_LEVELS_FILE,
-                               REPOSITORY, UPGRADE_FACTORIES, UPGRADE_GENERATED_TESTS, FabricatedCheckout,
-                               PlayedScenarios, Run, released_schema_levels, require_bash, require_powershell)
+from validator_harness import (FABRICATED_ARCHITECTURE_TESTS, FABRICATED_GENERATED_TESTS, FABRICATED_TESTS,
+                               FABRICATED_TOTAL_TESTS, RELEASED_LEVELS_FILE, REPOSITORY, UPGRADE_FACTORIES,
+                               UPGRADE_GENERATED_TESTS, FabricatedCheckout, PlayedScenarios, Run, released_schema_levels,
+                               require_bash, require_powershell)
 
 UPGRADE_MODULE = "morpheus-store-sqlite"
 MIGRATION = "morpheus-store-sqlite/src/main/resources/db/migration/V002__fabricated.sql"
@@ -176,6 +177,73 @@ class M20Cases:
         self.refused("a_failed_build")
         self.assertEqual(["clean verify"], checkout.builds())
         self.assertEqual("", checkout.git("tag", "--list"))
+
+
+class M20PowerShellCases:
+    """Only validate-m20.ps1 reads the reports, so only it judges the presence floors: it warns, and refuses when the
+    release rehearsal asks. The fabricated checkout holds no installer script, so a run the floors let through stops
+    at the installer contract, before any tag, release build or Setup."""
+
+    _BEYOND = {"testsMinimum": str(FABRICATED_TESTS - 11)}
+    _FORGOTTEN = (f"Forgotten presence floor testsMinimum: count {FABRICATED_TESTS}, floor {FABRICATED_TESTS - 11}, "
+                  f"gap 11 exceeds presenceFloorMarginMaximum 10; write testsMinimum={FABRICATED_TESTS - 10}")
+
+    @staticmethod
+    def given_a_forgotten_floor_the_rehearsal_refuses(checkout, validate):
+        checkout.ratchets(**M20PowerShellCases._BEYOND)
+        return {"extra": ("-RefuseForgottenFloor",)}
+
+    def test_a_forgotten_floor_is_refused_on_request_before_anything_is_built(self) -> None:
+        run = self.refused("a_forgotten_floor_the_rehearsal_refuses", "Forgotten presence floor refused",
+                           self._FORGOTTEN)
+        checkout, _ = self.played("a_forgotten_floor_the_rehearsal_refuses")
+        self.assertEqual(["clean verify"], checkout.builds())
+        self.assertEqual("", checkout.git("tag", "--list"))
+        self.assertFalse(run.says("MORPHEUS.iss"), run.output)
+
+    # A count and a gap of its own for each key: a count handed to another key would change its line.
+    _ALL_BEHIND = {"testsMinimum": (FABRICATED_TESTS, 11), "generatedTestsMinimum": (FABRICATED_GENERATED_TESTS, 12),
+                   "architectureTestsMinimum": (FABRICATED_ARCHITECTURE_TESTS, 13)}
+
+    @staticmethod
+    def given_three_forgotten_floors_the_rehearsal_refuses(checkout, validate):
+        checkout.ratchets(**{key: str(count - gap) for key, (count, gap) in M20PowerShellCases._ALL_BEHIND.items()})
+        return {"extra": ("-RefuseForgottenFloor",)}
+
+    def test_the_refusal_names_every_forgotten_key_with_its_own_count(self) -> None:
+        self.refused("three_forgotten_floors_the_rehearsal_refuses", "Forgotten presence floor refused",
+                     *(f"Forgotten presence floor {key}: count {count}, floor {count - gap}, gap {gap} exceeds "
+                       f"presenceFloorMarginMaximum 10; write {key}={count - 10}"
+                       for key, (count, gap) in self._ALL_BEHIND.items()))
+
+    @staticmethod
+    def given_a_forgotten_floor_without_the_option(checkout, validate):
+        checkout.ratchets(**M20PowerShellCases._BEYOND)
+
+    def test_without_the_option_a_forgotten_floor_is_a_warning_and_the_run_goes_on(self) -> None:
+        checkout, run = self.played("a_forgotten_floor_without_the_option")
+
+        self.assertTrue(run.says(self._FORGOTTEN), run.output)
+        self.assertFalse(run.says("Forgotten presence floor refused"), run.output)
+        self.assertTrue(run.says("MORPHEUS.iss"), f"the run must reach the stage after the floors:\n{run.output}")
+        self.assertIn(self._FORGOTTEN, checkout.summary(self.output_directory))
+
+    @staticmethod
+    def given_current_floors_the_rehearsal_checks(checkout, validate):
+        return {"extra": ("-RefuseForgottenFloor",)}
+
+    def test_floors_within_the_margin_are_not_refused_on_request(self) -> None:
+        _, run = self.played("current_floors_the_rehearsal_checks")
+
+        self.assertFalse(run.says("presence floor"), run.output)
+        self.assertTrue(run.says("MORPHEUS.iss"), run.output)
+
+    @staticmethod
+    def given_no_margin(checkout, validate):
+        checkout.ratchets(presenceFloorMarginMaximum=None)
+
+    def test_a_missing_margin_is_refused_by_its_key_before_the_build(self) -> None:
+        self.refused("no_margin", "Missing M21 quality ratchet: presenceFloorMarginMaximum", before_the_build=True)
 
 
 class R2Cases:
@@ -406,9 +474,9 @@ def _declare() -> None:
     for target, cases in CASES.items():
         for interpreter in (Shell, PowerShell):
             name = f"Validate{target.upper()}{interpreter.extension.capitalize()}EntryTest"
-            if target == "m19" and interpreter is PowerShell:
-                cases = (M19PowerShellCases, *cases)
-            globals()[name] = type(name, (*cases, EntryContract, unittest.TestCase),
+            own = {("m19", PowerShell): (M19PowerShellCases,),
+                   ("m20", PowerShell): (M20PowerShellCases,)}.get((target, interpreter), ())
+            globals()[name] = type(name, (*own, *cases, EntryContract, unittest.TestCase),
                                    {"target": target, "interpreter": interpreter, "__module__": __name__})
 
 

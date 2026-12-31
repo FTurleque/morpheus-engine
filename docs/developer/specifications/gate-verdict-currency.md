@@ -4,15 +4,18 @@ Spec de référence : [`openspec/specs/gate-verdict-currency/spec.md`](../../../
 · Relevé du 2026-11-04 sur `2913fc30`.
 · Vues relevées le 2026-12-24 sur `9edf499a`.
 
+Les exigences R8 et R9, leurs deux vues et leurs lignes de traçabilité viennent du changement
+[`2026-12-31-refuse-a-forgotten-presence-floor`](../../../openspec/changes/archive/2026-12-31-refuse-a-forgotten-presence-floor/proposal.md).
+
 ## Objet et périmètre
 
 Un validateur ou un gate ne rend jamais PASS sur une valeur plus ancienne que sa source de vérité, ni sur une mesure
 plus ancienne que le code qu'elle prétend mesurer ; et un refus dit laquelle de ses causes il a touchée.
 
 - **Acteurs** : validateurs `scripts/validate-m21.*` et `scripts/validate-d2.*` (et les validateurs de milestone qui lisent
-  les mêmes minimums) ; gates de couverture `CoverageQualityGateTest` et `AggregateCoverageGateTest` ; suite d'architecture.
+  les mêmes minimums) ; `scripts/validate-m20.ps1`, que la répétition de release lance ; gates de couverture `CoverageQualityGateTest` et `AggregateCoverageGateTest` ; suite d'architecture.
 - **Inclus** : lecture des minimums de présence dans `config/m21-quality-ratchets.properties` ; refus d'un rapport JaCoCo
-  plus vieux que les sources ; comptage séparé des exécutions écrites et générées ; fabriques de tests qui ne génèrent rien.
+  plus vieux que les sources ; comptage séparé des exécutions écrites et générées ; fabriques de tests qui ne génèrent rien ; signalement et refus d'un plancher de présence en retard.
 - **Exclus** : les valeurs des seuils (cf. le fichier de ratchets, jamais recopié ici) ; la qualification des plafonds
   (voir [`coverage-qualification-evidence.md`](coverage-qualification-evidence.md)) ; le crédit emprunté (voir
   [`coverage-attribution-gap.md`](coverage-attribution-gap.md)).
@@ -28,6 +31,8 @@ plus ancienne que le code qu'elle prétend mesurer ; et un refus dit laquelle de
 | R5 | Each of the two counts SHALL have its own minimum in the living ratchet file | deux clés, chaque compte refusé sous sa clé | `[EXIGENCE]` |
 | R6 | A test factory SHALL fail when it generates nothing | toute `@TestFactory` affirme que sa source n'est pas vide | `[EXIGENCE]` |
 | R7 | The split between written and generated executions SHALL be implemented once per scripting language | `Get-SurefireTotals.ps1` et `surefire-totals.sh` portent seules le comptage ; aucun validateur ne le copie, un test du gate refuse la copie | `[EXIGENCE]` |
+| R8 | Un plancher de présence en retard est signalé par les validateurs qui le comparent | écart maximal lu dans le fichier, avertissement sans échec qui nomme la clé, le compte, le plancher et la valeur à écrire | `[EXIGENCE]` |
+| R9 | La répétition de release demandée refuse un plancher de présence en retard | refus sur une demande manuelle, avant le tag ; ni l'exécution planifiée ni le gate d'un tag n'échouent pour ce motif | `[EXIGENCE]` |
 
 ## Comportement détaillé
 
@@ -39,6 +44,25 @@ par `scripts/lib/read-quality-ratchet.sh` et `scripts/lib/Read-QualityRatchets.p
 un fichier absent, une valeur nulle, négative, fractionnaire ou non numérique, et qui ne laissent aucun retour chariot dans
 la valeur lue d'un fichier en fins de ligne Windows. `validate-d2.*` compare l'écrit, le généré et l'architecture, chacun à
 **sa** clé (jamais à la somme). Les valeurs ne sont pas citées ici : relire le fichier.
+
+### Le plancher oublié (R8, R9)
+
+`[EXISTANT VÉRIFIÉ]` ([`test_presence_floor.py`](../../../scripts/tests/test_presence_floor.py), [`ReleaseGateRehearsalContractTest`](../../../morpheus-architecture-tests/src/test/java/com/morpheus/architecture/m20/ReleaseGateRehearsalContractTest.java)).
+
+La clé `presenceFloorMarginMaximum` du fichier de ratchets borne l'écart entre un compte et son plancher. Après avoir
+refusé toute régression, `validate-m21.*` et `validate-d2.*` jugent les trois écarts, sans s'arrêter au premier. Chaque
+écart au-delà du maximum donne une ligne : la clé, le compte, le plancher, l'écart, l'écart maximal et la valeur à écrire,
+qui est le compte moins cet écart maximal. La ligne est une annotation `::warning::` sous GitHub Actions et figure dans
+`validation-summary.txt`. L'écart maximal se lit avant le build ; une clé absente, nulle ou non entière est refusée par
+son nom. Aucun script n'écrit le fichier.
+
+`validate-m20.ps1` juge les mêmes écarts juste après avoir lu les totaux, avant de construire les livrables. Sans option
+il avertit ; avec `-RefuseForgottenFloor` il échoue après avoir nommé toutes les clés en retard. `nightly.yml` ne demande
+ce refus que sur `workflow_dispatch`, et `ReleaseGateRehearsalContractTest` refuse le commutateur, ou un préfixe que
+PowerShell lui lierait, partout ailleurs dans les workflows. `validate-m20.sh` ne lit aucun rapport Surefire : le refus repose sur la jambe
+Windows, les deux systèmes comptant les mêmes exécutions. Les aides sont
+[`presence-floor.sh`](../../../scripts/lib/presence-floor.sh), qui avertit seulement, et
+[`Test-PresenceFloor.ps1`](../../../scripts/lib/Test-PresenceFloor.ps1).
 
 ### La péremption d'un rapport (R2, R3)
 
@@ -80,6 +104,8 @@ générateur.
 | Rapport périmé | activité (`flowchart`, adaptation UML) | Que fait un gate de couverture d'un rapport qu'il ne peut pas croire ? | Gates et preuves | R2, R3 | ci-dessous |
 | Source des minimums | composants (`flowchart`, adaptation UML) | D'où vient chaque minimum qu'un validateur applique ? | Gates et preuves | R1, R4, R5, R7 | ci-dessous |
 | Verdict de présence | activité (`flowchart`, adaptation UML) | Comment `validate-d2` arrive-t-il à un verdict de présence ? | Gates et preuves ; Distribution et CI | R1, R4, R5 | ci-dessous |
+| Juge de l'écart | composants (`flowchart`, adaptation UML) | Qui juge l'écart, et avec quel mode ? | Gates et preuves ; Distribution et CI | R8, R9 | ci-dessous |
+| Verdict d'un compte | activité (`flowchart`, adaptation UML) | Quel verdict un compte reçoit-il ? | Gates et preuves | R8, R9 | ci-dessous |
 
 Non applicables : séquence (le validateur enchaîne des étapes, montrées en activité) ; classes (aucun type du produit) ; états (un rapport est cru ou refusé, sans cycle) ; persistance (fichiers de preuve, aucune table) ; paquets (aucune frontière de module) ; cas d'utilisation, déploiement et contexte (un appelant, un script). R6 tient en une assertion par fabrique, sans vue.
 
@@ -145,7 +171,7 @@ Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans `s
 ```mermaid
 flowchart TD
     A["retirer validation-summary.txt<br/>du run précédent"]
-    K{"trois minimums lisibles<br/>dans le fichier de ratchets ?"}
+    K{"trois minimums et écart maximal<br/>lisibles dans le fichier de ratchets ?"}
     T{"arbre de travail propre ?"}
     B["./mvnw clean verify"]
     S["surefire_totals : écrit, généré,<br/>échecs, erreurs, sautés"]
@@ -168,13 +194,64 @@ flowchart TD
     G -- "non" --> X1
     G -- "oui" --> R
     R -- "non" --> X1
-    R -- "oui" --> N
+    R -- "oui" --> E["avertir pour chaque plancher oublié"] --> N
 ```
 
 Le relevé d'un run précédent est retiré en premier : un refus n'en laisse donc aucun. Les minimums sont lus avant le
 build, si bien qu'une configuration illisible ne coûte pas un `clean verify`. Chaque compte a son propre refus. Le
 validateur contrôle aussi, avant le build, la base du diff, les workflows et les POM : la vue les omet, aucune exigence de
 cette capacité ne les porte.
+
+### Qui juge l'écart, et avec quel mode ?
+
+Type : composants (`flowchart`, adaptation UML) · Existant vérifié, lu dans `validate-m21.*`, `validate-d2.*`, `validate-m20.ps1`, `ci.yml` et `nightly.yml` · Exigences R8, R9.
+
+```mermaid
+flowchart LR
+    ratchets["config/m21-quality-ratchets.properties"]
+    reports["rapports Surefire"]
+    subgraph gates["Gates et preuves"]
+        m21["validate-m21 · validate-d2"]
+        m20["validate-m20.ps1"]
+        floor["aides de plancher<br/>presence-floor.sh · Test-PresenceFloor.ps1"]
+    end
+    subgraph ci["Distribution et CI"]
+        pr["ci.yml"]
+        cron["nightly.yml, schedule"]
+        manual["nightly.yml, workflow_dispatch"]
+    end
+    pr --> m21
+    cron --> m21
+    cron -- "sans option" --> m20
+    manual -- "-RefuseForgottenFloor" --> m20
+    ratchets --> m21
+    ratchets --> m20
+    reports --> m21
+    reports --> m20
+    m21 -- "avertir" --> floor
+    m20 -- "avertir ou refuser" --> floor
+```
+
+Un seul chemin refuse : la demande manuelle, celle que la procédure impose avant un tag. `nightly.yml` lance aussi `d2`
+et `m21` à la demande, qui avertissent seulement.
+
+### Quel verdict un compte reçoit-il ?
+
+Type : activité (`flowchart`, adaptation UML) · Existant vérifié, lu dans les validateurs et leurs aides · Exigences R8, R9.
+
+```mermaid
+flowchart TD
+    A["compte observé et plancher"] --> B{"compte sous le plancher,<br/>dans validate-m21 ou validate-d2 ?"}
+    B -- "oui" --> X["refus : régression"]
+    B -- "non" --> C{"écart au-delà du maximum ?"}
+    C -- "non" --> P["réussi"]
+    C -- "oui" --> D{"refus demandé ?"}
+    D -- "non" --> W["avertissement, valeur à écrire"]
+    D -- "oui" --> Y["refus : plancher oublié, valeur à écrire"]
+```
+
+La régression garde la priorité : `validate-m21` et `validate-d2` s'arrêtent sur elle avant de juger les écarts.
+`validate-m20.ps1` ne juge que l'écart : un compte sous son plancher n'y est pas refusé.
 
 ## Écarts et questions ouvertes
 
@@ -238,6 +315,15 @@ R3), `2026-10-21-count-written-tests-apart-from-generated-ones` (R4, R5, R6) et
 | R7 | A copy of the rule in a validator is refused | idem | même méthode ; violation plantée dans `validate-m22.sh` et `validate-d2.ps1`, refus qui nomme le script et la ligne, puis retour arrière |
 | R7 | Both libraries agree on one list of cases | idem | [`test_surefire_totals.py`](../../../scripts/tests/test_surefire_totals.py) (`ShellCounterTest`, `PowerShellCounterTest`) |
 | R7 | The summary carries the same counts as before | idem | `test_validator_verdicts.py` (cas existants, attentes inchangées) ; relevé réel d'un `validate-*` sur Windows : **preuve manquante** avant un run de CI |
+| R8 | Écart égal au maximum | activité « Verdict d'un compte » | [`test_presence_floor.py`](../../../scripts/tests/test_presence_floor.py)`#test_a_gap_equal_to_the_margin_passes_without_a_warning` |
+| R8 | Écart juste au-delà | idem | `#test_a_gap_one_beyond_the_margin_warns_for_that_key_alone_and_writes_nothing`, `#test_every_forgotten_floor_is_named_at_once_as_an_annotation_under_github_actions` |
+| R8 | Compte sous son plancher | idem | `#test_a_count_below_its_floor_is_refused_as_a_regression` |
+| R8 | Écart maximal absent ou invalide | composants « Juge de l'écart » | `#test_a_missing_margin_is_refused_by_its_key_without_a_default`, `#test_a_margin_of_zero_is_refused_by_its_key`, `#test_a_margin_that_is_not_an_integer_is_refused_by_its_key` ; `validate-m20.ps1` : [`test_validator_entry_refusals.py`](../../../scripts/tests/test_validator_entry_refusals.py)`#test_a_missing_margin_is_refused_by_its_key_before_the_build` |
+| R8 | Même verdict sur les deux systèmes | idem | les lignes attendues de `test_presence_floor.py`, écrites une fois et jouées contre le `.sh` et le `.ps1` |
+| R9 | Plancher en retard avant un tag | composants « Juge de l'écart » | `test_validator_entry_refusals.py#test_a_forgotten_floor_is_refused_on_request_before_anything_is_built` ; `ReleaseGateRehearsalContractTest#theRequestedRehearsalAloneAsksTheReleaseBuildToRefuseAForgottenFloor` ; le run réel d'une répétition demandée : **preuve manquante** avant la CI |
+| R9 | Plancher en retard pendant la nocturne | idem | `test_validator_entry_refusals.py#test_without_the_option_a_forgotten_floor_is_a_warning_and_the_run_goes_on` ; `ReleaseGateRehearsalContractTest#theRequestedRehearsalAloneAsksTheReleaseBuildToRefuseAForgottenFloor` |
+| R9 | Planchers à jour | activité « Verdict d'un compte » | `test_validator_entry_refusals.py#test_floors_within_the_margin_are_not_refused_on_request` |
+| R9 | Le refus cesse d'être demandé | composants « Juge de l'écart » | `ReleaseGateRehearsalContractTest#aFloorRefusalThatIsNoLongerAskedOrIsAskedElsewhereIsRefused` |
 
 ## Sources
 

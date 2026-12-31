@@ -27,6 +27,12 @@ a-t-elle changé ? Un total Surefire ne peut répondre qu'à l'une des deux. Les
 compare à l'autre clé ni à leur somme. `validate-m22.*` à `validate-m27.*` comparent le compte déclaré à `testsMinimum`.
 `architectureTestsMinimum` borne les exécutions déclarées du module d'architecture.
 
+**L'écart entre un compte et son plancher est borné** par `presenceFloorMarginMaximum`, dans le même fichier de ratchets :
+au-delà, le plancher est oublié. `validate-m21.*` et `validate-d2.*` l'avertissent sans échouer, pour chacune des trois
+clés, en donnant la valeur à écrire (le compte moins cet écart) ; `validate-m20.ps1` avertit de même et refuse avec
+`-RefuseForgottenFloor`, que `nightly.yml` ne passe qu'à la répétition demandée à la main. Aucun script n'écrit le
+fichier : un plancher se relève par un commit relu (`scripts/lib/presence-floor.sh`, `scripts/lib/Test-PresenceFloor.ps1`).
+
 **Gouvernance des deux clés.** `testsMinimum` ne fait que monter. `generatedTestsMinimum` suit la matrice d'options : il
 peut baisser dans le lot qui retire l'option ou la commande qui produisait ces exécutions, et ce lot le dit dans sa
 description de PR ; sinon il ne fait que monter lui aussi. Aucun test ne distingue une réduction justifiée d'une
