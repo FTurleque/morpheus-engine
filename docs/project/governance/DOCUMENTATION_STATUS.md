@@ -151,9 +151,9 @@ Qualité continue :
 MORPHEUS CI                exact-head Windows + Ubuntu
 MORPHEUS Security          OWASP Dependency-Check
 MORPHEUS CodeQL            security-extended
-Surefire written ratchet   >= 5071
+Surefire written ratchet   >= 5079
 Surefire generated ratchet >= 2417
-Architecture ratchet       >= 1538
+Architecture ratchet       >= 1539
 Aggregate line ratchet     >= 92.9%
 Aggregate branch ratchet   >= 81.4%
 Per-module line ratchet    >= 91.4%

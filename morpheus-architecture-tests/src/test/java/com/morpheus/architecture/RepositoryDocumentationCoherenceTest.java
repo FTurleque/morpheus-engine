@@ -286,9 +286,9 @@ class RepositoryDocumentationCoherenceTest {
         // sits ten executions under a measurement taken on both platforms, stated with its commit beside the key in
         // config/m21-quality-ratchets.properties; a coverage key sits under the cap that CoverageQualityGateTest or
         // AggregateCoverageGateTest qualifies, with its measurements in config/coverage-qualification/.
-        assertEquals("5071", ratchets.get("testsMinimum"));
+        assertEquals("5079", ratchets.get("testsMinimum"));
         assertEquals("2417", ratchets.get("generatedTestsMinimum"));
-        assertEquals("1538", ratchets.get("architectureTestsMinimum"));
+        assertEquals("1539", ratchets.get("architectureTestsMinimum"));
         assertEquals("0.914", ratchets.get("perModuleLineCoverageMinimum"));
         assertEquals("0.783", ratchets.get("perModuleBranchCoverageMinimum"));
         assertEquals("0.929", ratchets.get("aggregateLineCoverageMinimum"));

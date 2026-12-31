@@ -23,9 +23,9 @@ La documentation humaine explique ces contrats ; elle ne doit pas devenir une de
 Baseline active :
 
 ```text
-Tests written      >= 5071 PASS
+Tests written      >= 5079 PASS
 Tests generated    >= 2417 PASS
-Architecture       >= 1538 PASS
+Architecture       >= 1539 PASS
 Reactor            18/18 SUCCESS
 Windows            PASS
 Linux              PASS

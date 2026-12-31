@@ -239,7 +239,7 @@ Ils restent traçables dans l'historique Git et les issues #154/#166, mais ne do
 
 | ID | Dette | Domaine | Priorité | Action |
 |----|-------|---------|----------|--------|
-| DT-10 | Couverture historique globale encore modeste malgré un changed-code gate strict | Qualité | **Moyenne** | Ratchets M21 actifs à `5071 / 2417 / 1538`, couverture `92,9% / 81,4%` agrégée et `91,4% / 78,3%` par module. Un ratchet ne monte que dans le plafond qualifié de son échelle, dont les preuves Linux et Windows sont dans `config/coverage-qualification/`. Les deux échelles et leurs deux clés se traitent séparément. Mesures passées : [requalifications de couverture](../../project/history/REQUALIFICATIONS_COUVERTURE.md) et [texte antérieur de cette ligne](../../project/history/DETTES_ET_RISQUES_CLOS.md) |
+| DT-10 | Couverture historique globale encore modeste malgré un changed-code gate strict | Qualité | **Moyenne** | Ratchets M21 actifs à `5079 / 2417 / 1539`, couverture `92,9% / 81,4%` agrégée et `91,4% / 78,3%` par module. Un ratchet ne monte que dans le plafond qualifié de son échelle, dont les preuves Linux et Windows sont dans `config/coverage-qualification/`. Les deux échelles et leurs deux clés se traitent séparément. Mesures passées : [requalifications de couverture](../../project/history/REQUALIFICATIONS_COUVERTURE.md) et [texte antérieur de cette ligne](../../project/history/DETTES_ET_RISQUES_CLOS.md) |
 | DT-19 | Interdits textuels de type sans intention écrite (`assertFalse(source.contains("UnType"))` sans message) : leur échec ne dit pas si c'est la mention ou la dépendance qui est refusée | Gouvernance des tests | Basse | Compteur : `UNEXPLAINED_TYPE_BAN_CEILING` dans `EnforcementMechanismAccountingTest`, égal à la mesure : la famille est vide et le plafond vaut 0, donc un interdit de type écrit sans message fait échouer le build. Un interdit dont la cible ne déclare aucune constante inlinable s'écrit en règle ArchUnit ; les autres portent leur message d'intention. La composition se lit dans `morpheus-architecture-tests/target/enforcement-composition-summary.txt` ; aucun chiffre n'est recopié ici |
 
 `DT-10` et `DT-19` dépendent du seul dépôt : la première avance par la remontée des ratchets, la seconde par chaque
@@ -457,9 +457,9 @@ L'analyse SonarQube Cloud tourne dans le job `sonar` de `ci.yml` sur chaque push
 Ratchets actifs :
 
 ```text
-Surefire written        >= 5071
+Surefire written        >= 5079
 Surefire generated      >= 2417
-architecture            >= 1538
+architecture            >= 1539
 aggregate line          >= 92.9%
 aggregate branch        >= 81.4%
 per-module line         >= 91.4%
