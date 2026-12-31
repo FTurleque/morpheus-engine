@@ -67,4 +67,12 @@ surface publique, `coverage-ratchet` pour un ratchet.
   `OpenSpecSpecificationContentReaderTest` échoue.
 - `sed -i` de Git Bash réécrit un fichier en LF : employer `sed -b -i`.
 - Un worktree porte un nom court : les chemins Windows sont limités.
+- Après `openspec archive`, les pages citent le changement par son dossier daté, sans « actif » ; les liens des fiches
+  archivées gagnent un `../` : `SpecificationPageCitationTest` et `RepositoryDocumentationCoherenceTest` le refusent sinon.
+- `jacoco.xml` n'est écrit qu'à `verify` : après `test`, lancer `jacoco:report` avant de le lire.
+- Une classe neuve couverte par les seuls tests d'un autre module fait échouer `BorrowedCoverageGateTest`, que seul
+  `clean verify` lance.
+- Retirer le dernier appelant d'une méthode publique fait échouer `UnreferencedPublicMethodArchitectureTest`.
+- Une nouvelle opération ajoute ses lignes dans `NamedEntityStatusTableTest`, `NamedEntityExitCodeTableTest` et
+  `PublishedEnumsMatchJavaEnumsTest`.
 - `SUIVI.md` est écrit par le moteur de FURY ; ne pas l'éditer.
