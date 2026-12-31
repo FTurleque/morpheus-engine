@@ -15,6 +15,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
@@ -414,14 +415,15 @@ public final class SqliteServerMaintenance {
     }
 
     private static void rejectUnsafeEntry(Path path, boolean requireDirectory, String label) {
-        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return;
-        if (Files.isSymbolicLink(path)) {
+        BasicFileAttributes entry = SqliteDatabaseSecurity.entryAt(path);
+        if (entry == null) return;
+        if (entry.isSymbolicLink()) {
             throw new IllegalArgumentException(label + " must not be a symbolic link");
         }
-        if (requireDirectory && !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+        if (requireDirectory && !entry.isDirectory()) {
             throw new IllegalArgumentException(label + " must be a directory");
         }
-        if (!requireDirectory && !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+        if (!requireDirectory && !entry.isRegularFile()) {
             throw new IllegalArgumentException(label + " must be a regular file");
         }
     }

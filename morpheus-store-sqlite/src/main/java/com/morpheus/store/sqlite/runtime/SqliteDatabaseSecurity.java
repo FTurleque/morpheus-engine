@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -13,10 +14,12 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /** Shared secure local SQLite entry point used by every persistent adapter. */
 final class SqliteDatabaseSecurity {
     static final int DEFAULT_BUSY_TIMEOUT_MILLIS = 5_000;
+    private static final int JOURNAL_ATTEMPTS = 8;
 
     private SqliteDatabaseSecurity() {
     }
@@ -64,7 +67,7 @@ final class SqliteDatabaseSecurity {
             SqliteInitializationGate gate = SqliteDatabaseLease.initializationGate(absolutePath);
             configureSecureDefaults(connection, busyTimeoutMillis, gate);
             preparePrivateJournal(connection, absolutePath, hardener, gate);
-            verifyAndHardenPersistentJournal(absolutePath, hardener);
+            rejectWalAndShm(absolutePath);
             return SqliteDatabaseLease.guard(connection, lease, contention);
         } catch (SQLException | RuntimeException | Error failure) {
             contention.connectionOpenFailed(failure);
@@ -118,23 +121,31 @@ final class SqliteDatabaseSecurity {
         lease.close();
     }
 
-    private static void rejectUnsafeSidecarEntry(Path sidecar) {
-        if (!Files.exists(sidecar, LinkOption.NOFOLLOW_LINKS)) {
-            return;
-        }
-        if (Files.isSymbolicLink(sidecar)
-                || !Files.isRegularFile(sidecar, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IllegalArgumentException("SQLite sidecar path must be a regular non-symbolic file");
-        }
+    static void rejectUnsafeSidecarEntry(Path sidecar) {
+        rejectUnsafeFile(sidecar, "SQLite sidecar path must be a regular non-symbolic file");
     }
 
     private static void rejectUnsafeDatabaseEntry(Path databasePath) {
-        if (!Files.exists(databasePath, LinkOption.NOFOLLOW_LINKS)) {
-            return;
+        rejectUnsafeFile(databasePath, "SQLite database path must be a regular non-symbolic file");
+    }
+
+    private static void rejectUnsafeFile(Path file, String refusal) {
+        BasicFileAttributes entry = entryAt(file);
+        if (entry != null && !entry.isRegularFile()) {
+            throw new IllegalArgumentException(refusal);
         }
-        if (Files.isSymbolicLink(databasePath)
-                || !Files.isRegularFile(databasePath, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IllegalArgumentException("SQLite database path must be a regular non-symbolic file");
+    }
+
+    /**
+     * What the path designates, a link not followed, or {@code null} when there is nothing to inspect. Its presence and
+     * its type come from one read: SQLite removes the files it keeps beside a database, and one that goes between two
+     * reads is present for the first and no regular file for the second.
+     */
+    static BasicFileAttributes entryAt(Path path) {
+        try {
+            return Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        } catch (IOException absent) {
+            return null;
         }
     }
 
@@ -183,6 +194,8 @@ final class SqliteDatabaseSecurity {
      * <p>Between two processes the view can be out of date: one that found no page can remove the journal of another
      * that has written them since. That journal is created again with the permissions of the directory, and restricted
      * by the next connection. The gate orders the threads of this process only.</p>
+     *
+     * <p>The journal is restricted here, whether this call created it or found it.</p>
      */
     static void preparePrivateJournal(
             Connection connection, Path databasePath, LocalWritePermissionHardener hardener,
@@ -199,7 +212,27 @@ final class SqliteDatabaseSecurity {
             });
             gate.verify(() -> persistJournalThenCountPages(connection));
         }
-        hardener.createPrivateFileIfAbsent(sidecar(databasePath, "-journal"));
+        keepPrivateJournal(sidecar(databasePath, "-journal"), hardener, hardener::hardenFile);
+    }
+
+    /**
+     * Creates the journal private, or keeps the one there, then restricts it. Another connection can remove it between
+     * these steps: it is then created private again. A refusal that lasts is given after a bounded number of attempts,
+     * and an entry that is not a regular file is refused at once.
+     */
+    static void keepPrivateJournal(Path journal, LocalWritePermissionHardener hardener, Consumer<Path> restriction) {
+        for (int attempt = 1; ; attempt++) {
+            rejectUnsafeSidecarEntry(journal);
+            try {
+                hardener.createPrivateFileIfAbsent(journal);
+                restriction.accept(journal);
+                return;
+            } catch (LocalWritePermissionHardener.LocalWritePermissionException | IllegalArgumentException refused) {
+                if (attempt == JOURNAL_ATTEMPTS) {
+                    throw refused;
+                }
+            }
+        }
     }
 
     private static boolean hasNoContent(Path databasePath) throws SQLException {
@@ -240,17 +273,11 @@ final class SqliteDatabaseSecurity {
         return null;
     }
 
-    private static void verifyAndHardenPersistentJournal(
-            Path databasePath, LocalWritePermissionHardener hardener) throws SQLException {
-        Path journal = sidecar(databasePath, "-journal");
-        if (!Files.isRegularFile(journal, LinkOption.NOFOLLOW_LINKS)) {
-            throw new SQLException("SQLite persistent journal was not created as a regular file");
-        }
+    private static void rejectWalAndShm(Path databasePath) throws SQLException {
         if (Files.exists(sidecar(databasePath, "-wal"), LinkOption.NOFOLLOW_LINKS)
                 || Files.exists(sidecar(databasePath, "-shm"), LinkOption.NOFOLLOW_LINKS)) {
             throw new SQLException("SQLite WAL/SHM sidecars must be absent in PERSIST mode");
         }
-        hardener.hardenFile(journal);
     }
 
     private static Path sidecar(Path databasePath, String suffix) {
