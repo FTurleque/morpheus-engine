@@ -46,6 +46,10 @@ class NightlyRetryWorkflowContractTest {
             "github.event.workflow_run.id");
     private static final String REQUEST =
             "gh api --method POST \"repos/${REPOSITORY}/actions/runs/${RUN_ID}/rerun-failed-jobs\"";
+    private static final String LOG_REQUEST =
+            "gh api \"repos/${REPOSITORY}/actions/jobs/${job}/logs\" \"${escapes[@]}\"";
+    private static final String ESCAPES_ASKED = "if [[ \"$(gh api --help)\" == *--allow-escape-sequences* ]]; then\n"
+            + "            escapes=(--allow-escape-sequences)";
     private static final Pattern WRITING_REQUEST = Pattern.compile(
             "--method|\\s--(?:raw-)?field|--input|\\s-[A-Za-z]*[fFX]|gh (?!api\\b)[a-z]+|\\b(?:curl|wget)\\b");
 
@@ -71,6 +75,16 @@ class NightlyRetryWorkflowContractTest {
                 "continue-on-error", workflow.replace("    steps:\n", "    continue-on-error: true\n    steps:\n")));
         for (Map.Entry<String, String> violation : planted.entrySet()) {
             assertRefused(violation.getKey(), workflow, violation.getValue());
+        }
+    }
+
+    /** Without the option a recent gh prints no log, and every failure of the infrastructure reads as unknown. */
+    @Test
+    void aLogRequestThatDoesNotAllowTheEscapeSequencesOfALogIsRefused() throws IOException {
+        String workflow = read(RETRY);
+        for (String planted : List.of(workflow.replace(" \"${escapes[@]}\"", ""),
+                workflow.replace("escapes=(--allow-escape-sequences)", "escapes=()"))) {
+            assertRefused("terminal escape sequences", workflow, planted);
         }
     }
 
@@ -185,6 +199,10 @@ class NightlyRetryWorkflowContractTest {
         List<String> steps = List.of(job.split("\n      - "));
         steps.subList(1, steps.size()).forEach(step -> stepViolations(step, violations));
         expressionViolations(workflow, violations);
+
+        if (!workflow.contains(LOG_REQUEST) || !workflow.contains(ESCAPES_ASKED)) {
+            violations.add("the log of a job must be asked for with the terminal escape sequences it holds allowed");
+        }
 
         long requests = Pattern.compile("rerun").matcher(workflow).results().count();
         if (requests != 1 || !workflow.contains(REQUEST)) {

@@ -48,6 +48,8 @@ jobs:
 
       # A lost runner has no log, so a log or annotations that cannot be read are information: the file is left out and
       # the script says so. The run or its list of jobs is another matter, without which no decision is possible.
+      # A log holds terminal escape sequences, which a recent gh prints only when asked to; an older gh refuses the
+      # option as unknown, so it is given to the gh that lists it.
       - name: Read the failed jobs, their annotations and their logs
         shell: bash
         env:
@@ -60,10 +62,14 @@ jobs:
           gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}" > "${evidence}/run.json"
           gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}/attempts/1/jobs?per_page=100" > "${evidence}/jobs.json"
           python3 scripts/classify-nightly-failure.py failed "${evidence}" > "${evidence}/failed.txt"
+          escapes=()
+          if [[ "$(gh api --help)" == *--allow-escape-sequences* ]]; then
+            escapes=(--allow-escape-sequences)
+          fi
           while read -r job; do
             gh api "repos/${REPOSITORY}/check-runs/${job}/annotations?per_page=100" \
               > "${evidence}/annotations-${job}.json" || rm "${evidence}/annotations-${job}.json"
-            gh api "repos/${REPOSITORY}/actions/jobs/${job}/logs" \
+            gh api "repos/${REPOSITORY}/actions/jobs/${job}/logs" "${escapes[@]}" \
               > "${evidence}/log-${job}.txt" || rm "${evidence}/log-${job}.txt"
           done < "${evidence}/failed.txt"
 
