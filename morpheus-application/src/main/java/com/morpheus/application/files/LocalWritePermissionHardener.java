@@ -145,6 +145,25 @@ public final class LocalWritePermissionHardener {
         }
     }
 
+    /**
+     * Creates an empty file under a new name of the temporary directory, private and checked as
+     * {@link #createPrivateFile} does. The permissions are given to the temporary-file factory itself: the name is
+     * never that of a file another account can open, not even before it is restricted.
+     *
+     * @throws IOException when the temporary directory takes no new file
+     */
+    public Path createPrivateTemporaryFile(String prefix, String suffix) throws IOException {
+        Path directory = Path.of(System.getProperty("java.io.tmpdir"));
+        Path file;
+        try {
+            file = Files.createTempFile(prefix, suffix, ownerOnlyFileAttribute(supportsPosix(directory), runtimePrincipal));
+        } catch (UnsupportedOperationException failure) {
+            throw new LocalWritePermissionException(CANNOT_CREATE_PRIVATE_FILE, failure);
+        }
+        verifyCreated(file, false);
+        return file;
+    }
+
     private Result createPrivate(Path file, boolean shared) throws FileAlreadyExistsException {
         try {
             fileCreationObserver.beforeCreate(file);
@@ -154,6 +173,11 @@ public final class LocalWritePermissionHardener {
         } catch (IOException | UnsupportedOperationException failure) {
             throw new LocalWritePermissionException(CANNOT_CREATE_PRIVATE_FILE, failure);
         }
+        return verifyCreated(file, shared);
+    }
+
+    /** A file system may accept the permissions of a new file and ignore them: they are read back. */
+    private Result verifyCreated(Path file, boolean shared) {
         try {
             fileCreationObserver.afterCreate(file);
             if (!isPrivate(file)) {

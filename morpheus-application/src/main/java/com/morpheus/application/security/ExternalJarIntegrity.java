@@ -79,14 +79,12 @@ public final class ExternalJarIntegrity {
     }
 
     /**
-     * Creates the empty copy with its final permissions. The temporary-file factory only chooses the name: on Windows
-     * the file it creates has the permissions of its directory, and an account that opened it would still hold it when
-     * the copy is verified. A file another account puts under that name meanwhile is refused and left as it is.
+     * Creates the empty copy with its final permissions, given at its creation: an account that could open the file
+     * before it is restricted would still hold it when the copy is verified.
      */
     static Path createPrivateCopy() throws IOException {
-        Path staged = Files.createTempFile("morpheus-trusted-plugin-", ".jar");
-        Files.delete(staged);
-        new LocalWritePermissionHardener().createPrivateFile(staged);
+        Path staged = new LocalWritePermissionHardener()
+                .createPrivateTemporaryFile("morpheus-trusted-plugin-", ".jar");
         staged.toFile().deleteOnExit();
         return staged;
     }

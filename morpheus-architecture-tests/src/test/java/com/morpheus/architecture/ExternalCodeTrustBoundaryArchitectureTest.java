@@ -185,8 +185,8 @@ class ExternalCodeTrustBoundaryArchitectureTest {
                 "morpheus-application/src/main/java/com/morpheus/application/security/ExternalJarIntegrity.java"));
         String security = Files.readString(root.resolve("SECURITY.md"));
 
-        assertTrue(integrity.contains("Files.createTempFile(\"morpheus-trusted-plugin-\", \".jar\")"),
-                "the staging copy must be named by a fixed prefix and the temporary-file factory alone");
+        assertTrue(integrity.contains(".createPrivateTemporaryFile(\"morpheus-trusted-plugin-\", \".jar\")"),
+                "the staging copy must be created private, named by a fixed prefix and the temporary-file factory alone");
         assertTrue(integrity.contains("staged.toFile().deleteOnExit();"),
                 "the staging copy must be marked for deletion when its JVM exits");
         assertFalse(integrity.contains("expected.substring("),

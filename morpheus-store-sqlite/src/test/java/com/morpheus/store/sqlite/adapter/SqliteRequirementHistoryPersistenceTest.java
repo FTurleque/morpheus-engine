@@ -130,21 +130,20 @@ class SqliteRequirementHistoryPersistenceTest {
     }
 
     private String refused(
-            Connection connection, String change, int ordinal, String kind, String previousId, String previousTitle) {
-        SQLException refusal = assertThrows(SQLException.class, () -> {
-            try (var statement = connection.prepareStatement(
-                    "INSERT INTO snapshot_requirement_writings VALUES (?, ?, ?, ?, 'requirement', ?, ?, 'T', 'file', 'f')")) {
-                statement.setString(1, snapshotId.toString());
-                statement.setString(2, change);
-                statement.setInt(3, ordinal);
-                statement.setString(4, kind);
-                statement.setString(5, previousId);
-                statement.setString(6, previousTitle);
-                statement.executeUpdate();
-            }
-        });
-        return refusal.getMessage().contains("FOREIGN KEY") ? "FOREIGNKEY"
-                : refusal.getMessage().contains("CHECK") ? "CHECK" : refusal.getMessage();
+            Connection connection, String change, int ordinal, String kind, String previousId, String previousTitle)
+            throws SQLException {
+        try (var statement = connection.prepareStatement(
+                "INSERT INTO snapshot_requirement_writings VALUES (?, ?, ?, ?, 'requirement', ?, ?, 'T', 'file', 'f')")) {
+            statement.setString(1, snapshotId.toString());
+            statement.setString(2, change);
+            statement.setInt(3, ordinal);
+            statement.setString(4, kind);
+            statement.setString(5, previousId);
+            statement.setString(6, previousTitle);
+            SQLException refusal = assertThrows(SQLException.class, statement::executeUpdate);
+            return refusal.getMessage().contains("FOREIGN KEY") ? "FOREIGNKEY"
+                    : refusal.getMessage().contains("CHECK") ? "CHECK" : refusal.getMessage();
+        }
     }
 
     private SnapshotBusinessContent content() {
