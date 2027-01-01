@@ -235,7 +235,8 @@ class ProviderIngestionBudgetTest {
     }
 
     private static ProviderIngestionLimitException refusedLongDocument(ProviderIngestionBudget.Session session) {
-        return assertThrows(ProviderIngestionLimitException.class, () -> session.readDocument(Path.of("long.md")));
+        Path document = Path.of("long.md");
+        return assertThrows(ProviderIngestionLimitException.class, () -> session.readDocument(document));
     }
 
     private static void assertAlone(String metric, Executable read) {

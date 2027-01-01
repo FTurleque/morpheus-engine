@@ -78,7 +78,7 @@ class PeerResponseRecorderTest {
     void theRootOfTheNeutralProjectIsReplacedAndTheSheetSaysSo() throws IOException {
         serve(RecordedMinos.recording().with(STATUS, noted(STATUS, neutralRoot().resolve("src/$1").toString())));
 
-        PeerResponseRecorder.record(request(Optional.of(dedicated), served()));
+        PeerResponseRecorder.capture(request(Optional.of(dedicated), served()));
 
         PeerRecording written = PeerRecording.read(output);
         assertEquals("<neutral-project>/src/$1",
@@ -114,11 +114,11 @@ class PeerResponseRecorderTest {
     }
 
     private String digestRecordedOn(Path project) throws IOException {
-        PeerResponseRecorder.record(request(Optional.of(dedicated), served(), project));
+        PeerResponseRecorder.capture(request(Optional.of(dedicated), served(), project));
         return digest(PeerRecording.read(output));
     }
 
-    private static String digest(PeerRecording recording) throws IOException {
+    private static String digest(PeerRecording recording) {
         return PeerRecording.properties(recording.files().get(PeerRecording.SHEET))
                 .getProperty(PeerRecording.NEUTRAL_PROJECT_SHA256);
     }
@@ -149,7 +149,7 @@ class PeerResponseRecorderTest {
     void thePeerNoLongerRunsOnceItsAnswersAreRecorded() throws IOException {
         serve(RecordedMinos.recording());
 
-        PeerResponseRecorder.record(request(Optional.of(dedicated), served()));
+        PeerResponseRecorder.capture(request(Optional.of(dedicated), served()));
 
         assertFalse(thePeerRuns());
     }
@@ -207,8 +207,9 @@ class PeerResponseRecorderTest {
     }
 
     private String refusal(Optional<Path> dataDirectory, Function<Path, McpPeerLaunch> launch) {
+        var request = request(dataDirectory, launch);
         IllegalStateException refused = assertThrows(IllegalStateException.class,
-                () -> PeerResponseRecorder.record(request(dataDirectory, launch)));
+                () -> PeerResponseRecorder.capture(request));
         assertFalse(Files.exists(output), "a refusal writes no file");
         return refused.getMessage();
     }

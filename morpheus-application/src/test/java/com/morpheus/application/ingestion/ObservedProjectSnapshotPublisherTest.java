@@ -79,8 +79,9 @@ class ObservedProjectSnapshotPublisherTest {
         NormalizedProjectContent content = content(List.of(blocking));
         Optional<String> revision = Optional.of("rev-2");
 
+        SnapshotPublicationSteps steps = SnapshotPublicationSteps.none();
         KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
-                () -> publisher.publishFull(content, revision, AT, SnapshotPublicationSteps.none()));
+                () -> publisher.publishFull(content, revision, AT, steps));
 
         assertTrue(refusal.getMessage().startsWith("normalized content contains blocking diagnostics"),
                 refusal.getMessage());
@@ -104,8 +105,9 @@ class ObservedProjectSnapshotPublisherTest {
         NormalizedProjectContent content = content(List.of());
         Optional<String> revision = Optional.of("rev-3");
 
+        SnapshotPublicationSteps steps = SnapshotPublicationSteps.none();
         SnapshotValidationException refusal = assertThrows(SnapshotValidationException.class,
-                () -> failing.publishFull(content, revision, AT, SnapshotPublicationSteps.none()));
+                () -> failing.publishFull(content, revision, AT, steps));
 
         assertSame(broken, refusal.getCause());
         OperationalEvent failed = events.getLast();

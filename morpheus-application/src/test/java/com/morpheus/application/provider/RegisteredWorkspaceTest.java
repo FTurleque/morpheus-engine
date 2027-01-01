@@ -4,6 +4,7 @@ import com.morpheus.application.store.ProjectStoreEntry;
 import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.provider.ProviderId;
 import com.morpheus.domain.source.SourceLocator;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -75,10 +76,12 @@ class RegisteredWorkspaceTest {
     @Test
     void theAdmissionOfTheSurfaceDecidesBeforeTheExistenceOfTheDirectory() throws Exception {
         for (Path root : List.of(Files.createDirectory(temp.resolve("workspace")), temp.resolve("never-created"))) {
+            var registered = project(SourceLocator.file(root.toString()));
+            Consumer<Path> refusingAll = directory -> {
+                throw new IllegalArgumentException("not admitted: " + directory);
+            };
             IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-                    () -> RegisteredWorkspace.directoryOf(project(SourceLocator.file(root.toString())), directory -> {
-                        throw new IllegalArgumentException("not admitted: " + directory);
-                    }));
+                    () -> RegisteredWorkspace.directoryOf(registered, refusingAll));
 
             assertEquals("not admitted: " + root.toAbsolutePath().normalize(), refused.getMessage());
         }

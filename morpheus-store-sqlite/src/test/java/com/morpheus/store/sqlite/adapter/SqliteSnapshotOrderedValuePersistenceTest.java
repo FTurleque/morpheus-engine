@@ -5,6 +5,7 @@ import com.morpheus.application.store.SnapshotBusinessContent;
 import com.morpheus.application.store.SnapshotSpecificationVersionBinding;
 import com.morpheus.domain.change.ChangeId;
 import com.morpheus.domain.change.ChangeProposal;
+import com.morpheus.domain.constraint.Constraint;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.evidence.EvidenceId;
 import com.morpheus.domain.project.ProjectSpecificationId;
@@ -33,10 +34,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * Round-trips the snapshot collections whose rows carry an explicit ordinal.
  *
- * <p>Change scope, out-of-scope, risks and scenario preconditions are ordered lists, and the store persists each
- * through a statement whose table and column names are built into the SQL text rather than bound. This exercises
- * that path where the adapter lives: the values must come back in the order they were written, not in whatever
- * order the database returns rows.</p>
+ * <p>Change scope, out-of-scope, risks, scenario preconditions, blocking targets and supporting evidence are ordered
+ * lists, each in a child table written by its own statement. The values must come back in the order they were
+ * written, not in whatever order the database returns rows, as the text they were and with the owner they belong
+ * to.</p>
  */
 class SqliteSnapshotOrderedValuePersistenceTest {
     private static final Instant T0 = Instant.parse("2026-01-01T00:00:00Z");
@@ -132,5 +133,71 @@ class SqliteSnapshotOrderedValuePersistenceTest {
             assertEquals(risks, reloadedChange.risks());
             assertEquals(preconditions, reloaded.scenarios().getFirst().preconditions());
         }
+    }
+
+    @Test
+    void constraintListsSurviveARoundTripInWrittenOrder() {
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        SnapshotBusinessContent content = SqliteSnapshotBusinessContentReadCostTest.content(projectId, 1);
+
+        SnapshotBusinessContent reloaded = reloaded(projectId, content);
+
+        Constraint written = content.constraints().getFirst();
+        Constraint read = reloaded.constraints().getFirst();
+        assertEquals(written.blockingPolicy().targetStates(), read.blockingPolicy().targetStates());
+        assertEquals(written.supportingEvidenceIds(), read.supportingEvidenceIds());
+    }
+
+    @Test
+    void textThatWouldEndAStatementIsStoredAsWritten() {
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        SnapshotBusinessContent base = SqliteSnapshotBusinessContentReadCostTest.content(projectId, 1);
+        List<String> hostile = List.of("'); DROP TABLE snapshot_business_content--", "\" OR 1=1", "?");
+        ChangeProposal change = base.changes().getFirst();
+        SnapshotBusinessContent content = withChanges(base, List.of(ChangeProposal.notArchived(
+                change.id(), projectId, change.key(), change.title(), change.intent(),
+                hostile, hostile, hostile, change.provenance())));
+
+        ChangeProposal read = reloaded(projectId, content).changes().getFirst();
+
+        assertEquals(hostile, read.scope());
+        assertEquals(hostile, read.outOfScope());
+        assertEquals(hostile, read.risks());
+    }
+
+    @Test
+    void eachOwnerReadsBackItsOwnListsAndNoOther() {
+        ProjectSpecificationId projectId = ProjectSpecificationId.generate();
+        SnapshotBusinessContent content = SqliteSnapshotBusinessContentReadCostTest.content(projectId, 3);
+
+        SnapshotBusinessContent reloaded = reloaded(projectId, content);
+
+        assertEquals(content.changes(), reloaded.changes());
+        assertEquals(content.scenarios(), reloaded.scenarios());
+        assertEquals(content.constraints(), reloaded.constraints());
+    }
+
+    private SnapshotBusinessContent reloaded(ProjectSpecificationId projectId, SnapshotBusinessContent content) {
+        Path database = tempDir.resolve("reloaded.db");
+        SqliteSnapshotBusinessContentReadCostTest.store(database, projectId, content);
+        try (var store = new SqliteSnapshotBusinessContentStore(database)) {
+            return store.findSnapshotContent(content.snapshotId()).orElseThrow();
+        }
+    }
+
+    private static SnapshotBusinessContent withChanges(SnapshotBusinessContent content, List<ChangeProposal> changes) {
+        return new SnapshotBusinessContent(
+                content.snapshotId(),
+                content.specificationVersionId(),
+                content.specifications(),
+                content.scenarios(),
+                changes,
+                content.constraints(),
+                content.designDecisions(),
+                content.tasks(),
+                content.acceptanceCriteria(),
+                content.evidence(),
+                content.archivedChangesLeftOut(),
+                content.requirementHistory());
     }
 }

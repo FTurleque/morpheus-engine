@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,7 +46,7 @@ final class TestLinks implements AutoCloseable {
                 shell.toString(), "/d", "/c", "mklink", "/J", link.toString(), target.toString())
                 .redirectErrorStream(true).start();
         String output = new String(junction.getInputStream().readAllBytes());
-        assertTrue(junction.waitFor() == 0, "mklink /J failed: " + output);
+        assertEquals(0, junction.waitFor(), "mklink /J failed: " + output);
         links.add(link);
     }
 

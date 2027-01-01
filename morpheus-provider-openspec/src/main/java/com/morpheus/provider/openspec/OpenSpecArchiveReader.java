@@ -84,30 +84,30 @@ final class OpenSpecArchiveReader {
             Optional<RuntimeException> linked = OpenSpecDirectoryBoundary.refusal(workspaceRoot, root.directory());
             if (linked.isPresent()) {
                 rejected.add(linked.orElseThrow());
-                decided++;
-                continue;
-            }
-            try {
-                OpenSpecChangeMetadataReader.ContainedRead read = changeReader.readContained(
-                        workspaceRoot, projectId, identityResolver, budget, probe, List.of(root));
-                if (!read.content().changes().isEmpty()) {
-                    OpenSpecArchivedRequirementReader.Writings written = requirementReader.read(
-                            workspaceRoot, root, read.content().changes().getFirst().id(), identityResolver, budget);
-                    writings.addAll(written.writings());
-                    warnings.addAll(written.leftAside());
-                    writingsLeftAside |= !written.leftAside().isEmpty();
+            } else {
+                try {
+                    OpenSpecChangeMetadataReader.ContainedRead read = changeReader.readContained(
+                            workspaceRoot, projectId, identityResolver, budget, probe, List.of(root));
+                    if (!read.content().changes().isEmpty()) {
+                        OpenSpecArchivedRequirementReader.Writings written = requirementReader.read(
+                                workspaceRoot, root, read.content().changes().getFirst().id(), identityResolver,
+                                budget);
+                        writings.addAll(written.writings());
+                        warnings.addAll(written.leftAside());
+                        writingsLeftAside |= !written.leftAside().isEmpty();
+                    }
+                    changes.add(read.content());
+                    rejected.addAll(read.rejectedChanges());
+                } catch (ProviderIngestionLimitException limit) {
+                    if (!limit.exceededAlone()) {
+                        reached = limit;
+                        break;
+                    }
+                    leftOutAlone++;
+                    warnings.add(leftOutAlone(root, limit));
+                } catch (RuntimeException failure) {
+                    rejected.add(OpenSpecSourceAttribution.requireAttributed(failure));
                 }
-                changes.add(read.content());
-                rejected.addAll(read.rejectedChanges());
-            } catch (ProviderIngestionLimitException limit) {
-                if (!limit.exceededAlone()) {
-                    reached = limit;
-                    break;
-                }
-                leftOutAlone++;
-                warnings.add(leftOutAlone(root, limit));
-            } catch (RuntimeException failure) {
-                rejected.add(OpenSpecSourceAttribution.requireAttributed(failure));
             }
             decided++;
         }

@@ -113,7 +113,7 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
             if (!config.query().scope().equals(expected)) {
                 return PolicyEvaluation.Fact.notApplicable("query assertion scope does not match policy evaluation scope");
             }
-            if (scope instanceof PolicyScope.Project project && activeSnapshot(project.projectId()).isEmpty()) {
+            if (scope instanceof PolicyScope.Project(var projectId) && activeSnapshot(projectId).isEmpty()) {
                 return PolicyEvaluation.Fact.unknown("no ACTIVE snapshot is available for query evaluation", List.of());
             }
             var result = queries.execute(config.query());
@@ -139,7 +139,8 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
             int offset = 0;
             boolean unknown = false;
             List<String> evidence = new ArrayList<>();
-            while (true) {
+            boolean more;
+            do {
                 int limit = Math.min(PageRequest.MAX_LIMIT, budget - evidence.size() + 1);
                 var evaluations = constraints.evaluations(
                         snapshot, config.changeId(), config.targetState(), new PageRequest(offset, limit));
@@ -162,15 +163,11 @@ public final class DefaultPolicyFactResolver implements PolicyFactResolver {
                         return PolicyEvaluation.Fact.fail(
                                 "explicit blocking constraint observed for lifecycle state " + config.targetState(), evidence);
                     }
-                    if (evaluation.state() == ConstraintEvaluationState.UNKNOWN) {
-                        unknown = true;
-                    }
+                    unknown |= evaluation.state() == ConstraintEvaluationState.UNKNOWN;
                 }
-                if (!value.hasMore()) {
-                    break;
-                }
+                more = value.hasMore();
                 offset += value.items().size();
-            }
+            } while (more);
             return unknown
                     ? PolicyEvaluation.Fact.unknown("constraint blocking semantics are unknown", evidence)
                     : PolicyEvaluation.Fact.pass("no explicit blocking constraint observed", evidence);

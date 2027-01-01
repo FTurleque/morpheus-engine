@@ -146,10 +146,6 @@ public final class AllowedWorkspaceRoots {
         return new IllegalArgumentException("symbolic workspace path is not allowed");
     }
 
-    private static IllegalArgumentException changedRoot() {
-        return new IllegalArgumentException("a server-configured workspace root changed after startup");
-    }
-
     private record AllowedRoot(Path lexical, Path real, RootIdentity identity) {
         private static AllowedRoot capture(Path lexical, Path real) throws IOException {
             return new AllowedRoot(lexical, real, RootIdentity.capture(real));
@@ -216,6 +212,10 @@ public final class AllowedWorkspaceRoots {
                     || !identity.matches(RootIdentity.capture(real))) {
                 throw changedRoot();
             }
+        }
+
+        private static IllegalArgumentException changedRoot() {
+            return new IllegalArgumentException("a server-configured workspace root changed after startup");
         }
     }
 

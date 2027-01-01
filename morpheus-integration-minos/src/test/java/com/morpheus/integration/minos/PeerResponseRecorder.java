@@ -46,7 +46,7 @@ public final class PeerResponseRecorder {
     public static void main(String[] args) throws IOException {
         Path jar = Path.of(required("recorder.jar")).toRealPath();
         Path output = Path.of(required("recorder.output"));
-        record(new Request(
+        capture(new Request(
                 Optional.ofNullable(System.getProperty(DATA_DIRECTORY)).filter(value -> !value.isBlank()).map(Path::of),
                 usualDataDirectories(System.getProperty("user.home"), System.getenv()),
                 dataDirectory -> new McpPeerLaunch(
@@ -85,7 +85,7 @@ public final class PeerResponseRecorder {
                 MinosMcpCodeGateway.TOOL_FIND_SYMBOLS, Map.of("project", PROJECT, "query", "Greeter", "limit", 20)));
     }
 
-    static void record(Request request) throws IOException {
+    static void capture(Request request) throws IOException {
         Path dataDirectory = dedicated(request.dataDirectory(), request.usualDataDirectories());
         Path root = request.neutralProject().toRealPath();
         SortedMap<String, String> files = new TreeMap<>();

@@ -511,8 +511,10 @@ class OpenSpecSpecificationContentReaderTest {
                     EnumSet.of(ReadCategory.CURRENT_SPECIFICATIONS),
                     EnumSet.of(ReadCategory.CHANGES),
                     EnumSet.of(ReadCategory.REQUIREMENT_DELTAS))) {
-                assertSame(refusal, assertThrows(RuntimeException.class, () -> new OpenSpecSpecificationContentReader()
-                        .read(request(RepositoryRoot.fixture("openspec-basic"), categories), refusing)), categories.toString());
+                OpenSpecSpecificationContentReader reader = new OpenSpecSpecificationContentReader();
+                var request = request(RepositoryRoot.fixture("openspec-basic"), categories);
+                assertSame(refusal, assertThrows(RuntimeException.class, () -> reader.read(request, refusing)),
+                        categories.toString());
             }
         }
     }

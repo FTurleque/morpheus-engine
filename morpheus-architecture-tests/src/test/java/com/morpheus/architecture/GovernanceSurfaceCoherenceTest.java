@@ -20,6 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -564,7 +565,8 @@ class GovernanceSurfaceCoherenceTest {
     @Test
     void everyDecisionRecordAGovernancePageCitesIsInForce() throws Exception {
         Path root = RepositoryRoot.locate();
-        requireRecordsInForce(root, activeGovernanceSurfaces(root));
+        List<Path> pages = activeGovernanceSurfaces(root);
+        assertDoesNotThrow(() -> requireRecordsInForce(root, pages));
     }
 
     @Test
@@ -595,8 +597,8 @@ class GovernanceSurfaceCoherenceTest {
 
                 Voir ADR-0018, ADR-9999, GEN-0188 et `docs/project/history/adr/SEC-0188-journal.md`.
                 """);
-        AssertionError refusal = assertThrows(AssertionError.class,
-                () -> requireRecordsInForce(corpus, List.of(rule, stale)));
+        List<Path> pages = List.of(rule, stale);
+        AssertionError refusal = assertThrows(AssertionError.class, () -> requireRecordsInForce(corpus, pages));
         assertEquals("""
                 a governance page cites a decision record that is not in force; cite the record of \
                 docs/architecture/adr that holds the decision now:
@@ -613,15 +615,16 @@ class GovernanceSurfaceCoherenceTest {
     void pagesThatCiteNoDecisionRecordFailInsteadOfPassing(@TempDir Path corpus) throws IOException {
         plantDecisionRecords(corpus);
         Path page = Files.writeString(corpus.resolve("page.md"), "| Clé | Valeur |\n|---|---|\n| `a` | 1538 |\n");
-        AssertionError refusal = assertThrows(AssertionError.class, () -> requireRecordsInForce(corpus, List.of(page)));
+        List<Path> pages = List.of(page);
+        AssertionError refusal = assertThrows(AssertionError.class, () -> requireRecordsInForce(corpus, pages));
         assertEquals("no governance page cites a decision record: the scan reads nothing", refusal.getMessage());
     }
 
     private static void plantDecisionRecords(Path corpus) throws IOException {
-        for (String record : List.of(REGISTRY + "ARCH-0065-http.md", REGISTRY + "SEC-0188-journal.md",
+        for (String planted : List.of(REGISTRY + "ARCH-0065-http.md", REGISTRY + "SEC-0188-journal.md",
                 REGISTRY + "GEN-0185-native.md", REGISTRY + "README.md", ARCHIVE + "DATA-0018-sqlite.md",
                 ARCHIVE + "0027-native.md")) {
-            Path file = corpus.resolve(record);
+            Path file = corpus.resolve(planted);
             Files.createDirectories(file.getParent());
             Files.writeString(file, "# record\n");
         }

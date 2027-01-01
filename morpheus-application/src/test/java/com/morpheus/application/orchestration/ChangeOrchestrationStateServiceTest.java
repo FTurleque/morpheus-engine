@@ -85,9 +85,10 @@ class ChangeOrchestrationStateServiceTest {
                 () -> service.active(projectId, absent, ChangeLifecycleObservation.unavailable()));
         assertEquals("change not found: " + absent, unknown.getMessage());
 
+        ChangeLifecycleObservation observed =
+                ChangeLifecycleObservation.callerSupplied(ChangeLifecycleState.PROPOSED, Optional.empty());
         ProjectEntityNotFoundException refusedWithAnObservedState = assertThrows(ProjectEntityNotFoundException.class,
-                () -> service.active(projectId, absent,
-                        ChangeLifecycleObservation.callerSupplied(ChangeLifecycleState.PROPOSED, Optional.empty())));
+                () -> service.active(projectId, absent, observed));
         assertEquals("change not found: " + absent, refusedWithAnObservedState.getMessage(),
                 "an unknown change is refused by name before any transition is evaluated");
     }
@@ -98,8 +99,9 @@ class ChangeOrchestrationStateServiceTest {
         content.archivedChangesLeftOut = 3;
         ChangeId unknown = ChangeId.generate();
 
+        ChangeLifecycleObservation unobserved = ChangeLifecycleObservation.unavailable();
         ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
-                () -> service.active(projectId, unknown, ChangeLifecycleObservation.unavailable()));
+                () -> service.active(projectId, unknown, unobserved));
 
         assertEquals("change not found: " + unknown
                 + "; archived changes left out of this snapshot: 3", refused.getMessage());
@@ -113,10 +115,11 @@ class ChangeOrchestrationStateServiceTest {
         ChangeTransitionEvaluationService transitions =
                 new ChangeTransitionEvaluationService(snapshots, content, new NoRequirements(), links);
 
+        ChangeLifecycle lifecycle = ChangeLifecycle.of(unknown, ChangeLifecycleState.DRAFT);
+        ChangeLifecyclePolicy policy = ChangeLifecyclePolicy.forwardOnly();
         ProjectEntityNotFoundException refused = assertThrows(
                 ProjectEntityNotFoundException.class, () -> transitions.evaluateActive(
-                projectId, ChangeLifecycle.of(unknown, ChangeLifecycleState.DRAFT), ChangeLifecycleState.PROPOSED,
-                ChangeLifecyclePolicy.forwardOnly(), Optional.empty()));
+                projectId, lifecycle, ChangeLifecycleState.PROPOSED, policy, Optional.empty()));
 
         assertTrue(refused.getMessage().endsWith(
                 ": " + unknown + "; archived changes left out of this snapshot: 3"), refused.getMessage());

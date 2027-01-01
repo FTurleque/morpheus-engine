@@ -81,7 +81,7 @@ class PeerResponseRecorderTest {
     void theRootOfTheNeutralProjectIsReplacedAndTheSheetSaysSo() throws IOException {
         serve(RecordedNexus.recording().with(CONTEXT, noted(CONTEXT, neutralRoot().resolve("src/$1").toString())));
 
-        PeerResponseRecorder.record(request(Optional.of(dedicated), served()));
+        PeerResponseRecorder.capture(request(Optional.of(dedicated), served()));
 
         PeerRecording written = PeerRecording.read(output);
         assertEquals("<neutral-project>/src/$1",
@@ -103,7 +103,7 @@ class PeerResponseRecorderTest {
         Files.createDirectories(project.resolve("main"));
         Files.writeString(project.resolve("main/Greeter.java.txt"), "class Greeter {}");
 
-        PeerResponseRecorder.record(request(Optional.of(dedicated), served(), project));
+        PeerResponseRecorder.capture(request(Optional.of(dedicated), served(), project));
 
         assertEquals(TextDigest.sha256("main/Greeter.java.txt\0class Greeter {}\0"),
                 PeerRecording.properties(PeerRecording.read(output).files().get(PeerRecording.SHEET))
@@ -136,7 +136,7 @@ class PeerResponseRecorderTest {
     void thePeerNoLongerRunsOnceItsAnswersAreRecorded() throws IOException {
         serve(RecordedNexus.recording());
 
-        PeerResponseRecorder.record(request(Optional.of(dedicated), served()));
+        PeerResponseRecorder.capture(request(Optional.of(dedicated), served()));
 
         assertFalse(thePeerRuns());
     }
@@ -188,8 +188,9 @@ class PeerResponseRecorderTest {
     }
 
     private String refusal(Optional<Path> dataDirectory, Function<Path, McpPeerLaunch> launch) {
+        var request = request(dataDirectory, launch);
         IllegalStateException refused = assertThrows(IllegalStateException.class,
-                () -> PeerResponseRecorder.record(request(dataDirectory, launch)));
+                () -> PeerResponseRecorder.capture(request));
         assertFalse(Files.exists(output), "a refusal writes no file");
         return refused.getMessage();
     }

@@ -1,5 +1,6 @@
 package com.morpheus.architecture;
 
+import com.tngtech.archunit.base.HasDescription;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
@@ -95,7 +96,7 @@ record TechnologyFamily(String name, Predicate<String> types, CallMatcher calls,
         Stream<String> callAccesses = AccessRules.codeUnitAccessesFrom(origin).stream()
                 .filter(access -> calls.matches(access.getTargetOwner().getName(), access.getName(),
                         access.getTarget().getRawParameterTypes().size()))
-                .map(access -> access.getDescription());
+                .map(HasDescription::getDescription);
         Stream<String> fieldAccesses = origin.getFieldAccessesFromSelf().stream()
                 .filter(access -> access.getTargetOwner().getName().equals("java.lang.System")
                         && systemFields.contains(access.getName()))

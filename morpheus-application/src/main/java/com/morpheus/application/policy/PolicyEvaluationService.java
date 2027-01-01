@@ -71,8 +71,8 @@ public final class PolicyEvaluationService {
      * that published nothing exists, and its rules say what they could not observe.
      */
     private void requireScope(PolicyScope scope) {
-        if (scope instanceof PolicyScope.Project project) {
-            projects.requireProject(project.projectId());
+        if (scope instanceof PolicyScope.Project(var projectId)) {
+            projects.requireProject(projectId);
         }
     }
 

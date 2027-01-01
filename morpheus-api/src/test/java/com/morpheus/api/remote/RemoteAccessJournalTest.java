@@ -229,8 +229,9 @@ class RemoteAccessJournalTest {
     }
 
     private void assertRefusedWithoutALocation(Path directory) {
+        Path identities = directory.resolve("remote-auth.txt");
         IllegalStateException refused = assertThrows(IllegalStateException.class,
-                () -> RemoteAccessJournal.beside(directory.resolve("remote-auth.txt"), metrics));
+                () -> RemoteAccessJournal.beside(identities, metrics));
 
         assertTrue(refused.getMessage().startsWith(RemoteAccessJournal.REFUSAL + ": "), refused::getMessage);
         assertFalse(refused.getMessage().contains(temp.getFileName().toString()), refused::getMessage);

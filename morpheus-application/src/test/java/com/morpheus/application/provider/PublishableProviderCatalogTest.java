@@ -78,8 +78,9 @@ class PublishableProviderCatalogTest {
         PublishableProviderCatalog catalog = new PublishableProviderCatalog(List.of(
                 markdown.publishedAt(50), openspec.publishedAt(100)));
 
+        var retired = projectOf("retired");
         ProviderNotPackagedException refused = assertThrows(
-                ProviderNotPackagedException.class, () -> catalog.providerOf(projectOf("retired")));
+                ProviderNotPackagedException.class, () -> catalog.providerOf(retired));
 
         assertEquals("the provider of this project is not packaged by this launcher: retired"
                 + "; packaged providers: openspec, structured-markdown", refused.getMessage());
@@ -90,8 +91,10 @@ class PublishableProviderCatalogTest {
 
     @Test
     void aCatalogThatPackagesNoProviderSaysNoneBesideTheProviderOfTheProject() {
+        PublishableProviderCatalog empty = PublishableProviderCatalog.none();
+        var retired = projectOf("retired");
         ProviderNotPackagedException refused = assertThrows(ProviderNotPackagedException.class,
-                () -> PublishableProviderCatalog.none().providerOf(projectOf("retired")));
+                () -> empty.providerOf(retired));
 
         assertEquals("the provider of this project is not packaged by this launcher: retired"
                 + "; packaged providers: none", refused.getMessage());

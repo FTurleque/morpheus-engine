@@ -132,11 +132,12 @@ class ProjectSnapshotImportServiceFailureOrderingTest {
         IllegalStateException refusal = new IllegalStateException("the state cannot be stored");
         List<KnowledgeSnapshotMetadata> candidates = new ArrayList<>();
 
-        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> service.publishFull(
-                content, Optional.empty(), AT, SnapshotPublicationSteps.beforeValidation(candidate -> {
-                    candidates.add(stores.findSnapshot(candidate).orElseThrow());
-                    throw refusal;
-                })));
+        SnapshotPublicationSteps steps = SnapshotPublicationSteps.beforeValidation(candidate -> {
+            candidates.add(stores.findSnapshot(candidate).orElseThrow());
+            throw refusal;
+        });
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> service.publishFull(content, Optional.empty(), AT, steps));
 
         assertSame(refusal, failure);
         assertEquals(KnowledgeSnapshotState.BUILDING, candidates.getFirst().state());

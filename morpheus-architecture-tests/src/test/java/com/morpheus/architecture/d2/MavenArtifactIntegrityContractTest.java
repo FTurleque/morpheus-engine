@@ -20,6 +20,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -207,7 +208,7 @@ class MavenArtifactIntegrityContractTest {
     }
 
     private static void assertArchiveRefused(String named, Map<String, String> workflows, String file, String planted) {
-        assertFalse(planted.equals(workflows.get(file)), () -> "the violation was not planted: " + named);
+        assertNotEquals(workflows.get(file), planted, () -> "the violation was not planted: " + named);
         Map<String, String> changed = new TreeMap<>(workflows);
         changed.put(file, planted);
         List<String> violations = archiveViolations(changed, ARCHIVE_WRITERS);

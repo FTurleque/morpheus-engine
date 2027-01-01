@@ -726,7 +726,7 @@ class DependencyCheckWorkflowContractTest {
                         "              \"-DnvdDatafeedUrl=${NVD_DATAFEED_URL}\" \\\n", "")),
                 "the data-feed update that lost its address");
 
-        List<String> scan = refreshSourceProblems(security.replaceFirst(" +-DautoUpdate=false \\\\\\n", ""));
+        List<String> scan = refreshSourceProblems(security.replaceFirst("(?<! ) ++-DautoUpdate=false \\\\\\n", ""));
         assertEquals(1, scan.size(), scan::toString);
         assertTrue(scan.getFirst().startsWith("neither the key nor the data feeds: ")
                 && scan.getFirst().contains("dependency-check-maven:13.1.0:aggregate"), scan::toString);

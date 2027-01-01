@@ -227,8 +227,9 @@ class MorpheusProjectSyncDisclosureTest {
         Path database = tempDirectory.resolve("morpheus.db");
         String gone = project(database, SourceLocator.file(tempDirectory.resolve("ALLOWED/GONE").toString())).toString();
 
+        var confined = confinedTo(database, ApiTestProviders.catalog(), root);
         IllegalStateException refused = assertThrows(IllegalStateException.class,
-                () -> confinedTo(database, ApiTestProviders.catalog(), root).sync(gone, Optional.empty()));
+                () -> confined.sync(gone, Optional.empty()));
 
         assertEquals("project workspace is no longer a directory: " + gone, refused.getMessage());
     }

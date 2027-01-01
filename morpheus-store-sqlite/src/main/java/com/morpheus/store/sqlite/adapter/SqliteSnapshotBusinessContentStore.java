@@ -25,11 +25,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /** SQLite adapter for snapshot-owned non-Requirement business-content projection. */
 public final class SqliteSnapshotBusinessContentStore implements SnapshotBusinessContentStore, AutoCloseable {
-    private static final Pattern SQL_IDENTIFIER = Pattern.compile("[a-z][a-z0-9_]{0,63}");
+    private static final String SNAPSHOT_ID = "snapshotId";
 
     private final Connection connection;
     private final SqliteSnapshotBusinessContentReader reader;
@@ -84,7 +83,7 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
     @Override
     public Optional<SnapshotBusinessContent> findSnapshotContent(KnowledgeSnapshotId snapshotId) {
         ensureOpen();
-        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(snapshotId, SNAPSHOT_ID);
         try {
             return reader.find(snapshotId);
         } catch (SQLException exception) {
@@ -95,7 +94,7 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
     @Override
     public Optional<SnapshotBusinessContent> findUnarchivedContent(KnowledgeSnapshotId snapshotId) {
         ensureOpen();
-        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(snapshotId, SNAPSHOT_ID);
         try {
             return reader.findUnarchived(snapshotId);
         } catch (SQLException exception) {
@@ -106,7 +105,7 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
     @Override
     public Optional<List<Evidence>> findEvidence(KnowledgeSnapshotId snapshotId, Set<EvidenceId> evidenceIds) {
         ensureOpen();
-        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(snapshotId, SNAPSHOT_ID);
         Objects.requireNonNull(evidenceIds, "evidenceIds");
         try {
             return reader.findEvidence(snapshotId, evidenceIds);
@@ -119,7 +118,7 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
     public List<FiledRequirementWriting> requirementWritings(
             KnowledgeSnapshotId snapshotId, RequirementId requirementId) {
         ensureOpen();
-        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(snapshotId, SNAPSHOT_ID);
         Objects.requireNonNull(requirementId, "requirementId");
         try {
             return reader.requirementWritings(snapshotId, requirementId);
@@ -132,7 +131,7 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
     public Optional<RequirementHistoryCoverage> findRequirementHistoryCoverage(
             KnowledgeSnapshotId snapshotId, ProviderId providerId) {
         ensureOpen();
-        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(snapshotId, SNAPSHOT_ID);
         Objects.requireNonNull(providerId, "providerId");
         try {
             return reader.requirementHistoryCoverage(snapshotId, providerId);
@@ -145,7 +144,7 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
     @Override
     public int findArchivedChangesLeftOut(KnowledgeSnapshotId snapshotId) {
         ensureOpen();
-        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(snapshotId, SNAPSHOT_ID);
         try {
             return reader.archivedChangesLeftOut(snapshotId);
         } catch (SQLException exception) {
@@ -157,7 +156,7 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
     @Override
     public NamedChangeStanding standingOf(KnowledgeSnapshotId snapshotId, ChangeId changeId) {
         ensureOpen();
-        Objects.requireNonNull(snapshotId, "snapshotId");
+        Objects.requireNonNull(snapshotId, SNAPSHOT_ID);
         Objects.requireNonNull(changeId, "changeId");
         try {
             return reader.standingOf(snapshotId, changeId);
@@ -178,16 +177,6 @@ public final class SqliteSnapshotBusinessContentStore implements SnapshotBusines
         } catch (SQLException exception) {
             throw new KnowledgeStoreException("Cannot close SQLite snapshot business content store", exception);
         }
-    }
-
-    /** Rejects every interpolated SQL identifier outside the deliberately tiny internal identifier grammar. */
-    static String requireSqlIdentifier(String identifier, String role) {
-        Objects.requireNonNull(identifier, role);
-        if (!SQL_IDENTIFIER.matcher(identifier).matches()) {
-            throw new IllegalArgumentException(
-                    "SQLite " + role + " identifier must match " + SQL_IDENTIFIER.pattern());
-        }
-        return identifier;
     }
 
     private static void configure(Connection connection) throws SQLException {

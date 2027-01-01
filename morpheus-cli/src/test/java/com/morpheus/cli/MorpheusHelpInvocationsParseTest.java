@@ -291,8 +291,11 @@ class MorpheusHelpInvocationsParseTest {
 
     @Test
     void theQueryOptionsReferenceStandsForTheOptionsOfTheQueryLine() {
-        List<String> lines = resolvedLines("  morpheus query execute --entity TYPE [--filter DSL] [--limit N]\n"
-                + "  morpheus views create --name NAME [query options]\n");
+        // The closing delimiter sets the margin: both invocations keep the two spaces of the help text.
+        List<String> lines = resolvedLines("""
+                  morpheus query execute --entity TYPE [--filter DSL] [--limit N]
+                  morpheus views create --name NAME [query options]
+                """);
 
         assertEquals("morpheus views create --name NAME [--filter DSL] [--limit N]", lines.get(1));
     }

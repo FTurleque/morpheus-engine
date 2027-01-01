@@ -124,8 +124,10 @@ class ControlledChangeLifecycleMutationServiceTest {
         assertEquals(1, store.attempts.size(), "a replay never reaches the store");
         ChangeLifecycleMutationCommand another =
                 command("another", 1, ChangeLifecycleState.SPECIFIED, Optional.empty(), true);
+        ControlledChangeLifecycleMutationService restarted = service();
+        ChangeLifecycleMutationPolicy policy = ChangeLifecycleMutationPolicy.strict();
         assertEquals("change not found: " + changeId, assertThrows(ProjectEntityNotFoundException.class,
-                () -> service().apply(another, ChangeLifecycleMutationPolicy.strict())).getMessage());
+                () -> restarted.apply(another, policy)).getMessage());
     }
 
     @Test
@@ -159,9 +161,12 @@ class ControlledChangeLifecycleMutationServiceTest {
     void aMutationOfAChangeTheSourceArchivedIsRefusedAsAnUnknownChangeAndPersistsNothing() {
         filing = ChangeSourceFiling.archived(Optional.empty());
 
-        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class, () -> service().apply(
-                command("archived", 0, ChangeLifecycleState.PROPOSED, Optional.empty(), true),
-                ChangeLifecycleMutationPolicy.strict()));
+        ControlledChangeLifecycleMutationService service = service();
+        ChangeLifecycleMutationCommand archived =
+                command("archived", 0, ChangeLifecycleState.PROPOSED, Optional.empty(), true);
+        ChangeLifecycleMutationPolicy policy = ChangeLifecycleMutationPolicy.strict();
+        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
+                () -> service.apply(archived, policy));
 
         assertEquals("change not found: " + changeId,
                 refused.getMessage());
@@ -195,8 +200,10 @@ class ControlledChangeLifecycleMutationServiceTest {
                 ChangeLifecycleMutationId.generate(), new ChangeLifecycleIdempotencyKey("absent"), projectId, absent,
                 ChangeLifecycleRevision.initial(), ChangeLifecycleState.PROPOSED, Optional.empty(), false, "maintainer", NOW);
 
+        ControlledChangeLifecycleMutationService service = service();
+        ChangeLifecycleMutationPolicy policy = ChangeLifecycleMutationPolicy.strict();
         ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
-                () -> service().apply(command, ChangeLifecycleMutationPolicy.strict()));
+                () -> service.apply(command, policy));
 
         assertEquals("change not found: " + absent, refused.getMessage());
         assertTrue(store.attempts.isEmpty());

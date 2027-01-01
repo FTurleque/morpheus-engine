@@ -144,8 +144,10 @@ class ConstraintEvaluationPageTest {
         KnowledgeSnapshotMetadata active = fixture.snapshots().activeSnapshot(fixture.projectId()).orElseThrow();
         PageRequest page = new PageRequest(0, 10);
 
-        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class, () -> service.evaluations(
-                in(KnowledgeSnapshotState.READY, active), fixture.changeId(), ConstraintSnapshotFixture.TARGET, page));
+        KnowledgeSnapshotMetadata ready = in(KnowledgeSnapshotState.READY, active);
+        var changeId = fixture.changeId();
+        KnowledgeStoreException refusal = assertThrows(KnowledgeStoreException.class,
+                () -> service.evaluations(ready, changeId, ConstraintSnapshotFixture.TARGET, page));
         assertEquals("constraint evaluation requires an ACTIVE or RETIRED snapshot: " + active.id() + " is READY",
                 refusal.getMessage());
         assertEquals(3, service.evaluations(in(KnowledgeSnapshotState.RETIRED, active), fixture.changeId(),

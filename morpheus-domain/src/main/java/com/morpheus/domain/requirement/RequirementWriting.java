@@ -27,7 +27,7 @@ public record RequirementWriting(
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(requirementId, "requirementId");
         Objects.requireNonNull(source, "source");
-        previousRequirementId = Objects.requireNonNull(previousRequirementId, "previousRequirementId");
+        Objects.requireNonNull(previousRequirementId, "previousRequirementId");
         previousTitle = Objects.requireNonNull(previousTitle, "previousTitle").map(value -> requireText(value, "previousTitle"));
         title = requireText(title, "title");
         if (ordinal < 0) {

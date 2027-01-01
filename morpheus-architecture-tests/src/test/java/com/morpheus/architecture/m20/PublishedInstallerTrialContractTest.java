@@ -1,7 +1,7 @@
 package com.morpheus.architecture.m20;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.morpheus.architecture.CoherenceCheck;
@@ -80,7 +80,7 @@ class PublishedInstallerTrialContractTest {
                 "the trial step must be", workflow.replace(COMMAND, "try { " + COMMAND + " } catch { }"),
                 "both PowerShells, each", workflow.replace("            shell: pwsh\n", "            shell: powershell\n")));
         planted.forEach((named, text) -> {
-            assertFalse(text.equals(workflow), () -> "the violation was not planted: " + named);
+            assertNotEquals(workflow, text, () -> "the violation was not planted: " + named);
             List<String> violations = violations(text);
             assertTrue(violations.stream().anyMatch(violation -> violation.contains(named)),
                     () -> "the workflow must be refused for '" + named + "', and gave " + violations);

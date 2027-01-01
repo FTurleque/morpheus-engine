@@ -203,11 +203,11 @@ class StateFileCreationArchitectureTest {
 
     /** Never run: the forms the condition must refuse. */
     private static final class Planted {
-        private static Path call(Path directory) throws IOException {
+        static Path call(Path directory) throws IOException {
             return Files.createTempFile(directory, "state", ".db");
         }
 
-        private static Function<String, Object> reference() {
+        static Function<String, Object> reference() {
             return name -> {
                 try (FileOutputStream stream = new FileOutputStream(name)) {
                     return stream;
@@ -217,7 +217,7 @@ class StateFileCreationArchitectureTest {
             };
         }
 
-        private static void javaIo(File file, OutputStream stream) throws IOException {
+        static void javaIo(File file, OutputStream stream) throws IOException {
             file.createNewFile();
             file.mkdirs();
             File.createTempFile("state", ".db", file);
@@ -226,12 +226,12 @@ class StateFileCreationArchitectureTest {
             new PrintStream(stream).close();
         }
 
-        private static void channelsAndConnection(Path file) throws IOException, SQLException {
+        static void channelsAndConnection(Path file) throws IOException, SQLException {
             AsynchronousFileChannel.open(file, StandardOpenOption.CREATE).close();
             DriverManager.getConnection("jdbc:sqlite:" + file).close();
         }
 
-        private static Creation methodReference() {
+        static Creation methodReference() {
             return Files::createDirectories;
         }
 

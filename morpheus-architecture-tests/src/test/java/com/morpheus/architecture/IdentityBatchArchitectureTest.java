@@ -2,8 +2,10 @@ package com.morpheus.architecture;
 
 import com.morpheus.application.identity.EntityIdentityStore;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.properties.HasName;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -33,7 +35,7 @@ class IdentityBatchArchitectureTest {
     @Test
     void theStoreWritesByBatchOnly() {
         assertEquals(List.of("find", "putAll"), Arrays.stream(EntityIdentityStore.class.getDeclaredMethods())
-                .map(method -> method.getName())
+                .map(Method::getName)
                 .sorted()
                 .toList());
     }
@@ -45,7 +47,7 @@ class IdentityBatchArchitectureTest {
                         .flatMap(Set::stream)
                         .anyMatch(access -> access.getName().equals("putAll")
                                 && access.getTargetOwner().isAssignableTo(EntityIdentityStore.class)))
-                .map(origin -> origin.getName())
+                .map(HasName::getName)
                 .sorted()
                 .toList();
 

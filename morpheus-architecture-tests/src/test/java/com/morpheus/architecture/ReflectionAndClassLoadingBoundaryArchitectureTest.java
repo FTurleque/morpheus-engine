@@ -1,6 +1,7 @@
 package com.morpheus.architecture;
 
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.base.HasDescription;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -243,7 +244,7 @@ class ReflectionAndClassLoadingBoundaryArchitectureTest {
             Stream<String> callAccesses = AccessRules.codeUnitAccessesFrom(origin).stream()
                     .filter(access -> forName && access.getTargetOwner().getName().equals("java.lang.Class")
                             && access.getName().equals("forName"))
-                    .map(access -> access.getDescription());
+                    .map(HasDescription::getDescription);
             return Stream.concat(typeAccesses, callAccesses).distinct().sorted().toList();
         }
     }

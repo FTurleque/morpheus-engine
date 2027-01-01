@@ -96,8 +96,10 @@ class ActiveChangeCompletenessTest {
     void anAbsentProjectIsNotFound() {
         ProjectSpecificationId absent = ProjectSpecificationId.generate();
 
+        var service = service();
+        ChangeId anyChange = ChangeId.generate();
         ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
-                () -> service().assessActiveChange(absent, ChangeId.generate()));
+                () -> service.assessActiveChange(absent, anyChange));
 
         assertEquals("project not found: " + absent, refused.getMessage());
     }
@@ -107,8 +109,11 @@ class ActiveChangeCompletenessTest {
         InMemorySnapshotStores stores = new InMemorySnapshotStores();
         stores.putProject(project());
 
+        var service = service(stores);
+        ProjectSpecificationId projectId = world.projectId();
+        ChangeId anyChange = ChangeId.generate();
         KnowledgeStoreException refused = assertThrows(KnowledgeStoreException.class,
-                () -> service(stores).assessActiveChange(world.projectId(), ChangeId.generate()));
+                () -> service.assessActiveChange(projectId, anyChange));
 
         assertEquals("project has no ACTIVE snapshot: " + world.projectId(), refused.getMessage());
     }
@@ -118,8 +123,10 @@ class ActiveChangeCompletenessTest {
         ChangeId absent = ChangeId.generate();
         world.leaveOutArchivedChanges(2);
 
+        var service = service();
+        ProjectSpecificationId projectId = world.projectId();
         ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
-                () -> service().assessActiveChange(world.projectId(), absent));
+                () -> service.assessActiveChange(projectId, absent));
 
         assertEquals("change not found: " + absent + "; archived changes left out of this snapshot: 2",
                 refused.getMessage());
@@ -131,8 +138,10 @@ class ActiveChangeCompletenessTest {
                 "old", ChangeSourceFiling.archived(Optional.empty()), world.definition()).id();
         world.leaveOutArchivedChanges(2);
 
+        var service = service();
+        ProjectSpecificationId projectId = world.projectId();
         ArchivedChangeException refused = assertThrows(ArchivedChangeException.class,
-                () -> service().assessActiveChange(world.projectId(), archived));
+                () -> service.assessActiveChange(projectId, archived));
 
         assertEquals("change is archived: " + archived + "; only changes in progress are assessed", refused.getMessage());
     }
@@ -150,15 +159,16 @@ class ActiveChangeCompletenessTest {
         assertEquals(List.of("findUnarchivedContent"), contents.reads);
 
         contents.reads.clear();
+        ProjectSpecificationId projectId = world.projectId();
         ArchivedChangeException refused = assertThrows(ArchivedChangeException.class,
-                () -> service.assessActiveChange(world.projectId(), archived));
+                () -> service.assessActiveChange(projectId, archived));
         assertEquals("change is archived: " + archived + "; only changes in progress are assessed", refused.getMessage());
         assertEquals(List.of("findUnarchivedContent", "standingOf"), contents.reads);
 
         contents.reads.clear();
         ChangeId absent = ChangeId.generate();
         ProjectEntityNotFoundException unknown = assertThrows(ProjectEntityNotFoundException.class,
-                () -> service.assessActiveChange(world.projectId(), absent));
+                () -> service.assessActiveChange(projectId, absent));
         assertEquals("change not found: " + absent, unknown.getMessage());
         assertEquals(List.of("findUnarchivedContent", "standingOf"), contents.reads);
     }

@@ -115,8 +115,14 @@ class OperatingSystemEarlyReturnTest {
                 "for (String shell : shells) { if (WINDOWS) { prepare(); } }\n prove();")) {
             assertEquals(List.of(), earlyReturnsOf(testMethod(statement)), statement);
         }
-        assertEquals(List.of(), earlyReturnsOf("class PlantedTest {\n @Test\n void planted() {\n "
-                + "run(() -> { if (WINDOWS) { prepare(); } });\n }\n}\n"), "the end of a lambda is not the end of the test");
+        assertEquals(List.of(), earlyReturnsOf("""
+                class PlantedTest {
+                 @Test
+                 void planted() {
+                 run(() -> { if (WINDOWS) { prepare(); } });
+                 }
+                }
+                """), "the end of a lambda is not the end of the test");
         assertEquals(List.of(), earlyReturnsOf(method("if (WINDOWS) { prepare(); }")),
                 "a helper may do more on one system: only a test method proves");
     }
@@ -137,8 +143,15 @@ class OperatingSystemEarlyReturnTest {
 
     @Test
     void theScanReadsTheTestSourcesOfEveryModuleAndNamesTheFileAndTheLine(@TempDir Path root) throws IOException {
-        String early = "class EarlyTest {\n    void proves() {\n        if (!windows()) {\n            return;\n"
-                + "        }\n    }\n}\n";
+        String early = """
+                class EarlyTest {
+                    void proves() {
+                        if (!windows()) {
+                            return;
+                        }
+                    }
+                }
+                """;
         for (String file : List.of("morpheus-a/src/test/java/p/EarlyTest.java", "morpheus-b/docs/Early.java",
                 "morpheus-b/src/test/java/p/early.txt")) {
             Files.createDirectories(root.resolve(file).getParent());

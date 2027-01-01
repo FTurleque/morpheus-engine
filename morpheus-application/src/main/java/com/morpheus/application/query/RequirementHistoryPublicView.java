@@ -12,6 +12,7 @@ import java.util.Map;
  * the page. A value the source does not give is the empty string; a source is the locator relative to the workspace.
  */
 public final class RequirementHistoryPublicView {
+    private static final String TITLE = "title";
     private RequirementHistoryPublicView() {
     }
 
@@ -19,7 +20,7 @@ public final class RequirementHistoryPublicView {
         return PayloadMap.of(
                 "snapshotId", history.snapshotId().toString(),
                 "requirementId", history.requirementId().toString(),
-                "title", history.title(),
+                TITLE, history.title(),
                 "origin", origin(history.origin()),
                 "archivedChangesLeftOut", history.archivedChangesLeftOut());
     }
@@ -38,7 +39,7 @@ public final class RequirementHistoryPublicView {
         FiledRequirementWriting filed = entry.filed();
         return PayloadMap.of(
                 "kind", filed.writing().kind().name(),
-                "title", filed.writing().title(),
+                TITLE, filed.writing().title(),
                 "previousTitle", filed.writing().previousTitle().orElse(""),
                 "source", filed.writing().source().value(),
                 "position", entry.positionKnown() ? "KNOWN" : "UNKNOWN",
@@ -49,7 +50,7 @@ public final class RequirementHistoryPublicView {
         return PayloadMap.of(
                 "id", filed.writing().changeId().toString(),
                 "key", filed.changeKey().orElse(""),
-                "title", filed.changeTitle(),
+                TITLE, filed.changeTitle(),
                 "archivedOn", filed.archivedOn().map(LocalDate::toString).orElse(""));
     }
 }

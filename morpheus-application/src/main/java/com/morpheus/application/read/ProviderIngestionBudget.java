@@ -74,16 +74,19 @@ public record ProviderIngestionBudget(
         requireWithin(bytes, maxAggregateBytes, Scope.WHOLE_READ, "aggregate bytes", source);
     }
 
+    private static final String LINE_COUNT = "line count";
+    private static final String ENTITY_COUNT = "entity count";
+    private static final String BLOCK_COUNT = "block count";
     public void requireLines(long lines, String source) {
-        requireWithin(lines, maxLines, Scope.WHOLE_READ, "line count", source);
+        requireWithin(lines, maxLines, Scope.WHOLE_READ, LINE_COUNT, source);
     }
 
     public void requireEntities(long entities, String source) {
-        requireWithin(entities, maxEntities, Scope.WHOLE_READ, "entity count", source);
+        requireWithin(entities, maxEntities, Scope.WHOLE_READ, ENTITY_COUNT, source);
     }
 
     public void requireBlocks(long blocks, String source) {
-        requireWithin(blocks, maxBlocks, Scope.WHOLE_READ, "block count", source);
+        requireWithin(blocks, maxBlocks, Scope.WHOLE_READ, BLOCK_COUNT, source);
     }
 
     public void requireEvidenceBytes(long bytes, String source) {
@@ -170,7 +173,7 @@ public record ProviderIngestionBudget(
             budget.requireAggregateBytes(Math.addExact(aggregateBytes, bytes), source);
             fileCount++;
             aggregateBytes += bytes;
-            requireAdmissibleAlone(lines, lineCount, budget.maxLines, "line count", source);
+            requireAdmissibleAlone(lines, lineCount, budget.maxLines, LINE_COUNT, source);
             budget.requireLines(Math.addExact(lineCount, lines), source);
             if (evidence) {
                 budget.requireEvidenceBytes(Math.addExact(evidenceBytes, bytes), source);
@@ -182,14 +185,14 @@ public record ProviderIngestionBudget(
 
         public void addBlocks(long count, String source) {
             if (count < 0) throw new IllegalArgumentException("block count must not be negative");
-            requireAdmissibleAlone(count, blockCount, budget.maxBlocks, "block count", source);
+            requireAdmissibleAlone(count, blockCount, budget.maxBlocks, BLOCK_COUNT, source);
             budget.requireBlocks(Math.addExact(blockCount, count), source);
             blockCount += count;
         }
 
         public void addEntities(long count, String source) {
             if (count < 0) throw new IllegalArgumentException("entity count must not be negative");
-            requireAdmissibleAlone(count, entityCount, budget.maxEntities, "entity count", source);
+            requireAdmissibleAlone(count, entityCount, budget.maxEntities, ENTITY_COUNT, source);
             budget.requireEntities(Math.addExact(entityCount, count), source);
             entityCount += count;
         }
@@ -251,9 +254,9 @@ public record ProviderIngestionBudget(
             List<Diagnostic> warnings = new ArrayList<>();
             warnWhenHalfUsed(warnings, provider, name, "file count", fileCount, budget.maxFiles);
             warnWhenHalfUsed(warnings, provider, name, "aggregate bytes", aggregateBytes, budget.maxAggregateBytes);
-            warnWhenHalfUsed(warnings, provider, name, "line count", lineCount, budget.maxLines);
-            warnWhenHalfUsed(warnings, provider, name, "block count", blockCount, budget.maxBlocks);
-            warnWhenHalfUsed(warnings, provider, name, "entity count", entityCount, budget.maxEntities);
+            warnWhenHalfUsed(warnings, provider, name, LINE_COUNT, lineCount, budget.maxLines);
+            warnWhenHalfUsed(warnings, provider, name, BLOCK_COUNT, blockCount, budget.maxBlocks);
+            warnWhenHalfUsed(warnings, provider, name, ENTITY_COUNT, entityCount, budget.maxEntities);
             warnWhenHalfUsed(warnings, provider, name, "evidence bytes", evidenceBytes, budget.maxEvidenceBytes);
             return List.copyOf(warnings);
         }
@@ -275,6 +278,18 @@ public record ProviderIngestionBudget(
         public long blockCount() { return blockCount; }
         public long entityCount() { return entityCount; }
         public long evidenceBytes() { return evidenceBytes; }
+
+        /**
+         * Refuses an item over a cumulative maximum by itself, which no order of reading would admit. The message states
+         * the total, as for any refusal of the whole read; the amount is the item's own.
+         */
+        private static void requireAdmissibleAlone(long item, long counted, long maximum, String metric, String source) {
+            if (item > maximum) {
+                String total = Math.addExact(counted, item) + " > " + maximum;
+                throw new ProviderIngestionLimitException(
+                        refusal(Scope.WHOLE_READ, metric, source, total).getMessage(), metric, item + " > " + maximum, true);
+            }
+        }
     }
 
     /**
@@ -287,18 +302,6 @@ public record ProviderIngestionBudget(
         if (value < 0) throw new IllegalArgumentException(metric + " must not be negative");
         if (value > maximum) {
             throw refusal(scope, metric, source, value + " > " + maximum);
-        }
-    }
-
-    /**
-     * Refuses an item over a cumulative maximum by itself, which no order of reading would admit. The message states
-     * the total, as for any refusal of the whole read; the amount is the item's own.
-     */
-    private static void requireAdmissibleAlone(long item, long counted, long maximum, String metric, String source) {
-        if (item > maximum) {
-            String total = Math.addExact(counted, item) + " > " + maximum;
-            throw new ProviderIngestionLimitException(
-                    refusal(Scope.WHOLE_READ, metric, source, total).getMessage(), metric, item + " > " + maximum, true);
         }
     }
 

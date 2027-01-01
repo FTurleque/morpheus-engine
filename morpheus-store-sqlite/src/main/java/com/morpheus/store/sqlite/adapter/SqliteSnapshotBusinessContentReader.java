@@ -79,6 +79,15 @@ final class SqliteSnapshotBusinessContentReader {
             + "AND cited.acceptance_criterion_id = owner.acceptance_criterion_id "
             + "WHERE owner.snapshot_id = ?1 AND owner.change_id IS NOT NULL)";
 
+    private static final String CHANGE_ID_COLUMN = "change_id";
+    private static final String REQUIREMENT_ID_COLUMN = "requirement_id";
+    private static final String SOURCE_SCHEME_COLUMN = "source_scheme";
+    private static final String SOURCE_VALUE_COLUMN = "source_value";
+    private static final String EVIDENCE_ID_COLUMN = "evidence_id";
+
+    private static final String BY_CHANGE_AND_ORDINAL = " ORDER BY change_id, ordinal";
+    private static final String BY_CONSTRAINT_AND_ORDINAL = " ORDER BY constraint_id, ordinal";
+
     private static final String OWNED_BY_A_CHANGE = " AND change_id NOT IN " + ARCHIVED;
     private static final String OWNED_BY_A_CONSTRAINT =
             " AND constraint_id NOT IN (SELECT constraint_id FROM snapshot_constraints "
@@ -93,10 +102,10 @@ final class SqliteSnapshotBusinessContentReader {
      */
     private static final String REQUIREMENT_WRITINGS =
             "SELECT * FROM snapshot_requirement_writings WHERE snapshot_id = ?"
-                    + " ORDER BY change_id, ordinal";
+                    + BY_CHANGE_AND_ORDINAL;
     private static final String UNARCHIVED_REQUIREMENT_WRITINGS =
             "SELECT * FROM snapshot_requirement_writings WHERE snapshot_id = ?" + OWNED_BY_A_CHANGE
-                    + " ORDER BY change_id, ordinal";
+                    + BY_CHANGE_AND_ORDINAL;
 
     private static final String SCENARIO_PRECONDITIONS =
             "SELECT scenario_id, value FROM snapshot_scenario_preconditions WHERE snapshot_id = ?"
@@ -104,22 +113,22 @@ final class SqliteSnapshotBusinessContentReader {
 
     private static final String CHANGE_SCOPE =
             "SELECT change_id, value FROM snapshot_change_scope WHERE snapshot_id = ?"
-                    + " ORDER BY change_id, ordinal";
+                    + BY_CHANGE_AND_ORDINAL;
     private static final String UNARCHIVED_CHANGE_SCOPE =
             "SELECT change_id, value FROM snapshot_change_scope WHERE snapshot_id = ?" + OWNED_BY_A_CHANGE
-                    + " ORDER BY change_id, ordinal";
+                    + BY_CHANGE_AND_ORDINAL;
     private static final String CHANGE_OUT_OF_SCOPE =
             "SELECT change_id, value FROM snapshot_change_out_of_scope WHERE snapshot_id = ?"
-                    + " ORDER BY change_id, ordinal";
+                    + BY_CHANGE_AND_ORDINAL;
     private static final String UNARCHIVED_CHANGE_OUT_OF_SCOPE =
             "SELECT change_id, value FROM snapshot_change_out_of_scope WHERE snapshot_id = ?" + OWNED_BY_A_CHANGE
-                    + " ORDER BY change_id, ordinal";
+                    + BY_CHANGE_AND_ORDINAL;
     private static final String CHANGE_RISKS =
             "SELECT change_id, value FROM snapshot_change_risks WHERE snapshot_id = ?"
-                    + " ORDER BY change_id, ordinal";
+                    + BY_CHANGE_AND_ORDINAL;
     private static final String UNARCHIVED_CHANGE_RISKS =
             "SELECT change_id, value FROM snapshot_change_risks WHERE snapshot_id = ?" + OWNED_BY_A_CHANGE
-                    + " ORDER BY change_id, ordinal";
+                    + BY_CHANGE_AND_ORDINAL;
     private static final String CHANGES =
             "SELECT * FROM snapshot_changes WHERE snapshot_id = ?"
                     + " ORDER BY change_id";
@@ -129,16 +138,16 @@ final class SqliteSnapshotBusinessContentReader {
 
     private static final String BLOCKING_TARGETS =
             "SELECT constraint_id, value FROM snapshot_constraint_blocking_targets WHERE snapshot_id = ?"
-                    + " ORDER BY constraint_id, ordinal";
+                    + BY_CONSTRAINT_AND_ORDINAL;
     private static final String UNARCHIVED_BLOCKING_TARGETS =
             "SELECT constraint_id, value FROM snapshot_constraint_blocking_targets WHERE snapshot_id = ?"
-                    + OWNED_BY_A_CONSTRAINT + " ORDER BY constraint_id, ordinal";
+                    + OWNED_BY_A_CONSTRAINT + BY_CONSTRAINT_AND_ORDINAL;
     private static final String SUPPORTING_EVIDENCE =
             "SELECT constraint_id, value FROM snapshot_constraint_supporting_evidence WHERE snapshot_id = ?"
-                    + " ORDER BY constraint_id, ordinal";
+                    + BY_CONSTRAINT_AND_ORDINAL;
     private static final String UNARCHIVED_SUPPORTING_EVIDENCE =
             "SELECT constraint_id, value FROM snapshot_constraint_supporting_evidence WHERE snapshot_id = ?"
-                    + OWNED_BY_A_CONSTRAINT + " ORDER BY constraint_id, ordinal";
+                    + OWNED_BY_A_CONSTRAINT + BY_CONSTRAINT_AND_ORDINAL;
     private static final String CONSTRAINTS =
             "SELECT * FROM snapshot_constraints WHERE snapshot_id = ?"
                     + " ORDER BY constraint_id";
@@ -322,14 +331,14 @@ final class SqliteSnapshotBusinessContentReader {
 
     private static RequirementWriting writing(ResultSet result) throws SQLException {
         return new RequirementWriting(
-                ChangeId.parse(result.getString("change_id")),
+                ChangeId.parse(result.getString(CHANGE_ID_COLUMN)),
                 result.getInt("ordinal"),
                 RequirementWritingKind.valueOf(result.getString("kind")),
-                RequirementId.parse(result.getString("requirement_id")),
+                RequirementId.parse(result.getString(REQUIREMENT_ID_COLUMN)),
                 Optional.ofNullable(result.getString("previous_requirement_id")).map(RequirementId::parse),
                 Optional.ofNullable(result.getString("previous_title")),
                 result.getString("title"),
-                new SourceLocator(result.getString("source_scheme"), result.getString("source_value")));
+                new SourceLocator(result.getString(SOURCE_SCHEME_COLUMN), result.getString(SOURCE_VALUE_COLUMN)));
     }
 
     int archivedChangesLeftOut(KnowledgeSnapshotId snapshotId) throws SQLException {
@@ -396,7 +405,7 @@ final class SqliteSnapshotBusinessContentReader {
     }
 
     /**
-     * The evidence of the snapshot among {@code evidenceIds}, by identity; empty for a snapshot without content. Each
+     * The evidence of the snapshot among {@code evidenceIds}, by identity; empty for a snapshot without content. The
      * statement starts from the header of the content, so its one row says that the content exists when it has no
      * evidence to give.
      */
@@ -404,10 +413,10 @@ final class SqliteSnapshotBusinessContentReader {
             throws SQLException {
         List<String> ordered = evidenceIds.stream().map(EvidenceId::toString).sorted().toList();
         List<Evidence> items = new ArrayList<>();
-        int from = 0;
-        do {
-            List<String> slice = ordered.subList(from, Math.min(from + LOOKUP_SLICE, ordered.size()));
-            try (PreparedStatement statement = connection.prepareStatement(EVIDENCE_BY_IDENTITY)) {
+        try (PreparedStatement statement = connection.prepareStatement(EVIDENCE_BY_IDENTITY)) {
+            int from = 0;
+            do {
+                List<String> slice = ordered.subList(from, Math.min(from + LOOKUP_SLICE, ordered.size()));
                 for (int index = 0; index < LOOKUP_SLICE; index++) {
                     statement.setString(index + 1, index < slice.size() ? slice.get(index) : null);
                 }
@@ -417,14 +426,14 @@ final class SqliteSnapshotBusinessContentReader {
                         return Optional.empty();
                     }
                     do {
-                        if (result.getString("evidence_id") != null) {
+                        if (result.getString(EVIDENCE_ID_COLUMN) != null) {
                             items.add(evidence(result));
                         }
                     } while (result.next());
                 }
-            }
-            from += LOOKUP_SLICE;
-        } while (from < ordered.size());
+                from += LOOKUP_SLICE;
+            } while (from < ordered.size());
+        }
         return Optional.of(List.copyOf(items));
     }
 
@@ -450,8 +459,8 @@ final class SqliteSnapshotBusinessContentReader {
                 ? Optional.empty()
                 : Optional.of(new SourceRange(start, end));
         return new Evidence(
-                EvidenceId.parse(result.getString("evidence_id")),
-                new SourceLocator(result.getString("source_scheme"), result.getString("source_value")),
+                EvidenceId.parse(result.getString(EVIDENCE_ID_COLUMN)),
+                new SourceLocator(result.getString(SOURCE_SCHEME_COLUMN), result.getString(SOURCE_VALUE_COLUMN)),
                 range,
                 Optional.ofNullable(result.getString("excerpt_hash")));
     }
@@ -484,7 +493,7 @@ final class SqliteSnapshotBusinessContentReader {
             try (ResultSet result = statement.executeQuery()) {
                 List<Scenario> items = new ArrayList<>();
                 while (result.next()) {
-                    String requirementId = result.getString("requirement_id");
+                    String requirementId = result.getString(REQUIREMENT_ID_COLUMN);
                     ScenarioId scenarioId = ScenarioId.parse(result.getString("scenario_id"));
                     items.add(new Scenario(
                             scenarioId,
@@ -515,7 +524,7 @@ final class SqliteSnapshotBusinessContentReader {
             try (ResultSet result = statement.executeQuery()) {
                 List<ChangeProposal> items = new ArrayList<>();
                 while (result.next()) {
-                    ChangeId changeId = ChangeId.parse(result.getString("change_id"));
+                    ChangeId changeId = ChangeId.parse(result.getString(CHANGE_ID_COLUMN));
                     items.add(new ChangeProposal(
                             changeId,
                             ProjectSpecificationId.parse(result.getString("project_id")),
@@ -560,7 +569,7 @@ final class SqliteSnapshotBusinessContentReader {
                                     .toList();
                     items.add(new Constraint(
                             constraintId,
-                            ChangeId.parse(result.getString("change_id")),
+                            ChangeId.parse(result.getString(CHANGE_ID_COLUMN)),
                             result.getString("statement"),
                             ConstraintApplicability.valueOf(result.getString("applicability")),
                             ConstraintSeverity.valueOf(result.getString("severity")),
@@ -585,7 +594,7 @@ final class SqliteSnapshotBusinessContentReader {
                 while (result.next()) {
                     items.add(new DesignDecision(
                             DesignDecisionId.parse(result.getString("design_decision_id")),
-                            ChangeId.parse(result.getString("change_id")),
+                            ChangeId.parse(result.getString(CHANGE_ID_COLUMN)),
                             result.getString("title"),
                             result.getString("decision"),
                             mapProvenance(result)));
@@ -604,7 +613,7 @@ final class SqliteSnapshotBusinessContentReader {
                 while (result.next()) {
                     items.add(new ImplementationTask(
                             TaskId.parse(result.getString("task_id")),
-                            ChangeId.parse(result.getString("change_id")),
+                            ChangeId.parse(result.getString(CHANGE_ID_COLUMN)),
                             Optional.ofNullable(result.getString("task_key")),
                             result.getString("title"),
                             result.getInt("completed") != 0,
@@ -625,8 +634,8 @@ final class SqliteSnapshotBusinessContentReader {
             try (ResultSet result = statement.executeQuery()) {
                 List<AcceptanceCriterion> items = new ArrayList<>();
                 while (result.next()) {
-                    String requirementId = result.getString("requirement_id");
-                    String changeId = result.getString("change_id");
+                    String requirementId = result.getString(REQUIREMENT_ID_COLUMN);
+                    String changeId = result.getString(CHANGE_ID_COLUMN);
                     AcceptanceCriterionId criterionId = AcceptanceCriterionId.parse(
                             result.getString("acceptance_criterion_id"));
                     items.add(new AcceptanceCriterion(
@@ -678,9 +687,9 @@ final class SqliteSnapshotBusinessContentReader {
         return new Provenance(
                 new ProviderId(result.getString("provider_id")),
                 Optional.ofNullable(result.getString("provider_version")),
-                new SourceLocator(result.getString("source_scheme"), result.getString("source_value")),
+                new SourceLocator(result.getString(SOURCE_SCHEME_COLUMN), result.getString(SOURCE_VALUE_COLUMN)),
                 Optional.ofNullable(result.getString("external_id")),
                 Optional.ofNullable(result.getString("source_revision")),
-                EvidenceId.parse(result.getString("evidence_id")));
+                EvidenceId.parse(result.getString(EVIDENCE_ID_COLUMN)));
     }
 }

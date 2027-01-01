@@ -18,6 +18,8 @@ import java.util.Set;
 
 /** Owns local HTTP dispatch for project requirement reads and augmented context. */
 public final class MorpheusRequirementsHttpRoutes {
+    private static final String OFFSET_PARAMETER = "offset";
+    private static final String LIMIT_PARAMETER = "limit";
     private final MorpheusRequirementQueryApiService service;
     private final MorpheusAugmentedContextApiService augmentedContextService;
     private final MorpheusHttpRequestDecoder requestDecoder;
@@ -54,10 +56,10 @@ public final class MorpheusRequirementsHttpRoutes {
         }
         MorpheusHttpRouteGuards.requireMethod(method, "GET");
         if (segments.size() == 3) {
-            query.rejectUnknown(Set.of("query", "offset", "limit"));
+            query.rejectUnknown(Set.of("query", OFFSET_PARAMETER, LIMIT_PARAMETER));
             PageRequest page = new PageRequest(
-                    query.intValue("offset", 0, 0, Integer.MAX_VALUE),
-                    query.intValue("limit", MorpheusApiService.DEFAULT_LIMIT, 1, MorpheusApiService.MAX_LIMIT));
+                    query.intValue(OFFSET_PARAMETER, 0, 0, Integer.MAX_VALUE),
+                    query.intValue(LIMIT_PARAMETER, MorpheusApiService.DEFAULT_LIMIT, 1, MorpheusApiService.MAX_LIMIT));
             return ok(service.requirements(projectId, query.string("query").orElse(""), page));
         }
         if (segments.size() == 4) {
@@ -71,10 +73,10 @@ public final class MorpheusRequirementsHttpRoutes {
             return ok(service.traceRequirement(projectId, segments.get(3), depth));
         }
         if (segments.size() == 5 && segments.get(4).equals("history")) {
-            query.rejectUnknown(Set.of("offset", "limit"));
+            query.rejectUnknown(Set.of(OFFSET_PARAMETER, LIMIT_PARAMETER));
             PageRequest page = new PageRequest(
-                    query.intValue("offset", 0, 0, Integer.MAX_VALUE),
-                    query.intValue("limit", MorpheusApiService.DEFAULT_LIMIT, 1, MorpheusApiService.MAX_LIMIT));
+                    query.intValue(OFFSET_PARAMETER, 0, 0, Integer.MAX_VALUE),
+                    query.intValue(LIMIT_PARAMETER, MorpheusApiService.DEFAULT_LIMIT, 1, MorpheusApiService.MAX_LIMIT));
             return ok(service.requirementHistory(projectId, segments.get(3), page));
         }
         throw ApiFailure.notFound("unknown requirements route");

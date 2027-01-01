@@ -154,8 +154,9 @@ class ProjectSynchronizationTest {
 
     @Test
     void aReceiptCannotLackANegativeNumberOfArchivedChanges() {
+        KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-                () -> new ProjectSynchronizationReceipt(projectId, KnowledgeSnapshotId.generate(),
+                () -> new ProjectSynchronizationReceipt(projectId, snapshotId,
                         SyncPlan.SyncMode.INCREMENTAL, Optional.empty(), Optional.empty(), 1, 1, 1, -1, List.of(), false));
 
         assertEquals("archivedChangesLeftOut must be >= 0", refused.getMessage());
@@ -340,8 +341,10 @@ class ProjectSynchronizationTest {
             throw unreadable;
         }));
 
-        assertSame(unreadable, assertThrows(IllegalStateException.class, () -> uncounted.synchronize(
-                projectId, provider(), workspace, Optional.of("B"), ON_CHANGE)));
+        PublishableProvider provider = provider();
+        Optional<String> revision = Optional.of("B");
+        assertSame(unreadable, assertThrows(IllegalStateException.class,
+                () -> uncounted.synchronize(projectId, provider, workspace, revision, ON_CHANGE)));
 
         assertEquals(0, unreadable.getSuppressed().length);
         assertEquals(Optional.empty(), state.current.pendingFullRebuildReason());
@@ -359,8 +362,10 @@ class ProjectSynchronizationTest {
             }
         }), stores);
 
-        SyncStateConflictException refused = assertThrows(SyncStateConflictException.class, () -> overtaken.synchronize(
-                projectId, provider(), workspace, Optional.of("B"), ON_CHANGE));
+        PublishableProvider provider = provider();
+        Optional<String> revision = Optional.of("B");
+        SyncStateConflictException refused = assertThrows(SyncStateConflictException.class,
+                () -> overtaken.synchronize(projectId, provider, workspace, revision, ON_CHANGE));
 
         assertEquals(refused.expectedRevision() + 1, state.current.revision(), "only the other synchronization wrote");
         assertEquals(Optional.empty(), state.current.pendingFullRebuildReason());
@@ -379,8 +384,10 @@ class ProjectSynchronizationTest {
             }
         }), stores);
 
-        assertSame(unreadable, assertThrows(IllegalStateException.class, () -> unread.synchronize(
-                projectId, provider(), workspace, Optional.of("B"), ON_CHANGE)));
+        PublishableProvider provider = provider();
+        Optional<String> revision = Optional.of("B");
+        assertSame(unreadable, assertThrows(IllegalStateException.class,
+                () -> unread.synchronize(projectId, provider, workspace, revision, ON_CHANGE)));
 
         assertEquals(Optional.of(SyncPlan.FullRebuildReason.EXECUTION_FAILED), state.current.pendingFullRebuildReason());
         assertRevisionOfTheStateAndOfTheActiveSnapshot(Optional.of("A"));
@@ -392,8 +399,9 @@ class ProjectSynchronizationTest {
         SyncPlan rebuild = new IncrementalSyncService(state, OperationalRecorder.noop())
                 .prepare(SourceInventoryScanResult.complete(inventory), FORCED, AT);
 
+        Optional<String> revision = Optional.of("A");
         IllegalStateException refused =
-                assertThrows(IllegalStateException.class, () -> rebuild.withoutPublication(Optional.of("A")));
+                assertThrows(IllegalStateException.class, () -> rebuild.withoutPublication(revision));
 
         assertEquals("only an INCREMENTAL plan without source change is closed without publication", refused.getMessage());
     }
@@ -531,10 +539,12 @@ class ProjectSynchronizationTest {
 
     @Test
     void aPublishedReceiptCannotNameAnUnattachedRevision() {
+        KnowledgeSnapshotId snapshotId = KnowledgeSnapshotId.generate();
+        Optional<SyncPlan.FullRebuildReason> reason = Optional.of(SyncPlan.FullRebuildReason.FORCED);
+        Optional<String> revision = Optional.of("B");
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-                () -> new ProjectSynchronizationReceipt(projectId, KnowledgeSnapshotId.generate(),
-                        SyncPlan.SyncMode.FULL_REBUILD, Optional.of(SyncPlan.FullRebuildReason.FORCED),
-                        Optional.of("B"), 1, 1, 1, 0, List.of(), true));
+                () -> new ProjectSynchronizationReceipt(projectId, snapshotId,
+                        SyncPlan.SyncMode.FULL_REBUILD, reason, revision, 1, 1, 1, 0, List.of(), true));
 
         assertEquals("a published receipt attached the requested revision to its snapshot", refused.getMessage());
     }
@@ -563,8 +573,9 @@ class ProjectSynchronizationTest {
             for (Optional<String> revision : List.of(NO_REVISION, Optional.of("C"), Optional.of("D"))) {
                 calls.clear();
 
+                PublishableProvider provider = provider();
                 ComposedSnapshotException refused = assertThrows(ComposedSnapshotException.class,
-                        () -> counted.synchronize(projectId, provider(), workspace, revision, trigger));
+                        () -> counted.synchronize(projectId, provider, workspace, revision, trigger));
 
                 assertEquals(new ProviderId("scripted"), refused.projectProvider());
                 assertTrue(refused.getMessage().contains("other"), refused.getMessage());
@@ -646,8 +657,9 @@ class ProjectSynchronizationTest {
             }
         }));
 
+        PublishableProvider provider = provider();
         assertThrows(ComposedSnapshotException.class,
-                () -> overtaken.synchronize(projectId, provider(), workspace, NO_REVISION, FORCED));
+                () -> overtaken.synchronize(projectId, provider, workspace, NO_REVISION, FORCED));
 
         assertEquals(composed, List.of(activeSnapshot()));
     }
@@ -663,8 +675,9 @@ class ProjectSynchronizationTest {
             }
         }), stores);
 
+        PublishableProvider provider = provider();
         assertThrows(KnowledgeStoreException.class,
-                () -> overtaken.synchronize(projectId, provider(), workspace, NO_REVISION, FORCED));
+                () -> overtaken.synchronize(projectId, provider, workspace, NO_REVISION, FORCED));
 
         assertEquals(composed, List.of(activeSnapshot()));
     }
@@ -681,8 +694,9 @@ class ProjectSynchronizationTest {
             }
         }), stores);
 
+        PublishableProvider provider = provider();
         assertThrows(ComposedSnapshotException.class,
-                () -> overtaken.synchronize(projectId, provider(), workspace, NO_REVISION, ON_CHANGE));
+                () -> overtaken.synchronize(projectId, provider, workspace, NO_REVISION, ON_CHANGE));
 
         assertTrue(compositions.find(activeSnapshot()).isPresent());
         assertEquals(1, reader.reads);
@@ -754,8 +768,9 @@ class ProjectSynchronizationTest {
         reader.status = ReadCategoryStatus.FAILED;
         ProjectSynchronization recording = recording(identities, stores);
 
+        PublishableProvider provider = provider();
         assertThrows(IncompleteProjectReadException.class,
-                () -> recording.synchronize(projectId, provider(), workspace, NO_REVISION, FORCED));
+                () -> recording.synchronize(projectId, provider, workspace, NO_REVISION, FORCED));
 
         assertEquals(List.of(), identities.batches);
     }
@@ -773,8 +788,9 @@ class ProjectSynchronizationTest {
         ProjectSynchronization recording = recording(
                 identities, recorded(SpecificationKnowledgeStore.class, writes), stores);
 
+        PublishableProvider provider = provider();
         assertSame(unwritable, assertThrows(KnowledgeStoreException.class,
-                () -> recording.synchronize(projectId, provider(), workspace, NO_REVISION, FORCED)));
+                () -> recording.synchronize(projectId, provider, workspace, NO_REVISION, FORCED)));
 
         assertFalse(writes.contains("putSnapshot"), writes.toString());
         assertEquals(active, activeSnapshot());
@@ -807,8 +823,9 @@ class ProjectSynchronizationTest {
         ProjectSynchronization recording = recording(
                 identities, recorded(SpecificationKnowledgeStore.class, writes), stores);
 
+        PublishableProvider provider = provider();
         assertThrows(IdentityCollisionException.class,
-                () -> recording.synchronize(projectId, provider(), workspace, NO_REVISION, FORCED));
+                () -> recording.synchronize(projectId, provider, workspace, NO_REVISION, FORCED));
 
         assertEquals(2, reader.reads);
         assertFalse(writes.contains("putSnapshot"), writes.toString());

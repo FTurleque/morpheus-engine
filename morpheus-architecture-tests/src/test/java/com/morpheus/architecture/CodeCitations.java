@@ -21,7 +21,8 @@ final class CodeCitations {
             + "([A-Z]\\w*(?:Test|Gate|[a-z0-9]IT))(?![\\w*])(?:\\.java|\\.class)?+(?:[.#](\\w++))?");
 
     private static final Pattern FENCE = Pattern.compile("^\\s*+(?:```|~~~)");
-    private static final Pattern CODE_SPAN = Pattern.compile("(`++)([^`]++)\\1(?!`)");
+    /** Two runs of backticks around text; a closing run longer than the opening one closes nothing. */
+    private static final Pattern CODE_SPAN = Pattern.compile("(?<!`)(`++)([^`]++)(`++)");
     /** Only the word before the name is consumed, so every position of the source is tried. */
     private static final Pattern DECLARATION = Pattern.compile(
             "(\\b\\w++|[>\\]])(?=\\s++(\\w++)\\s*+(?:[(=;<{]|extends\\b|implements\\b))");
@@ -80,10 +81,18 @@ final class CodeCitations {
 
     private static void addSpans(String paragraph, int first, List<Span> spans) {
         Matcher span = CODE_SPAN.matcher(paragraph);
-        while (span.find()) {
-            String before = paragraph.substring(0, span.start());
-            int line = first + (int) before.chars().filter(c -> c == '\n').count();
-            spans.add(new Span(line, span.group(2).strip(), before));
+        int from = 0;
+        while (span.find(from)) {
+            int closing = span.group(3).length();
+            if (closing > span.group(1).length()) {
+                from = span.start(3);
+            } else {
+                // A shorter closing run is matched by the last backticks of the opening one.
+                String before = paragraph.substring(0, span.start(2) - closing);
+                int line = first + (int) before.chars().filter(c -> c == '\n').count();
+                spans.add(new Span(line, span.group(2).strip(), before));
+                from = span.end();
+            }
         }
     }
 }

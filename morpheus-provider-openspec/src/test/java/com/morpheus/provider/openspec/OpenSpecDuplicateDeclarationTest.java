@@ -169,8 +169,9 @@ class OpenSpecDuplicateDeclarationTest {
     }
 
     private String deltaRefusal(UnaryOperator<String> externalIds) {
-        return assertThrows(IllegalArgumentException.class, () -> new OpenSpecRequirementDeltaReader()
-                .read(workspace, new RewritingIdentityResolver(externalIds))).getMessage();
+        OpenSpecRequirementDeltaReader reader = new OpenSpecRequirementDeltaReader();
+        RewritingIdentityResolver identities = new RewritingIdentityResolver(externalIds);
+        return assertThrows(IllegalArgumentException.class, () -> reader.read(workspace, identities)).getMessage();
     }
 
     private NormalizedProjectContent readCurrent(UnaryOperator<String> externalIds) {

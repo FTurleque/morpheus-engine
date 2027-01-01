@@ -218,7 +218,7 @@ class ProjectCompositionSynchronizationTest {
         CompositionStateView view = synchronization.synchronize(
                 projectId, firstNoLongerSupported(), workspace, Optional.empty());
 
-        assertEquals(List.of("second"), view.providers().stream().map(provider -> provider.providerId()).toList());
+        assertEquals(List.of("second"), view.providers().stream().map(CompositionStateView.ProviderView::providerId).toList());
     }
 
     /** A provider that stops supporting the workspace without a word keeps its place while its directory is there. */
@@ -228,8 +228,9 @@ class ProjectCompositionSynchronizationTest {
         KnowledgeSnapshotId active = activeSnapshot();
         ProjectSyncState before = state.current;
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class, () -> synchronization.synchronize(
-                projectId, firstNoLongerSupported(), workspace, Optional.empty()));
+        PublishableProviderCatalog catalog = firstNoLongerSupported();
+        IllegalStateException refused = assertThrows(IllegalStateException.class,
+                () -> synchronization.synchronize(projectId, catalog, workspace, Optional.empty()));
 
         assertEquals("nothing was composed: the ACTIVE composition holds the content of a provider that no longer "
                 + "supports this workspace while its source directory is still there: first (first); restore what it "
@@ -248,7 +249,7 @@ class ProjectCompositionSynchronizationTest {
         CompositionStateView view = synchronization.synchronize(
                 projectId, firstNoLongerSupported(), workspace, Optional.empty());
 
-        assertEquals(List.of("second"), view.providers().stream().map(provider -> provider.providerId()).toList());
+        assertEquals(List.of("second"), view.providers().stream().map(CompositionStateView.ProviderView::providerId).toList());
     }
 
     private PublishableProviderCatalog firstNoLongerSupported() {
@@ -388,8 +389,10 @@ class ProjectCompositionSynchronizationTest {
         first.asks = List.of("one");
         second.status = ReadCategoryStatus.FAILED;
 
+        ProjectCompositionSynchronization recording = recording(identities);
+        PublishableProviderCatalog catalog = both();
         assertThrows(IncompleteProjectReadException.class,
-                () -> recording(identities).synchronize(projectId, both(), workspace, Optional.empty()));
+                () -> recording.synchronize(projectId, catalog, workspace, Optional.empty()));
 
         assertEquals(List.of(), identities.batches);
     }
