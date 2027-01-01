@@ -25,6 +25,25 @@ import java.util.Objects;
 
 /** Writes one immutable snapshot business-content projection inside the caller transaction. */
 final class SqliteSnapshotBusinessContentWriter {
+    private static final String INSERT_SCENARIO_PRECONDITION =
+            "INSERT INTO snapshot_scenario_preconditions(snapshot_id, scenario_id, ordinal, value) "
+                    + "VALUES (?, ?, ?, ?)";
+    private static final String INSERT_CHANGE_SCOPE =
+            "INSERT INTO snapshot_change_scope(snapshot_id, change_id, ordinal, value) "
+                    + "VALUES (?, ?, ?, ?)";
+    private static final String INSERT_CHANGE_OUT_OF_SCOPE =
+            "INSERT INTO snapshot_change_out_of_scope(snapshot_id, change_id, ordinal, value) "
+                    + "VALUES (?, ?, ?, ?)";
+    private static final String INSERT_CHANGE_RISK =
+            "INSERT INTO snapshot_change_risks(snapshot_id, change_id, ordinal, value) "
+                    + "VALUES (?, ?, ?, ?)";
+    private static final String INSERT_BLOCKING_TARGET =
+            "INSERT INTO snapshot_constraint_blocking_targets(snapshot_id, constraint_id, ordinal, value) "
+                    + "VALUES (?, ?, ?, ?)";
+    private static final String INSERT_SUPPORTING_EVIDENCE =
+            "INSERT INTO snapshot_constraint_supporting_evidence(snapshot_id, constraint_id, ordinal, value) "
+                    + "VALUES (?, ?, ?, ?)";
+
     private final Connection connection;
 
     SqliteSnapshotBusinessContentWriter(Connection connection) {
@@ -161,8 +180,7 @@ final class SqliteSnapshotBusinessContentWriter {
         }
         for (Scenario scenario : content.scenarios()) {
             insertOrderedValues(
-                    "snapshot_scenario_preconditions",
-                    "scenario_id",
+                    INSERT_SCENARIO_PRECONDITION,
                     content.snapshotId(),
                     scenario.id().toString(),
                     scenario.preconditions());
@@ -193,20 +211,17 @@ final class SqliteSnapshotBusinessContentWriter {
         }
         for (ChangeProposal change : content.changes()) {
             insertOrderedValues(
-                    "snapshot_change_scope",
-                    "change_id",
+                    INSERT_CHANGE_SCOPE,
                     content.snapshotId(),
                     change.id().toString(),
                     change.scope());
             insertOrderedValues(
-                    "snapshot_change_out_of_scope",
-                    "change_id",
+                    INSERT_CHANGE_OUT_OF_SCOPE,
                     content.snapshotId(),
                     change.id().toString(),
                     change.outOfScope());
             insertOrderedValues(
-                    "snapshot_change_risks",
-                    "change_id",
+                    INSERT_CHANGE_RISK,
                     content.snapshotId(),
                     change.id().toString(),
                     change.risks());
@@ -237,14 +252,12 @@ final class SqliteSnapshotBusinessContentWriter {
         }
         for (Constraint constraint : content.constraints()) {
             insertOrderedValues(
-                    "snapshot_constraint_blocking_targets",
-                    "constraint_id",
+                    INSERT_BLOCKING_TARGET,
                     content.snapshotId(),
                     constraint.id().toString(),
                     constraint.blockingPolicy().targetStates().stream().map(Enum::name).toList());
             insertOrderedValues(
-                    "snapshot_constraint_supporting_evidence",
-                    "constraint_id",
+                    INSERT_SUPPORTING_EVIDENCE,
                     content.snapshotId(),
                     constraint.id().toString(),
                     constraint.supportingEvidenceIds().stream().map(EvidenceId::toString).toList());
@@ -333,14 +346,10 @@ final class SqliteSnapshotBusinessContentWriter {
     }
 
     private void insertOrderedValues(
-            String table,
-            String ownerColumn,
+            String sql,
             KnowledgeSnapshotId snapshotId,
             String ownerId,
             List<String> values) throws SQLException {
-        String sql = "INSERT INTO " + SqliteSnapshotBusinessContentStore.requireSqlIdentifier(table, "table")
-                + "(snapshot_id, " + SqliteSnapshotBusinessContentStore.requireSqlIdentifier(ownerColumn, "ownerColumn")
-                + ", ordinal, value) VALUES (?, ?, ?, ?)";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int index = 0; index < values.size(); index++) {
                 statement.setString(1, snapshotId.toString());

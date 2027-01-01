@@ -2,6 +2,7 @@ package com.morpheus.store.sqlite.runtime;
 
 import com.morpheus.application.files.LocalWritePermissionHardener;
 import com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePermissionException;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -78,9 +79,10 @@ class SqliteVanishingSidecarTest {
         Path journal = Files.createDirectory(temp.resolve("morpheus.db-journal"));
         AtomicInteger restrictions = new AtomicInteger();
 
+        LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
+        Consumer<Path> restriction = found -> restrictions.incrementAndGet();
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-                () -> SqliteDatabaseSecurity.keepPrivateJournal(
-                        journal, new LocalWritePermissionHardener(), found -> restrictions.incrementAndGet()));
+                () -> SqliteDatabaseSecurity.keepPrivateJournal(journal, hardener, restriction));
 
         assertEquals("SQLite sidecar path must be a regular non-symbolic file", refused.getMessage());
         assertEquals(0, restrictions.get());
