@@ -129,11 +129,11 @@ Les validateurs `validate-*` qualifient un **commit**. Une release publiée dema
 distincte, exécutée après coup et depuis une machine qui n'est pas le runner :
 
 ```bash
-bash ./scripts/verify-release-provenance.sh v1.2.5
+bash ./scripts/verify-release-provenance.sh v1.2.6
 ```
 
 ```powershell
-.\scripts\verify-release-provenance.ps1 -Tag v1.2.5
+.\scripts\verify-release-provenance.ps1 -Tag v1.2.6
 ```
 
 Les deux variantes lisent ce que GitHub a réellement publié et échouent fermé sur : tag inatteignable

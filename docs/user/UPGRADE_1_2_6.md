@@ -1,9 +1,9 @@
 # Mise à niveau vers MORPHEUS 1.2.6
 
-Statut : **ACTIVE — MORPHEUS 1.2.6 EN PRÉPARATION**
+Statut : **ACTIVE — MORPHEUS 1.2.6 PUBLIÉ**
 
-Ce guide couvre la mise à niveau depuis MORPHEUS 1.2.5 vers MORPHEUS 1.2.6, qui n'est pas encore publiée. Il décrit ce que
-la version en préparation fait de la base ; la date et les fichiers à télécharger seront ceux de sa publication.
+Ce guide couvre la mise à niveau depuis MORPHEUS 1.2.5 vers MORPHEUS 1.2.6, publiée le
+1er janvier 2027.
 
 **À lire avant d'installer.** Une sauvegarde prise avec la version installée, **avant** la première ouverture de la base par
 1.2.6, est obligatoire. C'est elle qui permet de retrouver l'état d'avant la mise à niveau.

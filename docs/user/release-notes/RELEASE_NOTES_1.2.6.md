@@ -1,8 +1,10 @@
 # MORPHEUS 1.2.6 — Notes de version
 
-Statut : **EN PRÉPARATION — non publiée**
+Statut : **PUBLISHED / STABLE / LATEST**
 
-Cette page recense ce qu'un utilisateur de 1.2.5 doit connaître avant de mettre à niveau. La version publiée reste la 1.2.5.
+Publication : 1er janvier 2027
+
+Cette page recense ce qu'un utilisateur de 1.2.5 doit connaître avant de mettre à niveau.
 
 ## À lire avant d'installer
 

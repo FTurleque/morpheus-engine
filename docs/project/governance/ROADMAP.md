@@ -1,6 +1,6 @@
 # Feuille de route — MORPHEUS
 
-Mise à jour : 30 décembre 2026 · Version publiée : 1.2.5 (26 décembre 2026) · Version en préparation : 1.2.6
+Mise à jour : 1er janvier 2027 · Version publiée : 1.2.6 (1er janvier 2027)
 
 ## En bref
 
@@ -227,6 +227,7 @@ Les tests relisent aussi de vraies réponses de MINOS et de NEXUS, prises sur un
 
 | Date | Résultat |
 |---|---|
+| 1er janvier 2027 | Version 1.2.6 : analyse d'un changement par l'API HTTP, historique d'une exigence |
 | 26 décembre 2026 | Version 1.2.5 : premier contact |
 | 25 décembre 2026 | Version 1.2.4 |
 | 16 octobre 2026 | Version 1.2.1 |

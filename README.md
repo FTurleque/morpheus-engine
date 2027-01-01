@@ -66,7 +66,7 @@ Tout tourne **sur votre machine**. Aucun service en ligne, aucun LLM, aucun Dock
 
 Télécharger la dernière version : [github.com/FTurleque/morpheus-engine/releases/latest](https://github.com/FTurleque/morpheus-engine/releases/latest). Les distributions embarquent leur runtime Java : aucun JDK n’est à installer.
 
-Windows : lancer `MORPHEUS-1.2.5-windows-x64-setup.exe`, puis vérifier l’installation :
+Windows : lancer `MORPHEUS-1.2.6-windows-x64-setup.exe`, puis vérifier l’installation :
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\MORPHEUS\morpheus.exe" --version
@@ -77,7 +77,7 @@ L’option « Ajouter MORPHEUS au PATH utilisateur » du setup est décochée pa
 Linux :
 
 ```bash
-tar -xzf morpheus-1.2.5-linux-x64.tar.gz
+tar -xzf morpheus-1.2.6-linux-x64.tar.gz
 ./morpheus/bin/morpheus --version
 ```
 
@@ -151,7 +151,7 @@ Point d’entrée : [`docs/README.md`](docs/README.md).
 
 ## État du projet
 
-Version stable publiée : **1.2.5** (26 décembre 2026). Elle fait avancer le schéma SQLite : avant une mise à niveau depuis 1.2.4, lire [`docs/user/UPGRADE_1_2_5.md`](docs/user/UPGRADE_1_2_5.md). Le code de `main` porte **1.2.6**, en préparation et non publiée ([guide de mise à niveau](docs/user/UPGRADE_1_2_6.md)).
+Version stable publiée : **1.2.6** (1er janvier 2027). Elle fait avancer le schéma SQLite : avant une mise à niveau depuis 1.2.5, lire [`docs/user/UPGRADE_1_2_6.md`](docs/user/UPGRADE_1_2_6.md).
 
 L’état détaillé — release, baseline technique, modules, gates de qualité et chaîne d’approvisionnement — est dans [`CONTRIBUTING.md`](CONTRIBUTING.md) ; la politique de sécurité dans [`SECURITY.md`](SECURITY.md).
 

@@ -12,7 +12,7 @@ Les documents de ce groupe servent à piloter et auditer le projet. Ils ne sont 
 
 La roadmap opérationnelle d’un jalon reste la source de vérité pendant son exécution. Pour l’état d’intégration courant des jalons déjà livrés, `ROADMAP.md` prévaut sur une instruction de merge conservée dans une preuve historique.
 
-Baseline livrée : **C0 à M28, R1 à R3 et D0 à D2 validés et intégrés**. Aucun milestone n'est actuellement en cours : la baseline **1.2.6**, qui suit la release 1.2.5 publiée et qualifiée, est une passe corrective et de durcissement — voir `ROADMAP.md` pour le détail à jour.
+Baseline livrée : **C0 à M28, R1 à R3 et D0 à D2 validés et intégrés**. Aucun milestone n'est actuellement en cours : la baseline **1.2.6**, publiée et qualifiée, est une passe corrective et de durcissement — voir `ROADMAP.md` pour le détail à jour.
 
 ## Architecture Decision Records
 
