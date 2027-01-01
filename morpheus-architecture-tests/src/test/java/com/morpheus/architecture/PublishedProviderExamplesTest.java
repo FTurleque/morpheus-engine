@@ -147,7 +147,7 @@ class PublishedProviderExamplesTest {
     private static List<String> identifiers(Matcher example) {
         String written = Stream.of(example.group(1), example.group(2), example.group(3))
                 .filter(Objects::nonNull).findFirst().orElseThrow();
-        return Stream.of(written.replaceAll("[\\\\\"']", "").split("(?:(?<!\\s)\\s++)?,\\s*+"))
+        return Stream.of(written.replaceAll("[\\\\\"']", "").split("(?:(?<!\\s)\\s\\s*+)?,\\s*+"))
                 .filter(identifier -> !PLACEHOLDER.matcher(identifier).matches())
                 .toList();
     }

@@ -22,7 +22,7 @@ final class CodeCitations {
 
     private static final Pattern FENCE = Pattern.compile("^\\s*+(?:```|~~~)");
     /** Two runs of backticks around text; a closing run longer than the opening one closes nothing. */
-    private static final Pattern CODE_SPAN = Pattern.compile("(?<!`)(`++)([^`]++)(`++)");
+    private static final Pattern CODE_SPAN = Pattern.compile("(?<!`)(``*+)([^`]++)(`++)");
     /** Only the word before the name is consumed, so every position of the source is tried. */
     private static final Pattern DECLARATION = Pattern.compile(
             "(\\b\\w++|[>\\]])(?=\\s++(\\w++)\\s*+(?:[(=;<{]|extends\\b|implements\\b))");

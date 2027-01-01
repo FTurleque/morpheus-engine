@@ -258,7 +258,7 @@ class NightlyRetryWorkflowContractTest {
     }
 
     private static void expressionViolations(String workflow, List<String> violations) {
-        Pattern.compile("\\$\\{\\{\\s*+((?:.+?(?<!\\s))??)\\s*+}}").matcher(workflow).results()
+        Pattern.compile("\\$\\{\\{\\s*+((?:(?!\\s*+}}).)*+)\\s*+}}").matcher(workflow).results()
                 .map(expression -> expression.group(1))
                 .filter(expression -> !EXPRESSIONS.contains(expression))
                 .forEach(expression -> violations.add("the workflow expands '" + expression + "': only " + EXPRESSIONS
