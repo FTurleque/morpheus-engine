@@ -2,9 +2,6 @@
 
 MORPHEUS 1.2.6 est distribué avec son propre runtime Java. **L’utilisateur final n’a besoin ni de Git, ni de Maven, ni d’un JDK.**
 
-> 1.2.6 est en préparation. La version stable publiée est 1.2.5 : tant que 1.2.6 n'est pas publiée, les fichiers à
-> télécharger portent `1.2.5` à la place de `1.2.6`.
-
 Tous les fichiers cités ici se téléchargent sur la page de la dernière version : <https://github.com/FTurleque/morpheus-engine/releases/latest>.
 
 ## Windows — installation recommandée
@@ -350,4 +347,4 @@ Get-AuthenticodeSignature .\MORPHEUS-<version>-windows-x64-setup.exe | Format-Li
 Même signé, un installeur nouvellement publié peut encore déclencher l'avertissement de réputation de SmartScreen : la
 réputation d'un éditeur s'acquiert dans la durée, quel que soit le type de certificat.
 
-La preuve de publication des douze assets de 1.2.5 (provenance, sommes de contrôle, inventaire) est conservée dans [`../project/validation/VALIDATION_RELEASE_1.2.5.md`](../project/validation/VALIDATION_RELEASE_1.2.5.md).
+La preuve de publication des douze assets de 1.2.6 (provenance, sommes de contrôle, inventaire) est conservée dans [`../project/validation/VALIDATION_RELEASE_1.2.6.md`](../project/validation/VALIDATION_RELEASE_1.2.6.md).

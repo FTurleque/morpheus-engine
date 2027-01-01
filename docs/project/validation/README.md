@@ -18,6 +18,7 @@ VALIDATION_D2.md   ← preuve historique D2
 VALIDATION_RELEASE_1.2.1.md   ← qualification publique de la release v1.2.1
 VALIDATION_RELEASE_1.2.4.md   ← qualification publique de la release v1.2.4
 VALIDATION_RELEASE_1.2.5.md   ← qualification publique de la release v1.2.5
+VALIDATION_RELEASE_1.2.6.md   ← qualification publique de la release v1.2.6
 ```
 
 Chaque preuve historique conserve les décisions, SHA, commandes et résultats réellement observés. Une preuve historique n’est jamais réécrite pour fabriquer un PASS ni pour adopter rétroactivement une commande moderne.
@@ -47,7 +48,7 @@ compte que la note qui commence par `> Note du JJ/MM/AAAA` et précède la premi
 
 ## Dernière release publiée
 
-MORPHEUS **1.2.5** : [`VALIDATION_RELEASE_1.2.5.md`](VALIDATION_RELEASE_1.2.5.md). La marche à suivre pour qualifier une release est [`RELEASE_QUALIFICATION.md`](RELEASE_QUALIFICATION.md).
+MORPHEUS **1.2.6** : [`VALIDATION_RELEASE_1.2.6.md`](VALIDATION_RELEASE_1.2.6.md). La marche à suivre pour qualifier une release est [`RELEASE_QUALIFICATION.md`](RELEASE_QUALIFICATION.md).
 
 ## R3 — release 1.2.0
 

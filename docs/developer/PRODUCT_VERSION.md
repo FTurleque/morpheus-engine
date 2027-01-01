@@ -11,13 +11,14 @@ v1.2.2 / 3d805c9ff86056beb717cbf3f84587a407eeba6e  tag posé le 24 décembre 202
 v1.2.3 / 6d76e041ab5b266264d341bfb27e0185353143d5  tag posé le 24 décembre 2026, sans release
 v1.2.4 / 97e5a39abc74b4dda1bb9946c71c62d9beddd5a1  release publiée le 25 décembre 2026
 v1.2.5 / 109464f8ccdede3015cc767f18638d20aecc3a33  release publiée le 26 décembre 2026
+v1.2.6 / 7855a853f36cd765e49e6de03d8dbed32c6269dd  release publiée le 1er janvier 2027
 ```
 
 `v1.2.2` et `v1.2.3` ne désignent aucune release : le gate M28 du workflow a refusé leur installeur Windows avant toute publication. Lancé depuis PowerShell 7, l'installeur chargeait les modules de cette édition dans Windows PowerShell. Un tag `v*` ne se déplace ni ne se supprime, donc la correction est livrée sous `1.2.4`.
 
 Un tag publié et ses preuves de release restent historiques et ne sont ni déplacés ni réécrits : un arbre logiciel différent n'est jamais reconstruit ni promu sous une identité déjà publiée.
 
-`1.2.5` est une release publiée par la création du tag `v1.2.5` et la qualification de ses artefacts ([`../project/validation/VALIDATION_RELEASE_1.2.5.md`](../project/validation/VALIDATION_RELEASE_1.2.5.md)). Son schéma s'arrête à la migration V029. Le reactor porte `1.2.6`, ouverte après elle et qui n'est pas publiée. Une version de schéma est une version de produit : une migration ajoutée après une release ouvre la version suivante. Une version se déclare par un bump explicite des POMs, jamais par un nouveau tag sur la même version.
+`1.2.6` est une release publiée par la création du tag `v1.2.6` et la qualification de ses artefacts ([`../project/validation/VALIDATION_RELEASE_1.2.6.md`](../project/validation/VALIDATION_RELEASE_1.2.6.md)). Son schéma s'arrête à la migration V031. Une version de schéma est une version de produit : une migration ajoutée après une release ouvre la version suivante. Une version se déclare par un bump explicite des POMs, jamais par un nouveau tag sur la même version.
 
 ## Résolution
 

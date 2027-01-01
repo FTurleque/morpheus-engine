@@ -1,6 +1,6 @@
 # Build, tests et validation
 
-Ce guide décrit l’environnement de développement et les gates actifs sur la baseline corrective **MORPHEUS 1.2.6**. La dernière release publiée est `v1.2.5` (26 décembre 2026), qualifiée par les scripts de relecture publique.
+Ce guide décrit l’environnement de développement et les gates actifs sur la baseline corrective **MORPHEUS 1.2.6**. La dernière release publiée est `v1.2.6` (1er janvier 2027), qualifiée par les scripts de relecture publique.
 
 ## Toolchain
 
@@ -311,7 +311,7 @@ Le workflow **MORPHEUS Release** complète désormais ce contrôle pour les tags
 
 Le `.sha256` reste utile pour l'intégrité locale, tandis que l'attestation fournit la preuve d'origine liée au workflow et au commit GitHub.
 
-La release stable publiée est `v1.2.5` jusqu'à publication explicite d'une version suivante ; les corrections de développement ne déplacent jamais un tag existant.
+La release stable publiée est `v1.2.6` jusqu'à publication explicite d'une version suivante ; les corrections de développement ne déplacent jamais un tag existant.
 
 ## Tests ciblés
 

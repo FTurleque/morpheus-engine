@@ -3,14 +3,14 @@
 Cette documentation distingue deux états :
 
 ```text
-release publiée         MORPHEUS 1.2.5 / tag v1.2.5
-release commit           109464f8ccdede3015cc767f18638d20aecc3a33
-release précédente       MORPHEUS 1.2.4 / tag v1.2.4 / 97e5a39abc74b4dda1bb9946c71c62d9beddd5a1
+release publiée         MORPHEUS 1.2.6 / tag v1.2.6
+release commit           7855a853f36cd765e49e6de03d8dbed32c6269dd
+release précédente       MORPHEUS 1.2.5 / tag v1.2.5 / 109464f8ccdede3015cc767f18638d20aecc3a33
 version du reactor       1.2.6
 branche d'intégration    main (seule branche longue)
 ```
 
-`v1.2.5` a été publiée le 26 décembre 2026 et qualifiée par les deux scripts de relecture publique ([`../project/validation/VALIDATION_RELEASE_1.2.5.md`](../project/validation/VALIDATION_RELEASE_1.2.5.md)). Un tag publié est immuable : le code qui avance sur `main` ne doit pas être republié sous `1.2.5`.
+`v1.2.6` a été publiée le 1er janvier 2027 et qualifiée par les deux scripts de relecture publique ([`../project/validation/VALIDATION_RELEASE_1.2.6.md`](../project/validation/VALIDATION_RELEASE_1.2.6.md)). Un tag publié est immuable : le code qui avance sur `main` ne doit pas être republié sous `1.2.6`.
 
 ## Prérequis
 

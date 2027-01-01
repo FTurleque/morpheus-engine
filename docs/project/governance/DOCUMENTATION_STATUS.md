@@ -1,8 +1,8 @@
 # Statut et autorité de la documentation MORPHEUS
 
-Statut : **ACTIF — MORPHEUS 1.2.5 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.6**
+Statut : **ACTIF — MORPHEUS 1.2.6 PUBLIÉ — BASELINE DÉVELOPPEMENT 1.2.6**
 
-Dernière mise à jour : 28 décembre 2026
+Dernière mise à jour : 1er janvier 2027
 
 ## Hiérarchie d’autorité
 
@@ -31,9 +31,9 @@ PR #121 exact-head Windows + Linux/WSL evidence
 Pour la release stable déjà publiée :
 
 ```text
-docs/project/validation/VALIDATION_RELEASE_1.2.5.md
+docs/project/validation/VALIDATION_RELEASE_1.2.6.md
         ↓
-v1.2.5 + exact-tag assets publiés
+v1.2.6 + exact-tag assets publiés
 ```
 
 Les plans et preuves des jalons terminés restent des archives factuelles. Ils ne sont jamais réécrits pour leur attribuer un résultat, une commande ou un SHA postérieur.
@@ -73,10 +73,11 @@ distribution/README.md
 docs/project/governance/ROADMAP.md
 docs/project/governance/DOCUMENTATION_STATUS.md
 docs/project/validation/README.md
-docs/project/validation/VALIDATION_RELEASE_1.2.5.md
+docs/project/validation/VALIDATION_RELEASE_1.2.6.md
 docs/user/release-notes/RELEASE_NOTES_1.2.1.md
 docs/user/release-notes/RELEASE_NOTES_1.2.4.md
 docs/user/release-notes/RELEASE_NOTES_1.2.5.md
+docs/user/release-notes/RELEASE_NOTES_1.2.6.md
 integration/README.md
 scripts/README.md
 ```
@@ -85,8 +86,8 @@ scripts/README.md
 
 ## Release stable publiée
 
-La dernière version publiée est **1.2.5** (tag `v1.2.5`), qualifiée par
-[`VALIDATION_RELEASE_1.2.5.md`](../validation/VALIDATION_RELEASE_1.2.5.md).
+La dernière version publiée est **1.2.6** (tag `v1.2.6`), qualifiée par
+[`VALIDATION_RELEASE_1.2.6.md`](../validation/VALIDATION_RELEASE_1.2.6.md).
 
 ### Relevé de R3 — 1.2.0, juillet 2026
 
@@ -220,5 +221,5 @@ D2             ✅ qualifié / intégré
 1.2.1          ✅ publié
 1.2.4          ✅ publié
 1.2.5          ✅ publié
-1.2.6          🔧 baseline de développement active, non publiée
+1.2.6          ✅ publié
 ```

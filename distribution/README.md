@@ -3,37 +3,37 @@
 Deux états doivent rester distincts :
 
 ```text
-release publiée     1.2.5 / tag v1.2.5 / commit 109464f8ccdede3015cc767f18638d20aecc3a33
-release précédente  1.2.4 / tag v1.2.4 / commit 97e5a39abc74b4dda1bb9946c71c62d9beddd5a1
+release publiée     1.2.6 / tag v1.2.6 / commit 7855a853f36cd765e49e6de03d8dbed32c6269dd
+release précédente  1.2.5 / tag v1.2.5 / commit 109464f8ccdede3015cc767f18638d20aecc3a33
 ```
 
-Les tags publiés et leurs artefacts sont historiques et immuables. Le code qui avance après `v1.2.5` ne doit pas être distribué sous cette identité : la version suivante se déclare par un bump explicite.
+Les tags publiés et leurs artefacts sont historiques et immuables. Le code qui avance après `v1.2.6` ne doit pas être distribué sous cette identité : la version suivante se déclare par un bump explicite.
 
-## Artefacts publiés 1.2.5
+## Artefacts publiés 1.2.6
 
 ```text
 Windows setup
-  MORPHEUS-1.2.5-windows-x64-setup.exe
-  MORPHEUS-1.2.5-windows-x64-setup.exe.sha256
+  MORPHEUS-1.2.6-windows-x64-setup.exe
+  MORPHEUS-1.2.6-windows-x64-setup.exe.sha256
 
 Windows portable
-  morpheus-1.2.5-windows-x64.zip
-  morpheus-1.2.5-windows-x64.zip.sha256
-  morpheus-1.2.5-windows-x64-release-manifest.json
-  morpheus-1.2.5-windows-x64.attestation.jsonl
+  morpheus-1.2.6-windows-x64.zip
+  morpheus-1.2.6-windows-x64.zip.sha256
+  morpheus-1.2.6-windows-x64-release-manifest.json
+  morpheus-1.2.6-windows-x64.attestation.jsonl
 
 Linux portable
-  morpheus-1.2.5-linux-x64.tar.gz
-  morpheus-1.2.5-linux-x64.tar.gz.sha256
-  morpheus-1.2.5-linux-x64-release-manifest.json
-  morpheus-1.2.5-linux-x64.attestation.jsonl
+  morpheus-1.2.6-linux-x64.tar.gz
+  morpheus-1.2.6-linux-x64.tar.gz.sha256
+  morpheus-1.2.6-linux-x64-release-manifest.json
+  morpheus-1.2.6-linux-x64.attestation.jsonl
 
 Inventaire
-  morpheus-1.2.5-sbom.cdx.json
-  morpheus-1.2.5-sbom.cdx.json.sha256
+  morpheus-1.2.6-sbom.cdx.json
+  morpheus-1.2.6-sbom.cdx.json.sha256
 ```
 
-La qualification publique de `v1.2.5` rend **PASS** sur les douze assets ([`../docs/project/validation/VALIDATION_RELEASE_1.2.5.md`](../docs/project/validation/VALIDATION_RELEASE_1.2.5.md)). Pour 1.2.0, la preuve R3 confirme la parité publiée **8/8 PASS**.
+La qualification publique de `v1.2.6` rend **PASS** sur les douze assets ([`../docs/project/validation/VALIDATION_RELEASE_1.2.6.md`](../docs/project/validation/VALIDATION_RELEASE_1.2.6.md)). Pour 1.2.0, la preuve R3 confirme la parité publiée **8/8 PASS**.
 
 ## Contenu packagé
 
@@ -259,6 +259,7 @@ l'utilisateur quand l'un d'eux n'est pas celui par défaut :
 - [Clients MCP](../docs/user/MCP_CLIENTS.md)
 - [Version produit active](../docs/developer/PRODUCT_VERSION.md)
 - [Build et tests](../docs/developer/BUILD_AND_TEST.md)
+- [Validation de la release 1.2.6](../docs/project/validation/VALIDATION_RELEASE_1.2.6.md)
 - [Validation de la release 1.2.5](../docs/project/validation/VALIDATION_RELEASE_1.2.5.md)
 - [Validation de la release 1.2.4](../docs/project/validation/VALIDATION_RELEASE_1.2.4.md)
 - [Validation de la release 1.2.1](../docs/project/validation/VALIDATION_RELEASE_1.2.1.md)
