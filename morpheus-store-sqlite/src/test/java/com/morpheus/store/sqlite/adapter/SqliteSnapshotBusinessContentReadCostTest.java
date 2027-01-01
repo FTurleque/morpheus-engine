@@ -269,7 +269,7 @@ class SqliteSnapshotBusinessContentReadCostTest {
         assertEquals(whole.executed, current.executed);
     }
 
-    /** The evidence of an answer costs its own rows, and a statement per slice of identities, whatever the archive holds. */
+    /** The evidence of an answer costs its own rows, and one execution per slice of identities, whatever the archive holds. */
     @Test
     void theEvidenceAskedForByIdentityIsTheOnlyOneRead() throws Exception {
         Path database = tempDir.resolve("evidence.db");
