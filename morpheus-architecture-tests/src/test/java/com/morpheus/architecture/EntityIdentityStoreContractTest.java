@@ -111,8 +111,8 @@ class EntityIdentityStoreContractTest {
             EntityIdentityBinding first = binding("first");
             IllegalStateException failure = new IllegalStateException("the batch cannot be read further");
 
-            assertSame(failure, assertThrows(IllegalStateException.class,
-                    () -> store.putAll(failingAfter(first, failure))));
+            var batch = failingAfter(first, failure);
+            assertSame(failure, assertThrows(IllegalStateException.class, () -> store.putAll(batch)));
 
             assertEquals(Optional.empty(), store.find(first.key()));
         });

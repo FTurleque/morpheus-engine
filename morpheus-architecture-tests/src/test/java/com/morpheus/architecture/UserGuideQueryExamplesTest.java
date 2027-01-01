@@ -57,7 +57,7 @@ class UserGuideQueryExamplesTest {
     private static final Set<String> QUERY_PARTS = Set.of(ENTITY, "filter", "sort", "fields");
     private static final Set<String> PAGE_PARTS = Set.of("offset", "limit");
     private static final Set<String> POWERSHELL = Set.of("powershell", "pwsh", "ps1");
-    private static final Pattern FENCE = Pattern.compile("[\\s>]*(`{3,}|~{3,})\\s*([^\\s`]*)[^`]*");
+    private static final Pattern FENCE = Pattern.compile("[\\s>]*+(`{3,}+|~{3,}+)\\s*+([^\\s`]*+)[^`]*+");
     private static final Pattern QUERY_OPTION =
             Pattern.compile("--(entity|filter|sort|fields|offset|limit)(=.*)?", Pattern.DOTALL);
     private static final Pattern WRITTEN_QUERY_OPTION = Pattern.compile("(?<!\\S)\\[?--" + QUERY_PART + "(?=[\\s=]|$)");

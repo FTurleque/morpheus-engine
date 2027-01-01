@@ -397,14 +397,14 @@ class SnapshotBusinessContentPersistenceTest {
                     ConstraintSeverity.ERROR, ConstraintSatisfaction.UNKNOWN,
                     new ConstraintBlockingPolicy(
                             ConstraintBlockingMode.BLOCK_WHEN_VIOLATED, List.of(ChangeLifecycleState.SPECIFIED)),
-                    kind == 1 ? List.of(cited) : List.of(own), kind == 2 ? ofCited : ofChange));
+                    List.of(kind == 1 ? cited : own), kind == 2 ? ofCited : ofChange));
             decisions.add(new DesignDecision(
                     DesignDecisionId.generate(), change.id(), "Decision", "Because", kind == 3 ? ofCited : ofChange));
             tasks.add(new ImplementationTask(
                     TaskId.generate(), change.id(), Optional.empty(), "Task", false, kind == 4 ? ofCited : ofChange));
             criteria.add(new AcceptanceCriterion(
                     AcceptanceCriterionId.generate(), Optional.empty(), Optional.of(change.id()), "Criterion", "Condition",
-                    VerificationStatus.VERIFIED, kind == 5 ? List.of(cited) : List.of(own),
+                    VerificationStatus.VERIFIED, List.of(kind == 5 ? cited : own),
                     kind == 6 ? ofCited : ofChange));
         }
     }

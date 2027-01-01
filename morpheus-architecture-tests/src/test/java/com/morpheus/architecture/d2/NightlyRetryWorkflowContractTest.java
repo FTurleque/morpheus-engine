@@ -1,7 +1,7 @@
 package com.morpheus.architecture.d2;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.morpheus.architecture.CoherenceCheck;
@@ -152,7 +152,7 @@ class NightlyRetryWorkflowContractTest {
             jobs.forEach((name, job) -> {
                 String planted = nightly.replace(job, job.replaceFirst(pinnedCheckout,
                         "$1          ref: " + ref.replace("$", "\\$") + "\n"));
-                assertFalse(planted.equals(nightly), () -> "the violation was not planted in " + name);
+                assertNotEquals(nightly, planted, () -> "the violation was not planted in " + name);
                 assertEquals(List.of(name + " checks out '" + ref + "'"), checkoutsOfAnotherCommit(planted));
             });
         }
@@ -258,7 +258,8 @@ class NightlyRetryWorkflowContractTest {
     }
 
     private static void expressionViolations(String workflow, List<String> violations) {
-        Pattern.compile("\\$\\{\\{\\s*(.*?)\\s*}}").matcher(workflow).results().map(expression -> expression.group(1))
+        Pattern.compile("\\$\\{\\{\\s*+((?:.+?(?<!\\s))??)\\s*+}}").matcher(workflow).results()
+                .map(expression -> expression.group(1))
                 .filter(expression -> !EXPRESSIONS.contains(expression))
                 .forEach(expression -> violations.add("the workflow expands '" + expression + "': only " + EXPRESSIONS
                         + " may be, a secret or a text of the judged run may not"));
@@ -295,7 +296,7 @@ class NightlyRetryWorkflowContractTest {
     }
 
     private static void assertRefused(String named, String workflow, String planted) throws IOException {
-        assertFalse(planted.equals(workflow), () -> "the violation was not planted: " + named);
+        assertNotEquals(workflow, planted, () -> "the violation was not planted: " + named);
         List<String> violations = violations(planted, read(NIGHTLY));
         assertTrue(violations.stream().anyMatch(violation -> violation.contains(named)),
                 () -> "the workflow must be refused for '" + named + "', and gave " + violations);

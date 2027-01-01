@@ -19,6 +19,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -53,7 +54,7 @@ class AnalysisLeavesTheArchiveUnreadTest {
         assertEquals(analyzedByTheCli, analyzedByTheCli());
         assertEquals(analyzedByMcp, mcp(current, false));
         TruncatedArchiveFixture.Answer refused = fixture.cli("sync", "--project", fixture.projectId());
-        assertTrue(refused.exitCode() != 0, refused.out());
+        assertNotEquals(0, refused.exitCode(), refused.out());
         assertTrue(refused.err().contains(BROKEN), refused.err());
     }
 

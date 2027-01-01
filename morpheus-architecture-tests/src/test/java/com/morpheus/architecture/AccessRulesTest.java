@@ -3,6 +3,7 @@ package com.morpheus.architecture;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.properties.HasName;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import org.junit.jupiter.api.Test;
 
@@ -59,7 +60,7 @@ class AccessRulesTest {
                         .map(access -> access.getOrigin().getName())
                         .collect(Collectors.toSet()));
         assertEquals(Set.of("name", "take"), planted.getFieldAccessesFromSelf().stream()
-                .map(access -> access.getName())
+                .map(HasName::getName)
                 .collect(Collectors.toSet()), "the planted class reads no field: the exclusion above proves nothing");
     }
 
@@ -75,9 +76,11 @@ class AccessRulesTest {
         static String take;
 
         static void take() {
+            // Empty on purpose: only an access to the method is read.
         }
 
         static void take(String value) {
+            // Empty on purpose: only an access to the method is read.
         }
     }
 

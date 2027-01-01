@@ -26,7 +26,7 @@ public final class WorkflowText {
     /** The workflow without its comments, in {@code \n} line ends: a mention in a comment configures nothing. */
     public static String executableText(String workflow) {
         return workflow.lines().filter(line -> !line.stripLeading().startsWith("#"))
-                .map(line -> line.replaceFirst("\\s+#.*$", "")).collect(Collectors.joining("\n", "", "\n"));
+                .map(line -> line.replaceFirst("(?<!\\s)\\s++#.*$", "")).collect(Collectors.joining("\n", "", "\n"));
     }
 
     /** The lines of the top-level {@code concurrency:} block, key included, or an empty string when there is none. */

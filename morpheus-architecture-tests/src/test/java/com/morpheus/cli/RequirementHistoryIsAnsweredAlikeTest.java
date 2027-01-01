@@ -216,13 +216,28 @@ class RequirementHistoryIsAnsweredAlikeTest {
     private Path workspace(String name) throws IOException {
         Path workspace = temp.resolve(name);
         write(workspace, "openspec/config.yaml", "schema: spec-driven\n");
-        write(workspace, "openspec/specs/auth/spec.md", "# Auth\n\n## Requirements\n\n### Requirement: Sessions expire\n\n"
-                + "The system SHALL expire sessions.\n\n#### Scenario: Idle\n- **WHEN** idle\n- **THEN** it expires\n");
+        write(workspace, "openspec/specs/auth/spec.md", """
+                # Auth
+
+                ## Requirements
+
+                ### Requirement: Sessions expire
+
+                The system SHALL expire sessions.
+
+                #### Scenario: Idle
+                - **WHEN** idle
+                - **THEN** it expires
+                """);
         change(workspace, "2026-01-01-add-sessions", "ADDED", "Sessions end");
         write(workspace, "openspec/changes/archive/2026-01-15-rename-sessions/proposal.md",
                 "# Proposal: rename\n\n## Intent\n\nSessions.\n");
-        write(workspace, "openspec/changes/archive/2026-01-15-rename-sessions/specs/auth/spec.md", "## RENAMED Requirements\n\n"
-                + "- FROM: `### Requirement: Sessions end`\n- TO: `### Requirement: Sessions expire`\n");
+        write(workspace, "openspec/changes/archive/2026-01-15-rename-sessions/specs/auth/spec.md", """
+                ## RENAMED Requirements
+
+                - FROM: `### Requirement: Sessions end`
+                - TO: `### Requirement: Sessions expire`
+                """);
         change(workspace, "2026-02-01-tighten-sessions", "MODIFIED", "Sessions expire");
         return workspace;
     }

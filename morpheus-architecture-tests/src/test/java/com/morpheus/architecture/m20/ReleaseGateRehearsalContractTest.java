@@ -284,10 +284,10 @@ class ReleaseGateRehearsalContractTest {
 
     private static List<String> recordsWithoutATrial(Map<String, String> records) {
         List<String> violations = new ArrayList<>();
-        records.forEach((file, record) -> {
+        records.forEach((file, text) -> {
             Matcher name = RECORD.matcher(file);
             if (name.matches() && follows(name, LAST_RELEASE_WITHOUT_THE_TRIAL)) {
-                missingLines(record, TRIAL_LINES).forEach(line -> violations.add(file + " lacks the line '" + line + "'"));
+                missingLines(text, TRIAL_LINES).forEach(line -> violations.add(file + " lacks the line '" + line + "'"));
             }
         });
         return violations;
@@ -511,9 +511,9 @@ class ReleaseGateRehearsalContractTest {
         return value.find() ? value.group(1).strip() : "";
     }
 
-    private static boolean follows(Matcher record, List<Integer> release) {
+    private static boolean follows(Matcher name, List<Integer> release) {
         for (int part = 0; part < 3; part++) {
-            int difference = Integer.parseInt(record.group(part + 1)) - release.get(part);
+            int difference = Integer.parseInt(name.group(part + 1)) - release.get(part);
             if (difference != 0) {
                 return difference > 0;
             }
@@ -521,8 +521,8 @@ class ReleaseGateRehearsalContractTest {
         return false;
     }
 
-    private static List<String> missingLines(String record, Map<String, Pattern> lines) {
-        return lines.entrySet().stream().filter(line -> !line.getValue().matcher(record).find())
+    private static List<String> missingLines(String text, Map<String, Pattern> lines) {
+        return lines.entrySet().stream().filter(line -> !line.getValue().matcher(text).find())
                 .map(Map.Entry::getKey).toList();
     }
 

@@ -1,6 +1,7 @@
 package com.morpheus.architecture;
 
 import com.morpheus.cli.launch.PackagedProviders;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -145,8 +146,8 @@ class PublishedProviderExamplesTest {
 
     private static List<String> identifiers(Matcher example) {
         String written = Stream.of(example.group(1), example.group(2), example.group(3))
-                .filter(group -> group != null).findFirst().orElseThrow();
-        return Stream.of(written.replaceAll("[\\\\\"']", "").split("\\s*,\\s*"))
+                .filter(Objects::nonNull).findFirst().orElseThrow();
+        return Stream.of(written.replaceAll("[\\\\\"']", "").split("(?:(?<!\\s)\\s++)?,\\s*+"))
                 .filter(identifier -> !PLACEHOLDER.matcher(identifier).matches())
                 .toList();
     }

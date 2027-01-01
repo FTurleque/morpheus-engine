@@ -141,7 +141,8 @@ class ProductReleaseContractTest {
                         "filesandordirs; Name: \"{app}\\.install-rollback\\integration\"",
                         "dirifempty; Name: \"{app}\\.install-rollback\"",
                         "dirifempty; Name: \"{app}\""),
-                Pattern.compile("(?im)^[ \\t]*Type:[ \\t]*([^\\r\\n]*?)[ \\t]*\\r?$").matcher(installer).results()
+                Pattern.compile("(?im)^[ \\t]*+Type:[ \\t]*+((?:[^\\r\\n]*?[^ \\t\\r\\n])??)[ \\t]*+\\r?$")
+                        .matcher(installer).results()
                         .map(line -> line.group(1)).toList(),
                 "the uninstaller removes the program and nothing else");
         String engine = Files.readString(root.resolve("distribution/windows/update-installation.ps1"));
