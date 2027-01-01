@@ -42,6 +42,8 @@ est abrégé (`...`) sur la ligne `Workdir`.
 
 ## Sortie de `scripts\verify-release-provenance.ps1 -Tag v1.2.6`
 
+Windows PowerShell 5.1, `C:\Windows\System32` en tête du `PATH`.
+
 ```text
 MORPHEUS release qualification
 Tag:     v1.2.6
