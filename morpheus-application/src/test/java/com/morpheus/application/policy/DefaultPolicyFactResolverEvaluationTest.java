@@ -241,10 +241,11 @@ class DefaultPolicyFactResolverEvaluationTest {
                 world.snapshots(), world.contentStore(), world.requirementStore(), world.traceabilityStore())
                 .onSnapshot(world.active());
 
+        ChangeLifecycle lifecycle = ChangeLifecycle.of(absent, ChangeLifecycleState.PROPOSED);
+        ChangeLifecyclePolicy policy = ChangeLifecyclePolicy.forwardOnly();
         ProjectEntityNotFoundException refusal = assertThrows(
                 ProjectEntityNotFoundException.class, () -> evaluations.evaluate(
-                ChangeLifecycle.of(absent, ChangeLifecycleState.PROPOSED), ChangeLifecycleState.SPECIFIED,
-                ChangeLifecyclePolicy.forwardOnly(), Optional.empty()));
+                lifecycle, ChangeLifecycleState.SPECIFIED, policy, Optional.empty()));
 
         assertEquals("change not found: " + absent,
                 refusal.getMessage());

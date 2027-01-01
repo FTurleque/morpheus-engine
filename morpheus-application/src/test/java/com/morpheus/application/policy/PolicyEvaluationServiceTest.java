@@ -31,7 +31,7 @@ class PolicyEvaluationServiceTest {
     private final Map<PolicyIds.RuleId, PolicyEvaluation.Fact> facts = new TreeMap<>();
     private final ProjectSpecificationId projectId = ProjectSpecificationId.generate();
     private final PolicyEvaluationService service = new PolicyEvaluationService(store,
-            (scope, rule) -> facts.getOrDefault(rule.id(), PolicyEvaluation.Fact.pass("held", List.of())),
+            (evaluated, rule) -> facts.getOrDefault(rule.id(), PolicyEvaluation.Fact.pass("held", List.of())),
             RegisteredProjectsOf.these(projectId));
     private final PolicyScope scope = new PolicyScope.Project(projectId);
 

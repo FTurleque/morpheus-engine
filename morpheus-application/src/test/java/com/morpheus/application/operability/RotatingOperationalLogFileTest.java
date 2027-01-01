@@ -2,6 +2,8 @@ package com.morpheus.application.operability;
 
 import com.morpheus.application.files.BroadGroup;
 import com.morpheus.application.files.LocalWritePermissionHardener.LocalWritePermissionException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -269,8 +271,15 @@ class RotatingOperationalLogFileTest {
         return Files.readAllLines(file).stream().map(RotatingOperationalLogFileTest::message).toList();
     }
 
+    private static final Pattern MESSAGE = Pattern.compile("\"message\":\"([^\"]*)\"");
+
     private static String message(String line) {
-        return line.replaceAll(".*\"message\":\"([^\"]*)\".*", "$1");
+        Matcher written = MESSAGE.matcher(line);
+        String message = line;
+        while (written.find()) {
+            message = written.group(1);
+        }
+        return message;
     }
 
     private static List<String> names(Path directory) throws IOException {

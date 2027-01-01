@@ -148,16 +148,18 @@ class ExternalJarIntegrityTest {
             assertEquals(lost.toString(), failure.getFile());
         }
 
+        Path gone = temp.resolve("gone.jar");
         IllegalArgumentException missingJar = assertThrows(IllegalArgumentException.class,
-                () -> ExternalJarIntegrity.stageVerifiedCopy(temp.resolve("gone.jar"), trusted));
+                () -> ExternalJarIntegrity.stageVerifiedCopy(gone, trusted));
         assertEquals("trusted external JAR must be a regular non-symbolic file", missingJar.getMessage());
     }
 
     @Test
     void aFileAnotherAccountPutsUnderTheNameOfTheCopyIsAPrivacyRefusal() throws Exception {
         Path taken = Files.writeString(temp.resolve("taken.jar"), "left as it is");
+        LocalWritePermissionHardener hardener = new LocalWritePermissionHardener();
         LocalWritePermissionException refusal = assertThrows(LocalWritePermissionException.class,
-                () -> new LocalWritePermissionHardener().createPrivateFile(taken));
+                () -> hardener.createPrivateFile(taken));
 
         String message = StagedCopyUnavailableException.refused(refusal).getMessage();
 

@@ -82,8 +82,9 @@ class RequirementHistoryTest {
 
         assertEquals(List.of(first, second, other), history.writings());
         assertEquals(List.of(new ProviderId("a"), new ProviderId("z")), List.copyOf(history.coverageByProvider().keySet()));
-        UnsupportedOperationException refusal = assertThrows(
-                UnsupportedOperationException.class, () -> history.coverageByProvider().clear());
+        var byProvider = history.coverageByProvider();
+        UnsupportedOperationException refusal =
+                assertThrows(UnsupportedOperationException.class, byProvider::clear);
         assertTrue(refusal.getStackTrace()[0].getClassName().startsWith("java.util.Collections"), refusal.toString());
     }
 

@@ -47,24 +47,27 @@ class RequirementHistoryInContentTest {
 
     @Test
     void aWritingOfAnActiveChangeIsRefused() {
+        RequirementHistory ofAnActiveChange = history(active.id());
         IllegalArgumentException refusal =
-                assertThrows(IllegalArgumentException.class, () -> content(history(active.id())));
+                assertThrows(IllegalArgumentException.class, () -> content(ofAnActiveChange));
 
         assertTrue(refusal.getMessage().contains("not archived"), refusal.getMessage());
     }
 
     @Test
     void aWritingOfAnUnknownChangeIsRefused() {
+        RequirementHistory ofAnUnknownChange = history(ChangeId.generate());
         IllegalArgumentException refusal =
-                assertThrows(IllegalArgumentException.class, () -> content(history(ChangeId.generate())));
+                assertThrows(IllegalArgumentException.class, () -> content(ofAnUnknownChange));
 
         assertTrue(refusal.getMessage().contains("unknown change"), refusal.getMessage());
     }
 
     @Test
     void aSnapshotContentRefusesAWritingOfAnActiveChange() {
+        RequirementHistory ofAnActiveChange = history(active.id());
         IllegalArgumentException refusal =
-                assertThrows(IllegalArgumentException.class, () -> snapshot(history(active.id())));
+                assertThrows(IllegalArgumentException.class, () -> snapshot(ofAnActiveChange));
 
         assertTrue(refusal.getMessage().contains("not archived"), refusal.getMessage());
     }

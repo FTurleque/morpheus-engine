@@ -266,10 +266,12 @@ class ChangeAnalysisServiceTest {
         String expected = "change " + changeId + " has more than one delta for the requirement R-1 (ADDED, REMOVED);"
                 + " write one";
 
+        RequirementDelta[] written = deltas.toArray(RequirementDelta[]::new);
+        RequirementDelta[] writtenBackwards = deltas.reversed().toArray(RequirementDelta[]::new);
         assertEquals(expected, assertThrows(AmbiguousChangeProposalException.class,
-                () -> proposal(deltas.toArray(RequirementDelta[]::new))).getMessage());
+                () -> proposal(written)).getMessage());
         assertEquals(expected, assertThrows(AmbiguousChangeProposalException.class,
-                () -> proposal(deltas.reversed().toArray(RequirementDelta[]::new))).getMessage());
+                () -> proposal(writtenBackwards)).getMessage());
     }
 
     @Test

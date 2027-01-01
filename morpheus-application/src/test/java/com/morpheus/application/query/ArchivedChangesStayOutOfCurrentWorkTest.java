@@ -18,9 +18,12 @@ import com.morpheus.domain.change.lifecycle.ChangeLifecyclePolicy;
 import com.morpheus.domain.change.lifecycle.ChangeLifecycleState;
 import com.morpheus.domain.evidence.Evidence;
 import com.morpheus.domain.project.ProjectSpecification;
+import com.morpheus.domain.project.ProjectSpecificationId;
 import com.morpheus.domain.requirement.RequirementHistory;
 import com.morpheus.domain.requirement.RequirementId;
+import com.morpheus.domain.snapshot.KnowledgeSnapshotId;
 import com.morpheus.domain.source.SourceLocator;
+import com.morpheus.domain.version.SpecificationVersionId;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -104,12 +107,16 @@ class ArchivedChangesStayOutOfCurrentWorkTest {
         ProjectSpecification project =
                 new ProjectSpecification(world.projectId(), "workspace", SourceLocator.file("workspace"));
 
+        KnowledgeSnapshotId heldSnapshot = held.snapshotId();
+        SpecificationVersionId heldVersion = held.specificationVersionId();
+        RequirementHistory noHistory = RequirementHistory.none();
+
         assertEquals("archivedChangesLeftOut must be >= 0", assertThrows(IllegalArgumentException.class,
-                () -> new SnapshotBusinessContent(held.snapshotId(), held.specificationVersionId(), List.of(), List.of(),
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1, RequirementHistory.none())).getMessage());
+                () -> new SnapshotBusinessContent(heldSnapshot, heldVersion, List.of(), List.of(), List.of(),
+                        List.of(), List.of(), List.of(), List.of(), List.of(), -1, noHistory)).getMessage());
         assertEquals("archivedChangesLeftOut must be >= 0", assertThrows(IllegalArgumentException.class,
                 () -> new NormalizedProjectContent(project, List.of(), List.of(), List.of(), List.of(), List.of(),
-                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1, RequirementHistory.none())).getMessage());
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1, noHistory)).getMessage());
     }
 
     @Test
@@ -166,9 +173,12 @@ class ArchivedChangesStayOutOfCurrentWorkTest {
         var evaluation = new ChangeTransitionEvaluationService(
                 world.snapshots(), world.contentStore(), world.requirementStore(), world.traceabilityStore());
 
-        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class, () -> evaluation.evaluateActive(
-                world.projectId(), ChangeLifecycle.of(old.id(), ChangeLifecycleState.DRAFT), ChangeLifecycleState.PROPOSED,
-                ChangeLifecyclePolicy.forwardOnly(), Optional.empty()));
+        ProjectSpecificationId projectId = world.projectId();
+        ChangeLifecycle lifecycle = ChangeLifecycle.of(old.id(), ChangeLifecycleState.DRAFT);
+        ChangeLifecyclePolicy policy = ChangeLifecyclePolicy.forwardOnly();
+        ProjectEntityNotFoundException refused = assertThrows(ProjectEntityNotFoundException.class,
+                () -> evaluation.evaluateActive(
+                        projectId, lifecycle, ChangeLifecycleState.PROPOSED, policy, Optional.empty()));
 
         assertEquals("change not found: " + old.id(),
                 refused.getMessage());

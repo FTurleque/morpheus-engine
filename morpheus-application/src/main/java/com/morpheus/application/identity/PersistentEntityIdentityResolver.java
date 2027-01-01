@@ -39,7 +39,7 @@ public final class PersistentEntityIdentityResolver {
         PendingIdentities pending = new PendingIdentities(store);
         T result = read.apply(pending);
         try {
-            pending.record();
+            pending.write();
             return result;
         } catch (IdentityCollisionException lost) {
             try {
@@ -55,7 +55,7 @@ public final class PersistentEntityIdentityResolver {
         PendingIdentities again = new PendingIdentities(store);
         T repeated = read.apply(again);
         try {
-            again.record();
+            again.write();
             return repeated;
         } catch (IdentityCollisionException lostAgain) {
             throw new IdentityCollisionException(
@@ -109,7 +109,7 @@ public final class PersistentEntityIdentityResolver {
             return attributed != null ? Optional.of(attributed) : store.find(key);
         }
 
-        private void record() {
+        private void write() {
             if (!pending.isEmpty()) {
                 store.putAll(pending.entrySet().stream()
                         .map(entry -> new EntityIdentityBinding(entry.getKey(), entry.getValue()))

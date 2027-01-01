@@ -308,8 +308,10 @@ class RequirementHistoryReadTest {
 
         IllegalArgumentException neither = assertThrows(IllegalArgumentException.class,
                 () -> new Origin(Optional.empty(), Optional.empty()));
+        var addition = result.origin().addition();
+        Optional<UnknownOriginReason> reason = Optional.of(UnknownOriginReason.NO_WRITING_FOUND);
         IllegalArgumentException both = assertThrows(IllegalArgumentException.class,
-                () -> new Origin(result.origin().addition(), Optional.of(UnknownOriginReason.NO_WRITING_FOUND)));
+                () -> new Origin(addition, reason));
         assertEquals("an origin is either an addition or the reason it is unknown", neither.getMessage());
         assertEquals(neither.getMessage(), both.getMessage());
         assertRefused("filed", () -> new Entry(null, true));
@@ -319,8 +321,8 @@ class RequirementHistoryReadTest {
                 result.origin(), 0, PageRequest.first(1), 1, false, source);
         source.clear();
         assertEquals(result.items(), copy.items());
-        UnsupportedOperationException refusal = assertThrows(UnsupportedOperationException.class,
-                () -> copy.items().clear());
+        var copied = copy.items();
+        UnsupportedOperationException refusal = assertThrows(UnsupportedOperationException.class, copied::clear);
         assertTrue(refusal.getStackTrace()[0].getClassName().startsWith("java.util.ImmutableCollections"));
     }
 
