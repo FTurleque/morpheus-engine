@@ -149,17 +149,17 @@ class NamedEntityStatusTableTest {
         Set<String> covered = TABLE.stream().map(Row::operation).collect(Collectors.toCollection(TreeSet::new));
         EXCLUDED.values().forEach(covered::addAll);
 
-        Set<String> published = new TreeSet<>();
+        Set<String> publishedOnEntities = new TreeSet<>();
         for (Path contract : contracts()) {
             for (Operation operation : operations(contract)) {
                 if (operation.path().contains("{projectId}") || operation.path().contains("{savedViewId}")
                         || operation.scoped()) {
-                    published.add(operation.name());
+                    publishedOnEntities.add(operation.name());
                 }
             }
         }
 
-        assertEquals(published, covered, "an operation on a project must be a row of the table, or an exclusion with its reason");
+        assertEquals(publishedOnEntities, covered, "an operation on a project must be a row of the table, or an exclusion with its reason");
         assertEquals(covered.size(), TABLE.size() + EXCLUDED.values().stream().mapToInt(Set::size).sum(),
                 "a row is not an exclusion");
     }

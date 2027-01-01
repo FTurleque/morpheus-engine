@@ -4,6 +4,7 @@ import com.morpheus.application.operability.OperationalRecorder;
 import com.morpheus.application.product.ProductMetadata;
 import com.morpheus.application.reference.ExternalReferenceResolverRegistry;
 import com.morpheus.mcp.server.MorpheusMcpServer;
+import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -28,7 +29,7 @@ class MorpheusProductMcpToolsTest {
     @Test
     void theProductFamilyServesItsReadOnlyMetadataToolAlone() {
         List<McpSchema.Tool> tools = new MorpheusProductMcpTools().specifications().stream()
-                .map(specification -> specification.tool())
+                .map(McpServerFeatures.SyncToolSpecification::tool)
                 .toList();
 
         assertEquals(List.of(MorpheusProductMcpTools.INFO_TOOL), tools.stream().map(McpSchema.Tool::name).toList());

@@ -29,6 +29,9 @@ public final class MorpheusRequirementCli {
     private static final String CMD_REQUIREMENTS = "requirements";
     private static final String CMD_TRACE = "trace-requirement";
     private static final String OPT_PROJECT = "project";
+    private static final String OPT_REQUIREMENT = "requirement";
+    private static final String OPT_OFFSET = "offset";
+    private static final String OPT_LIMIT = "limit";
 
     private final OperationalRecorder recorder;
 
@@ -65,7 +68,7 @@ public final class MorpheusRequirementCli {
             throw CliFailure.usage("requirements requires subcommand: find or history");
         }
         CommandOptions options = CommandOptions.parse(tokens.subList(1, tokens.size()),
-                CommandOptions.Declared.values(OPT_PROJECT, "query", "offset", "limit"));
+                CommandOptions.Declared.values(OPT_PROJECT, "query", OPT_OFFSET, OPT_LIMIT));
         CliProjectSelection project = run.project(options);
         PageRequest pageRequest = options.page();
         RequirementSearchQuery query = new RequirementSearchQuery(options.optional("query").orElse(""));
@@ -89,9 +92,9 @@ public final class MorpheusRequirementCli {
 
     private int requirementHistory(List<String> tokens, CliCommandRun run) {
         CommandOptions options = CommandOptions.parse(tokens,
-                CommandOptions.Declared.values(OPT_PROJECT, "requirement", "offset", "limit"));
+                CommandOptions.Declared.values(OPT_PROJECT, OPT_REQUIREMENT, OPT_OFFSET, OPT_LIMIT));
         CliProjectSelection project = run.project(options);
-        RequirementId requirementId = RequirementId.parse(options.required("requirement"));
+        RequirementId requirementId = RequirementId.parse(options.required(OPT_REQUIREMENT));
         PageRequest pageRequest = options.page();
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
             ProjectSpecificationId projectId = project.publishedIn(runtime);
@@ -101,8 +104,8 @@ public final class MorpheusRequirementCli {
                     .orElseThrow(() -> ProjectEntityNotFoundException.requirement(requirementId));
             List<Map<String, Object>> items = RequirementHistoryPublicView.items(history);
             Map<String, Object> view = new LinkedHashMap<>(RequirementHistoryPublicView.header(history));
-            view.put("offset", pageRequest.offset());
-            view.put("limit", pageRequest.limit());
+            view.put(OPT_OFFSET, pageRequest.offset());
+            view.put(OPT_LIMIT, pageRequest.limit());
             view.put("totalMatches", history.totalMatches());
             view.put("hasMore", history.hasMore());
             view.put("items", items);
@@ -133,9 +136,9 @@ public final class MorpheusRequirementCli {
     }
 
     private int traceRequirement(List<String> tokens, CliCommandRun run) {
-        CommandOptions options = CommandOptions.parse(tokens, CommandOptions.Declared.values(OPT_PROJECT, "requirement", "depth"));
+        CommandOptions options = CommandOptions.parse(tokens, CommandOptions.Declared.values(OPT_PROJECT, OPT_REQUIREMENT, "depth"));
         CliProjectSelection project = run.project(options);
-        RequirementId requirementId = RequirementId.parse(options.required("requirement"));
+        RequirementId requirementId = RequirementId.parse(options.required(OPT_REQUIREMENT));
         int depth = options.intValue("depth", 2, 1, 20);
         try (CliRuntime runtime = CliRuntime.recovering(run.databasePath(), recorder)) {
             ProjectSpecificationId projectId = project.publishedIn(runtime);

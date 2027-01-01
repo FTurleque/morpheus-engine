@@ -165,11 +165,12 @@ class AllowedWorkspaceRootsTest {
     }
 
     private static void assertRefusedWithoutAccess(AllowedWorkspaceRoots roots, Path outside) {
+        Path unreadable = withoutAccess(outside);
         IllegalArgumentException failure = assertThrows(
-                IllegalArgumentException.class, () -> roots.requireInsideRoots(withoutAccess(outside)));
+                IllegalArgumentException.class, () -> roots.requireInsideRoots(unreadable));
         assertEquals("workspace is outside the server-configured allowed roots", failure.getMessage());
         IllegalArgumentException whateverTheUse = assertThrows(
-                IllegalArgumentException.class, () -> roots.requireAllowedDirectory(withoutAccess(outside)));
+                IllegalArgumentException.class, () -> roots.requireAllowedDirectory(unreadable));
         assertEquals(failure.getMessage(), whateverTheUse.getMessage());
     }
 
@@ -180,8 +181,9 @@ class AllowedWorkspaceRootsTest {
         Path file = Files.writeString(temp.resolve("file"), "not a directory");
 
         for (Path outside : List.of(existing, file, temp.resolve("missing"))) {
+            String requested = outside.toString();
             IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
-                    () -> roots.requireAllowedDirectory(outside.toString()));
+                    () -> roots.requireAllowedDirectory(requested));
             assertEquals("workspace is outside the server-configured allowed roots", failure.getMessage(),
                     outside.toString());
         }
@@ -278,8 +280,9 @@ class AllowedWorkspaceRootsTest {
 
     private static void assertChangedRoot(AllowedWorkspaceRoots roots, Path alias) {
         for (String inside : List.of("root", "root/existing", "root/missing")) {
+            Path requested = alias.resolve(inside);
             IllegalArgumentException failure = assertThrows(
-                    IllegalArgumentException.class, () -> roots.requireInsideRoots(alias.resolve(inside)), inside);
+                    IllegalArgumentException.class, () -> roots.requireInsideRoots(requested), inside);
             assertEquals("a server-configured workspace root changed after startup", failure.getMessage(), inside);
         }
     }
@@ -306,8 +309,9 @@ class AllowedWorkspaceRootsTest {
         AllowedWorkspaceRoots roots = AllowedWorkspaceRoots.of(List.of(allowed));
         Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("---------"));
         try {
+            Path requested = closed.resolve("project");
             IllegalArgumentException failure = assertThrows(
-                    IllegalArgumentException.class, () -> roots.requireInsideRoots(closed.resolve("project")));
+                    IllegalArgumentException.class, () -> roots.requireInsideRoots(requested));
             assertEquals("cannot canonicalize requested workspace", failure.getMessage());
         } finally {
             Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("rwx------"));
@@ -329,8 +333,9 @@ class AllowedWorkspaceRootsTest {
     private static void assertLinksRefusedAlike(Path allowed) {
         AllowedWorkspaceRoots roots = AllowedWorkspaceRoots.of(List.of(allowed));
         for (String refused : List.of("linked", "linked/existing", "linked/missing", "dangling", "dangling/below")) {
+            Path requested = allowed.resolve(refused);
             IllegalArgumentException failure = assertThrows(
-                    IllegalArgumentException.class, () -> roots.requireInsideRoots(allowed.resolve(refused)), refused);
+                    IllegalArgumentException.class, () -> roots.requireInsideRoots(requested), refused);
             assertEquals("symbolic workspace path is not allowed", failure.getMessage(), refused);
         }
     }
@@ -343,8 +348,9 @@ class AllowedWorkspaceRootsTest {
         Files.move(allowed, temp.resolve("allowed-original"));
         Files.createDirectory(allowed);
 
+        Path requested = allowed.resolve("missing");
         IllegalArgumentException failure = assertThrows(
-                IllegalArgumentException.class, () -> roots.requireInsideRoots(allowed.resolve("missing")));
+                IllegalArgumentException.class, () -> roots.requireInsideRoots(requested));
 
         assertEquals("a server-configured workspace root changed after startup", failure.getMessage());
     }
