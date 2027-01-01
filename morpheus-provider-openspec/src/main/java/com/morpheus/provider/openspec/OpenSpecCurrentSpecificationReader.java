@@ -41,6 +41,7 @@ import static com.morpheus.provider.openspec.OpenSpecSourceText.UPSTREAM_WHITESP
  * domain types. Temporal projection remains a M3 responsibility.
  */
 public final class OpenSpecCurrentSpecificationReader {
+    private static final String BUDGET_SOURCE = "openspec/current";
     static final Pattern REQUIREMENT_HEADING = Pattern.compile("^###" + UPSTREAM_WHITESPACE + "+Requirement:(.+)$");
     static final Pattern SCENARIO_HEADING = Pattern.compile("^####" + UPSTREAM_WHITESPACE + "+Scenario:(.+)$");
 
@@ -98,7 +99,7 @@ public final class OpenSpecCurrentSpecificationReader {
 
         Path specsRoot = root.resolve("openspec/specs");
         List<Path> specificationFiles = OpenSpecWorkspaceListing.specificationFiles(
-                root, specsRoot, budget, "openspec/current");
+                root, specsRoot, budget, BUDGET_SOURCE);
         List<Specification> specifications = new ArrayList<>();
         Map<RequirementId, Requirement> requirements = new LinkedHashMap<>();
         Map<ScenarioId, Scenario> scenarios = new LinkedHashMap<>();
@@ -120,10 +121,10 @@ public final class OpenSpecCurrentSpecificationReader {
                     budget));
         }
 
-        budget.addBlocks(specifications.size() + requirements.size() + scenarios.size(), "openspec/current");
+        budget.addBlocks(specifications.size() + requirements.size() + scenarios.size(), BUDGET_SOURCE);
         budget.addEntities(
                 specifications.size() + requirements.size() + scenarios.size() + evidence.size(),
-                "openspec/current");
+                BUDGET_SOURCE);
 
         String displayName = root.getFileName() == null ? root.toString() : root.getFileName().toString();
         ProjectSpecification project = new ProjectSpecification(

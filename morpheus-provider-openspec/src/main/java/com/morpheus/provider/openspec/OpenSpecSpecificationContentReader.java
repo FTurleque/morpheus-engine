@@ -431,6 +431,33 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
                 state.archiveExcluded ? Optional.of(ARCHIVE_EXCLUDED) : Optional.empty());
     }
 
+    private ReadCategoryReport partialDeltaReport(ReadCategory category, int count, ReadState state) {
+        List<DiagnosticCode> codes = new ArrayList<>(List.of(DiagnosticCode.PARTIAL_INGESTION));
+        List<String> details = new ArrayList<>();
+        if (state.droppedRequirementDeltas > 0 || state.refusedActiveChanges > 0) {
+            codes.add(DiagnosticCode.INVALID_SOURCE);
+        }
+        if (state.droppedRequirementDeltas > 0) {
+            details.add("at least one delta belongs to a rejected change");
+        }
+        if (state.refusedActiveChanges > 0) {
+            details.add("at least one change directory is a link and was not read");
+        }
+        if (state.skippedRequirementDeltas > 0) {
+            details.add("at least one requirement was not normalized");
+        }
+        if (state.unclosedCodeFences > 0) {
+            codes.add(DiagnosticCode.UNCLOSED_CODE_FENCE);
+            details.add("at least one delta file opens a code fence that is never closed");
+        }
+        return new ReadCategoryReport(
+                category,
+                ReadCategoryStatus.PARTIAL,
+                count,
+                codes,
+                Optional.of(String.join("; ", details)));
+    }
+
     private ReadCategoryReport deltaReport(
             ReadCategory category,
             ProviderProbeResult probe,
@@ -444,30 +471,7 @@ public final class OpenSpecSpecificationContentReader implements SpecificationCo
         int count = state.requirementDeltas.size();
         if (state.skippedRequirementDeltas > 0 || state.unclosedCodeFences > 0 || state.droppedRequirementDeltas > 0
                 || state.refusedActiveChanges > 0) {
-            List<DiagnosticCode> codes = new ArrayList<>(List.of(DiagnosticCode.PARTIAL_INGESTION));
-            List<String> details = new ArrayList<>();
-            if (state.droppedRequirementDeltas > 0 || state.refusedActiveChanges > 0) {
-                codes.add(DiagnosticCode.INVALID_SOURCE);
-            }
-            if (state.droppedRequirementDeltas > 0) {
-                details.add("at least one delta belongs to a rejected change");
-            }
-            if (state.refusedActiveChanges > 0) {
-                details.add("at least one change directory is a link and was not read");
-            }
-            if (state.skippedRequirementDeltas > 0) {
-                details.add("at least one requirement was not normalized");
-            }
-            if (state.unclosedCodeFences > 0) {
-                codes.add(DiagnosticCode.UNCLOSED_CODE_FENCE);
-                details.add("at least one delta file opens a code fence that is never closed");
-            }
-            return new ReadCategoryReport(
-                    category,
-                    ReadCategoryStatus.PARTIAL,
-                    count,
-                    codes,
-                    Optional.of(String.join("; ", details)));
+            return partialDeltaReport(category, count, state);
         }
         return ReadCategoryReport.of(
                 category,

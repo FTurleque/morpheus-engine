@@ -34,6 +34,7 @@ import static com.morpheus.provider.openspec.OpenSpecSourceText.UPSTREAM_WHITESP
 
 /** Normalizes OpenSpec ADDED/MODIFIED/REMOVED requirement deltas without applying M3 temporal projection. */
 public final class OpenSpecRequirementDeltaReader {
+    private static final String BUDGET_SOURCE = "openspec/requirement-deltas";
     static final Pattern DELTA_SECTION = Pattern.compile(
             "^##" + UPSTREAM_WHITESPACE + "+(ADDED|MODIFIED|REMOVED)\\s+Requirements" + UPSTREAM_WHITESPACE + "*$",
             Pattern.CASE_INSENSITIVE);
@@ -106,7 +107,7 @@ public final class OpenSpecRequirementDeltaReader {
                     "change:" + changeRoot.identityKey()));
             Path specsRoot = changeRoot.directory().resolve("specs");
             for (Path specificationFile : OpenSpecWorkspaceListing.specificationFiles(
-                    root, specsRoot, budget, "openspec/requirement-deltas")) {
+                    root, specsRoot, budget, BUDGET_SOURCE)) {
                 FileOutcome outcome = OpenSpecSourceAttribution.attribute(root, specificationFile, () -> normalizeDeltaFile(
                         root,
                         changeKey,
@@ -124,8 +125,8 @@ public final class OpenSpecRequirementDeltaReader {
         }
 
         long scenarios = deltas.values().stream().mapToLong(delta -> delta.scenarios().size()).sum();
-        budget.addBlocks(deltas.size() + scenarios, "openspec/requirement-deltas");
-        budget.addEntities(deltas.size() + scenarios + evidence.size(), "openspec/requirement-deltas");
+        budget.addBlocks(deltas.size() + scenarios, BUDGET_SOURCE);
+        budget.addEntities(deltas.size() + scenarios + evidence.size(), BUDGET_SOURCE);
 
         return new ReadResult(
                 List.copyOf(deltas.values()), evidence, diagnostics, skippedRequirements, unclosedCodeFences);
