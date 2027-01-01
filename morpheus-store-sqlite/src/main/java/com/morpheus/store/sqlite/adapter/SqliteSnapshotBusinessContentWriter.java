@@ -25,24 +25,25 @@ import java.util.Objects;
 
 /** Writes one immutable snapshot business-content projection inside the caller transaction. */
 final class SqliteSnapshotBusinessContentWriter {
+    private static final String FOUR_VALUES = "VALUES (?, ?, ?, ?)";
     private static final String INSERT_SCENARIO_PRECONDITION =
             "INSERT INTO snapshot_scenario_preconditions(snapshot_id, scenario_id, ordinal, value) "
-                    + "VALUES (?, ?, ?, ?)";
+                    + FOUR_VALUES;
     private static final String INSERT_CHANGE_SCOPE =
             "INSERT INTO snapshot_change_scope(snapshot_id, change_id, ordinal, value) "
-                    + "VALUES (?, ?, ?, ?)";
+                    + FOUR_VALUES;
     private static final String INSERT_CHANGE_OUT_OF_SCOPE =
             "INSERT INTO snapshot_change_out_of_scope(snapshot_id, change_id, ordinal, value) "
-                    + "VALUES (?, ?, ?, ?)";
+                    + FOUR_VALUES;
     private static final String INSERT_CHANGE_RISK =
             "INSERT INTO snapshot_change_risks(snapshot_id, change_id, ordinal, value) "
-                    + "VALUES (?, ?, ?, ?)";
+                    + FOUR_VALUES;
     private static final String INSERT_BLOCKING_TARGET =
             "INSERT INTO snapshot_constraint_blocking_targets(snapshot_id, constraint_id, ordinal, value) "
-                    + "VALUES (?, ?, ?, ?)";
+                    + FOUR_VALUES;
     private static final String INSERT_SUPPORTING_EVIDENCE =
             "INSERT INTO snapshot_constraint_supporting_evidence(snapshot_id, constraint_id, ordinal, value) "
-                    + "VALUES (?, ?, ?, ?)";
+                    + FOUR_VALUES;
 
     private final Connection connection;
 
