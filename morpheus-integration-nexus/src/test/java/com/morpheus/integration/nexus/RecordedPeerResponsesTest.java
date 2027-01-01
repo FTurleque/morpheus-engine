@@ -73,8 +73,9 @@ class RecordedPeerResponsesTest {
         altered.write(copy);
 
         try (NexusMcpContextGateway gateway = RecordedNexus.replay(copy)) {
+            TechnicalContextRequest request = request(false);
             NexusIntegrationException refused =
-                    assertThrows(NexusIntegrationException.class, () -> gateway.buildContext(request(false)));
+                    assertThrows(NexusIntegrationException.class, () -> gateway.buildContext(request));
             assertEquals("invalid NEXUS context JSON", refused.getMessage());
         }
         assertEquals("NEXUS build_context: field items is not FILLED_LIST",
@@ -84,9 +85,10 @@ class RecordedPeerResponsesTest {
     @Test
     void aCallWithOtherArgumentsThanTheRecordedOnesIsRefused() {
         try (NexusMcpContextGateway gateway = RecordedNexus.replay(RecordedNexus.directory())) {
+            TechnicalContextRequest otherQuery =
+                    new TechnicalContextRequest("another query", request(false).options());
             NexusIntegrationException refused = assertThrows(NexusIntegrationException.class,
-                    () -> gateway.buildContext(new TechnicalContextRequest(
-                            "another query", request(false).options())));
+                    () -> gateway.buildContext(otherQuery));
             assertEquals("NEXUS tool failed: build_context: the arguments of build_context differ from the recorded"
                     + " ones", refused.getMessage());
         }
@@ -97,8 +99,9 @@ class RecordedPeerResponsesTest {
         RecordedNexus.recording().without(CONTEXT).write(copy);
 
         try (NexusMcpContextGateway gateway = RecordedNexus.replay(copy)) {
+            TechnicalContextRequest request = request(false);
             NexusIntegrationException refused =
-                    assertThrows(NexusIntegrationException.class, () -> gateway.buildContext(request(false)));
+                    assertThrows(NexusIntegrationException.class, () -> gateway.buildContext(request));
             assertEquals("NEXUS tool failed: build_context: no recorded answer for build_context",
                     refused.getMessage());
         }
