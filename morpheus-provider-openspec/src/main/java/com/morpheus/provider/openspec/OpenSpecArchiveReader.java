@@ -88,14 +88,8 @@ final class OpenSpecArchiveReader {
                 try {
                     OpenSpecChangeMetadataReader.ContainedRead read = changeReader.readContained(
                             workspaceRoot, projectId, identityResolver, budget, probe, List.of(root));
-                    if (!read.content().changes().isEmpty()) {
-                        OpenSpecArchivedRequirementReader.Writings written = requirementReader.read(
-                                workspaceRoot, root, read.content().changes().getFirst().id(), identityResolver,
-                                budget);
-                        writings.addAll(written.writings());
-                        warnings.addAll(written.leftAside());
-                        writingsLeftAside |= !written.leftAside().isEmpty();
-                    }
+                    writingsLeftAside |= addWritings(
+                            read, workspaceRoot, root, identityResolver, budget, writings, warnings);
                     changes.add(read.content());
                     rejected.addAll(read.rejectedChanges());
                 } catch (ProviderIngestionLimitException limit) {
@@ -112,14 +106,37 @@ final class OpenSpecArchiveReader {
             decided++;
         }
         int beyond = window.directories() - decided;
-        Optional<Diagnostic> truncation = beyond == 0
-                ? Optional.empty()
-                : Optional.of(truncated(beyond, Objects.requireNonNull(reached, "reached")));
+        Optional<Diagnostic> truncation = truncation(beyond, reached);
         if (truncation.isEmpty()) {
             warnings.addAll(budget.halfUsedWarnings(OpenSpecSpecificationProvider.ID, SESSION));
         }
         return new ArchiveRead(
                 changes, rejected, beyond + leftOutAlone, truncation, warnings, writings, writingsLeftAside);
+    }
+
+    /** Adds what the change states it wrote; true when a part of it was left aside. */
+    private boolean addWritings(
+            OpenSpecChangeMetadataReader.ContainedRead read,
+            Path workspaceRoot,
+            OpenSpecChangeRoot root,
+            EntityIdentityResolver identityResolver,
+            ProviderIngestionBudget.Session budget,
+            List<RequirementWriting> writings,
+            List<Diagnostic> warnings) {
+        if (read.content().changes().isEmpty()) {
+            return false;
+        }
+        OpenSpecArchivedRequirementReader.Writings written = requirementReader.read(
+                workspaceRoot, root, read.content().changes().getFirst().id(), identityResolver, budget);
+        writings.addAll(written.writings());
+        warnings.addAll(written.leftAside());
+        return !written.leftAside().isEmpty();
+    }
+
+    private static Optional<Diagnostic> truncation(int beyond, ProviderIngestionLimitException reached) {
+        return beyond == 0
+                ? Optional.empty()
+                : Optional.of(truncated(beyond, Objects.requireNonNull(reached, "reached")));
     }
 
     /** The bound that leaves out the directories the window does not hold, or null when it holds them all. */

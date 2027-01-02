@@ -87,7 +87,7 @@ class CallBansSeeReferencesTest {
             "\\b(" + String.join("|", new TreeSet<>(REFERENCES_OF_A_CALL_READ.keySet())) + ")\\b");
     private static final Pattern TYPE_DECLARATION = Pattern.compile("(?<![.\\w])(class|interface|enum|record)\\s+\\w");
     private static final Pattern ANNOTATION = Pattern.compile("@[\\w.]+(\\s*\\([^()]*\\))?");
-    private static final Pattern DECLARED_NAME = Pattern.compile("(?<!\\w)(\\w++)\\s*+\\(");
+    private static final Pattern DECLARED_NAME = Pattern.compile("(?<!\\w)(\\w\\w*+)\\s*+\\(");
 
     @Test
     void noBanOfTheSuiteIsWrittenWithAConditionThatSeesCallsOnly() {
