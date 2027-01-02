@@ -80,8 +80,9 @@ class SafeWorkspaceFileResolverLinkTest {
 
         assertRefused(resolver, "out/spec.md");
         assertRefused(resolver, "docs/in/spec.md");
+        Path linked = Path.of("docs", "in");
         IllegalArgumentException directory = assertThrows(
-                IllegalArgumentException.class, () -> resolver.requireDirectory(Path.of("docs", "in")));
+                IllegalArgumentException.class, () -> resolver.requireDirectory(linked));
         assertEquals(REFUSAL + "docs/in", directory.getMessage());
     }
 
@@ -166,14 +167,16 @@ class SafeWorkspaceFileResolverLinkTest {
         SafeWorkspaceFileResolver resolver = SafeWorkspaceFileResolver.rootedAt(linkedWorkspace);
         assertRefused(resolver, "docs/a/spec.md");
         assertRefused(resolver, "docs/a/missing.md");
+        Path itself = Path.of("");
         IllegalArgumentException root = assertThrows(
-                IllegalArgumentException.class, () -> resolver.requireDirectory(Path.of("")));
+                IllegalArgumentException.class, () -> resolver.requireDirectory(itself));
         assertEquals(REFUSAL, root.getMessage());
     }
 
     private static void assertRefused(SafeWorkspaceFileResolver resolver, String relative) {
+        Path file = Path.of(relative);
         IllegalArgumentException failure = assertThrows(
-                IllegalArgumentException.class, () -> resolver.readUtf8(Path.of(relative)));
+                IllegalArgumentException.class, () -> resolver.readUtf8(file));
         assertEquals(REFUSAL + relative, failure.getMessage());
     }
 
