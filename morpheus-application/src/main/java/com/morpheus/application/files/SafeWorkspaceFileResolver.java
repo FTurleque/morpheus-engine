@@ -300,8 +300,44 @@ public final class SafeWorkspaceFileResolver {
         return lexical;
     }
 
+    /**
+     * Resolving every component costs, on Windows, the square of the depth. An accepted path is therefore proven by
+     * one attribute query per component and one resolution of the whole of it; anything else is handed to the walk
+     * that resolves component by component, which alone decides the refusal and words it.
+     */
     private void rejectSymbolicComponents(Path candidate) throws IOException {
         Path relative = lexicalRoot.relativize(candidate);
+        if (!isReachedThroughNoLink(relative)) {
+            walkComponentByComponent(relative);
+        }
+    }
+
+    private boolean isReachedThroughNoLink(Path relative) {
+        Path current = lexicalRoot;
+        try {
+            for (Path component : relative) {
+                current = current.resolve(component);
+                BasicFileAttributes attributes = Files.readAttributes(
+                        current, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                // Windows reports a junction as a directory that is also "other", as it does a directory of a
+                // synchronized folder, which leads nowhere else.
+                if (attributes.isSymbolicLink()
+                        || attributes.isDirectory() && attributes.isOther() && !resolvesToItself(current)) {
+                    return false;
+                }
+            }
+            // A link above the workspace root, or a reparse point that is not a directory, shows only here.
+            return resolvesToItself(current);
+        } catch (IOException unresolved) {
+            return false;
+        }
+    }
+
+    private static boolean resolvesToItself(Path path) throws IOException {
+        return path.toRealPath(LinkOption.NOFOLLOW_LINKS).equals(path.toRealPath());
+    }
+
+    private void walkComponentByComponent(Path relative) throws IOException {
         Path current = lexicalRoot;
         for (Path component : relative) {
             current = current.resolve(component);
